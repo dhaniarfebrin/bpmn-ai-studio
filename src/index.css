@@ -2,7 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+* {
+  @apply border-slate-200;
+}
+
 html, body, #root {
   height: 100%;
   margin: 0;
+  padding: 0;
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+    'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer utilities {
+  .bg-dot-pattern {
+    background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
 }

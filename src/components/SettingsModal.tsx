@@ -30,23 +30,25 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>API Configuration</DialogTitle>
           <DialogDescription>
-            Enter your LLM API key to get started
+            Enter your LLM API key to get started (OpenAI, Google Gemini, etc)
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
-            <label htmlFor="api-key" className="text-right text-sm font-medium">
+        <div className="py-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="api-key"
+              className="text-sm font-medium text-slate-900"
+            >
               API Key
             </label>
             <Input
               id="api-key"
               type="password"
-              placeholder="Enter your API key"
-              className="col-span-3"
+              placeholder="sk-... or your API key"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               onKeyDown={(e) => {
@@ -55,10 +57,21 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 }
               }}
             />
+            <p className="text-xs text-slate-500 mt-1">
+              Your API key is stored locally in your browser only.
+            </p>
           </div>
         </div>
-        <DialogFooter>
-          <Button onClick={handleSave}>Save</Button>
+        <DialogFooter className="flex gap-2 justify-end">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button onClick={handleSave}>
+            Save API Key
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
