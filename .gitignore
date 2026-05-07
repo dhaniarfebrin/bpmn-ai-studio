@@ -55,4 +55,4 @@ coverage/
 # Misc
 .cache/
 .turbo/
-.opencode
+# .opencode
