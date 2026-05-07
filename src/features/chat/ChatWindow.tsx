@@ -7,17 +7,30 @@ import { SYSTEM_PROMPT } from '@/lib/skill';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName, getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
+import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { extractBpmnLogic } from '@/lib/bpmnSemantic';
+import { parseAssistantOutput } from '@/lib/bpmnParser';
+import { applyCommands } from '@/lib/bpmnCommands';
 import type { UIMessage } from '@/lib/providers';
 
+type ChatMessage = {
+  role: 'user' | 'assistant';
+  display: string;
+  payload: string;
+};
+
 export function ChatWindow() {
-  const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { getModeler } = useBpmnModeler();
+
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
   const storedModels = useAppStore((state) => state.availableModels);
@@ -25,7 +38,6 @@ export function ChatWindow() {
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
   const defaultModel = useMemo(() => currentAdapter.defaultModel, [currentAdapter]);
 
-  // Use fetched models from store, or fallback to hardcoded models
   const availableModels = useMemo(
     () => (storedModels.length > 0 ? storedModels : fallbackModels[provider]),
     [storedModels, provider]
@@ -43,17 +55,42 @@ export function ChatWindow() {
     e.preventDefault();
     if (!input.trim() || !isConfigured || isLoading) return;
 
-    const userMessage: UIMessage = { role: 'user', content: input };
+    const modeler = getModeler();
+    const semantic = modeler ? extractBpmnLogic(modeler) : { nodes: [] };
+
+    const enrichedUserContent = `[CURRENT DIAGRAM STATE]
+${JSON.stringify(semantic)}
+
+[USER REQUEST]
+${input}`;
+
+    const userMessage: ChatMessage = {
+      role: 'user',
+      display: input,
+      payload: enrichedUserContent,
+    };
+
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
     setError(null);
+    setRenderError(null);
 
     try {
       let assistantContent = '';
       const modelToUse = selectedModel.trim() || defaultModel;
 
-      const generator = streamLLMResponse([...messages, userMessage], SYSTEM_PROMPT, modelToUse);
+      // Build history for LLM with pruning: only latest user message carries [CURRENT DIAGRAM STATE]
+      const historyForLLM: UIMessage[] = messages.map((msg) => ({
+        role: msg.role,
+        content:
+          msg.role === 'user' && messages.indexOf(msg) !== messages.length
+            ? msg.display // Old user message: strip enrichment, use display only
+            : msg.payload, // Latest user (will be added next) or assistant: use payload
+      }));
+      historyForLLM.push({ role: 'user', content: enrichedUserContent });
+
+      const generator = streamLLMResponse(historyForLLM, SYSTEM_PROMPT, modelToUse);
 
       for await (const event of generator) {
         if (event.type === 'text_delta' && event.text) {
@@ -62,7 +99,35 @@ export function ChatWindow() {
       }
 
       if (assistantContent) {
-        setMessages((prev) => [...prev, { role: 'assistant', content: assistantContent }]);
+        const parsed = parseAssistantOutput(assistantContent);
+
+        // Execute canvas operations based on output kind
+        if (parsed.kind === 'replace_xml' && modeler) {
+          try {
+            await modeler.importXML(parsed.xml);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            setRenderError(`Failed to import diagram: ${msg}`);
+          }
+        } else if (parsed.kind === 'commands' && modeler) {
+          const result = applyCommands(modeler, parsed.commands);
+          if (result.failed.length > 0) {
+            const failedSummary = result.failed
+              .map((f) => `${f.cmd.action} (${f.reason})`)
+              .join(', ');
+            setRenderError(`${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`);
+          }
+        }
+
+        // Push assistant message with explanation (XML/commands hidden from UI)
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: 'assistant',
+            display: parsed.explanation,
+            payload: parsed.explanation,
+          },
+        ]);
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
@@ -87,13 +152,32 @@ export function ChatWindow() {
         )}
       </div>
 
-      {/* Error Banner */}
+      {/* API Error Banner */}
       {error && (
         <div className="bg-red-50 border-b border-red-200 px-4 py-2 flex items-start gap-3">
           <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm text-red-900 font-medium">Error</p>
+            <p className="text-sm text-red-900 font-medium">API Error</p>
             <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Render Error Banner */}
+      {renderError && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-amber-900 font-medium">Diagram Render Warning</p>
+              <p className="text-xs text-amber-800 mt-0.5 break-words">{renderError}</p>
+            </div>
+            <button
+              onClick={() => setRenderError(null)}
+              className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap ml-2"
+            >
+              Dismiss
+            </button>
           </div>
         </div>
       )}
@@ -112,8 +196,6 @@ export function ChatWindow() {
           </div>
         ) : (
           messages.map((message, idx) => {
-            if (message.role === 'system') return null;
-
             const isUser = message.role === 'user';
             return (
               <div key={idx} className={isUser ? 'flex justify-end' : 'flex items-start gap-3'}>
@@ -121,14 +203,14 @@ export function ChatWindow() {
                   <div className="max-w-xs bg-indigo-100 rounded-lg px-3 py-2">
                     <p className="text-xs font-medium text-indigo-900 mb-1 text-right">You</p>
                     <p className="text-sm text-indigo-900 break-words whitespace-pre-wrap">
-                      {message.content}
+                      {message.display}
                     </p>
                   </div>
                 ) : (
                   <div className="flex-1 border-l-2 border-indigo-600 pl-3">
                     <p className="text-xs font-medium text-slate-600 mb-1">AI</p>
                     <p className="text-sm text-slate-700 leading-relaxed break-words whitespace-pre-wrap">
-                      {message.content}
+                      {message.display}
                     </p>
                   </div>
                 )}

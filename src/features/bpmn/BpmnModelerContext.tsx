@@ -1,0 +1,34 @@
+import { createContext, useContext, useRef } from 'react';
+import type { ReactNode, FC } from 'react';
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
+
+interface BpmnModelerContextType {
+  getModeler: () => BpmnModeler | null;
+  setModeler: (modeler: BpmnModeler | null) => void;
+}
+
+const BpmnModelerContext = createContext<BpmnModelerContextType | null>(null);
+
+export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) => {
+  const modelerRef = useRef<BpmnModeler | null>(null);
+
+  const getModeler = () => modelerRef.current;
+  const setModeler = (modeler: BpmnModeler | null) => {
+    modelerRef.current = modeler;
+  };
+
+  return (
+    <BpmnModelerContext.Provider value={{ getModeler, setModeler }}>
+      {children}
+    </BpmnModelerContext.Provider>
+  );
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBpmnModeler(): BpmnModelerContextType {
+  const ctx = useContext(BpmnModelerContext);
+  if (!ctx) {
+    throw new Error('useBpmnModeler must be used within <BpmnModelerProvider>');
+  }
+  return ctx;
+}
