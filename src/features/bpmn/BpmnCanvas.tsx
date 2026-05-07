@@ -1,18 +1,206 @@
-import { Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import BpmnModeler from 'bpmn-js/lib/Modeler';
+import { ZoomIn, ZoomOut, Maximize2, ChevronRight } from 'lucide-react';
+// @ts-ignore
+import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
+// @ts-ignore
+import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
+
+import { emptyBpmnXML } from '@/lib/constants';
+import { useAppStore } from '@/store/useAppStore';
 
 export function BpmnCanvas() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const modelerRef = useRef<any>(null);
+  const canvasRef = useRef<any>(null);
+  const propertiesPanelRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const propertiesPanelCollapsed = useAppStore(
+    (state) => state.propertiesPanelCollapsed
+  );
+  const togglePropertiesPanel = useAppStore(
+    (state) => state.togglePropertiesPanel
+  );
+
+  useEffect(() => {
+    if (!containerRef.current || !propertiesPanelRef.current) return;
+
+    // 1. Initialize the Modeler with Properties Panel
+    modelerRef.current = new BpmnModeler({
+      container: containerRef.current,
+      keyboard: { bindTo: document },
+      propertiesPanel: {
+        parent: propertiesPanelRef.current,
+      },
+      additionalModules: [
+        BpmnJsPropertiesPanel.BpmnPropertiesPanelModule,
+        BpmnJsPropertiesPanel.BpmnPropertiesProviderModule,
+      ],
+    });
+
+    // 2. Store canvas reference
+    canvasRef.current = modelerRef.current.get('canvas');
+
+    // 3. Define the import function
+    const importDiagram = async (xml: string) => {
+      try {
+        const { warnings } = await modelerRef.current.importXML(xml);
+        if (warnings.length) console.warn('BPMN Import Warnings:', warnings);
+
+        // Auto-zoom to fit the diagram
+        canvasRef.current.zoom('fit-viewport', 'auto');
+        updateZoomLevel();
+      } catch (err: any) {
+        console.error('Error rendering BPMN diagram:', err.message);
+      }
+    };
+
+    // 4. Handler for zoom changes
+    const onZoomChange = () => {
+      updateZoomLevel();
+    };
+
+    modelerRef.current.on('canvas.zoom', onZoomChange);
+
+    // 5. Mouse wheel zoom listener
+    const handleWheel = () => {
+      requestAnimationFrame(() => {
+        updateZoomLevel();
+      });
+    };
+
+    containerRef.current.addEventListener('wheel', handleWheel, {
+      passive: true,
+    });
+
+    // 6. Load the initial diagram
+    importDiagram(emptyBpmnXML);
+
+    // 7. Cleanup
+    return () => {
+      if (containerRef.current) {
+        containerRef.current.removeEventListener('wheel', handleWheel);
+      }
+      if (modelerRef.current) {
+        modelerRef.current.off('canvas.zoom', onZoomChange);
+        modelerRef.current.destroy();
+        modelerRef.current = null;
+      }
+    };
+  }, []);
+
+  const updateZoomLevel = () => {
+    if (canvasRef.current) {
+      const currentZoom = canvasRef.current.zoom();
+      setZoom(Math.round(currentZoom * 100) / 100);
+    }
+  };
+
+  const handleZoomIn = () => {
+    if (canvasRef.current) {
+      const currentZoom = canvasRef.current.zoom();
+      const newZoom = Math.min(currentZoom + 0.2, 5);
+      canvasRef.current.zoom(newZoom);
+      updateZoomLevel();
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (canvasRef.current) {
+      const currentZoom = canvasRef.current.zoom();
+      const newZoom = Math.max(currentZoom - 0.2, 0.2);
+      canvasRef.current.zoom(newZoom);
+      updateZoomLevel();
+    }
+  };
+
+  const handleZoomFit = () => {
+    if (canvasRef.current) {
+      canvasRef.current.zoom('fit-viewport', 'auto');
+      updateZoomLevel();
+    }
+  };
+
   return (
-    <div className="relative h-full w-full bg-slate-50 bg-dot-pattern overflow-hidden flex flex-col items-center justify-center">
-      {/* Placeholder Badge */}
-      <div className="text-center">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-indigo-100 mb-4">
-          <Sparkles className="w-7 h-7 text-indigo-600" />
+    <div className="relative h-full w-full flex overflow-hidden">
+      {/* Main Canvas Area */}
+      <div className="flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
+        {/* The container for the BPMN canvas */}
+        <div ref={containerRef} className="w-full h-full" />
+
+        {/* Zoom Controls Toolbar */}
+        <div className="absolute bottom-6 right-6 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+          <button
+            onClick={handleZoomIn}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-5 h-5" />
+          </button>
+
+          <div className="flex items-center justify-center text-xs font-medium text-slate-600 px-2 py-1 border-t border-b border-slate-200 bg-slate-50 rounded">
+            {Math.round(zoom * 100)}%
+          </div>
+
+          <button
+            onClick={handleZoomOut}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={handleZoomFit}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900 border-t border-slate-200"
+            title="Fit to Screen"
+          >
+            <Maximize2 className="w-5 h-5" />
+          </button>
         </div>
-        <h3 className="text-lg font-semibold text-slate-900 mb-2">Canvas Ready</h3>
-        <p className="text-sm text-slate-500 max-w-xs">
-          Describe a process in the chat to generate your BPMN diagram
-        </p>
       </div>
+
+      {/* Official bpmn-js Properties Panel - Collapsible */}
+      <div
+        className={`
+          relative border-l border-slate-200 overflow-hidden
+          transition-all duration-300 ease-in-out
+          ${
+            propertiesPanelCollapsed
+              ? 'w-0 opacity-0 translate-x-full'
+              : 'w-80 opacity-100 translate-x-0'
+          }
+        `}
+      >
+        <div
+          ref={propertiesPanelRef}
+          className="w-80 h-full bg-white overflow-y-auto"
+        />
+      </div>
+
+      {/* Toggle Button - Always visible */}
+      <button
+        onClick={togglePropertiesPanel}
+        className={`
+          absolute top-1/2 -translate-y-1/2
+          w-8 h-16 bg-white border border-slate-200 rounded-l-lg
+          hover:bg-slate-50 transition-colors
+          flex items-center justify-center
+          text-slate-600 hover:text-slate-900
+          shadow-md z-20
+          ${propertiesPanelCollapsed ? 'right-0' : 'right-80'}
+        `}
+        title={propertiesPanelCollapsed ? 'Show Properties' : 'Hide Properties'}
+        aria-label={
+          propertiesPanelCollapsed ? 'Show Properties Panel' : 'Hide Properties Panel'
+        }
+      >
+        <ChevronRight
+          className={`w-4 h-4 transition-transform duration-300 ${
+            propertiesPanelCollapsed ? 'rotate-0' : '-rotate-180'
+          }`}
+        />
+      </button>
     </div>
   );
 }
