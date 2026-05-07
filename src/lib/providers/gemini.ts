@@ -30,6 +30,9 @@ export const geminiAdapter: ProviderAdapter = {
       generationConfig: {
         temperature: 0.7,
         maxOutputTokens: 100000,
+        thinkingConfig: {
+          thinkingBudget: 2048,
+        },
       },
     };
   },

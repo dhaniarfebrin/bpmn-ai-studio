@@ -28,6 +28,7 @@ export function ChatWindow() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -122,6 +123,11 @@ ${input}`;
               `${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`
             );
           }
+        } else if (parsed.kind === 'incomplete_xml') {
+          setRenderError(`Diagram tidak diperbarui: ${parsed.reason}.`);
+          setLastFailedInput(userMessage.display);
+        } else if (parsed.kind === 'invalid_commands') {
+          setRenderError(`Diagram tidak diperbarui: ${parsed.reason}.`);
         }
 
         // Push assistant message with explanation (XML/commands hidden from UI)
@@ -143,6 +149,13 @@ ${input}`;
         inputRef.current.focus();
       }
     }
+  };
+
+  const handleRetry = () => {
+    if (!lastFailedInput) return;
+    setInput(lastFailedInput);
+    setLastFailedInput(null);
+    setRenderError(null);
   };
 
   return (
@@ -177,12 +190,25 @@ ${input}`;
               <p className="text-sm text-amber-900 font-medium">Diagram Render Warning</p>
               <p className="text-xs text-amber-800 mt-0.5 break-words">{renderError}</p>
             </div>
-            <button
-              onClick={() => setRenderError(null)}
-              className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap ml-2"
-            >
-              Dismiss
-            </button>
+            <div className="flex gap-2 ml-2">
+              {lastFailedInput && (
+                <button
+                  onClick={handleRetry}
+                  className="text-amber-700 hover:text-amber-800 text-xs font-medium whitespace-nowrap px-2 py-1 border border-amber-300 rounded"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setRenderError(null);
+                  setLastFailedInput(null);
+                }}
+                className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         </div>
       )}
