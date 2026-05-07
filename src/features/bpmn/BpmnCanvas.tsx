@@ -1,26 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import { ZoomIn, ZoomOut, Maximize2, ChevronRight } from 'lucide-react';
-// @ts-ignore
+// @ts-expect-error - untyped bpmn-js package
 import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
-// @ts-ignore
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
+import { useBpmnModeler } from './BpmnModelerContext';
 
 export function BpmnCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const modelerRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const canvasRef = useRef<any>(null);
   const propertiesPanelRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  const { setModeler } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
   const togglePropertiesPanel = useAppStore(
     (state) => state.togglePropertiesPanel
   );
+
+  const updateZoomLevel = () => {
+    if (canvasRef.current) {
+      const currentZoom = canvasRef.current.zoom();
+      setZoom(Math.round(currentZoom * 100) / 100);
+    }
+  };
 
   useEffect(() => {
     if (!containerRef.current || !propertiesPanelRef.current) return;
@@ -41,6 +51,9 @@ export function BpmnCanvas() {
     // 2. Store canvas reference
     canvasRef.current = modelerRef.current.get('canvas');
 
+    // 2.5. Wire modeler to context (for ChatWindow access)
+    setModeler(modelerRef.current);
+
     // 3. Define the import function
     const importDiagram = async (xml: string) => {
       try {
@@ -50,6 +63,7 @@ export function BpmnCanvas() {
         // Auto-zoom to fit the diagram
         canvasRef.current.zoom('fit-viewport', 'auto');
         updateZoomLevel();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (err: any) {
         console.error('Error rendering BPMN diagram:', err.message);
       }
@@ -83,18 +97,12 @@ export function BpmnCanvas() {
       }
       if (modelerRef.current) {
         modelerRef.current.off('canvas.zoom', onZoomChange);
+        setModeler(null);
         modelerRef.current.destroy();
         modelerRef.current = null;
       }
     };
-  }, []);
-
-  const updateZoomLevel = () => {
-    if (canvasRef.current) {
-      const currentZoom = canvasRef.current.zoom();
-      setZoom(Math.round(currentZoom * 100) / 100);
-    }
-  };
+  }, [setModeler]);
 
   const handleZoomIn = () => {
     if (canvasRef.current) {

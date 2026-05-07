@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { SettingsModal } from '@/components/SettingsModal';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnCanvas } from '@/features/bpmn/BpmnCanvas';
+import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import './App.css';
 
@@ -39,17 +40,19 @@ function App() {
       </nav>
 
       {/* Main Content - Grid Layout */}
-      <div className="flex-1 overflow-hidden grid grid-cols-[30%_70%]">
-        {/* Left Column - 30% Chat */}
-        <div className="border-r border-slate-200 bg-white overflow-hidden">
-          <ChatWindow />
-        </div>
+      <BpmnModelerProvider>
+        <div className="flex-1 overflow-hidden grid grid-cols-[30%_70%]">
+          {/* Left Column - 30% Chat */}
+          <div className="border-r border-slate-200 bg-white overflow-hidden">
+            <ChatWindow />
+          </div>
 
-        {/* Right Column - 70% Canvas */}
-        <div className="bg-slate-50 overflow-hidden">
-          <BpmnCanvas />
+          {/* Right Column - 70% Canvas */}
+          <div className="bg-slate-50 overflow-hidden">
+            <BpmnCanvas />
+          </div>
         </div>
-      </div>
+      </BpmnModelerProvider>
 
       <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
