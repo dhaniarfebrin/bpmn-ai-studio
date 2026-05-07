@@ -1,0 +1,142 @@
+import type { ProviderId } from './providers';
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
+  try {
+    const response = await fetch('https://api.openai.com/v1/models', {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`OpenAI API error: ${response.statusText}`);
+    }
+
+    const data = await response.json() as { data: Array<{ id: string; owned_by: string }> };
+
+    // Filter for GPT models and sort by newest first
+    const gptModels = data.data
+      .filter((m) => m.id.includes('gpt'))
+      .sort((a, b) => b.id.localeCompare(a.id))
+      .slice(0, 10) // Limit to top 10
+      .map((m) => ({
+        id: m.id,
+        label: m.id,
+        description: `Owned by ${m.owned_by}`,
+      }));
+
+    return gptModels;
+  } catch (error) {
+    throw new Error(`Failed to fetch OpenAI models: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+async function fetchAnthropicModels(apiKey: string): Promise<ModelOption[]> {
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/models', {
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Anthropic API error: ${response.statusText}`);
+    }
+
+    const data = await response.json() as { data: Array<{ id: string; display_name?: string }> };
+
+    const models = data.data
+      .slice(0, 10) // Limit to top 10
+      .map((m) => ({
+        id: m.id,
+        label: m.display_name || m.id,
+        description: undefined,
+      }));
+
+    return models;
+  } catch (error) {
+    throw new Error(`Failed to fetch Anthropic models: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+
+    if (!response.ok) {
+      throw new Error(`Gemini API error: ${response.statusText}`);
+    }
+
+    const data = await response.json() as {
+      models: Array<{
+        name: string;
+        displayName?: string;
+        description?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+
+    // Filter for models that support generateContent
+    const models = data.models
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .slice(0, 10) // Limit to top 10
+      .map((m) => ({
+        id: m.name.replace('models/', ''),
+        label: m.displayName || m.name.replace('models/', ''),
+        description: m.description,
+      }));
+
+    return models;
+  } catch (error) {
+    throw new Error(`Failed to fetch Gemini models: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+export async function fetchAvailableModels(
+  provider: ProviderId,
+  apiKey: string
+): Promise<ModelOption[]> {
+  if (!apiKey) {
+    throw new Error('API Key is required');
+  }
+
+  switch (provider) {
+    case 'openai':
+      return fetchOpenAIModels(apiKey);
+    case 'anthropic':
+      return fetchAnthropicModels(apiKey);
+    case 'gemini':
+      return fetchGeminiModels(apiKey);
+    default:
+      throw new Error(`Unknown provider: ${provider}`);
+  }
+}
+
+// Fallback hardcoded models if API fetch fails
+export const fallbackModels: Record<ProviderId, ModelOption[]> = {
+  openai: [
+    { id: 'gpt-4o', label: 'GPT-4o (Latest)', description: 'Most capable' },
+    { id: 'gpt-4o-mini', label: 'GPT-4o Mini', description: 'Fast & efficient' },
+    { id: 'gpt-4-turbo', label: 'GPT-4 Turbo', description: 'High performance' },
+    { id: 'gpt-4', label: 'GPT-4', description: 'Previous version' },
+  ],
+  anthropic: [
+    { id: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet', description: 'Latest' },
+    { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku', description: 'Fast' },
+    { id: 'claude-3-opus-20250219', label: 'Claude 3 Opus', description: 'Most capable' },
+  ],
+  gemini: [
+    { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro', description: 'High performance' },
+    { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash', description: 'Fast & efficient' },
+    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', description: 'Latest' },
+  ],
+};
