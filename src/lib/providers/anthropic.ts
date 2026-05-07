@@ -17,14 +17,16 @@ export const anthropicAdapter: ProviderAdapter = {
   },
 
   buildRequestBody(messages: UIMessage[], model: string, systemPrompt: string) {
-    const nonSystemMessages = messages.filter(m => m.role !== 'system').map(m => ({
-      role: m.role,
-      content: m.content,
-    }));
+    const nonSystemMessages = messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
 
     return {
       model,
-      max_tokens: 4096,
+      max_tokens: 100000,
       system: systemPrompt,
       messages: nonSystemMessages,
       stream: true,
@@ -69,7 +71,9 @@ export const anthropicAdapter: ProviderAdapter = {
                         if (text) {
                           if (!messageStarted) {
                             controller.enqueue(
-                              new TextEncoder().encode(JSON.stringify({ type: 'text_start' }) + '\n')
+                              new TextEncoder().encode(
+                                JSON.stringify({ type: 'text_start' }) + '\n'
+                              )
                             );
                             messageStarted = true;
                           }

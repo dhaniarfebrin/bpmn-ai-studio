@@ -16,8 +16,8 @@ export const geminiAdapter: ProviderAdapter = {
 
   buildRequestBody(messages: UIMessage[], _model: string, systemPrompt: string) {
     const contents = messages
-      .filter(m => m.role !== 'system')
-      .map(m => ({
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
         role: m.role === 'user' ? 'user' : 'model',
         parts: [{ text: m.content }],
       }));
@@ -29,7 +29,7 @@ export const geminiAdapter: ProviderAdapter = {
       },
       generationConfig: {
         temperature: 0.7,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 100000,
       },
     };
   },
@@ -60,9 +60,7 @@ export const geminiAdapter: ProviderAdapter = {
                       messageStarted = true;
                     }
                     controller.enqueue(
-                      new TextEncoder().encode(
-                        JSON.stringify({ type: 'text_delta', text }) + '\n'
-                      )
+                      new TextEncoder().encode(JSON.stringify({ type: 'text_delta', text }) + '\n')
                     );
                   }
                 } catch {
