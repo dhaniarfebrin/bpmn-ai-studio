@@ -11,6 +11,8 @@ import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { extractBpmnLogic } from '@/lib/bpmnSemantic';
 import { parseAssistantOutput } from '@/lib/bpmnParser';
 import { applyCommands } from '@/lib/bpmnCommands';
+// @ts-expect-error - bpmn-auto-layout has no type declarations
+import { layoutProcess } from 'bpmn-auto-layout';
 import type { UIMessage } from '@/lib/providers';
 
 type ChatMessage = {
@@ -104,7 +106,8 @@ ${input}`;
         // Execute canvas operations based on output kind
         if (parsed.kind === 'replace_xml' && modeler) {
           try {
-            await modeler.importXML(parsed.xml);
+            const layoutedXml = await layoutProcess(parsed.xml);
+            await modeler.importXML(layoutedXml);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             setRenderError(`Failed to import diagram: ${msg}`);
@@ -115,7 +118,9 @@ ${input}`;
             const failedSummary = result.failed
               .map((f) => `${f.cmd.action} (${f.reason})`)
               .join(', ');
-            setRenderError(`${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`);
+            setRenderError(
+              `${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`
+            );
           }
         }
 
