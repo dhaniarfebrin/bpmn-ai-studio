@@ -118,7 +118,9 @@ ${input}`;
             const failedSummary = result.failed
               .map((f) => `${f.cmd.action} (${f.reason})`)
               .join(', ');
-            setRenderError(`${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`);
+            setRenderError(
+              `${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`
+            );
           }
         }
 
