@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { ZoomIn, ZoomOut, Maximize2, ChevronRight } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, ChevronRight, RotateCcw } from 'lucide-react';
 // @ts-expect-error - untyped bpmn-js package
 import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
@@ -8,6 +8,9 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { useBpmnModeler } from './BpmnModelerContext';
+import { ResetConfirmModal } from '@/components/ResetConfirmModal';
+
+const LOCAL_STORAGE_KEY = 'bpmn-ai-saved-diagram';
 
 export function BpmnCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -16,7 +19,11 @@ export function BpmnCanvas() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const canvasRef = useRef<any>(null);
   const propertiesPanelRef = useRef<HTMLDivElement>(null);
+  const saveTimeoutRef = useRef<number | null>(null);
+  
   const [zoom, setZoom] = useState(1);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  
   const { setModeler } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
@@ -69,14 +76,35 @@ export function BpmnCanvas() {
       }
     };
 
-    // 4. Handler for zoom changes
+    // 4. Set up Auto-Save listener (debounced)
+    const handleCommandStackChanged = () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+      
+      saveTimeoutRef.current = window.setTimeout(async () => {
+        try {
+          if (!modelerRef.current) return;
+          const { xml } = await modelerRef.current.saveXML({ format: true });
+          if (xml) {
+            localStorage.setItem(LOCAL_STORAGE_KEY, xml);
+          }
+        } catch (err) {
+          console.error('Failed to auto-save diagram to localStorage:', err);
+        }
+      }, 1000);
+    };
+
+    modelerRef.current.on('commandStack.changed', handleCommandStackChanged);
+
+    // 5. Handler for zoom changes
     const onZoomChange = () => {
       updateZoomLevel();
     };
 
     modelerRef.current.on('canvas.zoom', onZoomChange);
 
-    // 5. Mouse wheel zoom listener
+    // 6. Mouse wheel zoom listener
     const handleWheel = () => {
       requestAnimationFrame(() => {
         updateZoomLevel();
@@ -87,15 +115,20 @@ export function BpmnCanvas() {
       passive: true,
     });
 
-    // 6. Load the initial diagram
-    importDiagram(emptyBpmnXML);
+    // 7. Load the initial diagram (from localStorage or default)
+    const savedXml = localStorage.getItem(LOCAL_STORAGE_KEY);
+    importDiagram(savedXml || emptyBpmnXML);
 
-    // 7. Cleanup
+    // 8. Cleanup
     return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
       if (containerRef.current) {
         containerRef.current.removeEventListener('wheel', handleWheel);
       }
       if (modelerRef.current) {
+        modelerRef.current.off('commandStack.changed', handleCommandStackChanged);
         modelerRef.current.off('canvas.zoom', onZoomChange);
         setModeler(null);
         modelerRef.current.destroy();
@@ -128,6 +161,21 @@ export function BpmnCanvas() {
       updateZoomLevel();
     }
   };
+
+  const handleResetDiagram = useCallback(async () => {
+    if (modelerRef.current) {
+      try {
+        localStorage.removeItem(LOCAL_STORAGE_KEY);
+        await modelerRef.current.importXML(emptyBpmnXML);
+        if (canvasRef.current) {
+          canvasRef.current.zoom('fit-viewport', 'auto');
+          updateZoomLevel();
+        }
+      } catch (err) {
+        console.error('Failed to reset diagram:', err);
+      }
+    }
+  }, []);
 
   return (
     <div className="relative h-full w-full flex overflow-hidden">
@@ -164,6 +212,16 @@ export function BpmnCanvas() {
             title="Fit to Screen"
           >
             <Maximize2 className="w-5 h-5" />
+          </button>
+
+          <div className="w-full h-px bg-slate-200 my-1"></div>
+
+          <button
+            onClick={() => setIsResetModalOpen(true)}
+            className="p-2.5 hover:bg-red-50 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-red-600"
+            title="Reset Diagram"
+          >
+            <RotateCcw className="w-5 h-5" />
           </button>
         </div>
       </div>
@@ -209,6 +267,12 @@ export function BpmnCanvas() {
           }`}
         />
       </button>
+
+      <ResetConfirmModal
+        open={isResetModalOpen}
+        onOpenChange={setIsResetModalOpen}
+        onConfirm={handleResetDiagram}
+      />
     </div>
   );
 }

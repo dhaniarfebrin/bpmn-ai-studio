@@ -9,7 +9,7 @@ import { useAppStore } from '@/store/useAppStore';
 import './App.css';
 
 function App() {
-  const { isConfigured } = useAppStore();
+  const isConfigured = useAppStore((state) => state.isConfigured);
   const [settingsOpen, setSettingsOpen] = useState(!isConfigured);
 
   useEffect(() => {
