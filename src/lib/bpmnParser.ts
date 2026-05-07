@@ -3,6 +3,8 @@ import type { BpmnCommand } from './bpmnCommands';
 export type AssistantOutput =
   | { kind: 'replace_xml'; xml: string; explanation: string }
   | { kind: 'commands'; commands: BpmnCommand[]; explanation: string }
+  | { kind: 'incomplete_xml'; reason: string; explanation: string }
+  | { kind: 'invalid_commands'; reason: string; explanation: string }
   | { kind: 'text_only'; explanation: string };
 
 const XML_PATTERN = /<\?xml[\s\S]*?<\/(?:bpmn:)?definitions>/i;
@@ -45,7 +47,18 @@ function stripFencedBlocks(text: string): string {
 }
 
 export function parseAssistantOutput(content: string): AssistantOutput {
-  // Rule 1: Look for XML
+  // Rule 0: Detect truncated XML (has <?xml but no closing definitions tag)
+  const hasXmlStart = /<\?xml/i.test(content);
+  const hasXmlEnd = /<\/(?:bpmn:)?definitions>/i.test(content);
+  if (hasXmlStart && !hasXmlEnd) {
+    return {
+      kind: 'incomplete_xml',
+      reason: 'XML response terpotong (kemungkinan token limit pada model)',
+      explanation: stripFencedBlocks(content).trim(),
+    };
+  }
+
+  // Rule 1: Look for complete XML
   const xmlMatch = content.match(XML_PATTERN);
   if (xmlMatch) {
     const xml = xmlMatch[0];
@@ -63,8 +76,17 @@ export function parseAssistantOutput(content: string): AssistantOutput {
         const explanation = stripFencedBlocks(content.replace(jsonBlockMatch[0], '')).trim();
         return { kind: 'commands', commands: parsed as BpmnCommand[], explanation };
       }
+      return {
+        kind: 'invalid_commands',
+        reason: 'JSON commands tidak sesuai schema',
+        explanation: stripFencedBlocks(content.replace(jsonBlockMatch[0], '')).trim(),
+      };
     } catch {
-      // Fall through to text_only
+      return {
+        kind: 'invalid_commands',
+        reason: 'Format JSON commands tidak valid',
+        explanation: stripFencedBlocks(content.replace(jsonBlockMatch[0], '')).trim(),
+      };
     }
   }
 
