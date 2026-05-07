@@ -26,7 +26,10 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const { setApiKey: saveApiKey, setProvider, setAvailableModels } = useAppStore();
+  const saveApiKey = useAppStore((state) => state.setApiKey);
+  const setProvider = useAppStore((state) => state.setProvider);
+  const setAvailableModels = useAppStore((state) => state.setAvailableModels);
+  
   const providers = useMemo(() => getProviderList(), []);
 
   const handleSave = async () => {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef } from 'react';
+import { createContext, useContext, useRef, useCallback, useMemo } from 'react';
 import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 
@@ -12,13 +12,16 @@ const BpmnModelerContext = createContext<BpmnModelerContextType | null>(null);
 export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const modelerRef = useRef<BpmnModeler | null>(null);
 
-  const getModeler = () => modelerRef.current;
-  const setModeler = (modeler: BpmnModeler | null) => {
+  const getModeler = useCallback(() => modelerRef.current, []);
+  
+  const setModeler = useCallback((modeler: BpmnModeler | null) => {
     modelerRef.current = modeler;
-  };
+  }, []);
+
+  const value = useMemo(() => ({ getModeler, setModeler }), [getModeler, setModeler]);
 
   return (
-    <BpmnModelerContext.Provider value={{ getModeler, setModeler }}>
+    <BpmnModelerContext.Provider value={value}>
       {children}
     </BpmnModelerContext.Provider>
   );
