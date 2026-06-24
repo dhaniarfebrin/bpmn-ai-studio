@@ -10,7 +10,7 @@ async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
   try {
     const response = await fetch('https://api.openai.com/v1/models', {
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
     });
 
@@ -18,13 +18,12 @@ async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
       throw new Error(`OpenAI API error: ${response.statusText}`);
     }
 
-    const data = await response.json() as { data: Array<{ id: string; owned_by: string }> };
+    const data = (await response.json()) as { data: Array<{ id: string; owned_by: string }> };
 
     // Filter for GPT models and sort by newest first
     const gptModels = data.data
       .filter((m) => m.id.includes('gpt'))
       .sort((a, b) => b.id.localeCompare(a.id))
-      .slice(0, 10) // Limit to top 10
       .map((m) => ({
         id: m.id,
         label: m.id,
@@ -33,7 +32,9 @@ async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
 
     return gptModels;
   } catch (error) {
-    throw new Error(`Failed to fetch OpenAI models: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Failed to fetch OpenAI models: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
@@ -50,19 +51,19 @@ async function fetchAnthropicModels(apiKey: string): Promise<ModelOption[]> {
       throw new Error(`Anthropic API error: ${response.statusText}`);
     }
 
-    const data = await response.json() as { data: Array<{ id: string; display_name?: string }> };
+    const data = (await response.json()) as { data: Array<{ id: string; display_name?: string }> };
 
-    const models = data.data
-      .slice(0, 10) // Limit to top 10
-      .map((m) => ({
-        id: m.id,
-        label: m.display_name || m.id,
-        description: undefined,
-      }));
+    const models = data.data.map((m) => ({
+      id: m.id,
+      label: m.display_name || m.id,
+      description: undefined,
+    }));
 
     return models;
   } catch (error) {
-    throw new Error(`Failed to fetch Anthropic models: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Failed to fetch Anthropic models: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
@@ -76,7 +77,7 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
       throw new Error(`Gemini API error: ${response.statusText}`);
     }
 
-    const data = await response.json() as {
+    const data = (await response.json()) as {
       models: Array<{
         name: string;
         displayName?: string;
@@ -88,7 +89,6 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
     // Filter for models that support generateContent
     const models = data.models
       .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
-      .slice(0, 10) // Limit to top 10
       .map((m) => ({
         id: m.name.replace('models/', ''),
         label: m.displayName || m.name.replace('models/', ''),
@@ -97,7 +97,9 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
 
     return models;
   } catch (error) {
-    throw new Error(`Failed to fetch Gemini models: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Failed to fetch Gemini models: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
