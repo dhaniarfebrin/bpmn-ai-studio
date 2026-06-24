@@ -7,8 +7,6 @@ export interface UIMessage {
 
 export interface ProviderAdapter {
   defaultModel: string;
-  endpoint(model: string): string;
-  buildHeaders(apiKey: string): Record<string, string>;
-  buildRequestBody(messages: UIMessage[], model: string, systemPrompt: string): unknown;
-  parseStream(response: Response): ReadableStream<Uint8Array>;
+  name: string;
+  id: ProviderId;
 }

@@ -1,3 +1,8 @@
+import { streamText } from 'ai';
+import type { ModelMessage } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import type { ProviderId, UIMessage } from './providers';
@@ -23,61 +28,43 @@ export async function* streamLLMResponse(
     const adapter = getAdapter(provider as ProviderId);
     const modelToUse = customModel || adapter.defaultModel;
 
-    const requestBody = adapter.buildRequestBody(messages, modelToUse, systemPrompt);
-    let endpoint = adapter.endpoint(modelToUse);
+    // Format messages to Vercel AI SDK ModelMessage format
+    const formattedMessages: ModelMessage[] = messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      }));
 
-    if (provider === 'gemini') {
-      const separator = endpoint.includes('?') ? '&' : '?';
-      endpoint = `${endpoint}${separator}key=${encodeURIComponent(apiKey)}`;
+    // Initialize the correct provider dynamically based on stored provider ID
+    let modelInstance;
+    if (provider === 'openai') {
+      const openai = createOpenAI({ apiKey });
+      modelInstance = openai(modelToUse);
+    } else if (provider === 'anthropic') {
+      const anthropic = createAnthropic({
+        apiKey,
+        headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
+      });
+      modelInstance = anthropic(modelToUse);
+    } else if (provider === 'gemini') {
+      const google = createGoogleGenerativeAI({ apiKey });
+      modelInstance = google(modelToUse);
+    } else {
+      throw new Error(`Unsupported provider: ${provider}`);
     }
 
-    const headers = {
-      ...adapter.buildHeaders(apiKey),
-    };
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(requestBody),
+    const result = await streamText({
+      model: modelInstance,
+      system: systemPrompt,
+      messages: formattedMessages,
     });
 
-    if (!response.ok) {
-      let errorMessage = `Provider returned ${response.status}`;
-      try {
-        const errorBody = await response.json();
-        const error = errorBody.error || errorBody.errors?.[0];
-        if (error) {
-          errorMessage = error.message || JSON.stringify(error);
-        }
-      } catch {
-        errorMessage = response.statusText || errorMessage;
-      }
-      throw new Error(errorMessage);
+    for await (const textPart of result.textStream) {
+      yield { type: 'text_delta', text: textPart };
     }
 
-    const parsedStream = adapter.parseStream(response);
-    const reader = parsedStream.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const event = JSON.parse(line) as StreamEvent;
-          yield event;
-        } catch {
-          // Invalid JSON, skip
-        }
-      }
-    }
+    yield { type: 'finish' };
   } catch (error) {
     throw error instanceof Error ? error : new Error(String(error));
   }
