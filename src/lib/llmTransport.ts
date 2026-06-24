@@ -58,6 +58,8 @@ export async function* streamLLMResponse(
       model: modelInstance,
       system: systemPrompt,
       messages: formattedMessages,
+      // @ts-expect-error - Mismatch between core ai and provider types
+      maxTokens: 8192,
     });
 
     for await (const textPart of result.textStream) {

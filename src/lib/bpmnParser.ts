@@ -14,7 +14,11 @@ function isValidCommand(obj: unknown): obj is BpmnCommand {
   const cmd = obj as Record<string, unknown>;
   const action = cmd.action as string;
 
-  if (!['APPEND_AFTER', 'RENAME', 'REMOVE', 'CONNECT', 'DISCONNECT', 'REPLACE_TYPE'].includes(action)) {
+  if (![
+    'APPEND_AFTER', 'RENAME', 'REMOVE', 'CONNECT', 'DISCONNECT', 'REPLACE_TYPE',
+    'CREATE_LANE', 'DELETE_LANE', 'RENAME_LANE', 'MOVE_TO_LANE', 'CREATE_POOL',
+    'CREATE_NODE'
+  ].includes(action)) {
     return false;
   }
 
@@ -33,6 +37,24 @@ function isValidCommand(obj: unknown): obj is BpmnCommand {
   if (action === 'REPLACE_TYPE') {
     return typeof cmd.target === 'string' && typeof cmd.newType === 'string';
   }
+  if (action === 'CREATE_LANE') {
+    return typeof cmd.name === 'string';
+  }
+  if (action === 'DELETE_LANE') {
+    return typeof cmd.laneId === 'string';
+  }
+  if (action === 'RENAME_LANE') {
+    return typeof cmd.laneId === 'string' && typeof cmd.name === 'string';
+  }
+  if (action === 'MOVE_TO_LANE') {
+    return typeof cmd.nodeId === 'string' && typeof cmd.laneId === 'string';
+  }
+  if (action === 'CREATE_POOL') {
+    return typeof cmd.name === 'string';
+  }
+  if (action === 'CREATE_NODE') {
+    return typeof cmd.id === 'string' && typeof cmd.nodeType === 'string';
+  }
 
   return false;
 }
@@ -47,26 +69,8 @@ function stripFencedBlocks(text: string): string {
 }
 
 export function parseAssistantOutput(content: string): AssistantOutput {
-  // Rule 0: Detect truncated XML (has <?xml but no closing definitions tag)
-  const hasXmlStart = /<\?xml/i.test(content);
-  const hasXmlEnd = /<\/(?:bpmn:)?definitions>/i.test(content);
-  if (hasXmlStart && !hasXmlEnd) {
-    return {
-      kind: 'incomplete_xml',
-      reason: 'XML response terpotong (kemungkinan token limit pada model)',
-      explanation: stripFencedBlocks(content).trim(),
-    };
-  }
-
-  // Rule 1: Look for complete XML
-  const xmlMatch = content.match(XML_PATTERN);
-  if (xmlMatch) {
-    const xml = xmlMatch[0];
-    const explanation = stripFencedBlocks(content.replace(xml, '')).trim();
-    return { kind: 'replace_xml', xml, explanation };
-  }
-
-  // Rule 2: Look for fenced JSON commands
+  // Look for fenced JSON commands FIRST. Since we are moving to 100% JSON Commands architecture,
+  // we want to prioritize this and ignore any hallucinated XML if JSON commands exist.
   const jsonBlockMatch = content.match(/```json\s*\n([\s\S]*?)\n```/);
   if (jsonBlockMatch) {
     const jsonStr = jsonBlockMatch[1];
@@ -78,18 +82,37 @@ export function parseAssistantOutput(content: string): AssistantOutput {
       }
       return {
         kind: 'invalid_commands',
-        reason: 'JSON commands tidak sesuai schema',
+        reason: 'JSON commands array structure or properties are invalid',
         explanation: stripFencedBlocks(content.replace(jsonBlockMatch[0], '')).trim(),
       };
     } catch {
       return {
         kind: 'invalid_commands',
-        reason: 'Format JSON commands tidak valid',
+        reason: 'Malformed JSON inside markdown block',
         explanation: stripFencedBlocks(content.replace(jsonBlockMatch[0], '')).trim(),
       };
     }
   }
 
-  // Rule 3: Text only
+  // Fallback: If no JSON commands, look for XML (legacy / fallback)
+  const hasXmlStart = /<\?xml/i.test(content) || /<definitions/i.test(content);
+  const hasXmlEnd = /<\/(?:bpmn:)?definitions>/i.test(content);
+  
+  if (hasXmlStart && !hasXmlEnd) {
+    return {
+      kind: 'incomplete_xml',
+      reason: 'Diagram terlalu besar (XML terpotong). Gunakan JSON Commands secara bertahap.',
+      explanation: stripFencedBlocks(content).trim(),
+    };
+  }
+
+  const xmlMatch = content.match(XML_PATTERN);
+  if (xmlMatch) {
+    const xml = xmlMatch[0];
+    const explanation = stripFencedBlocks(content.replace(xml, '')).trim();
+    return { kind: 'replace_xml', xml, explanation };
+  }
+
+  // Text only
   return { kind: 'text_only', explanation: content.trim() };
 }
