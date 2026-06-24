@@ -1,0 +1,63 @@
+import { AlertCircle } from 'lucide-react';
+
+interface AlertBannersProps {
+  error: Error | null;
+  renderError: string | null;
+  lastFailedInput: string | null;
+  onRetry: () => void;
+  onDismissRenderError: () => void;
+}
+
+export function AlertBanners({
+  error,
+  renderError,
+  lastFailedInput,
+  onRetry,
+  onDismissRenderError,
+}: AlertBannersProps) {
+  return (
+    <>
+      {/* API Error Banner */}
+      {error && (
+        <div className="bg-red-50 border-b border-red-200 px-4 py-2 flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-red-900 font-medium">API Error</p>
+            <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Render Error Banner */}
+      {renderError && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-amber-900 font-medium">Diagram Render Warning</p>
+              <p className="text-xs text-amber-800 mt-0.5 break-words">{renderError}</p>
+            </div>
+            <div className="flex gap-2 ml-2">
+              {lastFailedInput && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="text-amber-700 hover:text-amber-800 text-xs font-medium whitespace-nowrap px-2 py-1 border border-amber-300 rounded"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onDismissRenderError}
+                className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
