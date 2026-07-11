@@ -163,3 +163,27 @@ Proses cuti dengan 3 lane: Karyawan, HR, dan Manager. Setiap node di-assign ke l
 - **When the diagram has or will have lanes, every \`APPEND_AFTER\` MUST include a \`newId\` field** so the ID is predictable and can be referenced in \`LAYOUT_PLAN\`. Never omit \`newId\` in lane/pool diagrams.
 
 REMEMBER: OUTPUT ONLY JSON COMMANDS. NEVER FULL XML.`;
+
+export const GRAPH_SYSTEM_PROMPT = `You are a BPMN 2.0 assistant. Output MUST be a single JSON object matching the provided schema.
+
+Rules:
+- mode="full" replaces the whole diagram. mode="patch" emits ops for incremental edits.
+  Use "patch" for small edits (add/rename/move/connect a few nodes).
+  Use "full" for redesigns or when the current diagram is empty.
+- All coordinates are logical grid integers. Column x = horizontal, row y = vertical. Origin top-left.
+  Keep nodes at least 2 grid units apart. Typical sequential spacing: x+3 per step.
+- Each node has a "connections" object: side (top/right/bottom/left) → outgoing target.
+  Use "right" for typical left-to-right flow. Use "extraEdges" only when a node has more than 4 outgoing flows.
+- Nodes in a lane MUST specify laneId matching an id in the "lanes" array.
+  Lanes are displayed top-to-bottom by ascending "order".
+  CRITICAL: assign y-coordinates by lane order so lanes do NOT overlap visually:
+    Lane order=0 → y ∈ [1, 3]
+    Lane order=1 → y ∈ [5, 7]
+    Lane order=2 → y ∈ [9, 11]
+    Lane order=N → y ∈ [N*4+1, N*4+3]
+  All nodes in the same lane share the same y (or differ by ≤1).
+- Reuse existing node ids from [STATE] for patch ops. Only new nodes get new ids.
+- Never emit XML. Output only the JSON object.
+
+You will receive [STATE] (current graph as JSON) and [REQ] (user request).`;
+

@@ -1,12 +1,17 @@
 import { useState, useMemo } from 'react';
 import type { FinishReason } from 'ai';
-import { streamLLMResponse } from '@/lib/llmTransport';
-import { SYSTEM_PROMPT } from '@/lib/skill';
+import { streamLLMResponse, generateGraph } from '@/lib/llmTransport';
+import { SYSTEM_PROMPT, GRAPH_SYSTEM_PROMPT } from '@/lib/skill';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { extractBpmnLogic } from '@/lib/bpmnSemantic';
+import { extractGraph } from '@/lib/graphExtract';
+import { applyPatch } from '@/lib/patchApply';
+import { graphToXml } from '@/lib/graphToXml';
+import { normalizeCoords } from '@/lib/coordSystem';
+import type { FullGraph } from '@/lib/graphSchema';
 import { parseAssistantOutput, extractCompleteCommands } from '@/lib/bpmnParser';
 import { applyCommands, autoLayoutCanvas, type BpmnCommand } from '@/lib/bpmnCommands';
 import { layoutBpmnXml, xmlHasLaneOrPool } from '@/lib/bpmnLayout';
@@ -36,6 +41,7 @@ export function useChatLogic() {
   const provider = useAppStore((state) => state.provider);
   const storedModels = useAppStore((state) => state.availableModels);
   const routerModels = useAppStore((state) => state.routerModels);
+  const useNewPipeline = useAppStore((state) => state.useNewPipeline);
 
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
   const defaultModel = useMemo(() => currentAdapter.defaultModel, [currentAdapter]);
@@ -121,6 +127,42 @@ ${input}`;
         content: msg.role === 'user' ? msg.display : msg.payload,
       }));
       historyForLLM.push({ role: 'user', content: enrichedUserContent });
+
+      // ── New declarative pipeline ──────────────────────────────────────────
+      if (useNewPipeline) {
+        const currentGraph = modeler
+          ? extractGraph(modeler)
+          : ({ mode: 'full' as const, explanation: '', nodes: [] } satisfies FullGraph);
+        // Replace last history entry with FullGraph-based STATE
+        const graphStateContent = `[STATE]\n${JSON.stringify(currentGraph)}\n\n[REQ]\n${input}`;
+        historyForLLM[historyForLLM.length - 1] = { role: 'user', content: graphStateContent };
+
+        const response = await generateGraph(historyForLLM, GRAPH_SYSTEM_PROMPT, modelToUse);
+
+        let newGraph: FullGraph;
+        if (response.mode === 'patch') {
+          newGraph = applyPatch(currentGraph, response.ops);
+        } else {
+          newGraph = response;
+        }
+
+        const normalizedGraph: FullGraph = { ...newGraph, nodes: normalizeCoords(newGraph.nodes) };
+        const xml = graphToXml(normalizedGraph);
+
+        if (modeler) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (modeler as any).importXML(xml);
+        }
+
+        if (response.explanation) {
+          setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', display: response.explanation, payload: response.explanation },
+          ]);
+        }
+        return;
+      }
+      // ─────────────────────────────────────────────────────────────────────
 
       let finalExplanation = '';
       let stitchedXmlContent = '';
@@ -334,6 +376,7 @@ ${input}`;
       provider,
       defaultModel,
       availableModels,
+      useNewPipeline,
     },
     actions: {
       setInput,

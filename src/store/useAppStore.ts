@@ -21,7 +21,9 @@ interface AppState {
   setAvailableModels: (models: ModelOption[]) => void;
   setRouterBaseUrl: (url: string) => void;
   setRouterModels: (models: ModelOption[]) => void;
+  useNewPipeline: boolean;
   togglePropertiesPanel: () => void;
+  setUseNewPipeline: (v: boolean) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -51,6 +53,8 @@ export const useAppStore = create<AppState>()(
           isConfigured: computeConfigured(state.provider, state.apiKey, url),
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
+      useNewPipeline: false,
+      setUseNewPipeline: (v: boolean) => set({ useNewPipeline: v }),
       togglePropertiesPanel: () =>
         set((state) => ({
           propertiesPanelCollapsed: !state.propertiesPanelCollapsed,
