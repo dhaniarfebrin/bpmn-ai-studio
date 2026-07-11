@@ -1,4 +1,3 @@
-import type { FullGraph } from './graphSchema';
 import type { NodeType } from './graphSchema';
 import { nodeBounds, sideAnchor, type Bounds, type Side } from './coordSystem';
 
@@ -246,34 +245,4 @@ ${edgesXml}
 </bpmn:definitions>`;
 }
 
-// TEMP compat shim: converts legacy FullGraph → RenderGraph.
-// Used by declarative pipeline in useChatLogic.ts until Phase 4 removes that path.
-// Delete this + its import when the declarative pipeline is retired.
-export function fullGraphToRenderGraph(fg: FullGraph): RenderGraph {
-  const flows: RenderGraph['flows'] = [];
-  let seq = 0;
-  for (const n of fg.nodes) {
-    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
-      const c = n.connections[side];
-      if (c) flows.push({ id: `Flow_${++seq}`, from: n.id, to: c.toId, kind: c.kind, label: c.label });
-    }
-    for (const extra of n.extraEdges ?? []) {
-      flows.push({ id: `Flow_${++seq}`, from: n.id, to: extra.toId, kind: extra.kind, label: extra.label });
-    }
-  }
-  return {
-    processName: fg.pools?.[0]?.name ?? 'Process',
-    hasCollaboration: (fg.pools?.length ?? 0) > 0 || (fg.lanes?.length ?? 0) > 0,
-    pools: (fg.pools ?? []).map(p => ({ id: p.id, name: p.name })),
-    lanes: (fg.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order })),
-    nodes: fg.nodes.map(n => ({
-      id: n.id,
-      type: n.type,
-      name: n.name,
-      laneId: n.laneId,
-      center: n.center,
-      scale: n.scale,
-    })),
-    flows,
-  };
-}
+

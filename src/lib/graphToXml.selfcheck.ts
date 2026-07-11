@@ -15,7 +15,7 @@ function extractLaneBounds(xml: string): { id: string; y: number; height: number
 }
 
 const twoLaneGraph: RenderGraph = {
-  processName: 'Test',
+  processName: 'Process',
   hasCollaboration: true,
   pools: [],
   lanes: [
@@ -30,7 +30,7 @@ const twoLaneGraph: RenderGraph = {
 };
 
 const threeLaneGraph: RenderGraph = {
-  processName: 'Test',
+  processName: 'Process',
   hasCollaboration: true,
   pools: [],
   lanes: [
