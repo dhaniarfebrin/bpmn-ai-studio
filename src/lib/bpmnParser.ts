@@ -9,6 +9,107 @@ export type AssistantOutput =
 
 const XML_PATTERN = /<\?xml[\s\S]*?<\/(?:bpmn:)?definitions>/i;
 
+// Find start of JSON array in raw content, optionally after a ```json fence.
+function findJsonArrayStart(content: string): number {
+  const fenceMatch = content.match(/```json\s*\n/);
+  if (fenceMatch && fenceMatch.index != null) {
+    const afterFence = fenceMatch.index + fenceMatch[0].length;
+    const bracket = content.indexOf('[', afterFence);
+    if (bracket !== -1) return bracket;
+  }
+  return content.indexOf('[');
+}
+
+// Extract every complete top-level object from a (possibly truncated) JSON array text.
+// Returns objects successfully parsed and a truncated flag when the array/object is cut.
+export function extractCompleteCommands(content: string): {
+  commands: BpmnCommand[];
+  truncated: boolean;
+  explanation: string;
+} {
+  const arrayStart = findJsonArrayStart(content);
+  if (arrayStart === -1) {
+    return { commands: [], truncated: false, explanation: content.trim() };
+  }
+
+  const commands: BpmnCommand[] = [];
+  let i = arrayStart + 1;
+  let truncated = true;
+  let lastConsumed = arrayStart + 1;
+
+  const len = content.length;
+  while (i < len) {
+    const ch = content[i];
+    if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t' || ch === ',') {
+      i++;
+      continue;
+    }
+    if (ch === ']') {
+      truncated = false;
+      lastConsumed = i + 1;
+      break;
+    }
+    if (ch !== '{') {
+      i++;
+      continue;
+    }
+
+    // Walk balanced object honoring strings + escapes.
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+    let end = -1;
+    for (let j = i; j < len; j++) {
+      const c = content[j];
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (inString) {
+        if (c === '\\') {
+          escape = true;
+        } else if (c === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (c === '"') {
+        inString = true;
+        continue;
+      }
+      if (c === '{') {
+        depth++;
+      } else if (c === '}') {
+        depth--;
+        if (depth === 0) {
+          end = j;
+          break;
+        }
+      }
+    }
+    if (end === -1) break; // partial object -> stop, keep truncated=true
+
+    const objText = content.slice(i, end + 1);
+    try {
+      const parsed = JSON.parse(objText);
+      if (isValidCommand(parsed)) {
+        commands.push(parsed);
+      }
+    } catch {
+      // Skip invalid; continue scanning.
+    }
+    lastConsumed = end + 1;
+    i = end + 1;
+  }
+
+  // Strip JSON body from explanation.
+  const before = content.slice(0, arrayStart).replace(/```json\s*$/i, '');
+  const after = content.slice(lastConsumed).replace(/^\s*```/, '');
+  const explanation = stripFencedBlocks(before + '\n' + after).trim();
+
+  return { commands, truncated, explanation };
+}
+
 function isValidCommand(obj: unknown): obj is BpmnCommand {
   if (typeof obj !== 'object' || obj === null) return false;
   const cmd = obj as Record<string, unknown>;

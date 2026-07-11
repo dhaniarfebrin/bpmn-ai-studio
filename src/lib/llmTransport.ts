@@ -1,15 +1,17 @@
 import { streamText } from 'ai';
-import type { ModelMessage } from 'ai';
+import type { ModelMessage, FinishReason } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import type { ProviderId, UIMessage } from './providers';
+import { MAX_TOKENS } from './llmLimits';
 
 export interface StreamEvent {
   type: 'text_start' | 'text_delta' | 'text_end' | 'finish';
   text?: string;
+  finishReason?: FinishReason;
 }
 
 export async function* streamLLMResponse(
@@ -50,6 +52,16 @@ export async function* streamLLMResponse(
     } else if (provider === 'gemini') {
       const google = createGoogleGenerativeAI({ apiKey });
       modelInstance = google(modelToUse);
+    } else if (provider === 'router') {
+      const { routerBaseUrl } = state;
+      if (!routerBaseUrl) {
+        throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');
+      }
+      if (!modelToUse) {
+        throw new Error('No model selected. Please add and select a model in Settings.');
+      }
+      const router = createOpenAI({ apiKey, baseURL: routerBaseUrl });
+      modelInstance = router(modelToUse);
     } else {
       throw new Error(`Unsupported provider: ${provider}`);
     }
@@ -59,14 +71,15 @@ export async function* streamLLMResponse(
       system: systemPrompt,
       messages: formattedMessages,
       // @ts-expect-error - Mismatch between core ai and provider types
-      maxTokens: 8192,
+      maxTokens: MAX_TOKENS,
     });
 
     for await (const textPart of result.textStream) {
       yield { type: 'text_delta', text: textPart };
     }
 
-    yield { type: 'finish' };
+    const finishReason = await result.finishReason;
+    yield { type: 'finish', finishReason };
   } catch (error) {
     throw error instanceof Error ? error : new Error(String(error));
   }

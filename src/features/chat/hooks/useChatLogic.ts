@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import type { FinishReason } from 'ai';
 import { streamLLMResponse } from '@/lib/llmTransport';
 import { SYSTEM_PROMPT } from '@/lib/skill';
 import { useAppStore } from '@/store/useAppStore';
@@ -6,9 +7,14 @@ import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { extractBpmnLogic } from '@/lib/bpmnSemantic';
-import { parseAssistantOutput } from '@/lib/bpmnParser';
-import { applyCommands, autoLayoutCanvas } from '@/lib/bpmnCommands';
+import { parseAssistantOutput, extractCompleteCommands } from '@/lib/bpmnParser';
+import { applyCommands, autoLayoutCanvas, type BpmnCommand } from '@/lib/bpmnCommands';
 import { layoutBpmnXml, xmlHasLaneOrPool } from '@/lib/bpmnLayout';
+import {
+  MAX_CONTINUATION_ROUNDS,
+  COMMAND_BATCH_SIZE,
+  CONTINUATION_HINT,
+} from '@/lib/llmLimits';
 import type { UIMessage } from '@/lib/providers';
 import type { ChatMessage } from '../types';
 
@@ -29,14 +35,15 @@ export function useChatLogic() {
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
   const storedModels = useAppStore((state) => state.availableModels);
+  const routerModels = useAppStore((state) => state.routerModels);
 
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
   const defaultModel = useMemo(() => currentAdapter.defaultModel, [currentAdapter]);
 
-  const availableModels = useMemo(
-    () => (storedModels.length > 0 ? storedModels : fallbackModels[provider]),
-    [storedModels, provider]
-  );
+  const availableModels = useMemo(() => {
+    if (provider === 'router') return routerModels;
+    return storedModels.length > 0 ? storedModels : fallbackModels[provider];
+  }, [provider, storedModels, routerModels]);
 
   const handleLaneConversionConfirm = async () => {
     if (pendingLaneXml && getModeler()) {
@@ -99,78 +106,166 @@ ${input}`;
     setRenderError(null);
 
     try {
-      let assistantContent = '';
       const modelToUse = selectedModel.trim() || defaultModel;
 
-      // Build history for LLM with pruning: only latest user message carries [STATE]
-      // Sliding window: keep only the last 10 messages to save context token
+      if (provider === 'router' && !modelToUse) {
+        setRenderError('Pilih model dulu di dropdown. Tambahkan model di Settings.');
+        setIsLoading(false);
+        return;
+      }
+
+      // Sliding window base history; strip enrichment on old user turns.
       const recentMessages = messages.slice(-10);
       const historyForLLM: UIMessage[] = recentMessages.map((msg) => ({
         role: msg.role,
-        content:
-          msg.role === 'user'
-            ? msg.display // Old user message: strip enrichment, use display only
-            : msg.payload, // Assistant: use payload
+        content: msg.role === 'user' ? msg.display : msg.payload,
       }));
       historyForLLM.push({ role: 'user', content: enrichedUserContent });
 
-      const generator = streamLLMResponse(historyForLLM, SYSTEM_PROMPT, modelToUse);
+      let finalExplanation = '';
+      let stitchedXmlContent = '';
+      let handledAsCommands = false;
+      let handledAsXml = false;
+      let lastFinishReason: FinishReason | undefined;
+      let anyProgress = false;
 
-      for await (const event of generator) {
-        if (event.type === 'text_delta' && event.text) {
-          assistantContent += event.text;
+      for (let round = 0; round < MAX_CONTINUATION_ROUNDS; round++) {
+        let assistantContent = '';
+        let finishReason: FinishReason | undefined;
+
+        const generator = streamLLMResponse(historyForLLM, SYSTEM_PROMPT, modelToUse);
+        for await (const event of generator) {
+          if (event.type === 'text_delta' && event.text) {
+            assistantContent += event.text;
+          } else if (event.type === 'finish') {
+            finishReason = event.finishReason;
+          }
+        }
+        lastFinishReason = finishReason;
+
+        if (!assistantContent) break;
+        if (finishReason === 'content-filter' || finishReason === 'error') {
+          setRenderError(`LLM stopped: ${finishReason}`);
+          break;
+        }
+
+        const truncated = finishReason === 'length';
+        const hasJson = /```json/.test(assistantContent) || /^\s*\[/.test(assistantContent.trim());
+        const hasXml =
+          /<\?xml/i.test(assistantContent) || /<definitions/i.test(assistantContent);
+
+        if (hasJson && !handledAsXml) {
+          handledAsCommands = true;
+
+          let commands: BpmnCommand[] = [];
+          let explanation = '';
+          let invalidReason: string | null = null;
+
+          if (truncated) {
+            const extracted = extractCompleteCommands(assistantContent);
+            commands = extracted.commands;
+            explanation = extracted.explanation;
+          } else {
+            const parsed = parseAssistantOutput(assistantContent);
+            if (parsed.kind === 'commands') {
+              commands = parsed.commands;
+              explanation = parsed.explanation;
+            } else if (parsed.kind === 'invalid_commands') {
+              const extracted = extractCompleteCommands(assistantContent);
+              commands = extracted.commands;
+              explanation = extracted.explanation || parsed.explanation;
+              if (commands.length === 0) invalidReason = parsed.reason;
+            } else if ('explanation' in parsed) {
+              explanation = parsed.explanation;
+            }
+          }
+
+          if (explanation) {
+            finalExplanation += (finalExplanation ? '\n' : '') + explanation;
+          }
+
+          let appliedThisRound = 0;
+          const failedSummary: string[] = [];
+          if (modeler && commands.length > 0) {
+            for (let start = 0; start < commands.length; start += COMMAND_BATCH_SIZE) {
+              const batch = commands.slice(start, start + COMMAND_BATCH_SIZE);
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const result = applyCommands(modeler as any, batch);
+              appliedThisRound += result.ok;
+              if (result.failed.length > 0) {
+                failedSummary.push(
+                  ...result.failed.map((f) => `${f.cmd.action} (${f.reason})`)
+                );
+              }
+            }
+          }
+          if (appliedThisRound > 0) anyProgress = true;
+
+          if (failedSummary.length > 0) {
+            setRenderError(
+              `${appliedThisRound}/${commands.length} commands applied. Failed: ${failedSummary.join(', ')}`
+            );
+          } else if (invalidReason) {
+            setRenderError(`Diagram tidak diperbarui: ${invalidReason}.`);
+          }
+
+          if (!truncated) break;
+          if (appliedThisRound === 0) break; // no progress → stop
+
+          // Prepare continuation turn with fresh [STATE].
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const currentSemantic = modeler ? extractBpmnLogic(modeler as any) : { nodes: [] };
+          historyForLLM.push({ role: 'assistant', content: assistantContent });
+          historyForLLM.push({
+            role: 'user',
+            content: `[STATE]\n${JSON.stringify(currentSemantic)}\n\n[REQ]\n${CONTINUATION_HINT}`,
+          });
+        } else if (hasXml) {
+          handledAsXml = true;
+          stitchedXmlContent += assistantContent;
+          if (!truncated) break;
+          historyForLLM.push({ role: 'assistant', content: assistantContent });
+          historyForLLM.push({ role: 'user', content: CONTINUATION_HINT });
+        } else {
+          finalExplanation += (finalExplanation ? '\n' : '') + assistantContent.trim();
+          break;
         }
       }
 
-      if (assistantContent) {
-        const parsed = parseAssistantOutput(assistantContent);
-
-        // Execute canvas operations based on output kind
-        if (parsed.kind === 'commands' && modeler) {
+      if (handledAsCommands && modeler && anyProgress) {
+        try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const result = applyCommands(modeler as any, parsed.commands);
-          
-          if (result.failed.length > 0) {
-            const failedSummary = result.failed
-              .map((f) => `${f.cmd.action} (${f.reason})`)
-              .join(', ');
-            setRenderError(
-              `${result.ok}/${parsed.commands.length} commands applied. Failed: ${failedSummary}`
-            );
-          }
-
-          // Force auto-layout after applying commands to rectify nodes (XY, deduplication, overlapping)
-          // We apply this strictly to Lane/Pool configurations using our smart autoLayoutCanvas
-          try {
+          const currentGraph = extractBpmnLogic(modeler as any);
+          if (currentGraph.hasLanes || currentGraph.hasPools) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const currentGraph = extractBpmnLogic(modeler as any);
-            if (currentGraph.hasLanes || currentGraph.hasPools) {
+            autoLayoutCanvas(modeler as any);
+          } else {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const currentXml = await (modeler as any).saveXML({ format: true });
+            if (currentXml.xml) {
+              const layoutedXml = await layoutBpmnXml(currentXml.xml);
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              autoLayoutCanvas(modeler as any);
-            } else {
-               // Normal layout for non-collaboration processes
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const currentXml = await (modeler as any).saveXML({ format: true });
-              if (currentXml.xml) {
-                const layoutedXml = await layoutBpmnXml(currentXml.xml);
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                await (modeler as any).importXML(layoutedXml);
-              }
+              await (modeler as any).importXML(layoutedXml);
             }
-          } catch (layoutErr) {
-            console.warn('Failed to auto-layout after commands:', layoutErr);
           }
-
-        } else if (parsed.kind === 'replace_xml' && modeler) {
+        } catch (layoutErr) {
+          console.warn('Failed to auto-layout after commands:', layoutErr);
+        }
+      } else if (handledAsXml) {
+        const parsed = parseAssistantOutput(stitchedXmlContent);
+        if (parsed.kind === 'replace_xml' && modeler) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const currentGraph = extractBpmnLogic(modeler as any);
           const currentHasStructure = currentGraph.hasLanes || currentGraph.hasPools;
           const incomingHasLaneOrPool = xmlHasLaneOrPool(parsed.xml);
 
-          if (!currentHasStructure && incomingHasLaneOrPool && currentGraph.nodes.length > 0) {
+          if (
+            !currentHasStructure &&
+            incomingHasLaneOrPool &&
+            currentGraph.nodes.length > 0
+          ) {
             setPendingLaneXml(parsed.xml);
             setShowLaneConversionModal(true);
-            
             setMessages((prev) => [
               ...prev,
               {
@@ -191,20 +286,28 @@ ${input}`;
             const msg = err instanceof Error ? err.message : String(err);
             setRenderError(`Failed to import diagram: ${msg}`);
           }
+          if (parsed.explanation) finalExplanation = parsed.explanation;
         } else if (parsed.kind === 'incomplete_xml') {
           setRenderError(`Diagram tidak diperbarui: ${parsed.reason}.`);
           setLastFailedInput(userMessage.display);
-        } else if (parsed.kind === 'invalid_commands') {
-          setRenderError(`Diagram tidak diperbarui: ${parsed.reason}.`);
+          if (parsed.explanation) finalExplanation = parsed.explanation;
         }
+      }
 
-        // Push assistant message with explanation (XML/commands hidden from UI)
+      if (lastFinishReason === 'length' && handledAsCommands) {
+        setRenderError(
+          `Response terpotong setelah ${MAX_CONTINUATION_ROUNDS} kali percobaan. Coba minta lebih spesifik.`
+        );
+        setLastFailedInput(userMessage.display);
+      }
+
+      if (finalExplanation) {
         setMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
-            display: parsed.explanation,
-            payload: parsed.explanation,
+            display: finalExplanation,
+            payload: finalExplanation,
           },
         ]);
       }

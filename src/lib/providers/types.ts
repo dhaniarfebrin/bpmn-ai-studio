@@ -1,4 +1,4 @@
-export type ProviderId = 'openai' | 'anthropic' | 'gemini';
+export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'router';
 
 export interface UIMessage {
   role: 'user' | 'assistant' | 'system';
