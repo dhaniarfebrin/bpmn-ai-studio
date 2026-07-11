@@ -126,4 +126,23 @@ function assert(cond: boolean, msg: string) {
   assert(parsed.elements[0].laneId === 'lane_a', `4c: end-to-end parse — laneId set`);
 }
 
+// --- 5: Flat lanes missing "order" → backfilled from array index ---
+{
+  const flatNoOrder = {
+    version: 1,
+    description: 'Test',
+    meta: { createdAt: 'x', updatedAt: 'x', originalPrompt: 'x', editHistory: [] },
+    process: { id: 'p', name: 'P', kind: 'process' },
+    lanes: [
+      { id: 'lane_a', name: 'A' },
+      { id: 'lane_b', name: 'B' },
+    ],
+    elements: [{ id: 'e1', type: 'bpmn:StartEvent', name: 'S', laneId: 'lane_a' }],
+    flows: [],
+  };
+  const parsed = parseRichGraph(JSON.stringify(flatNoOrder));
+  assert(parsed.lanes?.[0].order === 0, `5a: lane[0].order backfilled to 0`);
+  assert(parsed.lanes?.[1].order === 1, `5b: lane[1].order backfilled to 1`);
+}
+
 console.log('richGraphParse selfcheck PASS');

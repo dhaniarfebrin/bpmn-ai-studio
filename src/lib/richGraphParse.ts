@@ -54,6 +54,11 @@ export function preprocessRichGraph(raw: unknown): unknown {
   }
   const lanes = [...laneById.values()];
 
+  // Backfill missing "order" from array index.
+  lanes.forEach((lane, idx) => {
+    if (typeof lane.order !== 'number') lane.order = idx;
+  });
+
   // 3. Synthesize default pool if lanes exist but no pools.
   if (lanes.length > 0 && pools.length === 0) {
     const processName =

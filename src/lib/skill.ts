@@ -59,7 +59,7 @@ Top-level fields (all required unless marked optional):
 - "lanes" is a TOP-LEVEL array. NEVER nest lanes inside pools.
 - Each element that belongs to a lane sets "laneId" directly. Do NOT use "elementRefs" inside a lane.
 - If any "pools" entry exists, "process.kind" MUST be "collaboration".
-- Each lane has an integer "order" (0 = topmost).
+- Each lane MUST include an integer "order" field (0 = topmost). This is REQUIRED.
 - Every lane MAY set "poolId" pointing to its owning pool.
 
 Example (2-lane fragment):
