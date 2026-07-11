@@ -118,6 +118,8 @@ export async function fetchAvailableModels(
       return fetchAnthropicModels(apiKey);
     case 'gemini':
       return fetchGeminiModels(apiKey);
+    case 'router':
+      throw new Error('Model list untuk Custom Router diisi manual di Settings.');
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -125,6 +127,7 @@ export async function fetchAvailableModels(
 
 // Fallback hardcoded models if API fetch fails
 export const fallbackModels: Record<ProviderId, ModelOption[]> = {
+  router: [],
   openai: [
     { id: 'gpt-4o', label: 'GPT-4o (Latest)', description: 'Most capable' },
     { id: 'gpt-4o-mini', label: 'GPT-4o Mini', description: 'Fast & efficient' },

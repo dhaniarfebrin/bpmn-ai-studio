@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { AlertCircle, Loader } from 'lucide-react';
+import { AlertCircle, Loader, Plus, Trash2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,11 @@ import { getProviderList } from '@/lib/providers';
 import { fetchAvailableModels, fallbackModels } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
 
+interface ModelRow {
+  id: string;
+  label: string;
+}
+
 interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,24 +31,65 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
+  // Router-specific local state
+  const [routerBaseUrl, setRouterBaseUrl] = useState('');
+  const [modelRows, setModelRows] = useState<ModelRow[]>([{ id: '', label: '' }]);
+
   const saveApiKey = useAppStore((state) => state.setApiKey);
   const setProvider = useAppStore((state) => state.setProvider);
   const setAvailableModels = useAppStore((state) => state.setAvailableModels);
-  
+  const storeSetRouterBaseUrl = useAppStore((state) => state.setRouterBaseUrl);
+  const setRouterModels = useAppStore((state) => state.setRouterModels);
+  const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
+  const storedRouterModels = useAppStore((state) => state.routerModels);
+
   const providers = useMemo(() => getProviderList(), []);
 
+  const handleProviderChange = (p: ProviderId) => {
+    setSelectedProvider(p);
+    setFetchError(null);
+    if (p === 'router') {
+      setRouterBaseUrl(storedRouterBaseUrl);
+      setModelRows(
+        storedRouterModels.length > 0
+          ? storedRouterModels.map((m) => ({ id: m.id, label: m.label }))
+          : [{ id: '', label: '' }]
+      );
+    }
+  };
+
+  const handleSaveRouter = () => {
+    const trimmedBaseUrl = routerBaseUrl.trim();
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey || !trimmedBaseUrl) return;
+
+    const validModels = modelRows
+      .filter((r) => r.id.trim())
+      .map((r) => ({ id: r.id.trim(), label: r.label.trim() || r.id.trim() }));
+
+    setProvider('router');
+    saveApiKey(trimmedKey);
+    storeSetRouterBaseUrl(trimmedBaseUrl);
+    setRouterModels(validModels);
+    setApiKey('');
+    onOpenChange(false);
+  };
+
   const handleSave = async () => {
+    if (selectedProvider === 'router') {
+      handleSaveRouter();
+      return;
+    }
+
     if (!apiKey.trim()) return;
 
     setIsFetching(true);
     setFetchError(null);
 
     try {
-      // Save configuration first
       setProvider(selectedProvider);
       saveApiKey(apiKey.trim());
 
-      // Fetch available models from provider API
       const models = await fetchAvailableModels(selectedProvider, apiKey.trim());
       setAvailableModels(models);
 
@@ -53,7 +99,6 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch models';
       setFetchError(errorMessage);
 
-      // Still save the API key even if model fetch fails, use fallback models
       setProvider(selectedProvider);
       saveApiKey(apiKey.trim());
       setAvailableModels(fallbackModels[selectedProvider]);
@@ -62,11 +107,24 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     }
   };
 
+  const addModelRow = () => setModelRows((prev) => [...prev, { id: '', label: '' }]);
+  const removeModelRow = (index: number) =>
+    setModelRows((prev) => prev.filter((_, i) => i !== index));
+  const updateModelRow = (index: number, field: 'id' | 'label', value: string) =>
+    setModelRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+
   const providerDescriptions: Record<ProviderId, string> = {
     openai: 'Use your OpenAI API key (starts with sk-)',
     anthropic: 'Use your Anthropic API key (starts with sk-ant-)',
     gemini: 'Use your Google AI API key from Google Cloud Console',
+    router: 'OpenAI-compatible proxy. Isi Base URL + API key + daftar model.',
   };
+
+  const isRouterSaveDisabled =
+    !apiKey.trim() || !routerBaseUrl.trim();
+
+  const isSaveDisabled =
+    selectedProvider === 'router' ? isRouterSaveDisabled : !apiKey.trim() || isFetching;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -74,7 +132,9 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
         <DialogHeader>
           <DialogTitle>AI Provider Configuration</DialogTitle>
           <DialogDescription>
-            Select your AI provider and enter your API key. We'll fetch available models.
+            {selectedProvider === 'router'
+              ? 'Configure your custom OpenAI-compatible proxy.'
+              : "Select your AI provider and enter your API key. We'll fetch available models."}
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -92,16 +152,13 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
 
           {/* Provider Selection */}
           <div className="space-y-2">
-            <label
-              htmlFor="provider"
-              className="text-sm font-medium text-slate-900"
-            >
+            <label htmlFor="provider" className="text-sm font-medium text-slate-900">
               AI Provider
             </label>
             <select
               id="provider"
               value={selectedProvider}
-              onChange={(e) => setSelectedProvider(e.target.value as ProviderId)}
+              onChange={(e) => handleProviderChange(e.target.value as ProviderId)}
               disabled={isFetching}
               className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-900 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
             >
@@ -111,23 +168,35 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-slate-500">
-              {providerDescriptions[selectedProvider]}
-            </p>
+            <p className="text-xs text-slate-500">{providerDescriptions[selectedProvider]}</p>
           </div>
+
+          {/* Router: Base URL */}
+          {selectedProvider === 'router' && (
+            <div className="space-y-2">
+              <label htmlFor="base-url" className="text-sm font-medium text-slate-900">
+                Base URL
+              </label>
+              <Input
+                id="base-url"
+                type="text"
+                placeholder="https://proxy.example.com/v1"
+                value={routerBaseUrl}
+                onChange={(e) => setRouterBaseUrl(e.target.value)}
+                className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500"
+              />
+            </div>
+          )}
 
           {/* API Key */}
           <div className="space-y-2">
-            <label
-              htmlFor="api-key"
-              className="text-sm font-medium text-slate-900"
-            >
+            <label htmlFor="api-key" className="text-sm font-medium text-slate-900">
               API Key
             </label>
             <Input
               id="api-key"
               type="password"
-              placeholder={`Enter your ${selectedProvider} API key`}
+              placeholder={`Enter your ${selectedProvider === 'router' ? 'proxy' : selectedProvider} API key`}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               onKeyDown={(e) => {
@@ -142,6 +211,48 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
               Stored locally in your browser only, never sent to any server.
             </p>
           </div>
+
+          {/* Router: Model List */}
+          {selectedProvider === 'router' && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-900">Model List</label>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {modelRows.map((row, index) => (
+                  <div key={index} className="flex gap-2 items-center">
+                    <Input
+                      placeholder="Model ID (e.g. openai/gpt-4o)"
+                      value={row.id}
+                      onChange={(e) => updateModelRow(index, 'id', e.target.value)}
+                      className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    />
+                    <Input
+                      placeholder="Label (optional)"
+                      value={row.label}
+                      onChange={(e) => updateModelRow(index, 'label', e.target.value)}
+                      className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 text-sm w-32"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeModelRow(index)}
+                      disabled={modelRows.length === 1}
+                      className="text-slate-400 hover:text-red-500 disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0"
+                      aria-label="Remove model"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addModelRow}
+                className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+              >
+                <Plus className="w-3 h-3" />
+                Add model
+              </button>
+            </div>
+          )}
         </div>
         <DialogFooter className="flex gap-2 justify-end">
           <Button
@@ -153,7 +264,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
           </Button>
           <Button
             onClick={handleSave}
-            disabled={!apiKey.trim() || isFetching}
+            disabled={isSaveDisabled}
             className="flex items-center gap-2"
           >
             {isFetching ? (

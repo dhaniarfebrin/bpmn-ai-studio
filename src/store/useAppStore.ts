@@ -3,15 +3,24 @@ import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 
+function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: string): boolean {
+  if (provider === 'router') return !!(apiKey && routerBaseUrl);
+  return !!apiKey;
+}
+
 interface AppState {
   provider: ProviderId;
   apiKey: string;
   isConfigured: boolean;
   propertiesPanelCollapsed: boolean;
   availableModels: ModelOption[];
+  routerBaseUrl: string;
+  routerModels: ModelOption[];
   setProvider: (provider: ProviderId) => void;
   setApiKey: (key: string) => void;
   setAvailableModels: (models: ModelOption[]) => void;
+  setRouterBaseUrl: (url: string) => void;
+  setRouterModels: (models: ModelOption[]) => void;
   togglePropertiesPanel: () => void;
 }
 
@@ -23,10 +32,25 @@ export const useAppStore = create<AppState>()(
       isConfigured: false,
       propertiesPanelCollapsed: false,
       availableModels: [],
-      setProvider: (provider: ProviderId) => set({ provider }),
+      routerBaseUrl: '',
+      routerModels: [],
+      setProvider: (provider: ProviderId) =>
+        set((state) => ({
+          provider,
+          isConfigured: computeConfigured(provider, state.apiKey, state.routerBaseUrl),
+        })),
       setApiKey: (key: string) =>
-        set((state) => ({ apiKey: key, isConfigured: !!(key && state.provider) })),
+        set((state) => ({
+          apiKey: key,
+          isConfigured: computeConfigured(state.provider, key, state.routerBaseUrl),
+        })),
       setAvailableModels: (models: ModelOption[]) => set({ availableModels: models }),
+      setRouterBaseUrl: (url: string) =>
+        set((state) => ({
+          routerBaseUrl: url,
+          isConfigured: computeConfigured(state.provider, state.apiKey, url),
+        })),
+      setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       togglePropertiesPanel: () =>
         set((state) => ({
           propertiesPanelCollapsed: !state.propertiesPanelCollapsed,

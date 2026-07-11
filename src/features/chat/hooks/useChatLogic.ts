@@ -35,14 +35,15 @@ export function useChatLogic() {
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
   const storedModels = useAppStore((state) => state.availableModels);
+  const routerModels = useAppStore((state) => state.routerModels);
 
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
   const defaultModel = useMemo(() => currentAdapter.defaultModel, [currentAdapter]);
 
-  const availableModels = useMemo(
-    () => (storedModels.length > 0 ? storedModels : fallbackModels[provider]),
-    [storedModels, provider]
-  );
+  const availableModels = useMemo(() => {
+    if (provider === 'router') return routerModels;
+    return storedModels.length > 0 ? storedModels : fallbackModels[provider];
+  }, [provider, storedModels, routerModels]);
 
   const handleLaneConversionConfirm = async () => {
     if (pendingLaneXml && getModeler()) {
@@ -106,6 +107,12 @@ ${input}`;
 
     try {
       const modelToUse = selectedModel.trim() || defaultModel;
+
+      if (provider === 'router' && !modelToUse) {
+        setRenderError('Pilih model dulu di dropdown. Tambahkan model di Settings.');
+        setIsLoading(false);
+        return;
+      }
 
       // Sliding window base history; strip enrichment on old user turns.
       const recentMessages = messages.slice(-10);

@@ -52,6 +52,16 @@ export async function* streamLLMResponse(
     } else if (provider === 'gemini') {
       const google = createGoogleGenerativeAI({ apiKey });
       modelInstance = google(modelToUse);
+    } else if (provider === 'router') {
+      const { routerBaseUrl } = state;
+      if (!routerBaseUrl) {
+        throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');
+      }
+      if (!modelToUse) {
+        throw new Error('No model selected. Please add and select a model in Settings.');
+      }
+      const router = createOpenAI({ apiKey, baseURL: routerBaseUrl });
+      modelInstance = router(modelToUse);
     } else {
       throw new Error(`Unsupported provider: ${provider}`);
     }
