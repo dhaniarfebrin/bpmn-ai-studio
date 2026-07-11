@@ -1,5 +1,4 @@
-import { graphToXml } from './graphToXml';
-import type { FullGraph } from './graphSchema';
+import { graphToXml, type RenderGraph } from './graphToXml';
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(`graphToXml selfcheck FAIL: ${msg}`);
@@ -15,32 +14,36 @@ function extractLaneBounds(xml: string): { id: string; y: number; height: number
   return results.sort((a, b) => a.y - b.y);
 }
 
-const twoLaneGraph: FullGraph = {
-  mode: 'full',
-  explanation: 'test',
+const twoLaneGraph: RenderGraph = {
+  processName: 'Test',
+  hasCollaboration: true,
+  pools: [],
   lanes: [
     { id: 'Lane_A', name: 'A', order: 0 },
     { id: 'Lane_B', name: 'B', order: 1 },
   ],
   nodes: [
-    { id: 'Start_1', type: 'bpmn:StartEvent', name: 'Start', laneId: 'Lane_A', center: { x: 2, y: 2 }, scale: 1, connections: {} },
-    { id: 'Task_1', type: 'bpmn:Task', name: 'Task', laneId: 'Lane_B', center: { x: 2, y: 6 }, scale: 1, connections: {} },
+    { id: 'Start_1', type: 'bpmn:StartEvent', name: 'Start', laneId: 'Lane_A', center: { x: 2, y: 2 }, scale: 1 },
+    { id: 'Task_1', type: 'bpmn:Task', name: 'Task', laneId: 'Lane_B', center: { x: 2, y: 6 }, scale: 1 },
   ],
+  flows: [],
 };
 
-const threeLaneGraph: FullGraph = {
-  mode: 'full',
-  explanation: 'test',
+const threeLaneGraph: RenderGraph = {
+  processName: 'Test',
+  hasCollaboration: true,
+  pools: [],
   lanes: [
     { id: 'Lane_A', name: 'A', order: 0 },
     { id: 'Lane_B', name: 'B', order: 1 },
     { id: 'Lane_C', name: 'C', order: 2 },
   ],
   nodes: [
-    { id: 'Start_1', type: 'bpmn:StartEvent', name: 'S', laneId: 'Lane_A', center: { x: 2, y: 2 }, scale: 1, connections: {} },
-    { id: 'Task_1', type: 'bpmn:Task', name: 'T', laneId: 'Lane_B', center: { x: 2, y: 6 }, scale: 1, connections: {} },
-    { id: 'End_1', type: 'bpmn:EndEvent', name: 'E', laneId: 'Lane_C', center: { x: 2, y: 10 }, scale: 1, connections: {} },
+    { id: 'Start_1', type: 'bpmn:StartEvent', name: 'S', laneId: 'Lane_A', center: { x: 2, y: 2 }, scale: 1 },
+    { id: 'Task_1', type: 'bpmn:Task', name: 'T', laneId: 'Lane_B', center: { x: 2, y: 6 }, scale: 1 },
+    { id: 'End_1', type: 'bpmn:EndEvent', name: 'E', laneId: 'Lane_C', center: { x: 2, y: 10 }, scale: 1 },
   ],
+  flows: [],
 };
 
 // Check 1: 2-lane graph — lanes touch (no gap)
@@ -53,7 +56,7 @@ assert(
   `2-lane gap: lane[0] bottom=${l2a.y + l2a.height} lane[1] top=${l2b.y}`,
 );
 
-// Check 2: 3-lane graph — all adjacent pairs touch, total height sums up
+// Check 2: 3-lane graph — all adjacent pairs touch
 const xml3 = graphToXml(threeLaneGraph);
 const lanes3 = extractLaneBounds(xml3);
 assert(lanes3.length === 3, `expected 3 lane shapes, got ${lanes3.length}`);

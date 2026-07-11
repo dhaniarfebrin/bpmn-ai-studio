@@ -1,9 +1,34 @@
-import type { FullGraph, Node } from './graphSchema';
+import type { FullGraph } from './graphSchema';
+import type { NodeType } from './graphSchema';
 import { nodeBounds, sideAnchor, type Bounds, type Side } from './coordSystem';
 
 const PAD = 50;
 const POOL_HEADER = 30; // left vertical strip
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
+
+// Public input type for the deterministic renderer.
+// Flat: nodes carry layout only; flows are a top-level list.
+export type RenderGraph = {
+  processName: string;
+  hasCollaboration: boolean;
+  pools: { id: string; name: string }[];
+  lanes: { id: string; name: string; order: number }[];
+  nodes: {
+    id: string;
+    type: NodeType;
+    name?: string;
+    laneId?: string;
+    center: { x: number; y: number };
+    scale: number;
+  }[];
+  flows: {
+    id: string;
+    from: string;
+    to: string;
+    kind: 'sequence' | 'message';
+    label?: string;
+  }[];
+};
 
 type Edge = {
   id: string;
@@ -28,21 +53,31 @@ function esc(s: string) {
 
 const OPP: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
-function collectEdges(nodes: Node[]): Edge[] {
-  const edges: Edge[] = [];
-  let seq = 0;
-  for (const node of nodes) {
-    for (const side of ['top', 'right', 'bottom', 'left'] as Side[]) {
-      const conn = node.connections[side];
-      if (conn) {
-        edges.push({ id: `Flow_${++seq}`, sourceId: node.id, targetId: conn.toId, fromSide: side, toSide: OPP[side], label: conn.label });
-      }
-    }
-    for (const extra of node.extraEdges ?? []) {
-      edges.push({ id: `Flow_${++seq}`, sourceId: node.id, targetId: extra.toId, fromSide: 'right', toSide: 'left', label: extra.label });
-    }
-  }
-  return edges;
+// Infer which side of the source a flow leaves from, based on target position.
+function inferSide(src: { x: number; y: number }, tgt: { x: number; y: number }): Side {
+  const dx = tgt.x - src.x;
+  const dy = tgt.y - src.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
+  return dy >= 0 ? 'bottom' : 'top';
+}
+
+function flowsToEdges(graph: RenderGraph): Edge[] {
+  const centerById = new Map<string, { x: number; y: number }>();
+  for (const n of graph.nodes) centerById.set(n.id, n.center);
+
+  return graph.flows.map(f => {
+    const src = centerById.get(f.from);
+    const tgt = centerById.get(f.to);
+    const fromSide: Side = src && tgt ? inferSide(src, tgt) : 'right';
+    return {
+      id: f.id,
+      sourceId: f.from,
+      targetId: f.to,
+      fromSide,
+      toSide: OPP[fromSide],
+      label: f.label,
+    };
+  });
 }
 
 function r(n: number) { return Math.round(n); }
@@ -60,30 +95,30 @@ function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
   return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">\n        <di:waypoint x="${r(wp1.x)}" y="${r(wp1.y)}" />\n        <di:waypoint x="${r(wp2.x)}" y="${r(wp2.y)}" />${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
-function nodeSemanticXml(n: Node): string {
+function nodeSemanticXml(n: RenderGraph['nodes'][number]): string {
   const tag = typeToXmlTag(n.type);
   return `    <${tag} id="${n.id}"${n.name ? ` name="${esc(n.name)}"` : ''} />`;
 }
 
-function flowSemanticXml(e: Edge, label?: string): string {
-  return `    <bpmn:sequenceFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${label ? ` name="${esc(label)}"` : ''} />`;
+function flowSemanticXml(e: Edge): string {
+  return `    <bpmn:sequenceFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${e.label ? ` name="${esc(e.label)}"` : ''} />`;
 }
 
-export function graphToXml(graph: FullGraph): string {
-  const edges = collectEdges(graph.nodes);
+export function graphToXml(graph: RenderGraph): string {
+  const edges = flowsToEdges(graph);
   const bmap = new Map<string, Bounds>();
   for (const n of graph.nodes) bmap.set(n.id, nodeBounds(n.type, n.center, n.scale));
 
-  const hasLanes = (graph.lanes?.length ?? 0) > 0;
+  const hasLanes = graph.lanes.length > 0;
 
   if (!hasLanes) return buildSimple(graph, edges, bmap);
   return buildWithLanes(graph, edges, bmap);
 }
 
-function buildSimple(graph: FullGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
+function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
   const processId = 'Process_1';
   const semantics = graph.nodes.map(nodeSemanticXml).join('\n');
-  const flows = edges.map(e => flowSemanticXml(e, e.label)).join('\n');
+  const flows = edges.map(flowSemanticXml).join('\n');
   const shapes = graph.nodes.map(n => shapeEl(`Shape_${n.id}`, n.id, bmap.get(n.id)!)).join('\n');
   const edgesXml = edges
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
@@ -122,13 +157,13 @@ function computeLaneBoundaries(
   return boundaries;
 }
 
-function buildWithLanes(graph: FullGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
+function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
   const processId = 'Process_1';
   const collabId = 'Collaboration_1';
   const participantId = 'Participant_1';
-  const poolName = graph.pools?.[0]?.name ?? 'Process';
+  const poolName = graph.pools[0]?.name ?? graph.processName ?? 'Process';
 
-  const sortedLanes = [...(graph.lanes ?? [])].sort((a, b) => a.order - b.order);
+  const sortedLanes = [...graph.lanes].sort((a, b) => a.order - b.order);
   const laneNodeMap = new Map<string, string[]>();
   for (const n of graph.nodes) {
     if (n.laneId) {
@@ -149,7 +184,7 @@ function buildWithLanes(graph: FullGraph, edges: Edge[], bmap: Map<string, Bound
   ].join('\n');
 
   const semantics = [laneSetXml, ...graph.nodes.map(nodeSemanticXml)].join('\n');
-  const flows = edges.map(e => flowSemanticXml(e, e.label)).join('\n');
+  const flows = edges.map(flowSemanticXml).join('\n');
 
   // Pool/lane bounds
   const allB = [...bmap.values()];
@@ -209,4 +244,36 @@ ${edgesXml}
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
+}
+
+// TEMP compat shim: converts legacy FullGraph → RenderGraph.
+// Used by declarative pipeline in useChatLogic.ts until Phase 4 removes that path.
+// Delete this + its import when the declarative pipeline is retired.
+export function fullGraphToRenderGraph(fg: FullGraph): RenderGraph {
+  const flows: RenderGraph['flows'] = [];
+  let seq = 0;
+  for (const n of fg.nodes) {
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      const c = n.connections[side];
+      if (c) flows.push({ id: `Flow_${++seq}`, from: n.id, to: c.toId, kind: c.kind, label: c.label });
+    }
+    for (const extra of n.extraEdges ?? []) {
+      flows.push({ id: `Flow_${++seq}`, from: n.id, to: extra.toId, kind: extra.kind, label: extra.label });
+    }
+  }
+  return {
+    processName: fg.pools?.[0]?.name ?? 'Process',
+    hasCollaboration: (fg.pools?.length ?? 0) > 0 || (fg.lanes?.length ?? 0) > 0,
+    pools: (fg.pools ?? []).map(p => ({ id: p.id, name: p.name })),
+    lanes: (fg.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order })),
+    nodes: fg.nodes.map(n => ({
+      id: n.id,
+      type: n.type,
+      name: n.name,
+      laneId: n.laneId,
+      center: n.center,
+      scale: n.scale,
+    })),
+    flows,
+  };
 }

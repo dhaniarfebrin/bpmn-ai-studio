@@ -9,7 +9,7 @@ import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { extractBpmnLogic } from '@/lib/bpmnSemantic';
 import { extractGraph } from '@/lib/graphExtract';
 import { applyPatch } from '@/lib/patchApply';
-import { graphToXml } from '@/lib/graphToXml';
+import { graphToXml, fullGraphToRenderGraph } from '@/lib/graphToXml';
 import { normalizeCoords } from '@/lib/coordSystem';
 import type { FullGraph } from '@/lib/graphSchema';
 import { parseAssistantOutput, extractCompleteCommands } from '@/lib/bpmnParser';
@@ -147,7 +147,7 @@ ${input}`;
         }
 
         const normalizedGraph: FullGraph = { ...newGraph, nodes: normalizeCoords(newGraph.nodes) };
-        const xml = graphToXml(normalizedGraph);
+        const xml = graphToXml(fullGraphToRenderGraph(normalizedGraph));
 
         if (modeler) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
