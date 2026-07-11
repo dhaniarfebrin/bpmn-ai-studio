@@ -28,6 +28,7 @@ export function BpmnCanvas() {
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
+  const clearRichGraph = useAppStore((state) => state.clearRichGraph);
   const togglePropertiesPanel = useAppStore(
     (state) => state.togglePropertiesPanel
   );
@@ -166,6 +167,7 @@ export function BpmnCanvas() {
     if (modelerRef.current) {
       try {
         localStorage.removeItem(LOCAL_STORAGE_KEY);
+        clearRichGraph();
         await modelerRef.current.importXML(emptyBpmnXML);
         if (canvasRef.current) {
           canvasRef.current.zoom('fit-viewport', 'auto');
@@ -175,7 +177,7 @@ export function BpmnCanvas() {
         console.error('Failed to reset diagram:', err);
       }
     }
-  }, []);
+  }, [clearRichGraph]);
 
   return (
     <div className="relative h-full w-full flex overflow-hidden">
