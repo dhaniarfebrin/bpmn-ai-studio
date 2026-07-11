@@ -90,6 +90,59 @@ function coerceConn(v: unknown): { toId: string; kind: 'sequence' | 'message'; l
   return { toId: String(o.toId ?? o.id ?? ''), kind: (o.kind as 'sequence' | 'message') ?? 'sequence', ...(o.label ? { label: String(o.label) } : {}) };
 }
 
+const OP_MAP: Record<string, string> = {
+  addNode: 'add_node',
+  removeNode: 'remove_node',
+  rename: 'rename',
+  moveNode: 'move',
+  setLane: 'set_lane',
+  connect: 'connect',
+  disconnect: 'disconnect',
+  addLane: 'add_lane',
+  removeLane: 'remove_lane',
+};
+
+function normalizeNode(n: Record<string, unknown>): Record<string, unknown> {
+  const node: Record<string, unknown> = { ...n };
+  if (node.label !== undefined && node.name === undefined) node.name = node.label;
+  if (node.connections && typeof node.connections === 'object') {
+    const coerced: Record<string, unknown> = {};
+    for (const [side, val] of Object.entries(node.connections as Record<string, unknown>)) {
+      coerced[side] = coerceConn(val);
+    }
+    node.connections = coerced;
+  } else {
+    node.connections = {};
+  }
+  if (Array.isArray(node.extraEdges)) {
+    node.extraEdges = node.extraEdges.map((e: unknown) => coerceConn(e));
+  }
+  return node;
+}
+
+function normalizeOp(raw: Record<string, unknown>): Record<string, unknown>[] {
+  const rawOp = String(raw.op ?? raw.type ?? '');
+  const op = OP_MAP[rawOp] ?? rawOp;
+
+  // updateNode with connections → expand to individual connect ops
+  if ((rawOp === 'updateNode' || rawOp === 'update_node') && raw.connections) {
+    const conns = raw.connections as Record<string, unknown>;
+    return Object.entries(conns).map(([side, val]) => {
+      const conn = coerceConn(val);
+      return { op: 'connect', fromId: raw.id, fromSide: side, toId: conn.toId, kind: conn.kind, ...(conn.label ? { label: conn.label } : {}) };
+    });
+  }
+
+  const normalized: Record<string, unknown> = { ...raw, op };
+  delete normalized.type;
+
+  if (op === 'add_node' && normalized.node && typeof normalized.node === 'object') {
+    normalized.node = normalizeNode(normalized.node as Record<string, unknown>);
+  }
+
+  return [normalized];
+}
+
 // Normalize raw parsed JSON to match GraphResponse schema
 function preprocessGraph(raw: unknown): unknown {
   if (typeof raw !== 'object' || !raw) return raw;
@@ -105,23 +158,12 @@ function preprocessGraph(raw: unknown): unknown {
 
   // Normalize nodes: "label" → "name", coerce connection values
   if (Array.isArray(obj.nodes)) {
-    obj.nodes = obj.nodes.map((n: Record<string, unknown>) => {
-      const node: Record<string, unknown> = { ...n };
-      if (node.label !== undefined && node.name === undefined) node.name = node.label;
-      if (node.connections && typeof node.connections === 'object') {
-        const coerced: Record<string, unknown> = {};
-        for (const [side, val] of Object.entries(node.connections as Record<string, unknown>)) {
-          coerced[side] = coerceConn(val);
-        }
-        node.connections = coerced;
-      } else {
-        node.connections = {};
-      }
-      if (Array.isArray(node.extraEdges)) {
-        node.extraEdges = node.extraEdges.map((e: unknown) => coerceConn(e));
-      }
-      return node;
-    });
+    obj.nodes = obj.nodes.map((n: Record<string, unknown>) => normalizeNode(n));
+  }
+
+  // Normalize patch ops: type→op, camelCase→snake_case, expand updateNode
+  if (Array.isArray(obj.ops)) {
+    obj.ops = (obj.ops as Record<string, unknown>[]).flatMap(normalizeOp);
   }
 
   return obj;
