@@ -160,5 +160,6 @@ Proses cuti dengan 3 lane: Karyawan, HR, dan Manager. Setiap node di-assign ke l
 - List EVERY node id that belongs in each lane. Nodes not listed are left where they are.
 - The array order of \`lanes\` defines the top-to-bottom visual order.
 - Failing to emit LAYOUT_PLAN causes nodes to appear in the wrong lane.
+- **When the diagram has or will have lanes, every \`APPEND_AFTER\` MUST include a \`newId\` field** so the ID is predictable and can be referenced in \`LAYOUT_PLAN\`. Never omit \`newId\` in lane/pool diagrams.
 
 REMEMBER: OUTPUT ONLY JSON COMMANDS. NEVER FULL XML.`;

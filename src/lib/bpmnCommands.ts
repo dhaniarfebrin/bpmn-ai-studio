@@ -557,26 +557,6 @@ export function applyCommands(modeler: BpmnModeler, commands: BpmnCommand[]): Co
             }
           }
 
-          // Reorder pool children lanes to match plan order (in-memory; affects autoLayoutCanvas iteration)
-          const planLaneIds = cmd.lanes.map((l) => l.id);
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          participants.forEach((pool: any) => {
-            if (!pool.children) return;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const laneChildren = pool.children.filter((c: any) => c.type === 'bpmn:Lane');
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const nonLaneChildren = pool.children.filter((c: any) => c.type !== 'bpmn:Lane');
-            laneChildren.sort((a: any, b: any) => {
-              const ai = planLaneIds.indexOf(a.id);
-              const bi = planLaneIds.indexOf(b.id);
-              if (ai === -1 && bi === -1) return 0;
-              if (ai === -1) return 1;
-              if (bi === -1) return -1;
-              return ai - bi;
-            });
-            pool.children = [...nonLaneChildren, ...laneChildren];
-          });
-
           break;
         }
 
