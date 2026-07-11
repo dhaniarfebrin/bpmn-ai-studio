@@ -13,7 +13,8 @@ export type BpmnCommand =
   | { action: 'DELETE_LANE'; laneId: string }
   | { action: 'RENAME_LANE'; laneId: string; name: string }
   | { action: 'MOVE_TO_LANE'; nodeId: string; laneId: string }
-  | { action: 'CREATE_POOL'; name: string; poolId?: string };
+  | { action: 'CREATE_POOL'; name: string; poolId?: string }
+  | { action: 'LAYOUT_PLAN'; lanes: Array<{ id: string; name?: string; nodes: string[] }> };
 
 export const ALLOWED_NODE_TYPES = [
   'bpmn:Task',
@@ -262,7 +263,13 @@ export function applyCommands(modeler: BpmnModeler, commands: BpmnCommand[]): Co
     return result;
   }
 
-  for (const cmd of commands) {
+  // Execute LAYOUT_PLAN last so node-creation commands run first.
+  const sorted = [
+    ...commands.filter((c) => c.action !== 'LAYOUT_PLAN'),
+    ...commands.filter((c) => c.action === 'LAYOUT_PLAN'),
+  ];
+
+  for (const cmd of sorted) {
     try {
       switch (cmd.action) {
         case 'APPEND_AFTER': {
@@ -475,6 +482,101 @@ export function applyCommands(modeler: BpmnModeler, commands: BpmnCommand[]): Co
           });
 
           result.ok++;
+          break;
+        }
+
+        case 'LAYOUT_PLAN': {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const participants = elementRegistry.filter((e: any) => e.type === 'bpmn:Participant');
+          if (participants.length === 0) {
+            throw new Error('No pools/lanes found; LAYOUT_PLAN requires an existing pool');
+          }
+
+          for (const laneEntry of cmd.lanes) {
+            // --- Ensure lane exists ---
+            let laneEl = elementRegistry.get(laneEntry.id);
+            if (!laneEl) {
+              if (!laneEntry.name) {
+                result.failed.push({ cmd, reason: `lane '${laneEntry.id}' not found and no name to create it` });
+                continue;
+              }
+              // Create lane (reuse CREATE_LANE path)
+              const pool = participants[participants.length - 1];
+              const newLane = modeling.createShape(
+                { type: 'bpmn:Lane', name: laneEntry.name },
+                { x: (pool.x || 100) + 30, y: pool.y || 100, width: (pool.width || 600) - 30, height: 150 },
+                pool
+              );
+              modeling.updateProperties(newLane, { name: laneEntry.name, id: laneEntry.id });
+              laneEl = elementRegistry.get(laneEntry.id) || newLane;
+              result.ok++;
+            }
+
+            // --- Move each node to this lane ---
+            for (const nodeId of laneEntry.nodes) {
+              const nodeEl = elementRegistry.get(nodeId);
+              if (!nodeEl) {
+                result.failed.push({ cmd, reason: `node '${nodeId}' not found for LAYOUT_PLAN` });
+                continue;
+              }
+
+              // Check current lane membership via flowNodeRef
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const allLanes = elementRegistry.filter((e: any) => e.type === 'bpmn:Lane');
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const currentLane = allLanes.find((l: any) =>
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                l.businessObject?.flowNodeRef?.some((ref: any) => ref.id === nodeId)
+              );
+
+              if (currentLane && currentLane.id === laneEntry.id) {
+                result.ok++; // already in right lane
+                continue;
+              }
+
+              // Move node to target lane (MOVE_TO_LANE logic)
+              const deltaX = laneEl.x - nodeEl.x + 50;
+              const deltaY = laneEl.y - nodeEl.y + 50;
+              modeling.moveElements([nodeEl], { x: deltaX, y: deltaY }, laneEl);
+
+              // Fix flowNodeRef deduplication
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              allLanes.forEach((l: any) => {
+                if (l.id !== laneEntry.id && l.businessObject?.flowNodeRef) {
+                  const refs = l.businessObject.flowNodeRef;
+                  const idx = refs.findIndex((r: any) => r.id === nodeId);
+                  if (idx !== -1) refs.splice(idx, 1);
+                }
+              });
+              if (laneEl.businessObject) {
+                const refs = laneEl.businessObject.flowNodeRef || [];
+                if (!laneEl.businessObject.flowNodeRef) laneEl.businessObject.flowNodeRef = refs;
+                if (!refs.find((r: any) => r.id === nodeId)) refs.push(nodeEl.businessObject);
+              }
+              result.ok++;
+            }
+          }
+
+          // Reorder pool children lanes to match plan order (in-memory; affects autoLayoutCanvas iteration)
+          const planLaneIds = cmd.lanes.map((l) => l.id);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          participants.forEach((pool: any) => {
+            if (!pool.children) return;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const laneChildren = pool.children.filter((c: any) => c.type === 'bpmn:Lane');
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const nonLaneChildren = pool.children.filter((c: any) => c.type !== 'bpmn:Lane');
+            laneChildren.sort((a: any, b: any) => {
+              const ai = planLaneIds.indexOf(a.id);
+              const bi = planLaneIds.indexOf(b.id);
+              if (ai === -1 && bi === -1) return 0;
+              if (ai === -1) return 1;
+              if (bi === -1) return -1;
+              return ai - bi;
+            });
+            pool.children = [...nonLaneChildren, ...laneChildren];
+          });
+
           break;
         }
 

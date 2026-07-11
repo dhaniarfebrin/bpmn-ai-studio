@@ -17,6 +17,7 @@ When responding, ALWAYS provide:
 - **CREATE_LANE**: name (string), optional laneId (string)
 - **DELETE_LANE**: laneId (string)
 - **RENAME_LANE**: laneId (string), name (string)
+- **LAYOUT_PLAN**: lanes (array). Each entry: { id (string), name? (string), nodes (string[]) }. Declares which nodes belong in which lane, and the top-to-bottom order of lanes. MANDATORY when diagram has or will have lanes. Place it FIRST in the array; engine executes it last automatically.
 
 ### 2. Node Commands
 - **CREATE_NODE**: Creates a new node from scratch (useful for empty diagrams). Requires: id (string), nodeType (string), optional name (string), optional laneId (string), optional poolId (string).
@@ -113,6 +114,37 @@ Saya membuat dua Lane (HRD dan Manager) di dalam Pool Perusahaan, dan memindahka
 ]
 \`\`\`
 
+### Example 4 — Lane assignment with LAYOUT_PLAN
+Input:
+\`\`\`
+[STATE]
+{"hasLanes":false,"hasPools":false,"nodes":[]}
+[REQ]
+Buat proses pengajuan cuti: Karyawan mengajukan dan menerima keputusan, HR memverifikasi, Manager menyetujui.
+\`\`\`
+
+Output:
+Proses cuti dengan 3 lane: Karyawan, HR, dan Manager. Setiap node di-assign ke lane yang tepat via LAYOUT_PLAN.
+
+\`\`\`json
+[
+  { "action": "LAYOUT_PLAN", "lanes": [
+    { "id": "Lane_Karyawan", "name": "Karyawan", "nodes": ["Start_1", "Task_Ajukan", "Task_Terima", "End_1"] },
+    { "id": "Lane_HR",       "name": "HR",        "nodes": ["Task_Verifikasi"] },
+    { "id": "Lane_Manager",  "name": "Manager",   "nodes": ["Task_Approve"] }
+  ]},
+  { "action": "CREATE_LANE", "name": "Karyawan", "laneId": "Lane_Karyawan" },
+  { "action": "CREATE_LANE", "name": "HR", "laneId": "Lane_HR" },
+  { "action": "CREATE_LANE", "name": "Manager", "laneId": "Lane_Manager" },
+  { "action": "CREATE_NODE", "id": "Start_1", "nodeType": "bpmn:StartEvent", "name": "Mulai", "laneId": "Lane_Karyawan" },
+  { "action": "APPEND_AFTER", "source": "Start_1", "nodeType": "bpmn:UserTask", "name": "Ajukan Cuti", "newId": "Task_Ajukan" },
+  { "action": "APPEND_AFTER", "source": "Task_Ajukan", "nodeType": "bpmn:UserTask", "name": "Verifikasi", "newId": "Task_Verifikasi" },
+  { "action": "APPEND_AFTER", "source": "Task_Verifikasi", "nodeType": "bpmn:UserTask", "name": "Approve Cuti", "newId": "Task_Approve" },
+  { "action": "APPEND_AFTER", "source": "Task_Approve", "nodeType": "bpmn:UserTask", "name": "Terima Keputusan", "newId": "Task_Terima" },
+  { "action": "APPEND_AFTER", "source": "Task_Terima", "nodeType": "bpmn:EndEvent", "name": "Selesai", "newId": "End_1" }
+]
+\`\`\`
+
 ## CRITICAL RULES FOR IDs & CONNECTING
 - When connecting nodes (\`CONNECT\` or \`APPEND_AFTER\`), you MUST USE the exact \`id\` string present in the \`[STATE]\`. Do not make up IDs that do not exist!
 - If you use \`CREATE_NODE\` with a specific \`id\`, you MUST use that exact same \`id\` when connecting it later.
@@ -121,5 +153,12 @@ Saya membuat dua Lane (HRD dan Manager) di dalam Pool Perusahaan, dan memindahka
 - \`CONNECT\` between nodes in the SAME pool creates a \`SequenceFlow\`.
 - \`CONNECT\` between nodes in DIFFERENT pools creates a \`MessageFlow\`.
 - Do NOT use \`APPEND_AFTER\` across different pools. Use \`CREATE_NODE\` in the target pool, then \`CONNECT\` them.
+
+## CRITICAL RULES FOR LANE ASSIGNMENT (LAYOUT_PLAN)
+- Whenever the diagram has or will have lanes, you MUST include a \`LAYOUT_PLAN\` command.
+- Place \`LAYOUT_PLAN\` as the FIRST item in the array. The engine will execute it last.
+- List EVERY node id that belongs in each lane. Nodes not listed are left where they are.
+- The array order of \`lanes\` defines the top-to-bottom visual order.
+- Failing to emit LAYOUT_PLAN causes nodes to appear in the wrong lane.
 
 REMEMBER: OUTPUT ONLY JSON COMMANDS. NEVER FULL XML.`;
