@@ -9,6 +9,9 @@ import type { ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS } from './llmLimits';
 import { GraphResponse } from './graphSchema';
 import type { GraphResponse as GraphResponseType } from './graphSchema';
+import { RichGraph } from './richGraphSchema';
+import type { RichGraph as RichGraphType } from './richGraphSchema';
+import { RICH_GRAPH_ANALYZE_PROMPT, RICH_GRAPH_EDIT_PROMPT } from './skill';
 
 export interface StreamEvent {
   type: 'text_start' | 'text_delta' | 'text_end' | 'finish';
@@ -73,15 +76,8 @@ export async function* streamLLMResponse(
 
 const RETRY_HINT = 'Your last response failed JSON parsing. Output ONLY a raw JSON object — no markdown fences, no extra text.';
 
-// Strip ```json ... ``` fences and find outermost JSON object
-function extractJson(text: string): string {
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (fence) return fence[1].trim();
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start >= 0 && end > start) return text.slice(start, end + 1);
-  return text.trim();
-}
+import { extractJson } from './richGraphParse';
+export { extractJson } from './richGraphParse';
 
 // Coerce model's shorthand connection formats into SideConnection objects
 function coerceConn(v: unknown): { toId: string; kind: 'sequence' | 'message'; label?: string } {
@@ -204,5 +200,58 @@ export async function generateGraph(
     ];
     const retryText = await collectStream(retryMessages, systemPrompt, customModel);
     return parseGraphResponse(retryText);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Semantic pipeline (Phase 3+): RichGraph transport
+// -----------------------------------------------------------------------------
+
+const RICH_RETRY_HINT =
+  'Your last response failed schema validation. Output ONLY the raw JSON object matching the RichGraph schema — no fences, no prose.';
+
+export function parseRichGraph(text: string): RichGraphType {
+  const json = extractJson(text);
+  const raw = JSON.parse(json);
+  return RichGraph.parse(raw);
+}
+
+export async function analyzeRichGraph(
+  prompt: string,
+  customModel?: string,
+): Promise<RichGraphType> {
+  const messages: UIMessage[] = [{ role: 'user', content: prompt }];
+  const text = await collectStream(messages, RICH_GRAPH_ANALYZE_PROMPT, customModel);
+  try {
+    return parseRichGraph(text);
+  } catch {
+    const retryMessages: UIMessage[] = [
+      ...messages,
+      { role: 'assistant', content: text },
+      { role: 'user', content: RICH_RETRY_HINT },
+    ];
+    const retryText = await collectStream(retryMessages, RICH_GRAPH_ANALYZE_PROMPT, customModel);
+    return parseRichGraph(retryText);
+  }
+}
+
+export async function editRichGraph(
+  current: RichGraphType,
+  prompt: string,
+  customModel?: string,
+): Promise<RichGraphType> {
+  const content = `[STATE]\n${JSON.stringify(current)}\n\n[REQ]\n${prompt}`;
+  const messages: UIMessage[] = [{ role: 'user', content }];
+  const text = await collectStream(messages, RICH_GRAPH_EDIT_PROMPT, customModel);
+  try {
+    return parseRichGraph(text);
+  } catch {
+    const retryMessages: UIMessage[] = [
+      ...messages,
+      { role: 'assistant', content: text },
+      { role: 'user', content: RICH_RETRY_HINT },
+    ];
+    const retryText = await collectStream(retryMessages, RICH_GRAPH_EDIT_PROMPT, customModel);
+    return parseRichGraph(retryText);
   }
 }
