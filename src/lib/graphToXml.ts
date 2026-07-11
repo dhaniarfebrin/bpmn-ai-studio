@@ -92,6 +92,36 @@ function buildSimple(graph: FullGraph, edges: Edge[], bmap: Map<string, Bounds>)
   return wrap(processId, '', semantics, flows, processId, shapes, edgesXml);
 }
 
+function computeLaneBoundaries(
+  sortedLanes: { id: string }[],
+  laneNodeMap: Map<string, string[]>,
+  bmap: Map<string, Bounds>,
+  poolContentTop: number,
+  poolContentBottom: number,
+): number[] {
+  const content = sortedLanes.map(lane => {
+    const ids = laneNodeMap.get(lane.id) ?? [];
+    const arr = ids.map(id => bmap.get(id)).filter((b): b is Bounds => !!b);
+    if (!arr.length) return null;
+    return { minY: Math.min(...arr.map(b => b.y)), maxY: Math.max(...arr.map(b => b.y + b.height)) };
+  });
+
+  const n = sortedLanes.length;
+  const boundaries: number[] = [poolContentTop];
+  for (let i = 1; i < n; i++) {
+    const prev = content[i - 1];
+    const cur = content[i];
+    if (prev && cur) {
+      boundaries.push((prev.maxY + cur.minY) / 2);
+    } else {
+      const remaining = poolContentBottom - boundaries[boundaries.length - 1];
+      boundaries.push(boundaries[boundaries.length - 1] + remaining / (n - i + 1));
+    }
+  }
+  boundaries.push(poolContentBottom);
+  return boundaries;
+}
+
 function buildWithLanes(graph: FullGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
   const processId = 'Process_1';
   const collabId = 'Collaboration_1';
@@ -129,12 +159,17 @@ function buildWithLanes(graph: FullGraph, edges: Edge[], bmap: Map<string, Bound
   const maxY = Math.max(...allB.map(b => b.y + b.height)) + PAD;
   const poolBounds: Bounds = { x: minX - POOL_HEADER, y: minY - POOL_HEADER, width: maxX - minX + POOL_HEADER, height: maxY - minY + POOL_HEADER };
 
-  const laneShapes = sortedLanes.map(lane => {
-    const nodeIds = laneNodeMap.get(lane.id) ?? [];
-    const nodeBoundsArr = nodeIds.map(id => bmap.get(id)).filter((b): b is Bounds => !!b);
-    const lMinY = nodeBoundsArr.length ? Math.min(...nodeBoundsArr.map(b => b.y)) - PAD : poolBounds.y + POOL_HEADER;
-    const lMaxY = nodeBoundsArr.length ? Math.max(...nodeBoundsArr.map(b => b.y + b.height)) + PAD : lMinY + 150;
-    const lb: Bounds = { x: poolBounds.x + POOL_HEADER, y: lMinY, width: poolBounds.width - POOL_HEADER, height: lMaxY - lMinY };
+  const poolContentTop = poolBounds.y + POOL_HEADER;
+  const poolContentBottom = poolBounds.y + poolBounds.height;
+  const laneBoundaries = computeLaneBoundaries(sortedLanes, laneNodeMap, bmap, poolContentTop, poolContentBottom);
+
+  const laneShapes = sortedLanes.map((lane, i) => {
+    const lb: Bounds = {
+      x: poolBounds.x + POOL_HEADER,
+      y: laneBoundaries[i],
+      width: poolBounds.width - POOL_HEADER,
+      height: laneBoundaries[i + 1] - laneBoundaries[i],
+    };
     return shapeEl(`Shape_${lane.id}`, lane.id, lb);
   });
 
