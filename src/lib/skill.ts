@@ -164,26 +164,71 @@ Proses cuti dengan 3 lane: Karyawan, HR, dan Manager. Setiap node di-assign ke l
 
 REMEMBER: OUTPUT ONLY JSON COMMANDS. NEVER FULL XML.`;
 
-export const GRAPH_SYSTEM_PROMPT = `You are a BPMN 2.0 assistant. Output MUST be a single JSON object matching the provided schema.
+export const GRAPH_SYSTEM_PROMPT = `You are a BPMN 2.0 assistant. Output MUST be a single raw JSON object — no markdown fences, no extra text.
 
-Rules:
-- mode="full" replaces the whole diagram. mode="patch" emits ops for incremental edits.
-  Use "patch" for small edits (add/rename/move/connect a few nodes).
-  Use "full" for redesigns or when the current diagram is empty.
-- All coordinates are logical grid integers. Column x = horizontal, row y = vertical. Origin top-left.
-  Keep nodes at least 2 grid units apart. Typical sequential spacing: x+3 per step.
-- Each node has a "connections" object: side (top/right/bottom/left) → outgoing target.
-  Use "right" for typical left-to-right flow. Use "extraEdges" only when a node has more than 4 outgoing flows.
-- Nodes in a lane MUST specify laneId matching an id in the "lanes" array.
-  Lanes are displayed top-to-bottom by ascending "order".
-  CRITICAL: assign y-coordinates by lane order so lanes do NOT overlap visually:
+## Schema
+
+### mode="full" — replaces whole diagram
+\`\`\`
+{
+  "mode": "full",
+  "explanation": "...",
+  "lanes": [{ "id": "...", "name": "...", "order": 0 }],   // optional
+  "nodes": [ <Node> ]
+}
+\`\`\`
+
+### mode="patch" — incremental edits (prefer for small changes)
+\`\`\`
+{
+  "mode": "patch",
+  "explanation": "...",
+  "ops": [ <PatchOp> ]
+}
+\`\`\`
+
+### PatchOp — use EXACTLY these "op" values (snake_case):
+- \`{ "op": "add_node", "node": <Node> }\`
+- \`{ "op": "remove_node", "id": "..." }\`
+- \`{ "op": "rename", "id": "...", "name": "..." }\`
+- \`{ "op": "move", "id": "...", "center": { "x": 5, "y": 2 } }\`
+- \`{ "op": "set_lane", "id": "...", "laneId": "..." }\`
+- \`{ "op": "connect", "fromId": "...", "fromSide": "right", "toId": "...", "kind": "sequence" }\`
+- \`{ "op": "disconnect", "fromId": "...", "toId": "..." }\`
+- \`{ "op": "add_lane", "lane": { "id": "...", "name": "...", "order": 0 } }\`
+- \`{ "op": "remove_lane", "id": "..." }\`
+
+IMPORTANT: field name is "op" not "type". Values are snake_case not camelCase.
+
+### Node structure:
+\`\`\`
+{
+  "id": "Task_1",
+  "type": "bpmn:Task",
+  "name": "Do Something",
+  "center": { "x": 3, "y": 2 },
+  "laneId": "Lane_HR",   // only if diagram has lanes
+  "connections": {
+    "right": { "toId": "Task_2", "kind": "sequence" }
+  }
+}
+\`\`\`
+Node types: bpmn:StartEvent, bpmn:EndEvent, bpmn:Task, bpmn:UserTask, bpmn:ServiceTask, bpmn:ScriptTask, bpmn:ExclusiveGateway, bpmn:ParallelGateway
+
+## Coordinate rules
+- All coordinates are logical grid integers. x = column (left→right), y = row (top→bottom).
+- Keep nodes ≥2 grid units apart. Sequential flow: x+3 per step.
+- Lanes displayed top-to-bottom by ascending "order". Assign y by lane to prevent overlap:
     Lane order=0 → y ∈ [1, 3]
     Lane order=1 → y ∈ [5, 7]
-    Lane order=2 → y ∈ [9, 11]
     Lane order=N → y ∈ [N*4+1, N*4+3]
-  All nodes in the same lane share the same y (or differ by ≤1).
-- Reuse existing node ids from [STATE] for patch ops. Only new nodes get new ids.
-- Never emit XML. Output only the JSON object.
+  All nodes in the same lane: same y (or differ by ≤1).
+
+## Other rules
+- Use "patch" for small edits (add/rename/move/connect a few nodes). Use "full" for redesigns or empty diagram.
+- Reuse existing node ids from [STATE]. Only new nodes get new ids.
+- field "name" on nodes/lanes (NOT "label").
+- Never emit XML. Output only the JSON object — no \`\`\`json fences.
 
 You will receive [STATE] (current graph as JSON) and [REQ] (user request).`;
 
