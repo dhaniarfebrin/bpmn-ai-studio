@@ -1,4 +1,4 @@
-import { streamText, generateText } from 'ai';
+import { streamText } from 'ai';
 import type { ModelMessage, FinishReason } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -133,46 +133,34 @@ function parseGraphResponse(text: string): GraphResponseType {
   return GraphResponse.parse(preprocessGraph(raw));
 }
 
+async function collectStream(
+  messages: UIMessage[],
+  systemPrompt: string,
+  customModel?: string,
+): Promise<string> {
+  let text = '';
+  for await (const event of streamLLMResponse(messages, systemPrompt, customModel)) {
+    if (event.type === 'text_delta' && event.text) text += event.text;
+  }
+  return text;
+}
+
 export async function generateGraph(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
 ): Promise<GraphResponseType> {
-  const state = useAppStore.getState();
-  const { provider, apiKey } = state;
-
-  if (!apiKey) throw new Error('API Key is required. Please configure it in Settings.');
-
-  const adapter = getAdapter(provider as ProviderId);
-  const modelToUse = customModel || adapter.defaultModel;
-  const formattedMessages: ModelMessage[] = messages
-    .filter((m) => m.role !== 'system')
-    .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
-
-  const modelInstance = buildModelInstance(provider as ProviderId, apiKey, modelToUse, state.routerBaseUrl);
-
+  const text = await collectStream(messages, systemPrompt, customModel);
   try {
-    const result = await generateText({
-      model: modelInstance,
-      system: systemPrompt,
-      messages: formattedMessages,
-      // @ts-expect-error - Mismatch between core ai and provider types
-      maxTokens: MAX_TOKENS,
-    });
-    return parseGraphResponse(result.text);
+    return parseGraphResponse(text);
   } catch {
-    // Single retry
-    const retryMessages: ModelMessage[] = [
-      ...formattedMessages,
-      { role: 'assistant', content: RETRY_HINT },
+    // Single retry: show model what it produced + ask for raw JSON
+    const retryMessages: UIMessage[] = [
+      ...messages,
+      { role: 'assistant', content: text },
+      { role: 'user', content: RETRY_HINT },
     ];
-    const retry = await generateText({
-      model: modelInstance,
-      system: systemPrompt,
-      messages: retryMessages,
-      // @ts-expect-error - Mismatch between core ai and provider types
-      maxTokens: MAX_TOKENS,
-    });
-    return parseGraphResponse(retry.text);
+    const retryText = await collectStream(retryMessages, systemPrompt, customModel);
+    return parseGraphResponse(retryText);
   }
 }
