@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
+import { ChatMessagesArea } from './ChatMessagesArea';
+import type { ChatMessage } from '../types';
+
+interface FloatingResponsePanelProps {
+  messages: ChatMessage[];
+  isLoading: boolean;
+}
+
+export function FloatingResponsePanel({ messages, isLoading }: FloatingResponsePanelProps) {
+  const [expanded, setExpanded] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const prevLengthRef = useRef(0);
+
+  // Auto-expand when a new assistant message arrives.
+  useEffect(() => {
+    const len = messages.length;
+    if (len > prevLengthRef.current) {
+      const last = messages[len - 1];
+      if (last?.role === 'assistant') {
+        setExpanded(true);
+      }
+    }
+    prevLengthRef.current = len;
+  }, [messages]);
+
+  // Scroll to bottom when expanded + messages change.
+  useEffect(() => {
+    if (expanded && messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [expanded, messages, isLoading]);
+
+  const assistantCount = messages.filter((m) => m.role === 'assistant').length;
+
+  // Nothing to show yet.
+  if (messages.length === 0 && !isLoading) return null;
+
+  return (
+    <div className="absolute bottom-4 left-4 z-10 w-80 max-w-[calc(100vw-2rem)]">
+      {expanded ? (
+        <div className="bg-white border border-slate-200 rounded-xl shadow-lg flex flex-col max-h-[65vh]">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-indigo-600" />
+              <span className="text-sm font-semibold text-slate-800">Assistant</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="text-slate-400 hover:text-slate-700"
+              aria-label="Collapse panel"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Messages */}
+          <div className="flex-1 overflow-hidden flex flex-col min-h-0">
+            <ChatMessagesArea
+              messages={messages}
+              isLoading={isLoading}
+              messagesEndRef={messagesEndRef}
+            />
+          </div>
+        </div>
+      ) : (
+        // Collapsed pill
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="flex items-center gap-2 bg-white border border-slate-200 rounded-full px-3 py-1.5 shadow-md text-sm text-slate-700 hover:bg-slate-50"
+          aria-label="Expand assistant panel"
+        >
+          <MessageSquare className="w-4 h-4 text-indigo-600" />
+          <span className="font-medium">Assistant</span>
+          {assistantCount > 0 && (
+            <span className="bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full px-1.5 py-0.5">
+              {assistantCount}
+            </span>
+          )}
+          <ChevronUp className="w-3 h-3 text-slate-400" />
+        </button>
+      )}
+    </div>
+  );
+}

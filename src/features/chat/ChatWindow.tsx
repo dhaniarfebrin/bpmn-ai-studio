@@ -1,25 +1,16 @@
 import { useRef } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
-import { ChatHeader } from './components/ChatHeader';
-import { ChatMessagesArea } from './components/ChatMessagesArea';
-import { ChatInputArea } from './components/ChatInputArea';
+import { FloatingResponsePanel } from './components/FloatingResponsePanel';
+import { FloatingPromptCard } from './components/FloatingPromptCard';
 import { LaneConversionModal } from './components/LaneConversionModal';
-import { AlertBanners } from './components/AlertBanners';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const handleFocusInput = () => {
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    actions.onSubmit(handleFocusInput);
+    actions.onSubmit(() => inputRef.current?.focus());
   };
 
   const handleDismissRenderError = () => {
@@ -28,24 +19,13 @@ export function ChatWindow() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white relative">
-      <ChatHeader isConfigured={state.isConfigured} provider={state.provider} />
-
-      <AlertBanners
-        error={state.error}
-        renderError={state.renderError}
-        lastFailedInput={state.lastFailedInput}
-        onRetry={actions.handleRetry}
-        onDismissRenderError={handleDismissRenderError}
-      />
-
-      <ChatMessagesArea
+    <>
+      <FloatingResponsePanel
         messages={state.messages}
         isLoading={state.isLoading}
-        messagesEndRef={messagesEndRef}
       />
 
-      <ChatInputArea
+      <FloatingPromptCard
         input={state.input}
         setInput={actions.setInput}
         selectedModel={state.selectedModel}
@@ -56,6 +36,11 @@ export function ChatWindow() {
         availableModels={state.availableModels}
         onSubmit={handleSubmit}
         inputRef={inputRef}
+        error={state.error}
+        renderError={state.renderError}
+        lastFailedInput={state.lastFailedInput}
+        onRetry={actions.handleRetry}
+        onDismissRenderError={handleDismissRenderError}
       />
 
       <LaneConversionModal
@@ -63,6 +48,6 @@ export function ChatWindow() {
         onConfirm={actions.handleLaneConversionConfirm}
         onCancel={actions.handleLaneConversionCancel}
       />
-    </div>
+    </>
   );
 }
