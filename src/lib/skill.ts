@@ -55,6 +55,33 @@ Top-level fields (all required unless marked optional):
     order=N → y ∈ [N*4+1, N*4+3]
 - If unsure, omit the "layout" field entirely — a deterministic pass will place the element.
 
+## Lane structure (CRITICAL)
+- "lanes" is a TOP-LEVEL array. NEVER nest lanes inside pools.
+- Each element that belongs to a lane sets "laneId" directly. Do NOT use "elementRefs" inside a lane.
+- If any "pools" entry exists, "process.kind" MUST be "collaboration".
+- Each lane has an integer "order" (0 = topmost).
+- Every lane MAY set "poolId" pointing to its owning pool.
+
+Example (2-lane fragment):
+{
+  "pools": [{ "id": "pool_1", "name": "Order Processing" }],
+  "lanes": [
+    { "id": "lane_customer", "name": "Customer", "order": 0, "poolId": "pool_1" },
+    { "id": "lane_staff", "name": "Staff", "order": 1, "poolId": "pool_1" }
+  ],
+  "elements": [
+    { "id": "elem_start", "type": "bpmn:StartEvent", "name": "Start", "laneId": "lane_customer", ... },
+    { "id": "elem_receive", "type": "bpmn:UserTask", "name": "Receive Order", "laneId": "lane_staff", ... }
+  ]
+}
+
+## Flow direction (CRITICAL)
+- Happy path flows LEFT-TO-RIGHT: for a flow source → target, prefer target.x > source.x.
+- On an ExclusiveGateway with N outgoing flows:
+    - ONE happy branch continues to the RIGHT (target.x > gateway.x, same y band).
+    - Non-happy branches (reject, error, cancel) go DOWN (target.y > gateway.y, target.x roughly equal to gateway.x).
+- Loop-back / rework flows may go LEFT (target.x < source.x). Use sparingly.
+
 ## Output rules
 - "description" is user-facing. Always English. 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
@@ -84,5 +111,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Update "description" to reflect the NEW state as a whole, not the diff.
 - Reuse layout coordinates for unchanged elements. Assign new coords only for added or moved elements. Prefer omitting "layout" for auto-placement.
 - Follow the same coordinate rules as the analyzer (integer grid, lane y-rule).
+- Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
+- Follow the same flow direction rules: happy path left-to-right; ExclusiveGateway happy branch continues right, non-happy branch (reject/error/cancel) goes down.
 - All ids must be unique across elements + flows + lanes + pools.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
