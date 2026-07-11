@@ -2,10 +2,24 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import {
+  loadRichGraph,
+  saveRichGraph,
+  clearRichGraph as clearStoredRichGraph,
+  capEditHistory,
+} from '@/lib/richGraphStorage';
 
 function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: string): boolean {
   if (provider === 'router') return !!(apiKey && routerBaseUrl);
   return !!apiKey;
+}
+
+function normalizeRichGraph(g: RichGraph): RichGraph {
+  return {
+    ...g,
+    meta: { ...g.meta, editHistory: capEditHistory(g.meta.editHistory) },
+  };
 }
 
 interface AppState {
@@ -16,14 +30,15 @@ interface AppState {
   availableModels: ModelOption[];
   routerBaseUrl: string;
   routerModels: ModelOption[];
+  richGraph: RichGraph | null;
   setProvider: (provider: ProviderId) => void;
   setApiKey: (key: string) => void;
   setAvailableModels: (models: ModelOption[]) => void;
   setRouterBaseUrl: (url: string) => void;
   setRouterModels: (models: ModelOption[]) => void;
-  useNewPipeline: boolean;
   togglePropertiesPanel: () => void;
-  setUseNewPipeline: (v: boolean) => void;
+  setRichGraph: (g: RichGraph) => void;
+  clearRichGraph: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -53,8 +68,16 @@ export const useAppStore = create<AppState>()(
           isConfigured: computeConfigured(state.provider, state.apiKey, url),
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
-      useNewPipeline: false,
-      setUseNewPipeline: (v: boolean) => set({ useNewPipeline: v }),
+      richGraph: loadRichGraph(),
+      setRichGraph: (g: RichGraph) => {
+        const normalized = normalizeRichGraph(g);
+        saveRichGraph(normalized);
+        set({ richGraph: normalized });
+      },
+      clearRichGraph: () => {
+        clearStoredRichGraph();
+        set({ richGraph: null });
+      },
       togglePropertiesPanel: () =>
         set((state) => ({
           propertiesPanelCollapsed: !state.propertiesPanelCollapsed,
@@ -62,6 +85,11 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'bpmn-ai-storage',
+      partialize: (state) => {
+        const { richGraph: _r, setRichGraph: _s, clearRichGraph: _c, ...rest } = state;
+        void _r; void _s; void _c;
+        return rest;
+      },
     }
   )
 );

@@ -5,12 +5,11 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 ## Features
 
 - **Chat-driven diagram generation** — type a requirement, get a rendered BPMN diagram
-- **Incremental editing** — ask to add, rename, move, or connect nodes without regenerating the whole diagram
+- **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Lanes & pools** — multi-lane collaboration diagrams with correct visual tiling
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, or any OpenAI-compatible proxy
-- **Dual pipeline mode**:
-  - *Commands pipeline* (default) — JSON command array interpreted by bpmn-js modeler API
-  - *Declarative pipeline* (experimental, toggle in Settings) — structured graph schema with Zod validation, XML generation, and patch ops
+- **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
+- **Bounded edit history** — last 20 edits kept in `meta.editHistory`
 
 ## Tech stack
 
@@ -35,6 +34,8 @@ bun run dev   # or npm run dev
 
 Open `http://localhost:5173`, click the settings icon, enter your API key and select a model.
 
+Tip: the semantic pipeline needs a model with strong structured-JSON output (GPT-4o, Claude Opus/Sonnet, Gemini Pro).
+
 ## Configuration
 
 Open **Settings** (gear icon) to configure:
@@ -45,7 +46,6 @@ Open **Settings** (gear icon) to configure:
 | API Key | Provider API key |
 | Base URL | Required when provider is `router` — OpenAI-compatible endpoint |
 | Model | Model ID to use (depends on provider) |
-| Use New Pipeline | Toggle experimental declarative schema pipeline |
 
 Settings are persisted in `localStorage`.
 
@@ -54,59 +54,50 @@ Settings are persisted in `localStorage`.
 ```
 src/
   features/
-    bpmn/        # BpmnModeler component (bpmn-js wrapper)
-    chat/        # Chat panel, useChatLogic hook
+    bpmn/                          # BpmnCanvas + BpmnModelerContext (bpmn-js wrapper)
+    chat/                          # Floating chat UI, useChatLogic hook
   components/
     SettingsModal.tsx
     ResetConfirmModal.tsx
   lib/
-    providers/         # LLM provider adapters (OpenAI / Anthropic / Gemini / Router)
-    skill.ts           # System prompts (commands pipeline + declarative pipeline)
-    llmTransport.ts    # streamLLMResponse, generateGraph, preprocessGraph
-    graphSchema.ts     # Zod schemas: Node, Lane, Pool, FullGraph, PatchOp, GraphResponse
-    graphToXml.ts      # FullGraph → BPMN 2.0 XML string
-    graphExtract.ts    # bpmn-js modeler → FullGraph (for patch mode context)
-    coordSystem.ts     # Logical grid → pixel coordinate system (CELL_SIZE=100)
-    patchApply.ts      # Apply PatchOp array onto FullGraph
-    bpmnCommands.ts    # Command executor for old pipeline (APPEND_AFTER, CONNECT, etc.)
-    bpmnParser.ts      # Parse AI command array from chat response
+    providers/                     # LLM provider adapters (OpenAI / Anthropic / Gemini / Router)
+    skill.ts                       # RICH_GRAPH_ANALYZE_PROMPT + RICH_GRAPH_EDIT_PROMPT
+    llmTransport.ts                # streamLLMResponse, analyzeRichGraph, editRichGraph
+    richGraphSchema.ts             # Zod schema for RichGraph
+    richGraphStorage.ts            # localStorage load/save/clear + editHistory cap
+    richGraphParse.ts              # extractJson + parseRichGraph (tsx-friendly)
+    richGraphToRender.ts           # RichGraph → RenderGraph (auto-layout fallback)
+    graphToXml.ts                  # RenderGraph → BPMN 2.0 XML string
+    graphSchema.ts                 # Shared NodeType enum
+    coordSystem.ts                 # Logical grid → pixel (CELL_SIZE=100)
   store/
-    useAppStore.ts     # Zustand store: provider, apiKey, model, messages, useNewPipeline
+    useAppStore.ts                 # Zustand store: provider, apiKey, model, richGraph
 ```
 
-## Pipelines
+## Pipeline
 
-### Commands pipeline (default)
+Single semantic path — user prompt → LLM returns a full RichGraph JSON → save to `localStorage` → convert to `RenderGraph` (with deterministic auto-layout for missing coords) → serialize to BPMN 2.0 XML → import into bpmn-js.
 
-AI outputs a JSON array of commands (`CREATE_NODE`, `APPEND_AFTER`, `CONNECT`, `LAYOUT_PLAN`, …). These are executed directly against the bpmn-js modeler API. Works with all providers.
-
-### Declarative schema pipeline (experimental)
-
-AI outputs a single structured JSON object validated by Zod:
-
-- **`mode: "full"`** — replaces the whole diagram. AI returns `{ nodes, lanes, pools }`.
-- **`mode: "patch"`** — incremental edit. AI returns `{ ops: PatchOp[] }`.
-
-The pipeline: `generateGraph` → `preprocessGraph` (normalise model output) → Zod parse → `applyPatch` or replace → `graphToXml` → `modeler.importXML`.
-
-Patch ops: `add_node`, `remove_node`, `rename`, `move`, `set_lane`, `connect`, `disconnect`, `add_lane`, `remove_lane`.
+- First prompt on empty state → `analyzeRichGraph(prompt)`.
+- Subsequent prompts → `editRichGraph(currentGraph, prompt)`, which returns the fully updated RichGraph (no diffs, no patches).
+- The chat only ever displays `richGraph.description` — element metadata stays internal.
+- On page reload, the app restores the last diagram from `localStorage` key `bpmn-studio.richGraph.v1`.
 
 ## Development
 
 ```bash
-# Type check
-npx tsc --noEmit
+# Type check + build
+bun run build
 
 # Lint
 bun run lint
 
-# Build
-bun run build
-
-# Run selfchecks (no test framework needed)
+# Selfchecks (no test framework needed)
+npx tsx src/lib/richGraphSchema.selfcheck.ts
 npx tsx src/lib/graphToXml.selfcheck.ts
-npx tsx src/lib/patchApply.selfcheck.ts
-npx tsx src/lib/bpmnParser.selfcheck.ts
+npx tsx src/lib/richGraphToRender.selfcheck.ts
+npx tsx src/lib/semanticRender.selfcheck.ts
+npx tsx src/lib/llmTransport.selfcheck.ts
 ```
 
 ## Supported node types

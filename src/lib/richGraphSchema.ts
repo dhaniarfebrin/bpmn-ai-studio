@@ -1,0 +1,96 @@
+import { z } from 'zod';
+import { NodeType } from './graphSchema';
+
+const ElementAttributes = z.object({
+  assignee: z.string().optional(),
+  inputs: z.array(z.string()).optional(),
+  outputs: z.array(z.string()).optional(),
+  duration: z.string().optional(),
+  system: z.string().optional(),
+  trigger: z.string().optional(),
+  condition: z.string().optional(),
+  branches: z.array(z.string()).optional(),
+  custom: z.record(z.string(), z.unknown()).optional(),
+}).optional();
+
+const Element = z.object({
+  id: z.string(),
+  type: NodeType,
+  name: z.string(),
+  label: z.string().optional(),
+  laneId: z.string().optional(),
+  description: z.string().optional(),
+  attributes: ElementAttributes,
+  layout: z.object({
+    center: z.object({ x: z.number().int(), y: z.number().int() }),
+    scale: z.number().min(0.5).max(2.0).default(1.0),
+  }).optional(),
+});
+
+const Flow = z.object({
+  id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  kind: z.enum(['sequence', 'message']).default('sequence'),
+  label: z.string().optional(),
+  condition: z.string().optional(),
+  description: z.string().optional(),
+});
+
+const Pool = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.string().optional(),
+  description: z.string().optional(),
+});
+
+const Lane = z.object({
+  id: z.string(),
+  name: z.string(),
+  order: z.number().int(),
+  poolId: z.string().optional(),
+  role: z.string().optional(),
+  responsibilities: z.array(z.string()).optional(),
+});
+
+const EditEntry = z.object({
+  timestamp: z.string(),
+  prompt: z.string(),
+  summary: z.string(),
+});
+
+const Meta = z.object({
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  originalPrompt: z.string(),
+  editHistory: z.array(EditEntry).default([]),
+});
+
+const Process = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(['process', 'collaboration']),
+  goal: z.string().optional(),
+});
+
+export const RichGraph = z.object({
+  version: z.literal(1),
+  description: z.string(),
+  meta: Meta,
+  process: Process,
+  pools: z.array(Pool).optional(),
+  lanes: z.array(Lane).optional(),
+  elements: z.array(Element),
+  flows: z.array(Flow),
+});
+
+export type RichGraphElement = z.infer<typeof Element>;
+export type RichGraphFlow = z.infer<typeof Flow>;
+export type RichGraphPool = z.infer<typeof Pool>;
+export type RichGraphLane = z.infer<typeof Lane>;
+export type RichGraphEditEntry = z.infer<typeof EditEntry>;
+export type RichGraphMeta = z.infer<typeof Meta>;
+export type RichGraphProcess = z.infer<typeof Process>;
+export type RichGraph = z.infer<typeof RichGraph>;
+
+export const EDIT_HISTORY_CAP = 20;

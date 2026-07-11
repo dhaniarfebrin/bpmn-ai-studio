@@ -42,8 +42,6 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const setRouterModels = useAppStore((state) => state.setRouterModels);
   const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
   const storedRouterModels = useAppStore((state) => state.routerModels);
-  const useNewPipeline = useAppStore((state) => state.useNewPipeline);
-  const setUseNewPipeline = useAppStore((state) => state.setUseNewPipeline);
 
   const providers = useMemo(() => getProviderList(), []);
 
@@ -257,27 +255,10 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
           )}
         </div>
 
-        {/* Pipeline toggle */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-          <div>
-            <p className="text-sm font-medium text-slate-900">Declarative Pipeline (Beta)</p>
-            <p className="text-xs text-slate-500">JSON schema I/O — better lane support</p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={useNewPipeline}
-            onClick={() => setUseNewPipeline(!useNewPipeline)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 ${
-              useNewPipeline ? 'bg-indigo-600' : 'bg-slate-300'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                useNewPipeline ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
+        <div className="pt-2 border-t border-slate-200">
+          <p className="text-xs text-slate-500">
+            Tip: pipeline semantik butuh model dengan output JSON kuat (mis. GPT-4o, Claude Opus/Sonnet, Gemini Pro).
+          </p>
         </div>
 
         <DialogFooter className="flex gap-2 justify-end">
