@@ -1,0 +1,110 @@
+import { Send } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { AlertBanners } from './AlertBanners';
+import type { ModelOption } from '@/lib/providerModels';
+
+interface FloatingPromptCardProps {
+  input: string;
+  setInput: (val: string) => void;
+  selectedModel: string;
+  setSelectedModel: (val: string) => void;
+  isLoading: boolean;
+  isConfigured: boolean;
+  defaultModel: string;
+  availableModels: ModelOption[];
+  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  // Banner props
+  error: Error | null;
+  renderError: string | null;
+  lastFailedInput: string | null;
+  onRetry: () => void;
+  onDismissRenderError: () => void;
+}
+
+export function FloatingPromptCard({
+  input,
+  setInput,
+  selectedModel,
+  setSelectedModel,
+  isLoading,
+  isConfigured,
+  defaultModel,
+  availableModels,
+  onSubmit,
+  inputRef,
+  error,
+  renderError,
+  lastFailedInput,
+  onRetry,
+  onDismissRenderError,
+}: FloatingPromptCardProps) {
+  return (
+    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 w-[min(720px,calc(100vw-2rem))]">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+        {/* Alert banners stacked above input */}
+        {(error || renderError) && (
+          <div className="border-b border-slate-200">
+            <AlertBanners
+              error={error}
+              renderError={renderError}
+              lastFailedInput={lastFailedInput}
+              onRetry={onRetry}
+              onDismissRenderError={onDismissRenderError}
+            />
+          </div>
+        )}
+
+        {/* Model selector */}
+        {isConfigured && (
+          <div className="px-4 pt-3 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <label htmlFor="model-float" className="text-xs font-medium text-slate-500 whitespace-nowrap">
+                Model
+              </label>
+              <select
+                id="model-float"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                disabled={isLoading}
+                className="flex-1 px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+              >
+                <option value="">Default: {defaultModel}</option>
+                {availableModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {/* Input row */}
+        <form onSubmit={onSubmit} className="flex gap-2 px-4 py-3">
+          <Input
+            ref={inputRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={
+              isConfigured
+                ? 'Describe your BPMN diagram...'
+                : 'Configure API key in settings first'
+            }
+            disabled={!isConfigured || isLoading}
+            className="flex-1 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!isConfigured || !input.trim() || isLoading}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 flex items-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg"
+          >
+            <Send className="w-4 h-4" />
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -52,5 +52,21 @@ import { extractCompleteCommands } from './bpmnParser';
   assert.equal(out.truncated, false, 'no array: truncated=false');
 }
 
+// 7) LAYOUT_PLAN is accepted as valid command.
+{
+  const input = `\`\`\`json\n[\n  { "action": "LAYOUT_PLAN", "lanes": [{ "id": "L1", "name": "HR", "nodes": ["S1", "T1"] }] }\n]\n\`\`\``;
+  const out = extractCompleteCommands(input);
+  assert.equal(out.commands.length, 1, 'LAYOUT_PLAN valid: 1 command');
+  assert.equal(out.commands[0].action, 'LAYOUT_PLAN', 'LAYOUT_PLAN: action correct');
+  assert.equal(out.truncated, false, 'LAYOUT_PLAN: truncated=false');
+}
+
+// 8) LAYOUT_PLAN with non-array lanes is rejected.
+{
+  const input = `\`\`\`json\n[\n  { "action": "LAYOUT_PLAN", "lanes": "bad" }\n]\n\`\`\``;
+  const out = extractCompleteCommands(input);
+  assert.equal(out.commands.length, 0, 'LAYOUT_PLAN invalid lanes: rejected');
+}
+
 // eslint-disable-next-line no-console
 console.log('bpmnParser selfcheck: OK');

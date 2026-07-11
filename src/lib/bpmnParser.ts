@@ -118,7 +118,7 @@ function isValidCommand(obj: unknown): obj is BpmnCommand {
   if (![
     'APPEND_AFTER', 'RENAME', 'REMOVE', 'CONNECT', 'DISCONNECT', 'REPLACE_TYPE',
     'CREATE_LANE', 'DELETE_LANE', 'RENAME_LANE', 'MOVE_TO_LANE', 'CREATE_POOL',
-    'CREATE_NODE'
+    'CREATE_NODE', 'LAYOUT_PLAN'
   ].includes(action)) {
     return false;
   }
@@ -155,6 +155,15 @@ function isValidCommand(obj: unknown): obj is BpmnCommand {
   }
   if (action === 'CREATE_NODE') {
     return typeof cmd.id === 'string' && typeof cmd.nodeType === 'string';
+  }
+  if (action === 'LAYOUT_PLAN') {
+    if (!Array.isArray(cmd.lanes)) return false;
+    return (cmd.lanes as unknown[]).every(
+      (lane) =>
+        typeof (lane as Record<string, unknown>).id === 'string' &&
+        Array.isArray((lane as Record<string, unknown>).nodes) &&
+        ((lane as Record<string, unknown>).nodes as unknown[]).every((n) => typeof n === 'string')
+    );
   }
 
   return false;
