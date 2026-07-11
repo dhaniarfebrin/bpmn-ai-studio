@@ -1,4 +1,4 @@
-import { streamText, generateObject } from 'ai';
+import { streamText, generateText } from 'ai';
 import type { ModelMessage, FinishReason } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -71,7 +71,67 @@ export async function* streamLLMResponse(
   }
 }
 
-const RETRY_HINT = 'Your last response failed schema validation. Output ONLY a minimal valid JSON matching the required schema. No extra text.';
+const RETRY_HINT = 'Your last response failed JSON parsing. Output ONLY a raw JSON object — no markdown fences, no extra text.';
+
+// Strip ```json ... ``` fences and find outermost JSON object
+function extractJson(text: string): string {
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fence) return fence[1].trim();
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) return text.slice(start, end + 1);
+  return text.trim();
+}
+
+// Coerce model's shorthand connection formats into SideConnection objects
+function coerceConn(v: unknown): { toId: string; kind: 'sequence' | 'message'; label?: string } {
+  if (typeof v === 'string') return { toId: v, kind: 'sequence' };
+  const o = v as Record<string, unknown>;
+  return { toId: String(o.toId ?? o.id ?? ''), kind: (o.kind as 'sequence' | 'message') ?? 'sequence', ...(o.label ? { label: String(o.label) } : {}) };
+}
+
+// Normalize raw parsed JSON to match GraphResponse schema
+function preprocessGraph(raw: unknown): unknown {
+  if (typeof raw !== 'object' || !raw) return raw;
+  const obj = { ...(raw as Record<string, unknown>) };
+
+  // Normalize lanes: "label" → "name"
+  if (Array.isArray(obj.lanes)) {
+    obj.lanes = obj.lanes.map((l: Record<string, unknown>) => ({
+      ...l,
+      name: String(l.name ?? l.label ?? ''),
+    }));
+  }
+
+  // Normalize nodes: "label" → "name", coerce connection values
+  if (Array.isArray(obj.nodes)) {
+    obj.nodes = obj.nodes.map((n: Record<string, unknown>) => {
+      const node: Record<string, unknown> = { ...n };
+      if (node.label !== undefined && node.name === undefined) node.name = node.label;
+      if (node.connections && typeof node.connections === 'object') {
+        const coerced: Record<string, unknown> = {};
+        for (const [side, val] of Object.entries(node.connections as Record<string, unknown>)) {
+          coerced[side] = coerceConn(val);
+        }
+        node.connections = coerced;
+      } else {
+        node.connections = {};
+      }
+      if (Array.isArray(node.extraEdges)) {
+        node.extraEdges = node.extraEdges.map((e: unknown) => coerceConn(e));
+      }
+      return node;
+    });
+  }
+
+  return obj;
+}
+
+function parseGraphResponse(text: string): GraphResponseType {
+  const json = extractJson(text);
+  const raw = JSON.parse(json);
+  return GraphResponse.parse(preprocessGraph(raw));
+}
 
 export async function generateGraph(
   messages: UIMessage[],
@@ -92,29 +152,27 @@ export async function generateGraph(
   const modelInstance = buildModelInstance(provider as ProviderId, apiKey, modelToUse, state.routerBaseUrl);
 
   try {
-    const result = await generateObject({
+    const result = await generateText({
       model: modelInstance,
-      schema: GraphResponse,
       system: systemPrompt,
       messages: formattedMessages,
       // @ts-expect-error - Mismatch between core ai and provider types
       maxTokens: MAX_TOKENS,
     });
-    return result.object;
+    return parseGraphResponse(result.text);
   } catch {
-    // Single retry with compact hint
+    // Single retry
     const retryMessages: ModelMessage[] = [
       ...formattedMessages,
       { role: 'assistant', content: RETRY_HINT },
     ];
-    const retry = await generateObject({
+    const retry = await generateText({
       model: modelInstance,
-      schema: GraphResponse,
       system: systemPrompt,
       messages: retryMessages,
       // @ts-expect-error - Mismatch between core ai and provider types
       maxTokens: MAX_TOKENS,
     });
-    return retry.object;
+    return parseGraphResponse(retry.text);
   }
 }
