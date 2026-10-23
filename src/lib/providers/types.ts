@@ -7,6 +7,7 @@ export interface UIMessage {
 
 export interface ProviderAdapter {
   defaultModel: string;
+  maxOutputTokens: number;
   name: string;
   id: ProviderId;
 }

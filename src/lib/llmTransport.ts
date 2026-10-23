@@ -6,9 +6,10 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import type { ProviderId, UIMessage } from './providers';
-import { MAX_TOKENS } from './llmLimits';
+import { MAX_TOKENS, MAX_CONTINUATION_ROUNDS, CONTINUATION_HINT } from './llmLimits';
 import { parseRichGraph } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
+import { stripForEdit } from './richGraphStrip';
 import { RICH_GRAPH_ANALYZE_PROMPT, RICH_GRAPH_EDIT_PROMPT } from './skill';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
@@ -75,12 +76,15 @@ export async function* streamLLMResponse(
       system: systemPrompt,
       messages: formattedMessages,
       // @ts-expect-error - Mismatch between core ai and provider types
-      maxTokens: MAX_TOKENS,
+      // Reasoning models spend part of this budget on hidden thinking tokens.
+      maxTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
     });
 
     for await (const textPart of result.textStream) {
       yield { type: 'text_delta', text: textPart };
     }
+
+    if (import.meta.env.DEV) console.debug('[llm] usage', await result.usage);
 
     const finishReason = await result.finishReason;
     yield { type: 'finish', finishReason };
@@ -95,8 +99,22 @@ async function collectStream(
   customModel?: string,
 ): Promise<string> {
   let text = '';
-  for await (const event of streamLLMResponse(messages, systemPrompt, customModel)) {
-    if (event.type === 'text_delta' && event.text) text += event.text;
+  let roundMessages = messages;
+
+  for (let round = 0; round <= MAX_CONTINUATION_ROUNDS; round++) {
+    let roundText = '';
+    let finishReason: FinishReason | undefined;
+    for await (const event of streamLLMResponse(roundMessages, systemPrompt, customModel)) {
+      if (event.type === 'text_delta' && event.text) roundText += event.text;
+      if (event.type === 'finish') finishReason = event.finishReason;
+    }
+    text += roundText;
+    if (finishReason !== 'length' || round === MAX_CONTINUATION_ROUNDS) break;
+    roundMessages = [
+      ...roundMessages,
+      { role: 'assistant', content: roundText },
+      { role: 'user', content: CONTINUATION_HINT },
+    ];
   }
   return text;
 }
@@ -128,7 +146,7 @@ export async function editRichGraph(
   prompt: string,
   customModel?: string,
 ): Promise<RichGraphType> {
-  const content = `[STATE]\n${JSON.stringify(current)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}\n\n[REQ]\n${prompt}`;
   const messages: UIMessage[] = [{ role: 'user', content }];
   const text = await collectStream(messages, RICH_GRAPH_EDIT_PROMPT, customModel);
   try {
