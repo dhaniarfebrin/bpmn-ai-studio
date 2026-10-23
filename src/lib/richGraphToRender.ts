@@ -50,8 +50,34 @@ function topologicalOrder(ids: string[], flows: RichGraphFlow[]): string[] {
 export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   const { graph: g } = normalizeRichGraph(rich);
 
-  const laneOrderMap = new Map<string, number>();
-  for (const lane of g.lanes ?? []) laneOrderMap.set(lane.id, lane.order);
+  const pools = g.pools ?? [];
+  const lanes = g.lanes ?? [];
+
+  // Pools stack vertically in declaration order; each pool's lanes get their own band.
+  // poolOffset[i] = total lanes of all earlier pools, so (poolOffset + lane.order) is a
+  // dense global row index. Pools never share a lane band, so y is unique per (pool, lane).
+  const poolIndexById = new Map(pools.map((p, i) => [p.id, i] as const));
+  const laneCountByPool = pools.map(() => 0);
+  for (const lane of lanes) {
+    const i = lane.poolId === undefined ? undefined : poolIndexById.get(lane.poolId);
+    if (i !== undefined) laneCountByPool[i] += 1;
+  }
+  const poolOffset: number[] = [];
+  let runningLanes = 0;
+  for (const count of laneCountByPool) {
+    poolOffset.push(runningLanes);
+    runningLanes += count;
+  }
+
+  const laneById = new Map(lanes.map(l => [l.id, l] as const));
+  const laneY = (laneId: string | undefined): number => {
+    if (laneId === undefined) return LANE_Y_OFFSET;
+    const lane = laneById.get(laneId);
+    if (!lane) return LANE_Y_OFFSET;
+    const poolIndex = lane.poolId === undefined ? undefined : poolIndexById.get(lane.poolId);
+    const offset = poolIndex === undefined ? 0 : poolOffset[poolIndex];
+    return (offset + lane.order) * LANE_Y_MULT + LANE_Y_OFFSET;
+  };
 
   const elementById = new Map<string, RichGraphElement>();
   for (const el of g.elements) elementById.set(el.id, el);
@@ -67,7 +93,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   const pos = new Map<string, Center>();
   for (const key of [...groups.keys()].sort()) {
     const ids = groups.get(key)!;
-    const y = key === '__none__' ? LANE_Y_OFFSET : (laneOrderMap.get(key) ?? 0) * LANE_Y_MULT + LANE_Y_OFFSET;
+    const y = key === '__none__' ? LANE_Y_OFFSET : laneY(key);
     topologicalOrder(ids, g.flows).forEach((id, i) => {
       pos.set(id, { x: X_START + i * X_STEP, y });
     });
@@ -112,6 +138,8 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
     to: f.to,
     kind: f.kind,
     label: f.label,
+    default: f.default,
+    condition: f.condition,
   }));
 
   const hasCollaboration = g.process.kind === 'collaboration' || (g.pools?.length ?? 0) > 0;
@@ -120,7 +148,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
     processName: g.process.name,
     hasCollaboration,
     pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name })),
-    lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order })),
+    lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order, poolId: l.poolId })),
     nodes: g.elements.map(el => ({
       id: el.id,
       type: el.type,
