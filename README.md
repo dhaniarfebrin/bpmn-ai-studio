@@ -11,6 +11,10 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
 - **Bounded edit history** — last 20 edits kept in `meta.editHistory`
 
+## Known issues
+
+Open defects, verified with file references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) — truncation recovery, dangling flow references, lane geometry with unassigned elements, and the canvas/persistence desync after a failed render are the current top items.
+
 ## Tech stack
 
 | Layer | Library |
