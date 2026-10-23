@@ -7,6 +7,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
+import { BpmnImporterModule } from './BpmnImporterModule';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 
@@ -29,6 +30,10 @@ export function BpmnCanvas() {
     (state) => state.propertiesPanelCollapsed
   );
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
+  const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
+  const setBpmnImportWarnings = useAppStore(
+    (state) => state.setBpmnImportWarnings
+  );
   const togglePropertiesPanel = useAppStore(
     (state) => state.togglePropertiesPanel
   );
@@ -53,6 +58,7 @@ export function BpmnCanvas() {
       additionalModules: [
         BpmnJsPropertiesPanel.BpmnPropertiesPanelModule,
         BpmnJsPropertiesPanel.BpmnPropertiesProviderModule,
+        BpmnImporterModule,
       ],
     });
 
@@ -62,11 +68,18 @@ export function BpmnCanvas() {
     // 2.5. Wire modeler to context (for ChatWindow access)
     setModeler(modelerRef.current);
 
+    // 2.6. Forward import warnings from the modeler to the store
+    const onImportWarnings = ({ warnings }: { warnings: string[] }) => {
+      setBpmnImportWarnings(warnings);
+    };
+    modelerRef.current.on('bpmn-import.warnings', onImportWarnings);
+
     // 3. Define the import function
     const importDiagram = async (xml: string) => {
       try {
         const { warnings } = await modelerRef.current.importXML(xml);
         if (warnings.length) console.warn('BPMN Import Warnings:', warnings);
+        modelerRef.current.get('importWarnings')?.setWarnings(warnings);
 
         // Auto-zoom to fit the diagram
         canvasRef.current.zoom('fit-viewport', 'auto');
@@ -131,12 +144,13 @@ export function BpmnCanvas() {
       if (modelerRef.current) {
         modelerRef.current.off('commandStack.changed', handleCommandStackChanged);
         modelerRef.current.off('canvas.zoom', onZoomChange);
+        modelerRef.current.off('bpmn-import.warnings', onImportWarnings);
         setModeler(null);
         modelerRef.current.destroy();
         modelerRef.current = null;
       }
     };
-  }, [setModeler]);
+  }, [setModeler, setBpmnImportWarnings]);
 
   const handleZoomIn = () => {
     if (canvasRef.current) {
@@ -169,6 +183,7 @@ export function BpmnCanvas() {
         localStorage.removeItem(LOCAL_STORAGE_KEY);
         clearRichGraph();
         await modelerRef.current.importXML(emptyBpmnXML);
+        modelerRef.current.get('importWarnings')?.clear();
         if (canvasRef.current) {
           canvasRef.current.zoom('fit-viewport', 'auto');
           updateZoomLevel();
@@ -185,6 +200,31 @@ export function BpmnCanvas() {
       <div className="flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
         {/* The container for the BPMN canvas */}
         <div ref={containerRef} className="w-full h-full" />
+
+        {/* Import warnings */}
+        {bpmnImportWarnings.length > 0 && (
+          <div className="absolute top-3 left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+            <div className="flex-1 space-y-0.5">
+              {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
+                <div key={index} className="truncate">
+                  {warning}
+                </div>
+              ))}
+              {bpmnImportWarnings.length > 3 && (
+                <div className="text-amber-800">
+                  +{bpmnImportWarnings.length - 3} more
+                </div>
+              )}
+            </div>
+            <button
+              onClick={() => setBpmnImportWarnings([])}
+              className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
+              aria-label="Dismiss import warnings"
+            >
+              &times;
+            </button>
+          </div>
+        )}
 
         {/* Zoom Controls Toolbar */}
         <div className="absolute bottom-6 right-6 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">

@@ -31,6 +31,7 @@ interface AppState {
   routerBaseUrl: string;
   routerModels: ModelOption[];
   richGraph: RichGraph | null;
+  bpmnImportWarnings: string[];
   setProvider: (provider: ProviderId) => void;
   setApiKey: (key: string) => void;
   setAvailableModels: (models: ModelOption[]) => void;
@@ -39,6 +40,7 @@ interface AppState {
   togglePropertiesPanel: () => void;
   setRichGraph: (g: RichGraph) => void;
   clearRichGraph: () => void;
+  setBpmnImportWarnings: (warnings: string[]) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -69,6 +71,8 @@ export const useAppStore = create<AppState>()(
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       richGraph: loadRichGraph(),
+      bpmnImportWarnings: [],
+      setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
         const normalized = normalizeRichGraph(g);
         saveRichGraph(normalized);
@@ -86,8 +90,15 @@ export const useAppStore = create<AppState>()(
     {
       name: 'bpmn-ai-storage',
       partialize: (state) => {
-        const { richGraph: _r, setRichGraph: _s, clearRichGraph: _c, ...rest } = state;
-        void _r; void _s; void _c;
+        const {
+          richGraph: _r,
+          setRichGraph: _s,
+          clearRichGraph: _c,
+          bpmnImportWarnings: _w,
+          setBpmnImportWarnings: _sw,
+          ...rest
+        } = state;
+        void _r; void _s; void _c; void _w; void _sw;
         return rest;
       },
     }
