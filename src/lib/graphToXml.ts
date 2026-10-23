@@ -1,10 +1,11 @@
 import type { NodeType } from './graphSchema';
-import { CELL_SIZE, nodeBounds, sideAnchor, type Bounds, type Side } from './coordSystem';
+import { CELL_SIZE, nodeBounds, type Bounds } from './coordSystem';
 
 const PAD = 50;
-const STAGGER_PX = 12; // vertical-segment offset per parallel edge from one source
-const SAME_BAND = 4;   // y distance that still counts as the same lane band
 const POOL_HEADER = 30; // left vertical strip
+const SUBPROCESS_PAD = 20; // subprocess bounds padding around its cell plus children
+const BOUNDARY_SIZE = 36; // boundary event DI shape, anchored to the host's bottom-right corner
+const BOUNDARY_OVERHANG = 18;
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
 // Public input type for the deterministic renderer.
@@ -21,12 +22,16 @@ export type RenderGraph = {
     laneId?: string;
     center: { x: number; y: number };
     scale: number;
+    eventDefinition?: 'message' | 'timer';
+    subprocessId?: string;
+    attachedTo?: string;
+    cancelActivity?: boolean;
   }[];
   flows: {
     id: string;
     from: string;
     to: string;
-    kind: 'sequence' | 'message';
+    kind: 'sequence' | 'message' | 'association';
     label?: string;
     default?: boolean;
     condition?: string;
@@ -37,9 +42,7 @@ type Edge = {
   id: string;
   sourceId: string;
   targetId: string;
-  fromSide: Side;
-  toSide: Side;
-  stagger: number;
+  kind: 'sequence' | 'message' | 'association';
   label?: string;
   condition?: string;
 };
@@ -56,53 +59,22 @@ function esc(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const OPP: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-
 function flowsToEdges(graph: RenderGraph): Edge[] {
-  const centerById = new Map<string, { x: number; y: number }>();
-  for (const n of graph.nodes) centerById.set(n.id, n.center);
-
-  // Parallel edges leaving one node stagger their vertical segment by 12px each.
-  const idsBySource = new Map<string, string[]>();
-  for (const f of graph.flows) {
-    const arr = idsBySource.get(f.from) ?? [];
-    arr.push(f.id);
-    idsBySource.set(f.from, arr);
-  }
-  const staggerById = new Map<string, number>();
-  for (const ids of idsBySource.values()) {
-    ids.sort();
-    ids.forEach((id, i) => staggerById.set(id, i * STAGGER_PX));
-  }
-
-  return graph.flows.map(f => {
-    const src = centerById.get(f.from);
-    const tgt = centerById.get(f.to);
-    const sameBand = !!src && !!tgt && Math.abs(src.y - tgt.y) < SAME_BAND;
-    const fromSide: Side = !src || !tgt
-      ? 'right'
-      : sameBand
-        ? (tgt.x >= src.x ? 'right' : 'left')
-        : (tgt.y > src.y ? 'bottom' : 'top');
-    return {
-      id: f.id,
-      sourceId: f.from,
-      targetId: f.to,
-      fromSide,
-      toSide: OPP[fromSide],
-      stagger: staggerById.get(f.id) ?? 0,
-      label: f.label,
-      condition: f.condition,
-    };
-  });
+  return graph.flows.map(f => ({
+    id: f.id,
+    sourceId: f.from,
+    targetId: f.to,
+    kind: f.kind,
+    label: f.label,
+    condition: f.condition,
+  }));
 }
 
 function r(n: number) { return Math.round(n); }
 
 function processXml(id: string, semantics: string, flows: string): string {
   return `  <bpmn:process id="${id}" isExecutable="false">
-${semantics}
-${flows}
+${[semantics, flows].filter(Boolean).join('\n')}
   </bpmn:process>`;
 }
 
@@ -136,34 +108,104 @@ function shapeEl(shapeId: string, bpmnEl: string, b: Bounds, attrs = '') {
 }
 
 function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
-  const a1 = sideAnchor(sb, edge.fromSide);
-  const a2 = sideAnchor(tb, edge.toSide);
-  const horizontal = edge.fromSide === 'left' || edge.fromSide === 'right';
-  // Same band: route through the horizontal midpoint. Cross band: route down/up
-  // from the source anchor, staggered so parallel edges do not overlap.
-  const x = horizontal ? (sb.x + sb.width / 2 + tb.x + tb.width / 2) / 2 : a1.x + edge.stagger;
-  const points = [a1, { x, y: a1.y }, { x, y: a2.y }, a2];
-  const waypoints = points
-    .map(p => `\n        <di:waypoint x="${r(p.x)}" y="${r(p.y)}" />`)
-    .join('');
+  const labelX = (sb.x + sb.width / 2 + tb.x + tb.width / 2) / 2;
+  const labelY = (sb.y + sb.height / 2 + tb.y + tb.height / 2) / 2;
   const lbl = edge.label
-    ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r((a1.x + a2.x) / 2 - 30)}" y="${r((a1.y + a2.y) / 2 - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
+    ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r(labelX - 30)}" y="${r(labelY - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
     : '';
-  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${waypoints}${lbl}\n      </bpmndi:BPMNEdge>`;
+  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
 function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string): string {
+  const name = n.name ? ` name="${esc(n.name)}"` : '';
+  if (n.type === 'bpmn:DataObjectReference') {
+    return `    <bpmn:dataObjectReference id="${n.id}"${name} dataObjectRef="DataObject_${n.id}" />\n    <bpmn:dataObject id="DataObject_${n.id}" />`;
+  }
+  if (n.type === 'bpmn:BoundaryEvent') {
+    const attrs = ` id="${n.id}"${name}${n.attachedTo ? ` attachedToRef="${n.attachedTo}"` : ''} cancelActivity="${n.cancelActivity === false ? 'false' : 'true'}"`;
+    if (!n.eventDefinition) return `    <bpmn:boundaryEvent${attrs} />`;
+    return `    <bpmn:boundaryEvent${attrs}>\n      <bpmn:${n.eventDefinition}EventDefinition />\n    </bpmn:boundaryEvent>`;
+  }
   const tag = typeToXmlTag(n.type);
-  return `    <${tag} id="${n.id}"${n.name ? ` name="${esc(n.name)}"` : ''}${defaultFlowId ? ` default="${defaultFlowId}"` : ''} />`;
+  const attrs = ` id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const isIntermediate =
+    n.type === 'bpmn:IntermediateThrowEvent' || n.type === 'bpmn:IntermediateCatchEvent';
+  if (!isIntermediate || !n.eventDefinition) return `    <${tag}${attrs} />`;
+  return `    <${tag}${attrs}>\n      <bpmn:${n.eventDefinition}EventDefinition />\n    </${tag}>`;
 }
 
-function flowSemanticXml(e: Edge, kind: 'sequence' | 'message' = 'sequence'): string {
+function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
+  if (kind === 'association') {
+    return `    <bpmn:association id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}" />`;
+  }
   if (kind === 'message') {
     return `    <bpmn:messageFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${e.label ? ` name="${esc(e.label)}"` : ''} />`;
   }
   const head = `    <bpmn:sequenceFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${e.label ? ` name="${esc(e.label)}"` : ''}`;
   if (!e.condition) return `${head} />`;
   return `${head}>\n      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${esc(e.condition)}</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>`;
+}
+
+// Container of a node: its subprocess. A boundary event lives with its host.
+// Dangling or non-subprocess references fall back to the process level (fail open).
+function containerResolver(nodes: RenderGraph['nodes']) {
+  const byId = new Map(nodes.map(n => [n.id, n] as const));
+  const subIds = new Set(nodes.filter(n => n.type === 'bpmn:SubProcess').map(n => n.id));
+  const containerId = (n: RenderGraph['nodes'][number]): string | null => {
+    if (n.attachedTo) {
+      // A boundary event lives in the scope that owns its host's container: BPMN puts
+      // it beside the subprocess, never inside it, so its outgoing flow can leave.
+      const host = byId.get(n.attachedTo);
+      const hostSub = host?.subprocessId && subIds.has(host.subprocessId) ? host.subprocessId : null;
+      if (!hostSub) return null;
+      const sub = byId.get(hostSub);
+      return sub?.subprocessId && subIds.has(sub.subprocessId) ? sub.subprocessId : null;
+    }
+    return n.subprocessId && subIds.has(n.subprocessId) ? n.subprocessId : null;
+  };
+  return { containerId };
+}
+
+function subProcessXml(n: RenderGraph['nodes'][number], inner: string, defaultFlowId?: string): string {
+  const name = n.name ? ` name="${esc(n.name)}"` : '';
+  const head = `    <bpmn:subProcess id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  return `${head}>\n${inner}\n    </bpmn:subProcess>`;
+}
+
+// Process-level semantics: subprocess children nest inside their subprocess; a flow
+// nests there only when both endpoints share the container.
+function emitSemantics(
+  nodes: RenderGraph['nodes'],
+  edges: Edge[],
+  defaults: Map<string, string>,
+): string {
+  const { containerId } = containerResolver(nodes);
+  const byId = new Map(nodes.map(n => [n.id, n] as const));
+  const flowContainer = (e: Edge): string | null => {
+    const a = byId.get(e.sourceId);
+    const b = byId.get(e.targetId);
+    if (!a || !b) return null;
+    const ca = containerId(a);
+    return ca === containerId(b) ? ca : null;
+  };
+  const emitted = new Set<string>();
+
+  const emitContainer = (container: string | null): string => {
+    const out: string[] = [];
+    for (const n of nodes) {
+      if (emitted.has(n.id) || containerId(n) !== container) continue;
+      emitted.add(n.id);
+      out.push(
+        n.type === 'bpmn:SubProcess'
+          ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
+          : nodeSemanticXml(n, defaults.get(n.id)),
+      );
+    }
+    for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));
+    return out.join('\n');
+  };
+
+  return emitContainer(null);
 }
 
 // Flagged flows count only when leaving a gateway; several flags resolve to the smallest id.
@@ -185,10 +227,55 @@ function defaultFlowIds(graph: RenderGraph): Map<string, string> {
   return out;
 }
 
+// Boundary shapes carry the host reference; other nodes keep the plain shape.
+function nodeShapeEl(n: RenderGraph['nodes'][number], bmap: Map<string, Bounds>): string {
+  const b = bmap.get(n.id);
+  if (!b) return '';
+  const extra = n.type === 'bpmn:SubProcess' ? ' isExpanded="true"' : '';
+  return shapeEl(`Shape_${n.id}`, n.id, b, extra);
+}
+
+// Subprocess bounds cover its own cell plus its children, padded; boundary shapes hug
+// their host's bottom-right corner. Runs before pool/lane bounds so those include them.
+function applyContainerBounds(nodes: RenderGraph['nodes'], bmap: Map<string, Bounds>): void {
+  const { containerId } = containerResolver(nodes);
+
+  for (const sub of nodes) {
+    if (sub.type !== 'bpmn:SubProcess') continue;
+    const own = bmap.get(sub.id);
+    if (!own) continue;
+    const bs = [
+      own,
+      // Boundary events are not children; their shape is anchored to the host below.
+      ...nodes.filter(n => !n.attachedTo && containerId(n) === sub.id)
+        .map(n => bmap.get(n.id))
+        .filter((b): b is Bounds => !!b),
+    ];
+    const minX = Math.min(...bs.map(b => b.x)) - SUBPROCESS_PAD;
+    const minY = Math.min(...bs.map(b => b.y)) - SUBPROCESS_PAD;
+    const maxX = Math.max(...bs.map(b => b.x + b.width)) + SUBPROCESS_PAD;
+    const maxY = Math.max(...bs.map(b => b.y + b.height)) + SUBPROCESS_PAD;
+    bmap.set(sub.id, { x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+  }
+
+  for (const n of nodes) {
+    if (!n.attachedTo) continue;
+    const host = bmap.get(n.attachedTo);
+    if (!host) continue;
+    bmap.set(n.id, {
+      x: host.x + host.width - BOUNDARY_OVERHANG,
+      y: host.y + host.height - BOUNDARY_OVERHANG,
+      width: BOUNDARY_SIZE,
+      height: BOUNDARY_SIZE,
+    });
+  }
+}
+
 export function graphToXml(graph: RenderGraph): string {
   const edges = flowsToEdges(graph);
   const bmap = new Map<string, Bounds>();
   for (const n of graph.nodes) bmap.set(n.id, nodeBounds(n.type, n.center, n.scale));
+  applyContainerBounds(graph.nodes, bmap);
 
   if (graph.pools.length >= 2) return buildMultiPool(graph, edges, bmap);
 
@@ -201,14 +288,13 @@ export function graphToXml(graph: RenderGraph): string {
 function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
   const processId = 'Process_1';
   const defaults = defaultFlowIds(graph);
-  const semantics = graph.nodes.map(n => nodeSemanticXml(n, defaults.get(n.id))).join('\n');
-  const flows = edges.map(e => flowSemanticXml(e)).join('\n');
-  const shapes = graph.nodes.map(n => shapeEl(`Shape_${n.id}`, n.id, bmap.get(n.id)!)).join('\n');
+  const semantics = emitSemantics(graph.nodes, edges, defaults);
+  const shapes = graph.nodes.map(n => nodeShapeEl(n, bmap)).filter(Boolean).join('\n');
   const edgesXml = edges
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  return wrap('', processXml(processId, semantics, flows), processId, shapes, edgesXml);
+  return wrap('', processXml(processId, semantics, ''), processId, shapes, edgesXml);
 }
 
 function computeLaneBoundaries(
@@ -263,8 +349,7 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   const laneSetXml = buildLaneSetXml('LaneSet_1', sortedLanes, laneNodeMap);
 
   const defaults = defaultFlowIds(graph);
-  const semantics = [laneSetXml, ...graph.nodes.map(n => nodeSemanticXml(n, defaults.get(n.id)))].join('\n');
-  const flows = edges.map(e => flowSemanticXml(e)).join('\n');
+  const semantics = [laneSetXml, emitSemantics(graph.nodes, edges, defaults)].join('\n');
 
   // Pool/lane bounds
   const poolBounds = poolBoundsFor([...bmap.values()]);
@@ -286,7 +371,7 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   const shapes = [
     shapeEl(`Shape_${participantId}`, participantId, poolBounds, ' isHorizontal="true"'),
     ...laneShapes,
-    ...graph.nodes.map(n => shapeEl(`Shape_${n.id}`, n.id, bmap.get(n.id)!)),
+    ...graph.nodes.map(n => nodeShapeEl(n, bmap)),
   ].join('\n');
 
   const edgesXml = edges
@@ -294,7 +379,7 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     .filter(Boolean).join('\n');
 
   const collab = `  <bpmn:collaboration id="${collabId}">\n    <bpmn:participant id="${participantId}" name="${esc(poolName)}" processRef="${processId}" />\n  </bpmn:collaboration>`;
-  return wrap(collab, processXml(processId, semantics, flows), collabId, shapes, edgesXml);
+  return wrap(collab, processXml(processId, semantics, ''), collabId, shapes, edgesXml);
 }
 
 // Two or more pools: one collaboration, one process per pool, cross-pool flows as message flows.
@@ -317,7 +402,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     const sp = nodePool.get(e.sourceId);
     const tp = nodePool.get(e.targetId);
     if (sp === undefined || tp === undefined) continue;
-    if (sp === tp) {
+    if (sp === tp || e.kind === 'association') {
       const arr = intraByPool.get(sp) ?? [];
       arr.push(e);
       intraByPool.set(sp, arr);
@@ -355,12 +440,12 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
       laneNodeMap.set(n.laneId, arr);
     }
 
+    const poolFlows = intraByPool.get(index) ?? [];
     const semantics = [
       buildLaneSetXml(`LaneSet_${index}`, sortedLanes, laneNodeMap),
-      ...poolNodes.map(n => nodeSemanticXml(n, defaults.get(n.id))),
+      emitSemantics(poolNodes, poolFlows, defaults),
     ].join('\n');
-    const poolFlows = (intraByPool.get(index) ?? []).map(e => flowSemanticXml(e)).join('\n');
-    processBlocks.push(processXml(processId, semantics, poolFlows));
+    processBlocks.push(processXml(processId, semantics, ''));
 
     participants.push(
       `    <bpmn:participant id="Participant_${index}" name="${esc(pool.name)}" processRef="${processId}" />`,
@@ -400,7 +485,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   const shapes = [
     ...participantShapes,
     ...laneShapes,
-    ...graph.nodes.map(n => shapeEl(`Shape_${n.id}`, n.id, bmap.get(n.id)!)),
+    ...graph.nodes.map(n => nodeShapeEl(n, bmap)),
   ].join('\n');
 
   const edgesXml = edges

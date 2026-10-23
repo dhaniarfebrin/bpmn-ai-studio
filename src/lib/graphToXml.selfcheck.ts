@@ -1,4 +1,5 @@
 import { graphToXml, type RenderGraph } from './graphToXml';
+import { nodeBounds } from './coordSystem';
 import { richGraphToRenderGraph } from './richGraphToRender';
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 
@@ -89,7 +90,7 @@ const xmlLayoutA = graphToXml(richGraphToRenderGraph(richWith(2, 2, 1)));
 const xmlLayoutB = graphToXml(richGraphToRenderGraph(richWith(80, 60, 2)));
 assert(xmlLayoutA === xmlLayoutB, '3: layout values changed the XML');
 
-// Check 4: parallel flows out of one gateway get distinct vertical-segment x
+// Check 4: edges carry no waypoints; one BPMNEdge per flow; labels survive
 const gatewayGraph: RenderGraph = {
   processName: 'Process',
   hasCollaboration: false,
@@ -102,19 +103,13 @@ const gatewayGraph: RenderGraph = {
   ],
   flows: [
     { id: 'F1', from: 'Gw', to: 'T1', kind: 'sequence' },
-    { id: 'F2', from: 'Gw', to: 'T2', kind: 'sequence' },
+    { id: 'F2', from: 'Gw', to: 'T2', kind: 'sequence', label: 'yes' },
   ],
 };
 const gatewayXml = graphToXml(gatewayGraph);
-function verticalXs(edgeId: string): number[] {
-  const block = gatewayXml.split(`bpmnElement="${edgeId}">`)[1]?.split('</bpmndi:BPMNEdge>')[0] ?? '';
-  const pts = [...block.matchAll(/<di:waypoint x="(-?\d+)" y="(-?\d+)" \/>/g)];
-  return [Number(pts[1]?.[1]), Number(pts[2]?.[1])];
-}
-const xs1 = verticalXs('F1');
-const xs2 = verticalXs('F2');
-assert(xs1.length === 2 && xs2.length === 2, '4: missing waypoints');
-assert(xs1[0] !== xs2[0], `4: parallel vertical segments share x ${xs1[0]}`);
+assert(!gatewayXml.includes('<di:waypoint'), '4: unexpected waypoint');
+assert(countMatches(gatewayXml, /<bpmndi:BPMNEdge /g) === gatewayGraph.flows.length, '4: edge count mismatch');
+assert(gatewayXml.includes('<bpmndi:BPMNLabel>'), '4: labelled flow lost its BPMNLabel');
 
 // Check 5: two pools — one collaboration, per-pool processes/lane sets, message flow, gateway default
 const twoPoolGraph: RenderGraph = {
@@ -210,6 +205,112 @@ assert(condXml.includes('default="F1"'), '7: gateway default not the smallest fl
 assert(
   condXml.includes('<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">a &amp; b</bpmn:conditionExpression>'),
   '7: condition expression missing or unescaped',
+);
+
+// Check 8: new node kinds, event definitions, data objects, association flows
+const extendedGraph: RenderGraph = {
+  processName: 'P',
+  hasCollaboration: false,
+  pools: [],
+  lanes: [],
+  nodes: [
+    { id: 'EG', type: 'bpmn:EventBasedGateway', name: 'EG', center: { x: 2, y: 2 }, scale: 1 },
+    { id: 'IT', type: 'bpmn:IntermediateThrowEvent', name: 'IT', center: { x: 6, y: 2 }, scale: 1, eventDefinition: 'message' },
+    { id: 'IC', type: 'bpmn:IntermediateCatchEvent', name: 'IC', center: { x: 10, y: 2 }, scale: 1, eventDefinition: 'timer' },
+    { id: 'IC0', type: 'bpmn:IntermediateCatchEvent', name: 'IC0', center: { x: 14, y: 2 }, scale: 1 },
+    { id: 'DOR', type: 'bpmn:DataObjectReference', name: 'Doc', center: { x: 2, y: 6 }, scale: 1 },
+    { id: 'T', type: 'bpmn:Task', name: 'T', center: { x: 6, y: 6 }, scale: 1 },
+  ],
+  flows: [
+    { id: 'F1', from: 'EG', to: 'IT', kind: 'sequence' },
+    { id: 'A1', from: 'DOR', to: 'T', kind: 'association' },
+  ],
+};
+const extXml = graphToXml(extendedGraph);
+assert(extXml.includes('<bpmn:eventBasedGateway id="EG"'), '8: eventBasedGateway tag missing');
+assert(
+  /<bpmn:intermediateThrowEvent id="IT"[^>]*>\s*<bpmn:messageEventDefinition \/>/.test(extXml),
+  '8: messageEventDefinition missing',
+);
+assert(
+  /<bpmn:intermediateCatchEvent id="IC"[^>]*>\s*<bpmn:timerEventDefinition \/>/.test(extXml),
+  '8: timerEventDefinition missing',
+);
+assert(
+  /<bpmn:intermediateCatchEvent id="IC0"[^>]*\/>/.test(extXml),
+  '8: intermediate event without eventDefinition should stay empty',
+);
+assert(extXml.includes('dataObjectRef="DataObject_DOR"'), '8: dataObjectRef missing');
+assert(countMatches(extXml, /dataObjectRef=/g) === 1, '8: expected exactly one dataObjectRef');
+assert(countMatches(extXml, /<bpmn:dataObject /g) === 1, '8: expected exactly one dataObject');
+assert(extXml.includes('<bpmn:dataObject id="DataObject_DOR" />'), '8: dataObject sibling missing');
+assert(extXml.includes('<bpmn:association id="A1"'), '8: association tag missing');
+assert(!extXml.includes('<bpmn:sequenceFlow id="A1"'), '8: association emitted as sequenceFlow');
+assert(!/<bpmn:association[^>]* name=/.test(extXml), '8: association must not carry a name');
+assert(countMatches(extXml, /<bpmndi:BPMNEdge id="Edge_A1"/g) === 1, '8: association DI edge missing or duplicated');
+assert(extXml.includes('<bpmn:sequenceFlow id="F1"'), '8: sequence flow lost');
+
+// Check 9: subprocess nesting, boundary event, child flow, expanded DI bounds
+const subGraph: RenderGraph = {
+  processName: 'Sub',
+  hasCollaboration: false,
+  pools: [],
+  lanes: [],
+  nodes: [
+    { id: 'Sub', type: 'bpmn:SubProcess', name: 'Sub', center: { x: 10, y: 10 }, scale: 1 },
+    { id: 'T1', type: 'bpmn:Task', name: 'T1', subprocessId: 'Sub', center: { x: 12, y: 10 }, scale: 1 },
+    { id: 'T2', type: 'bpmn:Task', name: 'T2', subprocessId: 'Sub', center: { x: 14, y: 10 }, scale: 1 },
+    { id: 'B1', type: 'bpmn:BoundaryEvent', name: 'Timer', attachedTo: 'T1', cancelActivity: false, eventDefinition: 'timer', center: { x: 0, y: 0 }, scale: 1 },
+    { id: 'After', type: 'bpmn:Task', name: 'After', center: { x: 20, y: 10 }, scale: 1 },
+  ],
+  flows: [
+    { id: 'F_in', from: 'T1', to: 'T2', kind: 'sequence' },
+    { id: 'F_out', from: 'T2', to: 'After', kind: 'sequence' },
+  ],
+};
+
+function shapeBounds(xml: string, elementId: string): { x: number; y: number; width: number; height: number } {
+  const block = xml.split(`bpmnElement="${elementId}"`)[1]?.split('</bpmndi:BPMNShape>')[0] ?? '';
+  const m = block.match(/<dc:Bounds x="(-?\d+)" y="(-?\d+)" width="(\d+)" height="(\d+)"/);
+  if (!m) throw new Error(`graphToXml selfcheck FAIL: no shape bounds for ${elementId}`);
+  return { x: Number(m[1]), y: Number(m[2]), width: Number(m[3]), height: Number(m[4]) };
+}
+
+const subXml = graphToXml(subGraph);
+const subBlock = subXml.split('<bpmn:subProcess id="Sub"')[1]?.split('</bpmn:subProcess>')[0] ?? '';
+const afterSub = subXml.split('</bpmn:subProcess>')[1] ?? '';
+assert(subXml.includes('isExpanded="true"'), '9: subProcess lost isExpanded');
+assert(
+  subBlock.includes('<bpmn:task id="T1"') && subBlock.includes('<bpmn:task id="T2"'),
+  '9: subprocess children not nested',
+);
+assert(countMatches(subXml, /<bpmn:task id="T1"/g) === 1, '9: child duplicated at process level');
+assert(countMatches(subXml, /<bpmn:task id="T2"/g) === 1, '9: child duplicated at process level');
+assert(subBlock.includes('<bpmn:sequenceFlow id="F_in"'), '9: child flow not nested');
+assert(countMatches(subXml, /<bpmn:sequenceFlow id="F_in"/g) === 1, '9: child flow duplicated');
+assert(afterSub.includes('<bpmn:sequenceFlow id="F_out"'), '9: crossing flow not at process level');
+assert(
+  /<bpmn:boundaryEvent id="B1"[^>]*attachedToRef="T1"[^>]*cancelActivity="false"/.test(subXml),
+  '9: boundaryEvent attrs missing',
+);
+assert(
+  /<bpmn:boundaryEvent id="B1"[^>]*>\s*<bpmn:timerEventDefinition \/>/.test(subXml),
+  '9: boundaryEvent event definition missing',
+);
+assert(
+  /<bpmndi:BPMNShape id="Shape_B1" bpmnElement="B1"/.test(subXml) &&
+    !/<bpmndi:BPMNShape id="Shape_B1"[^>]*attachedTo=/.test(subXml),
+  '9: boundary DI shape must not carry attachedTo (moddle rejects it)',
+);
+assert(
+  /<bpmndi:BPMNShape id="Shape_Sub" bpmnElement="Sub"[^>]*isExpanded="true"/.test(subXml),
+  '9: isExpanded must live on the DI shape, not the semantic element',
+);
+const subBounds = shapeBounds(subXml, 'Sub');
+const ownSub = nodeBounds('bpmn:SubProcess', { x: 10, y: 10 }, 1);
+assert(
+  subBounds.width > ownSub.width && subBounds.height > ownSub.height,
+  `9: subprocess bounds ${subBounds.width}x${subBounds.height} not expanded past own ${ownSub.width}x${ownSub.height}`,
 );
 
 console.log('graphToXml selfcheck PASS');
