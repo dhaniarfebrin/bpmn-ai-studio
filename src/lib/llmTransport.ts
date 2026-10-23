@@ -40,7 +40,7 @@ function buildModelInstance(
       throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');
     if (!modelToUse)
       throw new Error('No model selected. Please add and select a model in Settings.');
-    return createOpenAI({ apiKey, baseURL: routerBaseUrl })(modelToUse);
+    return createOpenAI({ apiKey, baseURL: routerBaseUrl }).chat(modelToUse);
   }
   throw new Error(`Unsupported provider: ${provider}`);
 }
@@ -75,9 +75,8 @@ export async function* streamLLMResponse(
       model: modelInstance,
       system: systemPrompt,
       messages: formattedMessages,
-      // @ts-expect-error - Mismatch between core ai and provider types
       // Reasoning models spend part of this budget on hidden thinking tokens.
-      maxTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
+      maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
     });
 
     for await (const textPart of result.textStream) {
