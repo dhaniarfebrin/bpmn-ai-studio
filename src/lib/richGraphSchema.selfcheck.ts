@@ -71,6 +71,38 @@ try {
 }
 assert.equal(badDefault, true, 'non-boolean default rejected');
 
+const extended = RichGraph.parse({
+  version: 1,
+  description: 'd',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+  process: { id: 'P', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'G', type: 'bpmn:EventBasedGateway', name: 'G' },
+    { id: 'T1', type: 'bpmn:IntermediateThrowEvent', name: 'T1', eventDefinition: 'timer' },
+    { id: 'C1', type: 'bpmn:IntermediateCatchEvent', name: 'C1', eventDefinition: 'message' },
+    { id: 'D', type: 'bpmn:DataObjectReference', name: 'D' },
+  ],
+  flows: [{ id: 'F1', from: 'D', to: 'T1', kind: 'association' }],
+});
+assert.equal(extended.elements.length, 4, 'new node types parse');
+assert.equal(extended.flows[0].kind, 'association', 'association flow kind parses');
+assert.equal(extended.elements[1].eventDefinition, 'timer', 'eventDefinition timer parses');
+
+let badEventDefinition = false;
+try {
+  RichGraph.parse({
+    version: 1,
+    description: 'x',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [{ id: 'E1', type: 'bpmn:IntermediateCatchEvent', name: 'E1', eventDefinition: 'bogus' }],
+    flows: [],
+  });
+} catch {
+  badEventDefinition = true;
+}
+assert.equal(badEventDefinition, true, 'bogus eventDefinition rejected');
+
 const overflow = Array.from({ length: EDIT_HISTORY_CAP + 5 }, (_, i) => ({
   timestamp: now,
   prompt: `p${i}`,
@@ -84,6 +116,47 @@ assert.equal(capped[capped.length - 1].prompt, `p${EDIT_HISTORY_CAP + 4}`, 'newe
 const appended = appendEditEntry(minimal, { timestamp: now, prompt: 'x', summary: 'y' });
 assert.equal(appended.meta.editHistory.length, 1);
 assert.equal(appended.meta.updatedAt, now);
+
+const containers = RichGraph.parse({
+  version: 1,
+  description: 'd',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+  process: { id: 'P', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'SP', type: 'bpmn:SubProcess', name: 'SP' },
+    { id: 'C', type: 'bpmn:Task', name: 'C', subprocessId: 'SP' },
+    {
+      id: 'B',
+      type: 'bpmn:BoundaryEvent',
+      name: 'B',
+      attachedTo: 'C',
+      cancelActivity: false,
+      eventDefinition: 'timer',
+    },
+  ],
+  flows: [],
+});
+assert.equal(containers.elements[0].type, 'bpmn:SubProcess', 'subprocess type parses');
+assert.equal(containers.elements[1].subprocessId, 'SP', 'subprocessId parses');
+assert.equal(containers.elements[2].attachedTo, 'C', 'attachedTo parses');
+assert.equal(containers.elements[2].cancelActivity, false, 'cancelActivity false parses');
+
+let badCancelActivity = false;
+try {
+  RichGraph.parse({
+    version: 1,
+    description: 'x',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [
+      { id: 'B', type: 'bpmn:BoundaryEvent', name: 'B', attachedTo: 'X', cancelActivity: 'no' },
+    ],
+    flows: [],
+  });
+} catch {
+  badCancelActivity = true;
+}
+assert.equal(badCancelActivity, true, 'non-boolean cancelActivity rejected');
 
 let threw = false;
 try {

@@ -17,7 +17,11 @@ Top-level fields (all required unless marked optional):
 ### Element
 {
   "id": string,
-  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ExclusiveGateway" | "bpmn:ParallelGateway",
+  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ExclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent",
+  "eventDefinition"?: "message" | "timer",
+  "subprocessId"?: string,
+  "attachedTo"?: string,
+  "cancelActivity"?: boolean,
   "name": string,
   "label"?: string,
   "laneId"?: string,
@@ -36,13 +40,17 @@ Top-level fields (all required unless marked optional):
 }
 
 ### Flow
-{ "id": string, "from": string, "to": string, "kind": "sequence" | "message", "label"?: string, "condition"?: string, "default"?: boolean, "description"?: string }
+{ "id": string, "from": string, "to": string, "kind": "sequence" | "message" | "association", "label"?: string, "condition"?: string, "default"?: boolean, "description"?: string }
 
 ## Attribute guidance (fill what applies to the element type)
 - bpmn:UserTask → assignee, inputs, outputs, duration
 - bpmn:ServiceTask → system, inputs, outputs
 - bpmn:StartEvent / bpmn:EndEvent → trigger (e.g. "manual", "timer", "message")
 - bpmn:ExclusiveGateway / bpmn:ParallelGateway → condition, branches
+- bpmn:IntermediateThrowEvent / bpmn:IntermediateCatchEvent → "eventDefinition": "message" or "timer"
+- bpmn:DataObjectReference → connect it to a task or gateway with a flow "kind": "association"
+- bpmn:SubProcess → each step it contains sets "subprocessId" to its id; containment is one level deep and never cyclic
+- bpmn:BoundaryEvent → "attachedTo" a host element id, optional "cancelActivity", "eventDefinition" required; same "laneId" as host, no "subprocessId"
 
 ## Lane structure (CRITICAL)
 - "lanes" is a TOP-LEVEL array. NEVER nest lanes inside pools.
@@ -72,7 +80,7 @@ Example (2-lane fragment):
 - "meta.createdAt" and "meta.updatedAt": current UTC ISO 8601 timestamp.
 - "meta.editHistory": empty array [] for a new diagram.
 - All ids must be unique across elements + flows + lanes + pools.
-- kind uses lowercase: "sequence" or "message".
+- kind uses lowercase: "sequence", "message" or "association" (data object only).
 - Do not output "layout": deterministic placement is applied after parsing.
 - Output ONLY the raw JSON object.`;
 
@@ -99,4 +107,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an ExclusiveGateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
+- Supported element types include bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:SubProcess and bpmn:BoundaryEvent. Intermediate events set "eventDefinition": "message" | "timer". A data object connects with a flow "kind": "association".
+- Steps inside a bpmn:SubProcess set "subprocessId" to its id; containment is one level deep and never cyclic.
+- A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer"), may set "cancelActivity", and sets no "subprocessId".
 - Output ONLY the raw JSON object matching the RichGraph schema.`;

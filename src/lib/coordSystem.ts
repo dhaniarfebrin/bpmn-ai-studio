@@ -5,12 +5,22 @@ const BASE_W: Record<string, number> = {
   'bpmn:EndEvent': 36,
   'bpmn:ExclusiveGateway': 50,
   'bpmn:ParallelGateway': 50,
+  'bpmn:EventBasedGateway': 50,
+  'bpmn:IntermediateThrowEvent': 36,
+  'bpmn:IntermediateCatchEvent': 36,
+  'bpmn:DataObjectReference': 36,
+  'bpmn:BoundaryEvent': 36,
 };
 const BASE_H: Record<string, number> = {
   'bpmn:StartEvent': 36,
   'bpmn:EndEvent': 36,
   'bpmn:ExclusiveGateway': 50,
   'bpmn:ParallelGateway': 50,
+  'bpmn:EventBasedGateway': 50,
+  'bpmn:IntermediateThrowEvent': 36,
+  'bpmn:IntermediateCatchEvent': 36,
+  'bpmn:DataObjectReference': 50,
+  'bpmn:BoundaryEvent': 36,
 };
 const DEFAULT_W = 100;
 const DEFAULT_H = 80;

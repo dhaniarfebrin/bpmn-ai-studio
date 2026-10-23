@@ -83,8 +83,11 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   for (const el of g.elements) elementById.set(el.id, el);
 
   // Group by lane (or a single no-lane group); x from topology inside each group.
+  // Boundary events and subprocess children are placed after this pass, so they
+  // never consume a column.
   const groups = new Map<string, string[]>();
   for (const el of g.elements) {
+    if (el.attachedTo !== undefined || el.subprocessId !== undefined) continue;
     const key = el.laneId ?? '__none__';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(el.id);
@@ -124,9 +127,46 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
     claimed.add(f.to);
   }
 
+  // Subprocess children: same band as the parent, sibling i at parent.x + (i+1)*2.
+  const childrenByParent = new Map<string, string[]>();
+  for (const el of g.elements) {
+    if (el.subprocessId === undefined) continue;
+    if (!childrenByParent.has(el.subprocessId)) childrenByParent.set(el.subprocessId, []);
+    childrenByParent.get(el.subprocessId)!.push(el.id);
+  }
+  for (const ids of childrenByParent.values()) ids.sort();
+
+  // Fixed point so children of a nested subprocess follow their own parent.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [parentId, ids] of [...childrenByParent.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const parent = pos.get(parentId);
+      if (!parent) continue;
+      ids.forEach((id, i) => {
+        if (pos.has(id)) return;
+        pos.set(id, { x: parent.x + (i + 1) * COLLISION_X_STEP, y: parent.y });
+        changed = true;
+      });
+    }
+  }
+
+  // Boundary events sit on their host; a host that never got placed falls back to
+  // the lane band. Children of an unplaced parent do the same.
+  for (const el of g.elements) {
+    if (pos.has(el.id)) continue;
+    if (el.attachedTo !== undefined) {
+      const host = pos.get(el.attachedTo);
+      pos.set(el.id, host ? { x: host.x, y: host.y } : { x: X_START, y: laneY(el.laneId) });
+    } else if (el.subprocessId !== undefined) {
+      pos.set(el.id, { x: X_START, y: laneY(el.laneId) });
+    }
+  }
+
   // Collision fix: later id (ascending) shifts right by 2 per collision.
+  // Boundary events are skipped: overlapping the host is intentional.
   const occupied = new Set<string>();
   for (const id of [...pos.keys()].sort()) {
+    if (elementById.get(id)?.attachedTo !== undefined) continue;
     const p = pos.get(id)!;
     while (occupied.has(`${p.x},${p.y}`)) p.x += COLLISION_X_STEP;
     occupied.add(`${p.x},${p.y}`);
@@ -156,6 +196,10 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
       laneId: el.laneId,
       center: pos.get(el.id) ?? { x: X_START, y: LANE_Y_OFFSET },
       scale: 1,
+      eventDefinition: el.eventDefinition,
+      subprocessId: el.subprocessId,
+      attachedTo: el.attachedTo,
+      cancelActivity: el.cancelActivity,
     })),
     flows,
   };
