@@ -21,6 +21,8 @@ export function BpmnCanvas() {
   const canvasRef = useRef<any>(null);
   const propertiesPanelRef = useRef<HTMLDivElement>(null);
   const saveTimeoutRef = useRef<number | null>(null);
+  // True while a diagram import + routing pass runs; autosave waits for it.
+  const isApplyingDiagramRef = useRef(false);
   
   const [zoom, setZoom] = useState(1);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -84,32 +86,65 @@ export function BpmnCanvas() {
         // Auto-zoom to fit the diagram
         canvasRef.current.zoom('fit-viewport', 'auto');
         updateZoomLevel();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } catch (err: any) {
-        console.error('Error rendering BPMN diagram:', err.message);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('Error rendering BPMN diagram:', message);
+        // A half-imported model leaves diagram-js in a state that can crash the
+        // properties panel, so fall back to a clean canvas and surface the reason.
+        try {
+          await modelerRef.current.importXML(emptyBpmnXML);
+          canvasRef.current.zoom('fit-viewport', 'auto');
+          updateZoomLevel();
+        } catch {
+          /* keep whatever is on screen */
+        }
+        setBpmnImportWarnings([`Diagram could not be rendered: ${message}`]);
       }
     };
 
     // 4. Set up Auto-Save listener (debounced)
-    const handleCommandStackChanged = () => {
+    const saveDiagram = async () => {
+      try {
+        if (!modelerRef.current) return;
+        const { xml } = await modelerRef.current.saveXML({ format: true });
+        if (xml) {
+          localStorage.setItem(LOCAL_STORAGE_KEY, xml);
+        }
+      } catch (err) {
+        console.error('Failed to auto-save diagram to localStorage:', err);
+      }
+    };
+
+    const cancelPendingSave = () => {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
       }
-      
-      saveTimeoutRef.current = window.setTimeout(async () => {
-        try {
-          if (!modelerRef.current) return;
-          const { xml } = await modelerRef.current.saveXML({ format: true });
-          if (xml) {
-            localStorage.setItem(LOCAL_STORAGE_KEY, xml);
-          }
-        } catch (err) {
-          console.error('Failed to auto-save diagram to localStorage:', err);
-        }
+    };
+
+    const handleCommandStackChanged = () => {
+      if (isApplyingDiagramRef.current) return;
+      cancelPendingSave();
+      saveTimeoutRef.current = window.setTimeout(() => {
+        void saveDiagram();
       }, 1000);
     };
 
     modelerRef.current.on('commandStack.changed', handleCommandStackChanged);
+
+    // 4.5. Import + routing window owned by renderToModeler: mute autosave while
+    // the diagram is being applied, then persist the final XML exactly once.
+    modelerRef.current.__applyGuard = {
+      begin: () => {
+        isApplyingDiagramRef.current = true;
+        cancelPendingSave();
+      },
+      end: (save = true) => {
+        isApplyingDiagramRef.current = false;
+        cancelPendingSave();
+        if (save) void saveDiagram();
+      },
+    };
 
     // 5. Handler for zoom changes
     const onZoomChange = () => {
@@ -130,14 +165,20 @@ export function BpmnCanvas() {
     });
 
     // 7. Load the initial diagram (from localStorage or default)
-    const savedXml = localStorage.getItem(LOCAL_STORAGE_KEY);
-    importDiagram(savedXml || emptyBpmnXML);
+    // The RichGraph in the store is the source of truth; a saved XML is only a
+    // fallback for sessions with no graph. When a graph exists, useChatLogic owns
+    // the first import — importing a placeholder here as well races diagram-js
+    // and leaves it with a missing root element.
+    const storedGraph = useAppStore.getState().richGraph;
+    if (!storedGraph) {
+      const savedXml = localStorage.getItem(LOCAL_STORAGE_KEY);
+      importDiagram(savedXml || emptyBpmnXML);
+    }
 
     // 8. Cleanup
     return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+      isApplyingDiagramRef.current = false;
+      window.clearTimeout(saveTimeoutRef.current ?? undefined);
       if (containerRef.current) {
         containerRef.current.removeEventListener('wheel', handleWheel);
       }
@@ -145,6 +186,7 @@ export function BpmnCanvas() {
         modelerRef.current.off('commandStack.changed', handleCommandStackChanged);
         modelerRef.current.off('canvas.zoom', onZoomChange);
         modelerRef.current.off('bpmn-import.warnings', onImportWarnings);
+        modelerRef.current.__applyGuard = null;
         setModeler(null);
         modelerRef.current.destroy();
         modelerRef.current = null;

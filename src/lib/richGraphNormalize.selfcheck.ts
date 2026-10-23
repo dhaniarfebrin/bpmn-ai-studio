@@ -246,6 +246,98 @@ assert.deepEqual(noLanePoolResult.graph.flows.map((flow) => flow.kind), ['messag
 assert.deepEqual(noLanePoolResult.warnings.map((warning) => warning.code), ['kind-fix']);
 console.log('PASS unresolved-endpoints');
 
+// Rule 8: unknown subprocess parents removed (missing, non-subprocess, self).
+const unknownSubGraph = graph({
+  elements: [
+    { id: 'SP', type: 'bpmn:SubProcess', name: 'SP' },
+    { id: 'T', type: 'bpmn:Task', name: 'T' },
+    { id: 'B', type: 'bpmn:BoundaryEvent', name: 'B', attachedTo: 'T' },
+    { id: 'A', type: 'bpmn:Task', name: 'A', subprocessId: 'GONE' },
+    { id: 'C', type: 'bpmn:Task', name: 'C', subprocessId: 'T' },
+    { id: 'D', type: 'bpmn:Task', name: 'D', subprocessId: 'D' },
+    { id: 'E', type: 'bpmn:Task', name: 'E', subprocessId: 'SP' },
+  ],
+});
+const unknownSubResult = normalizeRichGraph(unknownSubGraph);
+assert.deepEqual(
+  unknownSubResult.graph.elements.map((element) => element.subprocessId),
+  [undefined, undefined, undefined, undefined, undefined, undefined, 'SP'],
+);
+assert.deepEqual(
+  unknownSubResult.warnings.map((warning) => warning.code),
+  ['subprocess-unknown', 'subprocess-unknown', 'subprocess-unknown'],
+);
+console.log('PASS subprocess-unknown');
+
+// Rule 8: cyclic containment broken on every element in the cycle.
+const cycleGraph = graph({
+  elements: [
+    { id: 'SP1', type: 'bpmn:SubProcess', name: 'SP1', subprocessId: 'SP2' },
+    { id: 'SP2', type: 'bpmn:SubProcess', name: 'SP2', subprocessId: 'SP1' },
+    { id: 'T', type: 'bpmn:Task', name: 'T', subprocessId: 'SP1' },
+  ],
+});
+const cycleResult = normalizeRichGraph(cycleGraph);
+assert.deepEqual(
+  cycleResult.graph.elements.map((element) => element.subprocessId),
+  [undefined, undefined, 'SP1'],
+);
+assert.deepEqual(
+  cycleResult.warnings.map((warning) => warning.code),
+  ['subprocess-cycle', 'subprocess-cycle'],
+);
+console.log('PASS subprocess-cycle');
+
+// Rule 8: boundary event host must exist and must not itself be a boundary event.
+const badHostGraph = graph({
+  elements: [
+    { id: 'T', type: 'bpmn:Task', name: 'T' },
+    { id: 'B1', type: 'bpmn:BoundaryEvent', name: 'B1', attachedTo: 'NOPE' },
+    { id: 'B2', type: 'bpmn:BoundaryEvent', name: 'B2', attachedTo: 'B1' },
+  ],
+});
+const badHostResult = normalizeRichGraph(badHostGraph);
+assert.deepEqual(
+  badHostResult.graph.elements.map((element) => element.attachedTo),
+  [undefined, undefined, undefined],
+);
+assert.deepEqual(
+  badHostResult.warnings.map((warning) => warning.code),
+  ['boundary-unknown-host', 'boundary-unknown-host'],
+);
+console.log('PASS boundary-unknown-host');
+
+// Rule 8: boundary event inherits the host lane.
+const boundaryLaneGraph = graph({
+  lanes: [
+    { id: 'L1', name: 'a', order: 0 },
+    { id: 'L2', name: 'b', order: 1 },
+  ],
+  elements: [
+    { id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'L1' },
+    { id: 'B', type: 'bpmn:BoundaryEvent', name: 'B', laneId: 'L2', attachedTo: 'T' },
+  ],
+});
+const boundaryLaneResult = normalizeRichGraph(boundaryLaneGraph);
+assert.equal(boundaryLaneResult.graph.elements[1].laneId, 'L1');
+assert.deepEqual(boundaryLaneResult.warnings.map((warning) => warning.code), ['boundary-lane']);
+console.log('PASS boundary-lane');
+
+// Rule 8: boundary event carries no subprocessId.
+const boundarySubGraph = graph({
+  elements: [
+    { id: 'SP', type: 'bpmn:SubProcess', name: 'SP' },
+    { id: 'B', type: 'bpmn:BoundaryEvent', name: 'B', attachedTo: 'SP', subprocessId: 'SP' },
+  ],
+});
+const boundarySubResult = normalizeRichGraph(boundarySubGraph);
+assert.equal(boundarySubResult.graph.elements[1].subprocessId, undefined);
+assert.deepEqual(
+  boundarySubResult.warnings.map((warning) => warning.code),
+  ['boundary-in-subprocess'],
+);
+console.log('PASS boundary-in-subprocess');
+
 // Clean case: no warnings, deep-equal output, input untouched.
 const clean = graph({
   lanes: [
@@ -255,6 +347,16 @@ const clean = graph({
   elements: [
     { id: 'S', type: 'bpmn:StartEvent', name: 'S', laneId: 'L1' },
     { id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'L2' },
+    { id: 'SP', type: 'bpmn:SubProcess', name: 'SP', laneId: 'L2' },
+    { id: 'C', type: 'bpmn:Task', name: 'C', laneId: 'L2', subprocessId: 'SP' },
+    {
+      id: 'B',
+      type: 'bpmn:BoundaryEvent',
+      name: 'B',
+      laneId: 'L2',
+      attachedTo: 'SP',
+      cancelActivity: false,
+    },
   ],
   flows: [
     { id: 'F1', from: 'S', to: 'T' },
@@ -268,5 +370,22 @@ assert.deepEqual(cleanResult.graph, clean);
 assert.notEqual(cleanResult.graph, clean, 'result is a fresh object');
 assert.equal(JSON.stringify(clean), cleanBefore, 'input not mutated');
 console.log('PASS clean-case');
+
+// Rule 12: a flow crossing a subprocess boundary is dropped.
+const crossScope = graph({
+  elements: [
+    { id: 'sub', type: 'bpmn:SubProcess', name: 'Sub' },
+    { id: 'inner', type: 'bpmn:Task', name: 'Inner', subprocessId: 'sub' },
+    { id: 'outer', type: 'bpmn:Task', name: 'Outer' },
+  ],
+  flows: [
+    { id: 'keep', from: 'inner', to: 'inner', kind: 'sequence' },
+    { id: 'drop', from: 'inner', to: 'outer', kind: 'sequence' },
+  ],
+});
+const crossScopeResult = normalizeRichGraph(crossScope);
+assert.deepEqual(crossScopeResult.graph.flows.map((flow) => flow.id), ['keep']);
+assert.ok(crossScopeResult.warnings.some((warning) => warning.code === 'flow-cross-subprocess'));
+console.log('PASS flow-cross-subprocess');
 
 console.log('richGraphNormalize selfcheck PASS');

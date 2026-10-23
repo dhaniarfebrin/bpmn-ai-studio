@@ -204,5 +204,108 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     }
   }
 
+  // 8. Subprocess containment and boundary event attachments.
+  const elementById = new Map(graph.elements.map((element) => [element.id, element] as const));
+
+  // 8a. Unknown subprocess parents: target must be an existing, other subprocess.
+  for (const element of graph.elements) {
+    const parentId = element.subprocessId;
+    if (parentId === undefined) continue;
+    const parent = elementById.get(parentId);
+    if (parent !== undefined && parent.type === 'bpmn:SubProcess' && parent.id !== element.id) {
+      continue;
+    }
+    delete element.subprocessId;
+    warnings.push({
+      code: 'subprocess-unknown',
+      message: `element ${element.id}: subprocessId ${parentId} is not a subprocess, removed`,
+    });
+  }
+
+  // 8b. Cycles: snapshot parents so the result does not depend on visit order.
+  const parentOf = new Map<string, string>();
+  for (const element of graph.elements) {
+    if (element.subprocessId !== undefined) parentOf.set(element.id, element.subprocessId);
+  }
+  const inCycle = (id: string): boolean => {
+    const seen = new Set<string>();
+    let current = parentOf.get(id);
+    while (current !== undefined) {
+      if (current === id) return true;
+      if (seen.has(current)) return false;
+      seen.add(current);
+      current = parentOf.get(current);
+    }
+    return false;
+  };
+  for (const element of graph.elements) {
+    if (element.subprocessId === undefined || !inCycle(element.id)) continue;
+    delete element.subprocessId;
+    warnings.push({
+      code: 'subprocess-cycle',
+      message: `element ${element.id}: subprocessId ${parentOf.get(element.id)} forms a cycle, removed`,
+    });
+  }
+
+  // 8c. Boundary event hosts: must exist and must not be a boundary event.
+  for (const element of graph.elements) {
+    const hostId = element.attachedTo;
+    if (hostId === undefined) continue;
+    const host = elementById.get(hostId);
+    if (host !== undefined && host.type !== 'bpmn:BoundaryEvent') continue;
+    delete element.attachedTo;
+    warnings.push({
+      code: 'boundary-unknown-host',
+      message: `element ${element.id}: attachedTo ${hostId} is not a valid host, removed`,
+    });
+  }
+
+  // 8d. Boundary events share the host lane.
+  for (const element of graph.elements) {
+    if (element.type !== 'bpmn:BoundaryEvent' || element.attachedTo === undefined) continue;
+    const host = elementById.get(element.attachedTo)!;
+    if (element.laneId === host.laneId) continue;
+    const previous = element.laneId;
+    if (host.laneId === undefined) delete element.laneId;
+    else element.laneId = host.laneId;
+    warnings.push({
+      code: 'boundary-lane',
+      message: `element ${element.id}: laneId ${previous ?? 'none'} -> ${host.laneId ?? 'none'}`,
+    });
+  }
+
+  // 8e. A boundary event sits on its host edge, never inside a subprocess.
+  for (const element of graph.elements) {
+    if (element.type !== 'bpmn:BoundaryEvent' || element.subprocessId === undefined) continue;
+    const previous = element.subprocessId;
+    delete element.subprocessId;
+    warnings.push({
+      code: 'boundary-in-subprocess',
+      message: `element ${element.id}: boundary event inside subprocess ${previous}, subprocessId removed`,
+    });
+  }
+
+  // 8f. BPMN cannot express a flow that crosses a subprocess boundary; drop it.
+  // '' is the process scope; a subprocess id is a nested scope.
+  const scopeOf = (elementId: string): string | null => {
+    const el = elementById.get(elementId);
+    if (!el) return null;
+    return el.subprocessId ?? '';
+  };
+  const keptFlows: typeof graph.flows = [];
+  for (const flow of graph.flows) {
+    const fromScope = scopeOf(flow.from);
+    const toScope = scopeOf(flow.to);
+    if (fromScope === null || toScope === null || fromScope === toScope) {
+      keptFlows.push(flow);
+      continue;
+    }
+    warnings.push({
+      code: 'flow-cross-subprocess',
+      message: `flow ${flow.id}: crosses subprocess boundary (${fromScope} -> ${toScope}), dropped`,
+    });
+  }
+  graph.flows = keptFlows;
+
   return { graph, warnings };
 }

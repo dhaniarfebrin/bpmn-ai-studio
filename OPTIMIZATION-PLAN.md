@@ -91,3 +91,27 @@ Verification: 9/9 selfchecks, `bun run build` clean, lint unchanged from baselin
 | Bank loan | Applicant, Bank | 2 | 2 | 7 |
 
 Screenshots: `/tmp/bpmn-review/multipool-1.webp` … `multipool-3.webp`.
+
+## Waves R1–R5 (2026-10-24, third)
+
+Planned by `deepseek-v4-pro`; executed by eight flash slices, then hardened against live E2E failures.
+
+| Stage | What landed |
+|---|---|
+| R1 routing | emitter stops writing `<di:waypoint>`; the app re-routes connections after import with bpmn-js's own `modeling.layoutConnection`, then clears the command stack |
+| R2 validation | `bpmnValidate.ts` parses generated XML with moddle and checks dangling refs, duplicate ids and multiple gateway defaults; parse failures block the import, softer warnings go to the banner |
+| R3 incremental apply | `graphDiff.ts` + `applyGraphOps.ts`; a response whose diff is pure property updates is applied through `modeling` so the canvas is not rebuilt; everything else keeps the import path |
+| R4 node types | event-based gateway, intermediate throw/catch events with message/timer definitions, data object reference + `association` flows |
+| R5 containers | subprocess containment (`subprocessId`) and boundary events (`attachedTo`, `cancelActivity`), including nesting in the XML, DI `isExpanded`, and scope-aware emission |
+
+Coordinator fixes after the first live run (all found by E2E, none by selfchecks):
+
+1. Boundary events were emitted inside the subprocess that hosts their host, which makes their outgoing flow cross a scope boundary and fail to import. They now live in the parent scope.
+2. `isExpanded` was written on the semantic `<bpmn:subProcess>` (moddle rejects it) and `attachedTo` on a `BPMNShape` (not a moddle attribute). Both corrected: `isExpanded` on the DI shape, `attachedTo` removed.
+3. Normalisation now drops flows that cross a subprocess boundary, with a `flow-cross-subprocess` warning — BPMN cannot express them.
+4. Boot imported the persisted XML and the RichGraph concurrently, which left diagram-js without a root (`root-0`) and blanked the page. The canvas now imports nothing when a graph exists; `useChatLogic` owns the first render. A failed import also resets to an empty canvas instead of leaving a half-built model.
+5. Incremental apply is limited to `update-element` ops. Shape creation/removal through `modeling` corrupted the modeler in the live run, so those still take the import path.
+
+Verified: 11/11 selfchecks, clean build, lint unchanged (7 pre-existing errors, 1 warning), and live DeepSeek E2E showing 2 participants, a subprocess with nested children, a timer boundary event, an event-based gateway and a data object, with no import warning banner. A rename edit updated the stored graph without re-importing the diagram.
+
+Screenshots: `/tmp/bpmn-review/multipool-*.webp` (multi-pool) and the R5 run above.
