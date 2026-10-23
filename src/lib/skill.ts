@@ -36,7 +36,7 @@ Top-level fields (all required unless marked optional):
 }
 
 ### Flow
-{ "id": string, "from": string, "to": string, "kind": "sequence" | "message", "label"?: string, "condition"?: string, "description"?: string }
+{ "id": string, "from": string, "to": string, "kind": "sequence" | "message", "label"?: string, "condition"?: string, "default"?: boolean, "description"?: string }
 
 ## Attribute guidance (fill what applies to the element type)
 - bpmn:UserTask → assignee, inputs, outputs, duration
@@ -48,8 +48,10 @@ Top-level fields (all required unless marked optional):
 - "lanes" is a TOP-LEVEL array. NEVER nest lanes inside pools.
 - Each element that belongs to a lane sets "laneId" directly. Do NOT use "elementRefs" inside a lane.
 - If any "pools" entry exists, "process.kind" MUST be "collaboration".
-- Each lane MUST include an integer "order" field (0 = topmost). This is REQUIRED.
-- Every lane MAY set "poolId" pointing to its owning pool.
+- Each lane MUST include an integer "order" field: its position WITHIN its pool (0 = topmost lane of that pool). This is REQUIRED.
+- When "pools" is present, every lane MUST set "poolId" to the id of the pool it belongs to.
+- A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence".
+- On a bpmn:ExclusiveGateway, exactly one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
 
 Example (2-lane fragment):
 {
@@ -93,6 +95,8 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
   Keep summary short (under 100 chars).
 - Update "description" to reflect the NEW state as a whole, not the diff.
 - Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
+- Lane "order" is the position within its pool (0 = topmost). When pools exist, every lane MUST set "poolId" to its pool id.
+- Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an ExclusiveGateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
