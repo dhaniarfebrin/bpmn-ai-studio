@@ -26,6 +26,7 @@ const rich: RichGraphType = RichGraph.parse({
     { id: 'Task_Verify', type: 'bpmn:UserTask', name: 'Verify', laneId: 'Lane_HR', layout: { center: { x: 8, y: 6 } } },
     { id: 'Task_Approve', type: 'bpmn:UserTask', name: 'Approve', laneId: 'Lane_Manager', layout: { center: { x: 11, y: 10 } } },
     { id: 'End_1', type: 'bpmn:EndEvent', name: 'End', laneId: 'Lane_Manager', layout: { center: { x: 14, y: 10 } } },
+    { id: 'Task_NoLane', type: 'bpmn:UserTask', name: 'Unassigned' },
   ],
   flows: [
     { id: 'Flow_1', from: 'Start_1', to: 'Task_Submit' },
@@ -62,6 +63,12 @@ for (const lane of rich.lanes ?? []) {
 }
 assert(xml.includes('<bpmn:flowNodeRef>Start_1</bpmn:flowNodeRef>'), 'flowNodeRef for Start_1');
 assert(xml.includes('<bpmn:flowNodeRef>Task_Verify</bpmn:flowNodeRef>'), 'flowNodeRef for Task_Verify');
+// Element without laneId must land in some lane's flowNodeRef.
+assert(
+  [...xml.matchAll(/<bpmn:lane id="([^"]+)"[^>]*>([\s\S]*?)<\/bpmn:lane>/g)]
+    .some(m => m[2].includes('<bpmn:flowNodeRef>Task_NoLane</bpmn:flowNodeRef>')),
+  'flowNodeRef missing for lane-less element Task_NoLane',
+);
 
 // Lane bands are stacked, no gaps (spot check y ordering)
 const laneShapes = [...xml.matchAll(/bpmnElement="(Lane_[^"]+)"[^>]*>[\s\S]*?<dc:Bounds[^/]*y="([^"]+)"[^/]*height="([^"]+)"/g)]

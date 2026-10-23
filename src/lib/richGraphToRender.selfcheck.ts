@@ -102,4 +102,18 @@ assert((xById.get('B') ?? 0) < (xById.get('E') ?? 0), `4: B.x < E.x`);
 const positions = new Set(r4.nodes.map(n => `${n.center.x},${n.center.y}`));
 assert(positions.size === r4.nodes.length, `4: duplicate positions`);
 
+// --- 5: model layout is ignored, scale forced to 1 ---
+const g5a: RichGraphType = RichGraph.parse({
+  ...g1,
+  elements: g1.elements.map(el => ({ ...el, layout: { center: { x: 2, y: 2 }, scale: 1 } })),
+});
+const g5b: RichGraphType = RichGraph.parse({
+  ...g1,
+  elements: g1.elements.map(el => ({ ...el, layout: { center: { x: 90, y: 40 }, scale: 2 } })),
+});
+const r5a = richGraphToRenderGraph(g5a);
+const r5b = richGraphToRenderGraph(g5b);
+assert(JSON.stringify(r5a) === JSON.stringify(r5b), '5: layout values changed the render graph');
+for (const n of r5a.nodes) assert(n.scale === 1, `5: scale not 1 for ${n.id}`);
+
 console.log('richGraphToRender selfcheck PASS');

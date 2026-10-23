@@ -1,35 +1,35 @@
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 import type { RenderGraph } from './graphToXml';
-import { normalizeCoords } from './coordSystem';
+import { normalizeRichGraph } from './richGraphNormalize';
 
-// Auto-layout config for elements missing `layout.center`.
-const AUTO_X_STEP = 3;    // grid units between sequential elements
-const AUTO_X_START = 2;   // first x
-const LANE_Y_MULT = 4;    // lane band = order * 4 + 2 (matches system prompt rule)
+const X_START = 2;
+const X_STEP = 3;
+const LANE_Y_MULT = 4;
 const LANE_Y_OFFSET = 2;
+const GATEWAY_X_STEP = 3;
+const COLLISION_X_STEP = 2;
+
+const GATEWAY_TYPES: Record<string, true> = { 'bpmn:ExclusiveGateway': true, 'bpmn:ParallelGateway': true };
+const ERROR_RE = /reject|error|cancel|fail|invalid|tolak|batal/i;
 
 type Center = { x: number; y: number };
 
-function laneYFromOrder(order: number): number {
-  return order * LANE_Y_MULT + LANE_Y_OFFSET;
-}
-
-// Kahn-style ordering by flow topology. Elements not reached fall back to array order.
-function topologicalOrder(elementIds: string[], flows: RichGraphFlow[]): string[] {
-  const inSet = new Set(elementIds);
+// Kahn topological sort over flows internal to `ids`; queue and leftovers sorted by id.
+function topologicalOrder(ids: string[], flows: RichGraphFlow[]): string[] {
+  const inSet = new Set(ids);
   const inDeg = new Map<string, number>();
   const outAdj = new Map<string, string[]>();
-  for (const id of elementIds) {
+  for (const id of ids) {
     inDeg.set(id, 0);
     outAdj.set(id, []);
   }
   for (const f of flows) {
     if (!inSet.has(f.from) || !inSet.has(f.to)) continue;
-    inDeg.set(f.to, (inDeg.get(f.to) ?? 0) + 1);
+    inDeg.set(f.to, inDeg.get(f.to)! + 1);
     outAdj.get(f.from)!.push(f.to);
   }
 
-  const queue: string[] = elementIds.filter(id => (inDeg.get(id) ?? 0) === 0);
+  const queue = ids.filter(id => inDeg.get(id) === 0).sort();
   const order: string[] = [];
   const seen = new Set<string>();
   while (queue.length) {
@@ -37,78 +37,76 @@ function topologicalOrder(elementIds: string[], flows: RichGraphFlow[]): string[
     if (seen.has(id)) continue;
     seen.add(id);
     order.push(id);
-    for (const nxt of outAdj.get(id) ?? []) {
-      inDeg.set(nxt, (inDeg.get(nxt) ?? 0) - 1);
-      if ((inDeg.get(nxt) ?? 0) === 0) queue.push(nxt);
+    for (const nxt of outAdj.get(id)!) {
+      inDeg.set(nxt, inDeg.get(nxt)! - 1);
+      if (inDeg.get(nxt) === 0) queue.push(nxt);
     }
+    queue.sort();
   }
-  // Append leftover (cycles or disconnected) preserving original order
-  for (const id of elementIds) if (!seen.has(id)) order.push(id);
+  for (const id of ids.filter(id => !seen.has(id)).sort()) order.push(id);
   return order;
 }
 
-// Compute a fallback center for elements missing `layout`.
-// Groups by laneId; sorts topologically; assigns x via step, y via lane order.
-function autoLayoutCenters(
-  elements: RichGraphElement[],
-  flows: RichGraphFlow[],
-  laneOrderMap: Map<string, number>,
-): Map<string, Center> {
-  // Group by laneId (or __none__)
+export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
+  const { graph: g } = normalizeRichGraph(rich);
+
+  const laneOrderMap = new Map<string, number>();
+  for (const lane of g.lanes ?? []) laneOrderMap.set(lane.id, lane.order);
+
+  const elementById = new Map<string, RichGraphElement>();
+  for (const el of g.elements) elementById.set(el.id, el);
+
+  // Group by lane (or a single no-lane group); x from topology inside each group.
   const groups = new Map<string, string[]>();
-  for (const el of elements) {
+  for (const el of g.elements) {
     const key = el.laneId ?? '__none__';
-    const arr = groups.get(key) ?? [];
-    arr.push(el.id);
-    groups.set(key, arr);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(el.id);
   }
 
-  const centers = new Map<string, Center>();
-  for (const [laneKey, ids] of groups) {
-    const ordered = topologicalOrder(ids, flows);
-    const y = laneKey === '__none__' ? LANE_Y_OFFSET : (laneYFromOrder(laneOrderMap.get(laneKey) ?? 0));
-    ordered.forEach((id, i) => {
-      centers.set(id, { x: AUTO_X_START + i * AUTO_X_STEP, y });
+  const pos = new Map<string, Center>();
+  for (const key of [...groups.keys()].sort()) {
+    const ids = groups.get(key)!;
+    const y = key === '__none__' ? LANE_Y_OFFSET : (laneOrderMap.get(key) ?? 0) * LANE_Y_MULT + LANE_Y_OFFSET;
+    topologicalOrder(ids, g.flows).forEach((id, i) => {
+      pos.set(id, { x: X_START + i * X_STEP, y });
     });
   }
-  return centers;
-}
 
-export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
-  const laneOrderMap = new Map<string, number>();
-  for (const lane of rich.lanes ?? []) laneOrderMap.set(lane.id, lane.order);
+  // Gateway overrides: ascending flow id, first writer wins per target.
+  const claimed = new Set<string>();
+  const errorCount = new Map<string, number>();
+  const sortedFlows = [...g.flows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const f of sortedFlows) {
+    const gw = elementById.get(f.from);
+    if (!gw || !GATEWAY_TYPES[gw.type]) continue;
+    const gwPos = pos.get(gw.id);
+    const target = pos.get(f.to);
+    if (!gwPos || !target) continue;
+    const isError = ERROR_RE.test(f.label ?? '') || ERROR_RE.test(f.condition ?? '');
+    const i = errorCount.get(gw.id) ?? 0;
+    if (isError) errorCount.set(gw.id, i + 1);
+    if (claimed.has(f.to)) continue;
+    if (isError) {
+      // Lane rows are single-band: moving a branch down would land in the next lane's
+      // band and stretch this lane. Keep the lane-derived y, shift right instead.
+      pos.set(f.to, { x: gwPos.x + GATEWAY_X_STEP * (2 + i), y: target.y });
+    } else {
+      // Same rule as the error branch: the lane owns y, the gateway only owns x.
+      pos.set(f.to, { x: gwPos.x + GATEWAY_X_STEP, y: target.y });
+    }
+    claimed.add(f.to);
+  }
 
-  // Determine which elements need auto-layout
-  const missingLayout = rich.elements.filter(el => !el.layout);
-  const autoCenters = missingLayout.length
-    ? autoLayoutCenters(rich.elements, rich.flows, laneOrderMap)
-    : new Map<string, Center>();
+  // Collision fix: later id (ascending) shifts right by 2 per collision.
+  const occupied = new Set<string>();
+  for (const id of [...pos.keys()].sort()) {
+    const p = pos.get(id)!;
+    while (occupied.has(`${p.x},${p.y}`)) p.x += COLLISION_X_STEP;
+    occupied.add(`${p.x},${p.y}`);
+  }
 
-  const rawNodes = rich.elements.map(el => ({
-    id: el.id,
-    type: el.type,
-    name: el.label ?? el.name,
-    laneId: el.laneId,
-    center: el.layout?.center ?? autoCenters.get(el.id) ?? { x: AUTO_X_START, y: LANE_Y_OFFSET },
-    scale: el.layout?.scale ?? 1,
-  }));
-
-  // Enforce lane y-rule for elements that have a lane but a wrong y band
-  const bandOK = (y: number, order: number) => {
-    const band = laneYFromOrder(order);
-    return Math.abs(y - band) <= 1;
-  };
-  const clamped = rawNodes.map(n => {
-    if (!n.laneId) return n;
-    const order = laneOrderMap.get(n.laneId);
-    if (order === undefined) return n;
-    if (bandOK(n.center.y, order)) return n;
-    return { ...n, center: { x: n.center.x, y: laneYFromOrder(order) } };
-  });
-
-  const normalized = normalizeCoords(clamped);
-
-  const flows: RenderGraph['flows'] = rich.flows.map(f => ({
+  const flows: RenderGraph['flows'] = g.flows.map(f => ({
     id: f.id,
     from: f.from,
     to: f.to,
@@ -116,14 +114,21 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
     label: f.label,
   }));
 
-  const hasCollaboration = rich.process.kind === 'collaboration' || (rich.pools?.length ?? 0) > 0;
+  const hasCollaboration = g.process.kind === 'collaboration' || (g.pools?.length ?? 0) > 0;
 
   return {
-    processName: rich.process.name,
+    processName: g.process.name,
     hasCollaboration,
-    pools: (rich.pools ?? []).map(p => ({ id: p.id, name: p.name })),
-    lanes: (rich.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order })),
-    nodes: normalized,
+    pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name })),
+    lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order })),
+    nodes: g.elements.map(el => ({
+      id: el.id,
+      type: el.type,
+      name: el.label ?? el.name,
+      laneId: el.laneId,
+      center: pos.get(el.id) ?? { x: X_START, y: LANE_Y_OFFSET },
+      scale: 1,
+    })),
     flows,
   };
 }

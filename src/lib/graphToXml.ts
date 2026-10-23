@@ -2,6 +2,8 @@ import type { NodeType } from './graphSchema';
 import { nodeBounds, sideAnchor, type Bounds, type Side } from './coordSystem';
 
 const PAD = 50;
+const STAGGER_PX = 12; // vertical-segment offset per parallel edge from one source
+const SAME_BAND = 4;   // y distance that still counts as the same lane band
 const POOL_HEADER = 30; // left vertical strip
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
@@ -35,6 +37,7 @@ type Edge = {
   targetId: string;
   fromSide: Side;
   toSide: Side;
+  stagger: number;
   label?: string;
 };
 
@@ -52,28 +55,39 @@ function esc(s: string) {
 
 const OPP: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
-// Infer which side of the source a flow leaves from, based on target position.
-function inferSide(src: { x: number; y: number }, tgt: { x: number; y: number }): Side {
-  const dx = tgt.x - src.x;
-  const dy = tgt.y - src.y;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
-  return dy >= 0 ? 'bottom' : 'top';
-}
-
 function flowsToEdges(graph: RenderGraph): Edge[] {
   const centerById = new Map<string, { x: number; y: number }>();
   for (const n of graph.nodes) centerById.set(n.id, n.center);
 
+  // Parallel edges leaving one node stagger their vertical segment by 12px each.
+  const idsBySource = new Map<string, string[]>();
+  for (const f of graph.flows) {
+    const arr = idsBySource.get(f.from) ?? [];
+    arr.push(f.id);
+    idsBySource.set(f.from, arr);
+  }
+  const staggerById = new Map<string, number>();
+  for (const ids of idsBySource.values()) {
+    ids.sort();
+    ids.forEach((id, i) => staggerById.set(id, i * STAGGER_PX));
+  }
+
   return graph.flows.map(f => {
     const src = centerById.get(f.from);
     const tgt = centerById.get(f.to);
-    const fromSide: Side = src && tgt ? inferSide(src, tgt) : 'right';
+    const sameBand = !!src && !!tgt && Math.abs(src.y - tgt.y) < SAME_BAND;
+    const fromSide: Side = !src || !tgt
+      ? 'right'
+      : sameBand
+        ? (tgt.x >= src.x ? 'right' : 'left')
+        : (tgt.y > src.y ? 'bottom' : 'top');
     return {
       id: f.id,
       sourceId: f.from,
       targetId: f.to,
       fromSide,
       toSide: OPP[fromSide],
+      stagger: staggerById.get(f.id) ?? 0,
       label: f.label,
     };
   });
@@ -86,12 +100,20 @@ function shapeEl(shapeId: string, bpmnEl: string, b: Bounds, attrs = '') {
 }
 
 function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
-  const wp1 = sideAnchor(sb, edge.fromSide);
-  const wp2 = sideAnchor(tb, edge.toSide);
+  const a1 = sideAnchor(sb, edge.fromSide);
+  const a2 = sideAnchor(tb, edge.toSide);
+  const horizontal = edge.fromSide === 'left' || edge.fromSide === 'right';
+  // Same band: route through the horizontal midpoint. Cross band: route down/up
+  // from the source anchor, staggered so parallel edges do not overlap.
+  const x = horizontal ? (sb.x + sb.width / 2 + tb.x + tb.width / 2) / 2 : a1.x + edge.stagger;
+  const points = [a1, { x, y: a1.y }, { x, y: a2.y }, a2];
+  const waypoints = points
+    .map(p => `\n        <di:waypoint x="${r(p.x)}" y="${r(p.y)}" />`)
+    .join('');
   const lbl = edge.label
-    ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r((wp1.x + wp2.x) / 2 - 30)}" y="${r((wp1.y + wp2.y) / 2 - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
+    ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r((a1.x + a2.x) / 2 - 30)}" y="${r((a1.y + a2.y) / 2 - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
     : '';
-  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">\n        <di:waypoint x="${r(wp1.x)}" y="${r(wp1.y)}" />\n        <di:waypoint x="${r(wp2.x)}" y="${r(wp2.y)}" />${lbl}\n      </bpmndi:BPMNEdge>`;
+  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${waypoints}${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
 function nodeSemanticXml(n: RenderGraph['nodes'][number]): string {
@@ -145,8 +167,9 @@ function computeLaneBoundaries(
   for (let i = 1; i < n; i++) {
     const prev = content[i - 1];
     const cur = content[i];
+    const floor = boundaries[boundaries.length - 1] + 1; // lanes must keep positive height
     if (prev && cur) {
-      boundaries.push((prev.maxY + cur.minY) / 2);
+      boundaries.push(Math.max(floor, (prev.maxY + cur.minY) / 2));
     } else {
       const remaining = poolContentBottom - boundaries[boundaries.length - 1];
       boundaries.push(boundaries[boundaries.length - 1] + remaining / (n - i + 1));

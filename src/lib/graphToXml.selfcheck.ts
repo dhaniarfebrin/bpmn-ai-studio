@@ -1,4 +1,6 @@
 import { graphToXml, type RenderGraph } from './graphToXml';
+import { richGraphToRenderGraph } from './richGraphToRender';
+import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(`graphToXml selfcheck FAIL: ${msg}`);
@@ -65,5 +67,53 @@ for (let i = 0; i < lanes3.length - 1; i++) {
   const top = lanes3[i + 1].y;
   assert(Math.abs(bottom - top) < 2, `3-lane gap at pair [${i},${i+1}]: bottom=${bottom} top=${top}`);
 }
+
+// Check 3: model layout values do not change the XML
+const now = '2026-07-11T00:00:00Z';
+const richWith = (x: number, y: number, scale: number): RichGraphType => RichGraph.parse({
+  version: 1,
+  description: 'd',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p' },
+  process: { id: 'Process_1', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'S', layout: { center: { x, y }, scale } },
+    { id: 'A', type: 'bpmn:Task', name: 'A', layout: { center: { x: x + 7, y: y + 5 }, scale } },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'E', layout: { center: { x: x + 13, y: y + 9 }, scale } },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'A' },
+    { id: 'F2', from: 'A', to: 'E' },
+  ],
+});
+const xmlLayoutA = graphToXml(richGraphToRenderGraph(richWith(2, 2, 1)));
+const xmlLayoutB = graphToXml(richGraphToRenderGraph(richWith(80, 60, 2)));
+assert(xmlLayoutA === xmlLayoutB, '3: layout values changed the XML');
+
+// Check 4: parallel flows out of one gateway get distinct vertical-segment x
+const gatewayGraph: RenderGraph = {
+  processName: 'Process',
+  hasCollaboration: false,
+  pools: [],
+  lanes: [],
+  nodes: [
+    { id: 'Gw', type: 'bpmn:ExclusiveGateway', name: 'Gw', center: { x: 2, y: 2 }, scale: 1 },
+    { id: 'T1', type: 'bpmn:Task', name: 'T1', center: { x: 2, y: 7 }, scale: 1 },
+    { id: 'T2', type: 'bpmn:Task', name: 'T2', center: { x: 2, y: 11 }, scale: 1 },
+  ],
+  flows: [
+    { id: 'F1', from: 'Gw', to: 'T1', kind: 'sequence' },
+    { id: 'F2', from: 'Gw', to: 'T2', kind: 'sequence' },
+  ],
+};
+const gatewayXml = graphToXml(gatewayGraph);
+function verticalXs(edgeId: string): number[] {
+  const block = gatewayXml.split(`bpmnElement="${edgeId}">`)[1]?.split('</bpmndi:BPMNEdge>')[0] ?? '';
+  const pts = [...block.matchAll(/<di:waypoint x="(-?\d+)" y="(-?\d+)" \/>/g)];
+  return [Number(pts[1]?.[1]), Number(pts[2]?.[1])];
+}
+const xs1 = verticalXs('F1');
+const xs2 = verticalXs('F2');
+assert(xs1.length === 2 && xs2.length === 2, '4: missing waypoints');
+assert(xs1[0] !== xs2[0], `4: parallel vertical segments share x ${xs1[0]}`);
 
 console.log('graphToXml selfcheck PASS');
