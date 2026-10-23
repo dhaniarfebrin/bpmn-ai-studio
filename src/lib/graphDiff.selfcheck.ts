@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import type { RichGraph, RichGraphElement } from './richGraphSchema';
+import { diffGraphs } from './graphDiff';
+
+const now = '2026-01-01T00:00:00.000Z';
+
+function graph(over: Partial<RichGraph> = {}): RichGraph {
+  return {
+    version: 1,
+    description: 'd',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: '', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [],
+    flows: [],
+    ...over,
+  };
+}
+
+function element(id: string, over: Partial<RichGraphElement> = {}): RichGraphElement {
+  return { id, type: 'bpmn:Task', name: id, ...over };
+}
+
+// 1: identical graphs (ignoring meta/description/layout) produce no ops.
+{
+  const base = graph({ elements: [element('A'), element('B')], flows: [{ id: 'F', from: 'A', to: 'B', kind: 'sequence' }] });
+  const sameGraph = graph({
+    ...base,
+    description: 'changed',
+    meta: { ...base.meta, updatedAt: '2027-01-01T00:00:00.000Z' },
+    elements: base.elements.map((el) => ({ ...el, layout: { center: { x: 5, y: 5 }, scale: 1 } })),
+  });
+  const result = diffGraphs(base, sameGraph);
+  assert.equal(result.ops.length, 0, 'identical: no ops');
+  assert.equal(result.structural, false, 'identical: not structural');
+}
+
+// 2: one added element -> one create-element.
+{
+  const prev = graph({ elements: ['A', 'B', 'C', 'D'].map((id) => element(id)) });
+  const next = graph({ elements: [...prev.elements, element('E')] });
+  const { ops } = diffGraphs(prev, next);
+  assert.equal(ops.length, 1, 'add: one op');
+  assert.equal(ops[0].kind, 'create-element', 'add: create-element');
+  assert.equal(ops[0].kind === 'create-element' && ops[0].element.id, 'E', 'add: id E');
+}
+
+// 3: rename -> one update-element carrying only `name`.
+{
+  const prev = graph({ elements: [element('A')] });
+  const next = graph({ elements: [element('A', { name: 'Renamed' })] });
+  const { ops } = diffGraphs(prev, next);
+  assert.equal(ops.length, 1, 'rename: one op');
+  assert.equal(ops[0].kind, 'update-element', 'rename: update-element');
+  assert.deepEqual(ops[0].kind === 'update-element' && ops[0].patch, { name: 'Renamed' }, 'rename: patch only name');
+}
+
+// 4: removing an element and its flow -> flow removal first, then element.
+{
+  const prev = graph({
+    elements: [element('A'), element('B')],
+    flows: [{ id: 'F', from: 'A', to: 'B', kind: 'sequence' }],
+  });
+  const next = graph({ elements: [element('B')] });
+  const { ops } = diffGraphs(prev, next);
+  assert.deepEqual(
+    ops.map((op) => op.kind),
+    ['remove-flow', 'remove-element'],
+    'delete: flow then element',
+  );
+  assert.equal(ops[0].kind === 'remove-flow' && ops[0].id, 'F', 'delete: flow id');
+  assert.equal(ops[1].kind === 'remove-element' && ops[1].id, 'A', 'delete: element id');
+}
+
+// 5: new pool marks the diff structural.
+{
+  const prev = graph({ elements: [element('A')] });
+  const next = graph({
+    pools: [{ id: 'Pool_1', name: 'Company' }],
+    elements: [element('A')],
+  });
+  const result = diffGraphs(prev, next);
+  assert.equal(result.ops.length, 0, 'pool: pools emit no ops');
+  assert.equal(result.structural, true, 'pool: structural');
+}
+
+// 6: element churn above 30% is structural; exactly 30% is not.
+{
+  const prev = graph({ elements: Array.from({ length: 10 }, (_, i) => element(`E${i}`)) });
+  const rename = (count: number) =>
+    graph({ elements: prev.elements.map((el, i) => (i < count ? { ...el, name: `R${i}` } : el)) });
+  assert.equal(diffGraphs(prev, rename(3)).structural, false, 'churn: 30% not structural');
+  assert.equal(diffGraphs(prev, rename(4)).structural, true, 'churn: 40% structural');
+}
+
+// 7: cross-pool flow create/remove is structural; same-pool is not.
+{
+  const prev = graph({
+    process: { id: 'P', name: 'P', kind: 'collaboration' },
+    pools: [
+      { id: 'PA', name: 'A' },
+      { id: 'PB', name: 'B' },
+    ],
+    lanes: [
+      { id: 'LA', name: 'LA', order: 0, poolId: 'PA' },
+      { id: 'LB', name: 'LB', order: 1, poolId: 'PB' },
+    ],
+    elements: [element('A', { laneId: 'LA' }), element('B', { laneId: 'LB' })],
+  });
+  const cross = graph({ ...prev, flows: [{ id: 'F1', from: 'A', to: 'B', kind: 'message' }] });
+  const crossResult = diffGraphs(prev, cross);
+  assert.equal(crossResult.structural, true, 'cross-pool create: structural');
+  assert.deepEqual(crossResult.ops.map((op) => op.kind), ['create-flow'], 'cross-pool: one create-flow');
+
+  const same = graph({ ...prev, flows: [{ id: 'F2', from: 'A', to: 'A', kind: 'sequence' }] });
+  assert.equal(diffGraphs(prev, same).structural, false, 'same-pool create: not structural');
+
+  const removed = diffGraphs(cross, prev);
+  assert.equal(removed.structural, true, 'cross-pool remove: structural');
+  assert.deepEqual(removed.ops.map((op) => op.kind), ['remove-flow'], 'cross-pool remove: one remove-flow');
+}
+
+// 8: mixed ops ordered removals (flows, elements), updates, creates (elements, flows).
+{
+  const prev = graph({
+    elements: [element('A'), element('B')],
+    flows: [{ id: 'F1', from: 'A', to: 'B', kind: 'sequence' }],
+  });
+  const next = graph({
+    elements: [element('B', { name: 'B2' }), element('C'), element('D')],
+    flows: [{ id: 'F2', from: 'C', to: 'D', kind: 'sequence' }],
+  });
+  const { ops } = diffGraphs(prev, next);
+  assert.deepEqual(
+    ops.map((op) => (op.kind === 'create-element' || op.kind === 'create-flow' ? op.kind : `${op.kind}:${op.id}`)),
+    [
+      'remove-flow:F1',
+      'remove-element:A',
+      'update-element:B',
+      'create-element',
+      'create-element',
+      'create-flow',
+    ],
+    'mixed: deterministic order',
+  );
+  assert.equal(ops[0].kind === 'remove-flow' && ops[0].id, 'F1', 'mixed: removed flow first');
+  assert.equal(ops[1].kind === 'remove-element' && ops[1].id, 'A', 'mixed: removed element second');
+  assert.deepEqual(
+    ops.slice(3, 5).map((op) => op.kind === 'create-element' && op.element.id),
+    ['C', 'D'],
+    'mixed: created elements sorted by id',
+  );
+}
+
+console.log('graphDiff selfcheck PASS');
