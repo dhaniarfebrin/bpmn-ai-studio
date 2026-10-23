@@ -32,8 +32,7 @@ Top-level fields (all required unless marked optional):
     "condition"?: string,
     "branches"?: string[],
     "custom"?: object
-  },
-  "layout"?: { "center": { "x": integer, "y": integer }, "scale"?: number (0.5-2.0) }
+  }
 }
 
 ### Flow
@@ -44,16 +43,6 @@ Top-level fields (all required unless marked optional):
 - bpmn:ServiceTask → system, inputs, outputs
 - bpmn:StartEvent / bpmn:EndEvent → trigger (e.g. "manual", "timer", "message")
 - bpmn:ExclusiveGateway / bpmn:ParallelGateway → condition, branches
-
-## Coordinate rules (for "layout.center")
-- Integer grid units. x = column (horizontal), y = row (vertical). Origin top-left.
-- Keep nodes at least 2 grid units apart. Typical sequential spacing: x + 3 per step.
-- Lane rule: assign y by lane order so lanes do not overlap visually:
-    order=0 → y ∈ [1, 3]
-    order=1 → y ∈ [5, 7]
-    order=2 → y ∈ [9, 11]
-    order=N → y ∈ [N*4+1, N*4+3]
-- If unsure, omit the "layout" field entirely — a deterministic pass will place the element.
 
 ## Lane structure (CRITICAL)
 - "lanes" is a TOP-LEVEL array. NEVER nest lanes inside pools.
@@ -75,13 +64,6 @@ Example (2-lane fragment):
   ]
 }
 
-## Flow direction (CRITICAL)
-- Happy path flows LEFT-TO-RIGHT: for a flow source → target, prefer target.x > source.x.
-- On an ExclusiveGateway with N outgoing flows:
-    - ONE happy branch continues to the RIGHT (target.x > gateway.x, same y band).
-    - Non-happy branches (reject, error, cancel) go DOWN (target.y > gateway.y, target.x roughly equal to gateway.x).
-- Loop-back / rework flows may go LEFT (target.x < source.x). Use sparingly.
-
 ## Output rules
 - "description" is user-facing. Always English. 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
@@ -89,6 +71,7 @@ Example (2-lane fragment):
 - "meta.editHistory": empty array [] for a new diagram.
 - All ids must be unique across elements + flows + lanes + pools.
 - kind uses lowercase: "sequence" or "message".
+- Do not output "layout": deterministic placement is applied after parsing.
 - Output ONLY the raw JSON object.`;
 
 export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You receive the current RichGraph and a user edit request. Return the FULL updated RichGraph — not a patch, not a diff. Output raw JSON only — NO markdown fences, NO prose.
@@ -109,9 +92,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
     { "timestamp": "<now>", "prompt": "<user prompt>", "summary": "<1-line change summary>" }
   Keep summary short (under 100 chars).
 - Update "description" to reflect the NEW state as a whole, not the diff.
-- Reuse layout coordinates for unchanged elements. Assign new coords only for added or moved elements. Prefer omitting "layout" for auto-placement.
-- Follow the same coordinate rules as the analyzer (integer grid, lane y-rule).
 - Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
-- Follow the same flow direction rules: happy path left-to-right; ExclusiveGateway happy branch continues right, non-happy branch (reject/error/cancel) goes down.
+- Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
