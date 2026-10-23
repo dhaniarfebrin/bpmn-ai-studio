@@ -117,6 +117,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     openai: 'Use your OpenAI API key (starts with sk-)',
     anthropic: 'Use your Anthropic API key (starts with sk-ant-)',
     gemini: 'Use your Google AI API key from Google Cloud Console',
+    deepseek: 'DeepSeek V3 / Reasoner. Isi API key saja, model sudah tersedia.',
     router: 'OpenAI-compatible proxy. Isi Base URL + API key + daftar model.',
   };
 
