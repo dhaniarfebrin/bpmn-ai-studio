@@ -1,10 +1,8 @@
 import { streamText } from 'ai';
 import type { ModelMessage, FinishReason } from 'ai';
-import { createOpenAI } from '@ai-sdk/openai';
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
+import { buildModelInstance } from './providers/buildModelInstance';
 import type { ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, MAX_CONTINUATION_ROUNDS, CONTINUATION_HINT } from './llmLimits';
 import { parseRichGraph } from './richGraphParse';
@@ -18,31 +16,6 @@ export interface StreamEvent {
   type: 'text_start' | 'text_delta' | 'text_end' | 'finish';
   text?: string;
   finishReason?: FinishReason;
-}
-
-function buildModelInstance(
-  provider: ProviderId,
-  apiKey: string,
-  modelToUse: string,
-  routerBaseUrl?: string,
-) {
-  if (provider === 'openai') {
-    return createOpenAI({ apiKey })(modelToUse);
-  } else if (provider === 'anthropic') {
-    return createAnthropic({
-      apiKey,
-      headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
-    })(modelToUse);
-  } else if (provider === 'gemini') {
-    return createGoogleGenerativeAI({ apiKey })(modelToUse);
-  } else if (provider === 'router') {
-    if (!routerBaseUrl)
-      throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');
-    if (!modelToUse)
-      throw new Error('No model selected. Please add and select a model in Settings.');
-    return createOpenAI({ apiKey, baseURL: routerBaseUrl }).chat(modelToUse);
-  }
-  throw new Error(`Unsupported provider: ${provider}`);
 }
 
 export async function* streamLLMResponse(

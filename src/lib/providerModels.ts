@@ -103,6 +103,11 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
   }
 }
 
+export const deepseekModelPresets: ModelOption[] = [
+  { id: 'deepseek-chat', label: 'DeepSeek-V3 Chat', description: 'Fast general-purpose' },
+  { id: 'deepseek-reasoner', label: 'DeepSeek-Reasoner', description: 'Slower, deeper reasoning' },
+];
+
 export async function fetchAvailableModels(
   provider: ProviderId,
   apiKey: string
@@ -118,6 +123,8 @@ export async function fetchAvailableModels(
       return fetchAnthropicModels(apiKey);
     case 'gemini':
       return fetchGeminiModels(apiKey);
+    case 'deepseek':
+      return deepseekModelPresets;
     case 'router':
       throw new Error('Model list untuk Custom Router diisi manual di Settings.');
     default:
@@ -128,6 +135,7 @@ export async function fetchAvailableModels(
 // Fallback hardcoded models if API fetch fails
 export const fallbackModels: Record<ProviderId, ModelOption[]> = {
   router: [],
+  deepseek: deepseekModelPresets,
   openai: [
     { id: 'gpt-4o', label: 'GPT-4o (Latest)', description: 'Most capable' },
     { id: 'gpt-4o-mini', label: 'GPT-4o Mini', description: 'Fast & efficient' },

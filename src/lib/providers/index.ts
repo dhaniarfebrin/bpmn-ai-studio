@@ -1,6 +1,7 @@
 import { openaiAdapter } from './openai';
 import { anthropicAdapter } from './anthropic';
 import { geminiAdapter } from './gemini';
+import { deepseekAdapter } from './deepseek';
 import { routerAdapter } from './router';
 import type { ProviderId, ProviderAdapter } from './types';
 
@@ -10,6 +11,7 @@ const providerRegistry: Record<ProviderId, ProviderAdapter> = {
   openai: openaiAdapter,
   anthropic: anthropicAdapter,
   gemini: geminiAdapter,
+  deepseek: deepseekAdapter,
   router: routerAdapter,
 };
 
@@ -26,6 +28,7 @@ export function getProviderList(): Array<{ id: ProviderId; name: string }> {
     { id: 'openai', name: 'OpenAI' },
     { id: 'anthropic', name: 'Anthropic (Claude)' },
     { id: 'gemini', name: 'Google Gemini' },
+    { id: 'deepseek', name: 'DeepSeek' },
     { id: 'router', name: 'Custom Router' },
   ];
 }
