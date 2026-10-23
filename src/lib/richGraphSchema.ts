@@ -34,6 +34,7 @@ const Flow = z.object({
   kind: z.enum(['sequence', 'message']).default('sequence'),
   label: z.string().optional(),
   condition: z.string().optional(),
+  default: z.boolean().optional(),
   description: z.string().optional(),
 });
 

@@ -37,6 +37,40 @@ const withLanes = RichGraph.parse({
 });
 assert.equal(withLanes.lanes?.length, 2);
 
+const withDefaults = RichGraph.parse({
+  version: 1,
+  description: 'd',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+  process: { id: 'P', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'S' },
+    { id: 'T', type: 'bpmn:Task', name: 'T' },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'E' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T', condition: 'ok', default: true },
+    { id: 'F2', from: 'S', to: 'E' },
+  ],
+});
+assert.equal(withDefaults.flows[0].default, true, 'default: true parses');
+assert.equal(withDefaults.flows[1].default, undefined, 'missing default stays undefined');
+assert.notEqual(withDefaults.flows[1].default, false, 'missing default is not false');
+
+let badDefault = false;
+try {
+  RichGraph.parse({
+    version: 1,
+    description: 'x',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [{ id: 'S', type: 'bpmn:StartEvent', name: 'S' }],
+    flows: [{ id: 'F1', from: 'S', to: 'S', default: 'yes' }],
+  });
+} catch {
+  badDefault = true;
+}
+assert.equal(badDefault, true, 'non-boolean default rejected');
+
 const overflow = Array.from({ length: EDIT_HISTORY_CAP + 5 }, (_, i) => ({
   timestamp: now,
   prompt: `p${i}`,
