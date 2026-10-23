@@ -126,6 +126,126 @@ const noPoolGraph = graph({ elements: [{ id: 'S', type: 'bpmn:Task', name: 'S' }
 assert.equal(normalizeRichGraph(noPoolGraph).graph.process.kind, 'process');
 console.log('PASS kind-fix');
 
+// Rule 7: missing poolId on a lane falls back to the first pool.
+const missingPoolGraph = graph({
+  pools: [
+    { id: 'PA', name: 'A' },
+    { id: 'PB', name: 'B' },
+  ],
+  lanes: [
+    { id: 'L1', name: 'a', order: 0 },
+    { id: 'L2', name: 'b', order: 1, poolId: 'PA' },
+  ],
+});
+const missingPoolResult = normalizeRichGraph(missingPoolGraph);
+assert.deepEqual(missingPoolResult.graph.lanes?.map((lane) => lane.poolId), ['PA', 'PA']);
+assert.deepEqual(
+  missingPoolResult.warnings.map((warning) => warning.code),
+  ['kind-fix', 'missing-pool'],
+);
+console.log('PASS missing-pool');
+
+// Rule 7: unknown poolId on a lane falls back to the first pool.
+const orphanPoolGraph = graph({
+  pools: [
+    { id: 'PA', name: 'A' },
+    { id: 'PB', name: 'B' },
+  ],
+  lanes: [{ id: 'L1', name: 'a', order: 0, poolId: 'NOPE' }],
+});
+const orphanPoolResult = normalizeRichGraph(orphanPoolGraph);
+assert.equal(orphanPoolResult.graph.lanes?.[0].poolId, 'PA');
+assert.deepEqual(
+  orphanPoolResult.warnings.map((warning) => warning.code),
+  ['kind-fix', 'orphan-pool'],
+);
+console.log('PASS orphan-pool');
+
+// Rule 7: lanes reordered per pool, orders renumbered within each pool.
+const perPoolGraph = graph({
+  pools: [
+    { id: 'PA', name: 'A' },
+    { id: 'PB', name: 'B' },
+  ],
+  lanes: [
+    { id: 'L1', name: 'a1', order: 0, poolId: 'PA' },
+    { id: 'L2', name: 'b1', order: 1, poolId: 'PB' },
+    { id: 'L3', name: 'a2', order: 2, poolId: 'PA' },
+    { id: 'L4', name: 'b2', order: 3, poolId: 'PB' },
+  ],
+});
+const perPoolResult = normalizeRichGraph(perPoolGraph);
+assert.deepEqual(perPoolResult.graph.lanes?.map((lane) => lane.id), ['L1', 'L3', 'L2', 'L4']);
+assert.deepEqual(perPoolResult.graph.lanes?.map((lane) => lane.order), [0, 1, 0, 1]);
+assert.deepEqual(
+  perPoolResult.graph.lanes?.map((lane) => lane.poolId),
+  ['PA', 'PA', 'PB', 'PB'],
+);
+console.log('PASS per-pool-lane-order');
+
+// Rule 7: sequence flow across pools becomes a message flow.
+const crossPoolGraph = graph({
+  pools: [
+    { id: 'PA', name: 'A' },
+    { id: 'PB', name: 'B' },
+  ],
+  lanes: [
+    { id: 'L1', name: 'a', order: 0, poolId: 'PA' },
+    { id: 'L2', name: 'b', order: 0, poolId: 'PB' },
+  ],
+  elements: [
+    { id: 'A', type: 'bpmn:Task', name: 'A', laneId: 'L1' },
+    { id: 'B', type: 'bpmn:Task', name: 'B', laneId: 'L2' },
+  ],
+  flows: [{ id: 'F1', from: 'A', to: 'B' }],
+});
+const crossPoolResult = normalizeRichGraph(crossPoolGraph);
+assert.equal(crossPoolResult.graph.flows[0].kind, 'message');
+assert.deepEqual(
+  crossPoolResult.warnings.map((warning) => warning.code),
+  ['kind-fix', 'sequence-cross-pool'],
+);
+console.log('PASS sequence-cross-pool');
+
+// Rule 7: message flow inside one pool becomes a sequence flow; default passes through.
+const samePoolGraph = graph({
+  pools: [{ id: 'PA', name: 'A' }],
+  lanes: [{ id: 'L1', name: 'a', order: 0, poolId: 'PA' }],
+  elements: [
+    { id: 'A', type: 'bpmn:Task', name: 'A', laneId: 'L1' },
+    { id: 'B', type: 'bpmn:Task', name: 'B', laneId: 'L1' },
+  ],
+  flows: [{ id: 'F1', from: 'A', to: 'B', kind: 'message', default: true }],
+});
+const samePoolResult = normalizeRichGraph(samePoolGraph);
+assert.equal(samePoolResult.graph.flows[0].kind, 'sequence');
+assert.equal(samePoolResult.graph.flows[0].default, true);
+assert.deepEqual(
+  samePoolResult.warnings.map((warning) => warning.code),
+  ['kind-fix', 'message-same-pool'],
+);
+console.log('PASS message-same-pool');
+
+// Rule 7: unresolvable endpoints leave flow kinds untouched.
+const noLanePoolGraph = graph({
+  pools: [
+    { id: 'PA', name: 'A' },
+    { id: 'PB', name: 'B' },
+  ],
+  elements: [
+    { id: 'A', type: 'bpmn:Task', name: 'A' },
+    { id: 'B', type: 'bpmn:Task', name: 'B' },
+  ],
+  flows: [
+    { id: 'F1', from: 'A', to: 'B', kind: 'message' },
+    { id: 'F2', from: 'B', to: 'A', kind: 'sequence' },
+  ],
+});
+const noLanePoolResult = normalizeRichGraph(noLanePoolGraph);
+assert.deepEqual(noLanePoolResult.graph.flows.map((flow) => flow.kind), ['message', 'sequence']);
+assert.deepEqual(noLanePoolResult.warnings.map((warning) => warning.code), ['kind-fix']);
+console.log('PASS unresolved-endpoints');
+
 // Clean case: no warnings, deep-equal output, input untouched.
 const clean = graph({
   lanes: [

@@ -1,4 +1,4 @@
-import type { RichGraph } from './richGraphSchema';
+import type { RichGraph, RichGraphLane } from './richGraphSchema';
 
 export interface NormalizeWarning {
   code: string;
@@ -16,10 +16,12 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   const warnings: NormalizeWarning[] = [];
 
   // 1. Lane renumber: deterministic sort, then dense order by index.
+  // With pools, lanes are reordered per pool by rule 7 instead.
   const orderedLanes = [...(graph.lanes ?? [])].sort((a, b) =>
     a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
-  if (orderedLanes.length > 0) {
+  const hasPools = (graph.pools?.length ?? 0) > 0;
+  if (!hasPools && orderedLanes.length > 0) {
     orderedLanes.forEach((lane, index) => {
       if (lane.order !== index) {
         warnings.push({
@@ -125,6 +127,81 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
       message: `process ${graph.process.id}: kind ${graph.process.kind} -> collaboration`,
     });
     graph.process.kind = 'collaboration';
+  }
+
+  // 7. Pool membership and per-pool lane order (pools only).
+  const pools = graph.pools ?? [];
+  if (pools.length > 0) {
+    const lanes = graph.lanes ?? [];
+    const poolIds = new Set(pools.map((pool) => pool.id));
+    const defaultPoolId = pools[0].id;
+
+    for (const lane of lanes) {
+      if (lane.poolId === undefined) {
+        lane.poolId = defaultPoolId;
+        warnings.push({
+          code: 'missing-pool',
+          message: `lane ${lane.id}: no poolId, assigned ${defaultPoolId}`,
+        });
+      } else if (!poolIds.has(lane.poolId)) {
+        warnings.push({
+          code: 'orphan-pool',
+          message: `lane ${lane.id}: poolId ${lane.poolId} missing, assigned ${defaultPoolId}`,
+        });
+        lane.poolId = defaultPoolId;
+      }
+    }
+
+    // Pool order is the pools array order; lanes sort by (order, id) within a pool.
+    const lanesByPool = new Map<string, RichGraphLane[]>();
+    for (const pool of pools) lanesByPool.set(pool.id, []);
+    for (const lane of lanes) lanesByPool.get(lane.poolId as string)!.push(lane);
+    const orderedByPool: RichGraphLane[] = [];
+    for (const pool of pools) {
+      const poolLanes = lanesByPool.get(pool.id)!;
+      poolLanes.sort((a, b) =>
+        a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      );
+      poolLanes.forEach((lane, index) => {
+        if (lane.order !== index) {
+          warnings.push({
+            code: 'lane-order',
+            message: `lane ${lane.id}: order ${lane.order} -> ${index}`,
+          });
+          lane.order = index;
+        }
+        orderedByPool.push(lane);
+      });
+    }
+    if (orderedByPool.length > 0) graph.lanes = orderedByPool;
+
+    // Flow kinds must match pool boundaries. Unresolvable endpoints stay untouched.
+    const lanePool = new Map(lanes.map((lane) => [lane.id, lane.poolId] as const));
+    const elementPool = new Map<string, string | undefined>();
+    for (const element of graph.elements) {
+      elementPool.set(
+        element.id,
+        element.laneId === undefined ? undefined : lanePool.get(element.laneId),
+      );
+    }
+    for (const flow of graph.flows) {
+      const fromPool = elementPool.get(flow.from);
+      const toPool = elementPool.get(flow.to);
+      if (fromPool === undefined || toPool === undefined) continue;
+      if (flow.kind === 'message' && fromPool === toPool) {
+        flow.kind = 'sequence';
+        warnings.push({
+          code: 'message-same-pool',
+          message: `flow ${flow.id}: message within pool ${fromPool} -> sequence`,
+        });
+      } else if (flow.kind !== 'message' && fromPool !== toPool) {
+        flow.kind = 'message';
+        warnings.push({
+          code: 'sequence-cross-pool',
+          message: `flow ${flow.id}: sequence across pools ${fromPool}/${toPool} -> message`,
+        });
+      }
+    }
   }
 
   return { graph, warnings };
