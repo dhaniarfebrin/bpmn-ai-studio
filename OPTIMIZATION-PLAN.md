@@ -66,3 +66,28 @@ Final verification: 8/8 selfchecks PASS, `bun run build` OK, browser fixture ren
 
 Deferred: the ops/diff protocol (P2). Recorded as the next step; unverifiable here because no provider API key is available for a live round-trip.
 
+
+## Wave 3 — multi-pool support (A: our layer, B: bpmn-js extension)
+
+Planned by `deepseek-v4-pro`, executed by four flash subagents in wave 1 (schema, normalize, prompt, canvas module) and two in wave 2 (renderer, emitter), with the coordinator owning the final geometry fix.
+
+| Slice | Files | Result |
+|---|---|---|
+| Schema | `richGraphSchema.ts` (+selfcheck) | `flows[].default?: boolean` |
+| Normalize | `richGraphNormalize.ts` (+selfcheck) | pool assignment, per-pool lane order, cross-pool `sequence`→`message`, same-pool `message`→`sequence` |
+| Renderer | `richGraphToRender.ts` (+selfcheck) | pool-offset lane bands, `poolId` and flow metadata carried through |
+| Emitter | `graphToXml.ts` (+selfcheck) | one participant/process/laneSet per pool, `<bpmn:messageFlow>` with DI for cross-pool flows, gateway `default`, `<bpmn:conditionExpression>` |
+| Canvas | `BpmnImporterModule.ts` (new), `BpmnCanvas.tsx`, `useAppStore.ts` | import warnings via event bus → store → amber banner |
+| Prompt | `skill.ts` | `poolId` required on lanes, per-pool `order`, cross-pool flows must be `kind:"message"`, one `default` flow per gateway |
+
+Coordinator fix on top of the agent output: participant bounds are now derived from lane bands rather than node content, and lanes split equally inside a pool. Before the fix the E2E fixture showed pool 1 at height 169 and pool 2 starting at y=615; after, the two participants are contiguous (0–564 / 557–1400 at fit zoom).
+
+Verification: 9/9 selfchecks, `bun run build` clean, lint unchanged from baseline (7 pre-existing errors, 1 warning), and three live DeepSeek runs with 2-pool prompts:
+
+| Run | Pools | Participants in DOM | Message flows | Sequence flows |
+|---|---|---|---|---|
+| Purchase requisition | Customer, Company | 2 | 1 | 6 |
+| Employee onboarding | HR, IT | 2 | 4 | 2 |
+| Bank loan | Applicant, Bank | 2 | 2 | 7 |
+
+Screenshots: `/tmp/bpmn-review/multipool-1.webp` … `multipool-3.webp`.

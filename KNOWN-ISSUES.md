@@ -15,6 +15,19 @@ Resolved or mitigated — see [OPTIMIZATION-PLAN.md](OPTIMIZATION-PLAN.md) for e
 
 Still open: 4, 5, 6, 7, 8, 9, 11, 12, 13, 14 and the ops/diff protocol.
 
+## Multi-pool pass (2026-10-24, second)
+
+Resolved:
+
+- **Pools are now real BPMN participants.** One `<bpmn:participant>` + `<bpmn:process>` + `<bpmn:laneSet>` per pool, lanes grouped by `lane.poolId`, participant geometry derived from lane bands so pools stack without gaps. Previously only `pools[0]` was drawn and every lane landed in that single participant.
+- **Cross-pool flows become `<bpmn:messageFlow>`.** Normalisation promotes a cross-pool `sequence` to `message` and downgrades a same-pool `message` to `sequence`; the emitter renders the former in the collaboration with its own DI edge.
+- **Gateway `default` and flow `condition` reach the XML.** `default="<flowId>"` on the owning gateway, `<bpmn:conditionExpression>` on the flow.
+- **Import warnings are visible.** A bpmn-js extension module forwards `importXML` warnings through the event bus into a store slice and an amber banner, instead of `console.warn` only.
+- Lanes inside a pool now split equally, so lane heights no longer vary with content.
+
+Still open in this area: node types stay at eight (no boundary events, subprocess, event-based gateway, data objects); edge routing has no obstacle avoidance; each AI response still replaces the whole diagram via `importXML`, so manual canvas edits and undo do not survive a prompt.
+
+
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
 ## P1
