@@ -114,6 +114,49 @@ assert(
   `expected participant-order, got ${JSON.stringify(reversed.issues)}`,
 );
 
+const subprocessDefinitions = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions ${NS} id="Definitions_sub" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:subProcess id="sub">
+      <bpmn:startEvent id="c1" />
+      <bpmn:task id="c2" />
+    </bpmn:subProcess>
+  </bpmn:process>`;
+
+const outsideSubprocess = `${subprocessDefinitions}
+  <bpmndi:BPMNDiagram id="D1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="P">
+      <bpmndi:BPMNShape id="Shape_sub" bpmnElement="sub"><dc:Bounds x="0" y="0" width="300" height="200" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_c1" bpmnElement="c1"><dc:Bounds x="10" y="10" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_c2" bpmnElement="c2"><dc:Bounds x="500" y="10" width="100" height="80" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+const outsideResult = await validateLayoutXml(outsideSubprocess);
+assert(
+  outsideResult.issues.some((i) => i.code === 'subprocess-child-outside'),
+  `expected subprocess-child-outside, got ${JSON.stringify(outsideResult.issues)}`,
+);
+
+const nestedPlaneOverlap = `${subprocessDefinitions}
+  <bpmndi:BPMNDiagram id="D1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="P">
+      <bpmndi:BPMNShape id="Shape_sub" bpmnElement="sub"><dc:Bounds x="0" y="0" width="300" height="200" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="D2">
+    <bpmndi:BPMNPlane id="Plane_2" bpmnElement="sub">
+      <bpmndi:BPMNShape id="Shape_c1" bpmnElement="c1"><dc:Bounds x="10" y="10" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_c2" bpmnElement="c2"><dc:Bounds x="50" y="50" width="100" height="80" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+const nestedOverlapResult = await validateLayoutXml(nestedPlaneOverlap);
+assert(
+  nestedOverlapResult.issues.some((i) => i.code === 'subprocess-child-overlap'),
+  `expected subprocess-child-overlap, got ${JSON.stringify(nestedOverlapResult.issues)}`,
+);
+
 const broken = await validateLayoutXml('<bpmn:definitions');
 assert(!broken.ok && broken.issues[0]?.code === 'parse-error', 'malformed XML should report parse-error');
 

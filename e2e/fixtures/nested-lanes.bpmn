@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="nested_lanes" isExecutable="false">
+    <bpmn:laneSet id="ls">
+      <bpmn:lane id="outer" name="Operations">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:childLaneSet id="cls">
+          <bpmn:lane id="inner_a" name="Review">
+            <bpmn:flowNodeRef>review</bpmn:flowNodeRef>
+          </bpmn:lane>
+          <bpmn:lane id="inner_b" name="Approve">
+            <bpmn:flowNodeRef>approve</bpmn:flowNodeRef>
+          </bpmn:lane>
+        </bpmn:childLaneSet>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:task id="review" name="Review" />
+    <bpmn:task id="approve" name="Approve" />
+    <bpmn:endEvent id="end" name="End" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="review" />
+    <bpmn:sequenceFlow id="f2" sourceRef="review" targetRef="approve" />
+    <bpmn:sequenceFlow id="f3" sourceRef="approve" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>

@@ -63,6 +63,41 @@ function editGraph(state, request) {
     state.description = 'Moved a task into a new Legal lane.';
     return state;
   }
+  if (request.includes('note annotation')) {
+    const task = state.elements.find((element) => element.id === 'manual') ?? state.elements.find((element) => element.type.endsWith('Task'));
+    if (task && !state.elements.some((element) => element.id === 'note_new')) {
+      state.elements.push({
+        id: 'note_new',
+        type: 'bpmn:TextAnnotation',
+        name: 'Note',
+        text: 'Manual note',
+        ...(task.laneId ? { laneId: task.laneId } : {}),
+      });
+      state.flows.push({
+        id: 'assoc_note',
+        from: task.id,
+        to: 'note_new',
+        kind: 'association',
+      });
+    }
+    state.description = 'Added an annotation.';
+    return state;
+  }
+  if (request.includes('error boundary')) {
+    const task = state.elements.find((element) => element.id === 'manual') ?? state.elements.find((element) => element.type.endsWith('Task'));
+    if (task && !state.elements.some((element) => element.id === 'boundary_new')) {
+      state.elements.push({
+        id: 'boundary_new',
+        type: 'bpmn:BoundaryEvent',
+        name: 'New error',
+        attachedTo: task.id,
+        eventDefinition: 'error',
+        ...(task.laneId ? { laneId: task.laneId } : {}),
+      });
+    }
+    state.description = 'Added an error boundary.';
+    return state;
+  }
   if (request.includes('without a frame')) {
     const task = state.elements.find((element) => element.type.endsWith('Task'));
     if (task) task.group = 'Manual Step';

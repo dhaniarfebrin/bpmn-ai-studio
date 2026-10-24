@@ -20,7 +20,7 @@ export type RenderGraph = {
   processName: string;
   hasCollaboration: boolean;
   pools: { id: string; name: string }[];
-  lanes: { id: string; name: string; order: number; poolId?: string }[];
+  lanes: { id: string; name: string; order: number; poolId?: string; parentLaneId?: string }[];
   nodes: {
     id: string;
     type: NodeType;
@@ -112,15 +112,29 @@ ${[semantics, flows].filter(Boolean).join('\n')}
 
 function buildLaneSetXml(
   id: string,
-  sortedLanes: { id: string; name: string }[],
+  sortedLanes: { id: string; name: string; parentLaneId?: string }[],
   laneNodeMap: Map<string, string[]>,
 ): string {
+  const renderLane = (
+    lane: { id: string; name: string; parentLaneId?: string },
+    depth: number,
+  ): string => {
+    const indent = '      '.repeat(depth + 1);
+    const refs = (laneNodeMap.get(lane.id) ?? [])
+      .map(nodeId => `${indent}  <bpmn:flowNodeRef>${nodeId}</bpmn:flowNodeRef>`)
+      .join('\n');
+    const children = sortedLanes.filter(child => child.parentLaneId === lane.id);
+    const childXml = children.length
+      ? `\n${indent}  <bpmn:childLaneSet id="LaneSet_${lane.id}">\n${children
+          .map(child => renderLane(child, depth + 1))
+          .join('\n')}\n${indent}  </bpmn:childLaneSet>`
+      : '';
+    return `${indent}<bpmn:lane id="${lane.id}"${lane.name ? ` name="${esc(lane.name)}"` : ''}>${refs ? `\n${refs}` : ''}${childXml}\n${indent}</bpmn:lane>`;
+  };
+  const roots = sortedLanes.filter((lane) => lane.parentLaneId === undefined);
   return [
     `    <bpmn:laneSet id="${id}">`,
-    ...sortedLanes.map(lane => {
-      const refs = (laneNodeMap.get(lane.id) ?? []).map(nodeId => `        <bpmn:flowNodeRef>${nodeId}</bpmn:flowNodeRef>`).join('\n');
-      return `      <bpmn:lane id="${lane.id}"${lane.name ? ` name="${esc(lane.name)}"` : ''}>\n${refs}\n      </bpmn:lane>`;
-    }),
+    ...roots.map(lane => renderLane(lane, 0)),
     `    </bpmn:laneSet>`,
   ].join('\n');
 }

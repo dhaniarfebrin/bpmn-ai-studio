@@ -107,15 +107,17 @@ export function applyGraphOps(
       }
       case 'create-element': {
         if (!nodeById.has(op.element.id)) return false;
-        // Hosted shapes need host/subprocess wiring that this subset does not do.
-        if (op.element.attachedTo !== undefined || op.element.subprocessId !== undefined) {
-          return false;
+        // Hosted shapes are supported only when the host/subprocess shape exists.
+        for (const hostId of [op.element.attachedTo, op.element.subprocessId]) {
+          if (hostId === undefined) continue;
+          const host = registry.get(hostId);
+          if (!host || isConnection(host)) return false;
         }
         if (
           op.element.timer !== undefined ||
           op.element.loop !== undefined ||
           op.element.linkName !== undefined ||
-          op.element.text !== undefined ||
+          (op.element.text !== undefined && op.element.type !== 'bpmn:TextAnnotation') ||
           op.element.group !== undefined ||
           op.element.attributes !== undefined ||
           op.element.eventDefinition === 'conditional'
@@ -126,7 +128,8 @@ export function applyGraphOps(
         break;
       }
       case 'create-flow': {
-        if ((op.flow.kind ?? 'sequence') !== 'sequence') return false;
+        const kind = op.flow.kind ?? 'sequence';
+        if (kind !== 'sequence' && kind !== 'association') return false;
         for (const id of [op.flow.from, op.flow.to]) {
           const endpoint = registry.get(id) ?? (createdIds.has(id) ? {} : undefined);
           if (!endpoint || isConnection(endpoint)) return false;
@@ -159,33 +162,53 @@ export function applyGraphOps(
           const node = nodeById.get(op.element.id);
           if (!node) return false;
           // The graph id must survive, otherwise later diffs cannot resolve the shape.
-          const businessObject = bpmnFactory.create(node.type, { id: node.id });
+          const host = node.attachedTo === undefined ? undefined : registry.get(node.attachedTo);
+          const hostBusinessObject =
+            host && typeof host === 'object' && 'businessObject' in host
+              ? (host as { businessObject: unknown }).businessObject
+              : undefined;
+          const businessObject = bpmnFactory.create(node.type, {
+            id: node.id,
+            ...(hostBusinessObject === undefined ? {} : { attachedToRef: hostBusinessObject }),
+          });
           const attrs: Record<string, unknown> = { type: node.type, businessObject };
           if (node.eventDefinition) {
             attrs.eventDefinitionType = EVENT_DEFINITION_TYPE[node.eventDefinition];
           }
           const shape = elementFactory.createShape(attrs);
           const lane = node.laneId === undefined ? undefined : registry.get(node.laneId);
+          const parent =
+            node.attachedTo !== undefined
+              ? (host as { parent?: unknown } | undefined)?.parent
+              : node.subprocessId === undefined
+                ? undefined
+                : registry.get(node.subprocessId);
           const created = modeling.createShape(
             shape,
             {
               x: node.center.x * CELL_SIZE - (shape.width ?? 100) / 2,
               y: node.center.y * CELL_SIZE - (shape.height ?? 80) / 2,
             },
-            lane ?? canvas.getRootElement(),
+            parent ?? lane ?? canvas.getRootElement(),
           );
-          if (node.name) modeling.updateProperties(created, { name: node.name });
+          if (node.type === 'bpmn:TextAnnotation') {
+            modeling.updateProperties(created, { text: node.text ?? node.name });
+          } else if (node.name) {
+            modeling.updateProperties(created, { name: node.name });
+          }
           break;
         }
         case 'create-flow': {
           const source = registry.get(op.flow.from);
           const target = registry.get(op.flow.to);
           if (!source || !target) return false;
-          const businessObject = bpmnFactory.create('bpmn:SequenceFlow', {
+          const kind = op.flow.kind ?? 'sequence';
+          const flowType = kind === 'association' ? 'bpmn:Association' : 'bpmn:SequenceFlow';
+          const businessObject = bpmnFactory.create(flowType, {
             id: op.flow.id,
             ...(op.flow.label === undefined ? {} : { name: op.flow.label }),
           });
-          modeling.connect(source, target, { type: 'bpmn:SequenceFlow', businessObject });
+          modeling.connect(source, target, { type: flowType, businessObject });
           break;
         }
         case 'remove-flow': {

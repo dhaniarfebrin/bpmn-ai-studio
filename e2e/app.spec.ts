@@ -6,6 +6,7 @@ const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn'
 const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
 const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
 const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
+const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn');
 
 async function openApp(page: Page) {
   await page.addInitScript(() => {
@@ -191,6 +192,24 @@ test('imports a transaction and lays it out', async ({ page }) => {
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 
+test('imports nested lanes and preserves their hierarchy', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const inner = graph.lanes.find((lane: { id: string }) => lane.id === 'inner_a');
+  expect(inner?.parentLaneId).toBe('outer');
+  expect(inner?.order).toBe(0);
+  expect(graph.elements.find((element: { id: string }) => element.id === 'review')?.laneId).toBe('inner_a');
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
 test('imports an event subprocess and lays it out', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', EVENT_SUBPROCESS_FIXTURE);
@@ -352,6 +371,82 @@ test('preserves a manual shape move through an incremental apply', async ({ page
   expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
   expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('preserves a manual move when adding a boundary event incrementally', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 100, before.y + before.height / 2 + 30, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+
+  await submit(page, "Add an error boundary to 'Manual check'.");
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { id: string }) => element.id === 'boundary_new');
+      }),
+    )
+    .toBe(true);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
+});
+
+test('preserves a manual move when adding an annotation incrementally', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 90, before.y + before.height / 2 + 20, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+
+  await submit(page, "Add a note annotation to 'Manual check'.");
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { id: string }) => element.id === 'note_new');
+      }),
+    )
+    .toBe(true);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
 });
 
 test('does not silently discard a manual move on a full-import fallback', async ({ page }) => {

@@ -21,22 +21,71 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   const graph = structuredClone(g);
   const warnings: NormalizeWarning[] = [];
 
-  // 1. Lane renumber: deterministic sort, then dense order by index.
-  // With pools, lanes are reordered per pool by rule 7 instead.
-  const orderedLanes = [...(graph.lanes ?? [])].sort((a, b) =>
-    a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  // 1. Lane hierarchy: validate parents, then order siblings densely. Sibling
+  // `order` is scoped to one parent; the flattened array keeps parents before
+  // their children. With pools, rule 7 applies this per pool.
+  const allLanes = graph.lanes ?? [];
+  const laneById = new Map(allLanes.map((lane) => [lane.id, lane] as const));
+  for (const lane of allLanes) {
+    if (lane.parentLaneId === undefined) continue;
+    const parent = laneById.get(lane.parentLaneId);
+    if (
+      parent === undefined ||
+      parent.id === lane.id ||
+      (lane.poolId !== undefined && parent.poolId !== undefined && parent.poolId !== lane.poolId)
+    ) {
+      warnings.push({
+        code: 'lane-parent',
+        message: `lane ${lane.id}: parentLaneId ${lane.parentLaneId} is invalid, removed`,
+      });
+      delete lane.parentLaneId;
+    }
+  }
+
+  const orderLaneTree = (input: RichGraphLane[]): RichGraphLane[] => {
+    const byParent = new Map<string | undefined, RichGraphLane[]>();
+    for (const lane of input) {
+      const key = lane.parentLaneId;
+      byParent.set(key, [...(byParent.get(key) ?? []), lane]);
+    }
+    const ordered: RichGraphLane[] = [];
+    const visited = new Set<string>();
+    const visit = (parentId: string | undefined) => {
+      const group = (byParent.get(parentId) ?? []).sort((a, b) =>
+        a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      );
+      group.forEach((lane, index) => {
+        if (visited.has(lane.id)) return;
+        visited.add(lane.id);
+        if (lane.order !== index) {
+          warnings.push({
+            code: 'lane-order',
+            message: `lane ${lane.id}: order ${lane.order} -> ${index}`,
+          });
+          lane.order = index;
+        }
+        ordered.push(lane);
+        visit(lane.id);
+      });
+    };
+    visit(undefined);
+    for (const lane of input) {
+      if (visited.has(lane.id)) continue;
+      delete lane.parentLaneId;
+      lane.order = ordered.length;
+      warnings.push({
+        code: 'lane-parent-cycle',
+        message: `lane ${lane.id}: parent cycle removed`,
+      });
+      ordered.push(lane);
+    }
+    return ordered;
+  };
+
   const hasPools = (graph.pools?.length ?? 0) > 0;
-  if (!hasPools && orderedLanes.length > 0) {
-    orderedLanes.forEach((lane, index) => {
-      if (lane.order !== index) {
-        warnings.push({
-          code: 'lane-order',
-          message: `lane ${lane.id}: order ${lane.order} -> ${index}`,
-        });
-        lane.order = index;
-      }
-    });
+  let orderedLanes = allLanes;
+  if (!hasPools && allLanes.length > 0) {
+    orderedLanes = orderLaneTree(allLanes);
     graph.lanes = orderedLanes;
   }
 
@@ -164,28 +213,19 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
       }
     }
 
-    // Pool order is the pools array order; lanes sort by (order, id) within a pool.
+    // Pool order is the pools array order; each pool's lane tree is flattened
+    // parent-first with dense sibling order.
     const lanesByPool = new Map<string, RichGraphLane[]>();
     for (const pool of pools) lanesByPool.set(pool.id, []);
     for (const lane of lanes) lanesByPool.get(lane.poolId as string)!.push(lane);
     const orderedByPool: RichGraphLane[] = [];
     for (const pool of pools) {
       const poolLanes = lanesByPool.get(pool.id)!;
-      poolLanes.sort((a, b) =>
-        a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-      );
-      poolLanes.forEach((lane, index) => {
-        if (lane.order !== index) {
-          warnings.push({
-            code: 'lane-order',
-            message: `lane ${lane.id}: order ${lane.order} -> ${index}`,
-          });
-          lane.order = index;
-        }
-        orderedByPool.push(lane);
-      });
+      orderedByPool.push(...orderLaneTree(poolLanes));
     }
-    if (orderedByPool.length > 0) graph.lanes = orderedByPool;
+    if (orderedByPool.length > 0) {
+      graph.lanes = orderedByPool;
+    }
 
     // Flow kinds must match pool boundaries. Unresolvable endpoints stay untouched.
     const lanePool = new Map(lanes.map((lane) => [lane.id, lane.poolId] as const));

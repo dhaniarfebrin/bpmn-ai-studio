@@ -11,10 +11,9 @@ No-backend roadmap. RichGraph stays the source of truth and the model never owns
 
 ## Priority when there is a target input
 
-1. **Nested lanes import** — `bpmn:lane` inside `childLaneSet`. Needs a lane parent field, nested laneSet emission, layout/renderer support and a round-trip fixture. Do this only when a real corporate file uses nested lanes.
-2. **Expanded subprocess geometry** — auto-layout puts children in a nested DI plane. Validation must map those coordinates before asserting containment; do not compare bounds across planes.
-3. **Fallback manual-edit preservation** — widen `applyGraphOps` to hosted shapes and artifacts, or preserve positions across a full re-import. The discard dialog stays mandatory until then.
-4. **Auto-layout upgrade gate** — wait for a stable 2.x, diff every fixture, then bump the pin. Never bump `bpmn-auto-layout` without fixture review.
+1. **Fallback manual-edit preservation** — data-store/group artifacts, timer/loop/conditional creates and non-sequence message flows still rebuild XML. Widen `applyGraphOps` or preserve positions across a full re-import. The discard dialog stays mandatory until then.
+2. **Auto-layout upgrade gate** — wait for a stable 2.x, diff every fixture, then bump the pin. Never bump `bpmn-auto-layout` without fixture review.
+3. **Rare import types** — inline `bpmn:DataObject` and other uncommon constructs; add only with a real target and fixture.
 
 ## Optional product features
 

@@ -505,41 +505,42 @@ export async function importBpmnXml(
   for (const scope of scopes) {
     const process = scope.process;
     const processLanes: RichGraphLane[] = [];
-    for (const laneSet of list(process, 'laneSets')) {
-      for (const lane of list(laneSet, 'lanes')) {
-        if (lane.childLaneSet) {
-          fail(`nested lanes are not supported (${lane.id ?? '?'})`);
-          continue;
-        }
-        const id = lane.id;
-        if (!id) {
-          fail('lane has no id');
-          continue;
-        }
-        if (usedLaneIds.has(id)) {
-          fail(`duplicate lane id ${id}`);
-          continue;
-        }
-        usedLaneIds.add(id);
-        const graphLane: RichGraphLane = {
-          id,
-          name: text(lane, 'name') ?? id,
-          order: processLanes.length,
-          ...(scope.poolId ? { poolId: scope.poolId } : {}),
-        };
-        processLanes.push(graphLane);
-        lanes.push(graphLane);
-        for (const node of refs(lane, 'flowNodeRef')) {
-          const nodeId = node.id;
-          if (!nodeId) continue;
-          const previous = laneByNode.get(nodeId);
-          if (previous && previous !== id) {
-            fail(`element ${nodeId} belongs to multiple lanes`);
-            continue;
-          }
-          laneByNode.set(nodeId, id);
-        }
+    const parseLane = (lane: ModdleElement, parentLaneId: string | undefined, siblingOrder: number) => {
+      const id = lane.id;
+      if (!id) {
+        fail('lane has no id');
+        return;
       }
+      if (usedLaneIds.has(id)) {
+        fail(`duplicate lane id ${id}`);
+        return;
+      }
+      usedLaneIds.add(id);
+      const graphLane: RichGraphLane = {
+        id,
+        name: text(lane, 'name') ?? id,
+        order: siblingOrder,
+        ...(scope.poolId ? { poolId: scope.poolId } : {}),
+        ...(parentLaneId ? { parentLaneId } : {}),
+      };
+      processLanes.push(graphLane);
+      lanes.push(graphLane);
+      for (const node of refs(lane, 'flowNodeRef')) {
+        const nodeId = node.id;
+        if (!nodeId) continue;
+        const previous = laneByNode.get(nodeId);
+        if (previous && previous !== id) {
+          fail(`element ${nodeId} belongs to multiple lanes`);
+          continue;
+        }
+        laneByNode.set(nodeId, id);
+      }
+      const childSet = ref(lane, 'childLaneSet');
+      if (!childSet) return;
+      list(childSet, 'lanes').forEach((child, index) => parseLane(child, id, index));
+    };
+    for (const laneSet of list(process, 'laneSets')) {
+      list(laneSet, 'lanes').forEach((lane, index) => parseLane(lane, undefined, index));
     }
     if (scope.pool && processLanes.length === 0) {
       const id = `Lane_${scope.pool.id}`;

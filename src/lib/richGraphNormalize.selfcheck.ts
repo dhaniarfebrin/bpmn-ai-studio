@@ -34,6 +34,32 @@ assert.deepEqual(
 );
 console.log('PASS lane-order');
 
+// Rule 1b: nested lanes keep parent-first order and dense sibling order.
+const nestedLaneGraph = graph({
+  lanes: [
+    { id: 'outer', name: 'Outer', order: 0 },
+    { id: 'inner_b', name: 'Inner B', order: 1, parentLaneId: 'outer' },
+    { id: 'inner_a', name: 'Inner A', order: 0, parentLaneId: 'outer' },
+  ],
+  elements: [{ id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'inner_a' }],
+});
+const nestedLaneResult = normalizeRichGraph(nestedLaneGraph);
+assert.deepEqual(nestedLaneResult.graph.lanes?.map((lane) => lane.id), ['outer', 'inner_a', 'inner_b']);
+assert.deepEqual(nestedLaneResult.graph.lanes?.map((lane) => lane.parentLaneId), [undefined, 'outer', 'outer']);
+assert.deepEqual(nestedLaneResult.graph.lanes?.map((lane) => lane.order), [0, 0, 1]);
+
+const badParentGraph = graph({
+  lanes: [
+    { id: 'L1', name: 'One', order: 0 },
+    { id: 'L2', name: 'Two', order: 0, parentLaneId: 'GONE' },
+  ],
+  elements: [{ id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'L2' }],
+});
+const badParentResult = normalizeRichGraph(badParentGraph);
+assert.equal(badParentResult.graph.lanes?.find((lane) => lane.id === 'L2')?.parentLaneId, undefined);
+assert.ok(badParentResult.warnings.some((warning) => warning.code === 'lane-parent'));
+console.log('PASS nested-lane-order');
+
 // Rule 2: orphan laneId remapped to lowest-order lane; removed when no lanes exist.
 const orphanGraph = graph({
   lanes: [

@@ -55,33 +55,15 @@ function topologicalOrder(ids: string[], flows: RichGraphFlow[]): string[] {
 export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   const { graph: g } = normalizeRichGraph(rich);
 
-  const pools = g.pools ?? [];
   const lanes = g.lanes ?? [];
 
-  // Pools stack vertically in declaration order; each pool's lanes get their own band.
-  // poolOffset[i] = total lanes of all earlier pools, so (poolOffset + lane.order) is a
-  // dense global row index. Pools never share a lane band, so y is unique per (pool, lane).
-  const poolIndexById = new Map(pools.map((p, i) => [p.id, i] as const));
-  const laneCountByPool = pools.map(() => 0);
-  for (const lane of lanes) {
-    const i = lane.poolId === undefined ? undefined : poolIndexById.get(lane.poolId);
-    if (i !== undefined) laneCountByPool[i] += 1;
-  }
-  const poolOffset: number[] = [];
-  let runningLanes = 0;
-  for (const count of laneCountByPool) {
-    poolOffset.push(runningLanes);
-    runningLanes += count;
-  }
-
-  const laneById = new Map(lanes.map(l => [l.id, l] as const));
+  // Normalized lanes are already parent-first and grouped by pool. Use that
+  // flattening as the row index so nested lanes do not collide with their parent.
+  const laneRowById = new Map(lanes.map((lane, index) => [lane.id, index] as const));
   const laneY = (laneId: string | undefined): number => {
     if (laneId === undefined) return LANE_Y_OFFSET;
-    const lane = laneById.get(laneId);
-    if (!lane) return LANE_Y_OFFSET;
-    const poolIndex = lane.poolId === undefined ? undefined : poolIndexById.get(lane.poolId);
-    const offset = poolIndex === undefined ? 0 : poolOffset[poolIndex];
-    return (offset + lane.order) * LANE_Y_MULT + LANE_Y_OFFSET;
+    const row = laneRowById.get(laneId);
+    return row === undefined ? LANE_Y_OFFSET : row * LANE_Y_MULT + LANE_Y_OFFSET;
   };
 
   const elementById = new Map<string, RichGraphElement>();
@@ -193,7 +175,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
     processName: g.process.name,
     hasCollaboration,
     pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name })),
-    lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order, poolId: l.poolId })),
+    lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order, poolId: l.poolId, parentLaneId: l.parentLaneId })),
     nodes: g.elements.map(el => ({
       id: el.id,
       type: el.type,

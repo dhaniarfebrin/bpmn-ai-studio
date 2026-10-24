@@ -79,6 +79,7 @@ const Lane = z.object({
   name: z.string(),
   order: z.number().int(),
   poolId: z.string().optional(),
+  parentLaneId: z.string().optional(),
   role: z.string().optional(),
   responsibilities: z.array(z.string()).optional(),
 });

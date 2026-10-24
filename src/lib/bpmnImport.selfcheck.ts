@@ -171,6 +171,21 @@ const nestedRoundTripBoundary = nestedRoundTrip.graph.elements.find((element) =>
 assert.equal(nestedRoundTripBoundary?.attachedTo, 't', 'nested boundary survives round-trip');
 assert(nestedRoundTrip.graph.flows.some((flow) => flow.id === 'f3'), 'nested boundary flow survives round-trip');
 
+const nestedLaneXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:laneSet id="ls"><bpmn:lane id="outer" name="Outer"><bpmn:flowNodeRef>s</bpmn:flowNodeRef><bpmn:childLaneSet id="cls"><bpmn:lane id="inner_a" name="Inner A"><bpmn:flowNodeRef>t</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="inner_b" name="Inner B"><bpmn:flowNodeRef>e</bpmn:flowNodeRef></bpmn:lane></bpmn:childLaneSet></bpmn:lane></bpmn:laneSet><bpmn:startEvent id="s"/><bpmn:task id="t"/><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="t"/><bpmn:sequenceFlow id="f2" sourceRef="t" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+const nestedLanes = await importBpmnXml(nestedLaneXml, 'nested-lanes.bpmn');
+const laneById = (graph: typeof nestedLanes.graph, id: string) =>
+  graph.lanes?.find((lane) => lane.id === id);
+assert.equal(laneById(nestedLanes.graph, 'inner_a')?.parentLaneId, 'outer', 'nested lane parent imported');
+assert.equal(laneById(nestedLanes.graph, 'inner_a')?.order, 0, 'nested lane order imported');
+assert.equal(laneById(nestedLanes.graph, 'inner_b')?.order, 1, 'nested lane sibling order imported');
+assert.equal(nestedLanes.graph.elements.find((element) => element.id === 't')?.laneId, 'inner_a', 'nested lane membership imported');
+const nestedLaneRoundTrip = await importBpmnXml(
+  graphToXml(richGraphToRenderGraph(nestedLanes.graph)),
+  'nested-lanes-roundtrip.bpmn',
+);
+assert.equal(laneById(nestedLaneRoundTrip.graph, 'inner_a')?.parentLaneId, 'outer', 'nested lane parent survives round-trip');
+assert.equal(laneById(nestedLaneRoundTrip.graph, 'inner_b')?.order, 1, 'nested lane sibling order survives round-trip');
+
 const transactionXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:transaction id="tx" name="Book" method="##Compensate" protocol="WS"><bpmn:startEvent id="ts"/><bpmn:task id="tt"/><bpmn:endEvent id="te"/><bpmn:sequenceFlow id="tf1" sourceRef="ts" targetRef="tt"/><bpmn:sequenceFlow id="tf2" sourceRef="tt" targetRef="te"/></bpmn:transaction><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="tx"/><bpmn:sequenceFlow id="f2" sourceRef="tx" targetRef="e"/></bpmn:process></bpmn:definitions>`;
 const transaction = await importBpmnXml(transactionXml, 'transaction.bpmn');
 const transactionNode = transaction.graph.elements.find((element) => element.id === 'tx');
@@ -236,11 +251,6 @@ const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,
 );
 assert(crossPool.some((issue) => issue.includes('crosses pools')), 'cross-pool sequence rejected');
-
-const nestedLane = await expectError(
-  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:laneSet id="ls"><bpmn:lane id="l1"><bpmn:childLaneSet id="ls2"/></bpmn:lane></bpmn:laneSet><bpmn:startEvent id="s"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
-);
-assert(nestedLane.some((issue) => issue.includes('nested lanes')), 'nested lanes rejected');
 
 const noProcess = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"/>`,

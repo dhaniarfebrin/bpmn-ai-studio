@@ -313,6 +313,42 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
     }
   }
 
+  // Subprocess children: same-plane children must stay inside the parent shape;
+  // nested DI planes have no parent bounds to compare, but children must not overlap
+  // each other within their own plane.
+  for (const subShape of shapes) {
+    if (sem.nodes.get(subShape.elId) !== 'bpmn:SubProcess') continue;
+    const allChildren = shapes.filter(
+      (shape) =>
+        sem.subprocessParent.get(shape.elId) === subShape.elId &&
+        !isBoundary(sem.nodes.get(shape.elId)),
+    );
+    for (const child of allChildren) {
+      if (child.plane !== subShape.plane) continue;
+      if (!inside(child.bounds, subShape.bounds)) {
+        add(
+          'subprocess-child-outside',
+          `subprocess child ${child.elId} is outside ${subShape.elId}`,
+          child.elId,
+        );
+      }
+    }
+    for (const plane of new Set(allChildren.map((child) => child.plane))) {
+      const children = allChildren.filter((child) => child.plane === plane);
+      for (let i = 0; i < children.length; i++) {
+        for (let j = i + 1; j < children.length; j++) {
+          if (overlaps(children[i].bounds, children[j].bounds)) {
+            add(
+              'subprocess-child-overlap',
+              `subprocess children ${children[i].elId} and ${children[j].elId} overlap`,
+              children[i].elId,
+            );
+          }
+        }
+      }
+    }
+  }
+
   // node-outside-lane
   for (const { laneId, nodeId } of sem.laneNodes) {
     const laneShape = shapes.find((s) => s.elId === laneId);
