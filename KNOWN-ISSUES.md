@@ -25,6 +25,8 @@ Each item names the code that now handles it. This is a code-path claim, not a l
 - **Gateway same-row branches** — the alpha's layered placement puts a gateway's outgoing targets on different rows; `validateLayoutXml` rejects a gateway whose outgoing targets all sit on one row (`gateway-same-row`). Evidence: `fixtures/rich-laid-out.bpmn` has gateway `g1` branching to `sub1` and `erej` at different y positions and passes `layoutValidate.selfcheck.ts`. The failure path has no dedicated fixture yet.
 - **Diagonal message flows** — `validateLayoutXml` reports `edge-diagonal`, and the layered output is orthogonal. Evidence: `layoutValidate.selfcheck.ts` asserts a diagonal fixture fails and the laid-out fixtures pass.
 - **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
+- **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
+
 
 ## Open
 
@@ -76,11 +78,27 @@ The alpha lays out each pool's contents independently, so lane bands and pool ma
 
 `richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for `VITE_AUTO_LAYOUT=false` and every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.
 
-### 11. No expanded-subprocess fixture — P3
+### 11. Expanded subprocess layout has no failure-path fixture — P3
 
-`validateLayoutXml` skips containment for expanded subprocesses, and no fixture covers a subprocess with visible children. Layout inside an expanded subprocess is therefore untested, and a validator false positive/negative there would go unnoticed.
+`validateLayoutXml` skips containment for expanded subprocesses. `fixtures/artifacts.bpmn` now contains an expanded subprocess with visible children and `autoLayout.selfcheck.ts` / `layoutValidate.selfcheck.ts` assert it lays out and validates, so the happy path is covered. There is still no fixture that pins the skipped-containment branch itself, and no fixture asserts layout *inside* the subprocess beyond "no issues".
 
-Fix direction: add an expanded-subprocess `.bpmn` fixture to `src/lib/fixtures/` and assert it both lays out and validates.
+Fix direction: extend `layoutValidate.selfcheck.ts` to assert the subprocess children are non-overlapping and inside the expanded bounds, and add a failing containment fixture.
+
+### 12. Canvas overlays are out of scope — P3
+
+There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN overlay on the canvas. Notes are expressed as `bpmn:TextAnnotation` elements in the graph instead. This is a deliberate boundary, not a pending defect; the renderer must not grow an overlay layer without an explicit request.
+
+### 13. Participant order can flip when a message flow and link events coexist — P2
+
+When one collaboration carries both a cross-pool message flow and a paired `link` event, the participant order in the laid-out XML can differ from the order of `graph.pools`. `validateLayoutXml` checks pool gaps and containment but never compares participant DI order with the declared order, so a flip passes validation. No fixture combines the two shapes: `two-pool-detached.bpmn` has the message flow and `link.bpmn` has the pair.
+
+Fix direction: add a fixture with both, then assert participant DI order equals `graph.pools` order in `layoutValidate.selfcheck.ts`.
+
+### 14. New element types have no live-model verification — P2
+
+The analyze and edit prompts describe `bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`, `text`, `linkName` and `group`, and the fixtures prove the code paths. What is missing is a recorded live-model run that shows a real provider producing those fields for a matching prompt. Until then, the risk that a model omits artifacts, sets `group` to a missing frame name, or reuses one `linkName` for three events is untested. `link-unpaired` is a warning and does not block a render.
+
+Fix direction: capture one analyze run for a prompt asking for a note, a data store and an off-page link; store the returned graph alongside the fixture evidence.
 
 ## Document inventory
 
