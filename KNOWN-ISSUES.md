@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2 + semantic validation: all 14 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import: all 15 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -25,7 +25,9 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Gateway same-row branches** — the alpha's layered placement puts a gateway's outgoing targets on different rows; `validateLayoutXml` rejects a gateway whose outgoing targets all sit on one row (`gateway-same-row`). Evidence: `fixtures/rich-laid-out.bpmn` has gateway `g1` branching to `sub1` and `erej` at different y positions and passes `layoutValidate.selfcheck.ts`. The failure path has no dedicated fixture yet.
 - **Diagonal message flows** — `validateLayoutXml` reports `edge-diagonal`, and the layered output is orthogonal. Evidence: `layoutValidate.selfcheck.ts` asserts a diagonal fixture fails and the laid-out fixtures pass.
 - **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
-- **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, missing starts, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. Multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed a no-start graph is blocked with the amber banner and a valid graph renders clean.
+- **BPMN import** — `importBpmnXml` (`src/lib/bpmnImport.ts`) parses a `.bpmn` file with `bpmn-moddle`, maps processes, pools, flat lanes, message flows, artifacts, boundary events, subprocesses, conditions, default flows and the supported event definitions to RichGraph, then reuses the normal normalize/semantic/layout path. Unsupported structures are rejected with a list rather than dropped; DI is ignored and recomputed. The toolbar exposes a hidden file input. Evidence: `bpmnImport.selfcheck.ts` covers two-pool, artifact, group, link, subprocess, data-object and round-trip cases; browser smoke imported `contract-laid-out.bpmn` (36 elements, 37 flows, 4 data objects, 7 subprocess children) without a fallback banner.
+- **Multiline prompt** — `FloatingPromptCard` now uses a `Textarea`: Enter submits, Shift+Enter inserts a newline, and the composer keeps the same submit/cancel states.
+- **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. No start, multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. BPMN permits a process with no Start Event, so that case must not block. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed warnings render and a valid graph renders clean.
 - **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
 
 
@@ -39,7 +41,7 @@ Fix direction: lazy-load the properties panel and the non-selected provider SDKs
 
 ### 2. No test framework — P2
 
-Coverage is the 14 hand-run `*.selfcheck.ts` scripts, including the layout pair and semantic validator. CI executes them, but there are no tests for `useChatLogic`, `useAppStore`, or the render/layout fallback paths, and no browser test for `applyGraphOps` or the layout worker.
+Coverage is the 15 hand-run `*.selfcheck.ts` scripts, including the layout pair, semantic validator and BPMN importer. CI executes them, but there are no tests for `useChatLogic`, `useAppStore`, or the render/layout fallback paths, and no browser test for `applyGraphOps` or the layout worker.
 
 Fix direction: add a runner (Vitest) around the selfchecks, then cover the chat hook and the store.
 
@@ -53,9 +55,11 @@ BYOK is a deliberate design constraint (`github-issue-setup.md`), but the key is
 
 Fix direction: cover create/remove/connect in `applyGraphOps` with browser-level selfchecks, then widen the replay condition.
 
-### 5. No import of an existing `.bpmn` file — P2
+### 5. Import rejects BPMN types outside the RichGraph subset — P2
 
-The canvas only renders XML produced from `RichGraph`. There is no file input or drop handler, so a diagram authored elsewhere cannot be opened or edited.
+The importer now accepts the same node/event subset the renderer supports, but rejects `ManualTask`, `SendTask`, `ReceiveTask`, `BusinessRuleTask`, `InclusiveGateway`, `CallActivity`, `Transaction`, timer expressions, nested boundary events and message flows connected to participants. Rejection is intentional (no silent loss), but it limits what corporate `.bpmn` files can be opened until coverage expands.
+
+Fix direction: add the missing task/gateway types (gap #18), then accept them in `bpmnImport.ts` with fixtures for each. Timer detail needs a schema field before import can preserve `timeDuration`/`timeDate`/`timeCycle`.
 
 ### 6. Multi-diagram support — P3
 
@@ -101,11 +105,11 @@ A DeepSeek + Chromium run on 2026-10-24 produced a two-pool graph containing a t
 
 Fix direction: capture negative-prompt runs (missing frame name, three events sharing a link name, cross-pool link pair) and assert the resulting warnings and render outcome.
 
-### 15. Prompt composer is single-line — P2
+### 15. Prompt composer does not auto-grow — P3
 
-`FloatingPromptCard.tsx` renders `<Input>` (`src/features/chat/components/FloatingPromptCard.tsx:90`), not a `<textarea>`. Long structured briefs and newline-separated requirements are awkward to author, and pasted line breaks do not survive as separate lines in the field. The live E2E run used a deliberately flattened one-line prompt for this reason. The submit path itself handles arbitrary strings; only the composer limits input.
+Multiline input is now supported (`Textarea`, Enter submits, Shift+Enter adds a line), but the field stays one row tall and scrolls once the text exceeds its max height. Long structured briefs are still awkward to review.
 
-Fix direction: replace the input with a textarea that grows to a few rows, submits on Enter and inserts a newline on Shift+Enter, and keeps the same submit/cancel states.
+Fix direction: auto-size the textarea up to its max height, then scroll; keep Enter/Shift+Enter behavior unchanged.
 
 ### 16. No reference-image input — P2
 

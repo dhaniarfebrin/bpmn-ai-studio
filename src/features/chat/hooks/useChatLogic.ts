@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { analyzeRichGraph, editRichGraph } from '@/lib/llmTransport';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
@@ -15,6 +15,7 @@ import type { LayoutValidation } from '@/lib/layoutValidate';
 import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
+import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import type { ChatMessage } from '../types';
@@ -200,15 +201,15 @@ export function useChatLogic() {
   const [progress, setProgress] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const updateMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+  const updateMessages = useCallback((updater: (prev: ChatMessage[]) => ChatMessage[]) => {
     setMessages((prev) => {
       const next = updater(prev);
       saveChatMessages(next);
       return next;
     });
-  };
+  }, []);
 
-  const { getModeler } = useBpmnModeler();
+  const { getModeler, setBpmnImporter } = useBpmnModeler();
   // The graph the canvas currently shows; only updated when the modeler is in sync.
   const appliedGraphRef = useRef<RichGraph | null>(null);
   // XML last written by us; a mismatch means the user edited the canvas manually.
@@ -273,6 +274,68 @@ export function useChatLogic() {
     setLastFailedInput(null);
     setRenderError(null);
   };
+
+  const importBpmn = useCallback(
+    async (xml: string, fileName: string) => {
+      const modeler = getModeler();
+      if (!modeler) throw new Error('Canvas is not ready');
+
+      setError(null);
+      setRenderError(null);
+      setLastFailedInput(null);
+      useAppStore.getState().setBpmnImportWarnings([]);
+
+      let imported: BpmnImportResult;
+      try {
+        imported = await importBpmnXml(xml, fileName);
+      } catch (err) {
+        const details =
+          err instanceof BpmnImportError
+            ? err.issues.join('; ')
+            : err instanceof Error
+              ? err.message
+              : String(err);
+        setRenderError(`Import failed: ${details}`);
+        throw err;
+      }
+
+      const liveXml = await readXml(modeler);
+      const previousXml = appliedXmlRef.current;
+      if (previousXml && liveXml && liveXml !== previousXml) {
+        const ok = window.confirm(
+          'Discard unsaved manual canvas edits and import this file?',
+        );
+        if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
+      }
+
+      try {
+        await renderToModeler(modeler, imported.graph);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        setRenderError(`Failed to import ${fileName}: ${message}`);
+        throw err;
+      }
+
+      appliedGraphRef.current = imported.graph;
+      appliedXmlRef.current = await readXml(modeler);
+      setRichGraph(imported.graph);
+
+      const summary = [
+        `Imported ${fileName}: ${imported.graph.elements.length} elements, ${imported.graph.flows.length} flows.`,
+        ...imported.warnings,
+      ].join(' ');
+      updateMessages((prev) => [
+        ...prev,
+        { role: 'assistant', display: summary, payload: summary },
+      ]);
+    },
+    [getModeler, setRichGraph, updateMessages],
+  );
+
+  useEffect(() => {
+    setBpmnImporter(importBpmn);
+    return () => setBpmnImporter(null);
+  }, [importBpmn, setBpmnImporter]);
 
   const onSubmit = async (onFocusInput?: () => void) => {
     if (!input.trim() || !isConfigured || isLoading) return;

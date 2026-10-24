@@ -144,7 +144,10 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   // 3. Start/end coverage. A pool with only artifacts is empty by this rule;
   // otherwise each non-empty process or pool needs one start. Multiple starts
   // are legal BPMN, so they stay a warning.
-  const controlElements = elements.filter((element) => !ARTIFACT_TYPES[element.type]);
+  // Only process-level nodes count: a subprocess has its own start/end scope.
+  const controlElements = elements.filter(
+    (element) => !ARTIFACT_TYPES[element.type] && element.subprocessId === undefined,
+  );
   const startCount = (list: typeof elements) =>
     list.filter((element) => element.type === 'bpmn:StartEvent').length;
   const endCount = (list: typeof elements) =>
@@ -153,7 +156,9 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   const checkCoverage = (list: typeof elements, scope: string) => {
     if (list.length === 0) return;
     if (startCount(list) === 0) {
-      issues.push(issue('no-start', 'error', `${scope} has no start event`));
+      // BPMN permits a process with no Start Event; its no-incoming-flow nodes
+      // act as implicit starts. Warn instead of blocking a valid imported model.
+      issues.push(issue('no-start', 'warning', `${scope} has no start event`));
     } else if (startCount(list) > 1) {
       issues.push(
         issue('multiple-start', 'warning', `${scope} has ${startCount(list)} start events`),

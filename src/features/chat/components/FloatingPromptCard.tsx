@@ -1,6 +1,6 @@
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
 
@@ -16,7 +16,7 @@ interface FloatingPromptCardProps {
   defaultModel: string;
   availableModels: ModelOption[];
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
-  inputRef: React.RefObject<HTMLInputElement | null>;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
   // Banner props
   error: Error | null;
   renderError: string | null;
@@ -86,18 +86,26 @@ export function FloatingPromptCard({
         )}
 
         {/* Input row */}
-        <form onSubmit={onSubmit} className="flex gap-2 px-4 py-3">
-          <Input
+        <form onSubmit={onSubmit} className="flex items-end gap-2 px-4 py-3">
+          <Textarea
             ref={inputRef}
             value={input}
+            rows={1}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder={
               isConfigured
-                ? 'Describe your BPMN diagram...'
+                ? 'Describe your BPMN diagram... (Shift+Enter for a new line)'
                 : 'Configure API key in settings first'
             }
             disabled={!isConfigured || isLoading}
-            className="flex-1 bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
+            className="flex-1 min-h-10 max-h-32 resize-none bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
           />
           <Button
             type="submit"

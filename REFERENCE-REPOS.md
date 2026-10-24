@@ -164,12 +164,18 @@ Milestone 1 is implemented:
 - integrated in `renderToModeler` after normalize; errors block import, warnings render;
 - duplicate ids, dangling refs, start/end coverage per process/pool, event-definition matrix, boundary host/trigger, link pairing, gateway degree.
 
-Still open from the sequence below: `.bpmn` import, broader task/event types, multiline prompt, intent router/Q&A, hybrid edit ops, test runner/E2E CI, vision input (opt-in), and all corporate/backend items.
+Milestone 2 is implemented:
+
+- `src/lib/bpmnImport.ts` plus `bpmnImport.selfcheck.ts`: `.bpmn` → RichGraph with loss-report rejection, conditions/defaults, subprocesses, artifacts, groups, links, data objects, lanes/pools and a synthetic lane for a lane-less pool;
+- toolbar import button and file input; imported graphs join the normal semantic/layout path and become the base for later edits;
+- multiline prompt composer (`Textarea`, Enter submits, Shift+Enter adds a line).
+
+Still open from the sequence below: broader task/event types (import rejects them), intent router/Q&A, hybrid edit ops, test runner/E2E CI, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 
-1. **Semantic trust** — validation grammar, task/event coverage, Vitest corpus, negative fixtures.
-2. **Input paths** — `.bpmn` import with loss report, prompt `<textarea>`, import round-trip tests.
+1. **Semantic trust** — validation grammar done; task/event coverage and a real test runner still open.
+2. **Input paths** — `.bpmn` import with loss report and prompt `<textarea>` done; round-trip tests live in `bpmnImport.selfcheck.ts`.
 3. **Agent loop** — intent router, hybrid ops, diff preview, bounded validate/retry.
 4. **Explain mode** — Q&A over the current graph with element citations.
 5. **Later** — vision input behind an opt-in flag; local history as a convenience, not audit.

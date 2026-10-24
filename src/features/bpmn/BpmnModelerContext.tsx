@@ -2,15 +2,20 @@ import { createContext, useContext, useRef, useCallback, useMemo } from 'react';
 import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 
+export type BpmnImporter = (xml: string, fileName: string) => Promise<void>;
+
 interface BpmnModelerContextType {
   getModeler: () => BpmnModeler | null;
   setModeler: (modeler: BpmnModeler | null) => void;
+  setBpmnImporter: (importer: BpmnImporter | null) => void;
+  importBpmnFile: (xml: string, fileName: string) => Promise<void>;
 }
 
 const BpmnModelerContext = createContext<BpmnModelerContextType | null>(null);
 
 export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const modelerRef = useRef<BpmnModeler | null>(null);
+  const importerRef = useRef<BpmnImporter | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
   
@@ -18,7 +23,20 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
     modelerRef.current = modeler;
   }, []);
 
-  const value = useMemo(() => ({ getModeler, setModeler }), [getModeler, setModeler]);
+  const setBpmnImporter = useCallback((importer: BpmnImporter | null) => {
+    importerRef.current = importer;
+  }, []);
+
+  const importBpmnFile = useCallback(async (xml: string, fileName: string) => {
+    const importer = importerRef.current;
+    if (!importer) throw new Error('BPMN importer is not ready');
+    await importer(xml, fileName);
+  }, []);
+
+  const value = useMemo(
+    () => ({ getModeler, setModeler, setBpmnImporter, importBpmnFile }),
+    [getModeler, setModeler, setBpmnImporter, importBpmnFile],
+  );
 
   return (
     <BpmnModelerContext.Provider value={value}>

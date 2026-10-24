@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import type { ChangeEvent } from 'react';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
 import {
   ZoomIn,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Download,
   FileImage,
+  Upload,
 } from 'lucide-react';
 // @ts-expect-error - untyped bpmn-js package
 import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
@@ -31,6 +33,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function BpmnCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const modelerRef = useRef<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,7 +43,7 @@ export function BpmnCanvas() {
   const [zoom, setZoom] = useState(1);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   
-  const { setModeler } = useBpmnModeler();
+  const { setModeler, importBpmnFile } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
@@ -217,6 +220,24 @@ export function BpmnCanvas() {
     }
   };
 
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/\.bpmn$/i.test(file.name)) {
+      setBpmnImportWarnings(['Import failed: choose a .bpmn file']);
+      return;
+    }
+    try {
+      const xml = await file.text();
+      await importBpmnFile(xml, file.name);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'BPMN importer is not ready') {
+        setBpmnImportWarnings(['Import failed: canvas is not ready yet']);
+      }
+    }
+  };
+
   const handleResetDiagram = useCallback(async () => {
     if (modelerRef.current) {
       try {
@@ -239,6 +260,14 @@ export function BpmnCanvas() {
       <div className="flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
         {/* The container for the BPMN canvas */}
         <div ref={containerRef} className="w-full h-full" />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".bpmn,application/xml,text/xml"
+          className="hidden"
+          onChange={handleImportFile}
+          aria-label="Import BPMN file"
+        />
 
         {/* Import warnings */}
         {bpmnImportWarnings.length > 0 && (
@@ -296,6 +325,15 @@ export function BpmnCanvas() {
           </button>
 
           <div className="w-full h-px bg-slate-200 my-1"></div>
+
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Import BPMN"
+            aria-label="Import BPMN"
+          >
+            <Upload className="w-5 h-5" />
+          </button>
 
           <button
             onClick={handleExportBpmn}

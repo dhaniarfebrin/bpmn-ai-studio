@@ -5,7 +5,7 @@ import { FloatingPromptCard } from './components/FloatingPromptCard';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

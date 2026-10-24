@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { BpmnImportError, importBpmnXml } from './bpmnImport';
+import { graphToXml } from './graphToXml';
+import { richGraphToRenderGraph } from './richGraphToRender';
+
+function fixture(name: string): string {
+  return readFileSync(`src/lib/fixtures/${name}`, 'utf8');
+}
+
+async function expectError(xml: string): Promise<string[]> {
+  try {
+    await importBpmnXml(xml, 'bad.bpmn');
+  } catch (error) {
+    assert(error instanceof BpmnImportError, 'expected BpmnImportError');
+    return error.issues;
+  }
+  assert.fail('expected import to fail');
+}
+
+const twoPools = await importBpmnXml(fixture('twoPool.bpmn'), 'twoPool.bpmn');
+assert.equal(twoPools.graph.pools?.length, 2, 'twoPool pools');
+assert.equal(twoPools.graph.lanes?.length, 2, 'twoPool lanes');
+assert.equal(twoPools.graph.process.kind, 'collaboration', 'twoPool is a collaboration');
+assert(twoPools.graph.flows.some((flow) => flow.kind === 'message'), 'twoPool message flow');
+assert(
+  twoPools.graph.elements.every((element) => element.laneId !== undefined),
+  'every twoPool node has a lane',
+);
+
+const artifacts = await importBpmnXml(fixture('artifacts.bpmn'), 'artifacts.bpmn');
+const annotation = artifacts.graph.elements.find((element) => element.id === 'ann1');
+assert.equal(annotation?.type, 'bpmn:TextAnnotation', 'annotation imported');
+assert.equal(annotation?.text, 'Long callout text', 'annotation text preserved');
+assert(
+  artifacts.graph.elements.some((element) => element.id === 'dsr1' && element.name === 'Contract DB'),
+  'data store imported',
+);
+assert(
+  artifacts.graph.elements.some(
+    (element) => element.id === 'c2' && element.subprocessId === 'sub2',
+  ),
+  'subprocess child keeps subprocessId',
+);
+assert.equal(
+  artifacts.graph.flows.filter((flow) => flow.kind === 'association').length,
+  2,
+  'associations imported',
+);
+
+const detached = await importBpmnXml(fixture('two-pool-detached.bpmn'), 'two-pool-detached.bpmn');
+assert.equal(detached.graph.pools?.length, 2, 'detached pools');
+assert.equal(detached.graph.lanes?.length, 2, 'synthetic lane for the lane-less pool');
+assert.equal(
+  detached.graph.elements.find((element) => element.id === 't1')?.group,
+  'Manual Step',
+  'group membership imported',
+);
+assert(
+  detached.graph.flows.some((flow) => flow.kind === 'message'),
+  'cross-pool message flow imported',
+);
+assert(detached.warnings.some((warning) => warning.includes('had no lanes')), 'synthetic lane warning');
+
+const link = await importBpmnXml(fixture('link.bpmn'), 'link.bpmn');
+const linkThrow = link.graph.elements.find((element) => element.id === 'throw1');
+const linkCatch = link.graph.elements.find((element) => element.id === 'catch1');
+assert.equal(linkThrow?.eventDefinition, 'link', 'link throw definition');
+assert.equal(linkThrow?.linkName, 'LINK_A', 'link throw name');
+assert.equal(linkCatch?.linkName, 'LINK_A', 'link catch name');
+
+const contract = await importBpmnXml(fixture('contract-laid-out.bpmn'), 'contract-laid-out.bpmn');
+assert.equal(contract.graph.lanes?.length, 3, 'contract lanes');
+assert.equal(
+  contract.graph.elements.filter((element) => element.type === 'bpmn:DataObjectReference').length,
+  4,
+  'data object references',
+);
+assert.equal(
+  contract.graph.elements.filter((element) => element.subprocessId === 'subprocess_legal_review')
+    .length,
+  7,
+  'subprocess children',
+);
+assert(
+  contract.graph.flows.some(
+    (flow) => flow.id === 'flow_action_no_to_sign_contract' && flow.default === true,
+  ),
+  'default flow imported',
+);
+assert(
+  contract.graph.flows.some(
+    (flow) => flow.id === 'flow_action_yes_to_review_draft_legal' && flow.condition === 'Review required',
+  ),
+  'condition imported',
+);
+
+// Round-trip through our own emitter: ids and flow topology must survive.
+const emitted = graphToXml(richGraphToRenderGraph(twoPools.graph));
+const roundTrip = await importBpmnXml(emitted, 'roundtrip.bpmn');
+const ids = (value: typeof twoPools.graph) => value.elements.map((element) => element.id).sort();
+assert.deepEqual(ids(roundTrip.graph), ids(twoPools.graph), 'round-trip element ids');
+const flowIds = (value: typeof twoPools.graph) => value.flows.map((flow) => flow.id).sort();
+assert.deepEqual(flowIds(roundTrip.graph), flowIds(twoPools.graph), 'round-trip flow ids');
+assert.deepEqual(
+  roundTrip.graph.pools?.map((pool) => pool.name),
+  twoPools.graph.pools?.map((pool) => pool.name),
+  'round-trip pools',
+);
+
+const unsupported = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:manualTask id="m"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+);
+assert(unsupported.some((issue) => issue.includes('ManualTask')), 'unsupported task rejected');
+
+const timer = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:intermediateCatchEvent id="t"><bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+);
+assert(timer.some((issue) => issue.includes('timer expression')), 'timer expression rejected');
+
+const crossPool = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,
+);
+assert(crossPool.some((issue) => issue.includes('crosses pools')), 'cross-pool sequence rejected');
+
+const nestedLane = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:laneSet id="ls"><bpmn:lane id="l1"><bpmn:childLaneSet id="ls2"/></bpmn:lane></bpmn:laneSet><bpmn:startEvent id="s"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+);
+assert(nestedLane.some((issue) => issue.includes('nested lanes')), 'nested lanes rejected');
+
+const noProcess = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"/>`,
+);
+assert(noProcess.some((issue) => issue.includes('no bpmn:process')), 'empty definitions rejected');
+
+console.log('bpmnImport selfcheck PASS');

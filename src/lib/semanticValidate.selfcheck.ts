@@ -75,7 +75,7 @@ const noStart = graph({
   ],
   flows: [{ id: 'F1', from: 'T', to: 'E' }],
 });
-assertCode(validateGraphSemantics(noStart), 'no-start', 'error');
+assertCode(validateGraphSemantics(noStart), 'no-start', 'warning');
 
 const twoStarts = graph({
   elements: [
@@ -100,7 +100,23 @@ const noEnd = graph({
 });
 assertCode(validateGraphSemantics(noEnd), 'no-end', 'warning');
 
-// 5. Per-pool coverage; artifact-only pools are empty by this rule.
+// 5. A subprocess has its own start/end scope; its children must not be counted
+// against the process or pool.
+const subprocessScoped = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'SUB', type: 'bpmn:SubProcess' },
+    { id: 'SS', type: 'bpmn:StartEvent', subprocessId: 'SUB' },
+    { id: 'SE', type: 'bpmn:EndEvent', subprocessId: 'SUB' },
+  ],
+});
+assert.deepEqual(
+  validateGraphSemantics(subprocessScoped),
+  [],
+  'subprocess start/end must not count against the process',
+);
+
+// 6. Per-pool coverage; artifact-only pools are empty by this rule.
 const pooled = graph({
   process: { id: 'P', kind: 'collaboration' },
   pools: [
@@ -122,7 +138,7 @@ const pooled = graph({
     { id: 'F2', from: 'T', to: 'E' },
   ],
 });
-assertCode(validateGraphSemantics(pooled), 'no-start', 'error');
+assertCode(validateGraphSemantics(pooled), 'no-start', 'warning');
 
 const artifactPool = graph({
   process: { id: 'P', kind: 'collaboration' },

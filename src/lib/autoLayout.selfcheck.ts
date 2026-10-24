@@ -1,4 +1,3 @@
-// @ts-expect-error - bpmn-moddle 10 ships no type declarations
 import { BpmnModdle } from 'bpmn-moddle';
 import { readFileSync } from 'node:fs';
 import { autoLayoutXml } from './autoLayout';
