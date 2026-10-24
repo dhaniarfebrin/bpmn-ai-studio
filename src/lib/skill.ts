@@ -17,13 +17,16 @@ Top-level fields (all required unless marked optional):
 ### Element
 {
   "id": string,
-  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ExclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent",
-  "eventDefinition"?: "message" | "timer",
+  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ExclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
+  "eventDefinition"?: "message" | "timer" | "link",
   "subprocessId"?: string,
   "attachedTo"?: string,
   "cancelActivity"?: boolean,
   "name": string,
   "label"?: string,
+  "text"?: string,
+  "linkName"?: string,
+  "group"?: string,
   "laneId"?: string,
   "description"?: string,
   "attributes"?: {
@@ -47,8 +50,11 @@ Top-level fields (all required unless marked optional):
 - bpmn:ServiceTask → system, inputs, outputs
 - bpmn:StartEvent / bpmn:EndEvent → trigger (e.g. "manual", "timer", "message")
 - bpmn:ExclusiveGateway / bpmn:ParallelGateway → condition, branches
-- bpmn:IntermediateThrowEvent / bpmn:IntermediateCatchEvent → "eventDefinition": "message" or "timer"
-- bpmn:DataObjectReference → connect it to a task or gateway with a flow "kind": "association"
+- bpmn:IntermediateThrowEvent / bpmn:IntermediateCatchEvent → "eventDefinition": "message" | "timer" | "link"
+- bpmn:DataObjectReference / bpmn:DataStoreReference / bpmn:TextAnnotation → connect to a task or gateway with a flow "kind": "association"
+- bpmn:TextAnnotation → set "text" to the note body; "name" is a short label. It is an artifact: no "laneId" needed, never a control-flow node.
+- bpmn:DataStoreReference → artifact rendered as a cylinder (a database or registry). No "laneId" required.
+- bpmn:Group → set "name" to the frame label; every member element sets "group" to that exact same name. An artifact: no "laneId", no flows.
 - bpmn:SubProcess → each step it contains sets "subprocessId" to its id; containment is one level deep and never cyclic
 - bpmn:BoundaryEvent → "attachedTo" a host element id, optional "cancelActivity", "eventDefinition" required; same "laneId" as host, no "subprocessId"
 
@@ -74,14 +80,38 @@ Example (2-lane fragment):
   ]
 }
 
+## Artifacts, off-page links and detached boxes (CRITICAL)
+- Artifacts (DataObjectReference, DataStoreReference, TextAnnotation, Group) are NOT control-flow nodes: no lane is required, and no flow may treat them as the source or target of a process path.
+- DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". Use one association per artifact.
+- A Group is a visual frame, not a container. It sets "name" to the frame label; each member element sets "group" to that same name. Groups have no flows and no lane.
+- Off-page connector = a PAIR of intermediate events: one catch and one throw, both with "eventDefinition": "link" and the same "linkName". The throw receives the upstream flow; the catch emits the downstream flow. Never connect the pair with a sequence flow.
+- A detached lower box (separate area of the page) is a SECOND pool with its own process — never a lane-less subprocess. Flows crossing pools are "kind": "message".
+
+Compact example (no coordinates):
+{
+  "elements": [
+    { "id": "t1", "type": "bpmn:UserTask", "name": "Check Invoice", "group": "Manual Step" },
+    { "id": "g1", "type": "bpmn:Group", "name": "Manual Step" },
+    { "id": "a1", "type": "bpmn:TextAnnotation", "name": "Rule", "text": "Amount over 10k needs approval" },
+    { "id": "ds1", "type": "bpmn:DataStoreReference", "name": "ERP" },
+    { "id": "lk_throw", "type": "bpmn:IntermediateThrowEvent", "name": "To Archive", "eventDefinition": "link", "linkName": "Archive" },
+    { "id": "lk_catch", "type": "bpmn:IntermediateCatchEvent", "name": "From Review", "eventDefinition": "link", "linkName": "Archive" }
+  ],
+  "flows": [
+    { "id": "f1", "from": "t1", "to": "a1", "kind": "association" },
+    { "id": "f2", "from": "t1", "to": "ds1", "kind": "association" }
+  ]
+}
+
 ## Output rules
 - "description" is user-facing. Always English. 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
 - "meta.createdAt" and "meta.updatedAt": current UTC ISO 8601 timestamp.
 - "meta.editHistory": empty array [] for a new diagram.
 - All ids must be unique across elements + flows + lanes + pools.
-- kind uses lowercase: "sequence", "message" or "association" (data object only).
+- kind uses lowercase: "sequence", "message" or "association" (association: data object, data store, annotation).
 - Do not output "layout": deterministic placement is applied after parsing.
+- Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every process step, event, flow and artifact you identified.
 - Output ONLY the raw JSON object.`;
 
 export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You receive the current RichGraph and a user edit request. Return the FULL updated RichGraph — not a patch, not a diff. Output raw JSON only — NO markdown fences, NO prose.
@@ -107,7 +137,13 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an ExclusiveGateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
-- Supported element types include bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:SubProcess and bpmn:BoundaryEvent. Intermediate events set "eventDefinition": "message" | "timer". A data object connects with a flow "kind": "association".
+- Supported element types include bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess and bpmn:BoundaryEvent. Intermediate events set "eventDefinition": "message" | "timer" | "link".
+- DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". They are artifacts: no lane required, never part of a control-flow path.
+- bpmn:TextAnnotation sets "text"; bpmn:DataStoreReference renders as a cylinder; both are artifacts and need no lane.
+- bpmn:Group sets "name" to the frame label; each member element sets "group" to that same name. A group is an artifact: no lane, no flows.
+- Off-page connector = a catch + throw pair of intermediate events, both "eventDefinition": "link" with the same "linkName". The throw receives the upstream flow; the catch emits the downstream flow. Never connect the pair with a sequence flow.
+- A detached lower box is a SECOND pool with its own process (never a lane-less subprocess); flows crossing pools use "kind": "message".
 - Steps inside a bpmn:SubProcess set "subprocessId" to its id; containment is one level deep and never cyclic.
 - A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer"), may set "cancelActivity", and sets no "subprocessId".
+- Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every element and flow of the updated graph.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
