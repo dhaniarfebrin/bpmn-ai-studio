@@ -191,11 +191,95 @@ const taskMessage = graph({
 });
 assertCode(validateGraphSemantics(taskMessage), 'invalid-event-def', 'error');
 
+const signalStart = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', eventDefinition: 'signal' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(signalStart), [], 'signal start must be clean');
+
+const errorEnd = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent', eventDefinition: 'error' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(errorEnd), [], 'error end must be clean');
+
+const conditionalCatch = graph({
+  elements: [
+    ...graph().elements,
+    {
+      id: 'C',
+      type: 'bpmn:IntermediateCatchEvent',
+      eventDefinition: 'conditional',
+      attributes: { condition: 'stock > 0' },
+    },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(conditionalCatch), [], 'conditional catch must be clean');
+
+const timerNoDetail = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'C', type: 'bpmn:IntermediateCatchEvent', eventDefinition: 'timer' },
+  ],
+});
+assertCode(validateGraphSemantics(timerNoDetail), 'timer-no-detail', 'warning');
+
+const conditionalNoCondition = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'C', type: 'bpmn:IntermediateCatchEvent', eventDefinition: 'conditional' },
+  ],
+});
+assertCode(validateGraphSemantics(conditionalNoCondition), 'conditional-no-condition', 'warning');
+
+const boundaryError = graph({
+  elements: [
+    ...graph().elements,
+    {
+      id: 'B',
+      type: 'bpmn:BoundaryEvent',
+      attachedTo: 'T',
+      cancelActivity: false,
+      eventDefinition: 'error',
+    },
+  ],
+});
+assertCode(validateGraphSemantics(boundaryError), 'boundary-error-cancel', 'error');
+
+const loopTask = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task', loop: { type: 'standard' } },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(loopTask), [], 'loop on a task must be clean');
+
+const loopGateway = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'G', type: 'bpmn:ExclusiveGateway', loop: { type: 'standard' } },
+  ],
+});
+assertCode(validateGraphSemantics(loopGateway), 'invalid-loop', 'error');
+
 // 7. Boundary hosts and triggers.
 const boundaryValid = graph({
   elements: [
     ...graph().elements,
-    { id: 'B', type: 'bpmn:BoundaryEvent', attachedTo: 'T', eventDefinition: 'timer' },
+    {
+      id: 'B',
+      type: 'bpmn:BoundaryEvent',
+      attachedTo: 'T',
+      eventDefinition: 'timer',
+      timer: { type: 'duration', value: 'PT1H' },
+    },
   ],
 });
 assert.deepEqual(validateGraphSemantics(boundaryValid), [], 'valid timer boundary must be clean');

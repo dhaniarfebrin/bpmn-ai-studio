@@ -3,7 +3,8 @@ import { z } from 'zod';
 export const NodeType = z.enum([
   'bpmn:StartEvent', 'bpmn:EndEvent',
   'bpmn:Task', 'bpmn:UserTask', 'bpmn:ServiceTask', 'bpmn:ScriptTask',
-  'bpmn:ExclusiveGateway', 'bpmn:ParallelGateway',
+  'bpmn:ManualTask', 'bpmn:SendTask', 'bpmn:ReceiveTask', 'bpmn:BusinessRuleTask',
+  'bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ParallelGateway',
   'bpmn:EventBasedGateway', 'bpmn:IntermediateThrowEvent',
   'bpmn:IntermediateCatchEvent', 'bpmn:DataObjectReference',
   'bpmn:SubProcess', 'bpmn:BoundaryEvent',

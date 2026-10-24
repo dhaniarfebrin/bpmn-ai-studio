@@ -229,11 +229,11 @@ const extendedGraph: RenderGraph = {
 const extXml = graphToXml(extendedGraph);
 assert(extXml.includes('<bpmn:eventBasedGateway id="EG"'), '8: eventBasedGateway tag missing');
 assert(
-  /<bpmn:intermediateThrowEvent id="IT"[^>]*>\s*<bpmn:messageEventDefinition \/>/.test(extXml),
+  /<bpmn:intermediateThrowEvent id="IT"[^>]*>\s*<bpmn:messageEventDefinition[^>]*\/>/.test(extXml),
   '8: messageEventDefinition missing',
 );
 assert(
-  /<bpmn:intermediateCatchEvent id="IC"[^>]*>\s*<bpmn:timerEventDefinition \/>/.test(extXml),
+  /<bpmn:intermediateCatchEvent id="IC"[^>]*>\s*<bpmn:timerEventDefinition[^>]*\/>/.test(extXml),
   '8: timerEventDefinition missing',
 );
 assert(
@@ -294,7 +294,7 @@ assert(
   '9: boundaryEvent attrs missing',
 );
 assert(
-  /<bpmn:boundaryEvent id="B1"[^>]*>\s*<bpmn:timerEventDefinition \/>/.test(subXml),
+  /<bpmn:boundaryEvent id="B1"[^>]*>\s*<bpmn:timerEventDefinition[^>]*\/>/.test(subXml),
   '9: boundaryEvent event definition missing',
 );
 assert(
@@ -394,5 +394,34 @@ assert(laneArtifactXml.includes('<bpmn:textAnnotation id="AN">'), '11: buildWith
 assert(laneArtifactXml.includes('<bpmn:category id="Category_GRP">'), '11: buildWithLanes lost category');
 assert(laneArtifactXml.includes('<bpmn:group id="GRP" categoryValueRef="CategoryValue_GRP" />'), '11: buildWithLanes lost group');
 assert(laneArtifactXml.includes('<bpmn:categoryValueRef>CategoryValue_GRP</bpmn:categoryValueRef>'), '11: buildWithLanes lost member ref');
+
+// Check 12: task/event coverage, timer details and loop markers
+const coverageGraph: RenderGraph = {
+  processName: 'Coverage',
+  hasCollaboration: false,
+  pools: [],
+  lanes: [],
+  nodes: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'S', eventDefinition: 'signal', center: { x: 2, y: 2 }, scale: 1 },
+    { id: 'M', type: 'bpmn:ManualTask', name: 'Manual', loop: { type: 'standard', condition: 'retry', testBefore: true, maximum: 3 }, center: { x: 6, y: 2 }, scale: 1 },
+    { id: 'G', type: 'bpmn:InclusiveGateway', name: 'Any?', center: { x: 10, y: 2 }, scale: 1 },
+    { id: 'C', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' }, center: { x: 14, y: 2 }, scale: 1 },
+    { id: 'K', type: 'bpmn:IntermediateCatchEvent', name: 'Condition', eventDefinition: 'conditional', condition: 'stock > 0', center: { x: 14, y: 6 }, scale: 1 },
+    { id: 'B', type: 'bpmn:BoundaryEvent', name: 'Error', attachedTo: 'M', eventDefinition: 'error', center: { x: 6, y: 2 }, scale: 1 },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'E', eventDefinition: 'terminate', center: { x: 18, y: 2 }, scale: 1 },
+  ],
+  flows: [],
+};
+const coverageXml = graphToXml(coverageGraph);
+assert(coverageXml.includes('<bpmn:signalEventDefinition id="signalDef_S" />'), '12: signal start missing');
+assert(coverageXml.includes('<bpmn:manualTask id="M" name="Manual">'), '12: manual task missing');
+assert(coverageXml.includes('<bpmn:standardLoopCharacteristics testBefore="true" loopMaximum="3">'), '12: standard loop missing');
+assert(coverageXml.includes('<bpmn:loopCondition xsi:type="bpmn:tFormalExpression">retry</bpmn:loopCondition>'), '12: loop condition missing');
+assert(coverageXml.includes('loopMaximum="3"'), '12: loop maximum missing');
+assert(coverageXml.includes('<bpmn:inclusiveGateway id="G" name="Any?" />'), '12: inclusive gateway missing');
+assert(coverageXml.includes('<bpmn:timerEventDefinition id="TimerDef_C"><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition>'), '12: timer detail missing');
+assert(coverageXml.includes('<bpmn:conditionalEventDefinition id="ConditionalDef_K"><bpmn:condition xsi:type="bpmn:tFormalExpression">stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition>'), '12: conditional definition missing');
+assert(coverageXml.includes('<bpmn:errorEventDefinition id="errorDef_B" />'), '12: error boundary missing');
+assert(coverageXml.includes('<bpmn:terminateEventDefinition id="terminateDef_E" />'), '12: terminate end missing');
 
 console.log('graphToXml selfcheck PASS');

@@ -9,7 +9,11 @@ const LANE_Y_OFFSET = 2;
 const GATEWAY_X_STEP = 3;
 const COLLISION_X_STEP = 2;
 
-const GATEWAY_TYPES: Record<string, true> = { 'bpmn:ExclusiveGateway': true, 'bpmn:ParallelGateway': true };
+const GATEWAY_TYPES: Record<string, true> = {
+  'bpmn:ExclusiveGateway': true,
+  'bpmn:InclusiveGateway': true,
+  'bpmn:ParallelGateway': true,
+};
 const ERROR_RE = /reject|error|cancel|fail|invalid|tolak|batal/i;
 
 type Center = { x: number; y: number };
@@ -197,6 +201,9 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
       center: pos.get(el.id) ?? { x: X_START, y: LANE_Y_OFFSET },
       scale: 1,
       eventDefinition: el.eventDefinition,
+      timer: el.timer,
+      loop: el.loop,
+      condition: el.attributes?.condition,
       subprocessId: el.subprocessId,
       attachedTo: el.attachedTo,
       cancelActivity: el.cancelActivity,

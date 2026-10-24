@@ -21,7 +21,22 @@ const Element = z.object({
   laneId: z.string().optional(),
   description: z.string().optional(),
   attributes: ElementAttributes,
-  eventDefinition: z.enum(['message', 'timer', 'link']).optional(),
+  eventDefinition: z.enum([
+    'message', 'timer', 'signal', 'error', 'escalation',
+    'conditional', 'link', 'terminate', 'compensate',
+  ]).optional(),
+  timer: z.object({
+    type: z.enum(['duration', 'date', 'cycle']),
+    value: z.string().min(1),
+  }).optional(),
+  loop: z.object({
+    type: z.enum(['standard', 'sequential', 'parallel']),
+    condition: z.string().optional(),
+    testBefore: z.boolean().optional(),
+    maximum: z.number().int().positive().optional(),
+    cardinality: z.string().optional(),
+    completionCondition: z.string().optional(),
+  }).optional(),
   text: z.string().optional(),
   linkName: z.string().optional(),
   group: z.string().optional(),

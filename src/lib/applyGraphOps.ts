@@ -43,6 +43,13 @@ function isConnection(el: unknown): el is ConnectionElement {
 const EVENT_DEFINITION_TYPE: Record<string, string> = {
   message: 'bpmn:MessageEventDefinition',
   timer: 'bpmn:TimerEventDefinition',
+  signal: 'bpmn:SignalEventDefinition',
+  error: 'bpmn:ErrorEventDefinition',
+  escalation: 'bpmn:EscalationEventDefinition',
+  conditional: 'bpmn:ConditionalEventDefinition',
+  link: 'bpmn:LinkEventDefinition',
+  terminate: 'bpmn:TerminateEventDefinition',
+  compensate: 'bpmn:CompensateEventDefinition',
 };
 
 // Waypoints are produced after import, so every connection is routed here again.
@@ -102,6 +109,17 @@ export function applyGraphOps(
         if (!nodeById.has(op.element.id)) return false;
         // Hosted shapes need host/subprocess wiring that this subset does not do.
         if (op.element.attachedTo !== undefined || op.element.subprocessId !== undefined) {
+          return false;
+        }
+        if (
+          op.element.timer !== undefined ||
+          op.element.loop !== undefined ||
+          op.element.linkName !== undefined ||
+          op.element.text !== undefined ||
+          op.element.group !== undefined ||
+          op.element.attributes !== undefined ||
+          op.element.eventDefinition === 'conditional'
+        ) {
           return false;
         }
         createdIds.add(op.element.id);

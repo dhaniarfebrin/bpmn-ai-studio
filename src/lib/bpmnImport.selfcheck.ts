@@ -108,15 +108,41 @@ assert.deepEqual(
   'round-trip pools',
 );
 
-const unsupported = await expectError(
-  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:manualTask id="m"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
-);
-assert(unsupported.some((issue) => issue.includes('ManualTask')), 'unsupported task rejected');
+const coverageXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"><bpmn:signalEventDefinition/></bpmn:startEvent><bpmn:manualTask id="m"><bpmn:standardLoopCharacteristics testBefore="true" loopMaximum="3"><bpmn:loopCondition>retry</bpmn:loopCondition></bpmn:standardLoopCharacteristics></bpmn:manualTask><bpmn:sendTask id="send"/><bpmn:receiveTask id="recv"/><bpmn:businessRuleTask id="br"><bpmn:multiInstanceLoopCharacteristics isSequential="true"><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics></bpmn:businessRuleTask><bpmn:inclusiveGateway id="ig"/><bpmn:intermediateCatchEvent id="timer"><bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent><bpmn:intermediateCatchEvent id="cond"><bpmn:conditionalEventDefinition><bpmn:condition>stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition></bpmn:intermediateCatchEvent><bpmn:boundaryEvent id="boundary" attachedToRef="m" cancelActivity="false"><bpmn:errorEventDefinition/></bpmn:boundaryEvent><bpmn:endEvent id="e"><bpmn:terminateEventDefinition/></bpmn:endEvent></bpmn:process></bpmn:definitions>`;
+const coverage = await importBpmnXml(coverageXml, 'coverage.bpmn');
+const byId = (id: string) => coverage.graph.elements.find((element) => element.id === id);
+assert.equal(byId('m')?.type, 'bpmn:ManualTask', 'manual task imported');
+assert.equal(byId('m')?.loop?.type, 'standard', 'standard loop imported');
+assert.equal(byId('m')?.loop?.maximum, 3, 'loop maximum imported');
+assert.equal(byId('m')?.loop?.condition, 'retry', 'loop condition imported');
+assert.equal(byId('send')?.type, 'bpmn:SendTask', 'send task imported');
+assert.equal(byId('recv')?.type, 'bpmn:ReceiveTask', 'receive task imported');
+assert.equal(byId('br')?.loop?.type, 'sequential', 'multi-instance loop imported');
+assert.equal(byId('ig')?.type, 'bpmn:InclusiveGateway', 'inclusive gateway imported');
+assert.deepEqual(byId('timer')?.timer, { type: 'duration', value: 'PT1H' }, 'timer detail imported');
+assert.equal(byId('cond')?.attributes?.condition, 'stock > 0', 'conditional condition imported');
+assert.equal(byId('boundary')?.eventDefinition, 'error', 'error boundary imported');
+assert.equal(byId('boundary')?.cancelActivity, false, 'boundary cancelActivity imported');
+assert.equal(byId('s')?.eventDefinition, 'signal', 'signal start imported');
+assert.equal(byId('e')?.eventDefinition, 'terminate', 'terminate end imported');
 
-const timer = await expectError(
-  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:intermediateCatchEvent id="t"><bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+const coverageRoundTrip = await importBpmnXml(
+  graphToXml(richGraphToRenderGraph(coverage.graph)),
+  'coverage-roundtrip.bpmn',
 );
-assert(timer.some((issue) => issue.includes('timer expression')), 'timer expression rejected');
+const byRoundTripId = (id: string) =>
+  coverageRoundTrip.graph.elements.find((element) => element.id === id);
+assert.equal(byRoundTripId('m')?.loop?.type, 'standard', 'loop survives round-trip');
+assert.equal(byRoundTripId('m')?.loop?.maximum, 3, 'loop maximum survives round-trip');
+assert.deepEqual(byRoundTripId('timer')?.timer, { type: 'duration', value: 'PT1H' }, 'timer survives round-trip');
+assert.equal(byRoundTripId('cond')?.attributes?.condition, 'stock > 0', 'condition survives round-trip');
+assert.equal(byRoundTripId('boundary')?.eventDefinition, 'error', 'error boundary survives round-trip');
+assert.equal(byRoundTripId('s')?.eventDefinition, 'signal', 'signal start survives round-trip');
+
+const unsupported = await expectError(
+  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:callActivity id="m"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+);
+assert(unsupported.some((issue) => issue.includes('CallActivity')), 'unsupported call activity rejected');
 
 const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,

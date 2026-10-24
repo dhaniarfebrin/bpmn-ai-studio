@@ -22,7 +22,26 @@ export type RenderGraph = {
     laneId?: string;
     center: { x: number; y: number };
     scale: number;
-    eventDefinition?: 'message' | 'timer' | 'link';
+    eventDefinition?:
+      | 'message'
+      | 'timer'
+      | 'signal'
+      | 'error'
+      | 'escalation'
+      | 'conditional'
+      | 'link'
+      | 'terminate'
+      | 'compensate';
+    timer?: { type: 'duration' | 'date' | 'cycle'; value: string };
+    loop?: {
+      type: 'standard' | 'sequential' | 'parallel';
+      condition?: string;
+      testBefore?: boolean;
+      maximum?: number;
+      cardinality?: string;
+      completionCondition?: string;
+    };
+    condition?: string;
     linkName?: string;
     text?: string;
     group?: string;
@@ -151,6 +170,48 @@ function appendChild(el: string, child: string): string {
   return `${tail.slice(0, close).trimEnd()}\n      ${child}\n${tail.slice(close)}`;
 }
 
+function eventDefinitionXml(n: RenderGraph['nodes'][number]): string {
+  if (!n.eventDefinition) return '';
+  if (n.eventDefinition === 'link') {
+    return `<bpmn:linkEventDefinition id="LinkDef_${n.id}" name="${esc(n.linkName ?? n.name ?? '')}" />`;
+  }
+  if (n.eventDefinition === 'timer') {
+    if (!n.timer) return `<bpmn:timerEventDefinition id="TimerDef_${n.id}" />`;
+    const tag =
+      n.timer.type === 'duration'
+        ? 'timeDuration'
+        : n.timer.type === 'date'
+          ? 'timeDate'
+          : 'timeCycle';
+    return `<bpmn:timerEventDefinition id="TimerDef_${n.id}"><bpmn:${tag}>${esc(n.timer.value)}</bpmn:${tag}></bpmn:timerEventDefinition>`;
+  }
+  if (n.eventDefinition === 'conditional') {
+    return `<bpmn:conditionalEventDefinition id="ConditionalDef_${n.id}"><bpmn:condition xsi:type="bpmn:tFormalExpression">${esc(n.condition ?? '')}</bpmn:condition></bpmn:conditionalEventDefinition>`;
+  }
+  return `<bpmn:${n.eventDefinition}EventDefinition id="${n.eventDefinition}Def_${n.id}" />`;
+}
+
+function loopXml(loop: NonNullable<RenderGraph['nodes'][number]['loop']>): string {
+  if (loop.type === 'standard') {
+    const testBefore = loop.testBefore === undefined ? '' : ` testBefore="${loop.testBefore}"`;
+    const maximum = loop.maximum === undefined ? '' : ` loopMaximum="${loop.maximum}"`;
+    const children = loop.condition
+      ? `<bpmn:loopCondition xsi:type="bpmn:tFormalExpression">${esc(loop.condition)}</bpmn:loopCondition>`
+      : '';
+    return children
+      ? `<bpmn:standardLoopCharacteristics${testBefore}${maximum}>${children}</bpmn:standardLoopCharacteristics>`
+      : `<bpmn:standardLoopCharacteristics${testBefore}${maximum} />`;
+  }
+  const children = [
+    loop.cardinality ? `<bpmn:loopCardinality xsi:type="bpmn:tFormalExpression">${esc(loop.cardinality)}</bpmn:loopCardinality>` : '',
+    loop.completionCondition ? `<bpmn:completionCondition xsi:type="bpmn:tFormalExpression">${esc(loop.completionCondition)}</bpmn:completionCondition>` : '',
+  ].filter(Boolean).join('');
+  const attrs = ` isSequential="${loop.type === 'sequential'}"`;
+  return children
+    ? `<bpmn:multiInstanceLoopCharacteristics${attrs}>${children}</bpmn:multiInstanceLoopCharacteristics>`
+    : `<bpmn:multiInstanceLoopCharacteristics${attrs} />`;
+}
+
 function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string): string {
   const name = n.name ? ` name="${esc(n.name)}"` : '';
   if (n.type === 'bpmn:DataObjectReference') {
@@ -159,7 +220,7 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
   if (n.type === 'bpmn:BoundaryEvent') {
     const attrs = ` id="${n.id}"${name}${n.attachedTo ? ` attachedToRef="${n.attachedTo}"` : ''} cancelActivity="${n.cancelActivity === false ? 'false' : 'true'}"`;
     if (!n.eventDefinition) return `    <bpmn:boundaryEvent${attrs} />`;
-    return `    <bpmn:boundaryEvent${attrs}>\n      <bpmn:${n.eventDefinition}EventDefinition />\n    </bpmn:boundaryEvent>`;
+    return `    <bpmn:boundaryEvent${attrs}>\n      ${eventDefinitionXml(n)}\n    </bpmn:boundaryEvent>`;
   }
   if (n.type === 'bpmn:TextAnnotation') {
     return `    <bpmn:textAnnotation id="${n.id}">\n      <bpmn:text>${esc(n.text ?? n.name ?? '')}</bpmn:text>\n    </bpmn:textAnnotation>`;
@@ -172,14 +233,13 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
   }
   const tag = typeToXmlTag(n.type);
   const attrs = ` id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
-  const isIntermediate =
-    n.type === 'bpmn:IntermediateThrowEvent' || n.type === 'bpmn:IntermediateCatchEvent';
-  if (!isIntermediate || !n.eventDefinition) return `    <${tag}${attrs} />`;
-  const def =
-    n.eventDefinition === 'link'
-      ? `<bpmn:linkEventDefinition id="LinkDef_${n.id}" name="${esc(n.linkName ?? n.name ?? '')}" />`
-      : `<bpmn:${n.eventDefinition}EventDefinition />`;
-  return `    <${tag}${attrs}>\n      ${def}\n    </${tag}>`;
+  const isEvent =
+    n.type === 'bpmn:StartEvent' ||
+    n.type === 'bpmn:EndEvent' ||
+    n.type === 'bpmn:IntermediateThrowEvent' ||
+    n.type === 'bpmn:IntermediateCatchEvent';
+  if (!isEvent || !n.eventDefinition) return `    <${tag}${attrs} />`;
+  return `    <${tag}${attrs}>\n      ${eventDefinitionXml(n)}\n    </${tag}>`;
 }
 
 function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
@@ -251,10 +311,13 @@ function emitSemantics(
     for (const n of nodes) {
       if (emitted.has(n.id) || containerId(n) !== container) continue;
       emitted.add(n.id);
-      const xml =
+      let xml =
         n.type === 'bpmn:SubProcess'
           ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
           : nodeSemanticXml(n, defaults.get(n.id));
+      if (n.loop && (n.type === 'bpmn:SubProcess' || n.type.endsWith('Task'))) {
+        xml = appendChild(xml, loopXml(n.loop));
+      }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
       out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
     }

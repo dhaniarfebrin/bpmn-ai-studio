@@ -17,8 +17,17 @@ Top-level fields (all required unless marked optional):
 ### Element
 {
   "id": string,
-  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ExclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
-  "eventDefinition"?: "message" | "timer" | "link",
+  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ManualTask" | "bpmn:SendTask" | "bpmn:ReceiveTask" | "bpmn:BusinessRuleTask" | "bpmn:ExclusiveGateway" | "bpmn:InclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
+  "eventDefinition"?: "message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "link" | "terminate" | "compensate",
+  "timer"?: { "type": "duration" | "date" | "cycle", "value": string },
+  "loop"?: {
+    "type": "standard" | "sequential" | "parallel",
+    "condition"?: string,
+    "testBefore"?: boolean,
+    "maximum"?: integer,
+    "cardinality"?: string,
+    "completionCondition"?: string
+  },
   "subprocessId"?: string,
   "attachedTo"?: string,
   "cancelActivity"?: boolean,
@@ -48,9 +57,18 @@ Top-level fields (all required unless marked optional):
 ## Attribute guidance (fill what applies to the element type)
 - bpmn:UserTask → assignee, inputs, outputs, duration
 - bpmn:ServiceTask → system, inputs, outputs
-- bpmn:StartEvent / bpmn:EndEvent → trigger (e.g. "manual", "timer", "message")
-- bpmn:ExclusiveGateway / bpmn:ParallelGateway → condition, branches
-- bpmn:IntermediateThrowEvent / bpmn:IntermediateCatchEvent → "eventDefinition": "message" | "timer" | "link"
+- bpmn:ManualTask → physical/paper work with no system support
+- bpmn:SendTask / bpmn:ReceiveTask → automated send/wait operations
+- bpmn:BusinessRuleTask → decision-engine or rule evaluation
+- bpmn:StartEvent → eventDefinition: message | timer | signal | conditional (timer needs "timer")
+- bpmn:EndEvent → eventDefinition: message | signal | error | escalation | terminate | compensate
+- bpmn:IntermediateThrowEvent → eventDefinition: message | signal | escalation | link | compensate
+- bpmn:IntermediateCatchEvent → eventDefinition: message | timer | signal | conditional | link
+- bpmn:BoundaryEvent → eventDefinition: message | timer | signal | error | escalation | conditional | compensate; error must interrupt
+- bpmn:ExclusiveGateway / bpmn:InclusiveGateway / bpmn:ParallelGateway → condition, branches
+- Timer events: set "timer": { "type": "duration" | "date" | "cycle", "value": "PT2H" | ISO date | cron/ISO cycle }. A timer without details is allowed but incomplete.
+- Conditional events: set "attributes.condition" to the condition text.
+- Loop markers: tasks and subprocesses may set "loop"; use "standard" for repeat-while, "sequential"/"parallel" for multi-instance. Do not put a loop on events or gateways.
 - bpmn:DataObjectReference / bpmn:DataStoreReference / bpmn:TextAnnotation → connect to a task or gateway with a flow "kind": "association"
 - bpmn:TextAnnotation → set "text" to the note body; "name" is a short label. It is an artifact: no "laneId" needed, never a control-flow node.
 - bpmn:DataStoreReference → artifact rendered as a cylinder (a database or registry). No "laneId" required.
@@ -65,7 +83,7 @@ Top-level fields (all required unless marked optional):
 - Each lane MUST include an integer "order" field: its position WITHIN its pool (0 = topmost lane of that pool). This is REQUIRED.
 - When "pools" is present, every lane MUST set "poolId" to the id of the pool it belongs to.
 - A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence".
-- On a bpmn:ExclusiveGateway, exactly one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
+- On a bpmn:ExclusiveGateway or bpmn:InclusiveGateway, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
 
 Example (2-lane fragment):
 {
@@ -137,13 +155,37 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an ExclusiveGateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
-- Supported element types include bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess and bpmn:BoundaryEvent. Intermediate events set "eventDefinition": "message" | "timer" | "link".
+- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess and bpmn:BoundaryEvent. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop".
 - DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". They are artifacts: no lane required, never part of a control-flow path.
 - bpmn:TextAnnotation sets "text"; bpmn:DataStoreReference renders as a cylinder; both are artifacts and need no lane.
 - bpmn:Group sets "name" to the frame label; each member element sets "group" to that same name. A group is an artifact: no lane, no flows.
 - Off-page connector = a catch + throw pair of intermediate events, both "eventDefinition": "link" with the same "linkName". The throw receives the upstream flow; the catch emits the downstream flow. Never connect the pair with a sequence flow.
 - A detached lower box is a SECOND pool with its own process (never a lane-less subprocess); flows crossing pools use "kind": "message".
 - Steps inside a bpmn:SubProcess set "subprocessId" to its id; containment is one level deep and never cyclic.
-- A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer"), may set "cancelActivity", and sets no "subprocessId".
+- A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "compensate"), may set "cancelActivity" (error boundaries must stay interrupting), and sets no "subprocessId".
 - Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every element and flow of the updated graph.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
+
+export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.
+
+- "talk": the user asks a question, requests an explanation, wants a review, or discusses the process without asking for a diagram change.
+- "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram.
+- A question that explicitly requests a diagram change is "modify".
+- Do not emit prose or markdown.`;
+
+export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Cite element ids when they make the answer verifiable.
+
+Rules:
+- Answer in the user's language.
+- Explain paths, gateways, lanes, artifacts and off-page links from the graph.
+- If the graph does not contain the answer, say so and name the missing fact.
+- Do not output JSON, a patch, or a new diagram.
+- Keep the answer concise and structured with short paragraphs or bullets.`;
+
+export const RICH_GRAPH_REPAIR_PROMPT = `You repair a BPMN RichGraph that failed deterministic semantic validation. Return the FULL corrected RichGraph — raw JSON only, no fences, no prose.
+
+You receive:
+[STATE] the current RichGraph
+[ERRORS] the semantic errors that blocked rendering
+
+Fix only what is required to clear the errors. Preserve every existing element and flow unless it is the direct cause of an error. Preserve ids, lanes, pools, artifacts and descriptions. Do not add new features, coordinates, or layout. Keep the graph valid under the same RichGraph rules and output the complete graph.`;

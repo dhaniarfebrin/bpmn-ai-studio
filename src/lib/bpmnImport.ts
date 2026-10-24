@@ -33,7 +33,12 @@ const SUPPORTED_NODES: Record<string, true> = {
   'bpmn:UserTask': true,
   'bpmn:ServiceTask': true,
   'bpmn:ScriptTask': true,
+  'bpmn:ManualTask': true,
+  'bpmn:SendTask': true,
+  'bpmn:ReceiveTask': true,
+  'bpmn:BusinessRuleTask': true,
   'bpmn:ExclusiveGateway': true,
+  'bpmn:InclusiveGateway': true,
   'bpmn:ParallelGateway': true,
   'bpmn:EventBasedGateway': true,
   'bpmn:IntermediateThrowEvent': true,
@@ -100,6 +105,11 @@ function text(element: ModdleElement, key: string): string | undefined {
 
 function refId(element: ModdleElement, key: string): string | undefined {
   return ref(element, key)?.id;
+}
+
+function bodyText(element: ModdleElement | undefined): string | undefined {
+  const body = element?.body;
+  return typeof body === 'string' ? body : undefined;
 }
 
 function firstLine(value: string | undefined, fallback: string): string {
@@ -282,7 +292,12 @@ export async function importBpmnXml(
 
   const parseEventDefinition = (
     raw: ModdleElement,
-  ): { eventDefinition?: 'message' | 'timer' | 'link'; linkName?: string } => {
+  ): {
+    eventDefinition?: RichGraphElement['eventDefinition'];
+    linkName?: string;
+    timer?: RichGraphElement['timer'];
+    condition?: string;
+  } => {
     const definitions = list(raw, 'eventDefinitions');
     if (definitions.length > 1) {
       fail(`${raw.id ?? '?'} has ${definitions.length} event definitions; only one is supported`);
@@ -293,20 +308,67 @@ export async function importBpmnXml(
     switch (definition.$type) {
       case 'bpmn:MessageEventDefinition':
         return { eventDefinition: 'message' };
-      case 'bpmn:TimerEventDefinition':
-        if (definition.timeDuration || definition.timeDate || definition.timeCycle) {
-          fail(`${raw.id ?? '?'} has a timer expression; timer details are not supported yet`);
-          return { eventDefinition: 'timer' };
-        }
+      case 'bpmn:TimerEventDefinition': {
+        const duration = bodyText(ref(definition, 'timeDuration'));
+        const date = bodyText(ref(definition, 'timeDate'));
+        const cycle = bodyText(ref(definition, 'timeCycle'));
+        if (duration) return { eventDefinition: 'timer', timer: { type: 'duration', value: duration } };
+        if (date) return { eventDefinition: 'timer', timer: { type: 'date', value: date } };
+        if (cycle) return { eventDefinition: 'timer', timer: { type: 'cycle', value: cycle } };
         return { eventDefinition: 'timer' };
+      }
       case 'bpmn:LinkEventDefinition':
         return { eventDefinition: 'link', linkName: text(definition, 'name') };
+      case 'bpmn:SignalEventDefinition':
+        return { eventDefinition: 'signal' };
+      case 'bpmn:ErrorEventDefinition':
+        return { eventDefinition: 'error' };
+      case 'bpmn:EscalationEventDefinition':
+        return { eventDefinition: 'escalation' };
+      case 'bpmn:TerminateEventDefinition':
+        return { eventDefinition: 'terminate' };
+      case 'bpmn:CompensateEventDefinition':
+        return { eventDefinition: 'compensate' };
+      case 'bpmn:ConditionalEventDefinition':
+        return {
+          eventDefinition: 'conditional',
+          condition: bodyText(ref(definition, 'condition')),
+        };
       default:
         fail(
           `${raw.id ?? '?'} uses unsupported event definition ${definition.$type.replace('bpmn:', '')}`,
         );
         return {};
     }
+  };
+
+  const parseLoop = (raw: ModdleElement): RichGraphElement['loop'] => {
+    const loop = ref(raw, 'loopCharacteristics');
+    if (!loop) return undefined;
+    if (loop.$type === 'bpmn:StandardLoopCharacteristics') {
+      const maximum = loop.loopMaximum;
+      return {
+        type: 'standard',
+        ...(bodyText(ref(loop, 'loopCondition'))
+          ? { condition: bodyText(ref(loop, 'loopCondition')) }
+          : {}),
+        ...(typeof loop.testBefore === 'boolean' ? { testBefore: loop.testBefore } : {}),
+        ...(typeof maximum === 'number' ? { maximum } : {}),
+      };
+    }
+    if (loop.$type === 'bpmn:MultiInstanceLoopCharacteristics') {
+      return {
+        type: loop.isSequential === true || loop.isSequential === 'true' ? 'sequential' : 'parallel',
+        ...(bodyText(ref(loop, 'loopCardinality'))
+          ? { cardinality: bodyText(ref(loop, 'loopCardinality')) }
+          : {}),
+        ...(bodyText(ref(loop, 'completionCondition'))
+          ? { completionCondition: bodyText(ref(loop, 'completionCondition')) }
+          : {}),
+      };
+    }
+    fail(`${raw.id ?? '?'} uses unsupported loop characteristics`);
+    return undefined;
   };
 
   const parseNode = (
@@ -342,14 +404,10 @@ export async function importBpmnXml(
         fail(`event subprocess ${id} is not supported`);
         return;
       }
-      if (raw.loopCharacteristics) {
-        fail(`subprocess ${id} uses loop/multi-instance markers; not supported yet`);
-      }
-    } else if (raw.loopCharacteristics) {
-      fail(`${id} uses loop/multi-instance markers; not supported yet`);
     }
 
     const event = parseEventDefinition(raw);
+    const loop = parseLoop(raw);
     const laneId = laneByNode.get(id) ?? inheritedLaneId;
     const node: RichGraphElement = {
       id,
@@ -359,6 +417,9 @@ export async function importBpmnXml(
       ...(subprocessId ? { subprocessId } : {}),
       ...(event.eventDefinition ? { eventDefinition: event.eventDefinition } : {}),
       ...(event.linkName ? { linkName: event.linkName } : {}),
+      ...(event.timer ? { timer: event.timer } : {}),
+      ...(event.condition ? { attributes: { condition: event.condition } } : {}),
+      ...(loop ? { loop } : {}),
       ...(type === 'bpmn:BoundaryEvent'
         ? {
             ...(refId(raw, 'attachedToRef') ? { attachedTo: refId(raw, 'attachedToRef') } : {}),
@@ -374,7 +435,11 @@ export async function importBpmnXml(
         rawRefs.map((entry) => entry.id).filter((entry): entry is string => !!entry),
       );
     }
-    if (type === 'bpmn:ExclusiveGateway' || type === 'bpmn:EventBasedGateway') {
+    if (
+      type === 'bpmn:ExclusiveGateway' ||
+      type === 'bpmn:InclusiveGateway' ||
+      type === 'bpmn:EventBasedGateway'
+    ) {
       const defaultFlow = ref(raw, 'default');
       if (defaultFlow?.id) defaultFlows.add(defaultFlow.id);
     }

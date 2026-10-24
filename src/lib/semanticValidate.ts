@@ -18,7 +18,11 @@ export interface SemanticGraph {
     id: string;
     type: string;
     eventDefinition?: string;
+    timer?: { type?: string; value?: string };
+    loop?: { type?: string };
+    attributes?: { condition?: string };
     attachedTo?: string;
+    cancelActivity?: boolean;
     subprocessId?: string;
     linkName?: string;
     laneId?: string;
@@ -42,11 +46,43 @@ const ARTIFACT_TYPES: Record<string, true> = {
 };
 
 const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {
-  'bpmn:StartEvent': { message: true, timer: true },
-  'bpmn:EndEvent': { message: true },
-  'bpmn:IntermediateThrowEvent': { message: true, link: true },
-  'bpmn:IntermediateCatchEvent': { message: true, timer: true, link: true },
-  'bpmn:BoundaryEvent': { message: true, timer: true },
+  'bpmn:StartEvent': {
+    message: true,
+    timer: true,
+    signal: true,
+    conditional: true,
+  },
+  'bpmn:EndEvent': {
+    message: true,
+    signal: true,
+    error: true,
+    escalation: true,
+    terminate: true,
+    compensate: true,
+  },
+  'bpmn:IntermediateThrowEvent': {
+    message: true,
+    signal: true,
+    escalation: true,
+    link: true,
+    compensate: true,
+  },
+  'bpmn:IntermediateCatchEvent': {
+    message: true,
+    timer: true,
+    signal: true,
+    conditional: true,
+    link: true,
+  },
+  'bpmn:BoundaryEvent': {
+    message: true,
+    timer: true,
+    signal: true,
+    error: true,
+    escalation: true,
+    conditional: true,
+    compensate: true,
+  },
 };
 
 const GATEWAY_TYPES: Record<string, true> = {
@@ -212,6 +248,48 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
         ),
       );
     }
+    if (element.eventDefinition === 'timer' && !element.timer?.value?.trim()) {
+      issues.push(
+        issue('timer-no-detail', 'warning', `${element.id} timer has no duration/date/cycle`, {
+          elementId: element.id,
+        }),
+      );
+    }
+    if (
+      element.eventDefinition === 'conditional' &&
+      !element.attributes?.condition?.trim()
+    ) {
+      issues.push(
+        issue(
+          'conditional-no-condition',
+          'warning',
+          `${element.id} conditional event has no condition`,
+          { elementId: element.id },
+        ),
+      );
+    }
+    if (element.eventDefinition !== 'timer' && element.timer !== undefined) {
+      issues.push(
+        issue(
+          'timer-without-definition',
+          'error',
+          `${element.id} has timer details but is not a timer event`,
+          { elementId: element.id },
+        ),
+      );
+    }
+  }
+
+  // Loop/multi-instance markers belong on tasks and subprocesses.
+  for (const element of elements) {
+    if (element.loop === undefined) continue;
+    if (element.type !== 'bpmn:SubProcess' && !element.type.endsWith('Task')) {
+      issues.push(
+        issue('invalid-loop', 'error', `${element.id} cannot carry a loop marker`, {
+          elementId: element.id,
+        }),
+      );
+    }
   }
 
   // 5. Boundary events attach to an activity and name a trigger.
@@ -242,6 +320,16 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
         issue('boundary-no-trigger', 'warning', `${element.id} has no boundary trigger`, {
           elementId: element.id,
         }),
+      );
+    }
+    if (element.eventDefinition === 'error' && element.cancelActivity === false) {
+      issues.push(
+        issue(
+          'boundary-error-cancel',
+          'error',
+          `${element.id} error boundary must interrupt its host`,
+          { elementId: element.id },
+        ),
       );
     }
   }

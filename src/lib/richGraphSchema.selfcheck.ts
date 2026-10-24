@@ -129,6 +129,45 @@ assert.equal(artifacts.elements[4].eventDefinition, 'link', 'link throw parses')
 assert.equal(artifacts.elements[4].linkName, 'L', 'linkName parses');
 assert.equal(artifacts.flows[0].kind, 'association', 'association flows parse');
 
+const coverage = RichGraph.parse({
+  version: 1,
+  description: 'Coverage',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+  process: { id: 'P', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'S', eventDefinition: 'signal' },
+    { id: 'M', type: 'bpmn:ManualTask', name: 'M', loop: { type: 'standard', condition: 'retry', testBefore: true, maximum: 3 } },
+    { id: 'SEND', type: 'bpmn:SendTask', name: 'Send' },
+    { id: 'RECV', type: 'bpmn:ReceiveTask', name: 'Receive' },
+    { id: 'BR', type: 'bpmn:BusinessRuleTask', name: 'Rule' },
+    { id: 'IG', type: 'bpmn:InclusiveGateway', name: 'IG' },
+    { id: 'TC', type: 'bpmn:IntermediateCatchEvent', name: 'Timer', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' } },
+    { id: 'CC', type: 'bpmn:IntermediateCatchEvent', name: 'Condition', eventDefinition: 'conditional', attributes: { condition: 'stock > 0' } },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'E', eventDefinition: 'terminate' },
+  ],
+  flows: [],
+});
+assert.equal(coverage.elements.length, 9, 'new node and event types parse');
+assert.equal(coverage.elements[1].loop?.type, 'standard', 'standard loop parses');
+assert.equal(coverage.elements[6].timer?.value, 'PT1H', 'timer detail parses');
+assert.equal(coverage.elements[7].attributes?.condition, 'stock > 0', 'conditional condition parses');
+assert.equal(coverage.elements[8].eventDefinition, 'terminate', 'terminate end parses');
+
+let badTimer = false;
+try {
+  RichGraph.parse({
+    version: 1,
+    description: 'x',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [{ id: 'T', type: 'bpmn:IntermediateCatchEvent', name: 'T', eventDefinition: 'timer', timer: { type: 'duration', value: '' } }],
+    flows: [],
+  });
+} catch {
+  badTimer = true;
+}
+assert.equal(badTimer, true, 'empty timer value rejected');
+
 assert.equal(RichGraph.parse(minimal).elements.length, 3, 'legacy graph still parses');
 
 const overflow = Array.from({ length: EDIT_HISTORY_CAP + 5 }, (_, i) => ({
