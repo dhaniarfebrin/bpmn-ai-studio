@@ -526,8 +526,33 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   const poolContentBottom = poolBounds.y + poolBounds.height;
   const laneBoundaries = computeLaneBoundaries(sortedLanes, laneNodeMap, bmap, poolContentTop, poolContentBottom);
 
+  const laneIndices = new Map(sortedLanes.map((lane, i) => [lane.id, i] as const));
+  const laneBounds = new Map<string, Bounds>();
+  const resolveLaneBounds = (index: number): Bounds => {
+    const lane = sortedLanes[index];
+    const own: Bounds = {
+      x: poolBounds.x + POOL_HEADER,
+      y: laneBoundaries[index],
+      width: poolBounds.width - POOL_HEADER,
+      height: laneBoundaries[index + 1] - laneBoundaries[index],
+    };
+    let bottom = own.y + own.height;
+    for (const child of sortedLanes) {
+      if (child.parentLaneId !== lane.id) continue;
+      const childIndex = laneIndices.get(child.id);
+      if (childIndex === undefined) continue;
+      const childBounds = resolveLaneBounds(childIndex);
+      bottom = Math.max(bottom, childBounds.y + childBounds.height);
+    }
+    const resolved = { ...own, height: Math.max(1, bottom - own.y) };
+    laneBounds.set(lane.id, resolved);
+    return resolved;
+  };
+  for (let i = 0; i < sortedLanes.length; i++) {
+    if (sortedLanes[i].parentLaneId === undefined) resolveLaneBounds(i);
+  }
   const laneShapes = sortedLanes.map((lane, i) => {
-    const lb: Bounds = {
+    const lb = laneBounds.get(lane.id) ?? {
       x: poolBounds.x + POOL_HEADER,
       y: laneBoundaries[i],
       width: poolBounds.width - POOL_HEADER,
@@ -659,15 +684,42 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     // Message-flow DI needs the participant bounds under the RichGraph pool id.
     bmap.set(pool.id, bounds);
 
-    // Equal split: every lane in a pool gets the same height.
+    // Equal split: every lane in a pool gets the same height. A parent lane
+    // expands to cover its child lanes so nested DI stays inside its parent.
     const laneHeight = bounds.height / laneCount;
+    const laneIndices = new Map(sortedLanes.map((lane, li) => [lane.id, li] as const));
+    const laneBounds = new Map<string, Bounds>();
+    const resolveLaneBounds = (index: number): Bounds => {
+      const lane = sortedLanes[index];
+      const own: Bounds = {
+        x: bounds.x + POOL_HEADER,
+        y: Math.round(bounds.y + index * laneHeight),
+        width: bounds.width - POOL_HEADER,
+        height: Math.round(laneHeight),
+      };
+      let bottom = own.y + own.height;
+      for (const child of sortedLanes) {
+        if (child.parentLaneId !== lane.id) continue;
+        const childIndex = laneIndices.get(child.id);
+        if (childIndex === undefined) continue;
+        const childBounds = resolveLaneBounds(childIndex);
+        bottom = Math.max(bottom, childBounds.y + childBounds.height);
+      }
+      const resolved = { ...own, height: Math.max(1, bottom - own.y) };
+      laneBounds.set(lane.id, resolved);
+      return resolved;
+    };
+    for (let li = 0; li < sortedLanes.length; li++) {
+      if (sortedLanes[li].parentLaneId === undefined) resolveLaneBounds(li);
+    }
     sortedLanes.forEach((lane, li) => {
-      laneShapes.push(shapeEl(`Shape_${lane.id}`, lane.id, {
+      const lb = laneBounds.get(lane.id) ?? {
         x: bounds.x + POOL_HEADER,
         y: Math.round(bounds.y + li * laneHeight),
         width: bounds.width - POOL_HEADER,
         height: Math.round(laneHeight),
-      }));
+      };
+      laneShapes.push(shapeEl(`Shape_${lane.id}`, lane.id, lb));
     });
   });
 

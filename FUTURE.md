@@ -11,7 +11,7 @@ No-backend roadmap. RichGraph stays the source of truth and the model never owns
 
 ## Priority when there is a target input
 
-1. **Fallback manual-edit preservation** — data-store/group artifacts, timer/loop/conditional creates and non-sequence message flows still rebuild XML. Widen `applyGraphOps` or preserve positions across a full re-import. The discard dialog stays mandatory until then.
+1. **Fallback manual-edit preservation** — same-container fallbacks preserve positions; container changes still require the discard dialog. Widen `applyGraphOps` for data-store/group artifacts and event creates when a target needs them.
 2. **Auto-layout upgrade gate** — wait for a stable 2.x, diff every fixture, then bump the pin. Never bump `bpmn-auto-layout` without fixture review.
 3. **Rare import types** — inline `bpmn:DataObject` and other uncommon constructs; add only with a real target and fixture.
 

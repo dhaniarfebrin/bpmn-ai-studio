@@ -63,6 +63,22 @@ function editGraph(state, request) {
     state.description = 'Moved a task into a new Legal lane.';
     return state;
   }
+  if (request.includes('timer boundary')) {
+    const task = state.elements.find((element) => element.id === 'manual') ?? state.elements.find((element) => element.type.endsWith('Task'));
+    if (task && !state.elements.some((element) => element.id === 'boundary_timer')) {
+      state.elements.push({
+        id: 'boundary_timer',
+        type: 'bpmn:BoundaryEvent',
+        name: 'Timer',
+        attachedTo: task.id,
+        eventDefinition: 'timer',
+        timer: { type: 'duration', value: 'PT1H' },
+        ...(task.laneId ? { laneId: task.laneId } : {}),
+      });
+    }
+    state.description = 'Added a timer boundary.';
+    return state;
+  }
   if (request.includes('note annotation')) {
     const task = state.elements.find((element) => element.id === 'manual') ?? state.elements.find((element) => element.type.endsWith('Task'));
     if (task && !state.elements.some((element) => element.id === 'note_new')) {

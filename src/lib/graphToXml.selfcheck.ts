@@ -84,6 +84,44 @@ for (let i = 0; i < lanes3.length - 1; i++) {
   assert(Math.abs(bottom - top) < 2, `3-lane gap at pair [${i},${i+1}]: bottom=${bottom} top=${top}`);
 }
 
+// Check 2b: nested lanes emit childLaneSet and a parent shape that contains its children.
+const nestedLaneGraph: RenderGraph = {
+  processName: 'Nested',
+  hasCollaboration: true,
+  pools: [{ id: 'Pool_N', name: 'Nested' }],
+  lanes: [
+    { id: 'outer', name: 'Outer', order: 0, poolId: 'Pool_N' },
+    { id: 'inner_a', name: 'Inner A', order: 0, poolId: 'Pool_N', parentLaneId: 'outer' },
+    { id: 'inner_b', name: 'Inner B', order: 1, poolId: 'Pool_N', parentLaneId: 'outer' },
+  ],
+  nodes: [
+    { id: 'S_N', type: 'bpmn:StartEvent', name: 'S', laneId: 'outer', center: { x: 4, y: 2 }, scale: 1 },
+    { id: 'T_NA', type: 'bpmn:Task', name: 'A', laneId: 'inner_a', center: { x: 8, y: 6 }, scale: 1 },
+    { id: 'T_NB', type: 'bpmn:Task', name: 'B', laneId: 'inner_b', center: { x: 8, y: 10 }, scale: 1 },
+  ],
+  flows: [],
+};
+const nestedLaneXml = graphToXml(nestedLaneGraph);
+assert(nestedLaneXml.includes('<bpmn:childLaneSet id="LaneSet_outer">'), '2b: childLaneSet missing');
+const boundsFor = (id: string): { y: number; height: number } | undefined => {
+  const match = new RegExp(
+    `<bpmndi:BPMNShape[^>]*bpmnElement="${id}"[^>]*>[\\s\\S]*?<dc:Bounds[^>]*y="([^"]+)"[^>]*height="([^"]+)"`,
+  ).exec(nestedLaneXml);
+  return match ? { y: Number(match[1]), height: Number(match[2]) } : undefined;
+};
+const outerLane = boundsFor('outer');
+const innerA = boundsFor('inner_a');
+const innerB = boundsFor('inner_b');
+assert(outerLane && innerA && innerB, '2b: nested lane shapes missing');
+if (outerLane && innerA && innerB) {
+  for (const inner of [innerA, innerB]) {
+    assert(
+      inner.y >= outerLane.y && inner.y + inner.height <= outerLane.y + outerLane.height,
+      `2b: inner lane outside outer lane`,
+    );
+  }
+}
+
 // Check 3: model layout values do not change the XML
 const now = '2026-07-11T00:00:00Z';
 const richWith = (x: number, y: number, scale: number): RichGraphType => RichGraph.parse({

@@ -170,6 +170,65 @@ function layoutConnections(modeler: ModelerLike): void {
   service<CommandStackLike>(modeler, 'commandStack').clear();
 }
 
+type ShapePosition = { x: number; y: number };
+type LayoutShape = { id?: string; type?: string; x?: number; y?: number; parent?: { type?: string } };
+
+function captureCanvasPositions(modeler: unknown): Map<string, ShapePosition> {
+  const positions = new Map<string, ShapePosition>();
+  try {
+    const registry = (
+      modeler as { get: (name: string) => { getAll: () => unknown[] } }
+    ).get('elementRegistry');
+    for (const raw of registry.getAll()) {
+      const shape = raw as LayoutShape;
+      if (!shape.id || shape.type === 'label' || shape.type === 'bpmn:BoundaryEvent') continue;
+      if (shape.type === 'bpmn:Lane' || shape.type === 'bpmn:Participant') continue;
+      if (shape.type === 'bpmn:SubProcess' || shape.type === 'bpmn:Transaction') continue;
+      if (typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
+      positions.set(shape.id, { x: shape.x, y: shape.y });
+    }
+  } catch {
+    return new Map();
+  }
+  return positions;
+}
+
+function restoreCanvasPositions(modeler: unknown, positions: Map<string, ShapePosition>): void {
+  if (positions.size === 0) return;
+  try {
+    const m = modeler as {
+      get: (name: string) => unknown;
+    };
+    const registry = m.get('elementRegistry') as {
+      get: (id: string) => LayoutShape | undefined;
+      getAll: () => unknown[];
+    };
+    const modeling = m.get('modeling') as {
+      moveElements: (elements: unknown[], delta: { x: number; y: number }) => void;
+      layoutConnection: (connection: unknown) => void;
+    };
+    for (const [id, saved] of positions) {
+      const shape = registry.get(id);
+      if (!shape || typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
+      const dx = saved.x - shape.x;
+      const dy = saved.y - shape.y;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      modeling.moveElements([shape], { x: dx, y: dy });
+    }
+    for (const raw of registry.getAll()) {
+      if (!isConnection(raw)) continue;
+      try {
+        modeling.layoutConnection(raw);
+      } catch {
+        // One unroutable edge must not block the restore.
+      }
+    }
+    (m.get('canvas') as { zoom: (v: string, f?: string) => void }).zoom('fit-viewport', 'auto');
+  } catch {
+    // Position restore is best-effort; the graph itself is already valid.
+  }
+}
+
 // Fail open: a broken validator must never block rendering.
 async function validateXml(
   m: ModelerLike,
@@ -599,15 +658,19 @@ export function useChatLogic() {
           const liveXml = await readXml(modeler);
           const prevXml = appliedXmlRef.current;
           const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
+          const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
           if (discardConfirm) {
             const ok = await requestConfirmation({
-              title: 'Discard manual canvas edits?',
-              description:
-                'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
-              details: ['Manual edits cannot be recovered after this point.'],
-              confirmLabel: 'Discard and apply',
+              title: preservePositions ? 'Preserve manual positions?' : 'Discard manual canvas edits?',
+              description: preservePositions
+                ? 'The canvas contains manual edits. Rebuilding will keep manual element positions but may replace other manual changes.'
+                : 'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
+              details: preservePositions
+                ? ['Positions of existing elements are kept. Manually added elements or property edits may be replaced.']
+                : ['Manual edits cannot be recovered after this point.'],
+              confirmLabel: preservePositions ? 'Apply and preserve positions' : 'Discard and apply',
               cancelLabel: 'Keep manual edits',
-              destructive: true,
+              destructive: !preservePositions,
             });
             if (!ok) {
               setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
@@ -615,8 +678,12 @@ export function useChatLogic() {
               return;
             }
           }
+          const savedPositions = preservePositions
+            ? captureCanvasPositions(modeler)
+            : new Map<string, ShapePosition>();
           try {
             await renderToModeler(modeler, result);
+            restoreCanvasPositions(modeler, savedPositions);
             synced = true;
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);

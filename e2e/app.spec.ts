@@ -449,6 +449,47 @@ test('preserves a manual move when adding an annotation incrementally', async ({
   expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
 });
 
+test('preserves a manual move across a full re-import when containers match', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 110, before.y + before.height / 2 + 25, {
+    steps: 10,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+
+  const beforeChat = await chatLength(page);
+  await send(page, "Add a timer boundary to 'Manual check'.");
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Preserve manual positions?');
+  await dialog.getByRole('button', { name: 'Apply and preserve positions' }).click();
+  await waitAssistant(page, beforeChat);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { id: string }) => element.id === 'boundary_timer');
+      }),
+    )
+    .toBe(true);
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
+});
+
 test('does not silently discard a manual move on a full-import fallback', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
