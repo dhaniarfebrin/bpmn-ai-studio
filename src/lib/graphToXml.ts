@@ -53,6 +53,7 @@ export type RenderGraph = {
     group?: string;
     subprocessId?: string;
     calledElement?: string;
+    isForCompensation?: boolean;
     transaction?: { method?: string; protocol?: string };
     triggeredByEvent?: boolean;
     attachedTo?: string;
@@ -242,7 +243,8 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
   }
   const tag = typeToXmlTag(n.type);
   const called = n.type === 'bpmn:CallActivity' && n.calledElement ? ` calledElement="${esc(n.calledElement)}"` : '';
-  const attrs = ` id="${n.id}"${name}${called}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const compensation = n.isForCompensation ? ' isForCompensation="true"' : '';
+  const attrs = ` id="${n.id}"${name}${called}${compensation}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
   const isEvent =
     n.type === 'bpmn:StartEvent' ||
     n.type === 'bpmn:EndEvent' ||

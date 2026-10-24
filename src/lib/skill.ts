@@ -31,6 +31,7 @@ Top-level fields (all required unless marked optional):
   "subprocessId"?: string,
   "triggeredByEvent"?: boolean,
   "calledElement"?: string,
+  "isForCompensation"?: boolean,
   "transaction"?: { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string },
   "attachedTo"?: string,
   "cancelActivity"?: boolean,
@@ -79,6 +80,7 @@ Top-level fields (all required unless marked optional):
 - bpmn:SubProcess → each step it contains sets "subprocessId" to its id; containment is one level deep and never cyclic
 - bpmn:Transaction → a subprocess with transactional semantics; children set "subprocessId" to its id; optionally set "transaction": { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string }
 - Event subprocess → bpmn:SubProcess with "triggeredByEvent": true; it has no incoming/outgoing sequence flows and exactly one start event with "eventDefinition" (message, timer, signal, error, escalation, conditional, compensate)
+- Compensation handler → any task, subprocess, transaction or call activity with "isForCompensation": true; it is not part of the normal sequence flow
 - bpmn:CallActivity → a call to another process; set "calledElement" to the called process id when known. It is an activity: no children, may carry a loop, and boundary events may attach to it
 - bpmn:BoundaryEvent → "attachedTo" a host element id, optional "cancelActivity", "eventDefinition" required; same "laneId" as host, no "subprocessId"
 
@@ -161,7 +163,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an Exclusive, Inclusive or Complex Gateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
-- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop".
+- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop". A compensation handler sets "isForCompensation": true.
 - DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". They are artifacts: no lane required, never part of a control-flow path.
 - bpmn:TextAnnotation sets "text"; bpmn:DataStoreReference renders as a cylinder; both are artifacts and need no lane.
 - bpmn:Group sets "name" to the frame label; each member element sets "group" to that same name. A group is an artifact: no lane, no flows.

@@ -352,6 +352,25 @@ const participantSequence = graph({
 });
 assertCode(validateGraphSemantics(participantSequence), 'participant-flow-kind', 'error');
 
+// 6d. Compensation handlers must be activities.
+const compensationTask = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task', isForCompensation: true },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+  ],
+});
+assert(!find(validateGraphSemantics(compensationTask), 'compensation-not-activity'), 'compensation task must be valid');
+
+const compensationGateway = graph({
+  elements: [...graph().elements, { id: 'G', type: 'bpmn:ExclusiveGateway', isForCompensation: true }],
+});
+assertCode(validateGraphSemantics(compensationGateway), 'compensation-not-activity', 'error');
+
 // 7. Boundary hosts and triggers.
 const boundaryValid = graph({
   elements: [

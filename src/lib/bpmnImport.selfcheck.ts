@@ -108,7 +108,7 @@ assert.deepEqual(
   'round-trip pools',
 );
 
-const coverageXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"><bpmn:signalEventDefinition/></bpmn:startEvent><bpmn:manualTask id="m"><bpmn:standardLoopCharacteristics testBefore="true" loopMaximum="3"><bpmn:loopCondition>retry</bpmn:loopCondition></bpmn:standardLoopCharacteristics></bpmn:manualTask><bpmn:sendTask id="send"/><bpmn:receiveTask id="recv"/><bpmn:businessRuleTask id="br"><bpmn:multiInstanceLoopCharacteristics isSequential="true"><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics></bpmn:businessRuleTask><bpmn:inclusiveGateway id="ig"/><bpmn:complexGateway id="cg"/><bpmn:intermediateCatchEvent id="timer"><bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent><bpmn:intermediateCatchEvent id="cond"><bpmn:conditionalEventDefinition><bpmn:condition>stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition></bpmn:intermediateCatchEvent><bpmn:boundaryEvent id="boundary" attachedToRef="m" cancelActivity="false"><bpmn:errorEventDefinition/></bpmn:boundaryEvent><bpmn:endEvent id="e"><bpmn:terminateEventDefinition/></bpmn:endEvent></bpmn:process></bpmn:definitions>`;
+const coverageXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"><bpmn:signalEventDefinition/></bpmn:startEvent><bpmn:manualTask id="m"><bpmn:standardLoopCharacteristics testBefore="true" loopMaximum="3"><bpmn:loopCondition>retry</bpmn:loopCondition></bpmn:standardLoopCharacteristics></bpmn:manualTask><bpmn:sendTask id="send"/><bpmn:receiveTask id="recv"/><bpmn:businessRuleTask id="br"><bpmn:multiInstanceLoopCharacteristics isSequential="true"><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics></bpmn:businessRuleTask><bpmn:inclusiveGateway id="ig"/><bpmn:complexGateway id="cg"/><bpmn:task id="comp" isForCompensation="true"/><bpmn:intermediateCatchEvent id="timer"><bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent><bpmn:intermediateCatchEvent id="cond"><bpmn:conditionalEventDefinition><bpmn:condition>stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition></bpmn:intermediateCatchEvent><bpmn:boundaryEvent id="boundary" attachedToRef="m" cancelActivity="false"><bpmn:errorEventDefinition/></bpmn:boundaryEvent><bpmn:endEvent id="e"><bpmn:terminateEventDefinition/></bpmn:endEvent></bpmn:process></bpmn:definitions>`;
 const coverage = await importBpmnXml(coverageXml, 'coverage.bpmn');
 const byId = (id: string) => coverage.graph.elements.find((element) => element.id === id);
 assert.equal(byId('m')?.type, 'bpmn:ManualTask', 'manual task imported');
@@ -120,6 +120,7 @@ assert.equal(byId('recv')?.type, 'bpmn:ReceiveTask', 'receive task imported');
 assert.equal(byId('br')?.loop?.type, 'sequential', 'multi-instance loop imported');
 assert.equal(byId('ig')?.type, 'bpmn:InclusiveGateway', 'inclusive gateway imported');
 assert.equal(byId('cg')?.type, 'bpmn:ComplexGateway', 'complex gateway imported');
+assert.equal(byId('comp')?.isForCompensation, true, 'compensation handler imported');
 assert.deepEqual(byId('timer')?.timer, { type: 'duration', value: 'PT1H' }, 'timer detail imported');
 assert.equal(byId('cond')?.attributes?.condition, 'stock > 0', 'conditional condition imported');
 assert.equal(byId('boundary')?.eventDefinition, 'error', 'error boundary imported');
@@ -140,6 +141,7 @@ assert.equal(byRoundTripId('cond')?.attributes?.condition, 'stock > 0', 'conditi
 assert.equal(byRoundTripId('boundary')?.eventDefinition, 'error', 'error boundary survives round-trip');
 assert.equal(byRoundTripId('s')?.eventDefinition, 'signal', 'signal start survives round-trip');
 assert.equal(byRoundTripId('cg')?.type, 'bpmn:ComplexGateway', 'complex gateway survives round-trip');
+assert.equal(byRoundTripId('comp')?.isForCompensation, true, 'compensation handler survives round-trip');
 
 const callXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:callActivity id="call" name="Call review" calledElement="OtherProcess"><bpmn:standardLoopCharacteristics testBefore="true" /></bpmn:callActivity></bpmn:process></bpmn:definitions>`;
 const call = await importBpmnXml(callXml, 'call.bpmn');

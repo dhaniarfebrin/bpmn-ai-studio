@@ -419,6 +419,9 @@ export async function importBpmnXml(
       ...(event.condition ? { attributes: { condition: event.condition } } : {}),
       ...(loop ? { loop } : {}),
       ...(type === 'bpmn:CallActivity' && text(raw, 'calledElement') ? { calledElement: text(raw, 'calledElement') } : {}),
+      ...((type.endsWith('Task') || isSubprocess || type === 'bpmn:CallActivity') && (raw.isForCompensation === true || raw.isForCompensation === 'true')
+        ? { isForCompensation: true }
+        : {}),
       ...(type === 'bpmn:Transaction'
         ? {
             transaction: {

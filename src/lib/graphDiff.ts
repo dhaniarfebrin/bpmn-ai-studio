@@ -25,6 +25,7 @@ const ELEMENT_FIELDS = [
   'subprocessId',
   'triggeredByEvent',
   'calledElement',
+  'isForCompensation',
   'transaction',
   'attachedTo',
   'cancelActivity',

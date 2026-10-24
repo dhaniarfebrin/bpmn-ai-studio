@@ -207,6 +207,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
       condition: el.attributes?.condition,
       subprocessId: el.subprocessId,
       calledElement: el.calledElement,
+      isForCompensation: el.isForCompensation,
       transaction: el.transaction,
       triggeredByEvent: el.triggeredByEvent,
       attachedTo: el.attachedTo,

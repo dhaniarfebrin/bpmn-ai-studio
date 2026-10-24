@@ -425,6 +425,7 @@ const coverageGraph: RenderGraph = {
     { id: 'K', type: 'bpmn:IntermediateCatchEvent', name: 'Condition', eventDefinition: 'conditional', condition: 'stock > 0', center: { x: 14, y: 6 }, scale: 1 },
     { id: 'B', type: 'bpmn:BoundaryEvent', name: 'Error', attachedTo: 'M', eventDefinition: 'error', center: { x: 6, y: 2 }, scale: 1 },
     { id: 'CA', type: 'bpmn:CallActivity', name: 'Call', calledElement: 'Other', loop: { type: 'standard' }, center: { x: 22, y: 2 }, scale: 1 },
+    { id: 'CP', type: 'bpmn:Task', name: 'Compensate', isForCompensation: true, center: { x: 26, y: 2 }, scale: 1 },
     { id: 'E', type: 'bpmn:EndEvent', name: 'E', eventDefinition: 'terminate', center: { x: 18, y: 2 }, scale: 1 },
   ],
   flows: [],
@@ -443,5 +444,6 @@ assert(coverageXml.includes('<bpmn:errorEventDefinition id="errorDef_B" />'), '1
 assert(coverageXml.includes('<bpmn:terminateEventDefinition id="terminateDef_E" />'), '12: terminate end missing');
 assert(coverageXml.includes('<bpmn:callActivity id="CA" name="Call" calledElement="Other">'), '12: call activity missing');
 assert(coverageXml.includes('<bpmn:standardLoopCharacteristics />'), '12: call activity loop missing');
+assert(coverageXml.includes('<bpmn:task id="CP" name="Compensate" isForCompensation="true" />'), '12: compensation handler missing');
 
 console.log('graphToXml selfcheck PASS');

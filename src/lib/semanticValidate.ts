@@ -25,6 +25,7 @@ export interface SemanticGraph {
     cancelActivity?: boolean;
     subprocessId?: string;
     triggeredByEvent?: boolean;
+    isForCompensation?: boolean;
     transaction?: { method?: string; protocol?: string };
     linkName?: string;
     laneId?: string;
@@ -366,6 +367,21 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
           'timer-without-definition',
           'error',
           `${element.id} has timer details but is not a timer event`,
+          { elementId: element.id },
+        ),
+      );
+    }
+  }
+
+  // Compensation activities are activities, not events or gateways.
+  for (const element of elements) {
+    if (!element.isForCompensation) continue;
+    if (!isActivity(element.type)) {
+      issues.push(
+        issue(
+          'compensation-not-activity',
+          'error',
+          `${element.id} is ${element.type}; only an activity can be a compensation handler`,
           { elementId: element.id },
         ),
       );
