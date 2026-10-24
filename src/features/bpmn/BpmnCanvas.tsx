@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-import { ZoomIn, ZoomOut, Maximize2, ChevronRight, RotateCcw } from 'lucide-react';
+import {
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  ChevronRight,
+  RotateCcw,
+  Download,
+  FileImage,
+} from 'lucide-react';
 // @ts-expect-error - untyped bpmn-js package
 import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
@@ -11,7 +19,15 @@ import { BpmnImporterModule } from './BpmnImporterModule';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 
-const LOCAL_STORAGE_KEY = 'bpmn-ai-saved-diagram';
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  // Revoke after the click has been handled; immediate revoke breaks Safari.
+  requestAnimationFrame(() => URL.revokeObjectURL(url));
+}
 
 export function BpmnCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -20,9 +36,6 @@ export function BpmnCanvas() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const canvasRef = useRef<any>(null);
   const propertiesPanelRef = useRef<HTMLDivElement>(null);
-  const saveTimeoutRef = useRef<number | null>(null);
-  // True while a diagram import + routing pass runs; autosave waits for it.
-  const isApplyingDiagramRef = useRef(false);
   
   const [zoom, setZoom] = useState(1);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -48,12 +61,14 @@ export function BpmnCanvas() {
   };
 
   useEffect(() => {
-    if (!containerRef.current || !propertiesPanelRef.current) return;
+    const container = containerRef.current;
+    if (!container || !propertiesPanelRef.current) return;
+    // Per-effect flag: a pending import from a destroyed modeler must stop.
+    let cancelled = false;
 
     // 1. Initialize the Modeler with Properties Panel
     modelerRef.current = new BpmnModeler({
-      container: containerRef.current,
-      keyboard: { bindTo: document },
+      container,
       propertiesPanel: {
         parent: propertiesPanelRef.current,
       },
@@ -66,9 +81,11 @@ export function BpmnCanvas() {
 
     // 2. Store canvas reference
     canvasRef.current = modelerRef.current.get('canvas');
+    const activeModeler = modelerRef.current;
+    const activeCanvas = canvasRef.current;
 
     // 2.5. Wire modeler to context (for ChatWindow access)
-    setModeler(modelerRef.current);
+    setModeler(activeModeler);
 
     // 2.6. Forward import warnings from the modeler to the store
     const onImportWarnings = ({ warnings }: { warnings: string[] }) => {
@@ -79,118 +96,73 @@ export function BpmnCanvas() {
     // 3. Define the import function
     const importDiagram = async (xml: string) => {
       try {
-        const { warnings } = await modelerRef.current.importXML(xml);
+        const { warnings } = await activeModeler.importXML(xml);
+        if (cancelled) return;
         if (warnings.length) console.warn('BPMN Import Warnings:', warnings);
-        modelerRef.current.get('importWarnings')?.setWarnings(warnings);
+        activeModeler.get('importWarnings')?.setWarnings(warnings);
 
         // Auto-zoom to fit the diagram
-        canvasRef.current.zoom('fit-viewport', 'auto');
+        activeCanvas.zoom('fit-viewport', 'auto');
         updateZoomLevel();
       } catch (err: unknown) {
+        if (cancelled) return;
         const message = err instanceof Error ? err.message : String(err);
         console.error('Error rendering BPMN diagram:', message);
         // A half-imported model leaves diagram-js in a state that can crash the
         // properties panel, so fall back to a clean canvas and surface the reason.
         try {
-          await modelerRef.current.importXML(emptyBpmnXML);
-          canvasRef.current.zoom('fit-viewport', 'auto');
+          await activeModeler.importXML(emptyBpmnXML);
+          if (cancelled) return;
+          activeCanvas.zoom('fit-viewport', 'auto');
           updateZoomLevel();
         } catch {
           /* keep whatever is on screen */
         }
+        if (cancelled) return;
         setBpmnImportWarnings([`Diagram could not be rendered: ${message}`]);
       }
     };
 
-    // 4. Set up Auto-Save listener (debounced)
-    const saveDiagram = async () => {
-      try {
-        if (!modelerRef.current) return;
-        const { xml } = await modelerRef.current.saveXML({ format: true });
-        if (xml) {
-          localStorage.setItem(LOCAL_STORAGE_KEY, xml);
-        }
-      } catch (err) {
-        console.error('Failed to auto-save diagram to localStorage:', err);
-      }
-    };
-
-    const cancelPendingSave = () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = null;
-      }
-    };
-
-    const handleCommandStackChanged = () => {
-      if (isApplyingDiagramRef.current) return;
-      cancelPendingSave();
-      saveTimeoutRef.current = window.setTimeout(() => {
-        void saveDiagram();
-      }, 1000);
-    };
-
-    modelerRef.current.on('commandStack.changed', handleCommandStackChanged);
-
-    // 4.5. Import + routing window owned by renderToModeler: mute autosave while
-    // the diagram is being applied, then persist the final XML exactly once.
-    modelerRef.current.__applyGuard = {
-      begin: () => {
-        isApplyingDiagramRef.current = true;
-        cancelPendingSave();
-      },
-      end: (save = true) => {
-        isApplyingDiagramRef.current = false;
-        cancelPendingSave();
-        if (save) void saveDiagram();
-      },
-    };
-
-    // 5. Handler for zoom changes
+    // 4. Handler for zoom changes
     const onZoomChange = () => {
       updateZoomLevel();
     };
 
-    modelerRef.current.on('canvas.zoom', onZoomChange);
+    modelerRef.current.on('canvas.viewbox.changed', onZoomChange);
 
-    // 6. Mouse wheel zoom listener
+    // 5. Mouse wheel zoom listener
     const handleWheel = () => {
       requestAnimationFrame(() => {
         updateZoomLevel();
       });
     };
 
-    containerRef.current.addEventListener('wheel', handleWheel, {
+    container.addEventListener('wheel', handleWheel, {
       passive: true,
     });
 
-    // 7. Load the initial diagram (from localStorage or default)
-    // The RichGraph in the store is the source of truth; a saved XML is only a
-    // fallback for sessions with no graph. When a graph exists, useChatLogic owns
-    // the first import — importing a placeholder here as well races diagram-js
-    // and leaves it with a missing root element.
-    const storedGraph = useAppStore.getState().richGraph;
-    if (!storedGraph) {
-      const savedXml = localStorage.getItem(LOCAL_STORAGE_KEY);
-      importDiagram(savedXml || emptyBpmnXML);
-    }
+    // 6. Load the initial diagram. The RichGraph in the store is the source of
+    // truth; when a graph exists, useChatLogic owns the first import — importing
+    // a placeholder here as well races diagram-js and leaves it with a missing
+    // root element.
+    // Defer one tick so a StrictMode remount cancels this run before it starts
+    // importing into a modeler that is about to be destroyed.
+    const initialImport = window.setTimeout(() => {
+      if (!cancelled && !useAppStore.getState().richGraph) {
+        void importDiagram(emptyBpmnXML);
+      }
+    }, 0);
 
-    // 8. Cleanup
+    // 7. Cleanup
     return () => {
-      isApplyingDiagramRef.current = false;
-      window.clearTimeout(saveTimeoutRef.current ?? undefined);
-      if (containerRef.current) {
-        containerRef.current.removeEventListener('wheel', handleWheel);
-      }
-      if (modelerRef.current) {
-        modelerRef.current.off('commandStack.changed', handleCommandStackChanged);
-        modelerRef.current.off('canvas.zoom', onZoomChange);
-        modelerRef.current.off('bpmn-import.warnings', onImportWarnings);
-        modelerRef.current.__applyGuard = null;
-        setModeler(null);
-        modelerRef.current.destroy();
-        modelerRef.current = null;
-      }
+      cancelled = true;
+      window.clearTimeout(initialImport);
+      container.removeEventListener('wheel', handleWheel);
+      activeModeler.off('canvas.viewbox.changed', onZoomChange);
+      activeModeler.off('bpmn-import.warnings', onImportWarnings);
+      setModeler(null);
+      activeModeler.destroy();
+      if (modelerRef.current === activeModeler) modelerRef.current = null;
     };
   }, [setModeler, setBpmnImportWarnings]);
 
@@ -219,10 +191,35 @@ export function BpmnCanvas() {
     }
   };
 
+  const handleExportBpmn = async () => {
+    if (!modelerRef.current) return;
+    try {
+      const { xml } = await modelerRef.current.saveXML({ format: true });
+      downloadBlob(
+        new Blob([xml ?? ''], { type: 'application/xml' }),
+        'diagram.bpmn'
+      );
+    } catch (err: unknown) {
+      console.error('Failed to export BPMN:', err);
+    }
+  };
+
+  const handleExportSvg = async () => {
+    if (!modelerRef.current) return;
+    try {
+      const { svg } = await modelerRef.current.saveSVG({ format: true });
+      downloadBlob(
+        new Blob([svg ?? ''], { type: 'image/svg+xml' }),
+        'diagram.svg'
+      );
+    } catch (err: unknown) {
+      console.error('Failed to export SVG:', err);
+    }
+  };
+
   const handleResetDiagram = useCallback(async () => {
     if (modelerRef.current) {
       try {
-        localStorage.removeItem(LOCAL_STORAGE_KEY);
         clearRichGraph();
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
@@ -296,6 +293,26 @@ export function BpmnCanvas() {
             title="Fit to Screen"
           >
             <Maximize2 className="w-5 h-5" />
+          </button>
+
+          <div className="w-full h-px bg-slate-200 my-1"></div>
+
+          <button
+            onClick={handleExportBpmn}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Export BPMN"
+            aria-label="Export BPMN"
+          >
+            <Download className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={handleExportSvg}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Export SVG"
+            aria-label="Export SVG"
+          >
+            <FileImage className="w-5 h-5" />
           </button>
 
           <div className="w-full h-px bg-slate-200 my-1"></div>
