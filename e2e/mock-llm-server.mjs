@@ -1,0 +1,176 @@
+import http from 'node:http';
+
+const PORT = Number(process.env.MOCK_LLM_PORT || 4321);
+const BASE = { id: 'chatcmpl-mock', object: 'chat.completion.chunk', created: 1, model: 'mock' };
+
+function chunk(delta, finish = null) {
+  return `data: ${JSON.stringify({ ...BASE, choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+}
+
+function send(res, content) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'content-type, authorization',
+  });
+  res.write(chunk({ role: 'assistant', content }));
+  res.write(chunk({}, 'stop'));
+  res.end('data: [DONE]\n\n');
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let body = '';
+    req.on('data', (part) => (body += part));
+    req.on('end', () => resolve(body));
+  });
+}
+
+function stateFrom(text) {
+  const start = text.lastIndexOf('[STATE]');
+  if (start < 0) return null;
+  const jsonStart = text.indexOf('{', start);
+  const end = text.indexOf('\n\n[', jsonStart);
+  if (jsonStart < 0 || end < 0) return null;
+  try {
+    return JSON.parse(text.slice(jsonStart, end));
+  } catch {
+    return null;
+  }
+}
+
+function editGraph(state, request) {
+  if (!state?.elements) return state;
+  if (request.includes('break semantic')) {
+    const start = state.elements.find((element) => element.type === 'bpmn:StartEvent');
+    if (start) {
+      start.eventDefinition = 'link';
+      start.linkName = 'BROKEN';
+    }
+    return state;
+  }
+  if (request.includes("new lane called 'Legal'")) {
+    state.lanes ??= [];
+    state.lanes.push({
+      id: 'lane_legal',
+      name: 'Legal',
+      order: state.lanes.length,
+      ...(state.pools?.[0] ? { poolId: state.pools[0].id } : {}),
+    });
+    const task = state.elements.find((element) => element.id === 'new_task_e2e') ?? state.elements.find((element) => element.type.endsWith('Task'));
+    if (task) task.laneId = 'lane_legal';
+    state.description = 'Moved a task into a new Legal lane.';
+    return state;
+  }
+  if (request.includes('Notify Legal')) {
+    const task = state.elements.find((element) => element.type.endsWith('Task'));
+    if (task && !state.elements.some((element) => element.id === 'task_notify_legal')) {
+      state.elements.push({
+        id: 'task_notify_legal',
+        type: 'bpmn:ServiceTask',
+        name: 'Notify Legal',
+        laneId: task.laneId,
+      });
+      state.flows.push({
+        id: 'flow_notify_legal',
+        from: task.id,
+        to: 'task_notify_legal',
+        kind: 'sequence',
+      });
+    }
+    state.description = 'Added a Notify Legal service task.';
+    return state;
+  }
+  const task = state.elements.find((element) => element.id === 'new_task_e2e');
+  if (task && request.includes('Final Check')) task.name = 'Final Check';
+  state.description = 'Updated the requested task.';
+  return state;
+}
+
+function repairGraph(state) {
+  if (!state?.elements) return state;
+  const start = state.elements.find((element) => element.type === 'bpmn:StartEvent');
+  if (start?.eventDefinition === 'link') {
+    delete start.eventDefinition;
+    delete start.linkName;
+  }
+  return state;
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'POST, OPTIONS',
+      'access-control-allow-headers': 'content-type, authorization',
+    });
+    res.end();
+    return;
+  }
+  if (req.url === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"ok":true}');
+    return;
+  }
+  if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+
+  const body = await readBody(req);
+  let payload = {};
+  try { payload = JSON.parse(body); } catch { /* fall through */ }
+  const messages = Array.isArray(payload.messages) ? payload.messages : [];
+  const system = [
+    typeof payload.system === 'string' ? payload.system : '',
+    ...messages
+      .filter((message) => message.role === 'system')
+      .map((message) => (typeof message.content === 'string' ? message.content : '')),
+  ].join('\n');
+  const user = messages
+    .map((message) => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)))
+    .join('\n');
+  const state = stateFrom(user);
+
+  if (system.includes('classify a user request')) {
+    send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
+    return;
+  }
+  if (system.includes('answer questions about an existing BPMN process')) {
+    send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');
+    return;
+  }
+  if (system.includes('repair a BPMN RichGraph')) {
+    send(res, JSON.stringify(repairGraph(state)));
+    return;
+  }
+  if (system.includes('BPMN 2.0 process analyst')) {
+    send(res, JSON.stringify({
+      version: 1,
+      description: 'Mock generated process.',
+      meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), originalPrompt: 'mock', editHistory: [] },
+      process: { id: 'Process_mock', name: 'Mock', kind: 'process' },
+      elements: [
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+        { id: 'task', type: 'bpmn:UserTask', name: 'Work' },
+        { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+      ],
+      flows: [
+        { id: 'flow_1', from: 'start', to: 'task', kind: 'sequence' },
+        { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
+      ],
+    }));
+    return;
+  }
+  if (system.includes('BPMN 2.0 process editor')) {
+    send(res, JSON.stringify(editGraph(state, user)));
+    return;
+  }
+  send(res, JSON.stringify({ ok: true }));
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`mock LLM listening on http://127.0.0.1:${PORT}/v1`);
+});

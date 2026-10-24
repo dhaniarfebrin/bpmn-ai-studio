@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs">
+  <bpmn:process id="Process_Coverage" isExecutable="false">
+    <bpmn:startEvent id="start" name="Signal start">
+      <bpmn:signalEventDefinition id="sig_start" />
+    </bpmn:startEvent>
+    <bpmn:manualTask id="manual" name="Manual check">
+      <bpmn:standardLoopCharacteristics testBefore="true" loopMaximum="3">
+        <bpmn:loopCondition>retry</bpmn:loopCondition>
+      </bpmn:standardLoopCharacteristics>
+    </bpmn:manualTask>
+    <bpmn:boundaryEvent id="boundary" name="Error" attachedToRef="manual">
+      <bpmn:errorEventDefinition id="err_boundary" />
+    </bpmn:boundaryEvent>
+    <bpmn:inclusiveGateway id="gateway" name="Choose" default="flow_recv" />
+    <bpmn:sendTask id="send" name="Send notice" />
+    <bpmn:receiveTask id="recv" name="Receive reply" />
+    <bpmn:intermediateCatchEvent id="timer" name="Wait">
+      <bpmn:timerEventDefinition id="tim_def">
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end" name="Done">
+      <bpmn:terminateEventDefinition id="term_end" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="manual" />
+    <bpmn:sequenceFlow id="f2" sourceRef="manual" targetRef="gateway" />
+    <bpmn:sequenceFlow id="f3" sourceRef="gateway" targetRef="send" />
+    <bpmn:sequenceFlow id="f4" sourceRef="send" targetRef="timer" />
+    <bpmn:sequenceFlow id="f5" sourceRef="timer" targetRef="end" />
+    <bpmn:sequenceFlow id="f6" sourceRef="gateway" targetRef="recv" />
+    <bpmn:sequenceFlow id="f7" sourceRef="recv" targetRef="end" />
+    <bpmn:sequenceFlow id="f8" sourceRef="boundary" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>

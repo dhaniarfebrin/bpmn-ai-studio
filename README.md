@@ -116,6 +116,15 @@ src/
     useAppStore.ts                 # Zustand store: settings, richGraph, import warnings
 ```
 
+E2E:
+
+```
+e2e/
+  app.spec.ts                     # import, explain, dialog, repair, incremental apply
+  mock-llm-server.mjs             # deterministic OpenAI-compatible SSE server
+  fixtures/coverage-valid.bpmn    # connected extended-coverage fixture
+```
+
 ## Pipeline
 
 Single semantic path — user prompt → LLM returns a full RichGraph JSON → normalize → semantic validate → diff against the graph currently on canvas → apply → serialize to BPMN 2.0 XML → lay out → validate → import into bpmn-js.
@@ -151,9 +160,13 @@ bun run lint
 
 # Selfchecks (Node 22.12+ — required by bpmn-auto-layout 2.0)
 bun run test
+
+# Browser E2E (Playwright + mock OpenAI-compatible server)
+bunx playwright install chromium
+bun run e2e
 ```
 
-CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The runner is `scripts/run-selfchecks.mjs`.
+CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; the E2E mock provider is `e2e/mock-llm-server.mjs`.
 
 Selfcheck files (15):
 

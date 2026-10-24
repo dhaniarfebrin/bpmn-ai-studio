@@ -1,0 +1,185 @@
+import path from 'node:path';
+import { test, expect, type Page } from '@playwright/test';
+
+const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
+
+async function openApp(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'router',
+          apiKey: 'test-key',
+          isConfigured: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: 'http://127.0.0.1:4321/v1',
+          routerModels: [{ id: 'mock', label: 'Mock' }],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+  await page.selectOption('#model-float', 'mock');
+}
+
+async function importCoverage(page: Page) {
+  await page.setInputFiles('input[type=file]', FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+}
+
+async function send(page: Page, text: string) {
+  const input = page.locator('textarea[placeholder^="Describe"]');
+  await input.fill(text);
+  await input.press('Enter');
+}
+
+async function chatLength(page: Page) {
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length);
+}
+
+async function waitAssistant(page: Page, before: number) {
+  await page.waitForFunction(
+    (length) => {
+      const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+      return chat.length > length && chat[chat.length - 1]?.role === 'assistant';
+    },
+    before,
+    { timeout: 20_000 },
+  );
+}
+
+async function submit(page: Page, text: string) {
+  const before = await chatLength(page);
+  await send(page, text);
+  await waitAssistant(page, before);
+}
+
+test('imports a BPMN file and renders the extended coverage fixture', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const types = graph.elements.map((element: { type: string }) => element.type);
+  expect(types).toContain('bpmn:ManualTask');
+  expect(types).toContain('bpmn:InclusiveGateway');
+  expect(types).toContain('bpmn:SendTask');
+  expect(types).toContain('bpmn:ReceiveTask');
+  expect(graph.elements.find((element: { id: string }) => element.id === 'timer').timer).toEqual({
+    type: 'duration',
+    value: 'PT1H',
+  });
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('answers a question without changing the graph', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+  const before = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.elements.map(
+      (element: { id: string }) => element.id,
+    ),
+  );
+
+  await submit(page, 'Explain the timer.');
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+        return chat[chat.length - 1]?.display ?? '';
+      }),
+    )
+    .toContain('PT1H');
+  const after = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.elements.map(
+      (element: { id: string }) => element.id,
+    ),
+  );
+  expect(after).toEqual(before);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('reviews structural changes and applies or keeps the current diagram', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+  const prompt = "Add a new lane called 'Legal' to the Customer pool and move 'Manual check' into it.";
+
+  const firstBefore = await chatLength(page);
+  await send(page, prompt);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Apply structural change?');
+  await expect(dialog).toContainText('Legal');
+  await dialog.getByRole('button', { name: 'Keep current diagram' }).click();
+  await expect(dialog).toBeHidden();
+  await waitAssistant(page, firstBefore);
+
+  let graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  expect(graph.lanes?.some((lane: { name: string }) => lane.name === 'Legal')).not.toBe(true);
+
+  const secondBefore = await chatLength(page);
+  await send(page, prompt);
+  await expect(dialog).toContainText('Apply structural change?');
+  await dialog.getByRole('button', { name: 'Apply change' }).click();
+  await expect(dialog).toBeHidden();
+  await waitAssistant(page, secondBefore);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.lanes?.some((lane: { name: string }) => lane.name === 'Legal') ?? false;
+      }),
+    )
+    .toBe(true);
+
+  graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const legal = graph.lanes.find((lane: { name: string }) => lane.name === 'Legal');
+  expect(graph.elements.find((element: { name: string }) => element.name === 'Manual check')?.laneId).toBe(
+    legal.id,
+  );
+});
+
+test('repairs a semantically invalid edit once', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  await submit(page, "Rename 'Manual check' to 'Manual review' and break semantic.");
+  const start = await page.evaluate(() => {
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    return graph.elements.find((element: { id: string }) => element.id === 'start');
+  });
+  expect(start.eventDefinition).toBeUndefined();
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+});
+
+test('applies a supported structural edit without a dialog', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { name: string }) => element.name === 'Notify Legal');
+      }),
+    )
+    .toBe(true);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});

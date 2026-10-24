@@ -57,3 +57,6 @@ coverage/
 .turbo/
 # .opencode
 CLAUDE.md
+test-results/
+playwright-report/
+blob-report/
