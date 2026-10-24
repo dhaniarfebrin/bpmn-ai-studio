@@ -1,6 +1,6 @@
 # Known Issues
 
-Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes.
+Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
 Baseline after P0–P2: all 13 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
