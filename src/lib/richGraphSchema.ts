@@ -42,6 +42,7 @@ const Element = z.object({
   group: z.string().optional(),
   subprocessId: z.string().optional(),
   calledElement: z.string().optional(),
+  triggeredByEvent: z.boolean().optional(),
   transaction: z.object({
     method: z.enum(['##Compensate', '##Image', '##WebService']).optional(),
     protocol: z.string().optional(),

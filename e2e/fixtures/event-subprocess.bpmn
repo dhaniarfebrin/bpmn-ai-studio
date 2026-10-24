@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="event_subprocess_process" isExecutable="false">
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:task id="work" name="Do work" />
+    <bpmn:endEvent id="end" name="End" />
+    <bpmn:subProcess id="on_error" name="Handle error" triggeredByEvent="true">
+      <bpmn:startEvent id="error_start" name="Error">
+        <bpmn:errorEventDefinition />
+      </bpmn:startEvent>
+      <bpmn:task id="recover" name="Recover" />
+      <bpmn:endEvent id="recovered" name="Recovered" />
+      <bpmn:sequenceFlow id="ef1" sourceRef="error_start" targetRef="recover" />
+      <bpmn:sequenceFlow id="ef2" sourceRef="recover" targetRef="recovered" />
+    </bpmn:subProcess>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="work" />
+    <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>

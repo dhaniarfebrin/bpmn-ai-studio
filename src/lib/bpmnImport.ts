@@ -402,12 +402,6 @@ export async function importBpmnXml(
       return;
     }
     const isSubprocess = type === 'bpmn:SubProcess' || type === 'bpmn:Transaction';
-    if (type === 'bpmn:SubProcess') {
-      if (raw.triggeredByEvent === true || raw.triggeredByEvent === 'true') {
-        fail(`event subprocess ${id} is not supported`);
-        return;
-      }
-    }
 
     const event = parseEventDefinition(raw);
     const loop = parseLoop(raw);
@@ -431,6 +425,9 @@ export async function importBpmnXml(
               ...(text(raw, 'protocol') ? { protocol: text(raw, 'protocol') } : {}),
             },
           }
+        : {}),
+      ...(type === 'bpmn:SubProcess' && (raw.triggeredByEvent === true || raw.triggeredByEvent === 'true')
+        ? { triggeredByEvent: true }
         : {}),
       ...(type === 'bpmn:BoundaryEvent'
         ? {

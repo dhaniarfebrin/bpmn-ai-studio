@@ -24,6 +24,8 @@ export interface SemanticGraph {
     attachedTo?: string;
     cancelActivity?: boolean;
     subprocessId?: string;
+    triggeredByEvent?: boolean;
+    transaction?: { method?: string; protocol?: string };
     linkName?: string;
     laneId?: string;
   }[];
@@ -85,6 +87,16 @@ const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {
   },
 };
 
+const EVENT_SUBPROCESS_START_DEFINITIONS: Record<string, true> = {
+  message: true,
+  timer: true,
+  signal: true,
+  error: true,
+  escalation: true,
+  conditional: true,
+  compensate: true,
+};
+
 const GATEWAY_TYPES: Record<string, true> = {
   'bpmn:ExclusiveGateway': true,
   'bpmn:ParallelGateway': true,
@@ -112,6 +124,7 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   const pools = graph.pools ?? [];
   const lanes = graph.lanes ?? [];
   const elementIds = new Set(elements.map((element) => element.id));
+  const elementById = new Map(elements.map((element) => [element.id, element]));
 
   // 1. One namespace for process, pools, lanes, elements and flows.
   const seen = new Map<string, string>();
@@ -223,6 +236,54 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
     checkCoverage(controlElements, `process ${graph.process.id}`);
   }
 
+  // 3b. Event subprocesses: only a subprocess, one start event, no sequence flows.
+  for (const element of elements) {
+    if (element.triggeredByEvent === undefined || element.triggeredByEvent === false) continue;
+    if (element.type !== 'bpmn:SubProcess') {
+      issues.push(
+        issue(
+          'invalid-event-subprocess',
+          'error',
+          `${element.id} is ${element.type}; only bpmn:SubProcess can be an event subprocess`,
+          { elementId: element.id },
+        ),
+      );
+      continue;
+    }
+    const children = elements.filter((child) => child.subprocessId === element.id);
+    const starts = children.filter((child) => child.type === 'bpmn:StartEvent');
+    if (starts.length !== 1) {
+      issues.push(
+        issue(
+          'event-subprocess-start',
+          'error',
+          `${element.id} event subprocess needs exactly one start event, found ${starts.length}`,
+          { elementId: element.id },
+        ),
+      );
+    } else if (starts[0].eventDefinition === undefined) {
+      issues.push(
+        issue(
+          'event-subprocess-start',
+          'error',
+          `${element.id} event subprocess start needs a trigger definition`,
+          { elementId: starts[0].id },
+        ),
+      );
+    }
+    for (const flow of flows) {
+      if (flow.from !== element.id && flow.to !== element.id) continue;
+      issues.push(
+        issue(
+          'event-subprocess-flow',
+          'error',
+          `${element.id} event subprocess cannot take sequence flow ${flow.id}`,
+          { flowId: flow.id, elementId: element.id },
+        ),
+      );
+    }
+  }
+
   // 4. Event definition matrix. A definition on a non-event is always invalid;
   // a valid definition on the wrong event kind is just as broken.
   for (const element of elements) {
@@ -238,7 +299,14 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
       );
       continue;
     }
-    if (!ALLOWED_DEFINITIONS[element.type][element.eventDefinition]) {
+    const parent =
+      element.subprocessId === undefined ? undefined : elementById.get(element.subprocessId);
+    const eventSubprocessStart =
+      element.type === 'bpmn:StartEvent' && parent?.triggeredByEvent === true;
+    const allowed = eventSubprocessStart
+      ? EVENT_SUBPROCESS_START_DEFINITIONS
+      : ALLOWED_DEFINITIONS[element.type];
+    if (!allowed[element.eventDefinition]) {
       issues.push(
         issue(
           'invalid-event-def',
@@ -293,7 +361,6 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   }
 
   // 5. Boundary events attach to an activity and name a trigger.
-  const elementById = new Map(elements.map((element) => [element.id, element]));
   for (const element of elements) {
     if (element.type !== 'bpmn:BoundaryEvent') continue;
     if (element.attachedTo === undefined) {

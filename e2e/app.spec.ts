@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
 const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
 const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
+const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
 
 async function openApp(page: Page) {
   await page.addInitScript(() => {
@@ -121,6 +122,25 @@ test('imports a transaction and lays it out', async ({ page }) => {
   expect(
     graph.elements.find((element: { id: string }) => element.id === 'reserve')?.subprocessId,
   ).toBe('booking');
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('imports an event subprocess and lays it out', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', EVENT_SUBPROCESS_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const eventSubprocess = graph.elements.find((element: { id: string }) => element.id === 'on_error');
+  expect(eventSubprocess?.triggeredByEvent).toBe(true);
+  expect(
+    graph.elements.find((element: { id: string }) => element.id === 'error_start')?.eventDefinition,
+  ).toBe('error');
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 

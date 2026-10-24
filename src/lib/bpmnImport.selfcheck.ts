@@ -190,6 +190,29 @@ assert.equal(
   'transaction child survives round-trip',
 );
 
+const eventSubprocessXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:task id="t"/><bpmn:endEvent id="e"/><bpmn:subProcess id="ev" triggeredByEvent="true"><bpmn:startEvent id="es"><bpmn:errorEventDefinition/></bpmn:startEvent><bpmn:task id="et"/><bpmn:endEvent id="ee"/><bpmn:sequenceFlow id="ef1" sourceRef="es" targetRef="et"/><bpmn:sequenceFlow id="ef2" sourceRef="et" targetRef="ee"/></bpmn:subProcess><bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="t"/><bpmn:sequenceFlow id="f2" sourceRef="t" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+const eventSubprocess = await importBpmnXml(eventSubprocessXml, 'event-subprocess.bpmn');
+const eventSubprocessNode = eventSubprocess.graph.elements.find((element) => element.id === 'ev');
+assert.equal(eventSubprocessNode?.triggeredByEvent, true, 'event subprocess imported');
+assert.equal(
+  eventSubprocess.graph.elements.find((element) => element.id === 'es')?.eventDefinition,
+  'error',
+  'event subprocess start trigger imported',
+);
+const eventSubprocessRoundTrip = await importBpmnXml(
+  graphToXml(richGraphToRenderGraph(eventSubprocess.graph)),
+  'event-subprocess-roundtrip.bpmn',
+);
+const eventSubprocessRoundTripNode = eventSubprocessRoundTrip.graph.elements.find(
+  (element) => element.id === 'ev',
+);
+assert.equal(eventSubprocessRoundTripNode?.triggeredByEvent, true, 'event subprocess survives round-trip');
+assert.equal(
+  eventSubprocessRoundTrip.graph.elements.find((element) => element.id === 'es')?.eventDefinition,
+  'error',
+  'event subprocess start trigger survives round-trip',
+);
+
 const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,
 );

@@ -269,6 +269,53 @@ const loopGateway = graph({
 });
 assertCode(validateGraphSemantics(loopGateway), 'invalid-loop', 'error');
 
+// 6b. Event subprocesses: one triggered start, no sequence flows.
+const eventSubprocessValid = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'EV', type: 'bpmn:SubProcess', triggeredByEvent: true },
+    { id: 'ES', type: 'bpmn:StartEvent', subprocessId: 'EV', eventDefinition: 'error' },
+    { id: 'ET', type: 'bpmn:Task', subprocessId: 'EV' },
+    { id: 'EE', type: 'bpmn:EndEvent', subprocessId: 'EV' },
+  ],
+  flows: [
+    ...graph().flows,
+    { id: 'EF1', from: 'ES', to: 'ET' },
+    { id: 'EF2', from: 'ET', to: 'EE' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(eventSubprocessValid), [], 'valid event subprocess must be clean');
+
+const eventSubprocessNoStart = graph({
+  elements: [...graph().elements, { id: 'EV', type: 'bpmn:SubProcess', triggeredByEvent: true }],
+});
+assertCode(validateGraphSemantics(eventSubprocessNoStart), 'event-subprocess-start', 'error');
+
+const eventSubprocessFlow = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'EV', type: 'bpmn:SubProcess', triggeredByEvent: true },
+    { id: 'ES', type: 'bpmn:StartEvent', subprocessId: 'EV', eventDefinition: 'error' },
+    { id: 'EE', type: 'bpmn:EndEvent', subprocessId: 'EV' },
+  ],
+  flows: [
+    ...graph().flows,
+    { id: 'EF1', from: 'ES', to: 'EE' },
+    { id: 'EF2', from: 'T', to: 'EV' },
+  ],
+});
+assertCode(validateGraphSemantics(eventSubprocessFlow), 'event-subprocess-flow', 'error');
+
+const normalStartError = graph({
+  elements: [...graph().elements, { id: 'ES', type: 'bpmn:StartEvent', eventDefinition: 'error' }],
+});
+assertCode(validateGraphSemantics(normalStartError), 'invalid-event-def', 'error');
+
+const triggeredTask = graph({
+  elements: [...graph().elements, { id: 'X', type: 'bpmn:Task', triggeredByEvent: true }],
+});
+assertCode(validateGraphSemantics(triggeredTask), 'invalid-event-subprocess', 'error');
+
 // 7. Boundary hosts and triggers.
 const boundaryValid = graph({
   elements: [

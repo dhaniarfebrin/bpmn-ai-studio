@@ -48,6 +48,7 @@ export type RenderGraph = {
     subprocessId?: string;
     calledElement?: string;
     transaction?: { method?: string; protocol?: string };
+    triggeredByEvent?: boolean;
     attachedTo?: string;
     cancelActivity?: boolean;
   }[];
@@ -284,7 +285,8 @@ function subProcessXml(n: RenderGraph['nodes'][number], inner: string, defaultFl
   const transaction = n.type === 'bpmn:Transaction'
     ? `${n.transaction?.method ? ` method="${esc(n.transaction.method)}"` : ''}${n.transaction?.protocol ? ` protocol="${esc(n.transaction.protocol)}"` : ''}`
     : '';
-  const head = `    <${tag} id="${n.id}"${name}${transaction}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const eventSubprocess = n.type === 'bpmn:SubProcess' && n.triggeredByEvent ? ' triggeredByEvent="true"' : '';
+  const head = `    <${tag} id="${n.id}"${name}${transaction}${eventSubprocess}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
   return `${head}>\n${inner}\n    </${tag}>`;
 }
 

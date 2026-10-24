@@ -23,6 +23,9 @@ const ELEMENT_FIELDS = [
   'linkName',
   'group',
   'subprocessId',
+  'triggeredByEvent',
+  'calledElement',
+  'transaction',
   'attachedTo',
   'cancelActivity',
 ] as const;

@@ -207,6 +207,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
       subprocessId: el.subprocessId,
       calledElement: el.calledElement,
       transaction: el.transaction,
+      triggeredByEvent: el.triggeredByEvent,
       attachedTo: el.attachedTo,
       cancelActivity: el.cancelActivity,
       text: el.text,
