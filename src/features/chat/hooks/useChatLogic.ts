@@ -1,11 +1,17 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { analyzeRichGraph, editRichGraph } from '@/lib/llmTransport';
+import {
+  analyzeRichGraph,
+  determineIntent,
+  editRichGraph,
+  explainRichGraph,
+  repairRichGraph,
+} from '@/lib/llmTransport';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { applyGraphOps } from '@/lib/applyGraphOps';
-import { diffGraphs } from '@/lib/graphDiff';
+import { diffGraphs, type GraphOp } from '@/lib/graphDiff';
 import { graphToXml } from '@/lib/graphToXml';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
@@ -26,6 +32,27 @@ import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
 
 const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
+
+const QUESTION_RE =
+  /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
+
+function looksLikeQuestion(prompt: string): boolean {
+  return prompt.includes('?') || QUESTION_RE.test(prompt);
+}
+
+function summarizeOps(ops: GraphOp[]): string {
+  const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
+  const parts: string[] = [];
+  const created = count('create-element');
+  const removed = count('remove-element');
+  const updated = count('update-element');
+  const flowChanges = count('create-flow') + count('remove-flow') + count('update-flow');
+  if (created) parts.push(`${created} elements added`);
+  if (removed) parts.push(`${removed} elements removed`);
+  if (updated) parts.push(`${updated} elements updated`);
+  if (flowChanges) parts.push(`${flowChanges} flow changes`);
+  return parts.join(', ') || 'metadata-only change';
+}
 
 type ConnectionElement = {
   id: string;
@@ -367,9 +394,72 @@ export function useChatLogic() {
         return;
       }
 
-      const result: RichGraph = richGraph
+      // Questions about an existing diagram should not mutate it. Only route
+      // question-shaped prompts through the classifier, so edit commands keep
+      // their single model call.
+      let intent: 'modify' | 'talk' = 'modify';
+      if (richGraph && looksLikeQuestion(prompt)) {
+        try {
+          intent = await determineIntent(prompt, richGraph, modelToUse, {
+            signal: controller.signal,
+          });
+        } catch (err) {
+          if (controller.signal.aborted) throw err;
+          // Router failure must not block the edit path.
+        }
+      }
+      if (intent === 'talk' && richGraph) {
+        const answer = await explainRichGraph(richGraph, prompt, modelToUse, {
+          signal: controller.signal,
+        });
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: answer, payload: answer },
+        ]);
+        return;
+      }
+
+      let result: RichGraph = richGraph
         ? await editRichGraph(richGraph, prompt, modelToUse, { signal: controller.signal })
         : await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
+
+      // One bounded repair pass when deterministic validation would block the
+      // render. The error text is fed back verbatim; a second failure falls
+      // through to the normal blocker so the user sees the real issue.
+      const semanticErrors = validateGraphSemantics(normalizeRichGraph(result).graph).filter(
+        (issue) => issue.severity === 'error',
+      );
+      if (semanticErrors.length > 0) {
+        setProgress('fixing semantic errors...');
+        try {
+          result = await repairRichGraph(
+            result,
+            semanticErrors.map((issue) => issue.message),
+            prompt,
+            modelToUse,
+            { signal: controller.signal },
+          );
+        } catch (err) {
+          if (controller.signal.aborted) throw err;
+          // Keep the original result; renderToModeler will show the errors.
+        }
+      }
+
+      // Local approval gate for structural changes. Property-only edits stay
+      // frictionless; anything that adds/removes/reconnects asks first.
+      const previousGraph = appliedGraphRef.current;
+      if (previousGraph) {
+        const preview = diffGraphs(previousGraph, result);
+        if (
+          preview.structural &&
+          preview.ops.length > 0 &&
+          !window.confirm(`Apply structural change?
+
+${summarizeOps(preview.ops)}`)
+        ) {
+          return;
+        }
+      }
 
       let synced = false;
       if (modeler) {

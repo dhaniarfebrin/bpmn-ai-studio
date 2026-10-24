@@ -170,13 +170,25 @@ Milestone 2 is implemented:
 - toolbar import button and file input; imported graphs join the normal semantic/layout path and become the base for later edits;
 - multiline prompt composer (`Textarea`, Enter submits, Shift+Enter adds a line).
 
-Still open from the sequence below: broader task/event types (import rejects them), intent router/Q&A, hybrid edit ops, test runner/E2E CI, vision input (opt-in), and all corporate/backend items.
+Milestone 1B is implemented:
+
+- 22 node types, including 8 task types and inclusive gateway;
+- all common event definitions, timer duration/date/cycle, standard and multi-instance loops;
+- emitter, importer, prompt, semantic matrix and round-trip selfchecks updated together.
+
+Milestone 3 is partially implemented:
+
+- intent router (`talk` vs `modify`) and read-only explain mode;
+- one bounded semantic repair pass on validation errors;
+- structural diff confirmation before applying a change.
+
+Still open from the sequence below: model-emitted edit ops/hybrid apply, a real test runner and browser E2E in CI, live-model verification of the agent loop, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 
 1. **Semantic trust** — validation grammar done; task/event coverage and a real test runner still open.
 2. **Input paths** — `.bpmn` import with loss report and prompt `<textarea>` done; round-trip tests live in `bpmnImport.selfcheck.ts`.
-3. **Agent loop** — intent router, hybrid ops, diff preview, bounded validate/retry.
+3. **Agent loop** — intent router, explain mode, semantic repair and diff confirmation done; model-emitted ops/hybrid apply still open.
 4. **Explain mode** — Q&A over the current graph with element citations.
 5. **Later** — vision input behind an opt-in flag; local history as a convenience, not audit.
 

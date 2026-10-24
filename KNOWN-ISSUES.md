@@ -27,6 +27,8 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
 - **BPMN import** — `importBpmnXml` (`src/lib/bpmnImport.ts`) parses a `.bpmn` file with `bpmn-moddle`, maps processes, pools, flat lanes, message flows, artifacts, boundary events, subprocesses, conditions, default flows and the supported event definitions to RichGraph, then reuses the normal normalize/semantic/layout path. Unsupported structures are rejected with a list rather than dropped; DI is ignored and recomputed. The toolbar exposes a hidden file input. Evidence: `bpmnImport.selfcheck.ts` covers two-pool, artifact, group, link, subprocess, data-object and round-trip cases; browser smoke imported `contract-laid-out.bpmn` (36 elements, 37 flows, 4 data objects, 7 subprocess children) without a fallback banner.
 - **Multiline prompt** — `FloatingPromptCard` now uses a `Textarea`: Enter submits, Shift+Enter inserts a newline, and the composer keeps the same submit/cancel states.
+- **Task/event/loop coverage** — `NodeType` now includes `ManualTask`, `SendTask`, `ReceiveTask`, `BusinessRuleTask` and `InclusiveGateway`; `eventDefinition` covers message/timer/signal/error/escalation/conditional/link/terminate/compensate; `timer` preserves duration/date/cycle; `loop` supports standard and sequential/parallel multi-instance. The emitter, importer, prompt and semantic matrix were updated together. Evidence: `richGraphSchema.selfcheck.ts`, `graphToXml.selfcheck.ts` and `bpmnImport.selfcheck.ts` cover each field and a graph→XML→graph round-trip; browser smoke imported a connected file with signal start, manual task loop, error boundary, inclusive gateway, timer detail, send/receive tasks and terminate end with no warning.
+- **Agent loop safety** — `determineIntent` routes question-shaped prompts to read-only `explainRichGraph`; `repairRichGraph` runs once on semantic errors before blocking; structural diffs require a confirmation with added/removed/updated counts. Evidence: compiled path and a mocked-provider run made the expected classify/explain requests; live answer text is not yet verified (see #21).
 - **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. No start, multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. BPMN permits a process with no Start Event, so that case must not block. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed warnings render and a valid graph renders clean.
 - **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
 
@@ -57,9 +59,9 @@ Fix direction: cover create/remove/connect in `applyGraphOps` with browser-level
 
 ### 5. Import rejects BPMN types outside the RichGraph subset — P2
 
-The importer now accepts the same node/event subset the renderer supports, but rejects `ManualTask`, `SendTask`, `ReceiveTask`, `BusinessRuleTask`, `InclusiveGateway`, `CallActivity`, `Transaction`, timer expressions, nested boundary events and message flows connected to participants. Rejection is intentional (no silent loss), but it limits what corporate `.bpmn` files can be opened until coverage expands.
+The importer accepts the 22 supported types, including the four extra task types, inclusive gateway, timer details, loops and all supported event definitions. It still rejects `CallActivity`, `Transaction`, event subprocesses, nested boundary events, participant message-flow endpoints and unknown event definitions. Rejection is intentional (no silent loss), but it limits some corporate files.
 
-Fix direction: add the missing task/gateway types (gap #18), then accept them in `bpmnImport.ts` with fixtures for each. Timer detail needs a schema field before import can preserve `timeDuration`/`timeDate`/`timeCycle`.
+Fix direction: add the remaining activity types and event subprocess support only when a target needs them; each needs schema/emitter/importer/prompt coverage and a round-trip fixture.
 
 ### 6. Multi-diagram support — P3
 
@@ -123,11 +125,11 @@ Fix direction: image upload → semantic extraction only (elements, flows, lanes
 
 Fix direction: choose one contract — reject lane-less flow nodes when lanes exist, assign them to an explicit synthetic lane, or support them with a dedicated layout/validation path — then add a fixture with a subprocess outside lanes and assert process membership, containment and participant bounds.
 
-### 18. Node type coverage is 17 BPMN types — P3
+### 18. Remaining BPMN type coverage gaps — P3
 
-`NodeType` (`src/lib/graphSchema.ts`) covers start/end, task/user/service/script, exclusive/parallel/event-based gateways, intermediate throw/catch, data object reference, subprocess, boundary event, text annotation, data store reference and group. Common types are absent: `bpmn:ManualTask`, `bpmn:SendTask`, `bpmn:ReceiveTask`, `bpmn:BusinessRuleTask`, `bpmn:CallActivity`, `bpmn:Transaction`, and inline `bpmn:DataObject` (only the reference form exists). The reference diagram's “Manual Step” is currently a `Group` around a user task, not a `bpmn:ManualTask`.
+`NodeType` (`src/lib/graphSchema.ts`) now covers 22 types: 8 task types, exclusive/inclusive/parallel/event-based gateways, all common event definitions, timer details and loop markers. Still absent: `bpmn:CallActivity`, `bpmn:Transaction`, complex gateways, event subprocesses, inline `bpmn:DataObject`, nested lanes and compensation handlers beyond the event definition.
 
-Fix direction: add types only when a target prompt needs them, wiring schema, emitter, parse/normalize and prompt together. Do not add a type without a fixture that round-trips it.
+Fix direction: add types only when a target prompt needs them, wiring schema, emitter, import, normalize and prompt together. Do not add a type without a fixture that round-trips it.
 
 ### 19. No full reference-diagram regression corpus — P3
 
@@ -147,6 +149,12 @@ Fix direction: capture usage from a live run and add a transport selfcheck that 
 2. **Authoring workflow** — multiline prompt (#15), `.bpmn` import (#5), reference image (#16). Unblocks realistic inputs.
 3. **Semantics** — lane-less node contract (#17), on-demand node types (#18), reference corpus (#19).
 4. **Engineering** — test runner/E2E CI (#2), bundle split (#1), alpha upgrade plan (#8), token budget (#20).
+
+### 21. Agent loop has no live-model verification — P2
+
+The intent router, explain mode, semantic repair and structural confirmation are implemented, but the only browser run used a mocked SSE provider; the mock did not yield assistant text. There is no selfcheck or recorded live run proving that a real model classifies a question correctly, returns a useful explanation, or repairs a semantic error.
+
+Fix direction: run one live prompt per path (question, edit with a semantic error, structural edit) and record the request/response and graph outcome. Keep the router's failure fallback (`modify`) covered too.
 
 ## Document inventory
 

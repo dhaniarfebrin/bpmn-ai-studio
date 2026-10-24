@@ -13,6 +13,8 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
+- **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
+- **Structural change review** — edits that add, remove or reconnect elements ask for confirmation with a change summary; property-only edits apply directly
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line
@@ -21,7 +23,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.6 MB bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, structural diff ops falling back to a full re-import, import still rejecting unsupported BPMN types (for example ManualTask, InclusiveGateway and timer expressions), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), participant order possibly flipping when a message flow and link events coexist, and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
+Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.6 MB bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, structural diff ops falling back to a full re-import, import still rejecting a few BPMN types outside the supported subset (for example CallActivity and Transaction), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), participant order possibly flipping when a message flow and link events coexist, and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
@@ -117,7 +119,10 @@ src/
 
 Single semantic path — user prompt → LLM returns a full RichGraph JSON → normalize → semantic validate → diff against the graph currently on canvas → apply → serialize to BPMN 2.0 XML → lay out → validate → import into bpmn-js.
 
-- Import path: a `.bpmn` file read from the toolbar → `importBpmnXml` parses with `bpmn-moddle`, maps processes, pools, lanes, message flows, artifacts, boundary events, subprocesses and the supported event definitions to RichGraph, then joins the same normalize → semantic validate → layout → import path. DI is ignored and recomputed. Unsupported element types, nested lanes, timer expressions, participant message-flow endpoints and flows that change scope are rejected with a list instead of being silently dropped. A pool with no lanes receives a synthetic lane so its process membership survives the multi-pool renderer.
+- Import path: a `.bpmn` file read from the toolbar → `importBpmnXml` parses with `bpmn-moddle`, maps processes, pools, lanes, message flows, artifacts, boundary events, subprocesses, loops, timer details and the supported event definitions to RichGraph, then joins the same normalize → semantic validate → layout → import path. DI is ignored and recomputed. Unsupported element types, nested lanes, nested boundary events, participant message-flow endpoints and flows that change scope are rejected with a list instead of being silently dropped. A pool with no lanes receives a synthetic lane so its process membership survives the multi-pool renderer.
+- Agent stage: when the graph exists and the prompt looks like a question, `determineIntent` classifies it as `talk` or `modify`. `talk` calls `explainRichGraph` with the graph and appends the answer without mutating state; `modify` continues to the edit path. A router failure falls back to `modify`.
+- Repair stage: errors from `validateGraphSemantics` are fed back to one `repairRichGraph` call. If the repaired graph still fails, the normal blocker surfaces the remaining errors.
+- Review stage: for an existing graph, a structural diff asks for confirmation (`Apply structural change?` with added/removed/updated counts) before rendering. Property-only changes skip the prompt.
 - First prompt on empty state → `analyzeRichGraph(prompt)`.
 - Subsequent prompts → `editRichGraph(stripForEdit(currentGraph), prompt)`, which returns the fully updated RichGraph (no diffs, no patches).
 - Parse stage: fence stripping and `preprocessRichGraph`; one schema retry on failure; one compact retry when the model hits its output limit. The analyze prompt already asks for compact output — no `layout`, `description` and `attributes` only when essential, short ids — and forbids dropping any step, event, flow or artifact.
@@ -197,13 +202,15 @@ This is happy-path evidence for the artifact and link paths, not a claim of pixe
 
 ## Supported node types
 
-`bpmn:StartEvent`, `bpmn:EndEvent`, `bpmn:Task`, `bpmn:UserTask`, `bpmn:ServiceTask`, `bpmn:ScriptTask`, `bpmn:ExclusiveGateway`, `bpmn:ParallelGateway`, `bpmn:EventBasedGateway`, `bpmn:IntermediateThrowEvent`, `bpmn:IntermediateCatchEvent`, `bpmn:DataObjectReference`, `bpmn:SubProcess`, `bpmn:BoundaryEvent`, `bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`
+`bpmn:StartEvent`, `bpmn:EndEvent`, `bpmn:Task`, `bpmn:UserTask`, `bpmn:ServiceTask`, `bpmn:ScriptTask`, `bpmn:ManualTask`, `bpmn:SendTask`, `bpmn:ReceiveTask`, `bpmn:BusinessRuleTask`, `bpmn:ExclusiveGateway`, `bpmn:InclusiveGateway`, `bpmn:ParallelGateway`, `bpmn:EventBasedGateway`, `bpmn:IntermediateThrowEvent`, `bpmn:IntermediateCatchEvent`, `bpmn:DataObjectReference`, `bpmn:SubProcess`, `bpmn:BoundaryEvent`, `bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`
 
 Element fields beyond `id`/`type`/`name`/`laneId`:
 
 | Field | Applies to | Meaning |
 |---|---|---|
-| `eventDefinition` | intermediate events | `message`, `timer`, or `link` |
+| `eventDefinition` | events | `message`, `timer`, `signal`, `error`, `escalation`, `conditional`, `link`, `terminate`, or `compensate` |
+| `timer` | timer events | `{ type: "duration" \| "date" \| "cycle", value: string }`; emitted as `timeDuration`/`timeDate`/`timeCycle` |
+| `loop` | tasks and subprocesses | `standard` loop or `sequential`/`parallel` multi-instance, with optional condition/cardinality/completion condition |
 | `text` | `bpmn:TextAnnotation` | note body; `name` is an internal short label only — `bpmn:textAnnotation` has no `name` attribute, so the emitter does not write it |
 | `linkName` | `link` events | pair key; the throw and catch must share it and are never joined by a sequence flow |
 | `group` | any element except `bpmn:Group` | name of the owning `bpmn:Group` frame |

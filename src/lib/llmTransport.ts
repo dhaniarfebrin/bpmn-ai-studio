@@ -5,10 +5,16 @@ import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
 import type { ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_TIMEOUT_MS, RETRYABLE_STATUS } from './llmLimits';
-import { parseRichGraph } from './richGraphParse';
+import { extractJson, parseRichGraph } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
-import { RICH_GRAPH_ANALYZE_PROMPT, RICH_GRAPH_EDIT_PROMPT } from './skill';
+import {
+  RICH_GRAPH_ANALYZE_PROMPT,
+  RICH_GRAPH_EDIT_PROMPT,
+  RICH_GRAPH_INTENT_PROMPT,
+  RICH_GRAPH_EXPLAIN_PROMPT,
+  RICH_GRAPH_REPAIR_PROMPT,
+} from './skill';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -196,6 +202,69 @@ export async function editRichGraph(
   return generateRichGraph(
     [{ role: 'user', content }],
     RICH_GRAPH_EDIT_PROMPT,
+    customModel,
+    opts,
+  );
+}
+
+
+export async function determineIntent(
+  prompt: string,
+  graph: RichGraphType,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<'modify' | 'talk'> {
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}\n\n[REQUEST]\n${prompt}`;
+  const { text } = await collectStream(
+    [{ role: 'user', content }],
+    RICH_GRAPH_INTENT_PROMPT,
+    customModel,
+    opts,
+  );
+  try {
+    const parsed = JSON.parse(extractJson(text)) as { intent?: unknown };
+    return parsed.intent === 'talk' ? 'talk' : 'modify';
+  } catch {
+    return 'modify';
+  }
+}
+
+export async function explainRichGraph(
+  graph: RichGraphType,
+  question: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<string> {
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}\n\n[QUESTION]\n${question}`;
+  const { text } = await collectStream(
+    [{ role: 'user', content }],
+    RICH_GRAPH_EXPLAIN_PROMPT,
+    customModel,
+    opts,
+  );
+  return text.trim();
+}
+
+export async function repairRichGraph(
+  graph: RichGraphType,
+  errors: string[],
+  prompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<RichGraphType> {
+  const content = [
+    '[STATE]',
+    JSON.stringify(stripForEdit(graph)),
+    '',
+    '[ERRORS]',
+    ...errors.map((error) => `- ${error}`),
+    '',
+    '[REQ]',
+    `Fix these semantic errors without changing the user's request: ${prompt}`,
+  ].join('\n');
+  return generateRichGraph(
+    [{ role: 'user', content }],
+    RICH_GRAPH_REPAIR_PROMPT,
     customModel,
     opts,
   );
