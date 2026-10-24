@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
 import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
-import { LaneConversionModal } from './components/LaneConversionModal';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
@@ -23,6 +22,7 @@ export function ChatWindow() {
       <FloatingResponsePanel
         messages={state.messages}
         isLoading={state.isLoading}
+        progress={state.progress}
       />
 
       <FloatingPromptCard
@@ -31,6 +31,8 @@ export function ChatWindow() {
         selectedModel={state.selectedModel}
         setSelectedModel={actions.setSelectedModel}
         isLoading={state.isLoading}
+        progress={state.progress}
+        onCancel={actions.cancel}
         isConfigured={state.isConfigured}
         defaultModel={state.defaultModel}
         availableModels={state.availableModels}
@@ -41,12 +43,6 @@ export function ChatWindow() {
         lastFailedInput={state.lastFailedInput}
         onRetry={actions.handleRetry}
         onDismissRenderError={handleDismissRenderError}
-      />
-
-      <LaneConversionModal
-        show={state.showLaneConversionModal}
-        onConfirm={actions.handleLaneConversionConfirm}
-        onCancel={actions.handleLaneConversionCancel}
       />
     </>
   );

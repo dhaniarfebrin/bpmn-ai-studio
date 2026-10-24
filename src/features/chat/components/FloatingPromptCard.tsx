@@ -10,6 +10,8 @@ interface FloatingPromptCardProps {
   selectedModel: string;
   setSelectedModel: (val: string) => void;
   isLoading: boolean;
+  progress?: string | null;
+  onCancel?: () => void;
   isConfigured: boolean;
   defaultModel: string;
   availableModels: ModelOption[];
@@ -29,6 +31,8 @@ export function FloatingPromptCard({
   selectedModel,
   setSelectedModel,
   isLoading,
+  progress,
+  onCancel,
   isConfigured,
   defaultModel,
   availableModels,
@@ -103,6 +107,23 @@ export function FloatingPromptCard({
           >
             <Send className="w-4 h-4" />
           </Button>
+          {isLoading && (
+            <>
+              {progress && (
+                <span className="self-center text-xs text-slate-400 whitespace-nowrap">
+                  {progress}
+                </span>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                onClick={onCancel}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 rounded-lg"
+              >
+                Cancel
+              </Button>
+            </>
+          )}
         </form>
       </div>
     </div>

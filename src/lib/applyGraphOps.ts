@@ -3,8 +3,6 @@ import type { RichGraph } from './richGraphSchema';
 import { richGraphToRenderGraph } from './richGraphToRender';
 import { CELL_SIZE } from './coordSystem';
 
-type Guard = { begin: () => void; end: (save?: boolean) => void };
-
 type ConnectionElement = {
   id: string;
   waypoints: unknown[];
@@ -24,20 +22,11 @@ type BpmnFactoryLike = { create: (type: string, attrs?: Record<string, unknown>)
 type CanvasLike = { getRootElement: () => unknown };
 type CommandStackLike = { clear: () => void };
 
-// The bpmn-js Modeler is a service locator; BpmnCanvas also hangs the apply guard
-// on the instance, so nothing here imports bpmn-js types.
-export type ApplyModeler = { get: (name: string) => unknown; __applyGuard?: unknown };
+// The bpmn-js Modeler is a service locator, so nothing here imports bpmn-js types.
+export type ApplyModeler = { get: (name: string) => unknown };
 
 function service<T>(modeler: ApplyModeler, name: string): T {
   return modeler.get(name) as T;
-}
-
-function guardOf(modeler: ApplyModeler): Guard | null {
-  const guard = modeler.__applyGuard;
-  if (typeof guard !== 'object' || guard === null) return null;
-  const { begin, end } = guard as Partial<Guard>;
-  if (typeof begin !== 'function' || typeof end !== 'function') return null;
-  return { begin: () => begin.call(guard), end: (save = true) => end.call(guard, save) };
 }
 
 function isConnection(el: unknown): el is ConnectionElement {
@@ -132,8 +121,6 @@ export function applyGraphOps(
     }
   }
 
-  const guard = guardOf(modeler);
-  guard?.begin();
   const modeling = service<ModelingLike>(modeler, 'modeling');
   const elementFactory = service<ElementFactoryLike>(modeler, 'elementFactory');
   const bpmnFactory = service<BpmnFactoryLike>(modeler, 'bpmnFactory');
@@ -199,10 +186,8 @@ export function applyGraphOps(
     }
 
     layoutConnections(modeler);
-    guard?.end(true);
     return true;
   } catch {
-    guard?.end(false);
     return false;
   }
 }

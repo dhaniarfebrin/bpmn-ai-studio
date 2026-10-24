@@ -9,15 +9,20 @@ import { diffGraphs } from '@/lib/graphDiff';
 import { graphToXml } from '@/lib/graphToXml';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
+import { autoLayoutXml } from '@/lib/autoLayout';
+import { validateLayoutXml } from '@/lib/layoutValidate';
+import type { LayoutValidation } from '@/lib/layoutValidate';
 import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { appendEditEntry } from '@/lib/richGraphStorage';
 import type { ChatMessage } from '../types';
+import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
 
-type ApplyGuard = { begin: () => void; end: (save?: boolean) => void };
+const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 
 type ConnectionElement = {
   id: string;
@@ -28,12 +33,21 @@ type ElementRegistryLike = { getAll: () => unknown[] };
 type ModelingLike = { layoutConnection: (connection: ConnectionElement) => void };
 type CommandStackLike = { clear: () => void };
 
-// BpmnCanvas attaches the apply guard to the modeler instance it owns.
 type ModelerLike = {
   importXML: (xml: string) => Promise<unknown>;
+  saveXML: (opts?: { format?: boolean }) => Promise<{ xml?: string }>;
   get: (name: string) => unknown;
-  __applyGuard?: unknown;
 };
+
+// Serializes the live canvas; a failed save must not block the chat flow.
+async function readXml(modeler: unknown): Promise<string | null> {
+  try {
+    const { xml } = await (modeler as ModelerLike).saveXML({ format: true });
+    return xml ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // bpmn-js service locator is untyped; each call names the shape it expects.
 function service<T>(modeler: ModelerLike, name: string): T {
@@ -51,19 +65,8 @@ function isConnection(el: unknown): el is ConnectionElement {
   );
 }
 
-function applierOf(modeler: ModelerLike): ApplyGuard | null {
-  const guard = modeler.__applyGuard;
-  if (typeof guard !== 'object' || guard === null) return null;
-  if (!('begin' in guard) || typeof guard.begin !== 'function') return null;
-  if (!('end' in guard) || typeof guard.end !== 'function') return null;
-  const { begin, end } = guard;
-  return {
-    begin: () => begin.call(guard),
-    end: (save = true) => end.call(guard, save),
-  };
-}
-
-// Waypoints are produced here, after import, because the XML carries none.
+// Fallback for edges that arrive without waypoints; auto-layout output already
+// carries them, so those connections are skipped below.
 function layoutConnections(modeler: ModelerLike): void {
   const connections = service<ElementRegistryLike>(modeler, 'elementRegistry')
     .getAll()
@@ -86,54 +89,109 @@ function layoutConnections(modeler: ModelerLike): void {
   service<CommandStackLike>(modeler, 'commandStack').clear();
 }
 
+// Fail open: a broken validator must never block rendering.
+async function validateXml(
+  m: ModelerLike,
+  xml: string,
+): Promise<{ warnings: string[]; parseError: string | null }> {
+  try {
+    const validation = await validateBpmnXml(xml, service<ModdleLike>(m, 'moddle'));
+    return {
+      warnings: validation.warnings,
+      parseError: validation.ok
+        ? null
+        : (validation.warnings.find((warning) => PARSE_ERROR_RE.test(warning)) ?? null),
+    };
+  } catch {
+    return { warnings: [], parseError: null };
+  }
+}
+
 async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void> {
-  const xml = graphToXml(richGraphToRenderGraph(graph));
+  const baseXml = graphToXml(richGraphToRenderGraph(graph));
   const { setBpmnImportWarnings } = useAppStore.getState();
   // Callers pass the bpmn-js Modeler from context; only these members are used.
   const m = modeler as ModelerLike;
 
-  let warnings: string[] = [];
-  let parseError: string | null = null;
-  try {
-    const validation = await validateBpmnXml(xml, service<ModdleLike>(m, 'moddle'));
-    warnings = validation.warnings;
-    if (!validation.ok) {
-      parseError = warnings.find((warning) => PARSE_ERROR_RE.test(warning)) ?? null;
+  const layoutWarnings: string[] = [];
+  let xml = baseXml;
+  let laidOut = false;
+
+  if (AUTO_LAYOUT_ENABLED) {
+    const layout = await autoLayoutXml(baseXml);
+    if (!layout.ok) {
+      layoutWarnings.push(`Auto-layout fallback: ${layout.error}`);
+    } else {
+      let check: LayoutValidation;
+      try {
+        check = await validateLayoutXml(layout.xml);
+      } catch (err) {
+        check = {
+          ok: false,
+          issues: [
+            {
+              code: 'validator-crash',
+              message: err instanceof Error ? err.message : String(err),
+            },
+          ],
+        };
+      }
+      if (check.ok) {
+        xml = layout.xml;
+        laidOut = true;
+        layoutWarnings.push(...layout.warnings);
+      } else {
+        layoutWarnings.push(
+          `Auto-layout fallback: ${check.issues[0]?.message ?? 'layout validation failed'}`,
+        );
+      }
     }
-  } catch {
-    // Fail open: a broken validator must never block rendering.
   }
 
+  let { warnings, parseError } = await validateXml(m, xml);
+
+  if (parseError && laidOut) {
+    layoutWarnings.push('Auto-layout fallback: laid-out XML could not be parsed');
+    xml = baseXml;
+    ({ warnings, parseError } = await validateXml(m, xml));
+  }
+
+  const combinedWarnings = [...layoutWarnings, ...warnings];
   if (parseError) {
-    setBpmnImportWarnings(warnings);
+    setBpmnImportWarnings(combinedWarnings);
     throw new Error(parseError);
   }
 
-  const guard = applierOf(m);
-  guard?.begin();
-  try {
-    await m.importXML(xml);
-    layoutConnections(m);
-  } catch (err) {
-    guard?.end(false);
-    throw err;
-  }
-  guard?.end();
-  setBpmnImportWarnings(warnings);
+  await m.importXML(xml);
+  layoutConnections(m);
+  service<{ zoom: (v: string, f?: string) => void }>(m, 'canvas').zoom('fit-viewport', 'auto');
+  setBpmnImportWarnings(combinedWarnings);
 }
 
 export function useChatLogic() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadChatMessages);
   const [input, setInput] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const updateMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+    setMessages((prev) => {
+      const next = updater(prev);
+      saveChatMessages(next);
+      return next;
+    });
+  };
 
   const { getModeler } = useBpmnModeler();
   // The graph the canvas currently shows; only updated when the modeler is in sync.
   const appliedGraphRef = useRef<RichGraph | null>(null);
+  // XML last written by us; a mismatch means the user edited the canvas manually.
+  const appliedXmlRef = useRef<string | null>(null);
 
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
@@ -154,20 +212,30 @@ export function useChatLogic() {
   useEffect(() => {
     if (!richGraph) return;
     let cancelled = false;
-    const tryRender = async () => {
+    const waitForModeler = async () => {
       // Modeler may not be ready on first tick.
       for (let i = 0; i < 20 && !cancelled; i++) {
         const modeler = getModeler();
-        if (modeler) {
-          try {
-            await renderToModeler(modeler, richGraph);
-            appliedGraphRef.current = richGraph;
-          } catch (err) {
-            console.warn('Failed to render persisted RichGraph:', err);
-          }
-          return;
-        }
+        if (modeler) return modeler;
         await new Promise((r) => setTimeout(r, 50));
+      }
+      return null;
+    };
+    const tryRender = async () => {
+      // A StrictMode remount destroys the first modeler mid-import; retry on
+      // whatever modeler is current instead of leaving an empty canvas.
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        const modeler = await waitForModeler();
+        if (!modeler || cancelled) return;
+        try {
+          await renderToModeler(modeler, richGraph);
+          appliedGraphRef.current = richGraph;
+          appliedXmlRef.current = await readXml(modeler);
+          return;
+        } catch (err) {
+          console.warn('Failed to render persisted RichGraph:', err);
+          await new Promise((r) => setTimeout(r, 100));
+        }
       }
     };
     void tryRender();
@@ -192,11 +260,20 @@ export function useChatLogic() {
     const prompt = input.trim();
 
     const userMessage: ChatMessage = { role: 'user', display: prompt, payload: prompt };
-    setMessages((prev) => [...prev, userMessage]);
+    updateMessages((prev) => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
     setError(null);
     setRenderError(null);
+    useAppStore.getState().setBpmnImportWarnings([]);
+    setProgress('0s');
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setProgress(`${Math.floor((Date.now() - startedAt) / 1000)}s`);
+    }, 1000);
 
     try {
       const modelToUse = selectedModel.trim() || defaultModel;
@@ -207,8 +284,8 @@ export function useChatLogic() {
       }
 
       const result: RichGraph = richGraph
-        ? await editRichGraph(richGraph, prompt, modelToUse)
-        : await analyzeRichGraph(prompt, modelToUse);
+        ? await editRichGraph(richGraph, prompt, modelToUse, { signal: controller.signal })
+        : await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
 
       let synced = false;
       if (modeler) {
@@ -225,6 +302,19 @@ export function useChatLogic() {
           }
         }
         if (!synced) {
+          const liveXml = await readXml(modeler);
+          const prevXml = appliedXmlRef.current;
+          const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
+          if (discardConfirm) {
+            const ok = window.confirm(
+              'Discard unsaved manual canvas edits and rebuild from the AI response?',
+            );
+            if (!ok) {
+              setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
+              setLastFailedInput(prompt);
+              return;
+            }
+          }
           try {
             await renderToModeler(modeler, result);
             synced = true;
@@ -234,28 +324,58 @@ export function useChatLogic() {
             setLastFailedInput(prompt);
           }
         }
+      } else {
+        // No canvas to sync; the persisted graph is still the source of truth.
+        synced = true;
       }
-      if (synced) appliedGraphRef.current = result;
 
-      setRichGraph(result);
-
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', display: result.description, payload: result.description },
-      ]);
+      if (synced) {
+        appliedGraphRef.current = result;
+        if (modeler) {
+          const lastXml = await readXml(modeler);
+          if (lastXml) appliedXmlRef.current = lastXml;
+        }
+        // Base the history on what the app already has: the model's own
+        // editHistory is advisory and may shrink between rounds.
+        const history = richGraph?.meta.editHistory ?? result.meta.editHistory;
+        setRichGraph(
+          appendEditEntry(
+            { ...result, meta: { ...result.meta, editHistory: history } },
+            {
+              timestamp: new Date().toISOString(),
+              prompt,
+              summary: result.description,
+            },
+          ),
+        );
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: result.description, payload: result.description },
+        ]);
+      }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
-      setError(new Error(errorMessage));
-      setLastFailedInput(prompt);
+      // A cancel is not a failure: no error banner, no retry prompt.
+      const aborted =
+        controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+      if (!aborted) {
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+        setError(new Error(errorMessage));
+        setLastFailedInput(prompt);
+      }
     } finally {
+      window.clearInterval(timer);
+      setProgress(null);
+      abortRef.current = null;
       setIsLoading(false);
       onFocusInput?.();
     }
   };
 
-  // Kept as no-op stubs so ChatWindow's LaneConversionModal contract still works.
-  const handleLaneConversionConfirm = async () => {};
-  const handleLaneConversionCancel = () => {};
+  const cancel = () => {
+    abortRef.current?.abort();
+    setProgress(null);
+    setIsLoading(false);
+  };
 
   return {
     state: {
@@ -266,7 +386,7 @@ export function useChatLogic() {
       error,
       renderError,
       lastFailedInput,
-      showLaneConversionModal: false,
+      progress,
       isConfigured,
       provider,
       defaultModel,
@@ -277,10 +397,9 @@ export function useChatLogic() {
       setSelectedModel,
       setRenderError,
       setLastFailedInput,
-      handleLaneConversionConfirm,
-      handleLaneConversionCancel,
       handleRetry,
       onSubmit,
+      cancel,
     },
   };
 }

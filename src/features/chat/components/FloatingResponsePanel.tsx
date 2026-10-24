@@ -6,9 +6,10 @@ import type { ChatMessage } from '../types';
 interface FloatingResponsePanelProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  progress?: string | null;
 }
 
-export function FloatingResponsePanel({ messages, isLoading }: FloatingResponsePanelProps) {
+export function FloatingResponsePanel({ messages, isLoading, progress }: FloatingResponsePanelProps) {
   const [expanded, setExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef(0);
@@ -16,13 +17,12 @@ export function FloatingResponsePanel({ messages, isLoading }: FloatingResponseP
   // Auto-expand when a new assistant message arrives.
   useEffect(() => {
     const len = messages.length;
-    if (len > prevLengthRef.current) {
-      const last = messages[len - 1];
-      if (last?.role === 'assistant') {
-        setExpanded(true);
-      }
-    }
+    const last = messages[len - 1];
+    const shouldExpand = len > prevLengthRef.current && last?.role === 'assistant';
     prevLengthRef.current = len;
+    if (!shouldExpand) return;
+    const id = requestAnimationFrame(() => setExpanded(true));
+    return () => cancelAnimationFrame(id);
   }, [messages]);
 
   // Scroll to bottom when expanded + messages change.
@@ -46,6 +46,9 @@ export function FloatingResponsePanel({ messages, isLoading }: FloatingResponseP
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-indigo-600" />
               <span className="text-sm font-semibold text-slate-800">Assistant</span>
+              {isLoading && progress && (
+                <span className="text-xs text-slate-400 whitespace-nowrap">{progress}</span>
+              )}
             </div>
             <button
               type="button"
@@ -76,6 +79,9 @@ export function FloatingResponsePanel({ messages, isLoading }: FloatingResponseP
         >
           <MessageSquare className="w-4 h-4 text-indigo-600" />
           <span className="font-medium">Assistant</span>
+          {isLoading && progress && (
+            <span className="text-xs text-slate-400 whitespace-nowrap">{progress}</span>
+          )}
           {assistantCount > 0 && (
             <span className="bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full px-1.5 py-0.5">
               {assistantCount}
