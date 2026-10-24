@@ -10,6 +10,9 @@ const BASE_W: Record<string, number> = {
   'bpmn:IntermediateCatchEvent': 36,
   'bpmn:DataObjectReference': 36,
   'bpmn:BoundaryEvent': 36,
+  'bpmn:TextAnnotation': 140,
+  'bpmn:DataStoreReference': 50,
+  'bpmn:Group': 200,
 };
 const BASE_H: Record<string, number> = {
   'bpmn:StartEvent': 36,
@@ -21,6 +24,9 @@ const BASE_H: Record<string, number> = {
   'bpmn:IntermediateCatchEvent': 36,
   'bpmn:DataObjectReference': 50,
   'bpmn:BoundaryEvent': 36,
+  'bpmn:TextAnnotation': 40,
+  'bpmn:DataStoreReference': 50,
+  'bpmn:Group': 100,
 };
 const DEFAULT_W = 100;
 const DEFAULT_H = 80;

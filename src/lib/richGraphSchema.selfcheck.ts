@@ -103,6 +103,34 @@ try {
 }
 assert.equal(badEventDefinition, true, 'bogus eventDefinition rejected');
 
+const artifacts = RichGraph.parse({
+  version: 1,
+  description: 'Artifacts and link events',
+  meta: { createdAt: now, updatedAt: now, originalPrompt: 'p', editHistory: [] },
+  process: { id: 'P', name: 'P', kind: 'process' },
+  elements: [
+    { id: 'A', type: 'bpmn:Task', name: 'A', group: 'G1' },
+    { id: 'N', type: 'bpmn:TextAnnotation', name: 'Note', text: 'hello' },
+    { id: 'DS', type: 'bpmn:DataStoreReference', name: 'Store' },
+    { id: 'G1', type: 'bpmn:Group', name: 'Group A' },
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', name: 'Throw', eventDefinition: 'link', linkName: 'L' },
+    { id: 'LC', type: 'bpmn:IntermediateCatchEvent', name: 'Catch', eventDefinition: 'link', linkName: 'L' },
+  ],
+  flows: [
+    { id: 'AS', from: 'N', to: 'A', kind: 'association' },
+    { id: 'AS2', from: 'DS', to: 'A', kind: 'association' },
+  ],
+});
+assert.equal(artifacts.elements.length, 6, 'artifact and link types parse');
+assert.equal(artifacts.elements[0].group, 'G1', 'group membership parses');
+assert.equal(artifacts.elements[1].text, 'hello', 'annotation text parses');
+assert.equal(artifacts.elements[3].name, 'Group A', 'group name parses');
+assert.equal(artifacts.elements[4].eventDefinition, 'link', 'link throw parses');
+assert.equal(artifacts.elements[4].linkName, 'L', 'linkName parses');
+assert.equal(artifacts.flows[0].kind, 'association', 'association flows parse');
+
+assert.equal(RichGraph.parse(minimal).elements.length, 3, 'legacy graph still parses');
+
 const overflow = Array.from({ length: EDIT_HISTORY_CAP + 5 }, (_, i) => ({
   timestamp: now,
   prompt: `p${i}`,

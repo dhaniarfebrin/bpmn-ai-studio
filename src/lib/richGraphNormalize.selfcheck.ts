@@ -388,4 +388,41 @@ assert.deepEqual(crossScopeResult.graph.flows.map((flow) => flow.id), ['keep']);
 assert.ok(crossScopeResult.warnings.some((warning) => warning.code === 'flow-cross-subprocess'));
 console.log('PASS flow-cross-subprocess');
 
+// Rule 2+3: artifacts get no lane; explicit laneId is kept as-is.
+const artifactGraph = graph({
+  lanes: [{ id: 'L1', name: 'One', order: 0 }],
+  elements: [
+    { id: 'T', type: 'bpmn:Task', name: 'T' },
+    { id: 'A', type: 'bpmn:TextAnnotation', name: 'Note' },
+    { id: 'D', type: 'bpmn:DataStoreReference', name: 'Store' },
+    { id: 'G', type: 'bpmn:Group', name: 'Group' },
+    { id: 'A2', type: 'bpmn:TextAnnotation', name: 'Kept', laneId: 'L1' },
+  ],
+});
+const artifactResult = normalizeRichGraph(artifactGraph);
+assert.deepEqual(
+  artifactResult.graph.elements.map((element) => element.laneId),
+  ['L1', undefined, undefined, undefined, 'L1'],
+);
+assert.deepEqual(
+  artifactResult.warnings.map((warning) => warning.code),
+  ['missing-lane'],
+);
+console.log('PASS lane-artifacts');
+
+// Rule 9: link events pair by name; orphan names and nameless links warn.
+const linkGraph = graph({
+  elements: [
+    { id: 'th1', type: 'bpmn:IntermediateThrowEvent', name: 'T1', eventDefinition: 'link', linkName: 'ok' },
+    { id: 'ca1', type: 'bpmn:IntermediateCatchEvent', name: 'C1', eventDefinition: 'link', linkName: 'ok' },
+    { id: 'th2', type: 'bpmn:IntermediateThrowEvent', name: 'T2', eventDefinition: 'link', linkName: 'lonely' },
+    { id: 'ca2', type: 'bpmn:IntermediateCatchEvent', name: 'C2', eventDefinition: 'link' },
+  ],
+});
+const linkResult = normalizeRichGraph(linkGraph);
+assert.deepEqual(linkResult.graph.elements.map((element) => element.id), ['th1', 'ca1', 'th2', 'ca2']);
+assert.equal(linkResult.warnings.filter((warning) => warning.code === 'link-unpaired').length, 2);
+assert.ok(linkResult.warnings.some((warning) => warning.code === 'link-unpaired' && warning.message.includes('lonely')));
+console.log('PASS link-unpaired');
+
 console.log('richGraphNormalize selfcheck PASS');

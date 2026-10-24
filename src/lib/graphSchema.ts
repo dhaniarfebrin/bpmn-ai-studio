@@ -7,6 +7,7 @@ export const NodeType = z.enum([
   'bpmn:EventBasedGateway', 'bpmn:IntermediateThrowEvent',
   'bpmn:IntermediateCatchEvent', 'bpmn:DataObjectReference',
   'bpmn:SubProcess', 'bpmn:BoundaryEvent',
+  'bpmn:TextAnnotation', 'bpmn:DataStoreReference', 'bpmn:Group',
 ]);
 
 export type NodeType = z.infer<typeof NodeType>;

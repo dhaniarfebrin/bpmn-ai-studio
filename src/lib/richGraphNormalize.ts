@@ -5,6 +5,12 @@ export interface NormalizeWarning {
   message: string;
 }
 
+const ARTIFACT_TYPES: Record<string, true> = {
+  'bpmn:TextAnnotation': true,
+  'bpmn:DataStoreReference': true,
+  'bpmn:Group': true,
+};
+
 function nextFreeId(base: string, used: Set<string>): string {
   let n = 2;
   while (used.has(`${base}_${n}`)) n += 1;
@@ -38,6 +44,8 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   const laneIds = new Set(orderedLanes.map((lane) => lane.id));
   const leadLaneId = orderedLanes[0]?.id;
   for (const element of graph.elements) {
+    // Artifacts are not owned by a lane; keep an explicit laneId, never repair.
+    if (ARTIFACT_TYPES[element.type]) continue;
     if (element.laneId === undefined) {
       if (leadLaneId !== undefined) {
         element.laneId = leadLaneId;
@@ -306,6 +314,31 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     });
   }
   graph.flows = keptFlows;
+
+  // 9. Link events pair by name across throw/catch. Report unmatched names only.
+  const links = graph.elements.filter((element) => element.eventDefinition === 'link');
+  const pairedNames = new Map<string, { throws: boolean; catches: boolean }>();
+  for (const element of links) {
+    if (element.linkName === undefined) {
+      warnings.push({
+        code: 'link-unpaired',
+        message: `element ${element.id}: link event has no linkName`,
+      });
+      continue;
+    }
+    const entry = pairedNames.get(element.linkName) ?? { throws: false, catches: false };
+    if (element.type === 'bpmn:IntermediateThrowEvent') entry.throws = true;
+    else if (element.type === 'bpmn:IntermediateCatchEvent') entry.catches = true;
+    pairedNames.set(element.linkName, entry);
+  }
+  for (const [name, entry] of pairedNames) {
+    if (entry.throws && entry.catches) continue;
+    const kind = entry.throws ? 'only throw' : entry.catches ? 'only catch' : 'no throw or catch';
+    warnings.push({
+      code: 'link-unpaired',
+      message: `link ${name}: ${kind} event`,
+    });
+  }
 
   return { graph, warnings };
 }
