@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import { useAppStore } from './useAppStore';
+
+const now = '2026-01-01T00:00:00.000Z';
+
+function graph(): RichGraph {
+  return {
+    version: 1,
+    description: 'Test',
+    meta: { createdAt: now, updatedAt: now, originalPrompt: 'test', editHistory: [] },
+    process: { id: 'P', name: 'P', kind: 'process' },
+    elements: [{ id: 'S', type: 'bpmn:StartEvent', name: 'Start' }],
+    flows: [],
+  };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  useAppStore.setState({
+    provider: 'openai',
+    apiKey: '',
+    isConfigured: false,
+    propertiesPanelCollapsed: false,
+    availableModels: [],
+    routerBaseUrl: '',
+    routerModels: [],
+    richGraph: null,
+    bpmnImportWarnings: [],
+  });
+});
+
+describe('useAppStore', () => {
+  it('recomputes configuration when provider, key or router URL change', () => {
+    useAppStore.getState().setProvider('router');
+    expect(useAppStore.getState().isConfigured).toBe(false);
+    useAppStore.getState().setApiKey('key');
+    expect(useAppStore.getState().isConfigured).toBe(false);
+    useAppStore.getState().setRouterBaseUrl('https://router.test/v1');
+    expect(useAppStore.getState().isConfigured).toBe(true);
+    useAppStore.getState().setProvider('openai');
+    expect(useAppStore.getState().isConfigured).toBe(true);
+    useAppStore.getState().setApiKey('');
+    expect(useAppStore.getState().isConfigured).toBe(false);
+  });
+
+  it('stores models, panel state and import warnings', () => {
+    useAppStore.getState().setAvailableModels([{ id: 'm', label: 'Model' }]);
+    useAppStore.getState().setRouterModels([{ id: 'r', label: 'Router' }]);
+    useAppStore.getState().togglePropertiesPanel();
+    useAppStore.getState().setBpmnImportWarnings(['warning']);
+    expect(useAppStore.getState().availableModels).toHaveLength(1);
+    expect(useAppStore.getState().routerModels).toHaveLength(1);
+    expect(useAppStore.getState().propertiesPanelCollapsed).toBe(true);
+    expect(useAppStore.getState().bpmnImportWarnings).toEqual(['warning']);
+  });
+
+  it('persists and clears the RichGraph', () => {
+    useAppStore.getState().setRichGraph(graph());
+    expect(useAppStore.getState().richGraph?.elements[0]?.id).toBe('S');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toContain('"id":"S"');
+    useAppStore.getState().clearRichGraph();
+    expect(useAppStore.getState().richGraph).toBeNull();
+    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
+  });
+});

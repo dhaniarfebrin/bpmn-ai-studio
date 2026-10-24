@@ -24,7 +24,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.3 MB main bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
+Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.3 MB main bundle, the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
@@ -39,7 +39,7 @@ Canvas overlays — sticky notes, numbered badges, `+` markers — are out of sc
 | LLM transport | Vercel AI SDK v6 (`ai`, `@ai-sdk/*`) |
 | Schema validation | Zod v4 |
 | Build | Vite 8, TypeScript 6 |
-| CI | GitHub Actions (`build`, `lint`, all selfchecks) |
+| CI | GitHub Actions (`build`, `lint`, selfchecks + Vitest unit tests) |
 
 ## Getting started
 
@@ -161,17 +161,23 @@ bun run build
 # Lint
 bun run lint
 
-# Selfchecks (Node 22.12+ — required by bpmn-auto-layout 2.0)
+# Selfchecks + unit tests (Node 22.12+ — required by bpmn-auto-layout 2.0)
 bun run test
+
+# Unit tests only
+bun run test:unit
+
+# Selfchecks only
+bun run test:selfcheck
 
 # Browser E2E (Playwright + mock OpenAI-compatible server; local only, not in CI)
 bunx playwright install chromium
 bun run e2e
 ```
 
-CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
+CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
-Selfcheck files (16):
+Selfcheck files (16) plus Vitest tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`):
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`
