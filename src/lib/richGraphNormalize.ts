@@ -330,6 +330,20 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   }
   graph.flows = keptFlows;
 
+  // 8g. Group membership must resolve to a Group frame with the same name.
+  const groupNames = new Set(
+    graph.elements
+      .filter((element) => element.type === 'bpmn:Group' && element.name.trim() !== '')
+      .map((element) => element.name),
+  );
+  for (const element of graph.elements) {
+    if (element.group === undefined || groupNames.has(element.group)) continue;
+    warnings.push({
+      code: 'group-missing',
+      message: `element ${element.id}: group ${element.group} has no matching frame`,
+    });
+  }
+
   // 9. Link events pair by name across throw/catch. Report unmatched names only.
   const links = graph.elements.filter((element) => element.eventDefinition === 'link');
   const pairedNames = new Map<string, { throws: boolean; catches: boolean }>();

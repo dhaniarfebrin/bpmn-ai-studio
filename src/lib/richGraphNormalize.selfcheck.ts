@@ -410,6 +410,15 @@ assert.deepEqual(
 );
 console.log('PASS lane-artifacts');
 
+// Rule 8g: a group reference without a matching frame warns and is kept.
+const missingGroup = graph({
+  elements: [{ id: 'T', type: 'bpmn:Task', name: 'T', group: 'Manual Step' }],
+});
+const missingGroupResult = normalizeRichGraph(missingGroup);
+assert.equal(missingGroupResult.graph.elements[0].group, 'Manual Step');
+assert.ok(missingGroupResult.warnings.some((warning) => warning.code === 'group-missing'));
+console.log('PASS group-missing');
+
 // Rule 9: link events pair by name; orphan names and nameless links warn.
 const linkGraph = graph({
   elements: [

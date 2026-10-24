@@ -63,6 +63,31 @@ function editGraph(state, request) {
     state.description = 'Moved a task into a new Legal lane.';
     return state;
   }
+  if (request.includes('without a frame')) {
+    const task = state.elements.find((element) => element.type.endsWith('Task'));
+    if (task) task.group = 'Manual Step';
+    state.description = 'Added a group reference without a frame.';
+    return state;
+  }
+  if (request.includes('three links')) {
+    const laneId = state.lanes?.[0]?.id;
+    state.elements.push(
+      { id: 'link_dup_1', type: 'bpmn:IntermediateThrowEvent', name: 'Link one', eventDefinition: 'link', linkName: 'DUP', ...(laneId ? { laneId } : {}) },
+      { id: 'link_dup_2', type: 'bpmn:IntermediateThrowEvent', name: 'Link two', eventDefinition: 'link', linkName: 'DUP', ...(laneId ? { laneId } : {}) },
+      { id: 'link_dup_3', type: 'bpmn:IntermediateCatchEvent', name: 'Link catch', eventDefinition: 'link', linkName: 'DUP', ...(laneId ? { laneId } : {}) },
+    );
+    state.description = 'Added three link events sharing a name.';
+    return state;
+  }
+  if (request.includes('cross-pool link') && (state.pools?.length ?? 0) >= 2) {
+    const [first, second] = state.lanes ?? [];
+    state.elements.push(
+      { id: 'link_throw_cross', type: 'bpmn:IntermediateThrowEvent', name: 'Throw cross', eventDefinition: 'link', linkName: 'CROSS', ...(first ? { laneId: first.id } : {}) },
+      { id: 'link_catch_cross', type: 'bpmn:IntermediateCatchEvent', name: 'Catch cross', eventDefinition: 'link', linkName: 'CROSS', ...(second ? { laneId: second.id } : {}) },
+    );
+    state.description = 'Paired link events across pools.';
+    return state;
+  }
   if (request.includes('Notify Legal')) {
     const task = state.elements.find((element) => element.type.endsWith('Task'));
     if (task && !state.elements.some((element) => element.id === 'task_notify_legal')) {

@@ -442,15 +442,39 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
     else if (element.type === 'bpmn:IntermediateCatchEvent') entry.catches += 1;
     linkNames.set(element.linkName, entry);
   }
+  const linkLanePool = new Map(
+    lanes.filter((lane) => lane.poolId !== undefined).map((lane) => [lane.id, lane.poolId] as const),
+  );
+  const poolOfElement = (element: (typeof elements)[number]): string | undefined =>
+    element.laneId === undefined ? undefined : linkLanePool.get(element.laneId);
   for (const [name, entry] of linkNames) {
-    if (entry.throws === 1 && entry.catches === 1) continue;
-    issues.push(
-      issue(
-        'link-unpaired',
-        'error',
-        `link ${name} needs exactly one throw and one catch, found ${entry.throws} throw / ${entry.catches} catch`,
-      ),
+    if (entry.throws !== 1 || entry.catches !== 1) {
+      issues.push(
+        issue(
+          'link-unpaired',
+          'error',
+          `link ${name} needs exactly one throw and one catch, found ${entry.throws} throw / ${entry.catches} catch`,
+        ),
+      );
+      continue;
+    }
+    const members = elements.filter(
+      (element) => element.eventDefinition === 'link' && element.linkName === name,
     );
+    const throwEvent = members.find((element) => element.type === 'bpmn:IntermediateThrowEvent');
+    const catchEvent = members.find((element) => element.type === 'bpmn:IntermediateCatchEvent');
+    const throwPool = throwEvent ? poolOfElement(throwEvent) : undefined;
+    const catchPool = catchEvent ? poolOfElement(catchEvent) : undefined;
+    if (throwPool !== undefined && catchPool !== undefined && throwPool !== catchPool) {
+      issues.push(
+        issue(
+          'link-cross-pool',
+          'warning',
+          `link ${name} pairs events in different pools (${throwPool} -> ${catchPool})`,
+          { elementId: throwEvent?.id },
+        ),
+      );
+    }
   }
 
   // 7. Gateways need both directions; a one-out exclusive/event-based gateway

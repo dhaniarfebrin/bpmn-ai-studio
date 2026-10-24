@@ -417,6 +417,31 @@ const linkValid = graph({
 });
 assert(!find(validateGraphSemantics(linkValid), 'link-unpaired'), 'paired link must be clean');
 
+const linkCrossPool = graph({
+  process: { id: 'P', kind: 'collaboration' },
+  pools: [
+    { id: 'P1', name: 'One' },
+    { id: 'P2', name: 'Two' },
+  ],
+  lanes: [
+    { id: 'L1', poolId: 'P1' },
+    { id: 'L2', poolId: 'P2' },
+  ],
+  elements: [
+    { id: 'S1', type: 'bpmn:StartEvent', laneId: 'L1' },
+    { id: 'E1', type: 'bpmn:EndEvent', laneId: 'L1' },
+    { id: 'S2', type: 'bpmn:StartEvent', laneId: 'L2' },
+    { id: 'E2', type: 'bpmn:EndEvent', laneId: 'L2' },
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link', linkName: 'L', laneId: 'L1' },
+    { id: 'LC', type: 'bpmn:IntermediateCatchEvent', eventDefinition: 'link', linkName: 'L', laneId: 'L2' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S1', to: 'E1' },
+    { id: 'F2', from: 'S2', to: 'E2' },
+  ],
+});
+assertCode(validateGraphSemantics(linkCrossPool), 'link-cross-pool', 'warning');
+
 // 9. Gateway degrees.
 const gatewayNoOut = graph({
   elements: [

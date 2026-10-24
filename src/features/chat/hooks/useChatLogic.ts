@@ -191,7 +191,9 @@ async function validateXml(
 async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void> {
   // Normalize once so the semantic checks see repaired ids/lanes/subprocess
   // parents, then reuse that graph for the deterministic renderer.
-  const { graph: normalized } = normalizeRichGraph(graph);
+  const normalizedResult = normalizeRichGraph(graph);
+  const { graph: normalized } = normalizedResult;
+  const normalizeWarnings = normalizedResult.warnings.map((warning) => warning.message);
   const semanticIssues = validateGraphSemantics(normalized);
   const semanticWarnings = semanticIssues
     .filter((issue) => issue.severity === 'warning')
@@ -213,7 +215,7 @@ async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void
   // Callers pass the bpmn-js Modeler from context; only these members are used.
   const m = modeler as ModelerLike;
 
-  const layoutWarnings: string[] = [...semanticWarnings];
+  const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
   let xml = baseXml;
   let laidOut = false;
 

@@ -25,14 +25,14 @@ These fit the current client-side architecture: RichGraph stays authoritative, B
 
 | # | Feature / approach | Source | Priority | Existing gap |
 |---|---|---|---|---|
-| 1 | Strict BPMN semantic validation | `bpmn_assistant/services/validate_bpmn.py` | **Now** | #15, general correctness |
-| 2 | Broader task and event coverage | `core/enums/bpmn_element_type.py`, prompts | **Now / next** | #15 |
+| 1 | Strict BPMN semantic validation | `bpmn_assistant/services/validate_bpmn.py` | **Now** | #14, general correctness |
+| 2 | Broader task and event coverage | `core/enums/bpmn_element_type.py`, prompts | **Now / next** | #14 |
 | 3 | `.bpmn` import with losslessness checks | `services/bpmn_json_generator.py` | **Next** | #5 |
 | 4 | Intent router (`modify` vs `talk`) + Q&A mode | `services/determine_intent.py`, `conversational_service.py` | **Next** | UX, agent behavior |
 | 5 | Hybrid plan → edit ops → validate → retry | `services/process_editing/bpmn_editing_service.py`, `functions.py` | **Next** | #4, token cost, auditability |
-| 6 | Test corpus and round-trip fixtures | `tests/` — 64 test functions across 10 test files | **Now** | #2, #16 |
+| 6 | Test corpus and round-trip fixtures | `tests/` — 64 test functions across 10 test files | **Now** | #2, #15 |
 | 7 | Local staged change + diff preview | concept from A's edit proposals; no backend needed | **Next** | approval UX |
-| 8 | Vision input for reference diagrams | `ChatInterface.vue`, `llm_facade.py` | **Later / opt-in** | #14 |
+| 8 | Vision input for reference diagrams | `ChatInterface.vue`, `llm_facade.py` | **Later / opt-in** | #13 |
 
 ### 1. Strict semantic validation
 
