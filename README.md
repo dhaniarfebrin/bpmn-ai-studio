@@ -8,7 +8,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload
 - **Cancel and progress** — cancel an in-flight request; the UI shows elapsed seconds while the model works
-- **Pools and lanes** — multi-pool collaborations with equal lane bands per pool and cross-pool flows as message flows
+- **Pools and lanes** — multi-pool collaborations with content-driven lane heights and cross-pool flows as message flows
 - **Artifacts and off-page links** — text annotations, data stores and groups; paired `link` events as off-page connectors; a detached lower box becomes a second pool, never a lane-less subprocess
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
@@ -19,7 +19,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.6 MB bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, structural diff ops falling back to a full re-import, no import of an existing `.bpmn` file, no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), no live-model verification of the artifact and link types, participant order possibly flipping when a message flow and link events coexist, and only a happy-path expanded-subprocess check.
+Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.6 MB bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, structural diff ops falling back to a full re-import, no import of an existing `.bpmn` file, no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), participant order possibly flipping when a message flow and link events coexist, and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
@@ -168,6 +168,18 @@ The artifact fixtures are semantic XML inputs for the same layout path:
 - `link.bpmn` — a paired `link` throw/catch with a shared `linkName`, no sequence flow between them.
 - `contract-laid-out.bpmn` — real three-lane contract diagram with subprocess internals; proves internal subprocess edges and a data object outside its lane are not layout violations.
 
+## Live verification
+
+A manual DeepSeek + Chromium run (2026-10-24) submitted a two-pool contract prompt that asked for every new type at once. The app rendered:
+
+- two participants, `Contract Management` and `Contract Draft Subprocess`, 80 px apart, with the second pool below the first;
+- one text annotation, one data store reference and one group, with the group's bounds enclosing its member;
+- a paired `link` throw/catch with no sequence flow between them;
+- zero diagonal edges and zero edges crossing unrelated shapes;
+- a `.bpmn` export that re-parsed with the same invariants, with no amber fallback banner.
+
+This is happy-path evidence for the artifact and link paths, not a claim of pixel fidelity with a hand-drawn reference. Overlay-only features (sticky notes, numbered badges, custom `+` markers) remain out of scope.
+
 ## Layout notes
 
 - `bpmn-auto-layout` 2.0.0-alpha.2 is pinned; it is MIT and pre-release, so upgrades are deliberate.
@@ -184,11 +196,11 @@ Element fields beyond `id`/`type`/`name`/`laneId`:
 | Field | Applies to | Meaning |
 |---|---|---|
 | `eventDefinition` | intermediate events | `message`, `timer`, or `link` |
-| `text` | `bpmn:TextAnnotation` | note body; `name` stays the short label |
-| `linkName` | `link` events | pair key; throw and catch must share it |
-| `group` | any element | name of the owning `bpmn:Group` frame |
+| `text` | `bpmn:TextAnnotation` | note body; `name` is an internal short label only — `bpmn:textAnnotation` has no `name` attribute, so the emitter does not write it |
+| `linkName` | `link` events | pair key; the throw and catch must share it and are never joined by a sequence flow |
+| `group` | any element except `bpmn:Group` | name of the owning `bpmn:Group` frame |
 
-Flows use `kind`: `sequence`, `message` (cross-pool), or `association` (artifact to task or gateway). A group is a frame, not a container — it has no flows and no lane.
+Flows use `kind`: `sequence`, `message` (cross-pool), or `association` (artifact to a flow node). A group is a frame, not a container — it has no flows and no lane.
 
 ## License
 

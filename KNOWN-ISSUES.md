@@ -8,7 +8,7 @@ Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2
 
 ## Resolved (2026-10-24)
 
-Each item names the code that now handles it. This is a code-path claim, not a live-model verification.
+Each item names the code that now handles it. These are code-path and fixture claims; the artifact/link path additionally has one recorded live run (see #14).
 
 - **Render-failure persistence** — the graph is persisted only when `synced` is true; a failed `importXML` sets `renderError` and `lastFailedInput` and leaves the stored graph untouched (`src/features/chat/hooks/useChatLogic.ts`).
 - **Fit-viewport** — every import path calls `canvas.zoom('fit-viewport', 'auto')` (`renderToModeler`, `importDiagram`, reset, zoom-fit button).
@@ -94,11 +94,11 @@ When one collaboration carries both a cross-pool message flow and a paired `link
 
 Fix direction: add a fixture with both, then assert participant DI order equals `graph.pools` order in `layoutValidate.selfcheck.ts`.
 
-### 14. New element types have no live-model verification — P2
+### 14. Artifact/link handling is verified only on one live happy path — P2
 
-The analyze and edit prompts describe `bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`, `text`, `linkName` and `group`, and the fixtures prove the code paths. What is missing is a recorded live-model run that shows a real provider producing those fields for a matching prompt. Until then, the risk that a model omits artifacts, sets `group` to a missing frame name, or reuses one `linkName` for three events is untested. `link-unpaired` is a warning and does not block a render.
+A DeepSeek + Chromium run on 2026-10-24 produced a two-pool graph containing a text annotation, a data store, a group frame and a paired `link` throw/catch, with no fallback warning; the exported `.bpmn` re-parsed with the expected invariants (README: Live verification). That closes the "no live-model evidence" gap for the simple case. Still untested live: a model omitting an artifact it was asked for, setting `group` to a name with no matching frame, reusing one `linkName` across more than two events, or pairing a link across pools. `link-unpaired` and the pool-inference fallback are warnings/fallbacks, not hard errors.
 
-Fix direction: capture one analyze run for a prompt asking for a note, a data store and an off-page link; store the returned graph alongside the fixture evidence.
+Fix direction: capture negative-prompt runs (missing frame name, three events sharing a link name, cross-pool link pair) and assert the resulting warnings and render outcome.
 
 ## Document inventory
 
