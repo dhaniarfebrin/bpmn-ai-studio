@@ -13,6 +13,8 @@ import { autoLayoutXml } from '@/lib/autoLayout';
 import { validateLayoutXml } from '@/lib/layoutValidate';
 import type { LayoutValidation } from '@/lib/layoutValidate';
 import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
+import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import type { ChatMessage } from '../types';
@@ -108,12 +110,31 @@ async function validateXml(
 }
 
 async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void> {
-  const baseXml = graphToXml(richGraphToRenderGraph(graph));
+  // Normalize once so the semantic checks see repaired ids/lanes/subprocess
+  // parents, then reuse that graph for the deterministic renderer.
+  const { graph: normalized } = normalizeRichGraph(graph);
+  const semanticIssues = validateGraphSemantics(normalized);
+  const semanticWarnings = semanticIssues
+    .filter((issue) => issue.severity === 'warning')
+    .map((issue) => `Semantic: ${issue.message}`);
+  const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
   const { setBpmnImportWarnings } = useAppStore.getState();
+
+  if (semanticErrors.length > 0) {
+    setBpmnImportWarnings([
+      ...semanticWarnings,
+      ...semanticErrors.map((issue) => `Semantic: ${issue.message}`),
+    ]);
+    throw new Error(
+      `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,
+    );
+  }
+
+  const baseXml = graphToXml(richGraphToRenderGraph(normalized));
   // Callers pass the bpmn-js Modeler from context; only these members are used.
   const m = modeler as ModelerLike;
 
-  const layoutWarnings: string[] = [];
+  const layoutWarnings: string[] = [...semanticWarnings];
   let xml = baseXml;
   let laidOut = false;
 

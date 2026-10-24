@@ -1,0 +1,281 @@
+import assert from 'node:assert/strict';
+import { validateGraphSemantics, type SemanticGraph, type SemanticIssue } from './semanticValidate';
+
+function graph(overrides: Partial<SemanticGraph> = {}): SemanticGraph {
+  return {
+    process: { id: 'Process_1', kind: 'process' },
+    elements: [
+      { id: 'S', type: 'bpmn:StartEvent' },
+      { id: 'T', type: 'bpmn:Task' },
+      { id: 'E', type: 'bpmn:EndEvent' },
+    ],
+    flows: [
+      { id: 'F1', from: 'S', to: 'T' },
+      { id: 'F2', from: 'T', to: 'E' },
+    ],
+    ...overrides,
+  };
+}
+
+function find(issues: SemanticIssue[], code: string): SemanticIssue | undefined {
+  return issues.find((entry) => entry.code === code);
+}
+
+function assertCode(issues: SemanticIssue[], code: string, severity: 'error' | 'warning') {
+  const entry = find(issues, code);
+  assert(entry, `expected ${code}, got ${issues.map((item) => item.code).join(', ') || 'none'}`);
+  assert.equal(entry.severity, severity, `${code} severity`);
+}
+
+// 1. Baseline: a clean process produces no issues.
+assert.deepEqual(validateGraphSemantics(graph()), [], 'valid graph must be clean');
+
+// 2. Duplicate ids across elements.
+const duplicate = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(duplicate), 'duplicate-id', 'error');
+
+// 3. Dangling flow endpoints, attachments and subprocess parents.
+const dangling = graph({
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'ghost' },
+  ],
+});
+assertCode(validateGraphSemantics(dangling), 'dangling-ref', 'error');
+
+const badAttach = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'B', type: 'bpmn:BoundaryEvent', attachedTo: 'ghost', eventDefinition: 'timer' },
+  ],
+});
+assertCode(validateGraphSemantics(badAttach), 'dangling-ref', 'error');
+
+const badSubprocess = graph({
+  elements: [...graph().elements, { id: 'X', type: 'bpmn:Task', subprocessId: 'ghost' }],
+});
+assertCode(validateGraphSemantics(badSubprocess), 'dangling-ref', 'error');
+
+// 4. Start/end coverage.
+const noStart = graph({
+  elements: [
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [{ id: 'F1', from: 'T', to: 'E' }],
+});
+assertCode(validateGraphSemantics(noStart), 'no-start', 'error');
+
+const twoStarts = graph({
+  elements: [
+    { id: 'S1', type: 'bpmn:StartEvent' },
+    { id: 'S2', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S1', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(twoStarts), 'multiple-start', 'warning');
+
+const noEnd = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+  ],
+  flows: [{ id: 'F1', from: 'S', to: 'T' }],
+});
+assertCode(validateGraphSemantics(noEnd), 'no-end', 'warning');
+
+// 5. Per-pool coverage; artifact-only pools are empty by this rule.
+const pooled = graph({
+  process: { id: 'P', kind: 'collaboration' },
+  pools: [
+    { id: 'Pool_A', name: 'A' },
+    { id: 'Pool_B', name: 'B' },
+  ],
+  lanes: [
+    { id: 'Lane_A', poolId: 'Pool_A' },
+    { id: 'Lane_B', poolId: 'Pool_B' },
+  ],
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', laneId: 'Lane_A' },
+    { id: 'T', type: 'bpmn:Task', laneId: 'Lane_A' },
+    { id: 'E', type: 'bpmn:EndEvent', laneId: 'Lane_A' },
+    { id: 'T2', type: 'bpmn:Task', laneId: 'Lane_B' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(pooled), 'no-start', 'error');
+
+const artifactPool = graph({
+  process: { id: 'P', kind: 'collaboration' },
+  pools: [
+    { id: 'Pool_A', name: 'A' },
+    { id: 'Pool_B', name: 'B' },
+  ],
+  lanes: [
+    { id: 'Lane_A', poolId: 'Pool_A' },
+    { id: 'Lane_B', poolId: 'Pool_B' },
+  ],
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', laneId: 'Lane_A' },
+    { id: 'T', type: 'bpmn:Task', laneId: 'Lane_A' },
+    { id: 'E', type: 'bpmn:EndEvent', laneId: 'Lane_A' },
+    { id: 'G', type: 'bpmn:Group', laneId: 'Lane_B' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+  ],
+});
+assert(!find(validateGraphSemantics(artifactPool), 'no-start'), 'artifact-only pool needs no start');
+
+// 6. Event definition matrix.
+const startLink = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', eventDefinition: 'link' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+});
+assertCode(validateGraphSemantics(startLink), 'invalid-event-def', 'error');
+
+const endTimer = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'E', type: 'bpmn:EndEvent', eventDefinition: 'timer' },
+  ],
+});
+assertCode(validateGraphSemantics(endTimer), 'invalid-event-def', 'error');
+
+const taskMessage = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task', eventDefinition: 'message' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+});
+assertCode(validateGraphSemantics(taskMessage), 'invalid-event-def', 'error');
+
+// 7. Boundary hosts and triggers.
+const boundaryValid = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'B', type: 'bpmn:BoundaryEvent', attachedTo: 'T', eventDefinition: 'timer' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(boundaryValid), [], 'valid timer boundary must be clean');
+
+const boundaryBadHost = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'G', type: 'bpmn:ExclusiveGateway' },
+    { id: 'B', type: 'bpmn:BoundaryEvent', attachedTo: 'G', eventDefinition: 'timer' },
+  ],
+});
+assertCode(validateGraphSemantics(boundaryBadHost), 'boundary-bad-host', 'error');
+
+const boundaryNoTrigger = graph({
+  elements: [...graph().elements, { id: 'B', type: 'bpmn:BoundaryEvent', attachedTo: 'T' }],
+});
+assertCode(validateGraphSemantics(boundaryNoTrigger), 'boundary-no-trigger', 'warning');
+
+// 8. Link pairs.
+const linkBad = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link', linkName: 'L1' },
+  ],
+});
+assertCode(validateGraphSemantics(linkBad), 'link-unpaired', 'error');
+
+const linkTwoThrows = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'LT1', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link', linkName: 'L1' },
+    { id: 'LT2', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link', linkName: 'L1' },
+    { id: 'LC', type: 'bpmn:IntermediateCatchEvent', eventDefinition: 'link', linkName: 'L1' },
+  ],
+});
+assertCode(validateGraphSemantics(linkTwoThrows), 'link-unpaired', 'error');
+
+const linkNoName = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link' },
+  ],
+});
+assertCode(validateGraphSemantics(linkNoName), 'link-unpaired', 'error');
+
+const linkValid = graph({
+  elements: [
+    ...graph().elements,
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', eventDefinition: 'link', linkName: 'L1' },
+    { id: 'LC', type: 'bpmn:IntermediateCatchEvent', eventDefinition: 'link', linkName: 'L1' },
+  ],
+});
+assert(!find(validateGraphSemantics(linkValid), 'link-unpaired'), 'paired link must be clean');
+
+// 9. Gateway degrees.
+const gatewayNoOut = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'G', type: 'bpmn:ExclusiveGateway' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'G' },
+    { id: 'F3', from: 'T', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(gatewayNoOut), 'gateway-no-out', 'error');
+
+const gatewayNoIn = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'T', type: 'bpmn:Task' },
+    { id: 'G', type: 'bpmn:ExclusiveGateway' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'T' },
+    { id: 'F2', from: 'T', to: 'E' },
+    { id: 'F3', from: 'G', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(gatewayNoIn), 'gateway-no-in', 'error');
+
+const degenerate = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent' },
+    { id: 'G', type: 'bpmn:ExclusiveGateway' },
+    { id: 'E', type: 'bpmn:EndEvent' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'G' },
+    { id: 'F2', from: 'G', to: 'E' },
+  ],
+});
+assertCode(validateGraphSemantics(degenerate), 'degenerate-gateway', 'warning');
+
+console.log('semanticValidate selfcheck PASS');

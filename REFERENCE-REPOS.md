@@ -152,6 +152,20 @@ Corporate positioning without a backend: **local-first analyst edition** with st
 - **Slickflow `BpmnGenService`** — a basic 5-node NL→JSON prompt with no callers, validation or layout; not a design pipeline.
 - **Full-graph re-emission as the only edit model** — token-heavy, invites silent element loss, and makes review diffs weak. Keep full-state as fallback, not as the only path.
 
+## Execution status (2026-10-24)
+
+Pro was run in an isolated `omp -p` session to pick one milestone. It chose semantic validation as the highest-leverage, lowest-risk no-backend change. Scope was deliberately narrow: no schema, emitter, prompt or UI changes; no new dependency.
+
+Included: duplicate ids, dangling refs, start/end coverage per process and pool, event-definition matrix, boundary host/trigger, link pairing, gateway degree. Deferred: default-flow validation, task/event coverage, `.bpmn` import, multiline prompt, intent router, hybrid ops, test runner.
+
+Milestone 1 is implemented:
+
+- `src/lib/semanticValidate.ts` plus `semanticValidate.selfcheck.ts`;
+- integrated in `renderToModeler` after normalize; errors block import, warnings render;
+- duplicate ids, dangling refs, start/end coverage per process/pool, event-definition matrix, boundary host/trigger, link pairing, gateway degree.
+
+Still open from the sequence below: `.bpmn` import, broader task/event types, multiline prompt, intent router/Q&A, hybrid edit ops, test runner/E2E CI, vision input (opt-in), and all corporate/backend items.
+
 ## Suggested no-backend sequence
 
 1. **Semantic trust** — validation grammar, task/event coverage, Vitest corpus, negative fixtures.

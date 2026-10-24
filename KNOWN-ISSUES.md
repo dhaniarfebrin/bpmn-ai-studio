@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2: all 13 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation: all 14 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -25,6 +25,7 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Gateway same-row branches** — the alpha's layered placement puts a gateway's outgoing targets on different rows; `validateLayoutXml` rejects a gateway whose outgoing targets all sit on one row (`gateway-same-row`). Evidence: `fixtures/rich-laid-out.bpmn` has gateway `g1` branching to `sub1` and `erej` at different y positions and passes `layoutValidate.selfcheck.ts`. The failure path has no dedicated fixture yet.
 - **Diagonal message flows** — `validateLayoutXml` reports `edge-diagonal`, and the layered output is orthogonal. Evidence: `layoutValidate.selfcheck.ts` asserts a diagonal fixture fails and the laid-out fixtures pass.
 - **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
+- **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, missing starts, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. Multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed a no-start graph is blocked with the amber banner and a valid graph renders clean.
 - **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
 
 
@@ -38,7 +39,7 @@ Fix direction: lazy-load the properties panel and the non-selected provider SDKs
 
 ### 2. No test framework — P2
 
-Coverage is the 13 hand-run `*.selfcheck.ts` scripts, including the layout pair. CI executes them, but there are no tests for `useChatLogic`, `useAppStore`, or the render/layout fallback paths, and no browser test for `applyGraphOps` or the layout worker.
+Coverage is the 14 hand-run `*.selfcheck.ts` scripts, including the layout pair and semantic validator. CI executes them, but there are no tests for `useChatLogic`, `useAppStore`, or the render/layout fallback paths, and no browser test for `applyGraphOps` or the layout worker.
 
 Fix direction: add a runner (Vitest) around the selfchecks, then cover the chat hook and the store.
 

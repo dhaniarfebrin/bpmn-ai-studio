@@ -1,0 +1,310 @@
+export type SemanticSeverity = 'error' | 'warning';
+
+export interface SemanticIssue {
+  code: string;
+  severity: SemanticSeverity;
+  message: string;
+  elementId?: string;
+  flowId?: string;
+}
+
+// Structural subset shared by RichGraph and the post-normalize graph. Kept
+// independent of Zod so the validator can run on plain fixtures.
+export interface SemanticGraph {
+  process: { id: string; kind: 'process' | 'collaboration' };
+  pools?: { id: string; name: string }[];
+  lanes?: { id: string; poolId?: string }[];
+  elements: {
+    id: string;
+    type: string;
+    eventDefinition?: string;
+    attachedTo?: string;
+    subprocessId?: string;
+    linkName?: string;
+    laneId?: string;
+  }[];
+  flows: { id: string; from: string; to: string; kind?: string }[];
+}
+
+const EVENT_TYPES: Record<string, true> = {
+  'bpmn:StartEvent': true,
+  'bpmn:EndEvent': true,
+  'bpmn:IntermediateThrowEvent': true,
+  'bpmn:IntermediateCatchEvent': true,
+  'bpmn:BoundaryEvent': true,
+};
+
+const ARTIFACT_TYPES: Record<string, true> = {
+  'bpmn:TextAnnotation': true,
+  'bpmn:DataStoreReference': true,
+  'bpmn:DataObjectReference': true,
+  'bpmn:Group': true,
+};
+
+const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {
+  'bpmn:StartEvent': { message: true, timer: true },
+  'bpmn:EndEvent': { message: true },
+  'bpmn:IntermediateThrowEvent': { message: true, link: true },
+  'bpmn:IntermediateCatchEvent': { message: true, timer: true, link: true },
+  'bpmn:BoundaryEvent': { message: true, timer: true },
+};
+
+const GATEWAY_TYPES: Record<string, true> = {
+  'bpmn:ExclusiveGateway': true,
+  'bpmn:ParallelGateway': true,
+  'bpmn:InclusiveGateway': true,
+  'bpmn:EventBasedGateway': true,
+};
+
+function isActivity(type: string): boolean {
+  return type === 'bpmn:SubProcess' || type.endsWith('Task');
+}
+
+function issue(
+  code: string,
+  severity: SemanticSeverity,
+  message: string,
+  ids: { elementId?: string; flowId?: string } = {},
+): SemanticIssue {
+  return { code, severity, message, ...ids };
+}
+
+export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
+  const issues: SemanticIssue[] = [];
+  const elements = graph.elements;
+  const flows = graph.flows;
+  const pools = graph.pools ?? [];
+  const lanes = graph.lanes ?? [];
+  const elementIds = new Set(elements.map((element) => element.id));
+
+  // 1. One namespace for process, pools, lanes, elements and flows.
+  const seen = new Map<string, string>();
+  const claim = (id: string, label: string) => {
+    const previous = seen.get(id);
+    if (previous !== undefined) {
+      issues.push(
+        issue(
+          'duplicate-id',
+          'error',
+          `id ${id} is used by both ${previous} and ${label}`,
+        ),
+      );
+      return;
+    }
+    seen.set(id, label);
+  };
+  claim(graph.process.id, 'process');
+  for (const pool of pools) claim(pool.id, `pool ${pool.id}`);
+  for (const lane of lanes) claim(lane.id, `lane ${lane.id}`);
+  for (const element of elements) claim(element.id, `${element.type} ${element.id}`);
+  for (const flow of flows) claim(flow.id, `flow ${flow.id}`);
+
+  // 2. Endpoints that cannot resolve. Normalize repairs most of these; running
+  // this validator after normalize still catches graphs assembled by import or
+  // by hand, and the pre-normalize selfcheck exercises the rules directly.
+  for (const flow of flows) {
+    if (!elementIds.has(flow.from)) {
+      issues.push(
+        issue('dangling-ref', 'error', `flow ${flow.id} source ${flow.from} is not an element`, {
+          flowId: flow.id,
+        }),
+      );
+    }
+    if (!elementIds.has(flow.to)) {
+      issues.push(
+        issue('dangling-ref', 'error', `flow ${flow.id} target ${flow.to} is not an element`, {
+          flowId: flow.id,
+        }),
+      );
+    }
+  }
+  for (const element of elements) {
+    if (element.attachedTo !== undefined && !elementIds.has(element.attachedTo)) {
+      issues.push(
+        issue(
+          'dangling-ref',
+          'error',
+          `${element.id} is attached to missing element ${element.attachedTo}`,
+          { elementId: element.id },
+        ),
+      );
+    }
+    if (element.subprocessId !== undefined && !elementIds.has(element.subprocessId)) {
+      issues.push(
+        issue(
+          'dangling-ref',
+          'error',
+          `${element.id} has missing subprocess ${element.subprocessId}`,
+          { elementId: element.id },
+        ),
+      );
+    }
+  }
+
+  // 3. Start/end coverage. A pool with only artifacts is empty by this rule;
+  // otherwise each non-empty process or pool needs one start. Multiple starts
+  // are legal BPMN, so they stay a warning.
+  const controlElements = elements.filter((element) => !ARTIFACT_TYPES[element.type]);
+  const startCount = (list: typeof elements) =>
+    list.filter((element) => element.type === 'bpmn:StartEvent').length;
+  const endCount = (list: typeof elements) =>
+    list.filter((element) => element.type === 'bpmn:EndEvent').length;
+
+  const checkCoverage = (list: typeof elements, scope: string) => {
+    if (list.length === 0) return;
+    if (startCount(list) === 0) {
+      issues.push(issue('no-start', 'error', `${scope} has no start event`));
+    } else if (startCount(list) > 1) {
+      issues.push(
+        issue('multiple-start', 'warning', `${scope} has ${startCount(list)} start events`),
+      );
+    }
+    if (endCount(list) === 0) {
+      issues.push(issue('no-end', 'warning', `${scope} has no end event`));
+    }
+  };
+
+  const lanePool = new Map<string, string>();
+  for (const lane of lanes) {
+    if (lane.poolId !== undefined) lanePool.set(lane.id, lane.poolId);
+  }
+  const usePools = pools.length > 0 && lanePool.size > 0;
+
+  if (usePools) {
+    for (const pool of pools) {
+      const poolElements = controlElements.filter((element) => {
+        if (element.laneId === undefined) return false;
+        return lanePool.get(element.laneId) === pool.id;
+      });
+      checkCoverage(poolElements, `pool ${pool.name || pool.id}`);
+    }
+  } else {
+    checkCoverage(controlElements, `process ${graph.process.id}`);
+  }
+
+  // 4. Event definition matrix. A definition on a non-event is always invalid;
+  // a valid definition on the wrong event kind is just as broken.
+  for (const element of elements) {
+    if (element.eventDefinition === undefined) continue;
+    if (!EVENT_TYPES[element.type]) {
+      issues.push(
+        issue(
+          'invalid-event-def',
+          'error',
+          `${element.id} is ${element.type} and cannot carry an event definition`,
+          { elementId: element.id },
+        ),
+      );
+      continue;
+    }
+    if (!ALLOWED_DEFINITIONS[element.type][element.eventDefinition]) {
+      issues.push(
+        issue(
+          'invalid-event-def',
+          'error',
+          `${element.id} cannot be a ${element.eventDefinition} ${element.type.replace('bpmn:', '')}`,
+          { elementId: element.id },
+        ),
+      );
+    }
+  }
+
+  // 5. Boundary events attach to an activity and name a trigger.
+  const elementById = new Map(elements.map((element) => [element.id, element]));
+  for (const element of elements) {
+    if (element.type !== 'bpmn:BoundaryEvent') continue;
+    if (element.attachedTo === undefined) {
+      issues.push(
+        issue('boundary-bad-host', 'error', `${element.id} has no attachedTo host`, {
+          elementId: element.id,
+        }),
+      );
+    } else {
+      const host = elementById.get(element.attachedTo);
+      if (host && !isActivity(host.type)) {
+        issues.push(
+          issue(
+            'boundary-bad-host',
+            'error',
+            `${element.id} is attached to ${host.type} ${host.id}, not a task or subprocess`,
+            { elementId: element.id },
+          ),
+        );
+      }
+    }
+    if (element.eventDefinition === undefined) {
+      issues.push(
+        issue('boundary-no-trigger', 'warning', `${element.id} has no boundary trigger`, {
+          elementId: element.id,
+        }),
+      );
+    }
+  }
+
+  // 6. Link throw/catch pairs are named and unique. The layout stage relies on
+  // exactly one of each; an unpaired link is an error, not a cosmetic warning.
+  const linkNames = new Map<string, { throws: number; catches: number }>();
+  for (const element of elements) {
+    if (element.eventDefinition !== 'link') continue;
+    if (element.linkName === undefined || element.linkName.trim() === '') {
+      issues.push(
+        issue('link-unpaired', 'error', `${element.id} is a link event without linkName`, {
+          elementId: element.id,
+        }),
+      );
+      continue;
+    }
+    const entry = linkNames.get(element.linkName) ?? { throws: 0, catches: 0 };
+    if (element.type === 'bpmn:IntermediateThrowEvent') entry.throws += 1;
+    else if (element.type === 'bpmn:IntermediateCatchEvent') entry.catches += 1;
+    linkNames.set(element.linkName, entry);
+  }
+  for (const [name, entry] of linkNames) {
+    if (entry.throws === 1 && entry.catches === 1) continue;
+    issues.push(
+      issue(
+        'link-unpaired',
+        'error',
+        `link ${name} needs exactly one throw and one catch, found ${entry.throws} throw / ${entry.catches} catch`,
+      ),
+    );
+  }
+
+  // 7. Gateways need both directions; a one-out exclusive/event-based gateway
+  // has no decision to make and usually means a branch was dropped.
+  for (const element of elements) {
+    if (!GATEWAY_TYPES[element.type]) continue;
+    const incoming = flows.filter(
+      (flow) => flow.to === element.id && flow.kind !== 'association',
+    ).length;
+    const outgoing = flows.filter(
+      (flow) => flow.from === element.id && flow.kind !== 'association',
+    ).length;
+    if (incoming === 0) {
+      issues.push(
+        issue('gateway-no-in', 'error', `${element.id} gateway has no incoming flow`, {
+          elementId: element.id,
+        }),
+      );
+    }
+    if (outgoing === 0) {
+      issues.push(
+        issue('gateway-no-out', 'error', `${element.id} gateway has no outgoing flow`, {
+          elementId: element.id,
+        }),
+      );
+    } else if (
+      outgoing === 1 &&
+      (element.type === 'bpmn:ExclusiveGateway' ||
+        element.type === 'bpmn:EventBasedGateway')
+    ) {
+      issues.push(
+        issue('degenerate-gateway', 'warning', `${element.id} gateway has one outgoing flow`, {
+          elementId: element.id,
+        }),
+      );
+    }
+  }
+
+  return issues;
+}

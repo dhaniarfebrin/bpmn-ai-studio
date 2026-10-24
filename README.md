@@ -12,6 +12,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Artifacts and off-page links** — text annotations, data stores and groups; paired `link` events as off-page connectors; a detached lower box becomes a second pool, never a lane-less subprocess
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
+- **Semantic validation before render** — duplicate ids, dangling references, missing starts, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **Export** — download the current diagram as `.bpmn` or `.svg`
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
@@ -91,6 +92,7 @@ src/
     richGraphStorage.ts            # load/save/clear + editHistory cap
     richGraphParse.ts              # extractJson + preprocessRichGraph (tsx-friendly)
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
+    semanticValidate.ts            # semantic rules: ids, starts, event defs, boundary, links, gateways
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
     richGraphToRender.ts           # RichGraph → RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph → BPMN 2.0 XML
@@ -111,14 +113,15 @@ src/
 
 ## Pipeline
 
-Single semantic path — user prompt → LLM returns a full RichGraph JSON → normalize → diff against the graph currently on canvas → apply → serialize to BPMN 2.0 XML → lay out → validate → import into bpmn-js.
+Single semantic path — user prompt → LLM returns a full RichGraph JSON → normalize → semantic validate → diff against the graph currently on canvas → apply → serialize to BPMN 2.0 XML → lay out → validate → import into bpmn-js.
 
 - First prompt on empty state → `analyzeRichGraph(prompt)`.
 - Subsequent prompts → `editRichGraph(stripForEdit(currentGraph), prompt)`, which returns the fully updated RichGraph (no diffs, no patches).
 - Parse stage: fence stripping and `preprocessRichGraph`; one schema retry on failure; one compact retry when the model hits its output limit. The analyze prompt already asks for compact output — no `layout`, `description` and `attributes` only when essential, short ids — and forbids dropping any step, event, flow or artifact.
 - Diff stage: `graphDiff` compares the previous and next graphs. Property-only changes (`update-element`) are replayed in place by `applyGraphOps`; structural changes still rebuild the XML and re-import.
+- Semantic stage: `validateGraphSemantics` runs on the normalized graph before any XML is emitted. Errors (duplicate ids, dangling endpoints, missing start, invalid event definition for the event type, bad boundary host, unpaired link, gateway with no in/out flow) set the amber warning list and abort the import; warnings (multiple starts, missing end, boundary without trigger, one-out exclusive/event-based gateway) continue to render. The validator is a pure module and is covered by `semanticValidate.selfcheck.ts`.
 - Render stage: `richGraphToRenderGraph` runs `normalizeRichGraph` first, then assigns coordinates for missing layout; `graphToXml` emits BPMN semantics + DI. Artifacts (`bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`) take no lane; they sit on the base grid and the layout stage places them with their host. In a collaboration, an artifact's process comes from its `association` partner and a group's from one of its members; only leftovers fall back to the first process.
-- Link events: a pair of intermediate events with `eventDefinition: 'link'` and the same `linkName` is emitted as `bpmn:linkEventDefinition`; the pair is never joined by a sequence flow. A missing or unmatched `linkName` raises the `link-unpaired` normalize warning. Groups emit a `bpmn:Group` plus a `bpmn:CategoryValue`, and members reference it through `categoryValueRef`.
+- Link events: a pair of intermediate events with `eventDefinition: 'link'` and the same `linkName` is emitted as `bpmn:linkEventDefinition`; the pair is never joined by a sequence flow. A missing or unmatched `linkName` raises a `link-unpaired` normalize warning and a semantic error, which blocks the import. Groups emit a `bpmn:Group` plus a `bpmn:CategoryValue`, and members reference it through `categoryValueRef`.
 - Layout stage: `autoLayoutXml` sends that XML to `layout.worker.ts`, which runs `bpmn-auto-layout` 2.0.0-alpha.2. The call is disabled with `VITE_AUTO_LAYOUT=false` and times out after 5 s. In Node (selfchecks) the same call runs inline instead of in a worker.
 - Layout validation: `validateLayoutXml` (bpmn-moddle + geometry) rejects output with `pool-gap`, `edge-diagonal`, `edge-through-shape`, `node-outside-lane`, `lane-outside-participant`, `node-overlap`, `gateway-same-row`, or `parse-error`.
 - Fallback rule: a layout failure, validator rejection, or unparsable laid-out XML renders the base XML and adds a warning to the amber banner. A parse error in the base XML still aborts the import.
@@ -143,7 +146,7 @@ for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and the same selfcheck loop.
 
-Selfcheck files (13):
+Selfcheck files (14):
 
 - `autoLayout.selfcheck.ts`
 - `bpmnValidate.selfcheck.ts`
@@ -158,6 +161,7 @@ Selfcheck files (13):
 - `richGraphStrip.selfcheck.ts`
 - `richGraphToRender.selfcheck.ts`
 - `semanticRender.selfcheck.ts`
+- `semanticValidate.selfcheck.ts`
 
 The layout selfchecks run against `src/lib/fixtures/`: `twoPool.bpmn` and `rich.bpmn` (semantic XML in, laid-out XML out, re-parsed) and `rich-laid-out.bpmn` (checked-in alpha output that must satisfy every invariant).
 
