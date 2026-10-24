@@ -14,7 +14,9 @@ import {
   RICH_GRAPH_INTENT_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
+  RICH_GRAPH_OPS_PROMPT,
 } from './skill';
+import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -243,6 +245,22 @@ export async function explainRichGraph(
     opts,
   );
   return text.trim();
+}
+
+export async function proposeGraphOps(
+  current: RichGraphType,
+  prompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<GraphEditPlan> {
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}\n\n[REQ]\n${prompt}`;
+  const { text } = await collectStream(
+    [{ role: 'user', content }],
+    RICH_GRAPH_OPS_PROMPT,
+    customModel,
+    opts,
+  );
+  return parseGraphEditPlan(text);
 }
 
 export async function repairRichGraph(

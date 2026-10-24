@@ -4,6 +4,7 @@ import {
   determineIntent,
   editRichGraph,
   explainRichGraph,
+  proposeGraphOps,
   repairRichGraph,
 } from '@/lib/llmTransport';
 import { useAppStore } from '@/store/useAppStore';
@@ -20,6 +21,7 @@ import { validateLayoutXml } from '@/lib/layoutValidate';
 import type { LayoutValidation } from '@/lib/layoutValidate';
 import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -33,6 +35,7 @@ import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
 
 const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
+const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
@@ -501,9 +504,31 @@ export function useChatLogic() {
         return;
       }
 
-      let result: RichGraph = richGraph
-        ? await editRichGraph(richGraph, prompt, modelToUse, { signal: controller.signal })
-        : await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
+      const fullEdit = () =>
+        editRichGraph(richGraph as RichGraph, prompt, modelToUse, {
+          signal: controller.signal,
+        });
+
+      let result: RichGraph;
+      if (!richGraph) {
+        result = await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
+      } else if (OPS_EDIT_ENABLED) {
+        try {
+          const plan = await proposeGraphOps(richGraph, prompt, modelToUse, {
+            signal: controller.signal,
+          });
+          result = plan.needsFullGraph
+            ? await fullEdit()
+            : applyGraphEditPlan(richGraph, plan);
+        } catch (err) {
+          if (controller.signal.aborted) throw err;
+          // Invalid ops, a structural request or a provider failure falls back
+          // to the full-state edit path. The plan is never partially applied.
+          result = await fullEdit();
+        }
+      } else {
+        result = await fullEdit();
+      }
 
       // One bounded repair pass when deterministic validation would block the
       // render. The error text is fed back verbatim; a second failure falls

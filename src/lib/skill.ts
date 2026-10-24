@@ -189,3 +189,32 @@ You receive:
 [ERRORS] the semantic errors that blocked rendering
 
 Fix only what is required to clear the errors. Preserve every existing element and flow unless it is the direct cause of an error. Preserve ids, lanes, pools, artifacts and descriptions. Do not add new features, coordinates, or layout. Keep the graph valid under the same RichGraph rules and output the complete graph.`;
+
+export const RICH_GRAPH_OPS_PROMPT = `You edit an existing BPMN RichGraph by returning a small JSON edit plan, not the whole graph. Output raw JSON only — no fences, no prose.
+
+Return one of these shapes:
+
+1. Full-graph fallback when the change affects pools, lanes, process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, or more than 8 operations:
+{"needsFullGraph": true}
+
+2. Local edits:
+{
+  "description": "1-3 sentence user-facing summary of the new graph",
+  "ops": [
+    {"kind":"update-element","id":"existing-id","patch":{"name":"New name"}},
+    {"kind":"create-element","element":{"id":"new-id","type":"bpmn:ServiceTask","name":"New task","laneId":"lane-id"}},
+    {"kind":"remove-element","id":"existing-id"},
+    {"kind":"create-flow","flow":{"id":"new-flow","from":"a","to":"b","kind":"sequence"}},
+    {"kind":"remove-flow","id":"existing-flow"},
+    {"kind":"update-flow","id":"existing-flow","patch":{"label":"approved"}}
+  ]
+}
+
+Rules:
+- Preserve existing ids. Generate unique short ids for new elements/flows.
+- Only include changed fields in "patch".
+- A new element must have id, type, name and laneId when the graph has lanes.
+- A new flow must reference existing or newly created element ids; remove attached flows when removing an element.
+- Do not include layout/coordinates, meta, editHistory, pools, lanes, or the full graph.
+- If the request is ambiguous or needs a structural change, return {"needsFullGraph": true}.
+- Keep the JSON schema-valid and output only the object.`;

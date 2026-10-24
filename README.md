@@ -14,6 +14,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
+- **Model-emitted ops** — local edits return a compact operation plan (update/create/remove element or flow) that is applied deterministically; structural requests fall back to the full-graph edit. Set `VITE_OPS_EDIT=false` to disable the ops path.
 - **Incremental apply and structural review** — supported element/flow changes apply in place; edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus; property-only edits apply directly. The same dialog handles manual-edit discard and `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
@@ -96,6 +97,7 @@ src/
     richGraphStorage.ts            # load/save/clear + editHistory cap
     richGraphParse.ts              # extractJson + preprocessRichGraph (tsx-friendly)
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
+    richGraphOps.ts                # model edit plan -> deterministic graph operations
     bpmnImport.ts                  # BPMN XML -> RichGraph, loss report, unsupported-element rejection
     semanticValidate.ts            # semantic rules: ids, starts, event defs, boundary, links, gateways
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
@@ -136,6 +138,7 @@ Single semantic path — user prompt → LLM returns a full RichGraph JSON → n
 - First prompt on empty state → `analyzeRichGraph(prompt)`.
 - Subsequent prompts → `editRichGraph(stripForEdit(currentGraph), prompt)`, which returns the fully updated RichGraph (no diffs, no patches).
 - Parse stage: fence stripping and `preprocessRichGraph`; one schema retry on failure; one compact retry when the model hits its output limit. The analyze prompt already asks for compact output — no `layout`, `description` and `attributes` only when essential, short ids — and forbids dropping any step, event, flow or artifact.
+- Ops stage: for an existing graph, `proposeGraphOps` asks for a compact `{ ops }` plan. `applyGraphEditPlan` applies it to a copy, validates the result and returns the new graph. `needsFullGraph` or any invalid op falls back to `editRichGraph`.
 - Diff stage: `graphDiff` compares the previous and next graphs. `applyGraphOps` replays property updates and supported create/remove/reconnect ops in place when `sameContainers` confirms pools, lanes and process identity are unchanged. Pool/lane changes, hosted shapes, artifacts, timer/loop/conditional creates and non-sequence flows still rebuild the XML and re-import.
 - Semantic stage: `validateGraphSemantics` runs on the normalized graph before any XML is emitted. Errors (duplicate ids, dangling endpoints, invalid event definition for the event type, bad boundary host, unpaired link, gateway with no in/out flow) set the amber warning list and abort the import; warnings (no start, multiple starts, missing end, boundary without trigger, one-out exclusive/event-based gateway) continue to render. BPMN permits a process with no Start Event, so that case is a warning, not a blocker. The validator is a pure module and is covered by `semanticValidate.selfcheck.ts`.
 - Render stage: `richGraphToRenderGraph` runs `normalizeRichGraph` first, then assigns coordinates for missing layout; `graphToXml` emits BPMN semantics + DI. Artifacts (`bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`) take no lane; they sit on the base grid and the layout stage places them with their host. In a collaboration, an artifact's process comes from its `association` partner and a group's from one of its members; only leftovers fall back to the first process.
@@ -168,7 +171,7 @@ bun run e2e
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
-Selfcheck files (15):
+Selfcheck files (16):
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`
@@ -180,6 +183,7 @@ Selfcheck files (15):
 - `providers.selfcheck.ts`
 - `richGraphNormalize.selfcheck.ts`
 - `richGraphParse.selfcheck.ts`
+- `richGraphOps.selfcheck.ts`
 - `richGraphSchema.selfcheck.ts`
 - `richGraphStrip.selfcheck.ts`
 - `richGraphToRender.selfcheck.ts`
@@ -213,7 +217,8 @@ The same live setup was used to exercise the agent loop:
 
 - a question about the approval gateway made two API posts (intent classification + explanation), returned an answer that cited `gateway_approval` and the two end events, and left every element id and flow unchanged;
 - a graph seeded with an invalid `link` StartEvent plus a rename prompt made two posts (edit + repair), removed the invalid event definition, and rendered 24 shapes with only the existing lane-coverage warnings;
-- a lane-change prompt opened the custom review modal with `1 elements updated`; choosing **Apply change** added the `Legal` lane and moved the task; repeating the prompt and choosing **Keep current diagram** left the lane and task unchanged.
+- a lane-change prompt opened the custom review modal with `1 elements updated`; choosing **Apply change** added the `Legal` lane and moved the task; repeating the prompt and choosing **Keep current diagram** left the lane and task unchanged;
+- a rename command returned one ops plan in a single API call and applied without a full-graph response.
 
 ## Layout notes
 

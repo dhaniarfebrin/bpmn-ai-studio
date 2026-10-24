@@ -164,6 +164,38 @@ const server = http.createServer(async (req, res) => {
     }));
     return;
   }
+  if (system.includes('small JSON edit plan')) {
+    if (user.includes("new lane called 'Legal'") || user.includes('break semantic')) {
+      send(res, JSON.stringify({ needsFullGraph: true }));
+      return;
+    }
+    if (user.includes('Notify Legal') && state?.elements) {
+      const task = state.elements.find((element) => element.type.endsWith('Task'));
+      if (task && !state.elements.some((element) => element.id === 'task_notify_legal')) {
+        send(res, JSON.stringify({
+          description: 'Added a Notify Legal service task.',
+          ops: [
+            {
+              kind: 'create-element',
+              element: {
+                id: 'task_notify_legal',
+                type: 'bpmn:ServiceTask',
+                name: 'Notify Legal',
+                ...(task.laneId ? { laneId: task.laneId } : {}),
+              },
+            },
+            {
+              kind: 'create-flow',
+              flow: { id: 'flow_notify_legal', from: task.id, to: 'task_notify_legal', kind: 'sequence' },
+            },
+          ],
+        }));
+        return;
+      }
+    }
+    send(res, JSON.stringify({ needsFullGraph: true }));
+    return;
+  }
   if (system.includes('BPMN 2.0 process editor')) {
     send(res, JSON.stringify(editGraph(state, user)));
     return;

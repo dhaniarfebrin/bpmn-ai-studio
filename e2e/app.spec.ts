@@ -256,7 +256,12 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
   await openApp(page);
   await importCoverage(page);
 
+  let apiCalls = 0;
+  page.on('request', (request) => {
+    if (request.url().includes('/v1/chat/completions')) apiCalls += 1;
+  });
   await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  expect(apiCalls).toBe(1);
   await expect
     .poll(async () =>
       page.evaluate(() => {

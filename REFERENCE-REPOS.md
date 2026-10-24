@@ -184,7 +184,7 @@ Milestone 3 is partially implemented and live-verified:
 
 Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the custom review modal, Apply added the `Legal` lane and moved the task, Cancel left the graph unchanged. `bun run test` is now the single selfcheck command.
 
-Hybrid apply is partially implemented: supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged, with a full-import fallback for container/hosted/artifact cases. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Model-emitted ops and manual-edit preservation remain open, as do vision input (opt-in) and all corporate/backend items.
+Hybrid apply is implemented for local edits: the model returns a compact op plan, `applyGraphEditPlan` validates it deterministically, and structural requests or invalid plans fall back to full-graph editing. Supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Remaining: import residual, bundle split, prompt auto-grow/token budget, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 
