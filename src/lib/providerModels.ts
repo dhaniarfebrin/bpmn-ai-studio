@@ -33,7 +33,8 @@ async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
     return gptModels;
   } catch (error) {
     throw new Error(
-      `Failed to fetch OpenAI models: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to fetch OpenAI models: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -62,7 +63,8 @@ async function fetchAnthropicModels(apiKey: string): Promise<ModelOption[]> {
     return models;
   } catch (error) {
     throw new Error(
-      `Failed to fetch Anthropic models: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to fetch Anthropic models: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }
@@ -98,7 +100,8 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
     return models;
   } catch (error) {
     throw new Error(
-      `Failed to fetch Gemini models: ${error instanceof Error ? error.message : String(error)}`
+      `Failed to fetch Gemini models: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error }
     );
   }
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
 import { ChatWindow } from '@/features/chat/ChatWindow';
@@ -9,11 +9,7 @@ import './App.css';
 
 function App() {
   const isConfigured = useAppStore((state) => state.isConfigured);
-  const [settingsOpen, setSettingsOpen] = useState(!isConfigured);
-
-  useEffect(() => {
-    setSettingsOpen(!isConfigured);
-  }, [isConfigured]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-slate-100">
@@ -37,7 +33,7 @@ function App() {
         </button>
       </BpmnModelerProvider>
 
-      <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <SettingsModal open={!isConfigured || settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }
