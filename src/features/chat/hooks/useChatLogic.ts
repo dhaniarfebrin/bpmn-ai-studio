@@ -25,6 +25,7 @@ import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpm
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import type { ChatMessage } from '../types';
+import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
@@ -52,6 +53,28 @@ function summarizeOps(ops: GraphOp[]): string {
   if (updated) parts.push(`${updated} elements updated`);
   if (flowChanges) parts.push(`${flowChanges} flow changes`);
   return parts.join(', ') || 'metadata-only change';
+}
+
+function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): string[] {
+  const prevById = new Map(prev.elements.map((element) => [element.id, element] as const));
+  const nextById = new Map(next.elements.map((element) => [element.id, element] as const));
+  const label = (element: { type: string; id: string; name: string } | undefined) =>
+    element
+      ? `${element.type.replace('bpmn:', '')} "${element.name || element.id}"`
+      : 'element';
+  const details: string[] = [];
+  for (const op of ops) {
+    if (op.kind === 'create-element') details.push(`Added ${label(op.element)}`);
+    else if (op.kind === 'remove-element') details.push(`Removed ${label(prevById.get(op.id))}`);
+    else if (op.kind === 'update-element') details.push(`Updated ${label(nextById.get(op.id))}`);
+    else if (op.kind === 'create-flow') details.push(`Added flow ${op.flow.id}`);
+    else if (op.kind === 'remove-flow') details.push(`Removed flow ${op.id}`);
+    else if (op.kind === 'update-flow') details.push(`Updated flow ${op.id}`);
+  }
+  const MAX = 8;
+  return details.length > MAX
+    ? [...details.slice(0, MAX), `+${details.length - MAX} more changes`]
+    : details;
 }
 
 type ConnectionElement = {
@@ -226,6 +249,9 @@ export function useChatLogic() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
+  const confirmIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
   const updateMessages = useCallback((updater: (prev: ChatMessage[]) => ChatMessage[]) => {
@@ -235,6 +261,32 @@ export function useChatLogic() {
       return next;
     });
   }, []);
+
+  const requestConfirmation = useCallback(
+    (request: Omit<ConfirmRequest, 'id'>) =>
+      new Promise<boolean>((resolve) => {
+        confirmResolverRef.current?.(false);
+        confirmIdRef.current += 1;
+        confirmResolverRef.current = resolve;
+        setConfirmRequest({ ...request, id: `confirm-${confirmIdRef.current}` });
+      }),
+    [],
+  );
+
+  const resolveConfirmation = useCallback((confirmed: boolean) => {
+    const resolve = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    setConfirmRequest(null);
+    resolve?.(confirmed);
+  }, []);
+
+  useEffect(
+    () => () => {
+      confirmResolverRef.current?.(false);
+      confirmResolverRef.current = null;
+    },
+    [],
+  );
 
   const { getModeler, setBpmnImporter } = useBpmnModeler();
   // The graph the canvas currently shows; only updated when the modeler is in sync.
@@ -329,9 +381,14 @@ export function useChatLogic() {
       const liveXml = await readXml(modeler);
       const previousXml = appliedXmlRef.current;
       if (previousXml && liveXml && liveXml !== previousXml) {
-        const ok = window.confirm(
-          'Discard unsaved manual canvas edits and import this file?',
-        );
+        const ok = await requestConfirmation({
+          title: 'Discard manual canvas edits?',
+          description: `Importing ${fileName} will replace the current diagram and any manual edits.`,
+          details: ['The file itself is not modified. This only replaces the canvas and stored graph.'],
+          confirmLabel: 'Discard and import',
+          cancelLabel: 'Keep current diagram',
+          destructive: true,
+        });
         if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
       }
 
@@ -356,7 +413,7 @@ export function useChatLogic() {
         { role: 'assistant', display: summary, payload: summary },
       ]);
     },
-    [getModeler, setRichGraph, updateMessages],
+    [getModeler, requestConfirmation, setRichGraph, updateMessages],
   );
 
   useEffect(() => {
@@ -450,14 +507,25 @@ export function useChatLogic() {
       const previousGraph = appliedGraphRef.current;
       if (previousGraph) {
         const preview = diffGraphs(previousGraph, result);
-        if (
-          preview.structural &&
-          preview.ops.length > 0 &&
-          !window.confirm(`Apply structural change?
-
-${summarizeOps(preview.ops)}`)
-        ) {
-          return;
+        if (preview.structural && preview.ops.length > 0) {
+          const ok = await requestConfirmation({
+            title: 'Apply structural change?',
+            description: `This change adds, removes or reconnects diagram elements (${summarizeOps(preview.ops)}).`,
+            details: describeOps(previousGraph, result, preview.ops),
+            confirmLabel: 'Apply change',
+            cancelLabel: 'Keep current diagram',
+          });
+          if (!ok) {
+            updateMessages((prev) => [
+              ...prev,
+              {
+                role: 'assistant',
+                display: 'Structural change discarded. The diagram was not modified.',
+                payload: 'Structural change discarded. The diagram was not modified.',
+              },
+            ]);
+            return;
+          }
         }
       }
 
@@ -480,9 +548,15 @@ ${summarizeOps(preview.ops)}`)
           const prevXml = appliedXmlRef.current;
           const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
           if (discardConfirm) {
-            const ok = window.confirm(
-              'Discard unsaved manual canvas edits and rebuild from the AI response?',
-            );
+            const ok = await requestConfirmation({
+              title: 'Discard manual canvas edits?',
+              description:
+                'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
+              details: ['Manual edits cannot be recovered after this point.'],
+              confirmLabel: 'Discard and apply',
+              cancelLabel: 'Keep manual edits',
+              destructive: true,
+            });
             if (!ok) {
               setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
               setLastFailedInput(prompt);
@@ -561,6 +635,7 @@ ${summarizeOps(preview.ops)}`)
       renderError,
       lastFailedInput,
       progress,
+      confirmRequest,
       isConfigured,
       provider,
       defaultModel,
@@ -571,6 +646,7 @@ ${summarizeOps(preview.ops)}`)
       setSelectedModel,
       setRenderError,
       setLastFailedInput,
+      resolveConfirmation,
       handleRetry,
       onSubmit,
       cancel,

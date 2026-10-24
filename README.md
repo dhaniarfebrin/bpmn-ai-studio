@@ -14,7 +14,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
-- **Structural change review** — edits that add, remove or reconnect elements ask for confirmation with a change summary; property-only edits apply directly
+- **Structural change review** — edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus; property-only edits apply directly. The same dialog handles manual-edit discard and `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line
@@ -80,7 +80,8 @@ src/
       ChatWindow.tsx               # floating prompt card + response panel
       chatHistoryStorage.ts        # last 50 messages in bpmn-studio.chat.v1
       hooks/useChatLogic.ts        # submit, diff/apply, render, persistence, cancel
-      components/                  # prompt card, response panel, alert banners
+      components/                  # prompt card, response panel, alert banners,
+                                   # ConfirmDialog (structural/manual-edit review)
       types.ts
   components/
     SettingsModal.tsx
@@ -148,11 +149,11 @@ bun run build
 # Lint
 bun run lint
 
-# Selfchecks (no test framework needed; Node 22.12+ — required by bpmn-auto-layout 2.0)
-for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
+# Selfchecks (Node 22.12+ — required by bpmn-auto-layout 2.0)
+bun run test
 ```
 
-CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and the same selfcheck loop.
+CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The runner is `scripts/run-selfchecks.mjs`.
 
 Selfcheck files (15):
 
@@ -192,7 +193,6 @@ A manual DeepSeek + Chromium run (2026-10-24) submitted a two-pool contract prom
 - a `.bpmn` export that re-parsed with the same invariants, with no amber fallback banner.
 
 This is happy-path evidence for the artifact and link paths, not a claim of pixel fidelity with a hand-drawn reference. Overlay-only features (sticky notes, numbered badges, custom `+` markers) remain out of scope.
-This is happy-path evidence for the artifact and link paths, not a claim of pixel fidelity with a hand-drawn reference. Overlay-only features (sticky notes, numbered badges, custom `+` markers) remain out of scope.
 
 ### Agent loop
 
@@ -200,7 +200,7 @@ The same live setup was used to exercise the agent loop:
 
 - a question about the approval gateway made two API posts (intent classification + explanation), returned an answer that cited `gateway_approval` and the two end events, and left every element id and flow unchanged;
 - a graph seeded with an invalid `link` StartEvent plus a rename prompt made two posts (edit + repair), removed the invalid event definition, and rendered 24 shapes with only the existing lane-coverage warnings;
-- a lane-change prompt opened the structural confirmation with `1 elements updated`. The automated run did not complete the dialog acceptance, so the apply-after-approval branch remains manually verified only.
+- a lane-change prompt opened the custom review modal with `1 elements updated`; choosing **Apply change** added the `Legal` lane and moved the task; repeating the prompt and choosing **Keep current diagram** left the lane and task unchanged.
 
 ## Layout notes
 

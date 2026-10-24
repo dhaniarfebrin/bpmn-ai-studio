@@ -182,9 +182,9 @@ Milestone 3 is partially implemented and live-verified:
 - one bounded semantic repair pass on validation errors;
 - structural diff confirmation before applying a change.
 
-Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the structural confirmation with `1 elements updated`. Accepting the dialog was not completed by the automated run.
+Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the custom review modal, Apply added the `Legal` lane and moved the task, Cancel left the graph unchanged. `bun run test` is now the single selfcheck command.
 
-Still open from the sequence below: model-emitted edit ops/hybrid apply, a real test runner and browser E2E in CI, vision input (opt-in), and all corporate/backend items.
+Still open from the sequence below: model-emitted edit ops/hybrid apply, a committed browser E2E in CI, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 

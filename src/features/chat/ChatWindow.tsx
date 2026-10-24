@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
 import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
+import { ConfirmDialog } from './components/ConfirmDialog';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
@@ -23,6 +24,11 @@ export function ChatWindow() {
         messages={state.messages}
         isLoading={state.isLoading}
         progress={state.progress}
+      />
+
+      <ConfirmDialog
+        request={state.confirmRequest}
+        onResolve={actions.resolveConfirmation}
       />
 
       <FloatingPromptCard
