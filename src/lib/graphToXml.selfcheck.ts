@@ -313,4 +313,86 @@ assert(
   `9: subprocess bounds ${subBounds.width}x${subBounds.height} not expanded past own ${ownSub.width}x${ownSub.height}`,
 );
 
+// Check 10: artifacts, groups and link events in a two-pool collaboration
+const artifactPoolGraph: RenderGraph = {
+  processName: 'Artifact Collab',
+  hasCollaboration: true,
+  pools: [
+    { id: 'Pool_A', name: 'Alpha' },
+    { id: 'Pool_B', name: 'Beta' },
+  ],
+  lanes: [
+    { id: 'Lane_A1', name: 'Alpha 1', order: 0, poolId: 'Pool_A' },
+    { id: 'Lane_B1', name: 'Beta 1', order: 0, poolId: 'Pool_B' },
+  ],
+  nodes: [
+    { id: 'S_A', type: 'bpmn:StartEvent', name: 'SA', laneId: 'Lane_A1', center: { x: 40, y: 40 }, scale: 1 },
+    { id: 'T_A', type: 'bpmn:Task', name: 'TA', laneId: 'Lane_A1', group: 'Manual', center: { x: 140, y: 40 }, scale: 1 },
+    { id: 'AN', type: 'bpmn:TextAnnotation', name: 'Note', text: 'hello <world>', center: { x: 40, y: 140 }, scale: 1 },
+    { id: 'DS', type: 'bpmn:DataStoreReference', name: 'Store', center: { x: 140, y: 140 }, scale: 1 },
+    { id: 'GRP', type: 'bpmn:Group', name: 'Manual', center: { x: 240, y: 40 }, scale: 1 },
+    { id: 'LT', type: 'bpmn:IntermediateThrowEvent', name: 'Throw', eventDefinition: 'link', linkName: 'L1', laneId: 'Lane_B1', center: { x: 40, y: 340 }, scale: 1 },
+    { id: 'LC', type: 'bpmn:IntermediateCatchEvent', name: 'Catch', eventDefinition: 'link', linkName: 'L1', laneId: 'Lane_B1', center: { x: 140, y: 340 }, scale: 1 },
+    { id: 'T_B', type: 'bpmn:Task', name: 'TB', laneId: 'Lane_B1', center: { x: 240, y: 340 }, scale: 1 },
+  ],
+  flows: [
+    { id: 'F1', from: 'S_A', to: 'T_A', kind: 'sequence' },
+    { id: 'AS1', from: 'T_A', to: 'AN', kind: 'association' },
+    { id: 'AS2', from: 'T_A', to: 'DS', kind: 'association' },
+    { id: 'F2', from: 'LC', to: 'T_B', kind: 'sequence' },
+    { id: 'M1', from: 'T_A', to: 'T_B', kind: 'message' },
+  ],
+};
+const artifactXml = graphToXml(artifactPoolGraph);
+assert(/\n {2}<bpmn:dataStore id="DataStore_DS" name="Store" \/>/.test(artifactXml), '10: root dataStore missing');
+assert(artifactXml.includes('<bpmn:dataStoreReference id="DS" name="Store" dataStoreRef="DataStore_DS" />'), '10: dataStoreReference missing');
+assert(artifactXml.includes('<bpmn:textAnnotation id="AN">'), '10: textAnnotation missing');
+assert(artifactXml.includes('<bpmn:text>hello &lt;world&gt;</bpmn:text>'), '10: annotation text missing or unescaped');
+assert(artifactXml.includes('<bpmn:category id="Category_GRP"><bpmn:categoryValue id="CategoryValue_GRP" value="Manual" /></bpmn:category>'), '10: category/categoryValue missing');
+assert(artifactXml.includes('<bpmn:group id="GRP" categoryValueRef="CategoryValue_GRP" />'), '10: group missing');
+assert(countMatches(artifactXml, /<bpmn:categoryValueRef>CategoryValue_GRP<\/bpmn:categoryValueRef>/g) === 1, '10: member categoryValueRef missing or duplicated');
+assert(artifactXml.includes('<bpmn:linkEventDefinition id="LinkDef_LT" name="L1" />'), '10: throw linkEventDefinition missing');
+assert(artifactXml.includes('<bpmn:linkEventDefinition id="LinkDef_LC" name="L1" />'), '10: catch linkEventDefinition missing');
+assert(artifactXml.includes('name="Alpha"') && artifactXml.includes('name="Beta"'), '10: participants missing');
+assert(countMatches(artifactXml, /<bpmn:participant /g) === 2, '10: participant count');
+assert(countMatches(artifactXml, /<bpmn:messageFlow /g) === 1, '10: messageFlow count');
+assert(countMatches(artifactXml, /<bpmn:association id="AS/g) === 2, '10: associations missing');
+
+// Check 11: single-pool root extras survive both buildSimple and buildWithLanes
+const simpleArtifactGraph: RenderGraph = {
+  processName: 'Solo Artifacts',
+  hasCollaboration: false,
+  pools: [],
+  lanes: [],
+  nodes: [
+    { id: 'T', type: 'bpmn:Task', name: 'T', group: 'G', center: { x: 40, y: 40 }, scale: 1 },
+    { id: 'DS', type: 'bpmn:DataStoreReference', name: 'Store', center: { x: 40, y: 120 }, scale: 1 },
+    { id: 'GRP', type: 'bpmn:Group', name: 'G', center: { x: 140, y: 40 }, scale: 1 },
+  ],
+  flows: [{ id: 'AS1', from: 'T', to: 'DS', kind: 'association' }],
+};
+const simpleArtifactXml = graphToXml(simpleArtifactGraph);
+assert(simpleArtifactXml.includes('<bpmn:dataStore id="DataStore_DS"'), '11: buildSimple lost dataStore');
+assert(simpleArtifactXml.includes('<bpmn:categoryValue id="CategoryValue_GRP" value="G"'), '11: buildSimple lost category');
+assert(simpleArtifactXml.includes('<bpmn:group id="GRP" categoryValueRef="CategoryValue_GRP" />'), '11: buildSimple lost group');
+assert(simpleArtifactXml.includes('<bpmn:categoryValueRef>CategoryValue_GRP</bpmn:categoryValueRef>'), '11: buildSimple lost member ref');
+
+const laneArtifactGraph: RenderGraph = {
+  processName: 'Laned Artifacts',
+  hasCollaboration: true,
+  pools: [{ id: 'Pool_L', name: 'Laned' }],
+  lanes: [{ id: 'Lane_L', name: 'Only', order: 0, poolId: 'Pool_L' }],
+  nodes: [
+    { id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'Lane_L', group: 'G', center: { x: 40, y: 40 }, scale: 1 },
+    { id: 'AN', type: 'bpmn:TextAnnotation', name: 'N', text: 'note', center: { x: 40, y: 120 }, scale: 1 },
+    { id: 'GRP', type: 'bpmn:Group', name: 'G', center: { x: 140, y: 40 }, scale: 1 },
+  ],
+  flows: [{ id: 'AS1', from: 'T', to: 'AN', kind: 'association' }],
+};
+const laneArtifactXml = graphToXml(laneArtifactGraph);
+assert(laneArtifactXml.includes('<bpmn:textAnnotation id="AN">'), '11: buildWithLanes lost textAnnotation');
+assert(laneArtifactXml.includes('<bpmn:category id="Category_GRP">'), '11: buildWithLanes lost category');
+assert(laneArtifactXml.includes('<bpmn:group id="GRP" categoryValueRef="CategoryValue_GRP" />'), '11: buildWithLanes lost group');
+assert(laneArtifactXml.includes('<bpmn:categoryValueRef>CategoryValue_GRP</bpmn:categoryValueRef>'), '11: buildWithLanes lost member ref');
+
 console.log('graphToXml selfcheck PASS');

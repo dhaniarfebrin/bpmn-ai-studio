@@ -22,7 +22,10 @@ export type RenderGraph = {
     laneId?: string;
     center: { x: number; y: number };
     scale: number;
-    eventDefinition?: 'message' | 'timer';
+    eventDefinition?: 'message' | 'timer' | 'link';
+    linkName?: string;
+    text?: string;
+    group?: string;
     subprocessId?: string;
     attachedTo?: string;
     cancelActivity?: boolean;
@@ -116,6 +119,38 @@ function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
   return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
+// Root-level definitions: one dataStore per reference, one category per group.
+function rootExtrasXml(nodes: RenderGraph['nodes']): string {
+  const out: string[] = [];
+  for (const n of nodes) {
+    if (n.type === 'bpmn:DataStoreReference') {
+      out.push(`  <bpmn:dataStore id="DataStore_${n.id}"${n.name ? ` name="${esc(n.name)}"` : ''} />`);
+    } else if (n.type === 'bpmn:Group') {
+      out.push(`  <bpmn:category id="Category_${n.id}"><bpmn:categoryValue id="CategoryValue_${n.id}" value="${esc(n.name ?? n.id)}" /></bpmn:category>`);
+    }
+  }
+  return out.join('\n');
+}
+
+// Group name → its categoryValue id. Members point at the category value, never the group.
+function groupCategoryValues(nodes: RenderGraph['nodes']): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of nodes) if (n.type === 'bpmn:Group' && n.name) out.set(n.name, `CategoryValue_${n.id}`);
+  return out;
+}
+
+// categoryValueRef is a FlowElement child: append it whether the element self-closes or not.
+function appendChild(el: string, child: string): string {
+  const tail = el.trimEnd();
+  if (tail.endsWith('/>')) {
+    const head = tail.slice(0, -2).trimEnd();
+    const tag = /^<([^\s/>]+)/.exec(head.trimStart())?.[1] ?? '';
+    return `${head}>\n      ${child}\n    </${tag}>`;
+  }
+  const close = tail.lastIndexOf('</');
+  return `${tail.slice(0, close).trimEnd()}\n      ${child}\n${tail.slice(close)}`;
+}
+
 function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string): string {
   const name = n.name ? ` name="${esc(n.name)}"` : '';
   if (n.type === 'bpmn:DataObjectReference') {
@@ -126,12 +161,25 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
     if (!n.eventDefinition) return `    <bpmn:boundaryEvent${attrs} />`;
     return `    <bpmn:boundaryEvent${attrs}>\n      <bpmn:${n.eventDefinition}EventDefinition />\n    </bpmn:boundaryEvent>`;
   }
+  if (n.type === 'bpmn:TextAnnotation') {
+    return `    <bpmn:textAnnotation id="${n.id}">\n      <bpmn:text>${esc(n.text ?? n.name ?? '')}</bpmn:text>\n    </bpmn:textAnnotation>`;
+  }
+  if (n.type === 'bpmn:DataStoreReference') {
+    return `    <bpmn:dataStoreReference id="${n.id}"${name} dataStoreRef="DataStore_${n.id}" />`;
+  }
+  if (n.type === 'bpmn:Group') {
+    return `    <bpmn:group id="${n.id}" categoryValueRef="CategoryValue_${n.id}" />`;
+  }
   const tag = typeToXmlTag(n.type);
   const attrs = ` id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
   const isIntermediate =
     n.type === 'bpmn:IntermediateThrowEvent' || n.type === 'bpmn:IntermediateCatchEvent';
   if (!isIntermediate || !n.eventDefinition) return `    <${tag}${attrs} />`;
-  return `    <${tag}${attrs}>\n      <bpmn:${n.eventDefinition}EventDefinition />\n    </${tag}>`;
+  const def =
+    n.eventDefinition === 'link'
+      ? `<bpmn:linkEventDefinition id="LinkDef_${n.id}" name="${esc(n.linkName ?? n.name ?? '')}" />`
+      : `<bpmn:${n.eventDefinition}EventDefinition />`;
+  return `    <${tag}${attrs}>\n      ${def}\n    </${tag}>`;
 }
 
 function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
@@ -189,17 +237,26 @@ function emitSemantics(
     return ca === containerId(b) ? ca : null;
   };
   const emitted = new Set<string>();
+  const groupRefs = groupCategoryValues(nodes);
+  // Artifacts and root elements are not FlowElements, so they cannot carry the ref.
+  const NO_GROUP_REF: Record<string, true> = {
+    'bpmn:Group': true,
+    'bpmn:TextAnnotation': true,
+    'bpmn:DataObjectReference': true,
+    'bpmn:DataStoreReference': true,
+  };
 
   const emitContainer = (container: string | null): string => {
     const out: string[] = [];
     for (const n of nodes) {
       if (emitted.has(n.id) || containerId(n) !== container) continue;
       emitted.add(n.id);
-      out.push(
+      const xml =
         n.type === 'bpmn:SubProcess'
           ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
-          : nodeSemanticXml(n, defaults.get(n.id)),
-      );
+          : nodeSemanticXml(n, defaults.get(n.id));
+      const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
+      out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
     }
     for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));
     return out.join('\n');
@@ -276,16 +333,17 @@ export function graphToXml(graph: RenderGraph): string {
   const bmap = new Map<string, Bounds>();
   for (const n of graph.nodes) bmap.set(n.id, nodeBounds(n.type, n.center, n.scale));
   applyContainerBounds(graph.nodes, bmap);
+  const rootExtras = rootExtrasXml(graph.nodes);
 
-  if (graph.pools.length >= 2) return buildMultiPool(graph, edges, bmap);
+  if (graph.pools.length >= 2) return buildMultiPool(graph, edges, bmap, rootExtras);
 
   const hasLanes = graph.lanes.length > 0;
 
-  if (!hasLanes) return buildSimple(graph, edges, bmap);
-  return buildWithLanes(graph, edges, bmap);
+  if (!hasLanes) return buildSimple(graph, edges, bmap, rootExtras);
+  return buildWithLanes(graph, edges, bmap, rootExtras);
 }
 
-function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
+function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>, rootExtras: string): string {
   const processId = 'Process_1';
   const defaults = defaultFlowIds(graph);
   const semantics = emitSemantics(graph.nodes, edges, defaults);
@@ -294,7 +352,7 @@ function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  return wrap('', processXml(processId, semantics, ''), processId, shapes, edgesXml);
+  return wrap('', processXml(processId, semantics, ''), processId, shapes, edgesXml, rootExtras);
 }
 
 function computeLaneBoundaries(
@@ -329,7 +387,7 @@ function computeLaneBoundaries(
   return boundaries;
 }
 
-function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
+function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>, rootExtras: string): string {
   const processId = 'Process_1';
   const collabId = 'Collaboration_1';
   const participantId = 'Participant_1';
@@ -379,21 +437,40 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     .filter(Boolean).join('\n');
 
   const collab = `  <bpmn:collaboration id="${collabId}">\n    <bpmn:participant id="${participantId}" name="${esc(poolName)}" processRef="${processId}" />\n  </bpmn:collaboration>`;
-  return wrap(collab, processXml(processId, semantics, ''), collabId, shapes, edgesXml);
+  return wrap(collab, processXml(processId, semantics, ''), collabId, shapes, edgesXml, rootExtras);
 }
 
 // Two or more pools: one collaboration, one process per pool, cross-pool flows as message flows.
-function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>): string {
+function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>, rootExtras: string): string {
   const collabId = 'Collaboration_1';
   const defaults = defaultFlowIds(graph);
   const laneById = new Map(graph.lanes.map(l => [l.id, l]));
   const poolIndexById = new Map(graph.pools.map((p, i) => [p.id, i + 1] as const));
 
-  // element → pool index; unresolvable lanes fall back to Process_1
+  // element → pool index. Lane-less artifacts inherit the pool of their association
+  // partner or (for a Group) one of their members; anything else falls back to Process_1.
   const nodePool = new Map<string, number>();
   for (const n of graph.nodes) {
     const lane = n.laneId ? laneById.get(n.laneId) : undefined;
-    nodePool.set(n.id, (lane?.poolId ? poolIndexById.get(lane.poolId) : undefined) ?? 1);
+    const pool = lane?.poolId ? poolIndexById.get(lane.poolId) : undefined;
+    if (pool !== undefined) nodePool.set(n.id, pool);
+  }
+  for (const n of graph.nodes) {
+    if (nodePool.has(n.id)) continue;
+    if (n.type === 'bpmn:Group') {
+      const member = graph.nodes.find((m) => m.group === n.name && nodePool.has(m.id));
+      if (member) nodePool.set(n.id, nodePool.get(member.id)!);
+      continue;
+    }
+    const assoc = edges.find(
+      (e) => e.kind === 'association' && (e.sourceId === n.id || e.targetId === n.id),
+    );
+    const other = assoc ? (assoc.sourceId === n.id ? assoc.targetId : assoc.sourceId) : undefined;
+    const pool = other ? nodePool.get(other) : undefined;
+    if (pool !== undefined) nodePool.set(n.id, pool);
+  }
+  for (const n of graph.nodes) {
+    if (!nodePool.has(n.id)) nodePool.set(n.id, 1);
   }
 
   const intraByPool = new Map<number, Edge[]>();
@@ -492,7 +569,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  return wrap(collab, processBlocks.join('\n'), collabId, shapes, edgesXml);
+  return wrap(collab, processBlocks.join('\n'), collabId, shapes, edgesXml, rootExtras);
 }
 
 function wrap(
@@ -501,10 +578,11 @@ function wrap(
   planeEl: string,
   shapes: string,
   edgesXml: string,
+  rootExtras: string,
 ): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions ${XMLNS} id="Definitions_1">
-${collabBlock ? collabBlock + '\n' : ''}${processesXml}
+${rootExtras ? rootExtras + '\n' : ''}${collabBlock ? collabBlock + '\n' : ''}${processesXml}
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="${planeEl}">
 ${shapes}

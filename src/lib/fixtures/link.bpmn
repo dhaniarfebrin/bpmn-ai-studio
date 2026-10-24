@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Proc1" isExecutable="false">
+    <bpmn:laneSet id="LS1">
+      <bpmn:lane id="L1" name="Lane">
+        <bpmn:flowNodeRef>s1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>throw1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>catch1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s1" />
+    <bpmn:task id="t1" name="Part A" />
+    <bpmn:intermediateThrowEvent id="throw1">
+      <bpmn:linkEventDefinition id="led1" name="LINK_A" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateCatchEvent id="catch1">
+      <bpmn:linkEventDefinition id="led2" name="LINK_A" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:task id="t2" name="Part B" />
+    <bpmn:endEvent id="e1" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1" />
+    <bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="throw1" />
+    <bpmn:sequenceFlow id="f3" sourceRef="catch1" targetRef="t2" />
+    <bpmn:sequenceFlow id="f4" sourceRef="t2" targetRef="e1" />
+  </bpmn:process>
+</bpmn:definitions>

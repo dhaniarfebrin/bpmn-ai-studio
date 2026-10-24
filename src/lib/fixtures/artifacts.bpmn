@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:dataStore id="DS1" name="Contract DB" />
+  <bpmn:process id="Proc1" isExecutable="false">
+    <bpmn:laneSet id="LS1">
+      <bpmn:lane id="L1" name="Operations">
+        <bpmn:flowNodeRef>s1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s1" />
+    <bpmn:task id="t1" name="Work" />
+    <bpmn:exclusiveGateway id="g1" />
+    <bpmn:subProcess id="sub2" name="Lower Box">
+      <bpmn:startEvent id="c1" />
+      <bpmn:task id="c2" name="Inner" />
+      <bpmn:endEvent id="c3" />
+      <bpmn:sequenceFlow id="cf1" sourceRef="c1" targetRef="c2" />
+      <bpmn:sequenceFlow id="cf2" sourceRef="c2" targetRef="c3" />
+    </bpmn:subProcess>
+    <bpmn:textAnnotation id="ann1"><bpmn:text>Long callout text</bpmn:text></bpmn:textAnnotation>
+    <bpmn:dataStoreReference id="dsr1" name="Contract DB" dataStoreRef="DS1" />
+    <bpmn:association id="a1" sourceRef="t1" targetRef="ann1" />
+    <bpmn:association id="a2" sourceRef="t1" targetRef="dsr1" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1" />
+    <bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="g1" />
+    <bpmn:sequenceFlow id="f3" sourceRef="g1" targetRef="sub2" />
+  </bpmn:process>
+</bpmn:definitions>
