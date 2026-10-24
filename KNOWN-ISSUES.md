@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes.
 
-Baseline at time of writing: all 13 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the build emits one main JavaScript chunk of ≈2,624 kB (≈701 kB gzip by Vite's report; last measured before the auto-layout change). `bpmn-auto-layout` loads only through `layout.worker.ts`, so it should stay in a separate worker chunk — remeasure and update this line after the next build. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2: all 13 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -99,6 +99,49 @@ Fix direction: add a fixture with both, then assert participant DI order equals 
 A DeepSeek + Chromium run on 2026-10-24 produced a two-pool graph containing a text annotation, a data store, a group frame and a paired `link` throw/catch, with no fallback warning; the exported `.bpmn` re-parsed with the expected invariants (README: Live verification). That closes the "no live-model evidence" gap for the simple case. Still untested live: a model omitting an artifact it was asked for, setting `group` to a name with no matching frame, reusing one `linkName` across more than two events, or pairing a link across pools. `link-unpaired` and the pool-inference fallback are warnings/fallbacks, not hard errors.
 
 Fix direction: capture negative-prompt runs (missing frame name, three events sharing a link name, cross-pool link pair) and assert the resulting warnings and render outcome.
+
+### 15. Prompt composer is single-line — P2
+
+`FloatingPromptCard.tsx` renders `<Input>` (`src/features/chat/components/FloatingPromptCard.tsx:90`), not a `<textarea>`. Long structured briefs and newline-separated requirements are awkward to author, and pasted line breaks do not survive as separate lines in the field. The live E2E run used a deliberately flattened one-line prompt for this reason. The submit path itself handles arbitrary strings; only the composer limits input.
+
+Fix direction: replace the input with a textarea that grows to a few rows, submits on Enter and inserts a newline on Shift+Enter, and keeps the same submit/cancel states.
+
+### 16. No reference-image input — P2
+
+The app accepts text and produces a RichGraph; there is no file input, drop handler, image attachment or vision path (`src/features/chat`, `src/features/bpmn`, `src/lib`). A hand-arranged reference diagram can only be transcribed into a prompt by a human. Adding an image without a design would also invite the model to own coordinates, which the architecture forbids.
+
+Fix direction: image upload → semantic extraction only (elements, flows, lanes, artifacts, link pairs) → normal RichGraph → existing layout pipeline. Keep coordinates and DI out of the model response, same as the current text path.
+
+### 17. Lane-less flow nodes are emitted without a lane and their layout is not asserted — P2
+
+`buildWithLanes` adds a node to `laneNodeMap` only when `laneId` is set (`src/lib/graphToXml.ts:399`); `buildMultiPool` also skips lane-less nodes when building `flowNodeRef` lists (`:514`). A task or subprocess without `laneId` therefore has no lane membership in the process, yet its DI shape is still emitted; `validateLayoutXml` has no rule for this case. The current target workaround represents a detached lower box as a second pool, which is not the same semantics as a subprocess outside lanes.
+
+Fix direction: choose one contract — reject lane-less flow nodes when lanes exist, assign them to an explicit synthetic lane, or support them with a dedicated layout/validation path — then add a fixture with a subprocess outside lanes and assert process membership, containment and participant bounds.
+
+### 18. Node type coverage is 17 BPMN types — P3
+
+`NodeType` (`src/lib/graphSchema.ts`) covers start/end, task/user/service/script, exclusive/parallel/event-based gateways, intermediate throw/catch, data object reference, subprocess, boundary event, text annotation, data store reference and group. Common types are absent: `bpmn:ManualTask`, `bpmn:SendTask`, `bpmn:ReceiveTask`, `bpmn:BusinessRuleTask`, `bpmn:CallActivity`, `bpmn:Transaction`, and inline `bpmn:DataObject` (only the reference form exists). The reference diagram's “Manual Step” is currently a `Group` around a user task, not a `bpmn:ManualTask`.
+
+Fix direction: add types only when a target prompt needs them, wiring schema, emitter, parse/normalize and prompt together. Do not add a type without a fixture that round-trips it.
+
+### 19. No full reference-diagram regression corpus — P3
+
+Artifact coverage is four fixtures plus one live two-pool graph (README: Live verification); there is no recorded prompt/graph pair for the full hand-arranged reference (≈36 elements, multiple callouts) and no visual or semantic diff against it. A future change can therefore regress the target shape while all current checks stay green.
+
+Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
+
+### 20. Compact-output budget is not measured — P3
+
+The analyze prompt asks for compact output, and the transport performs one compact retry when a response hits the output limit, but no check records completion tokens or proves the retry produces valid JSON. A 30+ element prompt can still exhaust the 8192-token budget with no regression signal.
+
+Fix direction: capture usage from a live run and add a transport selfcheck that feeds a truncated response and asserts the retry path emits a parseable graph.
+
+## Suggested order
+
+1. **Correctness guards** — participant order (#13) and negative artifact/link runs (#14). Small, prevents silent wrong output.
+2. **Authoring workflow** — multiline prompt (#15), `.bpmn` import (#5), reference image (#16). Unblocks realistic inputs.
+3. **Semantics** — lane-less node contract (#17), on-demand node types (#18), reference corpus (#19).
+4. **Engineering** — test runner/E2E CI (#2), bundle split (#1), alpha upgrade plan (#8), token budget (#20).
 
 ## Document inventory
 
