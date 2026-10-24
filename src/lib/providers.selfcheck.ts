@@ -27,21 +27,19 @@ assert.deepEqual(
 );
 pass('deepseek fallback models');
 
-const deepseekModel = buildModelInstance('deepseek', 'test-key', 'deepseek-chat');
+const deepseekModel = await buildModelInstance('deepseek', 'test-key', 'deepseek-chat');
 assert.ok(deepseekModel, 'deepseek model builds without a base URL');
 pass('deepseek model builds without a base URL');
 
-assert.throws(
-  () => buildModelInstance('router', 'test-key', 'm'),
+await assert.rejects(
+  buildModelInstance('router', 'test-key', 'm'),
   /Base URL/,
   'router without a base URL throws',
 );
 pass('router without a base URL throws');
 
-assert.doesNotThrow(
-  () => buildModelInstance('router', 'test-key', 'm', 'https://x/v1'),
-  'router with a base URL builds',
-);
+const routerModel = await buildModelInstance('router', 'test-key', 'm', 'https://x/v1');
+assert.ok(routerModel, 'router with a base URL builds');
 pass('router with a base URL builds');
 
 // The deepseek builder must use the chat-completions model, not the responses API.

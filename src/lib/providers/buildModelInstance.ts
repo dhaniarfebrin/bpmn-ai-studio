@@ -1,27 +1,34 @@
-import { createOpenAI } from '@ai-sdk/openai';
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { ProviderId } from './types';
 
-export function buildModelInstance(
+// Provider SDKs are loaded on demand so the initial bundle does not carry every
+// vendor client. The adapter metadata (default model, token cap) stays static.
+export async function buildModelInstance(
   provider: ProviderId,
   apiKey: string,
   modelToUse: string,
   routerBaseUrl?: string,
 ) {
   if (provider === 'openai') {
+    const { createOpenAI } = await import('@ai-sdk/openai');
     return createOpenAI({ apiKey })(modelToUse);
-  } else if (provider === 'anthropic') {
+  }
+  if (provider === 'anthropic') {
+    const { createAnthropic } = await import('@ai-sdk/anthropic');
     return createAnthropic({
       apiKey,
       headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
     })(modelToUse);
-  } else if (provider === 'gemini') {
+  }
+  if (provider === 'gemini') {
+    const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
     return createGoogleGenerativeAI({ apiKey })(modelToUse);
-  } else if (provider === 'deepseek') {
-    // Chat completions only; the default provider call would hit /v1/responses.
-    return createOpenAI({ apiKey, baseURL: 'https://api.deepseek.com/v1' }).chat(modelToUse);
-  } else if (provider === 'router') {
+  }
+  if (provider === 'deepseek' || provider === 'router') {
+    const { createOpenAI } = await import('@ai-sdk/openai');
+    if (provider === 'deepseek') {
+      // Chat completions only; the default provider call would hit /v1/responses.
+      return createOpenAI({ apiKey, baseURL: 'https://api.deepseek.com/v1' }).chat(modelToUse);
+    }
     if (!routerBaseUrl)
       throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');
     if (!modelToUse)

@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.6 MB main chunk plus a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.32 MB main chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -28,6 +28,7 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **BPMN import** — `importBpmnXml` (`src/lib/bpmnImport.ts`) parses a `.bpmn` file with `bpmn-moddle`, maps processes, pools, flat lanes, message flows, artifacts, boundary events, subprocesses, conditions, default flows and the supported event definitions to RichGraph, then reuses the normal normalize/semantic/layout path. Unsupported structures are rejected with a list rather than dropped; DI is ignored and recomputed. The toolbar exposes a hidden file input. Evidence: `bpmnImport.selfcheck.ts` covers two-pool, artifact, group, link, subprocess, data-object and round-trip cases; browser smoke imported `contract-laid-out.bpmn` (36 elements, 37 flows, 4 data objects, 7 subprocess children) without a fallback banner.
 - **Multiline prompt** — `FloatingPromptCard` now uses a `Textarea`: Enter submits, Shift+Enter inserts a newline, and the composer keeps the same submit/cancel states.
 - **Task/event/loop coverage** — `NodeType` now includes `ManualTask`, `SendTask`, `ReceiveTask`, `BusinessRuleTask` and `InclusiveGateway`; `eventDefinition` covers message/timer/signal/error/escalation/conditional/link/terminate/compensate; `timer` preserves duration/date/cycle; `loop` supports standard and sequential/parallel multi-instance. The emitter, importer, prompt and semantic matrix were updated together. Evidence: `richGraphSchema.selfcheck.ts`, `graphToXml.selfcheck.ts` and `bpmnImport.selfcheck.ts` cover each field and a graph→XML→graph round-trip; browser smoke imported a connected file with signal start, manual task loop, error boundary, inclusive gateway, timer detail, send/receive tasks and terminate end with no warning.
+- **Provider SDK split** — `buildModelInstance` uses dynamic imports per provider, so OpenAI/Anthropic/Gemini SDKs no longer load on first paint. Main chunk dropped from ≈2.64 MB to ≈2.32 MB raw (≈633 KB gzip); `providers.selfcheck.ts` covers the async builders.
 - **Model-emitted ops** — `proposeGraphOps` returns a compact update/create/remove element/flow plan; `applyGraphEditPlan` applies it to a copy, validates schema and semantics, and falls back to full-graph editing for `needsFullGraph`, invalid ops or provider failure. Evidence: `richGraphOps.selfcheck.ts` covers update/create/remove/reject paths; E2E add-task makes exactly one model call; live DeepSeek rename returned one ops plan and applied in one API call.
 - **Browser E2E** — Playwright starts Vite and a deterministic OpenAI-compatible mock server, then covers import, explain mode, the custom structural dialog (apply and cancel), one-shot semantic repair, incremental add-task apply, manual shape-move preservation, and the full-import fallback discard prompt. Evidence: `e2e/app.spec.ts`, 7 tests passing locally. The suite is intentionally local-only; CI runs selfchecks only.
 - **Incremental structural apply** — `diffGraphs` exposes `sameContainers`; when pools, lanes and process identity are unchanged, `useChatLogic` attempts `applyGraphOps` even for create/remove/reconnect ops instead of rebuilding the XML. Unsupported ops still return false and fall back to the full import path. Evidence: `graphDiff.selfcheck.ts` covers the container gate; live DeepSeek add-task edit rendered 26 shapes with the expected new service task. Manual-edit preservation is not yet browser-tested.
@@ -38,11 +39,11 @@ Each item names the code that now handles it. These are code-path and fixture cl
 
 ## Open
 
-### 1. Single ≈2.6 MB JavaScript chunk — P2
+### 1. Main chunk is still ≈2.3 MB — P2
 
-`react`, `bpmn-js`, the properties panel and every provider factory load on first paint. The only dynamic import is `bpmn-auto-layout` inside the layout worker, so it does not reduce this chunk. Vite warns about chunk size.
+`react`, `bpmn-js` and the properties panel load on first paint. Provider SDKs are now dynamic imports (OpenAI/Anthropic/Gemini chunks), which cut the main chunk from ≈2.64 MB to ≈2.32 MB raw. Vite still warns about the remaining size.
 
-Fix direction: lazy-load the properties panel and the non-selected provider SDKs.
+Fix direction: lazy-load the properties panel and consider splitting the bpmn-js/properties-panel vendor pair.
 
 ### 2. No test framework — P2
 

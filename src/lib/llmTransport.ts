@@ -68,7 +68,7 @@ export async function* streamLLMResponse(
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
 
-    const modelInstance = buildModelInstance(
+    const modelInstance = await buildModelInstance(
       provider as ProviderId,
       apiKey,
       modelToUse,
