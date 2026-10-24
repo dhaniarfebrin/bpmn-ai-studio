@@ -24,6 +24,7 @@ export interface StreamEvent {
   type: 'text_start' | 'text_delta' | 'text_end' | 'finish';
   text?: string;
   finishReason?: FinishReason;
+  usage?: unknown;
 }
 
 const TIMEOUT_MESSAGE = 'Request timed out after 120s. Please retry.';
@@ -97,10 +98,11 @@ export async function* streamLLMResponse(
           throw timedOut ? new Error(TIMEOUT_MESSAGE) : new Error('Request aborted.');
         }
 
-        if (import.meta.env.DEV) console.debug('[llm] usage', await result.usage);
+        const usage = await result.usage;
+        if (import.meta.env.DEV) console.debug('[llm] usage', usage);
 
         const finishReason = await result.finishReason;
-        yield { type: 'finish', finishReason };
+        yield { type: 'finish', finishReason, usage };
         return;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

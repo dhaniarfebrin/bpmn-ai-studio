@@ -177,7 +177,7 @@ bun run e2e
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
-Selfcheck files (16) plus Vitest tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`):
+Selfcheck files (16) plus Vitest tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`):
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`

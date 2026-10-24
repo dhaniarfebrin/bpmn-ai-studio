@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 6 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈773 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 8 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈773 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -32,7 +32,8 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Participant message flows** — message flows may start or end at a participant id; the importer, normalizer, semantic validator, multi-pool emitter, DI and layout accept participant endpoints. Evidence: import/emitter round-trip and E2E multi-pool fixture.
 - **Participant order guard** — `validateLayoutXml` rejects DI participant order that differs from collaboration declaration order. `participant-order.bpmn` combines a cross-pool message flow with a link pair; the selfcheck also proves a reversed hand-built XML fails.
 - **Negative artifact/link cases** — deterministic mock runs cover a group reference with no frame (amber warning), three link events sharing one name (semantic block, graph unchanged), and a link pair across pools (amber `link-cross-pool` warning). `group-missing` and `link-cross-pool` were added. Live negative prompts remain optional model-behaviour evidence.
-- **Unit test runner** — Vitest + jsdom + Testing Library. `src/store/useAppStore.test.ts` covers configuration, persistence and warnings; `useChatLogic.test.tsx` covers persisted chat, draft input and the unconfigured submit guard; `autoLayout.test.ts` covers the inline fallback when no Worker exists. `bun run test` now runs the selfchecks and 6 unit tests; CI uses the same command.
+- **Unit test runner** — Vitest + jsdom + Testing Library. `src/store/useAppStore.test.ts` covers configuration, persistence and warnings; `useChatLogic.test.tsx` covers persisted chat, draft input and the unconfigured submit guard; `autoLayout.test.ts` covers the inline fallback when no Worker exists; `llmTransport.test.ts` covers usage reporting and the length-truncated compact retry. `bun run test` now runs the selfchecks and 8 unit tests; CI uses the same command.
+- **Token budget signal** — `streamLLMResponse` emits provider usage on its finish event, and a unit test proves a `finishReason: 'length'` response is retried compactly and parsed. Live usage capture remains optional.
 - **Canvas lazy split** — `App` loads `BpmnCanvas` with `React.lazy` + `Suspense`. The main chunk fell from ≈2.33 MB to ≈773 KB raw (≈218 KB gzip); bpmn-js, the properties panel and its CSS now load as a ≈1.5 MB canvas chunk. E2E still passes; further splitting inside that chunk is optional.
 - **Lane-less flow-node contract** — `graphToXml` rejects a non-artifact node with no lane when lanes exist instead of emitting a shape without `flowNodeRef`; `graphToXml.selfcheck.ts` covers the throw.
 - **Prompt auto-grow** — the prompt textarea grows up to 128 px and shrinks back, while Enter still submits and Shift+Enter inserts a newline. Evidence: E2E height check.
@@ -114,15 +115,9 @@ Artifact coverage is four fixtures plus one live two-pool graph (README: Live ve
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
-### 14. Compact-output budget is not measured — P3
-
-The analyze prompt asks for compact output, and the transport performs one compact retry when a response hits the output limit, but no check records completion tokens or proves the retry produces valid JSON. A 30+ element prompt can still exhaust the 8192-token budget with no regression signal.
-
-Fix direction: capture usage from a live run and add a transport selfcheck that feeds a truncated response and asserts the retry path emits a parseable graph.
-
 ## Suggested order
 
-1. **Engineering** — alpha upgrade plan (#6), token budget (#14).
+1. **Engineering** — alpha upgrade plan (#6).
 2. **Authoring workflow** — `.bpmn` import (#3), reference image (#11).
 3. **Semantics** — on-demand node types (#12), reference corpus (#13).
 
