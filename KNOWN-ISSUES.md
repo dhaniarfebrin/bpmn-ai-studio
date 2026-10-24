@@ -1,123 +1,86 @@
 # Known Issues
 
-Living list of defects and gaps in the current codebase. Verified against the code on 2026-10-24, not carried over from older sprint notes.
+Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes.
 
-Baseline at time of writing: all 6 `src/lib/*.selfcheck.ts` pass, `bun run build` succeeds, bundle is 2,598 kB (694 kB gzip) in one chunk.
-
-## Status after the optimization pass (2026-10-24)
-
-Resolved or mitigated — see [OPTIMIZATION-PLAN.md](OPTIMIZATION-PLAN.md) for evidence:
-
-- **1.** Per-provider output ceilings (`maxOutputTokens`) and a bounded continuation loop now exist; truncation is resumable instead of fatal. Not yet exercised against a live model.
-- **2.** `normalizeRichGraph` prunes dangling flows deterministically before render, so a hallucinated id can no longer produce a silently broken arrow. The Zod schema still accepts them; the repair pass, not the validator, catches them.
-- **3.** Elements without `laneId` are assigned to the lowest-order lane, lane boundaries are clamped monotonic, and gateway branches no longer cross lane bands. Verified in a browser fixture: 8/8 nodes inside their assigned lane.
-- **10.** `MAX_CONTINUATION_ROUNDS` / `CONTINUATION_HINT` now have consumers; the unused-dependency list is unchanged.
-
-Still open: 4, 5, 6, 7, 8, 9, 11, 12, 13, 14 and the ops/diff protocol.
-
-## Multi-pool pass (2026-10-24, second)
-
-Resolved:
-
-- **Pools are now real BPMN participants.** One `<bpmn:participant>` + `<bpmn:process>` + `<bpmn:laneSet>` per pool, lanes grouped by `lane.poolId`, participant geometry derived from lane bands so pools stack without gaps. Previously only `pools[0]` was drawn and every lane landed in that single participant.
-- **Cross-pool flows become `<bpmn:messageFlow>`.** Normalisation promotes a cross-pool `sequence` to `message` and downgrades a same-pool `message` to `sequence`; the emitter renders the former in the collaboration with its own DI edge.
-- **Gateway `default` and flow `condition` reach the XML.** `default="<flowId>"` on the owning gateway, `<bpmn:conditionExpression>` on the flow.
-- **Import warnings are visible.** A bpmn-js extension module forwards `importXML` warnings through the event bus into a store slice and an amber banner, instead of `console.warn` only.
-- Lanes inside a pool now split equally, so lane heights no longer vary with content.
-
-Still open in this area: node types stay at eight (no boundary events, subprocess, event-based gateway, data objects); edge routing has no obstacle avoidance; each AI response still replaces the whole diagram via `importXML`, so manual canvas edits and undo do not survive a prompt.
-
+Baseline at time of writing: all 13 `src/lib/*.selfcheck.ts` pass, `bun run build` and `bun run lint` succeed, and the build emits one main JavaScript chunk of ≈2,624 kB (≈701 kB gzip by Vite's report; last measured before the auto-layout change). `bpmn-auto-layout` loads only through `layout.worker.ts`, so it should stay in a separate worker chunk — remeasure and update this line after the next build. CI runs the same build, lint and selfcheck loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
-## P1
+## Resolved (2026-10-24)
 
-### 1. Truncated model output has no recovery
+Each item names the code that now handles it. This is a code-path claim, not a live-model verification.
 
-`MAX_TOKENS = 8192` is a hard ceiling (`src/lib/llmLimits.ts:1`) and the retry path reuses the same budget (`src/lib/llmTransport.ts:107-145`), so an oversized RichGraph truncates twice and then fails. The continuation machinery that was designed for this — `MAX_CONTINUATION_ROUNDS`, `COMMAND_BATCH_SIZE`, `CONTINUATION_HINT` (`src/lib/llmLimits.ts:2-5`) — has no consumers anywhere in `src/`.
+- **Render-failure persistence** — the graph is persisted only when `synced` is true; a failed `importXML` sets `renderError` and `lastFailedInput` and leaves the stored graph untouched (`src/features/chat/hooks/useChatLogic.ts`).
+- **Fit-viewport** — every import path calls `canvas.zoom('fit-viewport', 'auto')` (`renderToModeler`, `importDiagram`, reset, zoom-fit button).
+- **Manual-edit discard warning** — before a full re-import the hook compares the last XML it wrote with the live `saveXML` output and asks for confirmation when they differ.
+- **Boot StrictMode banner** — the boot render effect uses a `cancelled` flag, and `BpmnCanvas` cancels pending imports per effect run, so the second StrictMode pass cannot double-import.
+- **Keyboard config** — the modeler is created with only the properties panel modules and `BpmnImporterModule`; no custom keyboard module remains.
+- **Raw parse error** — `parseRichGraph` maps a `JSON.parse` failure to "Model returned malformed JSON. Please retry or rephrase the prompt." and keeps the cause.
+- **Split storage keys** — `bpmn-studio.richGraph.v1` is the only diagram store; the canvas autosave key and its code path are gone.
+- **Export** — the toolbar downloads the current diagram as `diagram.bpmn` (`saveXML`) and `diagram.svg` (`saveSVG`).
+- **429/timeout/abort** — `llmLimits.ts` defines retryable statuses, a 120 s request timeout and an `AbortController`; a cancel is treated as a non-error and clears progress (`llmTransport.ts`, `useChatLogic.ts`).
+- **Chat persistence** — the last 50 messages are stored under `bpmn-studio.chat.v1` (`src/features/chat/chatHistoryStorage.ts`).
+- **Dead code/deps** — the legacy command pipeline, unused continuation constants, apply-guard plumbing, lane-conversion stubs and the no-op modal are gone; `xmldom` and `@ai-sdk/react` are no longer declared. `bpmn-auto-layout` is declared again, pinned at `2.0.0-alpha.2`.
+- **Pool gap** — `autoLayoutXml` runs `bpmn-auto-layout@2.0.0-alpha.2`, whose output keeps pools at least 80 px apart on the fixtures; `validateLayoutXml` rejects a smaller gap (`pool-gap`). Evidence: `autoLayout.selfcheck.ts` lays out `fixtures/twoPool.bpmn` and `fixtures/rich.bpmn`; `layoutValidate.selfcheck.ts` passes `fixtures/twoPool.bpmn` and the checked-in alpha output `fixtures/rich-laid-out.bpmn`, and fails a hand-built zero-gap fixture. Code-path and fixture evidence, not a live-model run.
+- **Gateway same-row branches** — the alpha's layered placement puts a gateway's outgoing targets on different rows; `validateLayoutXml` rejects a gateway whose outgoing targets all sit on one row (`gateway-same-row`). Evidence: `fixtures/rich-laid-out.bpmn` has gateway `g1` branching to `sub1` and `erej` at different y positions and passes `layoutValidate.selfcheck.ts`. The failure path has no dedicated fixture yet.
+- **Diagonal message flows** — `validateLayoutXml` reports `edge-diagonal`, and the layered output is orthogonal. Evidence: `layoutValidate.selfcheck.ts` asserts a diagonal fixture fails and the laid-out fixtures pass.
+- **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
 
-Impact: large processes (many lanes, long attribute blocks) fail permanently. The chat shows an error and no diagram.
+## Open
 
-Fix direction: wrap `collectStream` in a bounded continuation loop that re-prompts with partial state, or shrink the payload (drop `description`/`attributes` from `[STATE]`, cap element count per request).
+### 1. Single ≈2.6 MB JavaScript chunk — P2
 
-### 2. Dangling flow references are accepted silently
+`react`, `bpmn-js`, the properties panel and every provider factory load on first paint. The only dynamic import is `bpmn-auto-layout` inside the layout worker, so it does not reduce this chunk. Vite warns about chunk size.
 
-`RichGraph` validates shape but not referential integrity — no `superRefine` ties `flows[].from/to` back to `elements[].id` (`src/lib/richGraphSchema.ts:76-96`). `graphToXml` emits the semantic `<bpmn:sequenceFlow>` and then drops the DI edge when a bound is missing (`src/lib/graphToXml.ts:214-218`, `filter(Boolean)`).
+Fix direction: lazy-load the properties panel and the non-selected provider SDKs.
 
-Impact: a hallucinated id yields a diagram with a missing arrow and no error. Only an import warning appears in the console.
+### 2. No test framework — P2
 
-Fix direction: add a `superRefine` rejecting flows whose endpoints do not exist, so the existing retry hint fires instead of producing a silently broken diagram.
+Coverage is the 13 hand-run `*.selfcheck.ts` scripts, including the layout pair. CI executes them, but there are no tests for `useChatLogic`, `useAppStore`, or the render/layout fallback paths, and no browser test for `applyGraphOps` or the layout worker.
 
-### 3. One element without `laneId` distorts every lane
+Fix direction: add a runner (Vitest) around the selfchecks, then cover the chat hook and the store.
 
-In a collaboration diagram, nodes without `laneId` are excluded from `flowNodeRef` but still expand the pool bounds (`src/lib/graphToXml.ts:166-171` builds the map by `laneId` only, `:179` writes the refs, `:190-194` sizes the pool from every node). Measured with a single orphan node at `y=20`: lane heights came out `268px` and `1690px` instead of an even split.
+### 3. API key in localStorage — P2
 
-Impact: lanes look broken and the orphan sits outside every lane box. **Fixed** by lane assignment in `normalizeRichGraph` plus the boundary clamp.
+BYOK is a deliberate design constraint (`github-issue-setup.md`), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side.
 
-Remaining: lane heights stay content-driven, so a lane with two rows renders taller than its neighbours (265/362/265 px in the fixture). Cosmetic, not a correctness bug.
+### 4. Structural diff ops still fall back to a full re-import — P2
 
-### 4. A failed render still persists the new graph
+`graphDiff` emits create/remove/update ops for elements and flows, but `useChatLogic` replays only `update-element` through `applyGraphOps`. Anything structural rebuilds the XML, reruns layout, and calls `importXML`. Manual canvas edits outside the diffed graph are therefore lost after a confirmation prompt, and undo history is reset.
 
-`setRichGraph(result)` runs outside the render `try` block (`src/features/chat/hooks/useChatLogic.ts:104-113`). If `importXML` throws, the canvas keeps the old diagram while localStorage and the next `editRichGraph` call use the new one.
+Fix direction: cover create/remove/connect in `applyGraphOps` with browser-level selfchecks, then widen the replay condition.
 
-Impact: canvas and stored state diverge; the user's next prompt silently edits a diagram they cannot see.
+### 5. No import of an existing `.bpmn` file — P2
 
-Fix direction: persist only after a successful render, or persist and surface a "reload to resync" state.
+The canvas only renders XML produced from `RichGraph`. There is no file input or drop handler, so a diagram authored elsewhere cannot be opened or edited.
 
-### 5. No streaming feedback in the chat
+### 6. Multi-diagram support — P3
 
-`collectStream` drains the whole generator before anything is displayed (`src/lib/llmTransport.ts:92-99`); the UI only knows `isLoading`. A slow model plus a large diagram leaves the screen frozen for tens of seconds with no progress.
+One stored graph, one `bpmn-studio.richGraph.v1` key, one canvas. Starting a new diagram means resetting the current one.
 
-Fix direction: surface `text_delta` as a partial-JSON indicator, or show elapsed time and token count while the JSON streams.
+### 7. Single-pool lane tiling is content-derived — P3
 
-## P2
+Multi-pool collaborations split each pool's height equally across lanes (`buildMultiPool` in `src/lib/graphToXml.ts`). The single-pool emitter (`buildWithLanes`) still places boundaries at content midpoints (`computeLaneBoundaries`), so a lane with two rows can render taller than its neighbours. Cosmetic. With auto-layout on, `bpmn-auto-layout` rewrites lane bounds, so this only shows when layout is disabled or falls back.
 
-### 6. Manual canvas edits are destroyed by the next prompt
+### 8. Auto-layout depends on a pre-release — P2
 
-The chat pipeline re-imports a complete XML document (`renderToModeler`, `src/features/chat/hooks/useChatLogic.ts:12-18`). Anything the user moved, renamed or added in bpmn-js is overwritten without warning, because `RichGraph` is the only source of truth.
+`bpmn-auto-layout@2.0.0-alpha.2` is the only layout engine and it is an alpha (MIT, pinned). Its output is gated by `validateLayoutXml`, but an algorithm regression would degrade every diagram to the base geometry with only an amber warning. No upgrade path has been tested beyond this version, and `rich-laid-out.bpmn` is a checked-in snapshot of its current output.
 
-Fix direction: on import, diff the modeler against the stored graph and warn, or disable direct canvas editing.
+Fix direction: when a stable 2.x ships, diff its output on all fixtures in `src/lib/fixtures/` before bumping the pin.
 
-### 7. Parser errors surface raw
+### 9. Participant left edges can be ragged — P3
 
-A truncated response produces e.g. `SyntaxError: Expected ',' or '}' after property value in JSON at position 54`, after two wasted LLM calls. `parseRichGraph` propagates the native JSON error (`src/lib/richGraphParse.ts:90-95`).
+The alpha lays out each pool's contents independently, so lane bands and pool margins do not always share a left edge. `layoutValidate` checks containment (`node-outside-lane`, `lane-outside-participant`) but not alignment, so this passes validation. Cosmetic.
 
-Fix direction: map `SyntaxError` to a "response was cut off — try a smaller change" message and reuse `lastFailedInput`.
+### 10. Old renderer still present as the fallback path — P3
 
-### 8. Single 694 kB gzip chunk
+`richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for `VITE_AUTO_LAYOUT=false` and every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.
 
-`react`, `bpmn-js`, the properties panel and all four provider factories load on first paint; the build itself warns about chunk size. No dynamic imports exist.
+### 11. No expanded-subprocess fixture — P3
 
-Fix direction: lazy-load the properties panel and non-selected provider SDKs.
+`validateLayoutXml` skips containment for expanded subprocesses, and no fixture covers a subprocess with visible children. Layout inside an expanded subprocess is therefore untested, and a validator false positive/negative there would go unnoticed.
 
-### 9. No diagram export
-
-`saveXML` is only used for the local autosave key (`src/features/bpmn/BpmnCanvas.tsx:89`). There is no way to download the `.bpmn` file the app generates.
-
-## P3
-
-### 10. Dead code and unused dependencies
-
-- `xmldom`, `bpmn-moddle`, `@ai-sdk/react`, `bpmn-auto-layout`: declared in `package.json`, zero imports under `src/`.
-- `MAX_CONTINUATION_ROUNDS`, `COMMAND_BATCH_SIZE`, `CONTINUATION_HINT`: declared only.
-- `handleLaneConversionConfirm` / `handleLaneConversionCancel` are no-op stubs kept alive by a modal that never opens (`showLaneConversionModal: false`).
-- `bpmnLayout.ts`, `bpmnCommands.ts`, `bpmnParser.ts`, `bpmnSemantic.ts`: referenced by old sprint docs, deleted from the tree.
-
-### 11. Two localStorage keys for one diagram
-
-`bpmn-studio.richGraph.v1` (source of truth, `src/lib/richGraphStorage.ts:3`) and `bpmn-ai-saved-diagram` (canvas autosave, `src/features/bpmn/BpmnCanvas.tsx:13`) are written independently and can disagree after a failed render.
-
-### 12. API key lives in localStorage
-
-BYOK is a deliberate design constraint (`github-issue-setup.md`, strict rules), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts:87-92`). There is no backend, so there is also no way to scope or revoke a key server-side.
-
-### 13. Documentation drift
-
-`CLAUDE.md` previously described a 30/70 grid layout, a static ChatWindow and a planned Anthropic integration; all three are wrong as of the floating-UI and RichGraph cutover. Rewritten on 2026-10-24.
-
-### 14. No test framework
-
-Coverage is six hand-run `*.selfcheck.ts` scripts. Nothing enforces them in CI, and there is no test for the chat hook, the store, or `useChatLogic`'s failure paths.
+Fix direction: add an expanded-subprocess `.bpmn` fixture to `src/lib/fixtures/` and assert it both lays out and validates.
 
 ## Document inventory
 
@@ -128,16 +91,17 @@ Historical, not a source of truth. Kept for context.
 | `github-issue-setup.md` | initial scaffold, 30/70 split | layout superseded; BYOK/storage rules still binding |
 | `github-issue-sprint1-fix.md` | grid layout, component exports | superseded by floating UI |
 | `github-issue-sprint1.5-ui-polish.md` | navbar, slate/indigo theme | navbar removed; palette still in use |
-| `github-issue-sprint6-llm-refactor.md` | adopt Vercel AI SDK `streamText` | done (`src/lib/llmTransport.ts:73`) |
-| `github-issue-sprint8-token-optimization.md` | token budgeting | partial — see issue 1 |
-| `github-issue-sprint9-pool-lane-rendering.md` | pool/lane DI via `bpmn-auto-layout` | superseded — renderer writes DI directly |
+| `github-issue-sprint6-llm-refactor.md` | adopt Vercel AI SDK `streamText` | implemented in `src/lib/llmTransport.ts` |
+| `github-issue-sprint8-token-optimization.md` | token budgeting | implemented: limits + compact retry |
+| `github-issue-sprint9-pool-lane-rendering.md` | pool/lane DI via `bpmn-auto-layout` | revived: 2.0 alpha now writes DI in the layout stage |
 | `github-issue-sprint10-incremental-json.md` | 100% incremental JSON commands | superseded by RichGraph full-state |
-| `github-issue-sprint12-layout-fixes.md` | stacked lanes, missing names, duplicate nodes | old pipeline gone; see issue 3 for the current variant |
-| `.kilo/plans/*.md` | dated design notes, 2026-07-10 → 07-12 | one open item: continuation design in the cheap-model plan |
+| `github-issue-sprint12-layout-fixes.md` | stacked lanes, missing names, duplicate nodes | fixed in `normalizeRichGraph` |
 
 ## Verification commands
 
 ```bash
-bun run build                                  # tsc -b + vite build
-for f in src/lib/*.selfcheck.ts; do npx tsx "$f"; done
+# Node 22.12+ (CI pins setup-node 22.12)
+bun run build
+bun run lint
+for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
 ```
