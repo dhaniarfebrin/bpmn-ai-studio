@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { RichGraph, RichGraphElement } from './richGraphSchema';
-import { diffGraphs } from './graphDiff';
+import { diffGraphs, sameContainers } from './graphDiff';
 
 const now = '2026-01-01T00:00:00.000Z';
 
@@ -149,6 +149,21 @@ function element(id: string, over: Partial<RichGraphElement> = {}): RichGraphEle
     ['C', 'D'],
     'mixed: created elements sorted by id',
   );
+}
+
+console.log('graphDiff selfcheck PASS');
+
+// sameContainers gates incremental apply: metadata changes are safe, lane changes are not.
+{
+  const a = graph({
+    process: { id: 'P', name: 'P', kind: 'collaboration' },
+    pools: [{ id: 'Pool_1', name: 'Company' }],
+    lanes: [{ id: 'L1', name: 'Sales', order: 0, poolId: 'Pool_1' }],
+  });
+  const metaOnly = graph({ ...a, description: 'changed' });
+  const laneChange = graph({ ...a, lanes: [{ id: 'L1', name: 'Legal', order: 0, poolId: 'Pool_1' }] });
+  assert.equal(sameContainers(a, metaOnly), true, 'metadata-only change keeps containers');
+  assert.equal(sameContainers(a, laneChange), false, 'lane change is not incremental');
 }
 
 console.log('graphDiff selfcheck PASS');

@@ -11,7 +11,7 @@ import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { applyGraphOps } from '@/lib/applyGraphOps';
-import { diffGraphs, type GraphOp } from '@/lib/graphDiff';
+import { diffGraphs, sameContainers, type GraphOp } from '@/lib/graphDiff';
 import { graphToXml } from '@/lib/graphToXml';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
@@ -533,13 +533,13 @@ export function useChatLogic() {
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
-          const { ops, structural } = diffGraphs(prevGraph, result);
+          const { ops } = diffGraphs(prevGraph, result);
           if (ops.length === 0) {
             synced = true;
-          } else if (!structural && ops.every((op) => op.kind === 'update-element')) {
-            // Only property updates are replayed in place. Creating, removing and
-            // reconnecting shapes needs the canvas to be in a known-good state and
-            // has no browser coverage yet, so those still take the import path.
+          } else if (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result)) {
+            // Replay supported element/flow ops in place. Pool/lane changes are
+            // excluded, and applyGraphOps still returns false for hosted shapes,
+            // artifacts and non-sequence connections; those fall back to import.
             synced = applyGraphOps(modeler, prevGraph, result, ops);
           }
         }

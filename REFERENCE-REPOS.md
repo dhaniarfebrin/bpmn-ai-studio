@@ -184,7 +184,7 @@ Milestone 3 is partially implemented and live-verified:
 
 Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the custom review modal, Apply added the `Legal` lane and moved the task, Cancel left the graph unchanged. `bun run test` is now the single selfcheck command.
 
-Still open from the sequence below: model-emitted edit ops/hybrid apply, a committed browser E2E in CI, vision input (opt-in), and all corporate/backend items.
+Hybrid apply is partially implemented: supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged, with a full-import fallback for container/hosted/artifact cases. Model-emitted ops and a committed browser E2E remain open, as do vision input (opt-in) and all corporate/backend items.
 
 ## Suggested no-backend sequence
 

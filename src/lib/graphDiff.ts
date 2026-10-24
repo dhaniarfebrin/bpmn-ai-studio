@@ -132,3 +132,15 @@ export function diffGraphs(
 
   return { ops, structural };
 }
+
+// Pools, lanes and process identity are outside GraphOp: a change to any of
+// them must take the full re-import path. When they match, element/flow ops can
+// be replayed incrementally without losing unrelated manual canvas edits.
+export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
+  return (
+    canonical(prev.pools ?? []) === canonical(next.pools ?? []) &&
+    canonical(prev.lanes ?? []) === canonical(next.lanes ?? []) &&
+    prev.process.id === next.process.id &&
+    prev.process.kind === next.process.kind
+  );
+}
