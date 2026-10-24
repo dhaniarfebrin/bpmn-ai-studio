@@ -8,15 +8,18 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload
 - **Cancel and progress** — cancel an in-flight request; the UI shows elapsed seconds while the model works
-- **Pools and lanes** — multi-pool collaborations with content-driven lane heights and cross-pool flows as message flows
+- **Pools and lanes** — multi-pool collaborations with nested lanes (`childLaneSet`), content-driven lane heights and cross-pool flows as message flows
+- **Nested lanes and subprocess geometry** — nested lanes round-trip through import, normalization, XML emission and renderer rows; subprocess children are checked for containment on a shared DI plane and overlap on nested planes
 - **Artifacts and off-page links** — text annotations, data stores and groups; paired `link` events as off-page connectors; a detached lower box becomes a second pool, never a lane-less subprocess
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
 - **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
 - **Model-emitted ops** — local edits return a compact operation plan (update/create/remove element or flow) that is applied deterministically; structural requests fall back to the full-graph edit. Set `VITE_OPS_EDIT=false` to disable the ops path.
-- **Incremental apply and structural review** — supported element/flow changes apply in place; edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus; property-only edits apply directly. The same dialog handles manual-edit discard and `.bpmn` import replacement
+- **Incremental apply and structural review** — element/flow changes, boundary events, subprocess children and text annotations/associations apply in place; edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus. Same-container re-imports preserve manual shape positions and reroute connections. Pool/lane/process changes use an explicit destructive discard dialog. The same dialog handles `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
+- **No backend required** — BYOK, RichGraph JSON, deterministic layout and browser storage; there is no server-side account, database or proxy
+- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈773 KB
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line, and the field grows up to its max height
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
@@ -24,7 +27,20 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Optional and future work is kept separate in [FUTURE.md](FUTURE.md). The main open items are the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few uncommon BPMN types outside the supported subset, no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges),  The canvas is lazy-loaded; the main chunk is ≈773 KB and the bpmn-js/properties-panel chunk is ≈1.5 MB. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
+Twelve known gaps remain. They are tracked with code references in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); optional and future work lives in [FUTURE.md](FUTURE.md).
+
+The main open risks are:
+
+- the API key is stored in `localStorage` (BYOK has no server-side scope/revocation);
+- rare BPMN types and unknown event definitions are still rejected rather than silently dropped;
+- a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
+- `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
+- there is one diagram per browser profile, not a multi-diagram workspace;
+- the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈773 KB.
+
+Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
+
+A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification). No backend or coordinate-owning model is involved.
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
@@ -39,6 +55,7 @@ Canvas overlays — sticky notes, numbered badges, `+` markers — are out of sc
 | LLM transport | Vercel AI SDK v6 (`ai`, `@ai-sdk/*`) |
 | Schema validation | Zod v4 |
 | Build | Vite 8, TypeScript 6 |
+| Tests | Vitest 5, jsdom 30, Testing Library; Playwright local-only |
 | CI | GitHub Actions (`build`, `lint`, selfchecks + Vitest unit tests) |
 
 ## Getting started
@@ -106,25 +123,32 @@ src/
     autoLayout.ts                  # worker-backed bpmn-auto-layout call, 5 s timeout
     layout.worker.ts               # module worker running bpmn-auto-layout off the main thread
     layoutValidate.ts              # geometry invariants on laid-out XML
-    fixtures/                      # twoPool.bpmn, rich.bpmn, rich-laid-out.bpmn,
+    fixtures/                      # layout: twoPool.bpmn, rich.bpmn, rich-laid-out.bpmn,
                                    # contract-laid-out.bpmn, artifacts.bpmn,
-                                   # two-pool-detached.bpmn, link.bpmn
+                                   # two-pool-detached.bpmn, link.bpmn, participant-order.bpmn
     bpmnValidate.ts                # bpmn-moddle pre-validation of generated XML
     graphDiff.ts                   # structural diff → GraphOp list
-    applyGraphOps.ts               # replays update-element ops on the live modeler
+    applyGraphOps.ts               # replays supported element/flow/hosted/annotation ops live
     graphSchema.ts                 # shared NodeType enum
     coordSystem.ts                 # logical grid → pixel (CELL_SIZE=100)
   store/
     useAppStore.ts                 # Zustand store: settings, richGraph, import warnings
+  test files                      # *.test.ts(x) unit tests (Vitest)
 ```
 
 E2E:
 
 ```
 e2e/
-  app.spec.ts                     # import, explain, dialog, repair, incremental + manual move
+  app.spec.ts                     # import, explain, repair, dialog, incremental/fallback preservation
   mock-llm-server.mjs             # deterministic OpenAI-compatible SSE server
-  fixtures/coverage-valid.bpmn    # connected extended-coverage fixture
+  fixtures/
+    coverage-valid.bpmn           # extended node/event/loop coverage
+    nested-boundary.bpmn          # boundary inside a subprocess
+    transaction.bpmn              # transaction with children
+    event-subprocess.bpmn         # triggered event subprocess
+    nested-lanes.bpmn             # childLaneSet hierarchy
+    participant-message.bpmn      # participant message-flow endpoints
 ```
 
 ## Pipeline
@@ -139,12 +163,12 @@ Single semantic path — user prompt → LLM returns a full RichGraph JSON → n
 - Subsequent prompts → `editRichGraph(stripForEdit(currentGraph), prompt)`, which returns the fully updated RichGraph (no diffs, no patches).
 - Parse stage: fence stripping and `preprocessRichGraph`; one schema retry on failure; one compact retry when the model hits its output limit. The analyze prompt already asks for compact output — no `layout`, `description` and `attributes` only when essential, short ids — and forbids dropping any step, event, flow or artifact.
 - Ops stage: for an existing graph, `proposeGraphOps` asks for a compact `{ ops }` plan. `applyGraphEditPlan` applies it to a copy, validates the result and returns the new graph. `needsFullGraph` or any invalid op falls back to `editRichGraph`.
-- Diff stage: `graphDiff` compares the previous and next graphs. `applyGraphOps` replays property updates and supported create/remove/reconnect ops in place when `sameContainers` confirms pools, lanes and process identity are unchanged. Pool/lane changes, hosted shapes, artifacts, timer/loop/conditional creates and non-sequence flows still rebuild the XML and re-import.
+- Diff stage: `graphDiff` compares the previous and next graphs. `applyGraphOps` replays property updates and supported create/remove/reconnect ops in place, including boundary events, subprocess children and text annotation/association creates, when `sameContainers` confirms pools, lanes and process identity are unchanged. If an op is unsupported but containers still match, the full import captures and restores existing shape positions and reroutes connections. Pool/lane/process changes rebuild the XML and require the explicit discard dialog.
 - Semantic stage: `validateGraphSemantics` runs on the normalized graph before any XML is emitted. Errors (duplicate ids, dangling endpoints, invalid event definition for the event type, bad boundary host, unpaired link, gateway with no in/out flow) set the amber warning list and abort the import; warnings (no start, multiple starts, missing end, boundary without trigger, one-out exclusive/event-based gateway) continue to render. BPMN permits a process with no Start Event, so that case is a warning, not a blocker. The validator is a pure module and is covered by `semanticValidate.selfcheck.ts`.
 - Render stage: `richGraphToRenderGraph` runs `normalizeRichGraph` first, then assigns coordinates for missing layout; `graphToXml` emits BPMN semantics + DI. Artifacts (`bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`) take no lane; they sit on the base grid and the layout stage places them with their host. In a collaboration, an artifact's process comes from its `association` partner and a group's from one of its members; only leftovers fall back to the first process.
 - Link events: a pair of intermediate events with `eventDefinition: 'link'` and the same `linkName` is emitted as `bpmn:linkEventDefinition`; the pair is never joined by a sequence flow. A missing or unmatched `linkName` raises a `link-unpaired` normalize warning and a semantic error, which blocks the import. Groups emit a `bpmn:Group` plus a `bpmn:CategoryValue`, and members reference it through `categoryValueRef`.
 - Layout stage: `autoLayoutXml` sends that XML to `layout.worker.ts`, which runs `bpmn-auto-layout` 2.0.0-alpha.2. The call is disabled with `VITE_AUTO_LAYOUT=false` and times out after 5 s. In Node (selfchecks) the same call runs inline instead of in a worker.
-- Layout validation: `validateLayoutXml` (bpmn-moddle + geometry) rejects output with `pool-gap`, `edge-diagonal`, `edge-through-shape`, `node-outside-lane`, `lane-outside-participant`, `node-overlap`, `gateway-same-row`, or `parse-error`.
+- Layout validation: `validateLayoutXml` (bpmn-moddle + geometry) rejects output with `pool-gap`, `participant-order`, `edge-diagonal`, `edge-through-shape`, `node-outside-lane`, `lane-outside-participant`, `node-overlap`, `subprocess-child-outside`, `subprocess-child-overlap`, `gateway-same-row`, or `parse-error`.
 - Fallback rule: a layout failure, validator rejection, or unparsable laid-out XML renders the base XML and adds a warning to the amber banner. A parse error in the base XML still aborts the import.
 - XML validation: `bpmnValidate` parses the final XML with bpmn-moddle before import. Parse errors abort the import; advisory warnings reach the amber banner.
 - `layoutConnections` then routes only connections that still lack DI waypoints; laid-out edges keep their worker waypoints.
@@ -177,7 +201,7 @@ bun run e2e
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
-Selfcheck files (16) plus Vitest tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`):
+Selfcheck files (16), plus 8 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`) and 19 local E2E tests:
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`
@@ -196,14 +220,16 @@ Selfcheck files (16) plus Vitest tests (`src/store/useAppStore.test.ts`, `useCha
 - `semanticRender.selfcheck.ts`
 - `semanticValidate.selfcheck.ts`
 
-The layout selfchecks run against `src/lib/fixtures/`: `twoPool.bpmn` and `rich.bpmn` (semantic XML in, laid-out XML out, re-parsed) and `rich-laid-out.bpmn` (checked-in alpha output that must satisfy every invariant).
+The layout selfchecks run against `src/lib/fixtures/`: `twoPool.bpmn` and `rich.bpmn` (semantic XML in, laid-out XML out, re-parsed), `rich-laid-out.bpmn` (checked-in alpha output that must satisfy every invariant), and `participant-order.bpmn` (message flow + link pair). Unit tests cover the store, chat hook smoke behavior, auto-layout inline fallback and LLM usage/truncation retry.
 
-The artifact fixtures are semantic XML inputs for the same layout path:
+Additional fixtures:
 
 - `artifacts.bpmn` — one pool with a text annotation and a data store reference, each joined to a task by an `association`, plus an expanded subprocess.
 - `two-pool-detached.bpmn` — a main pool and a detached second pool, a group whose member carries `categoryValueRef`, and one message flow across the pools.
 - `link.bpmn` — a paired `link` throw/catch with a shared `linkName`, no sequence flow between them.
-- `contract-laid-out.bpmn` — real three-lane contract diagram with subprocess internals; proves internal subprocess edges and a data object outside its lane are not layout violations.
+- `participant-order.bpmn` — cross-pool message flow plus a link pair; guards DI participant order.
+- `contract-laid-out.bpmn` — real three-lane contract diagram with subprocess internals.
+- E2E-only fixtures add nested lanes, nested boundary, transaction, event subprocess and participant message flows.
 
 ## Live verification
 
@@ -231,6 +257,8 @@ The same live setup was used to exercise the agent loop:
 - `bpmn-auto-layout` 2.0.0-alpha.2 is pinned; it is MIT and pre-release, so upgrades are deliberate.
 - Layout is rule-based (alpha's own algorithm), not model-driven: the LLM never emits coordinates for this stage.
 - Participant left edges can be ragged — the alpha lays out pools independently, so lane bands may not share a common left edge. Cosmetic.
+- Nested lanes are emitted as recursive `childLaneSet`; the base emitter expands a parent lane over its child lanes, and the auto-layout stage refines the final DI.
+- Same-plane subprocess children are checked inside the parent; nested-plane children are checked for overlap rather than parent bounds because they use a separate DI coordinate plane.
 - If layout or the validator fails, the base XML still renders; only a base-XML parse error blocks the import.
 
 ## Supported node types
@@ -247,8 +275,17 @@ Element fields beyond `id`/`type`/`name`/`laneId`:
 | `text` | `bpmn:TextAnnotation` | note body; `name` is an internal short label only — `bpmn:textAnnotation` has no `name` attribute, so the emitter does not write it |
 | `linkName` | `link` events | pair key; the throw and catch must share it and are never joined by a sequence flow |
 | `group` | any element except `bpmn:Group` | name of the owning `bpmn:Group` frame |
+| `calledElement` | `bpmn:CallActivity` | called process id |
+| `transaction` | `bpmn:Transaction` | optional `{ method?: "##Compensate" \| "##Image" \| "##WebService", protocol?: string }` |
+| `triggeredByEvent` | `bpmn:SubProcess` | event subprocess; exactly one triggered start event, no sequence flows |
+| `isForCompensation` | activities | marks a compensation handler |
+| `subprocessId` | flow nodes | parent subprocess/transaction id |
+| `attachedTo` | `bpmn:BoundaryEvent` | host activity id |
+| `cancelActivity` | `bpmn:BoundaryEvent` | `false` for non-interrupting boundaries |
 
-Flows use `kind`: `sequence`, `message` (cross-pool), or `association` (artifact to a flow node). A group is a frame, not a container — it has no flows and no lane.
+Lanes are flat records with `id`, `name`, `order`, optional `poolId`, optional `parentLaneId`, and optional `role`/`responsibilities`. `parentLaneId` represents a BPMN `childLaneSet`; `order` is the position among siblings, not a global row. The importer, normalizer, emitter and renderer preserve this hierarchy.
+
+Flows use `kind`: `sequence`, `message` (cross-pool), or `association` (artifact to a flow node). A message flow may use a participant/pool id as an endpoint in a collaboration with at least two pools. A group is a frame, not a container — it has no flows and no lane.
 
 ## License
 
