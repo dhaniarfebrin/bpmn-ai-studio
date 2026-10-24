@@ -120,7 +120,7 @@ E2E:
 
 ```
 e2e/
-  app.spec.ts                     # import, explain, dialog, repair, incremental apply
+  app.spec.ts                     # import, explain, dialog, repair, incremental + manual move
   mock-llm-server.mjs             # deterministic OpenAI-compatible SSE server
   fixtures/coverage-valid.bpmn    # connected extended-coverage fixture
 ```

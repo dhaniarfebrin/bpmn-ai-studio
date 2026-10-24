@@ -167,6 +167,91 @@ test('repairs a semantically invalid edit once', async ({ page }) => {
   await expect(page.locator('.djs-element').first()).toBeVisible();
 });
 
+test('preserves a manual shape move through an incremental apply', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    before.x + before.width / 2 + 170,
+    before.y + before.height / 2 + 45,
+    { steps: 12 },
+  );
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+  expect(Math.abs(moved.x - before.x)).toBeGreaterThan(20);
+
+  await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { name: string }) => element.name === 'Notify Legal');
+      }),
+    )
+    .toBe(true);
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('does not silently discard a manual move on a full-import fallback', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 170, before.y + before.height / 2 + 45, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+
+  await send(page, "Add a new lane called 'Legal' to the Customer pool and move 'Manual check' into it.");
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Apply structural change?');
+  await dialog.getByRole('button', { name: 'Apply change' }).click();
+
+  await expect(dialog).toContainText('Discard manual canvas edits?');
+  await dialog.getByRole('button', { name: 'Keep manual edits' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Manual canvas edits were kept', { exact: false })).toBeVisible();
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
+
+  const lanes = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.lanes?.map(
+      (lane: { name: string }) => lane.name,
+    ),
+  );
+  expect(lanes?.includes('Legal')).not.toBe(true);
+});
+
 test('applies a supported structural edit without a dialog', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
