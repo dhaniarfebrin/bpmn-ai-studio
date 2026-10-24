@@ -213,6 +213,21 @@ assert.equal(
   'event subprocess start trigger survives round-trip',
 );
 
+const participantFlowXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" name="One" processRef="pr1"/><bpmn:participant id="p2" name="Two" processRef="pr2"/><bpmn:messageFlow id="m1" sourceRef="p1" targetRef="t2"/><bpmn:messageFlow id="m2" sourceRef="t2" targetRef="p2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="e1"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/><bpmn:sequenceFlow id="f3" sourceRef="s2" targetRef="t2"/><bpmn:sequenceFlow id="f4" sourceRef="t2" targetRef="e2"/></bpmn:process></bpmn:definitions>`;
+const participantFlow = await importBpmnXml(participantFlowXml, 'participant-flow.bpmn');
+const participantFlows = participantFlow.graph.flows.filter((flow) => flow.kind === 'message');
+assert.equal(participantFlows.length, 2, 'participant message flows imported');
+assert(participantFlow.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'p1' && flow.to === 't2'), 'participant source kept');
+const participantXmlOut = graphToXml(richGraphToRenderGraph(participantFlow.graph));
+assert(participantXmlOut.includes('<bpmn:messageFlow id="m1" sourceRef="Participant_1" targetRef="t2" />'), 'participant message flow emitted');
+const participantRoundTrip = await importBpmnXml(participantXmlOut, 'participant-flow-roundtrip.bpmn');
+assert.equal(
+  participantRoundTrip.graph.flows.filter((flow) => flow.kind === 'message').length,
+  2,
+  'participant message flows survive round-trip',
+);
+assert(participantRoundTrip.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'Participant_1'), 'participant endpoint survives round-trip');
+
 const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,
 );

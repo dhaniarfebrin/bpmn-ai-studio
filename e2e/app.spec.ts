@@ -5,6 +5,7 @@ const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
 const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
 const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
 const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
+const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
 
 async function openApp(page: Page) {
   await page.addInitScript(() => {
@@ -141,6 +142,24 @@ test('imports an event subprocess and lays it out', async ({ page }) => {
   expect(
     graph.elements.find((element: { id: string }) => element.id === 'error_start')?.eventDefinition,
   ).toBe('error');
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('imports participant message flows and lays them out', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const messages = graph.flows.filter((flow: { kind: string }) => flow.kind === 'message');
+  expect(messages).toHaveLength(2);
+  expect(messages.some((flow: { from: string; to: string }) => flow.from === 'pool_customer')).toBe(true);
+  expect(messages.some((flow: { from: string; to: string }) => flow.to === 'pool_supplier')).toBe(true);
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 

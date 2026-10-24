@@ -316,6 +316,42 @@ const triggeredTask = graph({
 });
 assertCode(validateGraphSemantics(triggeredTask), 'invalid-event-subprocess', 'error');
 
+// 6c. Participant endpoints are message-only.
+const participantValid = graph({
+  process: { id: 'P', kind: 'collaboration' },
+  pools: [
+    { id: 'P1', name: 'One' },
+    { id: 'P2', name: 'Two' },
+  ],
+  lanes: [
+    { id: 'L1', poolId: 'P1' },
+    { id: 'L2', poolId: 'P2' },
+  ],
+  elements: [
+    { id: 'S1', type: 'bpmn:StartEvent', laneId: 'L1' },
+    { id: 'E1', type: 'bpmn:EndEvent', laneId: 'L1' },
+    { id: 'S2', type: 'bpmn:StartEvent', laneId: 'L2' },
+    { id: 'E2', type: 'bpmn:EndEvent', laneId: 'L2' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S1', to: 'E1' },
+    { id: 'F2', from: 'S2', to: 'E2' },
+    { id: 'M1', from: 'P1', to: 'S2', kind: 'message' },
+    { id: 'M2', from: 'E2', to: 'P2', kind: 'message' },
+  ],
+});
+assert.deepEqual(validateGraphSemantics(participantValid), [], 'valid participant message flows must be clean');
+
+const participantSequence = graph({
+  pools: [
+    { id: 'P1', name: 'One' },
+    { id: 'P2', name: 'Two' },
+  ],
+  elements: [{ id: 'T', type: 'bpmn:Task' }],
+  flows: [{ id: 'F1', from: 'P1', to: 'T', kind: 'sequence' }],
+});
+assertCode(validateGraphSemantics(participantSequence), 'participant-flow-kind', 'error');
+
 // 7. Boundary hosts and triggers.
 const boundaryValid = graph({
   elements: [

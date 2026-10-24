@@ -72,13 +72,17 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     }
   }
 
-  // 4. Dangling flows: both endpoints must be element ids.
+  // 4. Dangling flows: both endpoints must be element ids. A message flow may
+  // also start or end at a participant (pool) id.
   const elementIds = new Set(graph.elements.map((element) => element.id));
+  const rawPoolIds = new Set((graph.pools ?? []).map((pool) => pool.id));
+  const validEndpoint = (id: string, kind: string): boolean =>
+    elementIds.has(id) || (kind === 'message' && rawPoolIds.has(id));
   graph.flows = graph.flows.filter((flow) => {
-    if (elementIds.has(flow.from) && elementIds.has(flow.to)) return true;
+    if (validEndpoint(flow.from, flow.kind) && validEndpoint(flow.to, flow.kind)) return true;
     warnings.push({
       code: 'dangling-flow',
-      message: `flow ${flow.id}: endpoint ${elementIds.has(flow.from) ? flow.to : flow.from} is not an element`,
+      message: `flow ${flow.id}: endpoint ${validEndpoint(flow.from, flow.kind) ? flow.to : flow.from} is not an element`,
     });
     return false;
   });
@@ -192,11 +196,19 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
         element.laneId === undefined ? undefined : lanePool.get(element.laneId),
       );
     }
+    const poolOf = (id: string): string | undefined =>
+      elementPool.get(id) ?? (poolIds.has(id) ? id : undefined);
+    const poolEndpoint = (id: string): boolean => poolIds.has(id);
     for (const flow of graph.flows) {
-      const fromPool = elementPool.get(flow.from);
-      const toPool = elementPool.get(flow.to);
+      const fromPool = poolOf(flow.from);
+      const toPool = poolOf(flow.to);
       if (fromPool === undefined || toPool === undefined) continue;
-      if (flow.kind === 'message' && fromPool === toPool) {
+      if (
+        flow.kind === 'message' &&
+        fromPool === toPool &&
+        !poolEndpoint(flow.from) &&
+        !poolEndpoint(flow.to)
+      ) {
         flow.kind = 'sequence';
         warnings.push({
           code: 'message-same-pool',

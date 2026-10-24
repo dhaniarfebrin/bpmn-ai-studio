@@ -614,11 +614,19 @@ export async function importBpmnXml(
       fail(`${raw.kind} flow ${id} has an unresolved endpoint`);
       continue;
     }
-    if (poolIds.has(from) || poolIds.has(to)) {
-      fail(`${raw.kind} flow ${id} connects a participant; only node endpoints are supported`);
-      continue;
+    const fromIsPool = poolIds.has(from);
+    const toIsPool = poolIds.has(to);
+    if (fromIsPool || toIsPool) {
+      if (raw.kind !== 'message') {
+        fail(`${raw.kind} flow ${id} connects a participant; only message flows may do that`);
+        continue;
+      }
+      if (pools.length < 2) {
+        fail(`message flow ${id} targets a participant in a single-pool diagram; not supported`);
+        continue;
+      }
     }
-    if (!elementById.has(from) || !elementById.has(to)) {
+    if ((!fromIsPool && !elementById.has(from)) || (!toIsPool && !elementById.has(to))) {
       fail(`${raw.kind} flow ${id} references a missing element`);
       continue;
     }
@@ -639,6 +647,10 @@ export async function importBpmnXml(
         fail(`sequence flow ${id} crosses a subprocess boundary`);
         continue;
       }
+      if (fromIsPool || toIsPool) {
+        fail(`sequence flow ${id} cannot connect a participant`);
+        continue;
+      }
       const fromPool = elementPool.get(from);
       const toPool = elementPool.get(to);
       if (fromPool !== undefined && toPool !== undefined && fromPool !== toPool) {
@@ -646,7 +658,7 @@ export async function importBpmnXml(
         continue;
       }
     }
-    if (raw.kind === 'message') {
+    if (raw.kind === 'message' && !fromIsPool && !toIsPool) {
       const fromPool = elementPool.get(from);
       const toPool = elementPool.get(to);
       if (fromPool !== undefined && toPool !== undefined && fromPool === toPool) {

@@ -124,6 +124,7 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   const pools = graph.pools ?? [];
   const lanes = graph.lanes ?? [];
   const elementIds = new Set(elements.map((element) => element.id));
+  const poolIds = new Set(pools.map((pool) => pool.id));
   const elementById = new Map(elements.map((element) => [element.id, element]));
 
   // 1. One namespace for process, pools, lanes, elements and flows.
@@ -152,18 +153,40 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   // this validator after normalize still catches graphs assembled by import or
   // by hand, and the pre-normalize selfcheck exercises the rules directly.
   for (const flow of flows) {
-    if (!elementIds.has(flow.from)) {
+    const fromParticipant = poolIds.has(flow.from);
+    const toParticipant = poolIds.has(flow.to);
+    if (!elementIds.has(flow.from) && !fromParticipant) {
       issues.push(
         issue('dangling-ref', 'error', `flow ${flow.id} source ${flow.from} is not an element`, {
           flowId: flow.id,
         }),
       );
     }
-    if (!elementIds.has(flow.to)) {
+    if (!elementIds.has(flow.to) && !toParticipant) {
       issues.push(
         issue('dangling-ref', 'error', `flow ${flow.id} target ${flow.to} is not an element`, {
           flowId: flow.id,
         }),
+      );
+    }
+    if ((fromParticipant || toParticipant) && (flow.kind ?? 'sequence') !== 'message') {
+      issues.push(
+        issue(
+          'participant-flow-kind',
+          'error',
+          `flow ${flow.id} connects a participant but is not a message flow`,
+          { flowId: flow.id },
+        ),
+      );
+    }
+    if ((fromParticipant || toParticipant) && pools.length < 2) {
+      issues.push(
+        issue(
+          'participant-flow-single-pool',
+          'error',
+          `flow ${flow.id} connects a participant in a single-pool diagram; not supported`,
+          { flowId: flow.id },
+        ),
       );
     }
   }

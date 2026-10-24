@@ -546,13 +546,17 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     if (!nodePool.has(n.id)) nodePool.set(n.id, 1);
   }
 
+  const flowPool = (id: string): number | undefined =>
+    nodePool.get(id) ?? poolIndexById.get(id);
   const intraByPool = new Map<number, Edge[]>();
   const messageEdges: Edge[] = [];
   for (const e of edges) {
-    const sp = nodePool.get(e.sourceId);
-    const tp = nodePool.get(e.targetId);
+    const sp = flowPool(e.sourceId);
+    const tp = flowPool(e.targetId);
     if (sp === undefined || tp === undefined) continue;
-    if (sp === tp || e.kind === 'association') {
+    const participantEndpoint =
+      poolIndexById.has(e.sourceId) || poolIndexById.has(e.targetId);
+    if ((sp === tp && !participantEndpoint) || e.kind === 'association') {
       const arr = intraByPool.get(sp) ?? [];
       arr.push(e);
       intraByPool.set(sp, arr);
@@ -565,6 +569,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   const processBlocks: string[] = [];
   const participantShapes: string[] = [];
   const laneShapes: string[] = [];
+  const participantRef = new Map<string, string>();
 
   // Horizontal extent is shared so participants line up; vertical extent comes from
   // the lane bands, so a pool covers its own rows and never leaves a gap to the next.
@@ -597,8 +602,10 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     ].join('\n');
     processBlocks.push(processXml(processId, semantics, ''));
 
+    const participantId = `Participant_${index}`;
+    participantRef.set(pool.id, participantId);
     participants.push(
-      `    <bpmn:participant id="Participant_${index}" name="${esc(pool.name)}" processRef="${processId}" />`,
+      `    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" processRef="${processId}" />`,
     );
 
     const laneCount = Math.max(sortedLanes.length, 1);
@@ -611,7 +618,9 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
       height: Math.round(bandBottom - bandTop),
     };
     laneOffset += laneCount;
-    participantShapes.push(shapeEl(`Shape_Participant_${index}`, `Participant_${index}`, bounds, ' isHorizontal="true"'));
+    participantShapes.push(shapeEl(`Shape_${participantId}`, participantId, bounds, ' isHorizontal="true"'));
+    // Message-flow DI needs the participant bounds under the RichGraph pool id.
+    bmap.set(pool.id, bounds);
 
     // Equal split: every lane in a pool gets the same height.
     const laneHeight = bounds.height / laneCount;
@@ -625,10 +634,15 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     });
   });
 
+  const messageFlowEdges = messageEdges.map((e) => ({
+    ...e,
+    sourceId: participantRef.get(e.sourceId) ?? e.sourceId,
+    targetId: participantRef.get(e.targetId) ?? e.targetId,
+  }));
   const collab = [
     `  <bpmn:collaboration id="${collabId}">`,
     ...participants,
-    ...messageEdges.map(e => flowSemanticXml(e, 'message')),
+    ...messageFlowEdges.map(e => flowSemanticXml(e, 'message')),
     `  </bpmn:collaboration>`,
   ].join('\n');
 

@@ -172,7 +172,7 @@ Milestone 2 is implemented:
 
 Milestone 1B is implemented:
 
-- 24 node types, including 8 task types, transaction, call activity, event subprocess and inclusive gateway;
+- 24 node types, including 8 task types, transaction, call activity, event subprocess and inclusive gateway; participant message-flow endpoints supported;
 - all common event definitions, timer duration/date/cycle, standard and multi-instance loops;
 - emitter, importer, prompt, semantic matrix and round-trip selfchecks updated together.
 
@@ -184,7 +184,7 @@ Milestone 3 is partially implemented and live-verified:
 
 Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the custom review modal, Apply added the `Legal` lane and moved the task, Cancel left the graph unchanged. `bun run test` is now the single selfcheck command.
 
-Hybrid apply is implemented for local edits: the model returns a compact op plan, `applyGraphEditPlan` validates it deterministically, and structural requests or invalid plans fall back to full-graph editing. Supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Remaining: participant message-flow endpoints, further bundle split (properties panel/bpmn-js), prompt auto-grow/token budget, vision input (opt-in), and all corporate/backend items.
+Hybrid apply is implemented for local edits: the model returns a compact op plan, `applyGraphEditPlan` validates it deterministically, and structural requests or invalid plans fall back to full-graph editing. Supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Remaining: further import types (complex gateways, nested lanes), bundle split (properties panel/bpmn-js), prompt auto-grow/token budget, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 

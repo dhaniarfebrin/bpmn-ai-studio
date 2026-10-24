@@ -88,7 +88,7 @@ Top-level fields (all required unless marked optional):
 - If any "pools" entry exists, "process.kind" MUST be "collaboration".
 - Each lane MUST include an integer "order" field: its position WITHIN its pool (0 = topmost lane of that pool). This is REQUIRED.
 - When "pools" is present, every lane MUST set "poolId" to the id of the pool it belongs to.
-- A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence".
+- A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence". A message flow MAY target a pool id (participant) instead of an element, but only in a collaboration with at least two pools.
 - On a bpmn:ExclusiveGateway or bpmn:InclusiveGateway, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
 
 Example (2-lane fragment):
