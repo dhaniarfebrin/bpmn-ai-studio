@@ -71,6 +71,14 @@ assert(rich.ok, `rich fixture should pass: ${JSON.stringify(rich.issues)}`);
 const richLaidOut = await validateLayoutXml(await fixture('rich-laid-out.bpmn'));
 assert(richLaidOut.ok, `rich laid-out fixture should pass: ${JSON.stringify(richLaidOut.issues)}`);
 
+// Real three-lane contract diagram: internal subprocess edges and a data object
+// outside its lane are legal, not crossings.
+const contractLaidOut = await validateLayoutXml(await fixture('contract-laid-out.bpmn'));
+assert(
+  contractLaidOut.ok,
+  `contract laid-out fixture should pass: ${JSON.stringify(contractLaidOut.issues)}`,
+);
+
 const gap = await validateLayoutXml(miniXml({}));
 assert(!gap.ok, 'zero pool gap should fail');
 assert(gap.issues.some((i) => i.code === 'pool-gap'), `expected pool-gap, got ${JSON.stringify(gap.issues)}`);

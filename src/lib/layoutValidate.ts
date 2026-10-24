@@ -12,6 +12,7 @@ type EdgeRec = { elId: string; source?: string; target?: string; waypoints: Pt[]
 
 type Semantics = {
   nodes: Map<string, string>;
+  subprocessParent: Map<string, string>;
   laneProcess: Map<string, string>;
   laneNodes: { laneId: string; nodeId: string }[];
   participantProcess: Map<string, string>;
@@ -87,6 +88,7 @@ function segmentHitsRect(a: Pt, b: Pt, r: Bounds): boolean {
 
 function collectSemantics(defs: Loose): Semantics {
   const nodes = new Map<string, string>();
+  const subprocessParent = new Map<string, string>();
   const laneProcess = new Map<string, string>();
   const laneNodes: { laneId: string; nodeId: string }[] = [];
   const participantProcess = new Map<string, string>();
@@ -107,7 +109,14 @@ function collectSemantics(defs: Loose): Semantics {
       }
       if (type.startsWith('bpmn:Data') || type === 'bpmn:TextAnnotation' || type === 'bpmn:Group') continue;
       if (el.id) nodes.set(el.id, type);
-      if (Array.isArray(el.flowElements)) visitElements(el.flowElements);
+      if (Array.isArray(el.flowElements)) {
+        if (type === 'bpmn:SubProcess' && el.id) {
+          for (const child of el.flowElements as Loose[]) {
+            if (child?.id) subprocessParent.set(child.id, el.id);
+          }
+        }
+        visitElements(el.flowElements);
+      }
     }
   };
 
@@ -135,7 +144,22 @@ function collectSemantics(defs: Loose): Semantics {
     }
   }
 
-  return { nodes, laneProcess, laneNodes, participantProcess, flows };
+  return { nodes, subprocessParent, laneProcess, laneNodes, participantProcess, flows };
+}
+
+// An edge may cross the boundary of a subprocess that contains either endpoint:
+// that is how expanded scopes connect internally and to the outside.
+function crossesOwnContainer(
+  parents: Map<string, string>,
+  nodeId: string | undefined,
+  containerId: string,
+): boolean {
+  let current = nodeId ? parents.get(nodeId) : undefined;
+  while (current) {
+    if (current === containerId) return true;
+    current = parents.get(current);
+  }
+  return false;
 }
 
 function collectDi(defs: Loose) {
@@ -243,8 +267,18 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
   // edge-through-shape
   for (const edge of edges) {
     const excluded = new Set([edge.source, edge.target].filter((v): v is string => !!v));
+    const ownContainer = (shape: ShapeRec): boolean => {
+      if (sem.nodes.get(shape.elId) !== 'bpmn:SubProcess') return false;
+      return [edge.source, edge.target].some(
+        (id) => id !== undefined && (id === shape.elId || crossesOwnContainer(sem.subprocessParent, id, shape.elId)),
+      );
+    };
     const obstacles = nodeShapes.filter(
-      (s) => s.plane === edge.plane && !excluded.has(s.elId) && !isBoundary(sem.nodes.get(s.elId)),
+      (s) =>
+        s.plane === edge.plane &&
+        !excluded.has(s.elId) &&
+        !isBoundary(sem.nodes.get(s.elId)) &&
+        !ownContainer(s),
     );
     let reported = false;
     for (let i = 1; i < edge.waypoints.length && !reported; i++) {
@@ -264,6 +298,11 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
   for (const { laneId, nodeId } of sem.laneNodes) {
     const laneShape = shapes.find((s) => s.elId === laneId);
     if (!laneShape) continue;
+    const nodeType = sem.nodes.get(nodeId);
+    // Artifacts are decorations; the library may place them inside or outside a lane.
+    if (!nodeType || nodeType.startsWith('bpmn:Data') || nodeType === 'bpmn:TextAnnotation' || nodeType === 'bpmn:Group') {
+      continue;
+    }
     const nodeShape = shapes.find((s) => s.elId === nodeId && s.plane === laneShape.plane);
     if (!nodeShape) continue;
     if (!inside(nodeShape.bounds, laneShape.bounds)) {

@@ -1,0 +1,514 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Contract Management" processRef="Process_1" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="lane_contract_creation" name="Contract Creation">
+        <bpmn:flowNodeRef>start_event_contract_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_upload_contracts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_lock_uploads</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_initiate_creation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_upload_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_review_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_changes_required</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_revision_split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_contract_revision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_creator_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_revision_join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>throw_event_draft_created</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>do_contract_documents</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>do_contract_draft</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_contract_approver" name="Contract Approver">
+        <bpmn:flowNodeRef>task_review_approval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_contract_approved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_need_contract_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_approval_contract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_notify_legal</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_legal_approval" name="Legal Approval">
+        <bpmn:flowNodeRef>subprocess_legal_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>start_event_legal_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_uploaded_contract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_action_required</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_review_draft_legal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_event_legal_review_done</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_sign_contract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_event_contract_signed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>throw_event_milestone_sign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_milestone_stage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_upload_awd_draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_upload_awd_documents</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_upload_final_contract</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_creation_completed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_event_end</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>do_awd_documents</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>do_signed_contract</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start_event_contract_request" name="Contract Request Created" />
+    <bpmn:userTask id="task_upload_contracts" name="Upload Contracts &#38; Label Attachments" />
+    <bpmn:serviceTask id="task_lock_uploads" name="Lock Requester Uploads" />
+    <bpmn:userTask id="task_initiate_creation" name="Initiate Contract Creation Process" />
+    <bpmn:userTask id="task_upload_draft" name="Upload Contract Draft" />
+    <bpmn:userTask id="task_review_draft" name="Review Contract Draft" />
+    <bpmn:exclusiveGateway id="gateway_changes_required" name="Changes Required?" default="flow_changes_no_to_draft_created" />
+    <bpmn:parallelGateway id="gateway_revision_split" name="Revision Split" />
+    <bpmn:userTask id="task_contract_revision" name="Contract Revision" />
+    <bpmn:userTask id="task_creator_review" name="Contract Creator Review" />
+    <bpmn:parallelGateway id="gateway_revision_join" name="Revision Join" />
+    <bpmn:intermediateThrowEvent id="throw_event_draft_created" name="Contract Draft Created" />
+    <bpmn:userTask id="task_review_approval" name="Review Contract / Approval" />
+    <bpmn:exclusiveGateway id="gateway_contract_approved" name="Is Contract Approved?" default="flow_approved_no_to_need_review" />
+    <bpmn:userTask id="task_need_contract_review" name="Need Contract Review" />
+    <bpmn:userTask id="task_approval_contract" name="Approval Contract" />
+    <bpmn:serviceTask id="task_notify_legal" name="Notify Legal" />
+    <bpmn:subProcess id="subprocess_legal_review" name="Contract in Legal Review">
+      <bpmn:startEvent id="start_event_legal_review" name="Legal Review Start" />
+      <bpmn:userTask id="task_uploaded_contract" name="Uploaded Contract" />
+      <bpmn:exclusiveGateway id="gateway_action_required" name="Action Required?" default="flow_action_no_to_sign_contract" />
+      <bpmn:userTask id="task_review_draft_legal" name="Review Contract Draft" />
+      <bpmn:endEvent id="end_event_legal_review_done" name="Legal Review Done" />
+      <bpmn:userTask id="task_sign_contract" name="Sign Contract with Counterparty" />
+      <bpmn:endEvent id="end_event_contract_signed" name="Contract Signed" />
+      <bpmn:sequenceFlow id="flow_legal_start_to_uploaded_contract" sourceRef="start_event_legal_review" targetRef="task_uploaded_contract" />
+      <bpmn:sequenceFlow id="flow_uploaded_contract_to_action_gateway" sourceRef="task_uploaded_contract" targetRef="gateway_action_required" />
+      <bpmn:sequenceFlow id="flow_action_yes_to_review_draft_legal" name="Yes" sourceRef="gateway_action_required" targetRef="task_review_draft_legal">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Review required</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="flow_review_draft_legal_to_review_done" sourceRef="task_review_draft_legal" targetRef="end_event_legal_review_done" />
+      <bpmn:sequenceFlow id="flow_action_no_to_sign_contract" name="No" sourceRef="gateway_action_required" targetRef="task_sign_contract" />
+      <bpmn:sequenceFlow id="flow_sign_contract_to_signed_end" sourceRef="task_sign_contract" targetRef="end_event_contract_signed" />
+    </bpmn:subProcess>
+    <bpmn:intermediateThrowEvent id="throw_event_milestone_sign" name="Milestone Sign" />
+    <bpmn:exclusiveGateway id="gateway_milestone_stage" name="Is Deal in Milestone Stage?" default="flow_stage_no_to_final_contract" />
+    <bpmn:userTask id="task_upload_awd_draft" name="Upload AWD Draft" />
+    <bpmn:userTask id="task_upload_awd_documents" name="Upload AWD Documents" />
+    <bpmn:userTask id="task_upload_final_contract" name="Upload Final Contract" />
+    <bpmn:userTask id="task_creation_completed" name="Contract Creation Completed" />
+    <bpmn:endEvent id="end_event_end" name="End" />
+    <bpmn:dataObjectReference id="do_contract_documents" name="Contract Documents" dataObjectRef="DataObject_do_contract_documents" />
+    <bpmn:dataObject id="DataObject_do_contract_documents" />
+    <bpmn:dataObjectReference id="do_contract_draft" name="Contract Draft" dataObjectRef="DataObject_do_contract_draft" />
+    <bpmn:dataObject id="DataObject_do_contract_draft" />
+    <bpmn:dataObjectReference id="do_awd_documents" name="AWD Documents" dataObjectRef="DataObject_do_awd_documents" />
+    <bpmn:dataObject id="DataObject_do_awd_documents" />
+    <bpmn:dataObjectReference id="do_signed_contract" name="Signed Contract" dataObjectRef="DataObject_do_signed_contract" />
+    <bpmn:dataObject id="DataObject_do_signed_contract" />
+    <bpmn:sequenceFlow id="flow_start_to_upload_contracts" sourceRef="start_event_contract_request" targetRef="task_upload_contracts" />
+    <bpmn:sequenceFlow id="flow_upload_contracts_to_lock" sourceRef="task_upload_contracts" targetRef="task_lock_uploads" />
+    <bpmn:sequenceFlow id="flow_lock_to_initiate" sourceRef="task_lock_uploads" targetRef="task_initiate_creation" />
+    <bpmn:sequenceFlow id="flow_initiate_to_upload_draft" sourceRef="task_initiate_creation" targetRef="task_upload_draft" />
+    <bpmn:sequenceFlow id="flow_upload_draft_to_review_draft" sourceRef="task_upload_draft" targetRef="task_review_draft" />
+    <bpmn:sequenceFlow id="flow_review_draft_to_changes_gateway" sourceRef="task_review_draft" targetRef="gateway_changes_required" />
+    <bpmn:sequenceFlow id="flow_changes_yes_to_split" name="Yes" sourceRef="gateway_changes_required" targetRef="gateway_revision_split">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Changes required</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_split_to_contract_revision" sourceRef="gateway_revision_split" targetRef="task_contract_revision" />
+    <bpmn:sequenceFlow id="flow_split_to_creator_review" sourceRef="gateway_revision_split" targetRef="task_creator_review" />
+    <bpmn:sequenceFlow id="flow_contract_revision_to_join" sourceRef="task_contract_revision" targetRef="gateway_revision_join" />
+    <bpmn:sequenceFlow id="flow_creator_review_to_join" sourceRef="task_creator_review" targetRef="gateway_revision_join" />
+    <bpmn:sequenceFlow id="flow_join_to_review_draft" name="Re-review" sourceRef="gateway_revision_join" targetRef="task_review_draft" />
+    <bpmn:sequenceFlow id="flow_changes_no_to_draft_created" name="No" sourceRef="gateway_changes_required" targetRef="throw_event_draft_created" />
+    <bpmn:sequenceFlow id="flow_draft_created_to_review_approval" sourceRef="throw_event_draft_created" targetRef="task_review_approval" />
+    <bpmn:sequenceFlow id="flow_review_approval_to_approved_gateway" sourceRef="task_review_approval" targetRef="gateway_contract_approved" />
+    <bpmn:sequenceFlow id="flow_approved_no_to_need_review" name="No" sourceRef="gateway_contract_approved" targetRef="task_need_contract_review" />
+    <bpmn:sequenceFlow id="flow_need_review_to_review_draft" sourceRef="task_need_contract_review" targetRef="task_review_draft" />
+    <bpmn:sequenceFlow id="flow_approved_yes_to_approval_contract" name="Yes" sourceRef="gateway_contract_approved" targetRef="task_approval_contract">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Contract approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_approval_contract_to_notify_legal" sourceRef="task_approval_contract" targetRef="task_notify_legal" />
+    <bpmn:sequenceFlow id="flow_notify_legal_to_subprocess" sourceRef="task_notify_legal" targetRef="subprocess_legal_review" />
+    <bpmn:sequenceFlow id="flow_subprocess_to_milestone_sign" sourceRef="subprocess_legal_review" targetRef="throw_event_milestone_sign" />
+    <bpmn:sequenceFlow id="flow_milestone_sign_to_stage_gateway" sourceRef="throw_event_milestone_sign" targetRef="gateway_milestone_stage" />
+    <bpmn:sequenceFlow id="flow_stage_yes_to_awd_draft" name="Yes" sourceRef="gateway_milestone_stage" targetRef="task_upload_awd_draft">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Deal in milestone stage</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_awd_draft_to_awd_documents" sourceRef="task_upload_awd_draft" targetRef="task_upload_awd_documents" />
+    <bpmn:sequenceFlow id="flow_awd_documents_to_completed" sourceRef="task_upload_awd_documents" targetRef="task_creation_completed" />
+    <bpmn:sequenceFlow id="flow_stage_no_to_final_contract" name="No" sourceRef="gateway_milestone_stage" targetRef="task_upload_final_contract" />
+    <bpmn:sequenceFlow id="flow_final_contract_to_completed" sourceRef="task_upload_final_contract" targetRef="task_creation_completed" />
+    <bpmn:sequenceFlow id="flow_completed_to_end" sourceRef="task_creation_completed" targetRef="end_event_end" />
+    <bpmn:association id="assoc_contract_documents" sourceRef="do_contract_documents" targetRef="task_upload_contracts" />
+    <bpmn:association id="assoc_contract_draft" sourceRef="do_contract_draft" targetRef="task_upload_draft" />
+    <bpmn:association id="assoc_awd_documents" sourceRef="do_awd_documents" targetRef="task_upload_awd_documents" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collaboration_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_Collaboration_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="BPMNShape_Participant_1" bpmnElement="Participant_1" isHorizontal="true">
+        <dc:Bounds x="80" y="80" width="4120" height="1730" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_lane_contract_creation" bpmnElement="lane_contract_creation" isHorizontal="true">
+        <dc:Bounds x="110" y="210" width="4090" height="560" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_lane_contract_approver" bpmnElement="lane_contract_approver" isHorizontal="true">
+        <dc:Bounds x="110" y="770" width="4090" height="400" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_lane_legal_approval" bpmnElement="lane_legal_approval" isHorizontal="true">
+        <dc:Bounds x="110" y="1170" width="4090" height="640" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_start_event_contract_request" bpmnElement="start_event_contract_request">
+        <dc:Bounds x="150" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="137" y="353" width="62" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_upload_contracts" bpmnElement="task_upload_contracts">
+        <dc:Bounds x="286" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_lock_uploads" bpmnElement="task_lock_uploads">
+        <dc:Bounds x="486" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_initiate_creation" bpmnElement="task_initiate_creation">
+        <dc:Bounds x="686" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_upload_draft" bpmnElement="task_upload_draft">
+        <dc:Bounds x="886" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_review_draft" bpmnElement="task_review_draft">
+        <dc:Bounds x="1086" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_changes_required" bpmnElement="gateway_changes_required" isMarkerVisible="true">
+        <dc:Bounds x="1286" y="305" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1237" y="360" width="69" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_revision_split" bpmnElement="gateway_revision_split" isMarkerVisible="true">
+        <dc:Bounds x="1436" y="465" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1491" y="476" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_contract_revision" bpmnElement="task_contract_revision">
+        <dc:Bounds x="1586" y="450" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_creator_review" bpmnElement="task_creator_review">
+        <dc:Bounds x="1586" y="610" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_revision_join" bpmnElement="gateway_revision_join" isMarkerVisible="true">
+        <dc:Bounds x="1786" y="465" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1780" y="432" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_throw_event_draft_created" bpmnElement="throw_event_draft_created">
+        <dc:Bounds x="1443" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1430" y="353" width="62" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_review_approval" bpmnElement="task_review_approval">
+        <dc:Bounds x="1586" y="850" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_contract_approved" bpmnElement="gateway_contract_approved" isMarkerVisible="true">
+        <dc:Bounds x="1786" y="865" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1770" y="832" width="82" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_need_contract_review" bpmnElement="task_need_contract_review">
+        <dc:Bounds x="1936" y="1010" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_approval_contract" bpmnElement="task_approval_contract">
+        <dc:Bounds x="1936" y="850" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_notify_legal" bpmnElement="task_notify_legal">
+        <dc:Bounds x="2136" y="850" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_subprocess_legal_review" bpmnElement="subprocess_legal_review" isExpanded="true">
+        <dc:Bounds x="2336" y="1250" width="802" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_throw_event_milestone_sign" bpmnElement="throw_event_milestone_sign">
+        <dc:Bounds x="3238" y="1392" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3221" y="1433" width="71" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_milestone_stage" bpmnElement="gateway_milestone_stage" isMarkerVisible="true">
+        <dc:Bounds x="3374" y="1385" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3363" y="1338" width="72" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_upload_awd_draft" bpmnElement="task_upload_awd_draft">
+        <dc:Bounds x="3524" y="1650" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_upload_awd_documents" bpmnElement="task_upload_awd_documents">
+        <dc:Bounds x="3724" y="1650" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_upload_final_contract" bpmnElement="task_upload_final_contract">
+        <dc:Bounds x="3524" y="1370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_creation_completed" bpmnElement="task_creation_completed">
+        <dc:Bounds x="3924" y="1370" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end_event_end" bpmnElement="end_event_end">
+        <dc:Bounds x="4124" y="1392" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4129" y="1433" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_do_contract_documents" bpmnElement="do_contract_documents">
+        <dc:Bounds x="318" y="390" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="300" y="445" width="72" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_do_contract_draft" bpmnElement="do_contract_draft">
+        <dc:Bounds x="918" y="390" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="905" y="445" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_do_awd_documents" bpmnElement="do_awd_documents">
+        <dc:Bounds x="3756" y="1750" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3679" y="1761" width="72" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_do_signed_contract" bpmnElement="do_signed_contract">
+        <dc:Bounds x="110" y="80" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="97" y="47" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_start_to_upload_contracts" bpmnElement="flow_start_to_upload_contracts">
+        <di:waypoint x="186" y="330" />
+        <di:waypoint x="286" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_upload_contracts_to_lock" bpmnElement="flow_upload_contracts_to_lock">
+        <di:waypoint x="386" y="330" />
+        <di:waypoint x="486" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_lock_to_initiate" bpmnElement="flow_lock_to_initiate">
+        <di:waypoint x="586" y="330" />
+        <di:waypoint x="686" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_initiate_to_upload_draft" bpmnElement="flow_initiate_to_upload_draft">
+        <di:waypoint x="786" y="330" />
+        <di:waypoint x="886" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_upload_draft_to_review_draft" bpmnElement="flow_upload_draft_to_review_draft">
+        <di:waypoint x="986" y="330" />
+        <di:waypoint x="1086" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_review_draft_to_changes_gateway" bpmnElement="flow_review_draft_to_changes_gateway">
+        <di:waypoint x="1186" y="330" />
+        <di:waypoint x="1286" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_changes_no_to_draft_created" bpmnElement="flow_changes_no_to_draft_created">
+        <di:waypoint x="1336" y="330" />
+        <di:waypoint x="1443" y="330" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1380" y="308" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_draft_created_to_review_approval" bpmnElement="flow_draft_created_to_review_approval">
+        <di:waypoint x="1479" y="330" />
+        <di:waypoint x="1558" y="330" />
+        <di:waypoint x="1558" y="870" />
+        <di:waypoint x="1586" y="870" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_review_approval_to_approved_gateway" bpmnElement="flow_review_approval_to_approved_gateway">
+        <di:waypoint x="1686" y="890" />
+        <di:waypoint x="1786" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_approved_yes_to_approval_contract" bpmnElement="flow_approved_yes_to_approval_contract">
+        <di:waypoint x="1836" y="890" />
+        <di:waypoint x="1936" y="890" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1873" y="868" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_approval_contract_to_notify_legal" bpmnElement="flow_approval_contract_to_notify_legal">
+        <di:waypoint x="2036" y="890" />
+        <di:waypoint x="2136" y="890" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_notify_legal_to_subprocess" bpmnElement="flow_notify_legal_to_subprocess">
+        <di:waypoint x="2236" y="890" />
+        <di:waypoint x="2737" y="890" />
+        <di:waypoint x="2737" y="1250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_subprocess_to_milestone_sign" bpmnElement="flow_subprocess_to_milestone_sign">
+        <di:waypoint x="3138" y="1410" />
+        <di:waypoint x="3238" y="1410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_milestone_sign_to_stage_gateway" bpmnElement="flow_milestone_sign_to_stage_gateway">
+        <di:waypoint x="3274" y="1410" />
+        <di:waypoint x="3374" y="1410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_stage_no_to_final_contract" bpmnElement="flow_stage_no_to_final_contract">
+        <di:waypoint x="3424" y="1410" />
+        <di:waypoint x="3524" y="1410" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3464" y="1388" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_final_contract_to_completed" bpmnElement="flow_final_contract_to_completed">
+        <di:waypoint x="3624" y="1410" />
+        <di:waypoint x="3924" y="1410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_completed_to_end" bpmnElement="flow_completed_to_end">
+        <di:waypoint x="4024" y="1410" />
+        <di:waypoint x="4124" y="1410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_split_to_contract_revision" bpmnElement="flow_split_to_contract_revision">
+        <di:waypoint x="1436" y="490" />
+        <di:waypoint x="130" y="490" />
+        <di:waypoint x="130" y="285" />
+        <di:waypoint x="1566" y="285" />
+        <di:waypoint x="1566" y="470" />
+        <di:waypoint x="1586" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_contract_revision_to_join" bpmnElement="flow_contract_revision_to_join">
+        <di:waypoint x="1686" y="490" />
+        <di:waypoint x="1786" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_join_to_review_draft" bpmnElement="flow_join_to_review_draft">
+        <di:waypoint x="1811" y="515" />
+        <di:waypoint x="1811" y="550" />
+        <di:waypoint x="1136" y="550" />
+        <di:waypoint x="1136" y="370" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1398" y="558" width="72" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_changes_yes_to_split" bpmnElement="flow_changes_yes_to_split">
+        <di:waypoint x="1311" y="355" />
+        <di:waypoint x="1311" y="445" />
+        <di:waypoint x="1461" y="445" />
+        <di:waypoint x="1461" y="465" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1373" y="423" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_split_to_creator_review" bpmnElement="flow_split_to_creator_review">
+        <di:waypoint x="1461" y="515" />
+        <di:waypoint x="1461" y="535" />
+        <di:waypoint x="1486" y="535" />
+        <di:waypoint x="1486" y="590" />
+        <di:waypoint x="130" y="590" />
+        <di:waypoint x="130" y="285" />
+        <di:waypoint x="1566" y="285" />
+        <di:waypoint x="1566" y="590" />
+        <di:waypoint x="1606" y="590" />
+        <di:waypoint x="1606" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_creator_review_to_join" bpmnElement="flow_creator_review_to_join">
+        <di:waypoint x="1686" y="650" />
+        <di:waypoint x="1811" y="650" />
+        <di:waypoint x="1811" y="515" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_approved_no_to_need_review" bpmnElement="flow_approved_no_to_need_review">
+        <di:waypoint x="1811" y="915" />
+        <di:waypoint x="1811" y="1050" />
+        <di:waypoint x="1936" y="1050" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1816" y="976" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_stage_yes_to_awd_draft" bpmnElement="flow_stage_yes_to_awd_draft">
+        <di:waypoint x="3399" y="1435" />
+        <di:waypoint x="3399" y="1690" />
+        <di:waypoint x="3524" y="1690" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3404" y="1556" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_awd_draft_to_awd_documents" bpmnElement="flow_awd_draft_to_awd_documents">
+        <di:waypoint x="3624" y="1690" />
+        <di:waypoint x="3724" y="1690" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_awd_documents_to_completed" bpmnElement="flow_awd_documents_to_completed">
+        <di:waypoint x="3824" y="1690" />
+        <di:waypoint x="3974" y="1690" />
+        <di:waypoint x="3974" y="1450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_need_review_to_review_draft" bpmnElement="flow_need_review_to_review_draft">
+        <di:waypoint x="1986" y="1090" />
+        <di:waypoint x="1986" y="1110" />
+        <di:waypoint x="1136" y="1110" />
+        <di:waypoint x="1136" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_assoc_contract_documents" bpmnElement="assoc_contract_documents">
+        <di:waypoint x="336" y="390" />
+        <di:waypoint x="336" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_assoc_contract_draft" bpmnElement="assoc_contract_draft">
+        <di:waypoint x="936" y="390" />
+        <di:waypoint x="936" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_assoc_awd_documents" bpmnElement="assoc_awd_documents">
+        <di:waypoint x="3774" y="1750" />
+        <di:waypoint x="3774" y="1730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_start_event_legal_review" bpmnElement="start_event_legal_review">
+        <dc:Bounds x="2376" y="1340" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2369" y="1381" width="51" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_uploaded_contract" bpmnElement="task_uploaded_contract">
+        <dc:Bounds x="2512" y="1318" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_action_required" bpmnElement="gateway_action_required" isMarkerVisible="true">
+        <dc:Bounds x="2712" y="1333" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2703" y="1300" width="69" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_review_draft_legal" bpmnElement="task_review_draft_legal">
+        <dc:Bounds x="2862" y="1478" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end_event_legal_review_done" bpmnElement="end_event_legal_review_done">
+        <dc:Bounds x="3062" y="1500" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3038" y="1541" width="85" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_sign_contract" bpmnElement="task_sign_contract">
+        <dc:Bounds x="2862" y="1318" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end_event_contract_signed" bpmnElement="end_event_contract_signed">
+        <dc:Bounds x="3062" y="1340" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3049" y="1381" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_legal_start_to_uploaded_contract" bpmnElement="flow_legal_start_to_uploaded_contract">
+        <di:waypoint x="2412" y="1358" />
+        <di:waypoint x="2512" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_uploaded_contract_to_action_gateway" bpmnElement="flow_uploaded_contract_to_action_gateway">
+        <di:waypoint x="2612" y="1358" />
+        <di:waypoint x="2712" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_action_no_to_sign_contract" bpmnElement="flow_action_no_to_sign_contract">
+        <di:waypoint x="2762" y="1358" />
+        <di:waypoint x="2862" y="1358" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2802" y="1336" width="20" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_sign_contract_to_signed_end" bpmnElement="flow_sign_contract_to_signed_end">
+        <di:waypoint x="2962" y="1358" />
+        <di:waypoint x="3062" y="1358" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_action_yes_to_review_draft_legal" bpmnElement="flow_action_yes_to_review_draft_legal">
+        <di:waypoint x="2737" y="1383" />
+        <di:waypoint x="2737" y="1518" />
+        <di:waypoint x="2862" y="1518" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2742" y="1444" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_review_draft_legal_to_review_done" bpmnElement="flow_review_draft_legal_to_review_done">
+        <di:waypoint x="2962" y="1518" />
+        <di:waypoint x="3062" y="1518" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
