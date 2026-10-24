@@ -192,6 +192,15 @@ A manual DeepSeek + Chromium run (2026-10-24) submitted a two-pool contract prom
 - a `.bpmn` export that re-parsed with the same invariants, with no amber fallback banner.
 
 This is happy-path evidence for the artifact and link paths, not a claim of pixel fidelity with a hand-drawn reference. Overlay-only features (sticky notes, numbered badges, custom `+` markers) remain out of scope.
+This is happy-path evidence for the artifact and link paths, not a claim of pixel fidelity with a hand-drawn reference. Overlay-only features (sticky notes, numbered badges, custom `+` markers) remain out of scope.
+
+### Agent loop
+
+The same live setup was used to exercise the agent loop:
+
+- a question about the approval gateway made two API posts (intent classification + explanation), returned an answer that cited `gateway_approval` and the two end events, and left every element id and flow unchanged;
+- a graph seeded with an invalid `link` StartEvent plus a rename prompt made two posts (edit + repair), removed the invalid event definition, and rendered 24 shapes with only the existing lane-coverage warnings;
+- a lane-change prompt opened the structural confirmation with `1 elements updated`. The automated run did not complete the dialog acceptance, so the apply-after-approval branch remains manually verified only.
 
 ## Layout notes
 

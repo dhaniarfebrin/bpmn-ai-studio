@@ -176,13 +176,15 @@ Milestone 1B is implemented:
 - all common event definitions, timer duration/date/cycle, standard and multi-instance loops;
 - emitter, importer, prompt, semantic matrix and round-trip selfchecks updated together.
 
-Milestone 3 is partially implemented:
+Milestone 3 is partially implemented and live-verified:
 
 - intent router (`talk` vs `modify`) and read-only explain mode;
 - one bounded semantic repair pass on validation errors;
 - structural diff confirmation before applying a change.
 
-Still open from the sequence below: model-emitted edit ops/hybrid apply, a real test runner and browser E2E in CI, live-model verification of the agent loop, vision input (opt-in), and all corporate/backend items.
+Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the structural confirmation with `1 elements updated`. Accepting the dialog was not completed by the automated run.
+
+Still open from the sequence below: model-emitted edit ops/hybrid apply, a real test runner and browser E2E in CI, vision input (opt-in), and all corporate/backend items.
 
 ## Suggested no-backend sequence
 
