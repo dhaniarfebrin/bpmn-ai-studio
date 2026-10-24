@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="transaction_process" isExecutable="false">
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:transaction id="booking" name="Book seats" method="##Compensate">
+      <bpmn:startEvent id="booking_start" name="Start booking" />
+      <bpmn:task id="reserve" name="Reserve" />
+      <bpmn:endEvent id="booking_end" name="Booked" />
+      <bpmn:sequenceFlow id="bf1" sourceRef="booking_start" targetRef="reserve" />
+      <bpmn:sequenceFlow id="bf2" sourceRef="reserve" targetRef="booking_end" />
+    </bpmn:transaction>
+    <bpmn:endEvent id="end" name="End" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="booking" />
+    <bpmn:sequenceFlow id="f2" sourceRef="booking" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>

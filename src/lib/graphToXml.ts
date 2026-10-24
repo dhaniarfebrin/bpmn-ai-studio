@@ -46,6 +46,8 @@ export type RenderGraph = {
     text?: string;
     group?: string;
     subprocessId?: string;
+    calledElement?: string;
+    transaction?: { method?: string; protocol?: string };
     attachedTo?: string;
     cancelActivity?: boolean;
   }[];
@@ -232,7 +234,8 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
     return `    <bpmn:group id="${n.id}" categoryValueRef="CategoryValue_${n.id}" />`;
   }
   const tag = typeToXmlTag(n.type);
-  const attrs = ` id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const called = n.type === 'bpmn:CallActivity' && n.calledElement ? ` calledElement="${esc(n.calledElement)}"` : '';
+  const attrs = ` id="${n.id}"${name}${called}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
   const isEvent =
     n.type === 'bpmn:StartEvent' ||
     n.type === 'bpmn:EndEvent' ||
@@ -254,20 +257,21 @@ function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
   return `${head}>\n      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${esc(e.condition)}</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>`;
 }
 
-// Container of a node: its subprocess. A boundary event lives with its host.
+// Container of a node: its subprocess. A boundary event lives in its host's scope.
 // Dangling or non-subprocess references fall back to the process level (fail open).
 function containerResolver(nodes: RenderGraph['nodes']) {
   const byId = new Map(nodes.map(n => [n.id, n] as const));
-  const subIds = new Set(nodes.filter(n => n.type === 'bpmn:SubProcess').map(n => n.id));
+  const subIds = new Set(
+    nodes
+      .filter(n => n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction')
+      .map(n => n.id),
+  );
   const containerId = (n: RenderGraph['nodes'][number]): string | null => {
     if (n.attachedTo) {
-      // A boundary event lives in the scope that owns its host's container: BPMN puts
-      // it beside the subprocess, never inside it, so its outgoing flow can leave.
+      // A boundary event is a flow element of its host's scope. For a task inside a
+      // subprocess that is the subprocess; for a subprocess it is the parent scope.
       const host = byId.get(n.attachedTo);
-      const hostSub = host?.subprocessId && subIds.has(host.subprocessId) ? host.subprocessId : null;
-      if (!hostSub) return null;
-      const sub = byId.get(hostSub);
-      return sub?.subprocessId && subIds.has(sub.subprocessId) ? sub.subprocessId : null;
+      return host?.subprocessId && subIds.has(host.subprocessId) ? host.subprocessId : null;
     }
     return n.subprocessId && subIds.has(n.subprocessId) ? n.subprocessId : null;
   };
@@ -276,8 +280,12 @@ function containerResolver(nodes: RenderGraph['nodes']) {
 
 function subProcessXml(n: RenderGraph['nodes'][number], inner: string, defaultFlowId?: string): string {
   const name = n.name ? ` name="${esc(n.name)}"` : '';
-  const head = `    <bpmn:subProcess id="${n.id}"${name}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
-  return `${head}>\n${inner}\n    </bpmn:subProcess>`;
+  const tag = n.type === 'bpmn:Transaction' ? 'bpmn:transaction' : 'bpmn:subProcess';
+  const transaction = n.type === 'bpmn:Transaction'
+    ? `${n.transaction?.method ? ` method="${esc(n.transaction.method)}"` : ''}${n.transaction?.protocol ? ` protocol="${esc(n.transaction.protocol)}"` : ''}`
+    : '';
+  const head = `    <${tag} id="${n.id}"${name}${transaction}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  return `${head}>\n${inner}\n    </${tag}>`;
 }
 
 // Process-level semantics: subprocess children nest inside their subprocess; a flow
@@ -312,10 +320,10 @@ function emitSemantics(
       if (emitted.has(n.id) || containerId(n) !== container) continue;
       emitted.add(n.id);
       let xml =
-        n.type === 'bpmn:SubProcess'
+        n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction'
           ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
           : nodeSemanticXml(n, defaults.get(n.id));
-      if (n.loop && (n.type === 'bpmn:SubProcess' || n.type.endsWith('Task'))) {
+      if (n.loop && (n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction' || n.type === 'bpmn:CallActivity' || n.type.endsWith('Task'))) {
         xml = appendChild(xml, loopXml(n.loop));
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
@@ -351,7 +359,7 @@ function defaultFlowIds(graph: RenderGraph): Map<string, string> {
 function nodeShapeEl(n: RenderGraph['nodes'][number], bmap: Map<string, Bounds>): string {
   const b = bmap.get(n.id);
   if (!b) return '';
-  const extra = n.type === 'bpmn:SubProcess' ? ' isExpanded="true"' : '';
+  const extra = n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction' ? ' isExpanded="true"' : '';
   return shapeEl(`Shape_${n.id}`, n.id, b, extra);
 }
 
@@ -361,7 +369,7 @@ function applyContainerBounds(nodes: RenderGraph['nodes'], bmap: Map<string, Bou
   const { containerId } = containerResolver(nodes);
 
   for (const sub of nodes) {
-    if (sub.type !== 'bpmn:SubProcess') continue;
+    if (sub.type !== 'bpmn:SubProcess' && sub.type !== 'bpmn:Transaction') continue;
     const own = bmap.get(sub.id);
     if (!own) continue;
     const bs = [

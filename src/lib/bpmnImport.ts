@@ -44,6 +44,8 @@ const SUPPORTED_NODES: Record<string, true> = {
   'bpmn:IntermediateThrowEvent': true,
   'bpmn:IntermediateCatchEvent': true,
   'bpmn:SubProcess': true,
+  'bpmn:Transaction': true,
+  'bpmn:CallActivity': true,
   'bpmn:BoundaryEvent': true,
   'bpmn:DataObjectReference': true,
 };
@@ -399,6 +401,7 @@ export async function importBpmnXml(
       fail(`${type} has no id`);
       return;
     }
+    const isSubprocess = type === 'bpmn:SubProcess' || type === 'bpmn:Transaction';
     if (type === 'bpmn:SubProcess') {
       if (raw.triggeredByEvent === true || raw.triggeredByEvent === 'true') {
         fail(`event subprocess ${id} is not supported`);
@@ -414,12 +417,21 @@ export async function importBpmnXml(
       type: type as NodeType,
       name: text(raw, 'name') ?? '',
       ...(laneId ? { laneId } : {}),
-      ...(subprocessId ? { subprocessId } : {}),
+      ...(subprocessId && type !== 'bpmn:BoundaryEvent' ? { subprocessId } : {}),
       ...(event.eventDefinition ? { eventDefinition: event.eventDefinition } : {}),
       ...(event.linkName ? { linkName: event.linkName } : {}),
       ...(event.timer ? { timer: event.timer } : {}),
       ...(event.condition ? { attributes: { condition: event.condition } } : {}),
       ...(loop ? { loop } : {}),
+      ...(type === 'bpmn:CallActivity' && text(raw, 'calledElement') ? { calledElement: text(raw, 'calledElement') } : {}),
+      ...(type === 'bpmn:Transaction'
+        ? {
+            transaction: {
+              ...(text(raw, 'method') ? { method: text(raw, 'method') as '##Compensate' | '##Image' | '##WebService' } : {}),
+              ...(text(raw, 'protocol') ? { protocol: text(raw, 'protocol') } : {}),
+            },
+          }
+        : {}),
       ...(type === 'bpmn:BoundaryEvent'
         ? {
             ...(refId(raw, 'attachedToRef') ? { attachedTo: refId(raw, 'attachedToRef') } : {}),
@@ -443,7 +455,7 @@ export async function importBpmnXml(
       const defaultFlow = ref(raw, 'default');
       if (defaultFlow?.id) defaultFlows.add(defaultFlow.id);
     }
-    if (type === 'bpmn:SubProcess') {
+    if (isSubprocess) {
       parseScope(list(raw, 'flowElements'), scope, id, laneId);
       parseArtifacts(raw, scope, id);
     }
@@ -567,9 +579,6 @@ export async function importBpmnXml(
   for (const element of elements) {
     if (element.type === 'bpmn:BoundaryEvent' && element.attachedTo) {
       const host = elementById.get(element.attachedTo);
-      if (host?.subprocessId) {
-        fail(`boundary event ${element.id} is attached inside a subprocess; not supported yet`);
-      }
       if (host?.laneId) element.laneId = host.laneId;
     }
   }
@@ -617,8 +626,18 @@ export async function importBpmnXml(
       continue;
     }
     if (raw.kind === 'sequence') {
-      const fromScope = elementById.get(from)?.subprocessId ?? '';
-      const toScope = elementById.get(to)?.subprocessId ?? '';
+      const scopeOf = (id: string): string => {
+        const element = elementById.get(id);
+        if (!element) return '';
+        // A boundary event has no subprocessId of its own; it lives in its host's scope.
+        const containerId =
+          element.type === 'bpmn:BoundaryEvent' && element.attachedTo
+            ? elementById.get(element.attachedTo)?.subprocessId
+            : element.subprocessId;
+        return containerId ?? '';
+      };
+      const fromScope = scopeOf(from);
+      const toScope = scopeOf(to);
       if (fromScope !== toScope) {
         fail(`sequence flow ${id} crosses a subprocess boundary`);
         continue;

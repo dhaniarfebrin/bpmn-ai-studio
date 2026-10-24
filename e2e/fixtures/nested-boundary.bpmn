@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="nested_boundary" isExecutable="false">
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:subProcess id="review" name="Review">
+      <bpmn:startEvent id="review_start" name="Start review" />
+      <bpmn:task id="check" name="Check" />
+      <bpmn:boundaryEvent id="timeout" name="Timeout" attachedToRef="check">
+        <bpmn:timerEventDefinition>
+          <bpmn:timeDuration>PT5M</bpmn:timeDuration>
+        </bpmn:timerEventDefinition>
+      </bpmn:boundaryEvent>
+      <bpmn:endEvent id="review_end" name="Review done" />
+      <bpmn:endEvent id="timeout_end" name="Timed out" />
+      <bpmn:sequenceFlow id="rf1" sourceRef="review_start" targetRef="check" />
+      <bpmn:sequenceFlow id="rf2" sourceRef="check" targetRef="review_end" />
+      <bpmn:sequenceFlow id="rf3" sourceRef="timeout" targetRef="timeout_end" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="end" name="End" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="review" />
+    <bpmn:sequenceFlow id="f2" sourceRef="review" targetRef="end" />
+  </bpmn:process>
+</bpmn:definitions>

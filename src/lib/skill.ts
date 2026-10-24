@@ -17,7 +17,7 @@ Top-level fields (all required unless marked optional):
 ### Element
 {
   "id": string,
-  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ManualTask" | "bpmn:SendTask" | "bpmn:ReceiveTask" | "bpmn:BusinessRuleTask" | "bpmn:ExclusiveGateway" | "bpmn:InclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
+  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ManualTask" | "bpmn:SendTask" | "bpmn:ReceiveTask" | "bpmn:BusinessRuleTask" | "bpmn:ExclusiveGateway" | "bpmn:InclusiveGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:Transaction" | "bpmn:CallActivity" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
   "eventDefinition"?: "message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "link" | "terminate" | "compensate",
   "timer"?: { "type": "duration" | "date" | "cycle", "value": string },
   "loop"?: {
@@ -29,6 +29,8 @@ Top-level fields (all required unless marked optional):
     "completionCondition"?: string
   },
   "subprocessId"?: string,
+  "calledElement"?: string,
+  "transaction"?: { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string },
   "attachedTo"?: string,
   "cancelActivity"?: boolean,
   "name": string,
@@ -74,6 +76,8 @@ Top-level fields (all required unless marked optional):
 - bpmn:DataStoreReference → artifact rendered as a cylinder (a database or registry). No "laneId" required.
 - bpmn:Group → set "name" to the frame label; every member element sets "group" to that exact same name. An artifact: no "laneId", no flows.
 - bpmn:SubProcess → each step it contains sets "subprocessId" to its id; containment is one level deep and never cyclic
+- bpmn:Transaction → a subprocess with transactional semantics; children set "subprocessId" to its id; optionally set "transaction": { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string }
+- bpmn:CallActivity → a call to another process; set "calledElement" to the called process id when known. It is an activity: no children, may carry a loop, and boundary events may attach to it
 - bpmn:BoundaryEvent → "attachedTo" a host element id, optional "cancelActivity", "eventDefinition" required; same "laneId" as host, no "subprocessId"
 
 ## Lane structure (CRITICAL)
@@ -155,13 +159,15 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an ExclusiveGateway outgoing fallback MAY set "default": true.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
-- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess and bpmn:BoundaryEvent. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop".
+- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:CallActivity and bpmn:BoundaryEvent. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop".
 - DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". They are artifacts: no lane required, never part of a control-flow path.
 - bpmn:TextAnnotation sets "text"; bpmn:DataStoreReference renders as a cylinder; both are artifacts and need no lane.
 - bpmn:Group sets "name" to the frame label; each member element sets "group" to that same name. A group is an artifact: no lane, no flows.
 - Off-page connector = a catch + throw pair of intermediate events, both "eventDefinition": "link" with the same "linkName". The throw receives the upstream flow; the catch emits the downstream flow. Never connect the pair with a sequence flow.
 - A detached lower box is a SECOND pool with its own process (never a lane-less subprocess); flows crossing pools use "kind": "message".
 - Steps inside a bpmn:SubProcess set "subprocessId" to its id; containment is one level deep and never cyclic.
+- bpmn:Transaction is a subprocess; its children set "subprocessId" to its id and it may carry a loop.
+- bpmn:CallActivity sets "calledElement" to the called process id when known; it has no children, may carry a loop, and can be a boundary host.
 - A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "compensate"), may set "cancelActivity" (error boundaries must stay interrupting), and sets no "subprocessId".
 - Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every element and flow of the updated graph.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;

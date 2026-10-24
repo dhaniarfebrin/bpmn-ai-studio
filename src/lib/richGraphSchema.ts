@@ -41,6 +41,11 @@ const Element = z.object({
   linkName: z.string().optional(),
   group: z.string().optional(),
   subprocessId: z.string().optional(),
+  calledElement: z.string().optional(),
+  transaction: z.object({
+    method: z.enum(['##Compensate', '##Image', '##WebService']).optional(),
+    protocol: z.string().optional(),
+  }).optional(),
   attachedTo: z.string().optional(),
   cancelActivity: z.boolean().optional(),
   layout: z.object({

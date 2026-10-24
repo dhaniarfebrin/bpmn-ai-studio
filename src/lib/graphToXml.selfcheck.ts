@@ -408,6 +408,7 @@ const coverageGraph: RenderGraph = {
     { id: 'C', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' }, center: { x: 14, y: 2 }, scale: 1 },
     { id: 'K', type: 'bpmn:IntermediateCatchEvent', name: 'Condition', eventDefinition: 'conditional', condition: 'stock > 0', center: { x: 14, y: 6 }, scale: 1 },
     { id: 'B', type: 'bpmn:BoundaryEvent', name: 'Error', attachedTo: 'M', eventDefinition: 'error', center: { x: 6, y: 2 }, scale: 1 },
+    { id: 'CA', type: 'bpmn:CallActivity', name: 'Call', calledElement: 'Other', loop: { type: 'standard' }, center: { x: 22, y: 2 }, scale: 1 },
     { id: 'E', type: 'bpmn:EndEvent', name: 'E', eventDefinition: 'terminate', center: { x: 18, y: 2 }, scale: 1 },
   ],
   flows: [],
@@ -423,5 +424,7 @@ assert(coverageXml.includes('<bpmn:timerEventDefinition id="TimerDef_C"><bpmn:ti
 assert(coverageXml.includes('<bpmn:conditionalEventDefinition id="ConditionalDef_K"><bpmn:condition xsi:type="bpmn:tFormalExpression">stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition>'), '12: conditional definition missing');
 assert(coverageXml.includes('<bpmn:errorEventDefinition id="errorDef_B" />'), '12: error boundary missing');
 assert(coverageXml.includes('<bpmn:terminateEventDefinition id="terminateDef_E" />'), '12: terminate end missing');
+assert(coverageXml.includes('<bpmn:callActivity id="CA" name="Call" calledElement="Other">'), '12: call activity missing');
+assert(coverageXml.includes('<bpmn:standardLoopCharacteristics />'), '12: call activity loop missing');
 
 console.log('graphToXml selfcheck PASS');

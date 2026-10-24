@@ -2,6 +2,8 @@ import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
 const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
+const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
+const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
 
 async function openApp(page: Page) {
   await page.addInitScript(() => {
@@ -80,6 +82,45 @@ test('imports a BPMN file and renders the extended coverage fixture', async ({ p
     value: 'PT1H',
   });
   await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('imports a boundary event inside a subprocess and lays it out', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', NESTED_BOUNDARY_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const boundary = graph.elements.find((element: { id: string }) => element.id === 'timeout');
+  expect(boundary?.type).toBe('bpmn:BoundaryEvent');
+  expect(boundary?.attachedTo).toBe('check');
+  expect(boundary?.subprocessId).toBeUndefined();
+  expect(graph.flows.some((flow: { id: string }) => flow.id === 'rf3')).toBe(true);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
+test('imports a transaction and lays it out', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', TRANSACTION_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const transaction = graph.elements.find((element: { id: string }) => element.id === 'booking');
+  expect(transaction?.type).toBe('bpmn:Transaction');
+  expect(transaction?.transaction?.method).toBe('##Compensate');
+  expect(
+    graph.elements.find((element: { id: string }) => element.id === 'reserve')?.subprocessId,
+  ).toBe('booking');
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 

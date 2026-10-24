@@ -93,7 +93,7 @@ const GATEWAY_TYPES: Record<string, true> = {
 };
 
 function isActivity(type: string): boolean {
-  return type === 'bpmn:SubProcess' || type.endsWith('Task');
+  return type === 'bpmn:SubProcess' || type === 'bpmn:Transaction' || type === 'bpmn:CallActivity' || type.endsWith('Task');
 }
 
 function issue(
@@ -283,7 +283,7 @@ export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {
   // Loop/multi-instance markers belong on tasks and subprocesses.
   for (const element of elements) {
     if (element.loop === undefined) continue;
-    if (element.type !== 'bpmn:SubProcess' && !element.type.endsWith('Task')) {
+    if (element.type !== 'bpmn:SubProcess' && element.type !== 'bpmn:Transaction' && element.type !== 'bpmn:CallActivity' && !element.type.endsWith('Task')) {
       issues.push(
         issue('invalid-loop', 'error', `${element.id} cannot carry a loop marker`, {
           elementId: element.id,

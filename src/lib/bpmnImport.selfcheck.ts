@@ -139,10 +139,56 @@ assert.equal(byRoundTripId('cond')?.attributes?.condition, 'stock > 0', 'conditi
 assert.equal(byRoundTripId('boundary')?.eventDefinition, 'error', 'error boundary survives round-trip');
 assert.equal(byRoundTripId('s')?.eventDefinition, 'signal', 'signal start survives round-trip');
 
-const unsupported = await expectError(
-  `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:callActivity id="m"/><bpmn:endEvent id="e"/></bpmn:process></bpmn:definitions>`,
+const callXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:callActivity id="call" name="Call review" calledElement="OtherProcess"><bpmn:standardLoopCharacteristics testBefore="true" /></bpmn:callActivity></bpmn:process></bpmn:definitions>`;
+const call = await importBpmnXml(callXml, 'call.bpmn');
+const callNode = call.graph.elements.find((element) => element.id === 'call');
+assert.equal(callNode?.type, 'bpmn:CallActivity', 'call activity imported');
+assert.equal(callNode?.calledElement, 'OtherProcess', 'calledElement imported');
+assert.equal(callNode?.loop?.type, 'standard', 'call activity loop imported');
+const callRoundTrip = await importBpmnXml(
+  graphToXml(richGraphToRenderGraph(call.graph)),
+  'call-roundtrip.bpmn',
 );
-assert(unsupported.some((issue) => issue.includes('CallActivity')), 'unsupported call activity rejected');
+const callRoundTripNode = callRoundTrip.graph.elements.find((element) => element.id === 'call');
+assert.equal(callRoundTripNode?.type, 'bpmn:CallActivity', 'call activity survives round-trip');
+assert.equal(callRoundTripNode?.calledElement, 'OtherProcess', 'calledElement survives round-trip');
+assert.equal(callRoundTripNode?.loop?.type, 'standard', 'call activity loop survives round-trip');
+
+const nestedBoundaryXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:subProcess id="sp"><bpmn:startEvent id="ss"/><bpmn:task id="t"/><bpmn:boundaryEvent id="b" attachedToRef="t"><bpmn:timerEventDefinition><bpmn:timeDuration>PT5M</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:boundaryEvent><bpmn:endEvent id="be"/><bpmn:endEvent id="se"/><bpmn:sequenceFlow id="f1" sourceRef="ss" targetRef="t"/><bpmn:sequenceFlow id="f2" sourceRef="t" targetRef="se"/><bpmn:sequenceFlow id="f3" sourceRef="b" targetRef="be"/></bpmn:subProcess><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="f4" sourceRef="s" targetRef="sp"/><bpmn:sequenceFlow id="f5" sourceRef="sp" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+const nested = await importBpmnXml(nestedBoundaryXml, 'nested-boundary.bpmn');
+const nestedBoundary = nested.graph.elements.find((element) => element.id === 'b');
+assert.equal(nestedBoundary?.attachedTo, 't', 'nested boundary host imported');
+assert.equal(nestedBoundary?.subprocessId, undefined, 'nested boundary has no subprocessId');
+assert(nested.graph.flows.some((flow) => flow.id === 'f3'), 'nested boundary flow kept');
+const nestedXml = graphToXml(richGraphToRenderGraph(nested.graph));
+assert(/<bpmn:subProcess id="sp"[^>]*>[\s\S]*<bpmn:boundaryEvent id="b"/.test(nestedXml), 'nested boundary emitted inside subprocess');
+const nestedRoundTrip = await importBpmnXml(nestedXml, 'nested-boundary-roundtrip.bpmn');
+const nestedRoundTripBoundary = nestedRoundTrip.graph.elements.find((element) => element.id === 'b');
+assert.equal(nestedRoundTripBoundary?.attachedTo, 't', 'nested boundary survives round-trip');
+assert(nestedRoundTrip.graph.flows.some((flow) => flow.id === 'f3'), 'nested boundary flow survives round-trip');
+
+const transactionXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:transaction id="tx" name="Book" method="##Compensate" protocol="WS"><bpmn:startEvent id="ts"/><bpmn:task id="tt"/><bpmn:endEvent id="te"/><bpmn:sequenceFlow id="tf1" sourceRef="ts" targetRef="tt"/><bpmn:sequenceFlow id="tf2" sourceRef="tt" targetRef="te"/></bpmn:transaction><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="tx"/><bpmn:sequenceFlow id="f2" sourceRef="tx" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+const transaction = await importBpmnXml(transactionXml, 'transaction.bpmn');
+const transactionNode = transaction.graph.elements.find((element) => element.id === 'tx');
+assert.equal(transactionNode?.type, 'bpmn:Transaction', 'transaction imported');
+assert.deepEqual(transactionNode?.transaction, { method: '##Compensate', protocol: 'WS' }, 'transaction details imported');
+assert.equal(
+  transaction.graph.elements.find((element) => element.id === 'tt')?.subprocessId,
+  'tx',
+  'transaction child keeps subprocessId',
+);
+const transactionRoundTrip = await importBpmnXml(
+  graphToXml(richGraphToRenderGraph(transaction.graph)),
+  'transaction-roundtrip.bpmn',
+);
+const transactionRoundTripNode = transactionRoundTrip.graph.elements.find((element) => element.id === 'tx');
+assert.equal(transactionRoundTripNode?.type, 'bpmn:Transaction', 'transaction survives round-trip');
+assert.deepEqual(transactionRoundTripNode?.transaction, { method: '##Compensate', protocol: 'WS' }, 'transaction details survive round-trip');
+assert.equal(
+  transactionRoundTrip.graph.elements.find((element) => element.id === 'tt')?.subprocessId,
+  'tx',
+  'transaction child survives round-trip',
+);
 
 const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,

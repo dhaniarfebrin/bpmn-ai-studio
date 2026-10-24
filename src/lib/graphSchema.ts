@@ -7,7 +7,7 @@ export const NodeType = z.enum([
   'bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ParallelGateway',
   'bpmn:EventBasedGateway', 'bpmn:IntermediateThrowEvent',
   'bpmn:IntermediateCatchEvent', 'bpmn:DataObjectReference',
-  'bpmn:SubProcess', 'bpmn:BoundaryEvent',
+  'bpmn:SubProcess', 'bpmn:Transaction', 'bpmn:CallActivity', 'bpmn:BoundaryEvent',
   'bpmn:TextAnnotation', 'bpmn:DataStoreReference', 'bpmn:Group',
 ]);
 

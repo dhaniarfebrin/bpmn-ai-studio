@@ -220,7 +220,7 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     const parentId = element.subprocessId;
     if (parentId === undefined) continue;
     const parent = elementById.get(parentId);
-    if (parent !== undefined && parent.type === 'bpmn:SubProcess' && parent.id !== element.id) {
+    if (parent !== undefined && (parent.type === 'bpmn:SubProcess' || parent.type === 'bpmn:Transaction') && parent.id !== element.id) {
       continue;
     }
     delete element.subprocessId;
@@ -298,6 +298,9 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   const scopeOf = (elementId: string): string | null => {
     const el = elementById.get(elementId);
     if (!el) return null;
+    if (el.type === 'bpmn:BoundaryEvent' && el.attachedTo !== undefined) {
+      return elementById.get(el.attachedTo)?.subprocessId ?? '';
+    }
     return el.subprocessId ?? '';
   };
   const keptFlows: typeof graph.flows = [];
