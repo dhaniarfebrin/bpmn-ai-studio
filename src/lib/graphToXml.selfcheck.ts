@@ -59,6 +59,21 @@ assert(
   `2-lane gap: lane[0] bottom=${l2a.y + l2a.height} lane[1] top=${l2b.y}`,
 );
 
+// Check 1b: lane-less flow node is rejected, never emitted without a lane ref.
+let laneError = '';
+try {
+  graphToXml({
+    ...twoLaneGraph,
+    nodes: [
+      ...twoLaneGraph.nodes,
+      { id: 'Task_Orphan', type: 'bpmn:Task', name: 'Orphan', center: { x: 2, y: 10 }, scale: 1 },
+    ],
+  });
+} catch (error) {
+  laneError = error instanceof Error ? error.message : String(error);
+}
+assert(laneError.includes('Task_Orphan') && laneError.includes('no lane membership'), `1b: ${laneError}`);
+
 // Check 2: 3-lane graph — all adjacent pairs touch
 const xml3 = graphToXml(threeLaneGraph);
 const lanes3 = extractLaneBounds(xml3);

@@ -1,8 +1,11 @@
+import { useEffect } from 'react';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
+
+const MAX_PROMPT_HEIGHT = 128;
 
 interface FloatingPromptCardProps {
   input: string;
@@ -44,6 +47,13 @@ export function FloatingPromptCard({
   onRetry,
   onDismissRenderError,
 }: FloatingPromptCardProps) {
+  useEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_PROMPT_HEIGHT)}px`;
+  }, [input, inputRef]);
+
   return (
     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 w-[min(720px,calc(100vw-2rem))]">
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
@@ -105,7 +115,7 @@ export function FloatingPromptCard({
                 : 'Configure API key in settings first'
             }
             disabled={!isConfigured || isLoading}
-            className="flex-1 min-h-10 max-h-32 resize-none bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
+            className="flex-1 min-h-10 max-h-32 resize-none overflow-y-auto bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
           />
           <Button
             type="submit"

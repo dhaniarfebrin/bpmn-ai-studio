@@ -18,13 +18,13 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Incremental apply and structural review** — supported element/flow changes apply in place; edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus; property-only edits apply directly. The same dialog handles manual-edit discard and `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
-- **Multiline prompt** — Enter submits, Shift+Enter adds a line
+- **Multiline prompt** — Enter submits, Shift+Enter adds a line, and the field grows up to its max height
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
 - **Bounded edit history** — last 20 edits kept in `meta.editHistory`
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.3 MB main bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), participant order possibly flipping when a message flow and link events coexist, and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
+Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.3 MB main bundle, the absence of a test framework beyond the selfcheck scripts, the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 

@@ -15,6 +15,7 @@ type Semantics = {
   laneProcess: Map<string, string>;
   laneNodes: { laneId: string; nodeId: string }[];
   participantProcess: Map<string, string>;
+  participantOrder: string[];
   flows: Map<string, { source?: string; target?: string }[]>;
 };
 
@@ -91,6 +92,7 @@ function collectSemantics(defs: Loose): Semantics {
   const laneProcess = new Map<string, string>();
   const laneNodes: { laneId: string; nodeId: string }[] = [];
   const participantProcess = new Map<string, string>();
+  const participantOrder: string[] = [];
   const flows = new Map<string, { source?: string; target?: string }[]>();
 
   const visitElements = (els: Loose[] | undefined) => {
@@ -123,7 +125,10 @@ function collectSemantics(defs: Loose): Semantics {
     if (root.$type === 'bpmn:Collaboration') {
       for (const p of (root.participants ?? []) as Loose[]) {
         const processId = refId(p.processRef);
-        if (p.id && processId) participantProcess.set(p.id, processId);
+        if (p.id && processId) {
+          participantProcess.set(p.id, processId);
+          participantOrder.push(p.id);
+        }
       }
       visitElements(root.messageFlows);
       visitElements(root.artifacts);
@@ -143,7 +148,7 @@ function collectSemantics(defs: Loose): Semantics {
     }
   }
 
-  return { nodes, subprocessParent, laneProcess, laneNodes, participantProcess, flows };
+  return { nodes, subprocessParent, laneProcess, laneNodes, participantProcess, participantOrder, flows };
 }
 
 // An edge may cross the boundary of a subprocess that contains either endpoint:
@@ -248,6 +253,21 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
       if (gap < 80 - 1) {
         add('pool-gap', `pool gap ${Math.round(gap)}px is below 80px`, sorted[i].elId);
       }
+    }
+  }
+
+  // participant-order: DI top-to-bottom order must follow collaboration declaration order.
+  for (const [, planeShapes] of byPlane(shapes.filter((s) => sem.participantProcess.has(s.elId)))) {
+    const actual = [...planeShapes]
+      .sort((a, b) => a.bounds.y - b.bounds.y || (a.elId < b.elId ? -1 : a.elId > b.elId ? 1 : 0))
+      .map((s) => s.elId);
+    const expected = sem.participantOrder.filter((id) => actual.includes(id));
+    if (actual.join(',') !== expected.join(',')) {
+      add(
+        'participant-order',
+        `participant DI order ${actual.join(',')} differs from collaboration order ${expected.join(',')}`,
+        actual[0],
+      );
     }
   }
 

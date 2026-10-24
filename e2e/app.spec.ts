@@ -67,6 +67,22 @@ async function submit(page: Page, text: string) {
   await waitAssistant(page, before);
 }
 
+test('auto-grows the prompt up to its max height', async ({ page }) => {
+  await openApp(page);
+  const input = page.locator('textarea[placeholder^="Describe"]');
+  const initialHeight = (await input.boundingBox())?.height ?? 0;
+  await input.fill('line one\nline two\nline three\nline four\nline five\nline six\nline seven');
+  await expect
+    .poll(async () => (await input.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(initialHeight + 20);
+  const grownHeight = (await input.boundingBox())?.height ?? 0;
+  expect(grownHeight).toBeLessThanOrEqual(132);
+  await input.fill('one line');
+  await expect
+    .poll(async () => (await input.boundingBox())?.height ?? 0)
+    .toBeLessThan(grownHeight - 20);
+});
+
 test('imports a BPMN file and renders the extended coverage fixture', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);

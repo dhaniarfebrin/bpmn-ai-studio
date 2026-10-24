@@ -11,7 +11,7 @@ const fixture = (name: string) => readFile(new URL(`./fixtures/${name}`, import.
 const NS =
   'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI"';
 
-function miniXml(opts: { diagonal?: boolean; obstacle?: boolean }): string {
+function miniXml(opts: { diagonal?: boolean; obstacle?: boolean; reverseParticipants?: boolean }): string {
   const waypoints = opts.diagonal
     ? '<di:waypoint x="160" y="90" /><di:waypoint x="400" y="120" />'
     : '<di:waypoint x="160" y="90" /><di:waypoint x="400" y="90" />';
@@ -37,10 +37,10 @@ function miniXml(opts: { diagonal?: boolean; obstacle?: boolean }): string {
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_mini">
       <bpmndi:BPMNShape id="Shape_P1" bpmnElement="Participant_1">
-        <dc:Bounds x="0" y="0" width="600" height="200" />
+        <dc:Bounds x="0" y="${opts.reverseParticipants ? 200 : 0}" width="600" height="200" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_P2" bpmnElement="Participant_2">
-        <dc:Bounds x="0" y="200" width="600" height="200" />
+        <dc:Bounds x="0" y="${opts.reverseParticipants ? 0 : 200}" width="600" height="200" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_L1" bpmnElement="Lane_1">
         <dc:Bounds x="30" y="0" width="570" height="200" />
@@ -69,7 +69,7 @@ const rich = await validateLayoutXml(await fixture('rich.bpmn'));
 assert(rich.ok, `rich fixture should pass: ${JSON.stringify(rich.issues)}`);
 
 // New artifact fixtures: auto-layout then validate the generated DI.
-for (const name of ['artifacts.bpmn', 'two-pool-detached.bpmn', 'link.bpmn']) {
+for (const name of ['artifacts.bpmn', 'two-pool-detached.bpmn', 'link.bpmn', 'participant-order.bpmn']) {
   const layout = await autoLayoutXml(await fixture(name));
   assert(layout.ok, `${name}: layout failed — ${layout.ok ? '' : layout.error}`);
   if (!layout.ok) throw new Error('unreachable');
@@ -106,6 +106,12 @@ assert(!through.ok, 'edge through shape should fail');
 assert(
   through.issues.some((i) => i.code === 'edge-through-shape'),
   `expected edge-through-shape, got ${JSON.stringify(through.issues)}`,
+);
+
+const reversed = await validateLayoutXml(miniXml({ reverseParticipants: true }));
+assert(
+  reversed.issues.some((i) => i.code === 'participant-order'),
+  `expected participant-order, got ${JSON.stringify(reversed.issues)}`,
 );
 
 const broken = await validateLayoutXml('<bpmn:definitions');

@@ -8,7 +8,7 @@ Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2
 
 ## Resolved (2026-10-24)
 
-Each item names the code that now handles it. These are code-path and fixture claims; the artifact/link path additionally has one recorded live run (see #14).
+Each item names the code that now handles it. These are code-path and fixture claims; the artifact/link path additionally has one recorded live run (see #13).
 
 - **Render-failure persistence** — the graph is persisted only when `synced` is true; a failed `importXML` sets `renderError` and `lastFailedInput` and leaves the stored graph untouched (`src/features/chat/hooks/useChatLogic.ts`).
 - **Fit-viewport** — every import path calls `canvas.zoom('fit-viewport', 'auto')` (`renderToModeler`, `importDiagram`, reset, zoom-fit button).
@@ -26,14 +26,17 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Diagonal message flows** — `validateLayoutXml` reports `edge-diagonal`, and the layered output is orthogonal. Evidence: `layoutValidate.selfcheck.ts` asserts a diagonal fixture fails and the laid-out fixtures pass.
 - **Edges through shapes** — `validateLayoutXml` reports `edge-through-shape` using Liang–Barsky segment clipping. Evidence: `layoutValidate.selfcheck.ts` asserts an obstacle fixture fails and the laid-out fixtures pass. Layout failures fall back to the base XML with a warning, so a regression degrades rather than blocks.
 - **BPMN import** — `importBpmnXml` (`src/lib/bpmnImport.ts`) parses a `.bpmn` file with `bpmn-moddle`, maps processes, pools, flat lanes, message flows, artifacts, boundary events, subprocesses, conditions, default flows and the supported event definitions to RichGraph, then reuses the normal normalize/semantic/layout path. Unsupported structures are rejected with a list rather than dropped; DI is ignored and recomputed. The toolbar exposes a hidden file input. Evidence: `bpmnImport.selfcheck.ts` covers two-pool, artifact, group, link, subprocess, data-object and round-trip cases; browser smoke imported `contract-laid-out.bpmn` (36 elements, 37 flows, 4 data objects, 7 subprocess children) without a fallback banner.
-- **Multiline prompt** — `FloatingPromptCard` now uses a `Textarea`: Enter submits, Shift+Enter inserts a newline, and the composer keeps the same submit/cancel states.
+- **Multiline prompt** — `FloatingPromptCard` uses a `Textarea`: Enter submits, Shift+Enter inserts a newline, and the field auto-grows to 128 px and shrinks back.
 - **Task/event/loop coverage** — `NodeType` now includes `ManualTask`, `SendTask`, `ReceiveTask`, `BusinessRuleTask` and `InclusiveGateway`; `eventDefinition` covers message/timer/signal/error/escalation/conditional/link/terminate/compensate; `timer` preserves duration/date/cycle; `loop` supports standard and sequential/parallel multi-instance. The emitter, importer, prompt and semantic matrix were updated together. Evidence: `richGraphSchema.selfcheck.ts`, `graphToXml.selfcheck.ts` and `bpmnImport.selfcheck.ts` cover each field and a graph→XML→graph round-trip; browser smoke imported a connected file with signal start, manual task loop, error boundary, inclusive gateway, timer detail, send/receive tasks and terminate end with no warning.
 - **Provider SDK split** — `buildModelInstance` uses dynamic imports per provider, so OpenAI/Anthropic/Gemini SDKs no longer load on first paint. Main chunk dropped from ≈2.64 MB to ≈2.32 MB raw (≈633 KB gzip); `providers.selfcheck.ts` covers the async builders.
 - **Participant message flows** — message flows may start or end at a participant id; the importer, normalizer, semantic validator, multi-pool emitter, DI and layout accept participant endpoints. Evidence: import/emitter round-trip and E2E multi-pool fixture.
+- **Participant order guard** — `validateLayoutXml` rejects DI participant order that differs from collaboration declaration order. `participant-order.bpmn` combines a cross-pool message flow with a link pair; the selfcheck also proves a reversed hand-built XML fails.
+- **Lane-less flow-node contract** — `graphToXml` rejects a non-artifact node with no lane when lanes exist instead of emitting a shape without `flowNodeRef`; `graphToXml.selfcheck.ts` covers the throw.
+- **Prompt auto-grow** — the prompt textarea grows up to 128 px and shrinks back, while Enter still submits and Shift+Enter inserts a newline. Evidence: E2E height check.
 - **Event subprocess** — `bpmn:SubProcess` with `triggeredByEvent` imports and emits; exactly one start event with an allowed trigger is enforced, and sequence flows to the event subprocess are rejected. Evidence: import/emitter round-trip and semantic selfchecks, plus a Playwright fixture through the layout pipeline.
 - **Transaction, CallActivity and nested boundary** — `bpmn:Transaction` imports with `method`/`protocol` and children; `bpmn:CallActivity` imports with `calledElement` and loops; boundary events attached to activities inside a subprocess now import and render in the host's scope. Evidence: `bpmnImport.selfcheck.ts` covers all three with graph→XML→graph round-trips; `e2e/app.spec.ts` imports nested-boundary and transaction fixtures through the layout pipeline.
 - **Model-emitted ops** — `proposeGraphOps` returns a compact update/create/remove element/flow plan; `applyGraphEditPlan` applies it to a copy, validates schema and semantics, and falls back to full-graph editing for `needsFullGraph`, invalid ops or provider failure. Evidence: `richGraphOps.selfcheck.ts` covers update/create/remove/reject paths; E2E add-task makes exactly one model call; live DeepSeek rename returned one ops plan and applied in one API call.
-- **Browser E2E** — Playwright starts Vite and a deterministic OpenAI-compatible mock server, then covers import, nested boundary import, transaction import, event-subprocess import, participant message flow import, explain mode, the custom structural dialog (apply and cancel), one-shot semantic repair, incremental add-task apply, manual shape-move preservation, and the full-import fallback discard prompt. Evidence: `e2e/app.spec.ts`, 11 tests passing locally. The suite is intentionally local-only; CI runs selfchecks only.
+- **Browser E2E** — Playwright starts Vite and a deterministic OpenAI-compatible mock server, then covers import, nested boundary import, transaction import, event-subprocess import, participant message flow import, prompt growth, explain mode, the custom structural dialog (apply and cancel), one-shot semantic repair, incremental add-task apply, manual shape-move preservation, and the full-import fallback discard prompt. Evidence: `e2e/app.spec.ts`, 12 tests passing locally. The suite is intentionally local-only; CI runs selfchecks only.
 - **Incremental structural apply** — `diffGraphs` exposes `sameContainers`; when pools, lanes and process identity are unchanged, `useChatLogic` attempts `applyGraphOps` even for create/remove/reconnect ops instead of rebuilding the XML. Unsupported ops still return false and fall back to the full import path. Evidence: `graphDiff.selfcheck.ts` covers the container gate; live DeepSeek add-task edit rendered 26 shapes with the expected new service task. Manual-edit preservation is not yet browser-tested.
 - **Agent loop safety** — `determineIntent` routes question-shaped prompts to read-only `explainRichGraph`; `repairRichGraph` runs once on semantic errors before blocking; structural diffs open a custom `ConfirmDialog` with a per-element summary, safe-action focus, Escape/overlay cancel, and the same dialog for manual-edit/import replacement. Evidence: live DeepSeek run on 2026-10-24: a question made exactly two API posts (classify + explain), returned an answer with element ids, and left the graph unchanged; a seeded invalid link StartEvent plus a rename made two posts (edit + repair), cleared the error and rendered 24 shapes; a lane-change prompt showed the dialog, **Apply change** added the `Legal` lane and moved the task, and **Keep current diagram** left the graph unchanged.
 - **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. No start, multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. BPMN permits a process with no Start Event, so that case must not block. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed warnings render and a valid graph renders clean.
@@ -50,7 +53,7 @@ Fix direction: lazy-load the properties panel and consider splitting the bpmn-js
 
 ### 2. No test framework — P2
 
-Coverage is the 16 `*.selfcheck.ts` scripts (`bun run test`) plus a local Playwright suite (`bun run e2e`) that imports a BPMN file, imports a nested boundary, imports a transaction, imports an event subprocess, imports participant message flows, asks a read-only question, applies/cancels the structural dialog, repairs a semantic error, applies a supported structural edit, preserves a manual shape move, and checks the fallback discard prompt. There are still no unit tests for `useChatLogic`, `useAppStore`, or the layout worker.
+Coverage is the 16 `*.selfcheck.ts` scripts (`bun run test`) plus a local Playwright suite (`bun run e2e`) that imports a BPMN file, imports a nested boundary, imports a transaction, imports an event subprocess, imports participant message flows, grows the prompt, asks a read-only question, applies/cancels the structural dialog, repairs a semantic error, applies a supported structural edit, preserves a manual shape move, and checks the fallback discard prompt. There are still no unit tests for `useChatLogic`, `useAppStore`, or the layout worker.
 
 Fix direction: add a runner (Vitest) around the selfchecks, then cover the chat hook and the store.
 
@@ -102,49 +105,31 @@ Fix direction: extend `layoutValidate.selfcheck.ts` to assert the subprocess chi
 
 There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN overlay on the canvas. Notes are expressed as `bpmn:TextAnnotation` elements in the graph instead. This is a deliberate boundary, not a pending defect; the renderer must not grow an overlay layer without an explicit request.
 
-### 13. Participant order can flip when a message flow and link events coexist — P2
-
-When one collaboration carries both a cross-pool message flow and a paired `link` event, the participant order in the laid-out XML can differ from the order of `graph.pools`. `validateLayoutXml` checks pool gaps and containment but never compares participant DI order with the declared order, so a flip passes validation. No fixture combines the two shapes: `two-pool-detached.bpmn` has the message flow and `link.bpmn` has the pair.
-
-Fix direction: add a fixture with both, then assert participant DI order equals `graph.pools` order in `layoutValidate.selfcheck.ts`.
-
-### 14. Artifact/link handling is verified only on one live happy path — P2
+### 13. Artifact/link handling is verified only on one live happy path — P2
 
 A DeepSeek + Chromium run on 2026-10-24 produced a two-pool graph containing a text annotation, a data store, a group frame and a paired `link` throw/catch, with no fallback warning; the exported `.bpmn` re-parsed with the expected invariants (README: Live verification). That closes the "no live-model evidence" gap for the simple case. Still untested live: a model omitting an artifact it was asked for, setting `group` to a name with no matching frame, reusing one `linkName` across more than two events, or pairing a link across pools. `link-unpaired` and the pool-inference fallback are warnings/fallbacks, not hard errors.
 
 Fix direction: capture negative-prompt runs (missing frame name, three events sharing a link name, cross-pool link pair) and assert the resulting warnings and render outcome.
 
-### 15. Prompt composer does not auto-grow — P3
-
-Multiline input is now supported (`Textarea`, Enter submits, Shift+Enter adds a line), but the field stays one row tall and scrolls once the text exceeds its max height. Long structured briefs are still awkward to review.
-
-Fix direction: auto-size the textarea up to its max height, then scroll; keep Enter/Shift+Enter behavior unchanged.
-
-### 16. No reference-image input — P2
+### 14. No reference-image input — P2
 
 The app accepts text and produces a RichGraph; there is no file input, drop handler, image attachment or vision path (`src/features/chat`, `src/features/bpmn`, `src/lib`). A hand-arranged reference diagram can only be transcribed into a prompt by a human. Adding an image without a design would also invite the model to own coordinates, which the architecture forbids.
 
 Fix direction: image upload → semantic extraction only (elements, flows, lanes, artifacts, link pairs) → normal RichGraph → existing layout pipeline. Keep coordinates and DI out of the model response, same as the current text path.
 
-### 17. Lane-less flow nodes are emitted without a lane and their layout is not asserted — P2
-
-`buildWithLanes` adds a node to `laneNodeMap` only when `laneId` is set (`src/lib/graphToXml.ts:399`); `buildMultiPool` also skips lane-less nodes when building `flowNodeRef` lists (`:514`). A task or subprocess without `laneId` therefore has no lane membership in the process, yet its DI shape is still emitted; `validateLayoutXml` has no rule for this case. The current target workaround represents a detached lower box as a second pool, which is not the same semantics as a subprocess outside lanes.
-
-Fix direction: choose one contract — reject lane-less flow nodes when lanes exist, assign them to an explicit synthetic lane, or support them with a dedicated layout/validation path — then add a fixture with a subprocess outside lanes and assert process membership, containment and participant bounds.
-
-### 18. Remaining BPMN type coverage gaps — P3
+### 15. Remaining BPMN type coverage gaps — P3
 
 `NodeType` (`src/lib/graphSchema.ts`) now covers 24 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Still absent: complex gateways, inline `bpmn:DataObject`, nested lanes and compensation handlers beyond the event definition.
 
 Fix direction: add types only when a target prompt needs them, wiring schema, emitter, import, normalize and prompt together. Do not add a type without a fixture that round-trips it.
 
-### 19. No full reference-diagram regression corpus — P3
+### 16. No full reference-diagram regression corpus — P3
 
 Artifact coverage is four fixtures plus one live two-pool graph (README: Live verification); there is no recorded prompt/graph pair for the full hand-arranged reference (≈36 elements, multiple callouts) and no visual or semantic diff against it. A future change can therefore regress the target shape while all current checks stay green.
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
-### 20. Compact-output budget is not measured — P3
+### 17. Compact-output budget is not measured — P3
 
 The analyze prompt asks for compact output, and the transport performs one compact retry when a response hits the output limit, but no check records completion tokens or proves the retry produces valid JSON. A 30+ element prompt can still exhaust the 8192-token budget with no regression signal.
 
@@ -152,10 +137,10 @@ Fix direction: capture usage from a live run and add a transport selfcheck that 
 
 ## Suggested order
 
-1. **Correctness guards** — participant order (#13) and negative artifact/link runs (#14). Small, prevents silent wrong output.
-2. **Authoring workflow** — multiline prompt (#15), `.bpmn` import (#5), reference image (#16). Unblocks realistic inputs.
-3. **Semantics** — lane-less node contract (#17), on-demand node types (#18), reference corpus (#19).
-4. **Engineering** — test runner/E2E CI (#2), bundle split (#1), alpha upgrade plan (#8), token budget (#20).
+1. **Correctness guards** — negative artifact/link runs (#13). Small, prevents silent wrong output; participant order and lane-less nodes are now guarded.
+2. **Authoring workflow** — `.bpmn` import (#5), reference image (#14). Unblocks realistic inputs; the prompt already auto-grows.
+3. **Semantics** — on-demand node types (#15), reference corpus (#16).
+4. **Engineering** — test runner/E2E CI (#2), bundle split (#1), alpha upgrade plan (#8), token budget (#17).
 
 ## Document inventory
 
