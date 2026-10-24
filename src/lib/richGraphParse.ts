@@ -89,7 +89,14 @@ export function preprocessRichGraph(raw: unknown): unknown {
 
 export function parseRichGraph(text: string): RichGraphType {
   const json = extractJson(text);
-  const raw = JSON.parse(json);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch (error) {
+    throw new Error('Model returned malformed JSON. Please retry or rephrase the prompt.', {
+      cause: error,
+    });
+  }
   const normalized = preprocessRichGraph(raw);
   return RichGraph.parse(normalized);
 }

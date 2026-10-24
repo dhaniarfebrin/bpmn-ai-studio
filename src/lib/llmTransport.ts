@@ -4,7 +4,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
 import type { ProviderId, UIMessage } from './providers';
-import { MAX_TOKENS, MAX_CONTINUATION_ROUNDS, CONTINUATION_HINT } from './llmLimits';
+import { MAX_TOKENS, REQUEST_TIMEOUT_MS, RETRYABLE_STATUS } from './llmLimits';
 import { parseRichGraph } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
@@ -18,10 +18,23 @@ export interface StreamEvent {
   finishReason?: FinishReason;
 }
 
+const TIMEOUT_MESSAGE = 'Request timed out after 120s. Please retry.';
+const MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 1000;
+
+function errorStatus(error: unknown, depth = 0): number | undefined {
+  if (!error || typeof error !== 'object' || depth > 3) return undefined;
+  const e = error as Record<string, unknown>;
+  const direct = e.statusCode ?? e.status;
+  if (typeof direct === 'number') return direct;
+  return errorStatus(e.cause ?? e.lastError, depth + 1);
+}
+
 export async function* streamLLMResponse(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
+  opts?: { signal?: AbortSignal },
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const state = useAppStore.getState();
   const { provider, apiKey } = state;
@@ -29,6 +42,16 @@ export async function* streamLLMResponse(
   if (!apiKey) {
     throw new Error('API Key is required. Please configure it in Settings.');
   }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  opts?.signal?.addEventListener('abort', onAbort);
+  if (opts?.signal?.aborted) controller.abort();
 
   try {
     const adapter = getAdapter(provider as ProviderId);
@@ -44,24 +67,52 @@ export async function* streamLLMResponse(
       state.routerBaseUrl,
     );
 
-    const result = await streamText({
-      model: modelInstance,
-      system: systemPrompt,
-      messages: formattedMessages,
-      // Reasoning models spend part of this budget on hidden thinking tokens.
-      maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
-    });
+    let yieldedText = false;
 
-    for await (const textPart of result.textStream) {
-      yield { type: 'text_delta', text: textPart };
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const result = await streamText({
+          model: modelInstance,
+          system: systemPrompt,
+          messages: formattedMessages,
+          // Reasoning models spend part of this budget on hidden thinking tokens.
+          maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
+          abortSignal: controller.signal,
+        });
+
+        for await (const textPart of result.textStream) {
+          yieldedText = true;
+          yield { type: 'text_delta', text: textPart };
+        }
+
+        if (controller.signal.aborted) {
+          throw timedOut ? new Error(TIMEOUT_MESSAGE) : new Error('Request aborted.');
+        }
+
+        if (import.meta.env.DEV) console.debug('[llm] usage', await result.usage);
+
+        const finishReason = await result.finishReason;
+        yield { type: 'finish', finishReason };
+        return;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (timedOut) throw new Error(TIMEOUT_MESSAGE, { cause: error });
+        if (controller.signal.aborted) throw new Error(message, { cause: error });
+        const status = errorStatus(error);
+        if (
+          yieldedText ||
+          attempt >= MAX_ATTEMPTS ||
+          status === undefined ||
+          !RETRYABLE_STATUS.has(status)
+        ) {
+          throw error instanceof Error ? error : new Error(message);
+        }
+        await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      }
     }
-
-    if (import.meta.env.DEV) console.debug('[llm] usage', await result.usage);
-
-    const finishReason = await result.finishReason;
-    yield { type: 'finish', finishReason };
-  } catch (error) {
-    throw error instanceof Error ? error : new Error(String(error));
+  } finally {
+    clearTimeout(timeout);
+    opts?.signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -69,67 +120,83 @@ async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-): Promise<string> {
+  opts?: { signal?: AbortSignal },
+): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
-  let roundMessages = messages;
-
-  for (let round = 0; round <= MAX_CONTINUATION_ROUNDS; round++) {
-    let roundText = '';
-    let finishReason: FinishReason | undefined;
-    for await (const event of streamLLMResponse(roundMessages, systemPrompt, customModel)) {
-      if (event.type === 'text_delta' && event.text) roundText += event.text;
-      if (event.type === 'finish') finishReason = event.finishReason;
-    }
-    text += roundText;
-    if (finishReason !== 'length' || round === MAX_CONTINUATION_ROUNDS) break;
-    roundMessages = [
-      ...roundMessages,
-      { role: 'assistant', content: roundText },
-      { role: 'user', content: CONTINUATION_HINT },
-    ];
+  let finishReason: FinishReason | undefined;
+  for await (const event of streamLLMResponse(messages, systemPrompt, customModel, opts)) {
+    if (event.type === 'text_delta' && event.text) text += event.text;
+    if (event.type === 'finish') finishReason = event.finishReason;
   }
-  return text;
+  return { text, finishReason };
 }
 
 const RICH_RETRY_HINT =
   'Your last response failed schema validation. Output ONLY the raw JSON object matching the RichGraph schema — no fences, no prose.';
 
+const TRUNCATION_HINT =
+  'Your previous output was cut off by the output limit. Return the complete RichGraph JSON, compact: omit element descriptions and attributes.custom.';
+
+async function generateRichGraph(
+  messages: UIMessage[],
+  systemPrompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<RichGraphType> {
+  const first = await collectStream(messages, systemPrompt, customModel, opts);
+  let text = first.text;
+
+  if (first.finishReason === 'length') {
+    const compact = await collectStream(
+      [...messages, { role: 'assistant', content: text }, { role: 'user', content: TRUNCATION_HINT }],
+      systemPrompt,
+      customModel,
+      opts,
+    );
+    if (compact.finishReason === 'length') {
+      throw new Error('Model output was truncated by the output limit. Try a smaller change.');
+    }
+    text = compact.text;
+  }
+
+  try {
+    return parseRichGraph(text);
+  } catch (error) {
+    if (opts?.signal?.aborted) throw error;
+    const retry = await collectStream(
+      [...messages, { role: 'assistant', content: text }, { role: 'user', content: RICH_RETRY_HINT }],
+      systemPrompt,
+      customModel,
+      opts,
+    );
+    return parseRichGraph(retry.text);
+  }
+}
+
 export async function analyzeRichGraph(
   prompt: string,
   customModel?: string,
+  opts?: { signal?: AbortSignal },
 ): Promise<RichGraphType> {
-  const messages: UIMessage[] = [{ role: 'user', content: prompt }];
-  const text = await collectStream(messages, RICH_GRAPH_ANALYZE_PROMPT, customModel);
-  try {
-    return parseRichGraph(text);
-  } catch {
-    const retryMessages: UIMessage[] = [
-      ...messages,
-      { role: 'assistant', content: text },
-      { role: 'user', content: RICH_RETRY_HINT },
-    ];
-    const retryText = await collectStream(retryMessages, RICH_GRAPH_ANALYZE_PROMPT, customModel);
-    return parseRichGraph(retryText);
-  }
+  return generateRichGraph(
+    [{ role: 'user', content: prompt }],
+    RICH_GRAPH_ANALYZE_PROMPT,
+    customModel,
+    opts,
+  );
 }
 
 export async function editRichGraph(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
+  opts?: { signal?: AbortSignal },
 ): Promise<RichGraphType> {
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}\n\n[REQ]\n${prompt}`;
-  const messages: UIMessage[] = [{ role: 'user', content }];
-  const text = await collectStream(messages, RICH_GRAPH_EDIT_PROMPT, customModel);
-  try {
-    return parseRichGraph(text);
-  } catch {
-    const retryMessages: UIMessage[] = [
-      ...messages,
-      { role: 'assistant', content: text },
-      { role: 'user', content: RICH_RETRY_HINT },
-    ];
-    const retryText = await collectStream(retryMessages, RICH_GRAPH_EDIT_PROMPT, customModel);
-    return parseRichGraph(retryText);
-  }
+  return generateRichGraph(
+    [{ role: 'user', content }],
+    RICH_GRAPH_EDIT_PROMPT,
+    customModel,
+    opts,
+  );
 }
