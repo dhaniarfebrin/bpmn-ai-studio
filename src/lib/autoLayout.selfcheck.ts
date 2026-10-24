@@ -10,11 +10,15 @@ function assert(cond: boolean, msg: string) {
 const moddle = new BpmnModdle();
 
 const fixtures = {
-  twoPool: readFileSync(new URL('./fixtures/twoPool.bpmn', import.meta.url), 'utf8'),
-  rich: readFileSync(new URL('./fixtures/rich.bpmn', import.meta.url), 'utf8'),
+  twoPool: { file: 'twoPool.bpmn', quiet: false },
+  rich: { file: 'rich.bpmn', quiet: false },
+  artifacts: { file: 'artifacts.bpmn', quiet: true },
+  twoPoolDetached: { file: 'two-pool-detached.bpmn', quiet: true },
+  link: { file: 'link.bpmn', quiet: true },
 };
 
-for (const [name, xml] of Object.entries(fixtures)) {
+for (const [name, { file, quiet }] of Object.entries(fixtures)) {
+  const xml = readFileSync(new URL(`./fixtures/${file}`, import.meta.url), 'utf8');
   const result = await autoLayoutXml(xml);
   assert(result.ok, `${name}: layout failed — ${result.ok ? '' : result.error}`);
   if (!result.ok) throw new Error('unreachable');
@@ -22,6 +26,9 @@ for (const [name, xml] of Object.entries(fixtures)) {
   assert(Array.isArray(result.warnings), `${name}: warnings is not an array`);
   for (const warning of result.warnings) {
     assert(typeof warning === 'string', `${name}: non-string warning ${JSON.stringify(warning)}`);
+  }
+  if (quiet) {
+    assert(result.warnings.length === 0, `${name}: expected no warnings, got ${JSON.stringify(result.warnings)}`);
   }
   try {
     const parsed = await moddle.fromXML(result.xml);

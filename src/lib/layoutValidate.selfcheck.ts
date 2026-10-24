@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { autoLayoutXml } from './autoLayout';
 import { validateLayoutXml } from './layoutValidate';
 
 function assert(cond: boolean, msg: string) {
@@ -66,6 +67,16 @@ assert(twoPool.ok, `twoPool fixture should pass: ${JSON.stringify(twoPool.issues
 
 const rich = await validateLayoutXml(await fixture('rich.bpmn'));
 assert(rich.ok, `rich fixture should pass: ${JSON.stringify(rich.issues)}`);
+
+// New artifact fixtures: auto-layout then validate the generated DI.
+for (const name of ['artifacts.bpmn', 'two-pool-detached.bpmn', 'link.bpmn']) {
+  const layout = await autoLayoutXml(await fixture(name));
+  assert(layout.ok, `${name}: layout failed — ${layout.ok ? '' : layout.error}`);
+  if (!layout.ok) throw new Error('unreachable');
+  const validation = await validateLayoutXml(layout.xml);
+  assert(validation.ok, `${name}: layout validation failed — ${JSON.stringify(validation.issues)}`);
+  assert(validation.issues.length === 0, `${name}: unexpected issues ${JSON.stringify(validation.issues)}`);
+}
 
 // Geometry checks only run on laid-out output; the semantic fixture has no DI.
 const richLaidOut = await validateLayoutXml(await fixture('rich-laid-out.bpmn'));

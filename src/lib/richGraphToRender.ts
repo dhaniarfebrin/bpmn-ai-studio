@@ -200,6 +200,9 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
       subprocessId: el.subprocessId,
       attachedTo: el.attachedTo,
       cancelActivity: el.cancelActivity,
+      text: el.text,
+      linkName: el.linkName,
+      group: el.group,
     })),
     flows,
   };
