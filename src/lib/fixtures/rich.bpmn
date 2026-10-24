@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Proc1" isExecutable="false">
+    <bpmn:laneSet id="LS1">
+      <bpmn:lane id="L1" name="Operations">
+        <bpmn:flowNodeRef>s1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>sub1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>erej</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>b1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s1" name="Start" />
+    <bpmn:userTask id="t1" name="Review" />
+    <bpmn:exclusiveGateway id="g1" name="Approved?" />
+    <bpmn:subProcess id="sub1" name="Fulfilment">
+      <bpmn:startEvent id="c1" />
+      <bpmn:task id="c2" name="Pack" />
+      <bpmn:endEvent id="c3" />
+      <bpmn:sequenceFlow id="cf1" sourceRef="c1" targetRef="c2" />
+      <bpmn:sequenceFlow id="cf2" sourceRef="c2" targetRef="c3" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="e1" name="Done" />
+    <bpmn:endEvent id="erej" name="Rejected" />
+    <bpmn:boundaryEvent id="b1" name="Timeout" attachedToRef="t1">
+      <bpmn:timerEventDefinition />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="ebound" name="Timed out" />
+    <bpmn:dataObjectReference id="d1" name="Request doc" />
+    <bpmn:association id="a1" sourceRef="t1" targetRef="d1" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1" />
+    <bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="g1" />
+    <bpmn:sequenceFlow id="f3" sourceRef="g1" targetRef="sub1" />
+    <bpmn:sequenceFlow id="f4" sourceRef="g1" targetRef="erej" />
+    <bpmn:sequenceFlow id="f5" sourceRef="sub1" targetRef="e1" />
+    <bpmn:sequenceFlow id="f6" sourceRef="b1" targetRef="ebound" />
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_1">
+    <bpmn:participant id="Participant_1" name="Customer" processRef="Process_1" />
+    <bpmn:participant id="Participant_2" name="Perusahaan" processRef="Process_2" />
+    <bpmn:messageFlow id="flow_submit_to_review" name="Procurement Request" sourceRef="task_customer_submit_request" targetRef="task_company_review" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="lane_customer" name="Customer">
+        <bpmn:flowNodeRef>start_customer_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_customer_submit_request</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>new_task_e2e</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start_customer_request" name="Request Submitted" />
+    <bpmn:userTask id="task_customer_submit_request" name="Submit Procurement Request" />
+    <bpmn:task id="new_task_e2e" name="New E2E Task" />
+    <bpmn:sequenceFlow id="flow_start_to_submit" sourceRef="start_customer_request" targetRef="task_customer_submit_request" />
+    <bpmn:sequenceFlow id="flow_new_e2e" sourceRef="task_customer_submit_request" targetRef="new_task_e2e" />
+  </bpmn:process>
+  <bpmn:process id="Process_2" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_2">
+      <bpmn:lane id="lane_company" name="Perusahaan">
+        <bpmn:flowNodeRef>task_company_review</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gateway_approval</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task_purchasing</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_approved</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:userTask id="task_company_review" name="Review Request" />
+    <bpmn:exclusiveGateway id="gateway_approval" name="Approve or Reject?" default="flow_gateway_approve" />
+    <bpmn:userTask id="task_purchasing" name="Perform Purchasing" />
+    <bpmn:endEvent id="end_approved" name="Process Completed" />
+    <bpmn:endEvent id="end_rejected" name="Request Rejected" />
+    <bpmn:sequenceFlow id="flow_review_to_gateway" sourceRef="task_company_review" targetRef="gateway_approval" />
+    <bpmn:sequenceFlow id="flow_gateway_approve" sourceRef="gateway_approval" targetRef="task_purchasing">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">approve</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_gateway_reject" sourceRef="gateway_approval" targetRef="end_rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">reject</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_purchasing_to_end" sourceRef="task_purchasing" targetRef="end_approved" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collaboration_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_Collaboration_1" bpmnElement="Collaboration_1">
+      <bpmndi:BPMNShape id="BPMNShape_Participant_1" bpmnElement="Participant_1" isHorizontal="true">
+        <dc:Bounds x="80" y="80" width="546" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_Participant_2" bpmnElement="Participant_2" isHorizontal="true">
+        <dc:Bounds x="216" y="400" width="696" height="356" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_submit_to_review" bpmnElement="flow_submit_to_review">
+        <di:waypoint x="336" y="240" />
+        <di:waypoint x="336" y="480" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="341" y="346" width="86" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_lane_customer" bpmnElement="lane_customer" isHorizontal="true">
+        <dc:Bounds x="110" y="80" width="516" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_start_customer_request" bpmnElement="start_customer_request">
+        <dc:Bounds x="150" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="132" y="223" width="72" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_customer_submit_request" bpmnElement="task_customer_submit_request">
+        <dc:Bounds x="286" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_new_task_e2e" bpmnElement="new_task_e2e">
+        <dc:Bounds x="486" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_start_to_submit" bpmnElement="flow_start_to_submit">
+        <di:waypoint x="186" y="200" />
+        <di:waypoint x="286" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_new_e2e" bpmnElement="flow_new_e2e">
+        <di:waypoint x="386" y="200" />
+        <di:waypoint x="486" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_lane_company" bpmnElement="lane_company" isHorizontal="true">
+        <dc:Bounds x="246" y="400" width="666" height="356" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_company_review" bpmnElement="task_company_review">
+        <dc:Bounds x="286" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_gateway_approval" bpmnElement="gateway_approval" isMarkerVisible="true">
+        <dc:Bounds x="486" y="495" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="475" y="462" width="73" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_task_purchasing" bpmnElement="task_purchasing">
+        <dc:Bounds x="636" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end_approved" bpmnElement="end_approved">
+        <dc:Bounds x="836" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="818" y="543" width="72" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_end_rejected" bpmnElement="end_rejected">
+        <dc:Bounds x="668" y="640" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="655" y="681" width="62" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_review_to_gateway" bpmnElement="flow_review_to_gateway">
+        <di:waypoint x="386" y="520" />
+        <di:waypoint x="486" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_gateway_approve" bpmnElement="flow_gateway_approve">
+        <di:waypoint x="536" y="520" />
+        <di:waypoint x="636" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_purchasing_to_end" bpmnElement="flow_purchasing_to_end">
+        <di:waypoint x="736" y="520" />
+        <di:waypoint x="836" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_flow_gateway_reject" bpmnElement="flow_gateway_reject">
+        <di:waypoint x="511" y="545" />
+        <di:waypoint x="511" y="620" />
+        <di:waypoint x="686" y="620" />
+        <di:waypoint x="686" y="640" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,95 @@
+import { readFile } from 'node:fs/promises';
+import { validateLayoutXml } from './layoutValidate';
+
+function assert(cond: boolean, msg: string) {
+  if (!cond) throw new Error(`layoutValidate selfcheck FAIL: ${msg}`);
+}
+
+const fixture = (name: string) => readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+
+const NS =
+  'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI"';
+
+function miniXml(opts: { diagonal?: boolean; obstacle?: boolean }): string {
+  const waypoints = opts.diagonal
+    ? '<di:waypoint x="160" y="90" /><di:waypoint x="400" y="120" />'
+    : '<di:waypoint x="160" y="90" /><di:waypoint x="400" y="90" />';
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions ${NS} id="Definitions_mini" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collaboration_mini">
+    <bpmn:participant id="Participant_1" processRef="Process_1" />
+    <bpmn:participant id="Participant_2" processRef="Process_2" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_1" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_1">
+      <bpmn:lane id="Lane_1">
+        <bpmn:flowNodeRef>Task_1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_2</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:task id="Task_1" />
+    <bpmn:task id="Task_2" />
+    ${opts.obstacle ? '<bpmn:task id="Task_3" />' : ''}
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Task_1" targetRef="Task_2" />
+  </bpmn:process>
+  <bpmn:process id="Process_2" isExecutable="false" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_mini">
+      <bpmndi:BPMNShape id="Shape_P1" bpmnElement="Participant_1">
+        <dc:Bounds x="0" y="0" width="600" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_P2" bpmnElement="Participant_2">
+        <dc:Bounds x="0" y="200" width="600" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_L1" bpmnElement="Lane_1">
+        <dc:Bounds x="30" y="0" width="570" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T1" bpmnElement="Task_1">
+        <dc:Bounds x="60" y="50" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_T2" bpmnElement="Task_2">
+        <dc:Bounds x="400" y="50" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      ${
+        opts.obstacle
+          ? '<bpmndi:BPMNShape id="Shape_T3" bpmnElement="Task_3"><dc:Bounds x="250" y="50" width="100" height="80" /></bpmndi:BPMNShape>'
+          : ''
+      }
+      <bpmndi:BPMNEdge id="Edge_F1" bpmnElement="Flow_1">${waypoints}</bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>`;
+}
+
+const twoPool = await validateLayoutXml(await fixture('twoPool.bpmn'));
+assert(twoPool.ok, `twoPool fixture should pass: ${JSON.stringify(twoPool.issues)}`);
+
+const rich = await validateLayoutXml(await fixture('rich.bpmn'));
+assert(rich.ok, `rich fixture should pass: ${JSON.stringify(rich.issues)}`);
+
+// Geometry checks only run on laid-out output; the semantic fixture has no DI.
+const richLaidOut = await validateLayoutXml(await fixture('rich-laid-out.bpmn'));
+assert(richLaidOut.ok, `rich laid-out fixture should pass: ${JSON.stringify(richLaidOut.issues)}`);
+
+const gap = await validateLayoutXml(miniXml({}));
+assert(!gap.ok, 'zero pool gap should fail');
+assert(gap.issues.some((i) => i.code === 'pool-gap'), `expected pool-gap, got ${JSON.stringify(gap.issues)}`);
+
+const diagonal = await validateLayoutXml(miniXml({ diagonal: true }));
+assert(!diagonal.ok, 'diagonal edge should fail');
+assert(
+  diagonal.issues.some((i) => i.code === 'edge-diagonal'),
+  `expected edge-diagonal, got ${JSON.stringify(diagonal.issues)}`,
+);
+
+const through = await validateLayoutXml(miniXml({ obstacle: true }));
+assert(!through.ok, 'edge through shape should fail');
+assert(
+  through.issues.some((i) => i.code === 'edge-through-shape'),
+  `expected edge-through-shape, got ${JSON.stringify(through.issues)}`,
+);
+
+const broken = await validateLayoutXml('<bpmn:definitions');
+assert(!broken.ok && broken.issues[0]?.code === 'parse-error', 'malformed XML should report parse-error');
+
+console.log('layoutValidate selfcheck PASS');

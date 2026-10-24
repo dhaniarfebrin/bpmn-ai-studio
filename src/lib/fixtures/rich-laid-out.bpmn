@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Proc1" isExecutable="false">
+    <bpmn:laneSet id="LS1">
+      <bpmn:lane id="L1" name="Operations">
+        <bpmn:flowNodeRef>s1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>g1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>sub1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>e1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>erej</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>b1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s1" name="Start" />
+    <bpmn:userTask id="t1" name="Review" />
+    <bpmn:exclusiveGateway id="g1" name="Approved?" />
+    <bpmn:subProcess id="sub1" name="Fulfilment">
+      <bpmn:startEvent id="c1" />
+      <bpmn:task id="c2" name="Pack" />
+      <bpmn:endEvent id="c3" />
+      <bpmn:sequenceFlow id="cf1" sourceRef="c1" targetRef="c2" />
+      <bpmn:sequenceFlow id="cf2" sourceRef="c2" targetRef="c3" />
+    </bpmn:subProcess>
+    <bpmn:endEvent id="e1" name="Done" />
+    <bpmn:endEvent id="erej" name="Rejected" />
+    <bpmn:boundaryEvent id="b1" name="Timeout" attachedToRef="t1">
+      <bpmn:timerEventDefinition />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="ebound" name="Timed out" />
+    <bpmn:dataObjectReference id="d1" name="Request doc" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1" />
+    <bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="g1" />
+    <bpmn:sequenceFlow id="f3" sourceRef="g1" targetRef="sub1" />
+    <bpmn:sequenceFlow id="f4" sourceRef="g1" targetRef="erej" />
+    <bpmn:sequenceFlow id="f5" sourceRef="sub1" targetRef="e1" />
+    <bpmn:sequenceFlow id="f6" sourceRef="b1" targetRef="ebound" />
+    <bpmn:association id="a1" sourceRef="t1" targetRef="d1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Proc1">
+    <bpmndi:BPMNPlane id="BPMNPlane_Proc1" bpmnElement="Proc1">
+      <bpmndi:BPMNShape id="BPMNShape_L1" bpmnElement="L1" isHorizontal="true">
+        <dc:Bounds x="80" y="80" width="938" height="356" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s1" bpmnElement="s1">
+        <dc:Bounds x="120" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="118" y="223" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_t1" bpmnElement="t1">
+        <dc:Bounds x="256" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_g1" bpmnElement="g1" isMarkerVisible="true">
+        <dc:Bounds x="592" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="583" y="156" width="69" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_sub1" bpmnElement="sub1">
+        <dc:Bounds x="742" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_e1" bpmnElement="e1">
+        <dc:Bounds x="942" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="943" y="223" width="34" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_erej" bpmnElement="erej">
+        <dc:Bounds x="774" y="320" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="761" y="361" width="62" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_ebound" bpmnElement="ebound">
+        <dc:Bounds x="456" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="440" y="303" width="69" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_b1" bpmnElement="b1">
+        <dc:Bounds x="288" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="237" y="263" width="58" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_d1" bpmnElement="d1">
+        <dc:Bounds x="288" y="90" width="36" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="203" y="108" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_f1" bpmnElement="f1">
+        <di:waypoint x="156" y="200" />
+        <di:waypoint x="256" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f2" bpmnElement="f2">
+        <di:waypoint x="356" y="200" />
+        <di:waypoint x="592" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f3" bpmnElement="f3">
+        <di:waypoint x="642" y="200" />
+        <di:waypoint x="742" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f5" bpmnElement="f5">
+        <di:waypoint x="842" y="200" />
+        <di:waypoint x="942" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f4" bpmnElement="f4">
+        <di:waypoint x="617" y="225" />
+        <di:waypoint x="617" y="300" />
+        <di:waypoint x="792" y="300" />
+        <di:waypoint x="792" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f6" bpmnElement="f6">
+        <di:waypoint x="306" y="258" />
+        <di:waypoint x="306" y="280" />
+        <di:waypoint x="456" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a1" bpmnElement="a1">
+        <di:waypoint x="306" y="160" />
+        <di:waypoint x="306" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_sub1">
+    <bpmndi:BPMNPlane id="BPMNPlane_sub1" bpmnElement="sub1">
+      <bpmndi:BPMNShape id="BPMNShape_c1" bpmnElement="c1">
+        <dc:Bounds x="80" y="102" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_c2" bpmnElement="c2">
+        <dc:Bounds x="216" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_c3" bpmnElement="c3">
+        <dc:Bounds x="416" y="102" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_cf1" bpmnElement="cf1">
+        <di:waypoint x="116" y="120" />
+        <di:waypoint x="216" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_cf2" bpmnElement="cf2">
+        <di:waypoint x="316" y="120" />
+        <di:waypoint x="416" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
