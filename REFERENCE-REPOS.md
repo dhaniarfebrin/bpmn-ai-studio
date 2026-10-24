@@ -25,14 +25,14 @@ These fit the current client-side architecture: RichGraph stays authoritative, B
 
 | # | Feature / approach | Source | Priority | Existing gap |
 |---|---|---|---|---|
-| 1 | Strict BPMN semantic validation | `bpmn_assistant/services/validate_bpmn.py` | **Now** | #13, general correctness |
-| 2 | Broader task and event coverage | `core/enums/bpmn_element_type.py`, prompts | **Now / next** | #13 |
-| 3 | `.bpmn` import with losslessness checks | `services/bpmn_json_generator.py` | **Next** | #5 |
+| 1 | Strict BPMN semantic validation | `bpmn_assistant/services/validate_bpmn.py` | **Now** | #12, general correctness |
+| 2 | Broader task and event coverage | `core/enums/bpmn_element_type.py`, prompts | **Now / next** | #12 |
+| 3 | `.bpmn` import with losslessness checks | `services/bpmn_json_generator.py` | **Next** | #3 |
 | 4 | Intent router (`modify` vs `talk`) + Q&A mode | `services/determine_intent.py`, `conversational_service.py` | **Next** | UX, agent behavior |
-| 5 | Hybrid plan → edit ops → validate → retry | `services/process_editing/bpmn_editing_service.py`, `functions.py` | **Next** | #4, token cost, auditability |
-| 6 | Test corpus and round-trip fixtures | `tests/` — 64 test functions across 10 test files | **Now** | #14 |
+| 5 | Hybrid plan → edit ops → validate → retry | `services/process_editing/bpmn_editing_service.py`, `functions.py` | **Next** | #3, token cost, auditability |
+| 6 | Test corpus and round-trip fixtures | `tests/` — 64 test functions across 10 test files | **Now** | #13 |
 | 7 | Local staged change + diff preview | concept from A's edit proposals; no backend needed | **Next** | approval UX |
-| 8 | Vision input for reference diagrams | `ChatInterface.vue`, `llm_facade.py` | **Later / opt-in** | #12 |
+| 8 | Vision input for reference diagrams | `ChatInterface.vue`, `llm_facade.py` | **Later / opt-in** | #11 |
 
 ### 1. Strict semantic validation
 
@@ -184,7 +184,7 @@ Milestone 3 is partially implemented and live-verified:
 
 Live DeepSeek run: question → 2 posts (classify + explain), answer with element ids, graph unchanged; seeded invalid link StartEvent + rename → 2 posts (edit + repair), error cleared, 24 shapes rendered; lane-change prompt opened the custom review modal, Apply added the `Legal` lane and moved the task, Cancel left the graph unchanged. `bun run test` is now the single selfcheck command.
 
-Hybrid apply is implemented for local edits: the model returns a compact op plan, `applyGraphEditPlan` validates it deterministically, and structural requests or invalid plans fall back to full-graph editing. Supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Remaining: further import types (complex gateways, nested lanes), bundle split (properties panel/bpmn-js), token budget, vision input (opt-in), and all corporate/backend items. Participant order, lane-less nodes and prompt auto-grow are now guarded/tested.
+Hybrid apply is implemented for local edits: the model returns a compact op plan, `applyGraphEditPlan` validates it deterministically, and structural requests or invalid plans fall back to full-graph editing. Supported element/flow ops are replayed in place when pools, lanes and process identity are unchanged. A committed Playwright suite with a deterministic mock provider covers import, explain, dialog apply/cancel, semantic repair, incremental add-task apply, manual shape-move preservation and the fallback discard prompt locally; it is not part of CI. Remaining: further import types (complex gateways, nested lanes), optional canvas-chunk split, token budget, vision input (opt-in), and all corporate/backend items. Participant order, lane-less nodes and prompt auto-grow are now guarded/tested; the canvas is lazy-loaded.
 
 ## Suggested no-backend sequence
 

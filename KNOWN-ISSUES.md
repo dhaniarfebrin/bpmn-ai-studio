@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 6 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈2.32 MB main chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 6 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈773 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.12 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -33,6 +33,7 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Participant order guard** — `validateLayoutXml` rejects DI participant order that differs from collaboration declaration order. `participant-order.bpmn` combines a cross-pool message flow with a link pair; the selfcheck also proves a reversed hand-built XML fails.
 - **Negative artifact/link cases** — deterministic mock runs cover a group reference with no frame (amber warning), three link events sharing one name (semantic block, graph unchanged), and a link pair across pools (amber `link-cross-pool` warning). `group-missing` and `link-cross-pool` were added. Live negative prompts remain optional model-behaviour evidence.
 - **Unit test runner** — Vitest + jsdom + Testing Library. `src/store/useAppStore.test.ts` covers configuration, persistence and warnings; `useChatLogic.test.tsx` covers persisted chat, draft input and the unconfigured submit guard; `autoLayout.test.ts` covers the inline fallback when no Worker exists. `bun run test` now runs the selfchecks and 6 unit tests; CI uses the same command.
+- **Canvas lazy split** — `App` loads `BpmnCanvas` with `React.lazy` + `Suspense`. The main chunk fell from ≈2.33 MB to ≈773 KB raw (≈218 KB gzip); bpmn-js, the properties panel and its CSS now load as a ≈1.5 MB canvas chunk. E2E still passes; further splitting inside that chunk is optional.
 - **Lane-less flow-node contract** — `graphToXml` rejects a non-artifact node with no lane when lanes exist instead of emitting a shape without `flowNodeRef`; `graphToXml.selfcheck.ts` covers the throw.
 - **Prompt auto-grow** — the prompt textarea grows up to 128 px and shrinks back, while Enter still submits and Shift+Enter inserts a newline. Evidence: E2E height check.
 - **Event subprocess** — `bpmn:SubProcess` with `triggeredByEvent` imports and emits; exactly one start event with an allowed trigger is enforced, and sequence flows to the event subprocess are rejected. Evidence: import/emitter round-trip and semantic selfchecks, plus a Playwright fixture through the layout pipeline.
@@ -47,79 +48,73 @@ Each item names the code that now handles it. These are code-path and fixture cl
 
 ## Open
 
-### 1. Main chunk is still ≈2.3 MB — P2
-
-`react`, `bpmn-js` and the properties panel load on first paint. Provider SDKs are now dynamic imports (OpenAI/Anthropic/Gemini chunks), which cut the main chunk from ≈2.64 MB to ≈2.32 MB raw. Vite still warns about the remaining size.
-
-Fix direction: lazy-load the properties panel and consider splitting the bpmn-js/properties-panel vendor pair.
-
-### 2. API key in localStorage — P2
+### 1. API key in localStorage — P2
 
 BYOK is a deliberate design constraint (`github-issue-setup.md`), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side.
 
-### 3. Fallback full import still discards manual edits after confirmation — P3
+### 2. Fallback full import still discards manual edits after confirmation — P3
 
 `useChatLogic` attempts `applyGraphOps` for supported element/flow ops whenever pools, lanes and process identity are unchanged (`sameContainers`); a manual shape move survives this path. Pool/lane/process changes, hosted shapes, artifacts, timer/loop/conditional creates and non-sequence flows still rebuild the XML. For those, the custom discard dialog protects manual edits, but accepting it discards them and undo is reset.
 
 Fix direction: widen `applyGraphOps` to hosted/artifact/event cases; until then, keep the discard dialog mandatory.
 
-### 4. Import rejects BPMN types outside the RichGraph subset — P2
+### 3. Import rejects BPMN types outside the RichGraph subset — P2
 
 The importer accepts the 24 supported types, including event subprocesses, transactions, call activities, nested boundary events, participant message-flow endpoints, the four extra task types, inclusive gateway, timer details, loops and all supported event definitions. It still rejects unknown event definitions and BPMN types outside the subset (for example complex gateways and nested lanes). Rejection is intentional (no silent loss), but it limits some corporate files.
 
 Fix direction: add the remaining activity types and event subprocess support only when a target needs them; each needs schema/emitter/importer/prompt coverage and a round-trip fixture.
 
-### 5. Multi-diagram support — P3
+### 4. Multi-diagram support — P3
 
 One stored graph, one `bpmn-studio.richGraph.v1` key, one canvas. Starting a new diagram means resetting the current one.
 
-### 6. Single-pool lane tiling is content-derived — P3
+### 5. Single-pool lane tiling is content-derived — P3
 
 Multi-pool collaborations split each pool's height equally across lanes (`buildMultiPool` in `src/lib/graphToXml.ts`). The single-pool emitter (`buildWithLanes`) still places boundaries at content midpoints (`computeLaneBoundaries`), so a lane with two rows can render taller than its neighbours. Cosmetic. With auto-layout on, `bpmn-auto-layout` rewrites lane bounds, so this only shows when layout is disabled or falls back.
 
-### 7. Auto-layout depends on a pre-release — P2
+### 6. Auto-layout depends on a pre-release — P2
 
 `bpmn-auto-layout@2.0.0-alpha.2` is the only layout engine and it is an alpha (MIT, pinned). Its output is gated by `validateLayoutXml`, but an algorithm regression would degrade every diagram to the base geometry with only an amber warning. No upgrade path has been tested beyond this version, and `rich-laid-out.bpmn` is a checked-in snapshot of its current output.
 
 Fix direction: when a stable 2.x ships, diff its output on all fixtures in `src/lib/fixtures/` before bumping the pin.
 
-### 8. Participant left edges can be ragged — P3
+### 7. Participant left edges can be ragged — P3
 
 The alpha lays out each pool's contents independently, so lane bands and pool margins do not always share a left edge. `layoutValidate` checks containment (`node-outside-lane`, `lane-outside-participant`) but not alignment, so this passes validation. Cosmetic.
 
-### 9. Old renderer still present as the fallback path — P3
+### 8. Old renderer still present as the fallback path — P3
 
 `richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for `VITE_AUTO_LAYOUT=false` and every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.
 
-### 10. Expanded subprocess layout has no failure-path fixture — P3
+### 9. Expanded subprocess layout has no failure-path fixture — P3
 
 `validateLayoutXml` skips containment for expanded subprocesses. `fixtures/artifacts.bpmn` now contains an expanded subprocess with visible children and `autoLayout.selfcheck.ts` / `layoutValidate.selfcheck.ts` assert it lays out and validates, so the happy path is covered. There is still no fixture that pins the skipped-containment branch itself, and no fixture asserts layout *inside* the subprocess beyond "no issues".
 
 Fix direction: extend `layoutValidate.selfcheck.ts` to assert the subprocess children are non-overlapping and inside the expanded bounds, and add a failing containment fixture.
 
-### 11. Canvas overlays are out of scope — P3
+### 10. Canvas overlays are out of scope — P3
 
 There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN overlay on the canvas. Notes are expressed as `bpmn:TextAnnotation` elements in the graph instead. This is a deliberate boundary, not a pending defect; the renderer must not grow an overlay layer without an explicit request.
 
-### 12. No reference-image input — P2
+### 11. No reference-image input — P2
 
 The app accepts text and produces a RichGraph; there is no file input, drop handler, image attachment or vision path (`src/features/chat`, `src/features/bpmn`, `src/lib`). A hand-arranged reference diagram can only be transcribed into a prompt by a human. Adding an image without a design would also invite the model to own coordinates, which the architecture forbids.
 
 Fix direction: image upload → semantic extraction only (elements, flows, lanes, artifacts, link pairs) → normal RichGraph → existing layout pipeline. Keep coordinates and DI out of the model response, same as the current text path.
 
-### 13. Remaining BPMN type coverage gaps — P3
+### 12. Remaining BPMN type coverage gaps — P3
 
 `NodeType` (`src/lib/graphSchema.ts`) now covers 24 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Still absent: complex gateways, inline `bpmn:DataObject`, nested lanes and compensation handlers beyond the event definition.
 
 Fix direction: add types only when a target prompt needs them, wiring schema, emitter, import, normalize and prompt together. Do not add a type without a fixture that round-trips it.
 
-### 14. No full reference-diagram regression corpus — P3
+### 13. No full reference-diagram regression corpus — P3
 
 Artifact coverage is four fixtures plus one live two-pool graph (README: Live verification); there is no recorded prompt/graph pair for the full hand-arranged reference (≈36 elements, multiple callouts) and no visual or semantic diff against it. A future change can therefore regress the target shape while all current checks stay green.
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
-### 15. Compact-output budget is not measured — P3
+### 14. Compact-output budget is not measured — P3
 
 The analyze prompt asks for compact output, and the transport performs one compact retry when a response hits the output limit, but no check records completion tokens or proves the retry produces valid JSON. A 30+ element prompt can still exhaust the 8192-token budget with no regression signal.
 
@@ -127,9 +122,9 @@ Fix direction: capture usage from a live run and add a transport selfcheck that 
 
 ## Suggested order
 
-1. **Engineering** — bundle split (#1), alpha upgrade plan (#7), token budget (#15).
-2. **Authoring workflow** — `.bpmn` import (#4), reference image (#12).
-3. **Semantics** — on-demand node types (#13), reference corpus (#14).
+1. **Engineering** — alpha upgrade plan (#6), token budget (#14).
+2. **Authoring workflow** — `.bpmn` import (#3), reference image (#11).
+3. **Semantics** — on-demand node types (#12), reference corpus (#13).
 
 ## Document inventory
 

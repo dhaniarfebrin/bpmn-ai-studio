@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
 import { ChatWindow } from '@/features/chat/ChatWindow';
-import { BpmnCanvas } from '@/features/bpmn/BpmnCanvas';
 import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import './App.css';
+
+const BpmnCanvas = lazy(() =>
+  import('@/features/bpmn/BpmnCanvas').then((module) => ({ default: module.BpmnCanvas })),
+);
 
 function App() {
   const isConfigured = useAppStore((state) => state.isConfigured);
@@ -16,7 +19,9 @@ function App() {
       <BpmnModelerProvider>
         {/* Full-bleed canvas */}
         <div className="absolute inset-0">
-          <BpmnCanvas />
+          <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label="Loading canvas" />}>
+            <BpmnCanvas />
+          </Suspense>
         </div>
 
         {/* Floating chat overlays (response panel + prompt card + lane modal) */}

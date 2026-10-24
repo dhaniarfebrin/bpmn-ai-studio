@@ -24,7 +24,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the single ≈2.3 MB main bundle, the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), and only a happy-path expanded-subprocess check. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
+Open defects and gaps, with code references, live in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The main open items are the API key in `localStorage`, incremental apply still falling back for pool/lane and hosted-shape changes, import still rejecting a few BPMN types outside the supported subset (for example complex gateways and nested lanes), no multi-diagram support, the pre-release auto-layout dependency (alpha dependency risk, ragged participant left edges), and only a happy-path expanded-subprocess check. The canvas is lazy-loaded; the main chunk is ≈773 KB and the bpmn-js/properties-panel chunk is ≈1.5 MB. A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification).
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
