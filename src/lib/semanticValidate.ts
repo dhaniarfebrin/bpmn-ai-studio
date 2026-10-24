@@ -101,6 +101,7 @@ const GATEWAY_TYPES: Record<string, true> = {
   'bpmn:ExclusiveGateway': true,
   'bpmn:ParallelGateway': true,
   'bpmn:InclusiveGateway': true,
+  'bpmn:ComplexGateway': true,
   'bpmn:EventBasedGateway': true,
 };
 

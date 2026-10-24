@@ -39,6 +39,7 @@ const SUPPORTED_NODES: Record<string, true> = {
   'bpmn:BusinessRuleTask': true,
   'bpmn:ExclusiveGateway': true,
   'bpmn:InclusiveGateway': true,
+  'bpmn:ComplexGateway': true,
   'bpmn:ParallelGateway': true,
   'bpmn:EventBasedGateway': true,
   'bpmn:IntermediateThrowEvent': true,
@@ -447,6 +448,7 @@ export async function importBpmnXml(
     if (
       type === 'bpmn:ExclusiveGateway' ||
       type === 'bpmn:InclusiveGateway' ||
+      type === 'bpmn:ComplexGateway' ||
       type === 'bpmn:EventBasedGateway'
     ) {
       const defaultFlow = ref(raw, 'default');

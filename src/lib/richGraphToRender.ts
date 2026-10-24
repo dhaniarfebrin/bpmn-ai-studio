@@ -12,6 +12,7 @@ const COLLISION_X_STEP = 2;
 const GATEWAY_TYPES: Record<string, true> = {
   'bpmn:ExclusiveGateway': true,
   'bpmn:InclusiveGateway': true,
+  'bpmn:ComplexGateway': true,
   'bpmn:ParallelGateway': true,
 };
 const ERROR_RE = /reject|error|cancel|fail|invalid|tolak|batal/i;

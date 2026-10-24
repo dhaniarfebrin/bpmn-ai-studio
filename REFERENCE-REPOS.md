@@ -172,7 +172,7 @@ Milestone 2 is implemented:
 
 Milestone 1B is implemented:
 
-- 24 node types, including 8 task types, transaction, call activity, event subprocess and inclusive gateway; participant message-flow endpoints supported;
+- 25 node types, including 8 task types, transaction, call activity, event subprocess and inclusive/complex gateways; participant message-flow endpoints supported;
 - all common event definitions, timer duration/date/cycle, standard and multi-instance loops;
 - emitter, importer, prompt, semantic matrix and round-trip selfchecks updated together.
 

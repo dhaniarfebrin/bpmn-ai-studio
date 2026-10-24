@@ -420,6 +420,7 @@ const coverageGraph: RenderGraph = {
     { id: 'S', type: 'bpmn:StartEvent', name: 'S', eventDefinition: 'signal', center: { x: 2, y: 2 }, scale: 1 },
     { id: 'M', type: 'bpmn:ManualTask', name: 'Manual', loop: { type: 'standard', condition: 'retry', testBefore: true, maximum: 3 }, center: { x: 6, y: 2 }, scale: 1 },
     { id: 'G', type: 'bpmn:InclusiveGateway', name: 'Any?', center: { x: 10, y: 2 }, scale: 1 },
+    { id: 'CG', type: 'bpmn:ComplexGateway', name: 'Complex', center: { x: 10, y: 6 }, scale: 1 },
     { id: 'C', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' }, center: { x: 14, y: 2 }, scale: 1 },
     { id: 'K', type: 'bpmn:IntermediateCatchEvent', name: 'Condition', eventDefinition: 'conditional', condition: 'stock > 0', center: { x: 14, y: 6 }, scale: 1 },
     { id: 'B', type: 'bpmn:BoundaryEvent', name: 'Error', attachedTo: 'M', eventDefinition: 'error', center: { x: 6, y: 2 }, scale: 1 },
@@ -435,6 +436,7 @@ assert(coverageXml.includes('<bpmn:standardLoopCharacteristics testBefore="true"
 assert(coverageXml.includes('<bpmn:loopCondition xsi:type="bpmn:tFormalExpression">retry</bpmn:loopCondition>'), '12: loop condition missing');
 assert(coverageXml.includes('loopMaximum="3"'), '12: loop maximum missing');
 assert(coverageXml.includes('<bpmn:inclusiveGateway id="G" name="Any?" />'), '12: inclusive gateway missing');
+assert(coverageXml.includes('<bpmn:complexGateway id="CG" name="Complex" />'), '12: complex gateway missing');
 assert(coverageXml.includes('<bpmn:timerEventDefinition id="TimerDef_C"><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition>'), '12: timer detail missing');
 assert(coverageXml.includes('<bpmn:conditionalEventDefinition id="ConditionalDef_K"><bpmn:condition xsi:type="bpmn:tFormalExpression">stock &gt; 0</bpmn:condition></bpmn:conditionalEventDefinition>'), '12: conditional definition missing');
 assert(coverageXml.includes('<bpmn:errorEventDefinition id="errorDef_B" />'), '12: error boundary missing');
