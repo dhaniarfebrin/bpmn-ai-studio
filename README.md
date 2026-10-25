@@ -185,7 +185,7 @@ bun run build
 # Lint
 bun run lint
 
-# Selfchecks + unit tests (Node 22.12+ — required by bpmn-auto-layout 2.0)
+# Selfchecks + unit tests (Node 22.20+ — required by jsdom→undici 8 and bpmn-auto-layout 2.0)
 bun run test
 
 # Unit tests only
@@ -199,7 +199,7 @@ bunx playwright install chromium
 bun run e2e
 ```
 
-CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.12, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
+CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
 Selfcheck files (16), plus 8 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`) and 19 local E2E tests:
 

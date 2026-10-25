@@ -2,7 +2,7 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
 
-Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 8 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈773 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.12 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 8 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈773 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.20 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
@@ -137,7 +137,7 @@ Historical, not a source of truth. Kept for context.
 ## Verification commands
 
 ```bash
-# Node 22.12+ (CI pins setup-node 22.12)
+# Node 22.20+ (CI pins setup-node 22.20.0)
 bun run build
 bun run lint
 for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
