@@ -15,7 +15,13 @@ function send(res, content) {
     'access-control-allow-headers': 'content-type, authorization',
   });
   res.write(chunk({ role: 'assistant', content }));
-  res.write(chunk({}, 'stop'));
+  res.write(
+    `data: ${JSON.stringify({
+      ...BASE,
+      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150 },
+    })}\n\n`,
+  );
   res.end('data: [DONE]\n\n');
 }
 
@@ -276,6 +282,142 @@ const server = http.createServer(async (req, res) => {
         }));
         return;
       }
+    }
+    if (user.includes("timer boundary to 'Manual check'") && state?.elements) {
+      const task = state.elements.find((element) => element.id === 'manual');
+      if (task && !state.elements.some((element) => element.id === 'boundary_timer')) {
+        send(res, JSON.stringify({
+          description: 'Added a timer boundary.',
+          ops: [
+            {
+              kind: 'create-element',
+              element: {
+                id: 'boundary_timer',
+                type: 'bpmn:BoundaryEvent',
+                name: 'Timer',
+                attachedTo: task.id,
+                eventDefinition: 'timer',
+                timer: { type: 'duration', value: 'PT1H' },
+                ...(task.laneId ? { laneId: task.laneId } : {}),
+              },
+            },
+          ],
+        }));
+        return;
+      }
+    }
+    if (user.includes('extended artifacts') && state?.elements) {
+      const task = state.elements.find((element) => element.type.endsWith('Task'));
+      send(res, JSON.stringify({
+        description: 'Added artifacts, a loop and a conditional event.',
+        ops: [
+          {
+            kind: 'create-element',
+            element: { id: 'store_billing', type: 'bpmn:DataStoreReference', name: 'Billing DB' },
+          },
+          {
+            kind: 'create-element',
+            element: { id: 'group_review', type: 'bpmn:Group', name: 'Review group' },
+          },
+          {
+            kind: 'create-element',
+            element: {
+              id: 'task_retry_payment',
+              type: 'bpmn:ServiceTask',
+              name: 'Retry payment',
+              loop: { type: 'standard', testBefore: true, maximum: 3 },
+              ...(task?.laneId ? { laneId: task.laneId } : {}),
+            },
+          },
+          {
+            kind: 'create-element',
+            element: {
+              id: 'event_check_stock',
+              type: 'bpmn:IntermediateCatchEvent',
+              name: 'Check stock',
+              eventDefinition: 'conditional',
+              attributes: { condition: 'stock > 0' },
+              ...(task?.laneId ? { laneId: task.laneId } : {}),
+            },
+          },
+        ],
+      }));
+      return;
+    }
+    if (user.includes('Billing DB') && state?.elements) {
+      send(res, JSON.stringify({
+        description: 'Added a Billing DB data store.',
+        ops: [
+          {
+            kind: 'create-element',
+            element: { id: 'store_billing', type: 'bpmn:DataStoreReference', name: 'Billing DB' },
+          },
+        ],
+      }));
+      return;
+    }
+    if (user.includes('Retry payment') && state?.elements) {
+      const task = state.elements.find((element) => element.type.endsWith('Task'));
+      send(res, JSON.stringify({
+        description: 'Added a retry task.',
+        ops: [
+          {
+            kind: 'create-element',
+            element: {
+              id: 'task_retry_payment',
+              type: 'bpmn:ServiceTask',
+              name: 'Retry payment',
+              loop: { type: 'standard', testBefore: true, maximum: 3 },
+              ...(task?.laneId ? { laneId: task.laneId } : {}),
+            },
+          },
+        ],
+      }));
+      return;
+    }
+    if (user.includes('Check stock') && state?.elements) {
+      const task = state.elements.find((element) => element.type.endsWith('Task'));
+      send(res, JSON.stringify({
+        description: 'Added a conditional catch event.',
+        ops: [
+          {
+            kind: 'create-element',
+            element: {
+              id: 'event_check_stock',
+              type: 'bpmn:IntermediateCatchEvent',
+              name: 'Check stock',
+              eventDefinition: 'conditional',
+              attributes: { condition: 'stock > 0' },
+              ...(task?.laneId ? { laneId: task.laneId } : {}),
+            },
+          },
+        ],
+      }));
+      return;
+    }
+    if (user.includes('Review group') && state?.elements) {
+      send(res, JSON.stringify({
+        description: 'Added a Review group.',
+        ops: [
+          {
+            kind: 'create-element',
+            element: { id: 'group_review', type: 'bpmn:Group', name: 'Review group' },
+          },
+        ],
+      }));
+      return;
+    }
+    if (user.includes('message flow back to Customer') && state?.pools) {
+      send(res, JSON.stringify({
+        description: 'Added a message flow back to the customer.',
+        ops: [
+          {
+            kind: 'create-flow',
+            flow: { id: 'mf_new', from: 'supplier_receive', to: 'pool_customer', kind: 'message' },
+          },
+        ],
+      }));
+      return;
     }
     send(res, JSON.stringify({ needsFullGraph: true }));
     return;

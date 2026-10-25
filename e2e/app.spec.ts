@@ -544,6 +544,43 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
       }),
     )
     .toBe(false);
+
+  // Undo the restore itself.
+  await page.getByRole('button', { name: 'Redo the restore' }).click();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
+      }),
+    )
+    .toBe(true);
+});
+
+test('keeps a manual canvas deletion when the assistant edits', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('.djs-element[data-element-id="manual"]').first();
+  await shape.click();
+  await page.keyboard.press('Delete');
+  await expect(shape).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')),
+    )
+    .toBe(true);
+
+  await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        return graph.elements.some((element: { id: string }) => element.id === 'manual');
+      }),
+    )
+    .toBe(false);
 });
 
 test('preserves a manual move when adding a boundary event incrementally', async ({ page }) => {
@@ -622,7 +659,7 @@ test('preserves a manual move when adding an annotation incrementally', async ({
   expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
 });
 
-test('preserves a manual move across a full re-import when containers match', async ({ page }) => {
+test('adds a timer boundary incrementally and preserves a manual move', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
 
@@ -641,20 +678,20 @@ test('preserves a manual move across a full re-import when containers match', as
   expect(moved).not.toBeNull();
   if (!moved) return;
 
-  const beforeChat = await chatLength(page);
-  await send(page, "Add a timer boundary to 'Manual check'.");
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Preserve manual positions?');
-  await dialog.getByRole('button', { name: 'Apply and preserve positions' }).click();
-  await waitAssistant(page, beforeChat);
+  await submit(page, "Add a timer boundary to 'Manual check'.");
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect
     .poll(async () =>
       page.evaluate(() => {
         const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
-        return graph.elements.some((element: { id: string }) => element.id === 'boundary_timer');
+        const boundary = graph.elements.find(
+          (element: { id: string }) => element.id === 'boundary_timer',
+        );
+        return boundary?.timer?.value ?? null;
       }),
     )
-    .toBe(true);
+    .toBe('PT1H');
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
 
   const after = await shape.boundingBox();
   expect(after).not.toBeNull();
@@ -716,6 +753,7 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
   });
   await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
   await expect(page.getByText('BPMN diagram updated')).toBeVisible();
+  await expect(page.getByTitle('Tokens used by the last request')).toHaveText('150 tok');
   expect(apiCalls).toBe(1);
   await expect
     .poll(async () =>
@@ -729,11 +767,135 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 
+test('applies data-store, group, loop and conditional creates incrementally', async ({
+  page,
+}) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const beforeChat = await chatLength(page);
+  await send(page, 'Add extended artifacts.');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Apply structural change?');
+  await dialog.getByRole('button', { name: 'Apply change' }).click();
+  await waitAssistant(page, beforeChat);
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  const byId = new Map(
+    graph.elements.map((element: { id: string }) => [element.id, element]),
+  );
+  expect(byId.get('store_billing')?.type).toBe('bpmn:DataStoreReference');
+  expect(byId.get('group_review')?.type).toBe('bpmn:Group');
+  expect(byId.get('task_retry_payment')?.loop).toEqual({
+    type: 'standard',
+    testBefore: true,
+    maximum: 3,
+  });
+  expect(byId.get('event_check_stock')?.attributes?.condition).toBe('stock > 0');
+
+  await expect(page.locator('.djs-element[data-element-id="store_billing"]')).toHaveCount(1);
+  await expect(page.locator('.djs-element[data-element-id="group_review"]')).toHaveCount(1);
+});
+
+test('adds a cross-pool message flow incrementally', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const beforeChat = await chatLength(page);
+  await send(page, 'Add a message flow back to Customer.');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Apply structural change?');
+  await dialog.getByRole('button', { name: 'Apply change' }).click();
+  await waitAssistant(page, beforeChat);
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const flow = graph.flows.find((item: { id: string }) => item.id === 'mf_new');
+        return flow ? `${flow.kind}:${flow.from}:${flow.to}` : null;
+      }),
+    )
+    .toBe('message:supplier_receive:pool_customer');
+});
+
+test('keeps RichGraph pool ids after a manual canvas edit', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const task = page.locator('.djs-element[data-element-id="customer_task"]').first();
+  await task.click();
+  await page.keyboard.press('Delete');
+  await expect(task).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')),
+    )
+    .toBe(true);
+
+  await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  const graph = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  );
+  expect(graph.pools.map((pool: { id: string }) => pool.id).sort()).toEqual([
+    'pool_customer',
+    'pool_supplier',
+  ]);
+  const crossPool = graph.flows.find(
+    (flow: { id: string }) => flow.id === 'mf1',
+  );
+  expect(crossPool?.from).toBe('pool_customer');
+});
+
+test('marks built-in model defaults when the provider list is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'openai',
+          apiKey: 'test-key',
+          isConfigured: true,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+
+  await expect(page.getByText('Model list unavailable', { exact: false })).toBeVisible();
+  await expect(page.locator('#model-float')).toHaveValue('');
+});
+
 test('imports the supported part of a file and reports skipped elements', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/partial-unsupported.bpmn'));
   await expect(page.locator('.djs-element').first()).toBeVisible();
-  await expect(page.getByText(/Skipped \d+:/)).toBeVisible();
+  await expect(page.getByText(/Skipped \d+:/).first()).toBeVisible();
   await expect(page.getByText(/AdHocSubProcess/).first()).toBeVisible();
 
   const graph = await page.evaluate(() =>
@@ -744,4 +906,32 @@ test('imports the supported part of a file and reports skipped elements', async 
     'task_partial',
   ]);
   expect(graph.flows.map((flow: { id: string }) => flow.id)).toEqual(['flow_partial_1']);
+});
+
+test('keeps local diagnostics for a failed import and copies them', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openApp(page);
+
+  await page.setInputFiles('input[type=file]', {
+    name: 'broken.bpmn',
+    mimeType: 'application/xml',
+    buffer: Buffer.from('<not-bpmn>'),
+  });
+  await expect(page.getByText('Import failed', { exact: false }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Copy diagnostics' }).click();
+  await expect(page.getByRole('button', { name: 'Diagnostics copied' })).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('BPMN import failed');
+
+  // The log survives a reload, so a tester can attach it after the failure.
+  await page.reload();
+  await expect(page.getByText('Import failed', { exact: false })).toHaveCount(0);
+  const stored = await page.evaluate(() =>
+    localStorage.getItem('bpmn-studio.diagnostics.v1'),
+  );
+  expect(stored).toContain('BPMN import failed');
 });
