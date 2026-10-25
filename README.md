@@ -8,6 +8,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload
+- **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
 - **Cancel and progress** — cancel an in-flight request; the UI shows elapsed seconds while the model works
 - **Pools and lanes** — multi-pool collaborations with nested lanes (`childLaneSet`), content-driven lane heights and cross-pool flows as message flows
 - **Nested lanes and subprocess geometry** — nested lanes round-trip through import, normalization, XML emission and renderer rows; subprocess children are checked for containment on a shared DI plane and overlap on nested planes
@@ -22,7 +23,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Onboarding** — provider key links, explicit Test connection, and an Explore sample button that works without a key
 - **No backend required** — BYOK, RichGraph JSON, deterministic layout and browser storage; there is no server-side account, database or proxy
 - **Private-beta hardening** — provider keys can be cleared from Settings, prompts disclose that content goes to the provider, and `public/_headers` adds CSP and related security headers on Cloudflare Pages
-- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈794 KB
+- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈796 KB
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph; unsupported elements are skipped and listed, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line, and the field grows up to its max height
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
@@ -41,7 +42,7 @@ The main open risks are:
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
 - `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
 - there is one diagram per browser profile, not a multi-diagram workspace;
-- the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈794 KB.
+- the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈796 KB.
 
 Manual canvas edits now persist through reload, and the last five applied states can be restored with their exact XML. Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
 

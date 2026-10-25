@@ -346,6 +346,7 @@ test('answers a question without changing the graph', async ({ page }) => {
   );
 
   await submit(page, 'Explain the timer.');
+  await expect(page.getByText('Answer ready')).toBeVisible();
   await expect
     .poll(async () =>
       page.evaluate(() => {
@@ -714,6 +715,7 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
     if (request.url().includes('/v1/chat/completions')) apiCalls += 1;
   });
   await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+  await expect(page.getByText('BPMN diagram updated')).toBeVisible();
   expect(apiCalls).toBe(1);
   await expect
     .poll(async () =>

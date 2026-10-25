@@ -38,7 +38,7 @@ import {
   pushGraphSnapshot,
   removeLatestGraphSnapshot,
 } from '@/lib/graphSnapshotStorage';
-import type { ChatMessage } from '../types';
+import type { ChatMessage, CompletionNotice } from '../types';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 
@@ -352,10 +352,22 @@ export function useChatLogic() {
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
+  const [completion, setCompletion] = useState<CompletionNotice | null>(null);
+  const completionIdRef = useRef(0);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   const confirmIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+
+  const notifyCompletion = useCallback(
+    (notice: Omit<CompletionNotice, 'id'>) => {
+      completionIdRef.current += 1;
+      setCompletion({ ...notice, id: completionIdRef.current });
+    },
+    [],
+  );
+
+  const dismissCompletion = useCallback(() => setCompletion(null), []);
 
   const updateMessages = useCallback((updater: (prev: ChatMessage[]) => ChatMessage[]) => {
     setMessages((prev) => {
@@ -507,6 +519,7 @@ export function useChatLogic() {
       setError(null);
       setRenderError(null);
       setLastFailedInput(null);
+      setCompletion(null);
       useAppStore.getState().setBpmnImportWarnings([]);
 
       let imported: BpmnImportResult;
@@ -577,8 +590,13 @@ export function useChatLogic() {
         ...prev,
         { role: 'assistant', display: summary, payload: summary },
       ]);
+      notifyCompletion({
+        kind: 'import',
+        title: imported.skipped.length > 0 ? 'BPMN imported with skipped items' : 'BPMN imported',
+        detail: summary,
+      });
     },
-    [getModeler, requestConfirmation, saveSnapshot, setRichGraph, updateMessages],
+    [getModeler, notifyCompletion, requestConfirmation, saveSnapshot, setRichGraph, updateMessages],
   );
 
   useEffect(() => {
@@ -598,6 +616,7 @@ export function useChatLogic() {
     setIsLoading(true);
     setError(null);
     setRenderError(null);
+    setCompletion(null);
     useAppStore.getState().setBpmnImportWarnings([]);
     setProgress('0s');
 
@@ -638,6 +657,7 @@ export function useChatLogic() {
           ...prev,
           { role: 'assistant', display: answer, payload: answer },
         ]);
+        notifyCompletion({ kind: 'answer', title: 'Answer ready', detail: answer });
         return;
       }
 
@@ -817,6 +837,11 @@ export function useChatLogic() {
           ...prev,
           { role: 'assistant', display: result.description, payload: result.description },
         ]);
+        notifyCompletion({
+          kind: richGraph ? 'diagram-updated' : 'diagram-generated',
+          title: richGraph ? 'BPMN diagram updated' : 'BPMN diagram generated',
+          detail: result.description,
+        });
       }
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.
@@ -897,12 +922,17 @@ export function useChatLogic() {
           payload: 'Restored the previous diagram.',
         },
       ]);
+      notifyCompletion({
+        kind: 'restore',
+        title: 'Previous diagram restored',
+        detail: snapshot.label ? `Restored before: ${snapshot.label}` : undefined,
+      });
       setRenderError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setRenderError(`Failed to restore previous diagram: ${message}`);
     }
-  }, [getModeler, requestConfirmation, setRichGraph, updateMessages]);
+  }, [getModeler, notifyCompletion, requestConfirmation, setRichGraph, updateMessages]);
 
   return {
     state: {
@@ -920,6 +950,7 @@ export function useChatLogic() {
       defaultModel,
       availableModels,
       snapshotCount,
+      completion,
     },
     actions: {
       setInput,
@@ -931,6 +962,7 @@ export function useChatLogic() {
       onSubmit,
       cancel,
       restorePrevious,
+      dismissCompletion,
     },
   };
 }

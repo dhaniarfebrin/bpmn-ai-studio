@@ -18,7 +18,7 @@ Snapshot: 2026-10-25, after the ordinary-user hardening sprint (privacy gate, on
 - Settings starts from the stored provider, hydrates router fields and can clear the key.
 - Anthropic model fetching sends the browser-access header; the prompt default follows the fetched model list.
 - `public/_headers` supplies CSP and related headers on Cloudflare Pages.
-- First-run privacy gate, provider key links, Test connection and Explore sample are in place.
+- First-run privacy gate, provider key links, Test connection, Explore sample and completion feedback are in place.
 - Unsupported BPMN elements are skipped with a visible list instead of rejecting the whole file.
 - `saveRichGraph` reports quota failure; the canvas flushes its last saved XML on pagehide.
 - CI runs Chromium and the full local E2E suite.
@@ -90,7 +90,7 @@ The first-run flow now has privacy notice, provider key links, Test connection, 
 ### UX and accessibility
 
 - **Mobile/touch pass.** The properties panel and prompt card are desktop-first.
-- **Reduce canvas chunk size.** Main is ≈794 KB; the lazy canvas chunk is ≈1.5 MB.
+- **Reduce canvas chunk size.** Main is ≈796 KB; the lazy canvas chunk is ≈1.5 MB.
 
 ## P3 — product expansion
 

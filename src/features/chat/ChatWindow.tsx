@@ -3,6 +3,7 @@ import { useChatLogic } from './hooks/useChatLogic';
 import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { CompletionToast } from './components/CompletionToast';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
@@ -20,6 +21,11 @@ export function ChatWindow() {
 
   return (
     <>
+      <CompletionToast
+        notice={state.completion}
+        onDismiss={actions.dismissCompletion}
+      />
+
       <FloatingResponsePanel
         messages={state.messages}
         isLoading={state.isLoading}
