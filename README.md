@@ -9,6 +9,8 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
+- **Token visibility** — the prompt row shows the token total of the last request
+- **Local diagnostics** — a capped local log records prompt, import, render and restore failures; error banners expose **Copy diagnostics**
 - **Cancel and progress** — cancel an in-flight request; the UI shows elapsed seconds while the model works
 - **Pools and lanes** — multi-pool collaborations with nested lanes (`childLaneSet`), content-driven lane heights and cross-pool flows as message flows
 - **Nested lanes and subprocess geometry** — nested lanes round-trip through import, normalization, XML emission and renderer rows; subprocess children are checked for containment on a shared DI plane and overlap on nested planes
@@ -27,8 +29,8 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph; unsupported elements are skipped and listed, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line, and the field grows up to its max height
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
-- **Manual-edit persistence** — canvas edits are saved as a draft tied to the current graph revision and restored after reload; the app still warns before an AI rebuild replaces them
-- **Restore previous diagram** — the last five applied states are stored locally with their exact XML; the restore button rolls back an unwanted AI edit
+- **Manual-edit persistence** — canvas edits are saved as a draft tied to the current graph revision and restored after reload; before an AI edit the live canvas is re-imported so manual additions, renames and deletions reach the model and the next saved graph
+- **Restore previous diagram** — the last five applied states are stored locally with their exact XML; the restore button shows the snapshot count and a redo control undoes the restore
 - **Bounded edit history** — last 20 edits kept in `meta.editHistory`
 
 ## Current status
@@ -44,7 +46,7 @@ The main open risks are:
 - there is one diagram per browser profile, not a multi-diagram workspace;
 - the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈796 KB.
 
-Manual canvas edits now persist through reload, and the last five applied states can be restored with their exact XML. Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
+Manual canvas edits now persist through reload and are reconciled into the AI context before an edit; the last five applied states can be restored with their exact XML, and a redo control undoes a restore. Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
 
 A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification). No backend or coordinate-owning model is involved.
 
@@ -212,7 +214,7 @@ bun run e2e
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Selfcheck files (16), plus 28 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`, `canvasDraftStorage.test.ts`, `graphSnapshotStorage.test.ts`, `richGraphStorage.test.ts`, `providerModels.test.ts`, `OnboardingGate.test.tsx`) and 25 local E2E tests:
+Selfcheck files (16), plus 39 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`, `canvasDraftStorage.test.ts`, `graphSnapshotStorage.test.ts`, `richGraphStorage.test.ts`, `providerModels.test.ts`, `OnboardingGate.test.tsx`, `usage.test.ts`, `diagnostics.test.ts`, `containerIds.test.ts`) and 31 local E2E tests:
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`

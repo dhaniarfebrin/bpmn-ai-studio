@@ -2,7 +2,7 @@
 
 No-backend roadmap. RichGraph stays the source of truth and the model never owns coordinates.
 
-Snapshot: 2026-10-25, after the ordinary-user hardening sprint (privacy gate, onboarding, partial import, quota/draft durability, accessibility, CI E2E, 28 unit / 25 E2E tests). This file is the backlog; `KNOWN-ISSUES.md` remains the defect list.
+Snapshot: 2026-10-25, after the ordinary-user hardening sprint and the reliability pass (manual-edit reconciliation, coalesced draft saves, restore redo, token usage, local diagnostics; 39 unit / 31 E2E tests). This file is the backlog; `KNOWN-ISSUES.md` remains the defect list.
 
 ## Guardrails
 
@@ -54,22 +54,23 @@ The first-run flow now has privacy notice, provider key links, Test connection, 
 
 ## P1 — beta reliability
 
-### Data integrity
+### Closed in the reliability pass
 
-- **Reconcile manual canvas edits with RichGraph.** The draft preserves exact XML, but AI edits still use the last RichGraph; manual additions are outside the AI context and can be replaced after confirmation.
-- **Close the draft durability window.** Draft saving is debounced 350 ms; `pagehide` cannot await `saveXML`. Decide whether to flush earlier or accept the last-sub-second loss.
-- **Handle RichGraph storage quota.** `saveRichGraph` has no quota/error fallback, unlike draft and snapshot storage.
-- **Extend rollback.** Snapshots are capped at five, have no redo, and the restore button disappears when the key is cleared. Add redo or a visible snapshot count.
-- **Reduce fallback destruction.** Full import still replaces manual additions after confirmation. Widen `applyGraphOps` for data-store/group artifacts, timer/loop/conditional creates and non-sequence flows.
+- **Manual canvas edits are reconciled.** Before an AI edit, the live canvas XML is re-imported (`importBpmnXml`) and becomes the edit base, so manual additions, renames and deletions reach the model and are persisted with the next applied graph. Elements outside the supported subset stay out of the AI context with a visible warning and are never silently dropped. Evidence: E2E keeps a manual canvas deletion through an assistant edit.
+- **Draft saving has no debounce window.** The canvas serializes on the first `commandStack.changed` and coalesces any change during that save into one follow-up pass. `visibilitychange` and the synchronous `pagehide` flush remain. Evidence: E2E restores a manual move after reload.
+- **RichGraph quota is reported.** `saveRichGraph` returns a write result and the store appends a visible storage warning; the canvas keeps editing. Evidence: `richGraphStorage.test.ts`.
+- **Rollback has redo and a visible count.** Restoring pushes the replaced state onto a redo slot; the restore button shows the snapshot count and renders without an API key. Evidence: E2E restore then redo.
+- **Token usage is visible.** Every finished request records normalized input/output/total tokens in the store; the prompt row shows the last request's total.
+- **Local diagnostics exist.** Failed prompts, imports, renders, restores, rejected incremental ops and layout fallbacks append to a capped `bpmn-studio.diagnostics.v1` log; error banners expose **Copy diagnostics**.
+- **Fallback widening is done for the planned cases.** `applyGraphOps` now creates data-store references, groups, timer/loop/conditional/link event definitions and message flows, including participant endpoints (resolved by name because the renderer names participant shapes `Participant_N`). Attribute-heavy creates, pool/lane/process changes and `update-flow` still take the confirmed full-import path. Evidence: E2E timer boundary, artifact/loop/conditional and cross-pool message-flow runs.
+- **Model fallback presets are current and labelled.** The fetched list always wins; built-in presets are a last resort and the prompt row says when they are in use. Adapter defaults were refreshed alongside them.
+- **CSP decision recorded.** `connect-src 'self' https:` stays because Custom Router can target any OpenAI-compatible host and a static header cannot follow that setting. The rest of the policy remains narrow; rationale lives in `DEPLOY.md`.
+- **Key threat model is explicit.** Settings recommends a limited-spend key and states that clearing the key locally does not revoke it at the provider.
+- **Container ids stay stable across manual edits.** `alignContainerIds` maps re-imported `Participant_N` pools back to the reference pool ids by unique name and restores the reference process id, so a manual edit no longer forces a full re-import or churns stored pool ids. Evidence: `containerIds.test.ts` and E2E keeps `pool_customer`/`pool_supplier` after a manual deletion plus an assistant edit.
 
 ### Operations and trust
 
-- **Show token/cost usage.** Usage is captured but only logged in DEV. Surface per-request tokens or an estimate.
-- **Add error reporting.** Failed prompts, layout fallbacks and restore failures are console-only; a beta tester cannot attach diagnostics.
-- **Keep E2E green in CI.** Chromium and the 25-test suite now run in CI; watch runtime and flakiness.
-- **Refresh model fallback presets.** If provider model fetching fails, fallback IDs may be retired. Prefer the fetched list and show a clear “model list unavailable” warning.
-- **Narrow CSP.** `connect-src https:` is broad because Custom Router can point anywhere. Decide whether to allowlist providers or keep the broad rule with a documented tradeoff.
-- **Keep the key threat model visible.** BYOK in `localStorage` has no server-side scope or revocation; recommend limited-spend keys and keep the clear-key control.
+- **Keep E2E green in CI.** Chromium and the 31-test suite now run in CI; watch runtime and flakiness.
 
 ## P2 — quality and release hardening
 
@@ -109,19 +110,16 @@ The first-run flow now has privacy notice, provider key links, Test connection, 
 ## Recommended sequence
 
 1. Re-run one live DeepSeek flow and one alternate provider on the current build.
-2. Reconcile manual XML with RichGraph.
-3. Extend rollback/redo and fallback manual preservation.
-4. Add cost visibility and local error diagnostics.
-5. Refresh model fallback behavior and narrow CSP when deployment resumes.
-6. Improve DI policy and layout-fallback visibility.
-7. Do mobile polish and reduce bundle size.
-8. Deploy Cloudflare Pages + Access when the user resumes release work.
-9. Build multi-diagram/overlays/vision only with a target user and fixture.
+2. Align participant ids between the renderer and RichGraph.
+3. Improve DI policy and layout-fallback visibility.
+4. Do mobile polish and reduce bundle size.
+5. Deploy Cloudflare Pages + Access when the user resumes release work.
+6. Build multi-diagram/overlays/vision only with a target user and fixture.
 
 ## Definition of done for v1
 
 - Generate, import, edit, explain, restore and export work end to end.
 - Every supported type round-trips; no silent data loss.
 - Private access is active and tested when deployment resumes; plaintext repo ≠ private site.
-- Build, lint, 16 selfchecks, 28 unit tests and 25 local E2E tests pass.
+- Build, lint, 16 selfchecks, 39 unit tests and 31 local E2E tests pass.
 - Remaining limits are documented as known limitations, not active work.

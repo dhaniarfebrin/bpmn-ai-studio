@@ -2,11 +2,11 @@
 
 Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); the prioritized P0–P3 gap register is in [FUTURE.md](FUTURE.md). Corporate/backend items remain parked.
 
-Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 28 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈796 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`).
+Baseline after P0–P2 + semantic validation + import + the reliability passes: all 16 `src/lib/*.selfcheck.ts` pass, 39 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈800 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`).
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
-## Resolved (2026-10-24)
+## Resolved (2026-10-24, plus the 2026-10-25 reliability pass)
 
 Each item names the code that now handles it. These are code-path and fixture claims; the artifact/link path additionally has one recorded live run (see Resolved).
 
@@ -61,17 +61,27 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
 
 
+- **Manual canvas reconciliation** — before an AI request, `useChatLogic` compares the live `saveXML` output with `appliedXmlRef`; on a mismatch it re-imports the canvas through `importBpmnXml`, uses that graph as the edit base, and keeps the app baseline for the destructive-fallback warning. Manual additions, renames and deletions therefore reach the model and persist with the next applied graph. Skipped unsupported items surface in the amber warning and diagnostics. Evidence: E2E keeps a manual canvas deletion through an assistant edit.
+- **Coalesced draft saves** — `BpmnCanvas` serializes on the first `commandStack.changed` and sets a dirty flag for any change during that save; one follow-up pass runs on completion. `visibilitychange` flushes and `pagehide` writes the last successfully saved XML synchronously. Evidence: existing E2E reload restores the moved shape.
+- **Restore redo and snapshot count** — `restorePrevious` captures the replaced graph/XML into a redo slot; `redoPrevious` swaps the two. The prompt row shows the snapshot count and renders with or without an API key. Evidence: E2E restores an AI edit, then redoes it.
+- **Token usage visibility** — `normalizeUsage` accepts AI SDK v5 and legacy prompt/completion fields; `collectStream` records totals in the store; the prompt row shows the last request total. Evidence: `usage.test.ts` and an E2E assertion against the mock's usage chunk.
+- **Local diagnostics** — `src/lib/diagnostics.ts` keeps a capped, persisted log and copies a plain-text report. Prompt, import, render, restore and layout-fallback failures record entries; error banners expose **Copy diagnostics**. Evidence: `diagnostics.test.ts` and an E2E failure-then-copy run.
+- **Incremental artifact/event/flow creates** — `applyGraphOps` creates `bpmn:DataStoreReference` (plus its root `bpmn:DataStore`), `bpmn:Group` (plus `bpmn:Category`/`CategoryValue`), timer/conditional/link event definitions, standard and multi-instance loops, boundary `cancelActivity`, call-activity/transaction properties, and `bpmn:MessageFlow`. Participant endpoints resolve by pool name because the renderer emits `Participant_N` shape ids. Rejected ops record a diagnostic instead of failing silently. Evidence: E2E timer boundary, artifact/loop/conditional set, and cross-pool message flow.
+- **Model fallback** — adapter defaults and last-resort presets refreshed; the prompt row marks built-in defaults when the provider list is unavailable. Fetched lists still win.
+- **CSP and key copy** — `connect-src 'self' https:` is a recorded decision (Custom Router), documented in `DEPLOY.md`; Settings recommends a limited-spend key and notes that local clearing is not provider revocation.
+- **Container id alignment** — `alignContainerIds` (`src/lib/containerIds.ts`) maps re-imported `Participant_N` pools to reference pool ids by unique name and restores the reference process id, so a manual canvas edit keeps `sameContainers` true instead of forcing a re-import. Evidence: `containerIds.test.ts` and E2E manual deletion on the two-pool fixture.
+
 ## Open
 
 ### 1. API key in localStorage — P2
 
 BYOK is a deliberate design constraint (`github-issue-setup.md`), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side. Settings now labels the provider-bound flow correctly and can clear the stored key.
 
-### 2. Fallback full import still discards manual edits after confirmation — P3
+### 2. Full import remains for container and attribute-heavy changes — P3
 
-`useChatLogic` attempts `applyGraphOps` for supported element/flow ops whenever pools, lanes and process identity are unchanged (`sameContainers`); a manual shape move survives this path. Boundary events, subprocess children and text annotations apply incrementally. Other same-container cases (data-store/group artifacts, timer/loop/conditional creates, non-sequence flows) rebuild the XML but preserve existing shape positions after confirmation. A pool/lane/process change cannot preserve positions safely, so the destructive discard dialog remains for those cases. The five-snapshot restore path can now recover the pre-edit canvas, but the fallback itself still replaces manual additions.
+`useChatLogic` attempts `applyGraphOps` for supported ops whenever pools, lanes and process identity are unchanged (`sameContainers`). The incremental path now covers element/flow updates, hosted shapes, subprocess children, annotations, data stores, groups, timer/loop/conditional/link events, and message flows, including participant endpoints. Attribute-heavy creates (`assignee`, `inputs`, `outputs`, custom attributes), `update-flow`, and any pool/lane/process change still rebuild the XML; same-container rebuilds preserve existing shape positions after confirmation, and container changes keep the explicit discard dialog. Manual canvas edits are re-imported before the request, so the AI base includes them.
 
-Fix direction: widen `applyGraphOps` to the remaining data-store/group/event cases; container changes keep the explicit discard dialog.
+Fix direction: apply attribute updates through `modeling.updateProperties`; keep the discard dialog for container changes.
 
 ### 3. Import skips BPMN types outside the RichGraph subset — P2
 

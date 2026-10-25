@@ -18,6 +18,10 @@ bunx wrangler pages deploy dist --project-name bpmn-ai-studio
 
 `wrangler.toml` sets `pages_build_output_dir = "dist"`. `public/_headers` adds CSP, no-referrer, nosniff and a restrictive permissions policy to the deployed site.
 
+### CSP tradeoff
+
+`connect-src 'self' https:` is deliberately broad. Custom Router may point at any OpenAI-compatible host, including a self-hosted proxy, and a static header cannot vary by the user's router URL. An allowlist of the four built-in providers would silently break that feature. The rest of the policy stays narrow (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`). Revisit if Custom Router is removed or the router URL becomes a fixed deployment setting.
+
 ### Gate access
 
 1. Open Cloudflare dashboard → **Zero Trust** → **Access** → **Applications**.
