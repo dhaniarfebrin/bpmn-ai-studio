@@ -1,6 +1,6 @@
 # Known Issues
 
-Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); corporate/backend items there are parked, not scheduled.
+Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); the prioritized P0–P3 gap register is in [FUTURE.md](FUTURE.md). Corporate/backend items remain parked.
 
 Baseline after P0–P2 + semantic validation + import: all 16 `src/lib/*.selfcheck.ts` pass, 17 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈781 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs the same build, lint, selfcheck and unit-test loop on Node 22.20 (`.github/workflows/ci.yml`).
 

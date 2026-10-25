@@ -30,7 +30,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-Twelve documented product limits remain. They are tracked with code references in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); optional and future work lives in [FUTURE.md](FUTURE.md). See [DEPLOY.md](DEPLOY.md) for the private-beta hosting and access checklist.
+Twelve documented product limits remain in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); the broader P0–P3 backlog and recommended sequence live in [FUTURE.md](FUTURE.md). See [DEPLOY.md](DEPLOY.md) for the private-beta hosting and access checklist.
 
 The main open risks are:
 
