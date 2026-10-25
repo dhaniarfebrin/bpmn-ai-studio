@@ -4,10 +4,13 @@ import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CompletionToast } from './components/CompletionToast';
+import { useAppStore } from '@/store/useAppStore';
+import { formatUsage } from '@/lib/usage';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -48,8 +51,12 @@ export function ChatWindow() {
         isConfigured={state.isConfigured}
         defaultModel={state.defaultModel}
         availableModels={state.availableModels}
-        canRestore={state.snapshotCount > 0}
+        modelListFallback={state.modelsFromFallback}
+        snapshotCount={state.snapshotCount}
+        canRedo={state.canRedo}
+        usageLabel={usageLabel}
         onRestore={() => void actions.restorePrevious()}
+        onRedo={() => void actions.redoPrevious()}
         onSubmit={handleSubmit}
         inputRef={inputRef}
         error={state.error}

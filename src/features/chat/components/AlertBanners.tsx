@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { copyDiagnostics } from '@/lib/diagnostics';
 
 interface AlertBannersProps {
   error: Error | null;
@@ -15,6 +17,7 @@ export function AlertBanners({
   onRetry,
   onDismissRenderError,
 }: AlertBannersProps) {
+  const [copied, setCopied] = useState(false);
   return (
     <>
       {/* API Error Banner */}
@@ -56,6 +59,19 @@ export function AlertBanners({
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {(error || renderError) && (
+        <div className="bg-slate-50 border-b border-slate-200 px-4 py-1.5 flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              void copyDiagnostics().then((ok) => setCopied(ok));
+            }}
+            className="text-slate-500 hover:text-slate-800 text-xs font-medium"
+          >
+            {copied ? 'Diagnostics copied' : 'Copy diagnostics'}
+          </button>
         </div>
       )}
     </>

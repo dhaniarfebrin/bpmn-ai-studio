@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Send, Undo2 } from 'lucide-react';
+import { Send, Undo2, Redo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
@@ -18,8 +18,12 @@ interface FloatingPromptCardProps {
   isConfigured: boolean;
   defaultModel: string;
   availableModels: ModelOption[];
-  canRestore: boolean;
+  modelListFallback: boolean;
+  snapshotCount: number;
+  canRedo: boolean;
+  usageLabel: string | null;
   onRestore: () => void;
+  onRedo: () => void;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   // Banner props
@@ -41,8 +45,12 @@ export function FloatingPromptCard({
   isConfigured,
   defaultModel,
   availableModels,
-  canRestore,
+  modelListFallback,
+  snapshotCount,
+  canRedo,
+  usageLabel,
   onRestore,
+  onRedo,
   onSubmit,
   inputRef,
   error,
@@ -75,7 +83,7 @@ export function FloatingPromptCard({
         )}
 
         {/* Model selector / restore row */}
-        {(isConfigured || canRestore) && (
+        {(isConfigured || snapshotCount > 0 || canRedo || usageLabel) && (
           <div className="px-4 pt-3 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
               {isConfigured && (
@@ -99,20 +107,47 @@ export function FloatingPromptCard({
                   </select>
                 </>
               )}
-              {canRestore && (
+              {usageLabel && (
+                <span
+                  className="ml-auto shrink-0 text-[11px] tabular-nums text-slate-400"
+                  title="Tokens used by the last request"
+                >
+                  {usageLabel}
+                </span>
+              )}
+              {snapshotCount > 0 && (
                 <button
                   type="button"
                   onClick={onRestore}
                   disabled={isLoading}
-                  title="Restore previous diagram"
-                  aria-label="Restore previous diagram"
-                  className={`${isConfigured ? '' : 'ml-auto '}flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
+                  title={`Restore previous diagram (${snapshotCount} saved)`}
+                  aria-label={`Restore previous diagram, ${snapshotCount} saved`}
+                  className={`${isConfigured || usageLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Undo2 className="w-3.5 h-3.5" />
+                  <span className="text-[10px] tabular-nums">{snapshotCount}</span>
+                </button>
+              )}
+              {canRedo && (
+                <button
+                  type="button"
+                  onClick={onRedo}
+                  disabled={isLoading}
+                  title="Redo the restore"
+                  aria-label="Redo the restore"
+                  className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
           </div>
+        )}
+
+        {modelListFallback && isConfigured && (
+          <p className="px-4 pb-2 text-[11px] text-amber-700">
+            Model list unavailable — using built-in defaults. Verify the model ID in Settings.
+          </p>
         )}
 
         {/* Input row */}

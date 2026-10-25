@@ -25,6 +25,7 @@ import {
 import { BpmnImporterModule } from './BpmnImporterModule';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
+import { recordDiagnostic } from '@/lib/diagnostics';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -102,26 +103,35 @@ export function BpmnCanvas() {
     setModeler(activeModeler);
 
     // 2.7. Persist manual canvas edits; programmatic imports are filtered by
-    // markProgrammaticCanvasXml so only user changes become drafts.
-    let draftTimer: number | null = null;
+    // markProgrammaticCanvasXml so only user changes become drafts. Saves are
+    // coalesced, not debounced: the first change serializes immediately and any
+    // change during that save schedules one more pass.
+    let draftInFlight = false;
+    let draftDirty = false;
+    let draftDisposed = false;
     const saveDraft = async () => {
-      const graph = useAppStore.getState().richGraph;
-      if (!graph) return;
+      if (draftInFlight || draftDisposed) {
+        draftDirty = true;
+        return;
+      }
+      draftInFlight = true;
+      draftDirty = false;
       try {
-        const { xml } = await activeModeler.saveXML({ format: true });
-        if (!xml) return;
-        if (saveCanvasDraftIfManual(xml, graph.meta.updatedAt)) {
-          lastSavedDraftRef.current = { xml, baseUpdatedAt: graph.meta.updatedAt };
+        const graph = useAppStore.getState().richGraph;
+        if (graph) {
+          const { xml } = await activeModeler.saveXML({ format: true });
+          if (xml && saveCanvasDraftIfManual(xml, graph.meta.updatedAt)) {
+            lastSavedDraftRef.current = { xml, baseUpdatedAt: graph.meta.updatedAt };
+          }
         }
       } catch {
         // Draft persistence is best-effort; the canvas stays usable.
+      } finally {
+        draftInFlight = false;
+        if (draftDirty && !draftDisposed) void saveDraft();
       }
     };
     const flushDraft = () => {
-      if (draftTimer !== null) {
-        window.clearTimeout(draftTimer);
-        draftTimer = null;
-      }
       void saveDraft();
     };
     // Synchronous last-write flush: no promise, so it completes before teardown.
@@ -135,8 +145,7 @@ export function BpmnCanvas() {
       saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt);
     };
     const onCommandStackChanged = () => {
-      if (draftTimer !== null) window.clearTimeout(draftTimer);
-      draftTimer = window.setTimeout(flushDraft, 250);
+      void saveDraft();
     };
     activeModeler.on('commandStack.changed', onCommandStackChanged);
     const unsubscribeDraftReset = onCanvasDraftCleared(() => {
@@ -169,6 +178,7 @@ export function BpmnCanvas() {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : String(err);
         console.error('Error rendering BPMN diagram:', message);
+        recordDiagnostic('error', 'Diagram render failed', message);
         // A half-imported model leaves diagram-js in a state that can crash the
         // properties panel, so fall back to a clean canvas and surface the reason.
         try {
@@ -223,7 +233,7 @@ export function BpmnCanvas() {
       activeModeler.off('bpmn-import.warnings', onImportWarnings);
       activeModeler.off('commandStack.changed', onCommandStackChanged);
       unsubscribeDraftReset();
-      if (draftTimer !== null) window.clearTimeout(draftTimer);
+      draftDisposed = true;
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', flushDraftOnPageHide);
       setModeler(null);
@@ -267,6 +277,11 @@ export function BpmnCanvas() {
       );
     } catch (err: unknown) {
       console.error('Failed to export BPMN:', err);
+      recordDiagnostic(
+        'error',
+        'BPMN export failed',
+        err instanceof Error ? err.message : String(err),
+      );
     }
   };
 

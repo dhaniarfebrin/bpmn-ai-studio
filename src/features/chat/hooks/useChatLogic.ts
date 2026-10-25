@@ -21,11 +21,13 @@ import { validateLayoutXml } from '@/lib/layoutValidate';
 import type { LayoutValidation } from '@/lib/layoutValidate';
 import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { alignContainerIds } from '@/lib/containerIds';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
+import { recordDiagnostic } from '@/lib/diagnostics';
 import {
   clearCanvasDraft,
   loadCanvasDraft,
@@ -330,6 +332,9 @@ async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void
   }
 
   const combinedWarnings = [...layoutWarnings, ...warnings];
+  if (layoutWarnings.length > 0) {
+    recordDiagnostic('warn', 'Diagram rendered with warnings', layoutWarnings.join('; '));
+  }
   if (parseError) {
     setBpmnImportWarnings(combinedWarnings);
     throw new Error(parseError);
@@ -352,6 +357,9 @@ export function useChatLogic() {
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
+  const [canRedo, setCanRedo] = useState(false);
+  // One restored-from state is enough to undo a restore.
+  const redoRef = useRef<{ graph: RichGraph; xml: string | null; label: string } | null>(null);
   const [completion, setCompletion] = useState<CompletionNotice | null>(null);
   const completionIdRef = useRef(0);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
@@ -432,6 +440,11 @@ export function useChatLogic() {
     if (provider === 'router') return routerModels;
     return storedModels.length > 0 ? storedModels : fallbackModels[provider];
   }, [provider, storedModels, routerModels]);
+
+  // DeepSeek presets are fixed, so only the fetchable providers can be stale.
+  const modelsFromFallback =
+    storedModels.length === 0 &&
+    (provider === 'openai' || provider === 'anthropic' || provider === 'gemini');
 
   // Prefer the provider's freshly fetched list over a hardcoded model id that
   // may already be retired.
@@ -532,6 +545,7 @@ export function useChatLogic() {
             : err instanceof Error
               ? err.message
               : String(err);
+        recordDiagnostic('error', `BPMN import failed: ${fileName}`, details);
         setRenderError(`Import failed: ${details}`);
         throw err;
       }
@@ -562,6 +576,8 @@ export function useChatLogic() {
 
       appliedGraphRef.current = imported.graph;
       appliedXmlRef.current = await readXml(modeler);
+      redoRef.current = null;
+      setCanRedo(false);
       setRichGraph(imported.graph);
       clearCanvasDraft();
 
@@ -635,13 +651,50 @@ export function useChatLogic() {
         return;
       }
 
+      // Manual canvas edits exist only as XML. Re-import the live canvas so the
+      // model edits what the user sees, and so a later save keeps those edits.
+      let baseGraph: RichGraph | null = richGraph;
+      if (modeler && richGraph && appliedXmlRef.current) {
+        const liveXml = await readXml(modeler);
+        if (liveXml && liveXml !== appliedXmlRef.current) {
+          try {
+            const live = await importBpmnXml(liveXml, 'canvas.bpmn');
+            const aligned = alignContainerIds(live.graph, richGraph);
+            baseGraph = aligned;
+            // appliedXmlRef stays on the app-written baseline so a destructive
+            // fallback still warns about manual geometry.
+            appliedGraphRef.current = aligned;
+            if (live.skipped.length > 0) {
+              const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
+              setBpmnImportWarnings([
+                ...bpmnImportWarnings,
+                `Manual canvas items outside the supported subset stay out of the AI context: ${live.skipped
+                  .slice(0, 3)
+                  .join('; ')}`,
+              ]);
+              recordDiagnostic(
+                'warn',
+                'Manual canvas sync skipped items',
+                live.skipped.join('; '),
+              );
+            }
+          } catch (err) {
+            recordDiagnostic(
+              'warn',
+              'Manual canvas sync failed',
+              err instanceof Error ? err.message : String(err),
+            );
+          }
+        }
+      }
+
       // Questions about an existing diagram should not mutate it. Only route
       // question-shaped prompts through the classifier, so edit commands keep
       // their single model call.
       let intent: 'modify' | 'talk' = 'modify';
-      if (richGraph && looksLikeQuestion(prompt)) {
+      if (baseGraph && looksLikeQuestion(prompt)) {
         try {
-          intent = await determineIntent(prompt, richGraph, modelToUse, {
+          intent = await determineIntent(prompt, baseGraph, modelToUse, {
             signal: controller.signal,
           });
         } catch (err) {
@@ -649,8 +702,8 @@ export function useChatLogic() {
           // Router failure must not block the edit path.
         }
       }
-      if (intent === 'talk' && richGraph) {
-        const answer = await explainRichGraph(richGraph, prompt, modelToUse, {
+      if (intent === 'talk' && baseGraph) {
+        const answer = await explainRichGraph(baseGraph, prompt, modelToUse, {
           signal: controller.signal,
         });
         updateMessages((prev) => [
@@ -662,21 +715,21 @@ export function useChatLogic() {
       }
 
       const fullEdit = () =>
-        editRichGraph(richGraph as RichGraph, prompt, modelToUse, {
+        editRichGraph(baseGraph as RichGraph, prompt, modelToUse, {
           signal: controller.signal,
         });
 
       let result: RichGraph;
-      if (!richGraph) {
+      if (!baseGraph) {
         result = await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
       } else if (OPS_EDIT_ENABLED) {
         try {
-          const plan = await proposeGraphOps(richGraph, prompt, modelToUse, {
+          const plan = await proposeGraphOps(baseGraph, prompt, modelToUse, {
             signal: controller.signal,
           });
           result = plan.needsFullGraph
             ? await fullEdit()
-            : applyGraphEditPlan(richGraph, plan);
+            : applyGraphEditPlan(baseGraph, plan);
         } catch (err) {
           if (controller.signal.aborted) throw err;
           // Invalid ops, a structural request or a provider failure falls back
@@ -708,6 +761,18 @@ export function useChatLogic() {
           // Keep the original result; renderToModeler will show the errors.
         }
       }
+
+      // Re-normalize after the repair pass: an incremental apply must never
+      // bypass the semantic blocker, and its warnings must stay visible.
+      const finalNormalized = normalizeRichGraph(result);
+      const finalIssues = validateGraphSemantics(finalNormalized.graph);
+      const semanticBlocked = finalIssues.some((issue) => issue.severity === 'error');
+      const syncWarnings = [
+        ...finalNormalized.warnings.map((warning) => warning.message),
+        ...finalIssues
+          .filter((issue) => issue.severity === 'warning')
+          .map((issue) => `Semantic: ${issue.message}`),
+      ];
 
       // Local approval gate for structural changes. Property-only edits stay
       // frictionless; anything that adds/removes/reconnects asks first.
@@ -743,18 +808,23 @@ export function useChatLogic() {
 
       let synced = false;
       let canvasReplaced = false;
+      let incrementalApplied = false;
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
           const { ops } = diffGraphs(prevGraph, result);
           if (ops.length === 0) {
             synced = true;
-          } else if (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result)) {
+          } else if (
+            !semanticBlocked &&
+            (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
+          ) {
             // Replay supported element/flow ops in place. Pool/lane changes are
-            // excluded, and applyGraphOps still returns false for hosted shapes,
-            // artifacts and non-sequence connections; those fall back to import.
+            // excluded, and applyGraphOps still returns false for unsupported
+            // cases; those fall back to import.
             synced = applyGraphOps(modeler, prevGraph, result, ops);
             if (synced) {
+              incrementalApplied = true;
               markProgrammaticCanvasXml(await readXml(modeler));
               canvasReplaced = true;
             }
@@ -813,7 +883,7 @@ export function useChatLogic() {
         }
         // Base the history on what the app already has: the model's own
         // editHistory is advisory and may shrink between rounds.
-        const history = richGraph?.meta.editHistory ?? result.meta.editHistory;
+        const history = baseGraph?.meta.editHistory ?? result.meta.editHistory;
         const nextGraph = appendEditEntry(
           { ...result, meta: { ...result.meta, editHistory: history } },
           {
@@ -824,6 +894,14 @@ export function useChatLogic() {
         );
         setRichGraph(nextGraph);
 
+        if (incrementalApplied && syncWarnings.length > 0) {
+          const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
+          setBpmnImportWarnings([
+            ...bpmnImportWarnings,
+            ...syncWarnings.filter((warning) => !bpmnImportWarnings.includes(warning)),
+          ]);
+        }
+
         if (canvasReplaced) {
           clearCanvasDraft();
         } else if (modeler) {
@@ -833,13 +911,16 @@ export function useChatLogic() {
           if (lastXml) saveCanvasDraftIfManual(lastXml, nextGraph.meta.updatedAt);
         }
 
+        // A new applied edit makes the restore-undo state stale.
+        redoRef.current = null;
+        setCanRedo(false);
         updateMessages((prev) => [
           ...prev,
           { role: 'assistant', display: result.description, payload: result.description },
         ]);
         notifyCompletion({
-          kind: richGraph ? 'diagram-updated' : 'diagram-generated',
-          title: richGraph ? 'BPMN diagram updated' : 'BPMN diagram generated',
+          kind: baseGraph ? 'diagram-updated' : 'diagram-generated',
+          title: baseGraph ? 'BPMN diagram updated' : 'BPMN diagram generated',
           detail: result.description,
         });
       }
@@ -849,6 +930,7 @@ export function useChatLogic() {
         controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
       if (!aborted) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+        recordDiagnostic('error', 'Prompt failed', errorMessage);
         setError(new Error(errorMessage));
         setLastFailedInput(prompt);
       }
@@ -866,6 +948,32 @@ export function useChatLogic() {
     setProgress(null);
     setIsLoading(false);
   };
+
+  const applyRestoredState = useCallback(
+    async (modeler: unknown, state: { graph: RichGraph; xml: string | null }) => {
+      const m = modeler as ModelerLike;
+      if (state.xml) {
+        try {
+          await m.importXML(state.xml);
+        } catch {
+          await renderToModeler(modeler, state.graph);
+        }
+      } else {
+        await renderToModeler(modeler, state.graph);
+      }
+      service<{ zoom: (v: string, f?: string) => void }>(m, 'canvas').zoom(
+        'fit-viewport',
+        'auto',
+      );
+      const xml = await readXml(modeler);
+      markProgrammaticCanvasXml(xml);
+      clearCanvasDraft();
+      appliedGraphRef.current = state.graph;
+      appliedXmlRef.current = xml;
+      setRichGraph(state.graph);
+    },
+    [setRichGraph],
+  );
 
   const restorePrevious = useCallback(async () => {
     const snapshot = getLatestGraphSnapshot();
@@ -893,23 +1001,14 @@ export function useChatLogic() {
     });
     if (!ok) return;
 
-    try {
-      try {
-        await modeler.importXML(snapshot.xml);
-      } catch {
-        await renderToModeler(modeler, snapshot.graph);
-      }
-      service<{ zoom: (v: string, f?: string) => void }>(modeler, 'canvas').zoom(
-        'fit-viewport',
-        'auto',
-      );
+    const previous = appliedGraphRef.current
+      ? { graph: appliedGraphRef.current, xml: appliedXmlRef.current, label: snapshot.label }
+      : null;
 
-      const xml = await readXml(modeler);
-      markProgrammaticCanvasXml(xml);
-      clearCanvasDraft();
-      appliedGraphRef.current = snapshot.graph;
-      appliedXmlRef.current = xml;
-      setRichGraph(snapshot.graph);
+    try {
+      await applyRestoredState(modeler, snapshot);
+      redoRef.current = previous;
+      setCanRedo(previous !== null);
       removeLatestGraphSnapshot();
       setSnapshotCount(countGraphSnapshots());
       updateMessages((prev) => [
@@ -930,9 +1029,50 @@ export function useChatLogic() {
       setRenderError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      recordDiagnostic('error', 'Restore failed', message);
       setRenderError(`Failed to restore previous diagram: ${message}`);
     }
-  }, [getModeler, notifyCompletion, requestConfirmation, setRichGraph, updateMessages]);
+  }, [
+    applyRestoredState,
+    getModeler,
+    notifyCompletion,
+    requestConfirmation,
+    updateMessages,
+  ]);
+
+  // Undo the restore itself. The two states swap, so repeated clicks toggle.
+  const redoPrevious = useCallback(async () => {
+    const redo = redoRef.current;
+    if (!redo) return;
+    const modeler = getModeler();
+    if (!modeler) {
+      setRenderError('Canvas is not ready.');
+      return;
+    }
+    const current = appliedGraphRef.current
+      ? { graph: appliedGraphRef.current, xml: appliedXmlRef.current, label: '' }
+      : null;
+
+    try {
+      await applyRestoredState(modeler, redo);
+      redoRef.current = current;
+      setCanRedo(current !== null);
+      updateMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          display: 'Re-applied the diagram from before the restore.',
+          payload: 'Re-applied the diagram from before the restore.',
+        },
+      ]);
+      notifyCompletion({ kind: 'restore', title: 'Restore undone' });
+      setRenderError(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      recordDiagnostic('error', 'Redo failed', message);
+      setRenderError(`Failed to redo: ${message}`);
+    }
+  }, [applyRestoredState, getModeler, notifyCompletion, updateMessages]);
 
   return {
     state: {
@@ -949,7 +1089,9 @@ export function useChatLogic() {
       provider,
       defaultModel,
       availableModels,
+      modelsFromFallback,
       snapshotCount,
+      canRedo,
       completion,
     },
     actions: {
@@ -962,6 +1104,7 @@ export function useChatLogic() {
       onSubmit,
       cancel,
       restorePrevious,
+      redoPrevious,
       dismissCompletion,
     },
   };
