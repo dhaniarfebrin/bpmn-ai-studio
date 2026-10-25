@@ -4,6 +4,6 @@ export const openaiAdapter: ProviderAdapter = {
   id: 'openai',
   name: 'OpenAI',
   keyUrl: 'https://platform.openai.com/api-keys',
-  defaultModel: 'gpt-4o-mini',
+  defaultModel: 'gpt-4.1-mini',
   maxOutputTokens: 16384,
 };

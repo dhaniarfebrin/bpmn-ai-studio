@@ -185,24 +185,21 @@ export async function testProviderConnection(
   }
 }
 
-// Fallback hardcoded models if API fetch fails
+// Last-resort presets when the provider model list cannot be fetched. The
+// fetched list always wins; these IDs may be retired, so the UI marks them.
 export const fallbackModels: Record<ProviderId, ModelOption[]> = {
   router: [],
   deepseek: deepseekModelPresets,
   openai: [
-    { id: 'gpt-4o', label: 'GPT-4o (Latest)', description: 'Most capable' },
-    { id: 'gpt-4o-mini', label: 'GPT-4o Mini', description: 'Fast & efficient' },
-    { id: 'gpt-4-turbo', label: 'GPT-4 Turbo', description: 'High performance' },
-    { id: 'gpt-4', label: 'GPT-4', description: 'Previous version' },
+    { id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini', description: 'Fast & efficient' },
+    { id: 'gpt-4.1', label: 'GPT-4.1', description: 'More capable' },
   ],
   anthropic: [
-    { id: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet', description: 'Latest' },
-    { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku', description: 'Fast' },
-    { id: 'claude-3-opus-20250219', label: 'Claude 3 Opus', description: 'Most capable' },
+    { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: 'Latest' },
+    { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', description: 'Fast' },
   ],
   gemini: [
-    { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro', description: 'High performance' },
-    { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash', description: 'Fast & efficient' },
-    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash', description: 'Latest' },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', description: 'Fast & efficient' },
+    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', description: 'High performance' },
   ],
 };

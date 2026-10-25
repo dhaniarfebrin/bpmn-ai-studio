@@ -306,7 +306,8 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
             )}
             <p className="text-xs text-slate-500">
               Stored in this browser. Requests go directly to your AI provider; no app server sees
-              the key. Prompts and diagram contents are sent to that provider.
+              the key. Prompts and diagram contents are sent to that provider. Use a
+              limited-spend key: clearing it here does not revoke it at the provider.
             </p>
           </div>
 
