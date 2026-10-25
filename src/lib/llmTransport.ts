@@ -17,6 +17,7 @@ import {
   RICH_GRAPH_OPS_PROMPT,
 } from './skill';
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
+import { normalizeUsage } from './usage';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -136,7 +137,12 @@ async function collectStream(
   let finishReason: FinishReason | undefined;
   for await (const event of streamLLMResponse(messages, systemPrompt, customModel, opts)) {
     if (event.type === 'text_delta' && event.text) text += event.text;
-    if (event.type === 'finish') finishReason = event.finishReason;
+    if (event.type === 'finish') {
+      finishReason = event.finishReason;
+      const usage = normalizeUsage(event.usage);
+      // A failed or truncated attempt still spent tokens, so every finish counts.
+      if (usage) useAppStore.getState().recordUsage(usage);
+    }
   }
   return { text, finishReason };
 }

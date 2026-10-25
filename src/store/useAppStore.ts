@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import type { UsageTotals } from '@/lib/usage';
 import {
   loadRichGraph,
   saveRichGraph,
@@ -34,6 +35,9 @@ interface AppState {
   routerModels: ModelOption[];
   richGraph: RichGraph | null;
   bpmnImportWarnings: string[];
+  lastUsage: UsageTotals | null;
+  sessionTokens: number;
+  recordUsage: (usage: UsageTotals) => void;
   setProvider: (provider: ProviderId) => void;
   setApiKey: (key: string) => void;
   setAvailableModels: (models: ModelOption[]) => void;
@@ -76,6 +80,13 @@ export const useAppStore = create<AppState>()(
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       richGraph: loadRichGraph(),
       bpmnImportWarnings: [],
+      lastUsage: null,
+      sessionTokens: 0,
+      recordUsage: (usage: UsageTotals) =>
+        set((state) => ({
+          lastUsage: usage,
+          sessionTokens: state.sessionTokens + usage.total,
+        })),
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
         const normalized = normalizeRichGraph(g);
@@ -110,9 +121,12 @@ export const useAppStore = create<AppState>()(
           clearRichGraph: _c,
           bpmnImportWarnings: _w,
           setBpmnImportWarnings: _sw,
+          lastUsage: _u,
+          sessionTokens: _t,
+          recordUsage: _ru,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw;
+        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _ru;
         return rest;
       },
     }
