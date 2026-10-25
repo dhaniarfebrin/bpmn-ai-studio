@@ -60,3 +60,7 @@ CLAUDE.md
 test-results/
 playwright-report/
 blob-report/
+
+# Cloudflare
+.wrangler/
+.dev.vars

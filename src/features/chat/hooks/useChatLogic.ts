@@ -26,6 +26,18 @@ import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
+import {
+  clearCanvasDraft,
+  loadCanvasDraft,
+  markProgrammaticCanvasXml,
+  saveCanvasDraftIfManual,
+} from '@/lib/canvasDraftStorage';
+import {
+  countGraphSnapshots,
+  getLatestGraphSnapshot,
+  pushGraphSnapshot,
+  removeLatestGraphSnapshot,
+} from '@/lib/graphSnapshotStorage';
 import type { ChatMessage } from '../types';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
@@ -327,6 +339,7 @@ async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void
   layoutConnections(m);
   service<{ zoom: (v: string, f?: string) => void }>(m, 'canvas').zoom('fit-viewport', 'auto');
   setBpmnImportWarnings(combinedWarnings);
+  markProgrammaticCanvasXml(await readXml(m));
 }
 
 export function useChatLogic() {
@@ -338,6 +351,7 @@ export function useChatLogic() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
   const confirmIdRef = useRef(0);
@@ -390,13 +404,35 @@ export function useChatLogic() {
   const richGraph = useAppStore((state) => state.richGraph);
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
+  const saveSnapshot = useCallback(
+    async (modeler: unknown, graph: RichGraph | null, label: string) => {
+      if (!modeler || !graph) return;
+      const xml = await readXml(modeler);
+      if (!xml) return;
+      setSnapshotCount(pushGraphSnapshot({ graph, xml, label }));
+    },
+    [],
+  );
+
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
-  const defaultModel = useMemo(() => currentAdapter.defaultModel, [currentAdapter]);
 
   const availableModels = useMemo(() => {
     if (provider === 'router') return routerModels;
     return storedModels.length > 0 ? storedModels : fallbackModels[provider];
   }, [provider, storedModels, routerModels]);
+
+  // Prefer the provider's freshly fetched list over a hardcoded model id that
+  // may already be retired.
+  const defaultModel = useMemo(
+    () => availableModels[0]?.id ?? currentAdapter.defaultModel,
+    [availableModels, currentAdapter],
+  );
+
+  // Do not keep a model id from another provider in the prompt; fall back to
+  // the provider's default instead of sending an incompatible model.
+  const effectiveSelectedModel = availableModels.some((model) => model.id === selectedModel)
+    ? selectedModel
+    : '';
 
   // Boot-time: render persisted richGraph into modeler once available.
   useEffect(() => {
@@ -418,9 +454,29 @@ export function useChatLogic() {
         const modeler = await waitForModeler();
         if (!modeler || cancelled) return;
         try {
+          const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
           await renderToModeler(modeler, richGraph);
+          let baselineXml = await readXml(modeler);
+
+          // The canonical render is the app-written baseline. Restoring the
+          // draft on top keeps manual geometry while dirty detection still
+          // compares against this baseline.
+          if (draftXml && draftXml !== baselineXml) {
+            try {
+              await modeler.importXML(draftXml);
+              service<{ zoom: (v: string, f?: string) => void }>(modeler, 'canvas').zoom(
+                'fit-viewport',
+                'auto',
+              );
+            } catch {
+              clearCanvasDraft();
+              await renderToModeler(modeler, richGraph);
+              baselineXml = await readXml(modeler);
+            }
+          }
+
           appliedGraphRef.current = richGraph;
-          appliedXmlRef.current = await readXml(modeler);
+          appliedXmlRef.current = baselineXml;
           return;
         } catch (err) {
           console.warn('Failed to render persisted RichGraph:', err);
@@ -481,6 +537,8 @@ export function useChatLogic() {
         if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
       }
 
+      await saveSnapshot(modeler, appliedGraphRef.current, `Before importing ${fileName}`);
+
       try {
         await renderToModeler(modeler, imported.graph);
       } catch (err) {
@@ -492,6 +550,7 @@ export function useChatLogic() {
       appliedGraphRef.current = imported.graph;
       appliedXmlRef.current = await readXml(modeler);
       setRichGraph(imported.graph);
+      clearCanvasDraft();
 
       const summary = [
         `Imported ${fileName}: ${imported.graph.elements.length} elements, ${imported.graph.flows.length} flows.`,
@@ -502,7 +561,7 @@ export function useChatLogic() {
         { role: 'assistant', display: summary, payload: summary },
       ]);
     },
-    [getModeler, requestConfirmation, setRichGraph, updateMessages],
+    [getModeler, requestConfirmation, saveSnapshot, setRichGraph, updateMessages],
   );
 
   useEffect(() => {
@@ -533,7 +592,7 @@ export function useChatLogic() {
     }, 1000);
 
     try {
-      const modelToUse = selectedModel.trim() || defaultModel;
+      const modelToUse = effectiveSelectedModel.trim() || defaultModel;
       if (provider === 'router' && !modelToUse) {
         setRenderError('Pilih model dulu di dropdown. Tambahkan model di Settings.');
         setIsLoading(false);
@@ -640,7 +699,13 @@ export function useChatLogic() {
         }
       }
 
+      const pendingOps = previousGraph ? diffGraphs(previousGraph, result).ops : [];
+      if (modeler && previousGraph && pendingOps.length > 0) {
+        await saveSnapshot(modeler, previousGraph, prompt);
+      }
+
       let synced = false;
+      let canvasReplaced = false;
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
@@ -652,6 +717,10 @@ export function useChatLogic() {
             // excluded, and applyGraphOps still returns false for hosted shapes,
             // artifacts and non-sequence connections; those fall back to import.
             synced = applyGraphOps(modeler, prevGraph, result, ops);
+            if (synced) {
+              markProgrammaticCanvasXml(await readXml(modeler));
+              canvasReplaced = true;
+            }
           }
         }
         if (!synced) {
@@ -685,6 +754,7 @@ export function useChatLogic() {
             await renderToModeler(modeler, result);
             restoreCanvasPositions(modeler, savedPositions);
             synced = true;
+            canvasReplaced = true;
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             setRenderError(`Failed to render diagram: ${msg}`);
@@ -697,24 +767,35 @@ export function useChatLogic() {
       }
 
       if (synced) {
-        appliedGraphRef.current = result;
-        if (modeler) {
-          const lastXml = await readXml(modeler);
-          if (lastXml) appliedXmlRef.current = lastXml;
+        if (canvasReplaced) {
+          appliedGraphRef.current = result;
+          if (modeler) {
+            const lastXml = await readXml(modeler);
+            if (lastXml) appliedXmlRef.current = lastXml;
+          }
         }
         // Base the history on what the app already has: the model's own
         // editHistory is advisory and may shrink between rounds.
         const history = richGraph?.meta.editHistory ?? result.meta.editHistory;
-        setRichGraph(
-          appendEditEntry(
-            { ...result, meta: { ...result.meta, editHistory: history } },
-            {
-              timestamp: new Date().toISOString(),
-              prompt,
-              summary: result.description,
-            },
-          ),
+        const nextGraph = appendEditEntry(
+          { ...result, meta: { ...result.meta, editHistory: history } },
+          {
+            timestamp: new Date().toISOString(),
+            prompt,
+            summary: result.description,
+          },
         );
+        setRichGraph(nextGraph);
+
+        if (canvasReplaced) {
+          clearCanvasDraft();
+        } else if (modeler) {
+          // A no-op edit must not invalidate a manual draft by advancing the
+          // graph revision, so rebase the draft on the new revision.
+          const lastXml = await readXml(modeler);
+          if (lastXml) saveCanvasDraftIfManual(lastXml, nextGraph.meta.updatedAt);
+        }
+
         updateMessages((prev) => [
           ...prev,
           { role: 'assistant', display: result.description, payload: result.description },
@@ -744,11 +825,73 @@ export function useChatLogic() {
     setIsLoading(false);
   };
 
+  const restorePrevious = useCallback(async () => {
+    const snapshot = getLatestGraphSnapshot();
+    if (!snapshot) {
+      setRenderError('No previous diagram to restore.');
+      return;
+    }
+    const modeler = getModeler();
+    if (!modeler) {
+      setRenderError('Canvas is not ready.');
+      return;
+    }
+
+    const ok = await requestConfirmation({
+      title: 'Restore previous diagram?',
+      description: 'This replaces the current diagram with the version before the last applied edit.',
+      details: [
+        snapshot.label ? `Previous edit: ${snapshot.label}` : 'Previous diagram snapshot',
+        `Saved: ${new Date(snapshot.savedAt).toLocaleString()}`,
+        'The current diagram will be replaced.',
+      ],
+      confirmLabel: 'Restore diagram',
+      cancelLabel: 'Keep current diagram',
+      destructive: true,
+    });
+    if (!ok) return;
+
+    try {
+      try {
+        await modeler.importXML(snapshot.xml);
+      } catch {
+        await renderToModeler(modeler, snapshot.graph);
+      }
+      service<{ zoom: (v: string, f?: string) => void }>(modeler, 'canvas').zoom(
+        'fit-viewport',
+        'auto',
+      );
+
+      const xml = await readXml(modeler);
+      markProgrammaticCanvasXml(xml);
+      clearCanvasDraft();
+      appliedGraphRef.current = snapshot.graph;
+      appliedXmlRef.current = xml;
+      setRichGraph(snapshot.graph);
+      removeLatestGraphSnapshot();
+      setSnapshotCount(countGraphSnapshots());
+      updateMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          display: snapshot.label
+            ? `Restored the diagram from before: ${snapshot.label}`
+            : 'Restored the previous diagram.',
+          payload: 'Restored the previous diagram.',
+        },
+      ]);
+      setRenderError(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setRenderError(`Failed to restore previous diagram: ${message}`);
+    }
+  }, [getModeler, requestConfirmation, setRichGraph, updateMessages]);
+
   return {
     state: {
       messages,
       input,
-      selectedModel,
+      selectedModel: effectiveSelectedModel,
       isLoading,
       error,
       renderError,
@@ -759,6 +902,7 @@ export function useChatLogic() {
       provider,
       defaultModel,
       availableModels,
+      snapshotCount,
     },
     actions: {
       setInput,
@@ -769,6 +913,7 @@ export function useChatLogic() {
       handleRetry,
       onSubmit,
       cancel,
+      restorePrevious,
     },
   };
 }

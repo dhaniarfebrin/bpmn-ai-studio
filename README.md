@@ -19,26 +19,29 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 - **Incremental apply and structural review** — element/flow changes, boundary events, subprocess children and text annotations/associations apply in place; edits that add, remove or reconnect elements open an in-app change review modal with a per-element summary and safe-action focus. Same-container re-imports preserve manual shape positions and reroute connections. Pool/lane/process changes use an explicit destructive discard dialog. The same dialog handles `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek, or any OpenAI-compatible proxy
 - **No backend required** — BYOK, RichGraph JSON, deterministic layout and browser storage; there is no server-side account, database or proxy
-- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈773 KB
+- **Private-beta hardening** — provider keys can be cleared from Settings, prompts disclose that content goes to the provider, and `public/_headers` adds CSP and related security headers on Cloudflare Pages
+- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈781 KB
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn` or `.svg`. Imported XML is converted to RichGraph, unsupported structures are rejected with a loss report, and layout is recomputed
 - **Multiline prompt** — Enter submits, Shift+Enter adds a line, and the field grows up to its max height
 - **Persistent state** — the current diagram is stored as a RichGraph JSON in `localStorage` and re-rendered on reload
+- **Manual-edit persistence** — canvas edits are saved as a draft tied to the current graph revision and restored after reload; the app still warns before an AI rebuild replaces them
+- **Restore previous diagram** — the last five applied states are stored locally with their exact XML; the restore button rolls back an unwanted AI edit
 - **Bounded edit history** — last 20 edits kept in `meta.editHistory`
 
 ## Current status
 
-Twelve known gaps remain. They are tracked with code references in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); optional and future work lives in [FUTURE.md](FUTURE.md).
+Twelve documented product limits remain. They are tracked with code references in [KNOWN-ISSUES.md](KNOWN-ISSUES.md); optional and future work lives in [FUTURE.md](FUTURE.md). See [DEPLOY.md](DEPLOY.md) for the private-beta hosting and access checklist.
 
 The main open risks are:
 
-- the API key is stored in `localStorage` (BYOK has no server-side scope/revocation);
+- the API key is stored in `localStorage` (BYOK has no server-side scope/revocation), though Settings can now clear it and the copy accurately says it goes to the provider;
 - rare BPMN types and unknown event definitions are still rejected rather than silently dropped;
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
 - `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
 - there is one diagram per browser profile, not a multi-diagram workspace;
-- the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈773 KB.
+- the lazy canvas chunk is ≈1.5 MB, though the initial main chunk is ≈781 KB.
 
-Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
+Manual canvas edits now persist through reload, and the last five applied states can be restored with their exact XML. Same-container fallback cases preserve existing shape positions and re-route connections. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
 
 A live DeepSeek run has exercised the artifact and link paths end to end; see [Live verification](#live-verification). No backend or coordinate-owning model is involved.
 
@@ -112,6 +115,8 @@ src/
     llmTransport.ts                # streamLLMResponse, analyzeRichGraph, editRichGraph
     richGraphSchema.ts             # Zod schema for RichGraph
     richGraphStorage.ts            # load/save/clear + editHistory cap
+    canvasDraftStorage.ts          # manual canvas XML draft keyed by graph revision
+    graphSnapshotStorage.ts        # last 5 graph/XML snapshots for restore
     richGraphParse.ts              # extractJson + preprocessRichGraph (tsx-friendly)
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
     richGraphOps.ts                # model edit plan -> deterministic graph operations
@@ -135,6 +140,9 @@ src/
     useAppStore.ts                 # Zustand store: settings, richGraph, import warnings
   test files                      # *.test.ts(x) unit tests (Vitest)
 ```
+
+Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
+
 
 E2E:
 
@@ -201,7 +209,7 @@ bun run e2e
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, and `bun run test`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`. The Playwright suite (`bun run e2e`) is local-only; CI does not install a browser.
 
-Selfcheck files (16), plus 8 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`) and 19 local E2E tests:
+Selfcheck files (16), plus 17 Vitest unit tests (`src/store/useAppStore.test.ts`, `useChatLogic.test.tsx`, `autoLayout.test.ts`, `llmTransport.test.ts`, `canvasDraftStorage.test.ts`, `graphSnapshotStorage.test.ts`, `providerModels.test.ts`) and 22 local E2E tests:
 
 - `autoLayout.selfcheck.ts`
 - `bpmnImport.selfcheck.ts`

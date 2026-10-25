@@ -1,0 +1,83 @@
+const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
+
+type CanvasDraft = {
+  version: 1;
+  baseUpdatedAt: string;
+  savedAt: string;
+  xml: string;
+};
+
+// XML last written by the app. A canvas owner (bpmn-js) fires change events for
+// programmatic imports too; those must not become manual drafts.
+let lastProgrammaticXml: string | null = null;
+
+function getStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function markProgrammaticCanvasXml(xml: string | null): void {
+  lastProgrammaticXml = xml;
+}
+
+/**
+ * Persists the live canvas only when it differs from the last app-written XML.
+ * Returns true when a draft was written.
+ */
+export function saveCanvasDraftIfManual(xml: string, baseUpdatedAt: string): boolean {
+  if (!xml || xml === lastProgrammaticXml) return false;
+  const storage = getStorage();
+  if (!storage) return false;
+
+  const draft: CanvasDraft = {
+    version: 1,
+    baseUpdatedAt,
+    savedAt: new Date().toISOString(),
+    xml,
+  };
+
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns the draft only when it belongs to the current RichGraph revision.
+ * A stale draft is removed so an old manual canvas cannot overwrite a new edit.
+ */
+export function loadCanvasDraft(baseUpdatedAt: string): string | null {
+  const storage = getStorage();
+  if (!storage) return null;
+
+  const raw = storage.getItem(STORAGE_KEY);
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<CanvasDraft>;
+    if (
+      parsed.version !== 1 ||
+      parsed.baseUpdatedAt !== baseUpdatedAt ||
+      typeof parsed.xml !== 'string' ||
+      !parsed.xml
+    ) {
+      storage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return parsed.xml;
+  } catch {
+    storage.removeItem(STORAGE_KEY);
+    return null;
+  }
+}
+
+export function clearCanvasDraft(): void {
+  getStorage()?.removeItem(STORAGE_KEY);
+}
+
+export const CANVAS_DRAFT_STORAGE_KEY = STORAGE_KEY;

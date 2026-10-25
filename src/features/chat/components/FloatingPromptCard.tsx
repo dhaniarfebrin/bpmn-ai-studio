@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Send } from 'lucide-react';
+import { Send, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
@@ -18,6 +18,8 @@ interface FloatingPromptCardProps {
   isConfigured: boolean;
   defaultModel: string;
   availableModels: ModelOption[];
+  canRestore: boolean;
+  onRestore: () => void;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   // Banner props
@@ -39,6 +41,8 @@ export function FloatingPromptCard({
   isConfigured,
   defaultModel,
   availableModels,
+  canRestore,
+  onRestore,
   onSubmit,
   inputRef,
   error,
@@ -91,6 +95,18 @@ export function FloatingPromptCard({
                   </option>
                 ))}
               </select>
+              {canRestore && (
+                <button
+                  type="button"
+                  onClick={onRestore}
+                  disabled={isLoading}
+                  title="Restore previous diagram"
+                  aria-label="Restore previous diagram"
+                  className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         )}

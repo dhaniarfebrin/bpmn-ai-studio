@@ -26,22 +26,28 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
+  const storedProvider = useAppStore((state) => state.provider);
+  const configured = useAppStore((state) => state.isConfigured);
+  const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
+  const storedRouterModels = useAppStore((state) => state.routerModels);
   const [apiKey, setApiKey] = useState('');
-  const [selectedProvider, setSelectedProvider] = useState<ProviderId>('openai');
+  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Router-specific local state
-  const [routerBaseUrl, setRouterBaseUrl] = useState('');
-  const [modelRows, setModelRows] = useState<ModelRow[]>([{ id: '', label: '' }]);
+  // Router-specific local state, hydrated from the persisted configuration.
+  const [routerBaseUrl, setRouterBaseUrl] = useState(storedRouterBaseUrl);
+  const [modelRows, setModelRows] = useState<ModelRow[]>(() =>
+    storedRouterModels.length > 0
+      ? storedRouterModels.map((m) => ({ id: m.id, label: m.label }))
+      : [{ id: '', label: '' }],
+  );
 
   const saveApiKey = useAppStore((state) => state.setApiKey);
   const setProvider = useAppStore((state) => state.setProvider);
   const setAvailableModels = useAppStore((state) => state.setAvailableModels);
   const storeSetRouterBaseUrl = useAppStore((state) => state.setRouterBaseUrl);
   const setRouterModels = useAppStore((state) => state.setRouterModels);
-  const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
-  const storedRouterModels = useAppStore((state) => state.routerModels);
 
   const providers = useMemo(() => getProviderList(), []);
 
@@ -73,6 +79,13 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     setRouterModels(validModels);
     setApiKey('');
     onOpenChange(false);
+  };
+
+  const handleClearKey = () => {
+    saveApiKey('');
+    setAvailableModels([]);
+    setApiKey('');
+    setFetchError(null);
   };
 
   const handleSave = async () => {
@@ -117,8 +130,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     openai: 'Use your OpenAI API key (starts with sk-)',
     anthropic: 'Use your Anthropic API key (starts with sk-ant-)',
     gemini: 'Use your Google AI API key from Google Cloud Console',
-    deepseek: 'DeepSeek V3 / Reasoner. Isi API key saja, model sudah tersedia.',
-    router: 'OpenAI-compatible proxy. Isi Base URL + API key + daftar model.',
+    deepseek: 'DeepSeek. Enter the API key; the model list is built in.',
+    router: 'OpenAI-compatible proxy. Enter Base URL, API key and models.',
   };
 
   const isRouterSaveDisabled =
@@ -135,7 +148,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
           <DialogDescription>
             {selectedProvider === 'router'
               ? 'Configure your custom OpenAI-compatible proxy.'
-              : "Select your AI provider and enter your API key. We'll fetch available models."}
+              : "Select your AI provider and enter your API key. We'll fetch available models."}{' '}
+            The key stays in this browser and is sent only to that provider.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -209,7 +223,8 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
               className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500"
             />
             <p className="text-xs text-slate-500">
-              Stored locally in your browser only, never sent to any server.
+              Stored in this browser. Requests go directly to your AI provider; no app server sees
+              the key. Prompts and diagram contents are sent to that provider.
             </p>
           </div>
 
@@ -257,9 +272,21 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
         </div>
 
         <div className="pt-2 border-t border-slate-200">
-          <p className="text-xs text-slate-500">
-            Tip: pipeline semantik butuh model dengan output JSON kuat (mis. GPT-4o, Claude Opus/Sonnet, Gemini Pro).
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              Tip: the semantic pipeline needs a model with strong JSON output (for example a recent
+              DeepSeek, GPT, Claude or Gemini model).
+            </p>
+            {configured && (
+              <button
+                type="button"
+                onClick={handleClearKey}
+                className="flex-shrink-0 text-xs font-medium text-red-600 hover:text-red-700"
+              >
+                Clear stored key
+              </button>
+            )}
+          </div>
         </div>
 
         <DialogFooter className="flex gap-2 justify-end">

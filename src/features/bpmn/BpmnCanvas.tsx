@@ -17,6 +17,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
+import { clearCanvasDraft, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { BpmnImporterModule } from './BpmnImporterModule';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
@@ -89,6 +90,37 @@ export function BpmnCanvas() {
 
     // 2.5. Wire modeler to context (for ChatWindow access)
     setModeler(activeModeler);
+
+    // 2.7. Persist manual canvas edits; programmatic imports are filtered by
+    // markProgrammaticCanvasXml so only user changes become drafts.
+    let draftTimer: number | null = null;
+    const saveDraft = async () => {
+      const graph = useAppStore.getState().richGraph;
+      if (!graph) return;
+      try {
+        const { xml } = await activeModeler.saveXML({ format: true });
+        if (xml) saveCanvasDraftIfManual(xml, graph.meta.updatedAt);
+      } catch {
+        // Draft persistence is best-effort; the canvas stays usable.
+      }
+    };
+    const flushDraft = () => {
+      if (draftTimer !== null) {
+        window.clearTimeout(draftTimer);
+        draftTimer = null;
+      }
+      void saveDraft();
+    };
+    const onCommandStackChanged = () => {
+      if (draftTimer !== null) window.clearTimeout(draftTimer);
+      draftTimer = window.setTimeout(flushDraft, 350);
+    };
+    activeModeler.on('commandStack.changed', onCommandStackChanged);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushDraft();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flushDraft);
 
     // 2.6. Forward import warnings from the modeler to the store
     const onImportWarnings = ({ warnings }: { warnings: string[] }) => {
@@ -163,6 +195,10 @@ export function BpmnCanvas() {
       container.removeEventListener('wheel', handleWheel);
       activeModeler.off('canvas.viewbox.changed', onZoomChange);
       activeModeler.off('bpmn-import.warnings', onImportWarnings);
+      activeModeler.off('commandStack.changed', onCommandStackChanged);
+      if (draftTimer !== null) window.clearTimeout(draftTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flushDraft);
       setModeler(null);
       activeModeler.destroy();
       if (modelerRef.current === activeModeler) modelerRef.current = null;
@@ -242,6 +278,7 @@ export function BpmnCanvas() {
     if (modelerRef.current) {
       try {
         clearRichGraph();
+        clearCanvasDraft();
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
         if (canvasRef.current) {

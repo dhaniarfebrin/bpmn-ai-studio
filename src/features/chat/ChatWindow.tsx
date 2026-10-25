@@ -42,6 +42,8 @@ export function ChatWindow() {
         isConfigured={state.isConfigured}
         defaultModel={state.defaultModel}
         availableModels={state.availableModels}
+        canRestore={state.snapshotCount > 0}
+        onRestore={() => void actions.restorePrevious()}
         onSubmit={handleSubmit}
         inputRef={inputRef}
         error={state.error}
