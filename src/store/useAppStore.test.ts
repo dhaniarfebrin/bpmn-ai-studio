@@ -21,6 +21,7 @@ beforeEach(() => {
     provider: 'openai',
     apiKey: '',
     isConfigured: false,
+    hasAcknowledgedPrivacy: false,
     propertiesPanelCollapsed: false,
     availableModels: [],
     routerBaseUrl: '',
@@ -42,6 +43,14 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().isConfigured).toBe(true);
     useAppStore.getState().setApiKey('');
     expect(useAppStore.getState().isConfigured).toBe(false);
+  });
+
+  it('persists privacy acknowledgment', () => {
+    expect(useAppStore.getState().hasAcknowledgedPrivacy).toBe(false);
+    useAppStore.getState().acknowledgePrivacy();
+    expect(useAppStore.getState().hasAcknowledgedPrivacy).toBe(true);
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state.hasAcknowledgedPrivacy).toBe(true);
   });
 
   it('stores models, panel state and import warnings', () => {

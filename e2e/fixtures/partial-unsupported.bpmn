@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_partial">
+  <bpmn:process id="Process_partial" isExecutable="false">
+    <bpmn:startEvent id="start_partial" />
+    <bpmn:task id="task_partial" name="Supported task" />
+    <bpmn:adHocSubProcess id="adhoc_partial" name="Unsupported ad hoc" />
+    <bpmn:sequenceFlow id="flow_partial_1" sourceRef="start_partial" targetRef="task_partial" />
+    <bpmn:sequenceFlow id="flow_partial_2" sourceRef="task_partial" targetRef="adhoc_partial" />
+  </bpmn:process>
+</bpmn:definitions>

@@ -130,9 +130,58 @@ export async function fetchAvailableModels(
     case 'deepseek':
       return deepseekModelPresets;
     case 'router':
-      throw new Error('Model list untuk Custom Router diisi manual di Settings.');
+      throw new Error('Enter Custom Router models manually in Settings.');
     default:
       throw new Error(`Unknown provider: ${provider}`);
+  }
+}
+
+export type ConnectionTestResult = { ok: true } | { ok: false; error: string };
+
+function statusError(label: string, response: Response): string {
+  return `${label} API error: ${response.status}${
+    response.statusText ? ` ${response.statusText}` : ''
+  }`;
+}
+
+async function checkDeepseekConnection(apiKey: string): Promise<void> {
+  const response = await fetch('https://api.deepseek.com/models', {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!response.ok) throw new Error(statusError('DeepSeek', response));
+}
+
+async function checkRouterConnection(baseUrl: string, apiKey: string): Promise<void> {
+  const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!response.ok) throw new Error(statusError('Router', response));
+}
+
+/**
+ * Validates a key without storing it. Never throws; the caller renders the error inline.
+ */
+export async function testProviderConnection(
+  provider: ProviderId,
+  apiKey: string,
+  routerBaseUrl?: string
+): Promise<ConnectionTestResult> {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) return { ok: false, error: 'API Key is required' };
+
+  try {
+    if (provider === 'router') {
+      const baseUrl = routerBaseUrl?.trim() ?? '';
+      if (!baseUrl) return { ok: false, error: 'Base URL is required' };
+      await checkRouterConnection(baseUrl, trimmedKey);
+    } else if (provider === 'deepseek') {
+      await checkDeepseekConnection(trimmedKey);
+    } else {
+      await fetchAvailableModels(provider, trimmedKey);
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 

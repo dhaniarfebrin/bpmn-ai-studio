@@ -39,7 +39,6 @@ export function ConfirmDialog({ request, onResolve }: ConfirmDialogProps) {
     >
       <DialogContent
         className="sm:max-w-lg"
-        aria-describedby="confirm-description"
         onOpenAutoFocus={(event) => {
           // Destructive/structural confirmations should default to the safe
           // action, not the primary button.
@@ -54,7 +53,7 @@ export function ConfirmDialog({ request, onResolve }: ConfirmDialogProps) {
             </span>
             <div>
               <DialogTitle>{request?.title ?? ''}</DialogTitle>
-              <DialogDescription id="confirm-description" className="mt-1 text-slate-600">
+              <DialogDescription className="mt-1 text-slate-600">
                 {request?.description ?? ''}
               </DialogDescription>
             </div>

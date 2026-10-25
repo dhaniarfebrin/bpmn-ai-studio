@@ -21,14 +21,19 @@ export function loadRichGraph(): RichGraphType | null {
   }
 }
 
-export function saveRichGraph(graph: RichGraphType): void {
-  if (typeof localStorage === 'undefined') return;
+export function saveRichGraph(graph: RichGraphType): boolean {
+  if (typeof localStorage === 'undefined') return false;
   const payload: Persisted = {
     version: 1,
     savedAt: new Date().toISOString(),
     graph,
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function clearRichGraph(): void {

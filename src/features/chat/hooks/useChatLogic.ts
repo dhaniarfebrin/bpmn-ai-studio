@@ -552,10 +552,27 @@ export function useChatLogic() {
       setRichGraph(imported.graph);
       clearCanvasDraft();
 
+      const skippedSummary = imported.skipped.length
+        ? `Skipped ${imported.skipped.length}: ${imported.skipped.slice(0, 3).join('; ')}${
+            imported.skipped.length > 3 ? '; …' : ''
+          }`
+        : '';
       const summary = [
         `Imported ${fileName}: ${imported.graph.elements.length} elements, ${imported.graph.flows.length} flows.`,
         ...imported.warnings,
-      ].join(' ');
+        skippedSummary,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      if (imported.skipped.length > 0) {
+        const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
+        setBpmnImportWarnings([
+          ...bpmnImportWarnings,
+          ...imported.skipped.map((entry) => `Skipped: ${entry}`),
+        ]);
+      }
+
       updateMessages((prev) => [
         ...prev,
         { role: 'assistant', display: summary, payload: summary },
@@ -594,7 +611,7 @@ export function useChatLogic() {
     try {
       const modelToUse = effectiveSelectedModel.trim() || defaultModel;
       if (provider === 'router' && !modelToUse) {
-        setRenderError('Pilih model dulu di dropdown. Tambahkan model di Settings.');
+        setRenderError('Select a model in the dropdown or add one in Settings.');
         setIsLoading(false);
         return;
       }

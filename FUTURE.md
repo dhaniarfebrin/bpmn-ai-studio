@@ -2,13 +2,13 @@
 
 No-backend roadmap. RichGraph stays the source of truth and the model never owns coordinates.
 
-Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot restore, settings hardening, CSP, 17 unit / 22 E2E tests). This file is the backlog; `KNOWN-ISSUES.md` remains the defect list.
+Snapshot: 2026-10-25, after the ordinary-user hardening sprint (privacy gate, onboarding, partial import, quota/draft durability, accessibility, CI E2E, 28 unit / 25 E2E tests). This file is the backlog; `KNOWN-ISSUES.md` remains the defect list.
 
 ## Guardrails
 
 - No required server, account, database or API proxy.
 - LLM output is semantic only; layout stays deterministic.
-- Unsupported BPMN structures are rejected with a loss report, not silently dropped.
+- Unsupported BPMN structures are skipped or rejected with a visible report, never silently dropped.
 - A feature enters this list only with a target user need and a fixture.
 
 ## Already closed
@@ -18,6 +18,10 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 - Settings starts from the stored provider, hydrates router fields and can clear the key.
 - Anthropic model fetching sends the browser-access header; the prompt default follows the fetched model list.
 - `public/_headers` supplies CSP and related headers on Cloudflare Pages.
+- First-run privacy gate, provider key links, Test connection and Explore sample are in place.
+- Unsupported BPMN elements are skipped with a visible list instead of rejecting the whole file.
+- `saveRichGraph` reports quota failure; the canvas flushes its last saved XML on pagehide.
+- CI runs Chromium and the full local E2E suite.
 
 ## Priority scale
 
@@ -27,22 +31,26 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 - **P3** — product expansion or intentional non-goal.
 - **Parked** — requires a backend or a product decision outside the current scope.
 
-## P0 — private-beta blockers
+## Deferred release gates (not this sprint)
 
-### Release and access
+The user explicitly deferred deployment, Cloudflare Access and deployed smoke tests. Keep these as release gates, but do not block ordinary-user work on them.
 
 - **Activate private hosting.** `DEPLOY.md`, `wrangler.toml` and `_headers` are ready, but no Cloudflare Pages deployment exists yet.
 - **Enable Cloudflare Access.** Protect the production hostname and preview wildcard with email one-time PIN; repo privacy is not site privacy.
 - **Smoke-test the deployed URL.** Sign in through Access in a private window, enter a key, generate, reload, restore and export.
-- **Re-run a live provider check.** E2E is deterministic mock; DeepSeek was live-tested before the latest settings/persistence changes. Verify one alternate provider too.
-- **Add an explicit privacy notice.** Prompts and diagram contents go to the selected provider; the key stays in browser storage. State this before the first prompt, not only in Settings.
 
-### Onboarding
+## P0 — ordinary-user blockers
 
-- **Guided provider setup.** Add “where to get a key” links, a short provider recommendation, and a sample prompt.
-- **Test connection before saving.** `isConfigured` currently accepts any non-empty key; a failed model fetch still saves the key and falls back to presets.
-- **Demo path without a key.** A read-only sample diagram or sample prompt lets a tester inspect the UI before creating a provider account.
-- **In-app supported-subset help.** Tell testers which `.bpmn` types import cleanly and what rejection looks like.
+No open P0 after the privacy/onboarding pass. The remaining work is validation, not a missing first-run flow:
+
+- **Re-run a live provider check.** E2E is deterministic mock; verify DeepSeek and one alternate provider on the current build.
+
+## Onboarding follow-ups (P2)
+
+The first-run flow now has privacy notice, provider key links, Test connection, Explore sample and supported-import help. Optional polish:
+
+- **Provider recommendation.** Point a non-technical user at the tested DeepSeek path by default.
+- **Guided tour.** A short step overlay explaining canvas, prompt and export; not required for the current happy path.
 
 ## P1 — beta reliability
 
@@ -58,7 +66,7 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 
 - **Show token/cost usage.** Usage is captured but only logged in DEV. Surface per-request tokens or an estimate.
 - **Add error reporting.** Failed prompts, layout fallbacks and restore failures are console-only; a beta tester cannot attach diagnostics.
-- **Run E2E in CI or a release gate.** CI runs build/lint/selfchecks/unit only; the 22 browser tests are local.
+- **Keep E2E green in CI.** Chromium and the 25-test suite now run in CI; watch runtime and flakiness.
 - **Refresh model fallback presets.** If provider model fetching fails, fallback IDs may be retired. Prefer the fetched list and show a clear “model list unavailable” warning.
 - **Narrow CSP.** `connect-src https:` is broad because Custom Router can point anywhere. Decide whether to allowlist providers or keep the broad rule with a documented tradeoff.
 - **Keep the key threat model visible.** BYOK in `localStorage` has no server-side scope or revocation; recommend limited-spend keys and keep the clear-key control.
@@ -68,9 +76,8 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 ### Import and BPMN coverage
 
 - **Preserve imported DI or document recomputation.** Imported `.bpmn` positions are ignored; layout is always recalculated.
-- **Support partial import with a loss report.** Current behavior rejects the whole file when an unknown type appears.
 - **Add rare types only with a target.** Inline `bpmn:DataObject` and other uncommon constructs remain absent.
-- **Add an in-app import diagnostic.** Show the rejected type/event and the supported-subset link, not only a raw error list.
+- **Import diagnostics are now visible.** Unsupported elements and touching flows are listed; only rare types/DI policy remain.
 
 ### Layout
 
@@ -83,10 +90,7 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 ### UX and accessibility
 
 - **Mobile/touch pass.** The properties panel and prompt card are desktop-first.
-- **Language consistency.** Some errors and hints are Indonesian while the rest of the UI is English.
-- **Fix Radix dialog warning.** `Missing Description or aria-describedby` appears in E2E logs.
-- **Settings cancellation state.** Switching provider and cancelling can leave the next modal open on the unsaved provider.
-- **Reduce canvas chunk size.** Main is ≈782 KB; the lazy canvas chunk is ≈1.5 MB.
+- **Reduce canvas chunk size.** Main is ≈794 KB; the lazy canvas chunk is ≈1.5 MB.
 
 ## P3 — product expansion
 
@@ -104,20 +108,20 @@ Snapshot: 2026-10-25, after `18fe960` (manual canvas persistence, five-snapshot 
 
 ## Recommended sequence
 
-1. Deploy Cloudflare Pages; enable Access for production and preview; run the deployed smoke test.
-2. Add test connection, provider links, a demo/sample prompt and the privacy notice.
-3. Re-run one live DeepSeek flow and one alternate provider.
-4. Reconcile manual XML with RichGraph; add the quota/durability/rollback edges.
-5. Add cost visibility, error reporting and an E2E release gate.
-6. Refresh model fallback behavior and narrow CSP.
-7. Improve import diagnostics, DI policy and layout visibility.
-8. Do mobile, language and accessibility polish; reduce bundle size.
+1. Re-run one live DeepSeek flow and one alternate provider on the current build.
+2. Reconcile manual XML with RichGraph.
+3. Extend rollback/redo and fallback manual preservation.
+4. Add cost visibility and local error diagnostics.
+5. Refresh model fallback behavior and narrow CSP when deployment resumes.
+6. Improve DI policy and layout-fallback visibility.
+7. Do mobile polish and reduce bundle size.
+8. Deploy Cloudflare Pages + Access when the user resumes release work.
 9. Build multi-diagram/overlays/vision only with a target user and fixture.
 
 ## Definition of done for v1
 
 - Generate, import, edit, explain, restore and export work end to end.
 - Every supported type round-trips; no silent data loss.
-- Private access is active and tested; plaintext repo ≠ private site.
-- Build, lint, 16 selfchecks, 17 unit tests and 22 local E2E tests pass.
+- Private access is active and tested when deployment resumes; plaintext repo ≠ private site.
+- Build, lint, 16 selfchecks, 28 unit tests and 25 local E2E tests pass.
 - Remaining limits are documented as known limitations, not active work.

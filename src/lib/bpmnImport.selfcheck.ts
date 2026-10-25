@@ -247,6 +247,24 @@ assert.equal(
 );
 assert(participantRoundTrip.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'Participant_1'), 'participant endpoint survives round-trip');
 
+const partialXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="ps"/><bpmn:task id="pt"/><bpmn:adHocSubProcess id="adhoc"/><bpmn:sequenceFlow id="pf1" sourceRef="ps" targetRef="pt"/><bpmn:sequenceFlow id="pf2" sourceRef="pt" targetRef="adhoc"/></bpmn:process></bpmn:definitions>`;
+const partial = await importBpmnXml(partialXml, 'partial.bpmn');
+assert(
+  partial.skipped.some((entry) => entry.includes('adhoc') && entry.includes('AdHocSubProcess')),
+  'unsupported node reported as skipped',
+);
+assert.deepEqual(
+  partial.graph.elements.map((element) => element.id).sort(),
+  ['ps', 'pt'],
+  'supported elements kept next to a skipped node',
+);
+assert.deepEqual(
+  partial.graph.flows.map((flow) => flow.id),
+  ['pf1'],
+  'flow to a skipped node dropped',
+);
+assert(partial.skipped.some((entry) => entry.includes('pf2')), 'dropped flow reported');
+
 const crossPool = await expectError(
   `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:collaboration id="c"><bpmn:participant id="p1" processRef="pr1"/><bpmn:participant id="p2" processRef="pr2"/></bpmn:collaboration><bpmn:process id="pr1"><bpmn:startEvent id="s1"/><bpmn:task id="t1"/><bpmn:endEvent id="e1"/><bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1"/><bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2"/></bpmn:process><bpmn:process id="pr2"><bpmn:startEvent id="s2"/><bpmn:task id="t2"/><bpmn:endEvent id="e2"/></bpmn:process></bpmn:definitions>`,
 );

@@ -10,4 +10,5 @@ export interface ProviderAdapter {
   maxOutputTokens: number;
   name: string;
   id: ProviderId;
+  keyUrl: string;
 }

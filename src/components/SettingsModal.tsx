@@ -12,8 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderList } from '@/lib/providers';
-import { fetchAvailableModels, fallbackModels } from '@/lib/providerModels';
+import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
+import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import sampleXml from '@/lib/fixtures/rich-laid-out.bpmn?raw';
 
 interface ModelRow {
   id: string;
@@ -23,9 +25,10 @@ interface ModelRow {
 interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onExploreSample?: () => void;
 }
 
-export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
+export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsModalProps) {
   const storedProvider = useAppStore((state) => state.provider);
   const configured = useAppStore((state) => state.isConfigured);
   const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
@@ -34,6 +37,10 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const { importBpmnFile } = useBpmnModeler();
 
   // Router-specific local state, hydrated from the persisted configuration.
   const [routerBaseUrl, setRouterBaseUrl] = useState(storedRouterBaseUrl);
@@ -50,16 +57,57 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
   const setRouterModels = useAppStore((state) => state.setRouterModels);
 
   const providers = useMemo(() => getProviderList(), []);
+  const selectedKeyUrl = providers.find((p) => p.id === selectedProvider)?.keyUrl ?? '';
 
   const handleProviderChange = (p: ProviderId) => {
     setSelectedProvider(p);
     setFetchError(null);
+    setTestResult(null);
     if (p === 'router') {
       setRouterBaseUrl(storedRouterBaseUrl);
       setModelRows(
         storedRouterModels.length > 0
           ? storedRouterModels.map((m) => ({ id: m.id, label: m.label }))
           : [{ id: '', label: '' }]
+      );
+    }
+  };
+
+  // Closing the dialog drops unsaved local state so reopening starts from the stored config.
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      // Read the store directly: a save just updated it, but this render still holds the old value.
+      setSelectedProvider(useAppStore.getState().provider);
+      setApiKey('');
+      setFetchError(null);
+      setTestResult(null);
+      setSampleError(null);
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const handleTestConnection = async () => {
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey) return;
+
+    setIsTesting(true);
+    setTestResult(null);
+    const result = await testProviderConnection(selectedProvider, trimmedKey, routerBaseUrl);
+    setTestResult(
+      result.ok ? { ok: true, message: 'Connection OK' } : { ok: false, message: result.error }
+    );
+    setIsTesting(false);
+  };
+
+  const handleExploreSample = async () => {
+    setSampleError(null);
+    try {
+      await importBpmnFile(sampleXml, 'sample.bpmn');
+      onExploreSample?.();
+      handleOpenChange(false);
+    } catch (error) {
+      setSampleError(
+        error instanceof Error ? error.message : 'Could not load the sample diagram'
       );
     }
   };
@@ -78,7 +126,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     storeSetRouterBaseUrl(trimmedBaseUrl);
     setRouterModels(validModels);
     setApiKey('');
-    onOpenChange(false);
+    handleOpenChange(false);
   };
 
   const handleClearKey = () => {
@@ -100,21 +148,19 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     setFetchError(null);
 
     try {
+      const models = await fetchAvailableModels(selectedProvider, apiKey.trim());
       setProvider(selectedProvider);
       saveApiKey(apiKey.trim());
-
-      const models = await fetchAvailableModels(selectedProvider, apiKey.trim());
       setAvailableModels(models);
 
       setApiKey('');
-      onOpenChange(false);
+      handleOpenChange(false);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch models';
       setFetchError(errorMessage);
-
-      setProvider(selectedProvider);
-      saveApiKey(apiKey.trim());
-      setAvailableModels(fallbackModels[selectedProvider]);
+      // Do not persist a key that failed validation. Keeping the modal open and
+      // the previous configuration intact is safer for a non-technical user.
+      setAvailableModels([]);
     } finally {
       setIsFetching(false);
     }
@@ -141,7 +187,7 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
     selectedProvider === 'router' ? isRouterSaveDisabled : !apiKey.trim() || isFetching;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>AI Provider Configuration</DialogTitle>
@@ -160,7 +206,9 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-amber-900 font-medium">Warning</p>
                 <p className="text-xs text-amber-800 mt-0.5">{fetchError}</p>
-                <p className="text-xs text-amber-700 mt-1">Using fallback models instead.</p>
+                <p className="text-xs text-amber-700 mt-1">
+                  The key was not saved. Check the key or use Test connection.
+                </p>
               </div>
             </div>
           )}
@@ -183,7 +231,19 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-slate-500">{providerDescriptions[selectedProvider]}</p>
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-xs text-slate-500">{providerDescriptions[selectedProvider]}</p>
+              {selectedKeyUrl && (
+                <a
+                  href={selectedKeyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex-shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                >
+                  Get a key
+                </a>
+              )}
+            </div>
           </div>
 
           {/* Router: Base URL */}
@@ -208,20 +268,42 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
             <label htmlFor="api-key" className="text-sm font-medium text-slate-900">
               API Key
             </label>
-            <Input
-              id="api-key"
-              type="password"
-              placeholder={`Enter your ${selectedProvider === 'router' ? 'proxy' : selectedProvider} API key`}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !isFetching) {
-                  handleSave();
-                }
-              }}
-              disabled={isFetching}
-              className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500"
-            />
+            <div className="flex gap-2 items-center">
+              <Input
+                id="api-key"
+                type="password"
+                placeholder={`Enter your ${selectedProvider === 'router' ? 'proxy' : selectedProvider} API key`}
+                value={apiKey}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setTestResult(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !isFetching) {
+                    handleSave();
+                  }
+                }}
+                disabled={isFetching}
+                className="flex-1 bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleTestConnection}
+                disabled={!apiKey.trim() || isTesting || isFetching}
+                className="flex-shrink-0"
+              >
+                {isTesting ? 'Testing...' : 'Test connection'}
+              </Button>
+            </div>
+            {testResult && (
+              <p
+                className={`text-xs ${testResult.ok ? 'text-emerald-600' : 'text-red-600'}`}
+                role="status"
+              >
+                {testResult.message}
+              </p>
+            )}
             <p className="text-xs text-slate-500">
               Stored in this browser. Requests go directly to your AI provider; no app server sees
               the key. Prompts and diagram contents are sent to that provider.
@@ -269,9 +351,25 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
               </button>
             </div>
           )}
+
+          {sampleError && (
+            <p className="text-xs text-red-600" role="status">
+              {sampleError}
+            </p>
+          )}
         </div>
 
         <div className="pt-2 border-t border-slate-200">
+          <details className="mb-3 text-xs text-slate-500">
+            <summary className="cursor-pointer font-medium text-slate-600">
+              Supported BPMN import
+            </summary>
+            <p className="mt-1 leading-relaxed">
+              Imports tasks, events, gateways, subprocesses, transactions, call activities,
+              boundary events, pools, nested lanes, data objects, artifacts and sequence/message/
+              association flows. Unsupported elements are skipped and listed after import.
+            </p>
+          </details>
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs text-slate-500">
               Tip: the semantic pipeline needs a model with strong JSON output (for example a recent
@@ -290,9 +388,14 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
         </div>
 
         <DialogFooter className="flex gap-2 justify-end">
+          {!configured && (
+            <Button variant="secondary" onClick={handleExploreSample} disabled={isFetching}>
+              Explore sample
+            </Button>
+          )}
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleOpenChange(false)}
             disabled={isFetching}
           >
             Cancel

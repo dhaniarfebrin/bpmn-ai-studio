@@ -10,6 +10,7 @@ type CanvasDraft = {
 // XML last written by the app. A canvas owner (bpmn-js) fires change events for
 // programmatic imports too; those must not become manual drafts.
 let lastProgrammaticXml: string | null = null;
+const resetListeners = new Set<() => void>();
 
 function getStorage(): Storage | null {
   try {
@@ -78,6 +79,13 @@ export function loadCanvasDraft(baseUpdatedAt: string): string | null {
 
 export function clearCanvasDraft(): void {
   getStorage()?.removeItem(STORAGE_KEY);
+  for (const listener of resetListeners) listener();
+}
+
+/** Notifies the canvas owner when a programmatic replacement clears the draft. */
+export function onCanvasDraftCleared(listener: () => void): () => void {
+  resetListeners.add(listener);
+  return () => resetListeners.delete(listener);
 }
 
 export const CANVAS_DRAFT_STORAGE_KEY = STORAGE_KEY;

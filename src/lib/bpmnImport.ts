@@ -24,6 +24,8 @@ export class BpmnImportError extends Error {
 export interface BpmnImportResult {
   graph: RichGraphType;
   warnings: string[];
+  /** Elements and flows dropped because BPMN does not support them yet. */
+  skipped: string[];
 }
 
 const SUPPORTED_NODES: Record<string, true> = {
@@ -127,8 +129,8 @@ function basename(fileName: string): string {
 /**
  * Reads the supported semantic subset of a BPMN 2.0 file into RichGraph.
  * DI is intentionally ignored: placement is recomputed by the layout stage.
- * Structures that cannot be represented losslessly are rejected instead of
- * being silently dropped.
+ * Unsupported elements are reported in `skipped` instead of failing the
+ * import; structural conflicts that are not caused by them are still rejected.
  */
 export async function importBpmnXml(
   xml: string,
@@ -136,7 +138,16 @@ export async function importBpmnXml(
 ): Promise<BpmnImportResult> {
   const issues: string[] = [];
   const warnings: string[] = [];
+  const skipped: string[] = [];
   const fail = (message: string) => issues.push(message);
+  // Ids of unsupported elements and of the flows touching them, so that a
+  // skip never escalates into a "missing element" failure.
+  const skippedIds = new Set<string>();
+  const skippedFlowIds = new Set<string>();
+  const skip = (raw: ModdleElement, reason: string, ids: Set<string>) => {
+    skipped.push(`${raw.$type} ${raw.id ?? '?'} skipped: ${reason}`);
+    if (raw.id) ids.add(raw.id);
+  };
 
   let root: ModdleElement;
   try {
@@ -290,12 +301,13 @@ export async function importBpmnXml(
       addElement({ id, type: 'bpmn:Group', name });
       return;
     }
-    fail(`unsupported artifact ${raw.$type} ${id}`);
+    skip(raw, 'unsupported artifact', skippedIds);
   };
 
   const parseEventDefinition = (
     raw: ModdleElement,
   ): {
+    skipped?: true;
     eventDefinition?: RichGraphElement['eventDefinition'];
     linkName?: string;
     timer?: RichGraphElement['timer'];
@@ -338,10 +350,12 @@ export async function importBpmnXml(
           condition: bodyText(ref(definition, 'condition')),
         };
       default:
-        fail(
-          `${raw.id ?? '?'} uses unsupported event definition ${definition.$type.replace('bpmn:', '')}`,
+        skip(
+          raw,
+          `unsupported event definition ${definition.$type.replace('bpmn:', '')}`,
+          skippedIds,
         );
-        return {};
+        return { skipped: true };
     }
   };
 
@@ -394,7 +408,7 @@ export async function importBpmnXml(
       return;
     }
     if (!SUPPORTED_NODES[type]) {
-      fail(`unsupported BPMN element ${type.replace('bpmn:', '')} ${raw.id ?? '?'}`);
+      skip(raw, 'unsupported BPMN element', skippedIds);
       return;
     }
     const id = raw.id;
@@ -405,6 +419,7 @@ export async function importBpmnXml(
     const isSubprocess = type === 'bpmn:SubProcess' || type === 'bpmn:Transaction';
 
     const event = parseEventDefinition(raw);
+    if (event.skipped) return;
     const loop = parseLoop(raw);
     const laneId = laneByNode.get(id) ?? inheritedLaneId;
     const node: RichGraphElement = {
@@ -575,7 +590,7 @@ export async function importBpmnXml(
   // Lane membership must resolve, and subprocess children inherit their parent's
   // lane when the file leaves them out.
   for (const nodeId of laneByNode.keys()) {
-    if (!elementById.has(nodeId)) {
+    if (!elementById.has(nodeId) && !skippedIds.has(nodeId)) {
       fail(`lane references missing element ${nodeId}`);
     }
   }
@@ -618,6 +633,14 @@ export async function importBpmnXml(
     const to = refId(raw.element, 'targetRef');
     if (!from || !to) {
       fail(`${raw.kind} flow ${id} has an unresolved endpoint`);
+      continue;
+    }
+    if (skippedIds.has(from) || skippedIds.has(to)) {
+      skip(
+        raw.element,
+        `references skipped element ${skippedIds.has(from) ? from : to}`,
+        skippedFlowIds,
+      );
       continue;
     }
     const fromIsPool = poolIds.has(from);
@@ -692,7 +715,7 @@ export async function importBpmnXml(
   }
 
   for (const flowId of defaultFlows) {
-    if (!flows.some((flow) => flow.id === flowId)) {
+    if (!flows.some((flow) => flow.id === flowId) && !skippedFlowIds.has(flowId)) {
       fail(`default flow ${flowId} does not exist`);
     }
   }
@@ -723,7 +746,7 @@ export async function importBpmnXml(
   };
 
   try {
-    return { graph: RichGraph.parse(graph), warnings };
+    return { graph: RichGraph.parse(graph), warnings, skipped };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new BpmnImportError([`internal graph validation failed: ${message}`]);

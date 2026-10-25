@@ -74,27 +74,31 @@ export function FloatingPromptCard({
           </div>
         )}
 
-        {/* Model selector */}
-        {isConfigured && (
+        {/* Model selector / restore row */}
+        {(isConfigured || canRestore) && (
           <div className="px-4 pt-3 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <label htmlFor="model-float" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                Model
-              </label>
-              <select
-                id="model-float"
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                disabled={isLoading}
-                className="flex-1 px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-              >
-                <option value="">Default: {defaultModel}</option>
-                {availableModels.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {model.label}
-                  </option>
-                ))}
-              </select>
+              {isConfigured && (
+                <>
+                  <label htmlFor="model-float" className="text-xs font-medium text-slate-500 whitespace-nowrap">
+                    Model
+                  </label>
+                  <select
+                    id="model-float"
+                    value={selectedModel}
+                    onChange={(e) => setSelectedModel(e.target.value)}
+                    disabled={isLoading}
+                    className="flex-1 px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    <option value="">Default: {defaultModel}</option>
+                    {availableModels.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.label}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
               {canRestore && (
                 <button
                   type="button"
@@ -102,7 +106,7 @@ export function FloatingPromptCard({
                   disabled={isLoading}
                   title="Restore previous diagram"
                   aria-label="Restore previous diagram"
-                  className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`${isConfigured ? '' : 'ml-auto '}flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                 </button>

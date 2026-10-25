@@ -23,14 +23,8 @@ export function getAdapter(providerId: ProviderId): ProviderAdapter {
   return adapter;
 }
 
-export function getProviderList(): Array<{ id: ProviderId; name: string }> {
-  return [
-    { id: 'openai', name: 'OpenAI' },
-    { id: 'anthropic', name: 'Anthropic (Claude)' },
-    { id: 'gemini', name: 'Google Gemini' },
-    { id: 'deepseek', name: 'DeepSeek' },
-    { id: 'router', name: 'Custom Router' },
-  ];
+export function getProviderList(): Array<{ id: ProviderId; name: string; keyUrl: string }> {
+  return Object.values(providerRegistry).map(({ id, name, keyUrl }) => ({ id, name, keyUrl }));
 }
 
 export function getProviderDisplayName(id: ProviderId): string {

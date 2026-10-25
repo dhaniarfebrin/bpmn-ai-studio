@@ -189,6 +189,14 @@ const server = http.createServer(async (req, res) => {
     res.end('{"ok":true}');
     return;
   }
+  if (req.url === '/v1/models') {
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'access-control-allow-origin': '*',
+    });
+    res.end(JSON.stringify({ data: [{ id: 'mock' }] }));
+    return;
+  }
   if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
     res.writeHead(404);
     res.end();

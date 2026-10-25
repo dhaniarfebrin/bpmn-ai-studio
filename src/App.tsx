@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
+import { OnboardingGate } from '@/components/OnboardingGate';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
@@ -12,7 +13,10 @@ const BpmnCanvas = lazy(() =>
 
 function App() {
   const isConfigured = useAppStore((state) => state.isConfigured);
+  const hasAcknowledgedPrivacy = useAppStore((state) => state.hasAcknowledgedPrivacy);
+  const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [setupSuppressed, setSetupSuppressed] = useState(false);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-slate-100">
@@ -36,9 +40,24 @@ function App() {
         >
           <Settings className="w-4 h-4" />
         </button>
-      </BpmnModelerProvider>
 
-      <SettingsModal open={!isConfigured || settingsOpen} onOpenChange={setSettingsOpen} />
+        <OnboardingGate
+          open={!hasAcknowledgedPrivacy}
+          onAcknowledge={acknowledgePrivacy}
+        />
+
+        <SettingsModal
+          open={
+            hasAcknowledgedPrivacy &&
+            (settingsOpen || (!isConfigured && !setupSuppressed))
+          }
+          onOpenChange={setSettingsOpen}
+          onExploreSample={() => {
+            setSetupSuppressed(true);
+            setSettingsOpen(false);
+          }}
+        />
+      </BpmnModelerProvider>
     </div>
   );
 }

@@ -26,6 +26,8 @@ interface AppState {
   provider: ProviderId;
   apiKey: string;
   isConfigured: boolean;
+  hasAcknowledgedPrivacy: boolean;
+  acknowledgePrivacy: () => void;
   propertiesPanelCollapsed: boolean;
   availableModels: ModelOption[];
   routerBaseUrl: string;
@@ -49,6 +51,8 @@ export const useAppStore = create<AppState>()(
       provider: 'openai',
       apiKey: '',
       isConfigured: false,
+      hasAcknowledgedPrivacy: false,
+      acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
       propertiesPanelCollapsed: false,
       availableModels: [],
       routerBaseUrl: '',
@@ -75,8 +79,18 @@ export const useAppStore = create<AppState>()(
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
         const normalized = normalizeRichGraph(g);
-        saveRichGraph(normalized);
-        set({ richGraph: normalized });
+        const saved = saveRichGraph(normalized);
+        set((state) => ({
+          richGraph: normalized,
+          ...(saved
+            ? {}
+            : {
+                bpmnImportWarnings: [
+                  ...state.bpmnImportWarnings,
+                  'Browser storage is full. The diagram is still open; export it and clear space.',
+                ],
+              }),
+        }));
       },
       clearRichGraph: () => {
         clearStoredRichGraph();

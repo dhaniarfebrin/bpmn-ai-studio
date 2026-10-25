@@ -17,7 +17,11 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
-import { clearCanvasDraft, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
+import {
+  clearCanvasDraft,
+  onCanvasDraftCleared,
+  saveCanvasDraftIfManual,
+} from '@/lib/canvasDraftStorage';
 import { BpmnImporterModule } from './BpmnImporterModule';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
@@ -40,6 +44,12 @@ export function BpmnCanvas() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const canvasRef = useRef<any>(null);
   const propertiesPanelRef = useRef<HTMLDivElement>(null);
+  // Last XML written as a manual draft, with the RichGraph revision it belongs
+  // to. pagehide flushes it synchronously because an in-flight saveXML promise
+  // does not survive page teardown.
+  const lastSavedDraftRef = useRef<{ xml: string; baseUpdatedAt: string } | null>(
+    null
+  );
   
   const [zoom, setZoom] = useState(1);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -99,7 +109,10 @@ export function BpmnCanvas() {
       if (!graph) return;
       try {
         const { xml } = await activeModeler.saveXML({ format: true });
-        if (xml) saveCanvasDraftIfManual(xml, graph.meta.updatedAt);
+        if (!xml) return;
+        if (saveCanvasDraftIfManual(xml, graph.meta.updatedAt)) {
+          lastSavedDraftRef.current = { xml, baseUpdatedAt: graph.meta.updatedAt };
+        }
       } catch {
         // Draft persistence is best-effort; the canvas stays usable.
       }
@@ -111,16 +124,29 @@ export function BpmnCanvas() {
       }
       void saveDraft();
     };
+    // Synchronous last-write flush: no promise, so it completes before teardown.
+    // Skipped when the graph moved to a new revision (programmatic import), so a
+    // pre-import canvas is never resurrected over a newer graph.
+    const flushDraftOnPageHide = () => {
+      const saved = lastSavedDraftRef.current;
+      if (!saved) return;
+      const graph = useAppStore.getState().richGraph;
+      if (!graph || graph.meta.updatedAt !== saved.baseUpdatedAt) return;
+      saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt);
+    };
     const onCommandStackChanged = () => {
       if (draftTimer !== null) window.clearTimeout(draftTimer);
-      draftTimer = window.setTimeout(flushDraft, 350);
+      draftTimer = window.setTimeout(flushDraft, 250);
     };
     activeModeler.on('commandStack.changed', onCommandStackChanged);
+    const unsubscribeDraftReset = onCanvasDraftCleared(() => {
+      lastSavedDraftRef.current = null;
+    });
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushDraft();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', flushDraft);
+    window.addEventListener('pagehide', flushDraftOnPageHide);
 
     // 2.6. Forward import warnings from the modeler to the store
     const onImportWarnings = ({ warnings }: { warnings: string[] }) => {
@@ -196,9 +222,10 @@ export function BpmnCanvas() {
       activeModeler.off('canvas.viewbox.changed', onZoomChange);
       activeModeler.off('bpmn-import.warnings', onImportWarnings);
       activeModeler.off('commandStack.changed', onCommandStackChanged);
+      unsubscribeDraftReset();
       if (draftTimer !== null) window.clearTimeout(draftTimer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', flushDraft);
+      window.removeEventListener('pagehide', flushDraftOnPageHide);
       setModeler(null);
       activeModeler.destroy();
       if (modelerRef.current === activeModeler) modelerRef.current = null;
@@ -279,6 +306,7 @@ export function BpmnCanvas() {
       try {
         clearRichGraph();
         clearCanvasDraft();
+        lastSavedDraftRef.current = null;
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
         if (canvasRef.current) {
