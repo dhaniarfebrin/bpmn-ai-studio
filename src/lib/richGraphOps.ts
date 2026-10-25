@@ -97,8 +97,10 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   }
 
   const elementIds = new Set(elements.map((element) => element.id));
+  const participantIds = new Set((next.pools ?? []).map((pool) => pool.id));
   for (const flow of flows) {
-    if (!elementIds.has(flow.from) || !elementIds.has(flow.to)) {
+    const known = (id: string) => elementIds.has(id) || participantIds.has(id);
+    if (!known(flow.from) || !known(flow.to)) {
       fail(`flow ${flow.id} has a dangling endpoint.`);
     }
   }
