@@ -10,7 +10,7 @@ async function resetDiagram(page: Page) {
     .toBeNull();
 }
 
-const restoreButton = (page: Page) => page.getByRole('button', { name: /^Restore previous diagram/ });
+const restoreButton = (page: Page) => page.getByRole('button', { name: /^Undo last AI change/ });
 
 test('reset starts a clean session', async ({ page }) => {
   await openApp(page);

@@ -142,11 +142,12 @@ export function FloatingPromptCard({
                   type="button"
                   onClick={onRestore}
                   disabled={isLoading}
-                  title={`Restore previous diagram (${snapshotCount} saved)`}
-                  aria-label={`Restore previous diagram, ${snapshotCount} saved`}
+                  title={`Undo the last AI change (${snapshotCount} saved)`}
+                  aria-label={`Undo last AI change, ${snapshotCount} saved`}
                   className={`${isConfigured || usageLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Undo2 className="w-3.5 h-3.5" />
+                  <span className="text-xs">Undo AI change</span>
                   <span className="text-[10px] tabular-nums">{snapshotCount}</span>
                 </button>
               )}
@@ -155,8 +156,8 @@ export function FloatingPromptCard({
                   type="button"
                   onClick={onRedo}
                   disabled={isLoading}
-                  title="Redo the restore"
-                  aria-label="Redo the restore"
+                  title="Redo AI change"
+                  aria-label="Redo AI change"
                   className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Redo2 className="w-3.5 h-3.5" />
@@ -215,7 +216,7 @@ export function FloatingPromptCard({
             }}
             placeholder={
               isConfigured
-                ? 'Describe your BPMN diagram... (Shift+Enter for a new line)'
+                ? 'Describe a process in your own words… (Shift+Enter for a new line)'
                 : 'Configure API key in settings first'
             }
             disabled={!isConfigured || isLoading}

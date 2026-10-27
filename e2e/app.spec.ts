@@ -124,7 +124,10 @@ test('warns when a group reference has no matching frame', async ({ page }) => {
   await importCoverage(page);
 
   await submit(page, 'Put the manual check in a frame without a frame.');
-  await expect(page.getByText(/group Manual Step has no matching frame/)).toBeVisible();
+  // Normalize repairs are logged as diagnostics, not shown in the amber banner.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? ''))
+    .toMatch(/Auto-fixed[\s\S]*has no matching frame/);
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 
   const graph = await page.evaluate(() =>
@@ -476,7 +479,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
     )
     .toBe(true);
 
-  await page.getByRole('button', { name: 'Restore previous diagram' }).click();
+  await page.getByRole('button', { name: /^Undo last AI change/ }).click();
   const restoreDialog = page.getByRole('dialog');
   await expect(restoreDialog).toContainText('Restore previous diagram?');
   await restoreDialog.getByRole('button', { name: 'Restore diagram' }).click();
@@ -492,7 +495,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
     .toBe(false);
 
   // Undo the restore itself.
-  await page.getByRole('button', { name: 'Redo the restore' }).click();
+  await page.getByRole('button', { name: 'Redo AI change' }).click();
   await expect
     .poll(async () =>
       page.evaluate(() => {

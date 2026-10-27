@@ -35,6 +35,7 @@ import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpm
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { withElementNames } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
   loadCanvasDraft,
@@ -363,7 +364,7 @@ export function useChatLogic() {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...imported.skipped.map((entry) => `Skipped: ${entry}`),
+          ...imported.skipped.map((entry) => `Skipped: ${withElementNames(entry, imported.graph)}`),
         ]);
       }
 
@@ -544,6 +545,7 @@ export function useChatLogic() {
                 ...bpmnImportWarnings,
                 `Manual canvas items outside the supported subset stay out of the AI context: ${live.skipped
                   .slice(0, 3)
+                  .map((entry) => withElementNames(entry, live.graph))
                   .join('; ')}`,
               ]);
               recordDiagnostic(
@@ -629,12 +631,9 @@ export function useChatLogic() {
       const finalNormalized = normalizeRichGraph(result);
       const finalIssues = validateGraphSemantics(finalNormalized.graph);
       const semanticBlocked = finalIssues.some((issue) => issue.severity === 'error');
-      const syncWarnings = [
-        ...finalNormalized.warnings.map((warning) => warning.message),
-        ...finalIssues
-          .filter((issue) => issue.severity === 'warning')
-          .map((issue) => `Semantic: ${issue.message}`),
-      ];
+      const syncWarnings = finalIssues
+        .filter((issue) => issue.severity === 'warning')
+        .map((issue) => withElementNames(issue.message, finalNormalized.graph));
 
       // Local approval gate for structural changes. Property-only edits stay
       // frictionless; anything that adds/removes/reconnects asks first.
@@ -817,6 +816,13 @@ export function useChatLogic() {
         );
         setRichGraph(nextGraph);
 
+        if (incrementalApplied && finalNormalized.warnings.length > 0) {
+          recordDiagnostic(
+            'info',
+            'Auto-fixed',
+            finalNormalized.warnings.map((warning) => warning.message).join('; '),
+          );
+        }
         if (incrementalApplied && syncWarnings.length > 0) {
           const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
           setBpmnImportWarnings([
