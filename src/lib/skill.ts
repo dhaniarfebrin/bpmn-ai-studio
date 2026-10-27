@@ -140,6 +140,11 @@ Compact example (no coordinates):
 - Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every process step, event, flow and artifact you identified.
 - Output ONLY the raw JSON object.`;
 
+export const RICH_GRAPH_IMAGE_ADDENDUM = `
+
+## Image input
+The user attached an image of a process (a sketch, whiteboard photo or diagram). Read its labels and arrows, and model the process it shows. Ignore the positions and sizes of shapes in the image; never output coordinates. If part of the image is unreadable, make the most reasonable choice and say so in the summary.`;
+
 export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You receive the current RichGraph and a user edit request. Return the FULL updated RichGraph — not a patch, not a diff. Output raw JSON only — NO markdown fences, NO prose.
 
 ## Input format

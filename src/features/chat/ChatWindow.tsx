@@ -59,6 +59,10 @@ export function ChatWindow() {
         onRedo={() => void actions.redoPrevious()}
         onSubmit={handleSubmit}
         inputRef={inputRef}
+        attachment={state.attachment}
+        supportsImages={state.supportsImages}
+        onAttach={actions.attachImage}
+        onRemoveAttachment={actions.removeAttachment}
         error={state.error}
         renderError={state.renderError}
         lastFailedInput={state.lastFailedInput}
