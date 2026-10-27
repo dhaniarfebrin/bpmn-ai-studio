@@ -1,74 +1,19 @@
 import path from 'node:path';
-import { test, expect, type Page } from '@playwright/test';
-
-const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
-const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
-const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
-const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
-const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
-const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn');
-const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/v1`;
-
-async function openApp(page: Page) {
-  await page.addInitScript((baseUrl) => {
-    localStorage.setItem(
-      'bpmn-ai-storage',
-      JSON.stringify({
-        state: {
-          provider: 'router',
-          apiKey: 'test-key',
-          isConfigured: true,
-          hasAcknowledgedPrivacy: true,
-          propertiesPanelCollapsed: true,
-          availableModels: [],
-          routerBaseUrl: baseUrl,
-          routerModels: [{ id: 'mock', label: 'Mock' }],
-        },
-        version: 0,
-      }),
-    );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
-    localStorage.removeItem('bpmn-studio.chat.v1');
-  }, MOCK_BASE_URL);
-  await page.goto('/');
-  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
-  await page.selectOption('#model-float', 'mock');
-}
-
-async function importCoverage(page: Page) {
-  await page.setInputFiles('input[type=file]', FIXTURE);
-  await expect(page.locator('.djs-element').first()).toBeVisible();
-  await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
-    .toBe(true);
-}
-
-async function send(page: Page, text: string) {
-  const input = page.locator('textarea[placeholder^="Describe"]');
-  await input.fill(text);
-  await input.press('Enter');
-}
-
-async function chatLength(page: Page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length);
-}
-
-async function waitAssistant(page: Page, before: number) {
-  await page.waitForFunction(
-    (length) => {
-      const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
-      return chat.length > length && chat[chat.length - 1]?.role === 'assistant';
-    },
-    before,
-    { timeout: 20_000 },
-  );
-}
-
-async function submit(page: Page, text: string) {
-  const before = await chatLength(page);
-  await send(page, text);
-  await waitAssistant(page, before);
-}
+import { test, expect } from '@playwright/test';
+import {
+  EVENT_SUBPROCESS_FIXTURE,
+  MOCK_BASE_URL,
+  NESTED_BOUNDARY_FIXTURE,
+  NESTED_LANES_FIXTURE,
+  PARTICIPANT_MESSAGE_FIXTURE,
+  TRANSACTION_FIXTURE,
+  chatLength,
+  importCoverage,
+  openApp,
+  send,
+  submit,
+  waitAssistant,
+} from './helpers';
 
 test('shows the privacy gate before the first prompt', async ({ page }) => {
   await page.addInitScript(() => {

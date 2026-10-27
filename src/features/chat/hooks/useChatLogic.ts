@@ -11,15 +11,17 @@ import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import {
+  captureCanvasPositions,
+  fitCanvas,
+  readXml,
+  renderToModeler,
+  restoreCanvasPositions,
+  type ModelerLike,
+  type ShapePosition,
+} from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
-import { diffGraphs, sameContainers, type GraphOp } from '@/lib/graphDiff';
-import { graphToXml } from '@/lib/graphToXml';
-import { validateBpmnXml } from '@/lib/bpmnValidate';
-import type { ModdleLike } from '@/lib/bpmnValidate';
-import { autoLayoutXml } from '@/lib/autoLayout';
-import { validateLayoutXml } from '@/lib/layoutValidate';
-import type { LayoutValidation } from '@/lib/layoutValidate';
-import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
+import { diffGraphs, sameContainers } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { alignContainerIds } from '@/lib/containerIds';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
@@ -43,12 +45,8 @@ import {
 import type { ChatMessage, CompletionNotice } from '../types';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
+import { describeOps, summarizeOps } from '../opsSummary';
 
-// bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
-// validator message is advisory, so the import must still be attempted.
-const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
-
-const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
 const QUESTION_RE =
@@ -56,295 +54,6 @@ const QUESTION_RE =
 
 function looksLikeQuestion(prompt: string): boolean {
   return prompt.includes('?') || QUESTION_RE.test(prompt);
-}
-
-function summarizeOps(ops: GraphOp[]): string {
-  const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
-  const parts: string[] = [];
-  const created = count('create-element');
-  const removed = count('remove-element');
-  const updated = count('update-element');
-  const flowChanges = count('create-flow') + count('remove-flow') + count('update-flow');
-  if (created) parts.push(`${created} elements added`);
-  if (removed) parts.push(`${removed} elements removed`);
-  if (updated) parts.push(`${updated} elements updated`);
-  if (flowChanges) parts.push(`${flowChanges} flow changes`);
-  return parts.join(', ') || 'metadata-only change';
-}
-
-function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): string[] {
-  const prevById = new Map(prev.elements.map((element) => [element.id, element] as const));
-  const nextById = new Map(next.elements.map((element) => [element.id, element] as const));
-  const label = (element: { type: string; id: string; name: string } | undefined) =>
-    element
-      ? `${element.type.replace('bpmn:', '')} "${element.name || element.id}"`
-      : 'element';
-  const details: string[] = [];
-
-  // Pools and lanes are outside GraphOp. A structural review must name them,
-  // otherwise a lane-only change looks like an unrelated element update.
-  const prevPools = new Map((prev.pools ?? []).map((pool) => [pool.id, pool] as const));
-  const nextPools = new Map((next.pools ?? []).map((pool) => [pool.id, pool] as const));
-  for (const pool of nextPools.values()) {
-    if (!prevPools.has(pool.id)) details.push(`Added pool "${pool.name}"`);
-  }
-  for (const pool of prevPools.values()) {
-    if (!nextPools.has(pool.id)) details.push(`Removed pool "${pool.name}"`);
-  }
-  const prevLanes = new Map((prev.lanes ?? []).map((lane) => [lane.id, lane] as const));
-  const nextLanes = new Map((next.lanes ?? []).map((lane) => [lane.id, lane] as const));
-  for (const lane of nextLanes.values()) {
-    const previous = prevLanes.get(lane.id);
-    if (!previous) details.push(`Added lane "${lane.name}"`);
-    else if (previous.name !== lane.name) details.push(`Renamed lane "${previous.name}" to "${lane.name}"`);
-  }
-  for (const lane of prevLanes.values()) {
-    if (!nextLanes.has(lane.id)) details.push(`Removed lane "${lane.name}"`);
-  }
-  if (prev.process.kind !== next.process.kind) {
-    details.push(`Changed process kind to ${next.process.kind}`);
-  }
-
-  for (const op of ops) {
-    if (op.kind === 'create-element') details.push(`Added ${label(op.element)}`);
-    else if (op.kind === 'remove-element') details.push(`Removed ${label(prevById.get(op.id))}`);
-    else if (op.kind === 'update-element') details.push(`Updated ${label(nextById.get(op.id))}`);
-    else if (op.kind === 'create-flow') details.push(`Added flow ${op.flow.id}`);
-    else if (op.kind === 'remove-flow') details.push(`Removed flow ${op.id}`);
-    else if (op.kind === 'update-flow') details.push(`Updated flow ${op.id}`);
-  }
-  const MAX = 8;
-  return details.length > MAX
-    ? [...details.slice(0, MAX), `+${details.length - MAX} more changes`]
-    : details;
-}
-
-type ConnectionElement = {
-  id: string;
-  waypoints: unknown[];
-  di?: { waypoint?: unknown };
-};
-type ElementRegistryLike = { getAll: () => unknown[] };
-type ModelingLike = { layoutConnection: (connection: ConnectionElement) => void };
-type CommandStackLike = { clear: () => void };
-
-type ModelerLike = {
-  importXML: (xml: string) => Promise<unknown>;
-  saveXML: (opts?: { format?: boolean }) => Promise<{ xml?: string }>;
-  get: (name: string) => unknown;
-};
-
-// Serializes the live canvas; a failed save must not block the chat flow.
-async function readXml(modeler: unknown): Promise<string | null> {
-  try {
-    const { xml } = await (modeler as ModelerLike).saveXML({ format: true });
-    return xml ?? null;
-  } catch {
-    return null;
-  }
-}
-
-// bpmn-js service locator is untyped; each call names the shape it expects.
-function service<T>(modeler: ModelerLike, name: string): T {
-  return modeler.get(name) as T;
-}
-
-function isConnection(el: unknown): el is ConnectionElement {
-  return (
-    typeof el === 'object' &&
-    el !== null &&
-    'waypoints' in el &&
-    Array.isArray(el.waypoints) &&
-    'id' in el &&
-    typeof el.id === 'string'
-  );
-}
-
-// Fallback for edges that arrive without waypoints; auto-layout output already
-// carries them, so those connections are skipped below.
-function layoutConnections(modeler: ModelerLike): void {
-  const connections = service<ElementRegistryLike>(modeler, 'elementRegistry')
-    .getAll()
-    .filter(isConnection)
-    .sort((a, b) => a.id.localeCompare(b.id));
-  if (connections.length === 0) return;
-
-  const modeling = service<ModelingLike>(modeler, 'modeling');
-  for (const connection of connections) {
-    // The importer invents a mid-to-mid route when the XML has no edge
-    // waypoints; only those connections need real routing.
-    const diWaypoints = connection.di?.waypoint;
-    if (Array.isArray(diWaypoints) && diWaypoints.length >= 2) continue;
-    try {
-      modeling.layoutConnection(connection);
-    } catch {
-      // A single unroutable connection must not abort the rest.
-    }
-  }
-  service<CommandStackLike>(modeler, 'commandStack').clear();
-}
-
-type ShapePosition = { x: number; y: number };
-type LayoutShape = { id?: string; type?: string; x?: number; y?: number; parent?: { type?: string } };
-
-function captureCanvasPositions(modeler: unknown): Map<string, ShapePosition> {
-  const positions = new Map<string, ShapePosition>();
-  try {
-    const registry = (
-      modeler as { get: (name: string) => { getAll: () => unknown[] } }
-    ).get('elementRegistry');
-    for (const raw of registry.getAll()) {
-      const shape = raw as LayoutShape;
-      if (!shape.id || shape.type === 'label' || shape.type === 'bpmn:BoundaryEvent') continue;
-      if (shape.type === 'bpmn:Lane' || shape.type === 'bpmn:Participant') continue;
-      if (shape.type === 'bpmn:SubProcess' || shape.type === 'bpmn:Transaction') continue;
-      if (typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
-      positions.set(shape.id, { x: shape.x, y: shape.y });
-    }
-  } catch {
-    return new Map();
-  }
-  return positions;
-}
-
-function restoreCanvasPositions(modeler: unknown, positions: Map<string, ShapePosition>): void {
-  if (positions.size === 0) return;
-  try {
-    const m = modeler as {
-      get: (name: string) => unknown;
-    };
-    const registry = m.get('elementRegistry') as {
-      get: (id: string) => LayoutShape | undefined;
-      getAll: () => unknown[];
-    };
-    const modeling = m.get('modeling') as {
-      moveElements: (elements: unknown[], delta: { x: number; y: number }) => void;
-      layoutConnection: (connection: unknown) => void;
-    };
-    for (const [id, saved] of positions) {
-      const shape = registry.get(id);
-      if (!shape || typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
-      const dx = saved.x - shape.x;
-      const dy = saved.y - shape.y;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-      modeling.moveElements([shape], { x: dx, y: dy });
-    }
-    for (const raw of registry.getAll()) {
-      if (!isConnection(raw)) continue;
-      try {
-        modeling.layoutConnection(raw);
-      } catch {
-        // One unroutable edge must not block the restore.
-      }
-    }
-    (m.get('canvas') as { zoom: (v: string, f?: string) => void }).zoom('fit-viewport', 'auto');
-  } catch {
-    // Position restore is best-effort; the graph itself is already valid.
-  }
-}
-
-// Fail open: a broken validator must never block rendering.
-async function validateXml(
-  m: ModelerLike,
-  xml: string,
-): Promise<{ warnings: string[]; parseError: string | null }> {
-  try {
-    const validation = await validateBpmnXml(xml, service<ModdleLike>(m, 'moddle'));
-    return {
-      warnings: validation.warnings,
-      parseError: validation.ok
-        ? null
-        : (validation.warnings.find((warning) => PARSE_ERROR_RE.test(warning)) ?? null),
-    };
-  } catch {
-    return { warnings: [], parseError: null };
-  }
-}
-
-async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void> {
-  // Normalize once so the semantic checks see repaired ids/lanes/subprocess
-  // parents, then reuse that graph for the deterministic renderer.
-  const normalizedResult = normalizeRichGraph(graph);
-  const { graph: normalized } = normalizedResult;
-  const normalizeWarnings = normalizedResult.warnings.map((warning) => warning.message);
-  const semanticIssues = validateGraphSemantics(normalized);
-  const semanticWarnings = semanticIssues
-    .filter((issue) => issue.severity === 'warning')
-    .map((issue) => `Semantic: ${issue.message}`);
-  const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
-  const { setBpmnImportWarnings } = useAppStore.getState();
-
-  if (semanticErrors.length > 0) {
-    setBpmnImportWarnings([
-      ...semanticWarnings,
-      ...semanticErrors.map((issue) => `Semantic: ${issue.message}`),
-    ]);
-    throw new Error(
-      `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,
-    );
-  }
-
-  const baseXml = graphToXml(richGraphToRenderGraph(normalized));
-  // Callers pass the bpmn-js Modeler from context; only these members are used.
-  const m = modeler as ModelerLike;
-
-  const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
-  let xml = baseXml;
-  let laidOut = false;
-
-  if (AUTO_LAYOUT_ENABLED) {
-    const layout = await autoLayoutXml(baseXml);
-    if (!layout.ok) {
-      layoutWarnings.push(`Auto-layout fallback: ${layout.error}`);
-    } else {
-      let check: LayoutValidation;
-      try {
-        check = await validateLayoutXml(layout.xml);
-      } catch (err) {
-        check = {
-          ok: false,
-          issues: [
-            {
-              code: 'validator-crash',
-              message: err instanceof Error ? err.message : String(err),
-            },
-          ],
-        };
-      }
-      if (check.ok) {
-        xml = layout.xml;
-        laidOut = true;
-        layoutWarnings.push(...layout.warnings);
-      } else {
-        layoutWarnings.push(
-          `Auto-layout fallback: ${check.issues[0]?.message ?? 'layout validation failed'}`,
-        );
-      }
-    }
-  }
-
-  let { warnings, parseError } = await validateXml(m, xml);
-
-  if (parseError && laidOut) {
-    layoutWarnings.push('Auto-layout fallback: laid-out XML could not be parsed');
-    xml = baseXml;
-    ({ warnings, parseError } = await validateXml(m, xml));
-  }
-
-  const combinedWarnings = [...layoutWarnings, ...warnings];
-  if (layoutWarnings.length > 0) {
-    recordDiagnostic('warn', 'Diagram rendered with warnings', layoutWarnings.join('; '));
-  }
-  if (parseError) {
-    setBpmnImportWarnings(combinedWarnings);
-    throw new Error(parseError);
-  }
-
-  await m.importXML(xml);
-  layoutConnections(m);
-  service<{ zoom: (v: string, f?: string) => void }>(m, 'canvas').zoom('fit-viewport', 'auto');
-  setBpmnImportWarnings(combinedWarnings);
-  markProgrammaticCanvasXml(await readXml(m));
 }
 
 export function useChatLogic() {
@@ -489,10 +198,7 @@ export function useChatLogic() {
           if (draftXml && draftXml !== baselineXml) {
             try {
               await modeler.importXML(draftXml);
-              service<{ zoom: (v: string, f?: string) => void }>(modeler, 'canvas').zoom(
-                'fit-viewport',
-                'auto',
-              );
+              fitCanvas(modeler);
             } catch {
               clearCanvasDraft();
               await renderToModeler(modeler, richGraph);
@@ -777,13 +483,13 @@ export function useChatLogic() {
       // Local approval gate for structural changes. Property-only edits stay
       // frictionless; anything that adds/removes/reconnects asks first.
       const previousGraph = appliedGraphRef.current;
-      if (previousGraph) {
-        const preview = diffGraphs(previousGraph, result);
-        if (preview.structural && preview.ops.length > 0) {
+      const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
+      if (previousGraph && diff) {
+        if (diff.structural && diff.ops.length > 0) {
           const ok = await requestConfirmation({
             title: 'Apply structural change?',
-            description: `This change adds, removes or reconnects diagram elements (${summarizeOps(preview.ops)}).`,
-            details: describeOps(previousGraph, result, preview.ops),
+            description: `This change adds, removes or reconnects diagram elements (${summarizeOps(diff.ops)}).`,
+            details: describeOps(previousGraph, result, diff.ops),
             confirmLabel: 'Apply change',
             cancelLabel: 'Keep current diagram',
           });
@@ -801,7 +507,7 @@ export function useChatLogic() {
         }
       }
 
-      const pendingOps = previousGraph ? diffGraphs(previousGraph, result).ops : [];
+      const pendingOps = diff?.ops ?? [];
       if (modeler && previousGraph && pendingOps.length > 0) {
         await saveSnapshot(modeler, previousGraph, prompt);
       }
@@ -812,7 +518,7 @@ export function useChatLogic() {
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
-          const { ops } = diffGraphs(prevGraph, result);
+          const { ops } = diff ?? diffGraphs(prevGraph, result);
           if (ops.length === 0) {
             synced = true;
           } else if (
@@ -961,10 +667,7 @@ export function useChatLogic() {
       } else {
         await renderToModeler(modeler, state.graph);
       }
-      service<{ zoom: (v: string, f?: string) => void }>(m, 'canvas').zoom(
-        'fit-viewport',
-        'auto',
-      );
+      fitCanvas(m);
       const xml = await readXml(modeler);
       markProgrammaticCanvasXml(xml);
       clearCanvasDraft();
