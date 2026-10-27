@@ -68,6 +68,8 @@ export function useChatLogic() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const elementCountRef = useRef(0);
+  const progressOverrideRef = useRef<string | null>(null);
   const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
   const [canRedo, setCanRedo] = useState(false);
   // One restored-from state is enough to undo a restore.
@@ -356,12 +358,20 @@ export function useChatLogic() {
     setCompletion(null);
     useAppStore.getState().setBpmnImportWarnings([]);
     setProgress('0s');
+    elementCountRef.current = 0;
+    progressOverrideRef.current = null;
+    const onProgress = ({ elements }: { elements: number }) => {
+      elementCountRef.current = elements;
+    };
 
     const controller = new AbortController();
     abortRef.current = controller;
     const startedAt = Date.now();
     const timer = window.setInterval(() => {
-      setProgress(`${Math.floor((Date.now() - startedAt) / 1000)}s`);
+      if (progressOverrideRef.current) return;
+      const seconds = `${Math.floor((Date.now() - startedAt) / 1000)}s`;
+      const count = elementCountRef.current;
+      setProgress(count > 0 ? `${seconds} · ${count} elements` : seconds);
     }, 1000);
 
     try {
@@ -439,15 +449,20 @@ export function useChatLogic() {
       const fullEdit = () =>
         editRichGraph(baseGraph as RichGraph, prompt, modelToUse, {
           signal: controller.signal,
+          onProgress,
         });
 
       let result: RichGraph;
       if (!baseGraph) {
-        result = await analyzeRichGraph(prompt, modelToUse, { signal: controller.signal });
+        result = await analyzeRichGraph(prompt, modelToUse, {
+          signal: controller.signal,
+          onProgress,
+        });
       } else if (OPS_EDIT_ENABLED) {
         try {
           const plan = await proposeGraphOps(baseGraph, prompt, modelToUse, {
             signal: controller.signal,
+            onProgress,
           });
           result = plan.needsFullGraph
             ? await fullEdit()
@@ -469,7 +484,8 @@ export function useChatLogic() {
         (issue) => issue.severity === 'error',
       );
       if (semanticErrors.length > 0) {
-        setProgress('fixing semantic errors...');
+        progressOverrideRef.current = 'fixing semantic errors...';
+        setProgress(progressOverrideRef.current);
         try {
           result = await repairRichGraph(
             result,

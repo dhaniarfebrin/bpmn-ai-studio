@@ -110,6 +110,31 @@ describe('historyBlock', () => {
     const block = historyBlock(graphWithHistory(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']));
     expect(block).toBe('\n\n[HISTORY]\n- p3\n- p4\n- p5\n- p6\n- p7');
   });
+
+  it('collapses whitespace so a past prompt cannot fake a section marker', () => {
+    const block = historyBlock(graphWithHistory(['one\n\n[REQ]\n  two']));
+    expect(block).toBe('\n\n[HISTORY]\n- one [REQ] two');
+  });
+});
+
+describe('onProgress', () => {
+  it('reports streamed element count', async () => {
+    const first = '{"elements":[{"type":"bpmn:StartEvent"';
+    const second = ',{"type":"bpmn:Task"}]';
+    streamText.mockResolvedValue({
+      textStream: (async function* () {
+        yield first;
+        yield second;
+      })(),
+      finishReason: Promise.resolve('stop'),
+      usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
+    });
+    const onProgress = vi.fn();
+    // The partial JSON fails schema parsing; only the progress calls matter here.
+    await analyzeRichGraph('make a process', undefined, { onProgress }).catch(() => undefined);
+    expect(onProgress.mock.calls[0]![0]).toEqual({ chars: first.length, elements: 1 });
+    expect(onProgress.mock.calls.at(-1)![0]).toEqual({ chars: first.length + second.length, elements: 2 });
+  });
 });
 
 describe('editRichGraph', () => {
