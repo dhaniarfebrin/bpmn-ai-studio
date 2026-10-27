@@ -15,7 +15,7 @@ import { getProviderList } from '@/lib/providers';
 import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
-import sampleXml from '@/lib/fixtures/rich-laid-out.bpmn?raw';
+import sampleXml from '@/lib/fixtures/sample.bpmn?raw';
 
 interface ModelRow {
   id: string;

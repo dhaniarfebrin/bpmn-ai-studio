@@ -174,6 +174,7 @@ export function FloatingPromptCard({
           />
           <Button
             type="submit"
+            aria-label="Send prompt"
             size="sm"
             disabled={!isConfigured || !input.trim() || isLoading}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 flex items-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg"
