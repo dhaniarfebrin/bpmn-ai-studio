@@ -92,7 +92,9 @@ Agent loop, long-term memory, RAG, connectors, sharing or collaboration, account
 
 ### Decisions for the product owner (M1)
 
-| Decision | Default if not decided |
+Decided 2026-10-28: the product owner accepted all defaults below.
+
+| Decision | Decision (default) |
 |---|---|
 | Fund a trial key (who pays, daily cap per tester) | DeepSeek key with a small daily token cap per tester |
 | Image upload during the alpha | Hidden for the Trial provider (DeepSeek chat is text-only); available with BYOK vision providers |
