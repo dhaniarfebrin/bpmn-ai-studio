@@ -124,10 +124,7 @@ test('warns when a group reference has no matching frame', async ({ page }) => {
   await importCoverage(page);
 
   await submit(page, 'Put the manual check in a frame without a frame.');
-  // Normalize repairs are logged as diagnostics, not shown in the amber banner.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? ''))
-    .toMatch(/Auto-fixed[\s\S]*has no matching frame/);
+  await expect(page.getByText(/"[^"]+" refers to a group frame that does not exist/)).toBeVisible();
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 
   const graph = await page.evaluate(() =>

@@ -10,7 +10,7 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { withElementNames } from '@/lib/friendlyMessages';
+import { friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
 import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
@@ -198,6 +198,11 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
       normalizedResult.warnings.map((warning) => warning.message).join('; '),
     );
   }
+  // Cosmetic repairs stay in diagnostics; ones that drop or move content stay visible.
+  const normalizeWarnings = normalizedResult.warnings
+    .map((warning) => friendlyNormalizeWarning(warning, graph))
+    .filter((warning) => warning.visible)
+    .map((warning) => warning.text);
   const semanticIssues = validateGraphSemantics(normalized);
   const semanticWarnings = semanticIssues
     .filter((issue) => issue.severity === 'warning')
@@ -217,7 +222,7 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
 
   const baseXml = graphToXml(richGraphToRenderGraph(normalized));
 
-  const layoutWarnings: string[] = [...semanticWarnings];
+  const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
   let xml = baseXml;
   let laidOut = false;
 
