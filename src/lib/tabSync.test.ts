@@ -52,7 +52,7 @@ describe('watchOtherTabs', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('workspace key fires only on delete, rename or active switch', () => {
+  it('workspace key fires only on delete or active switch', () => {
     const other = createDiagram('Other');
     const onChange = vi.fn();
     stop = watchOtherTabs(onChange);
@@ -69,10 +69,32 @@ describe('watchOtherTabs', () => {
     fire(WORKSPACE_STORAGE_KEY);
     expect(onChange).toHaveBeenCalledTimes(1);
 
-    setActiveDiagramId('default');
-    renameDiagram('default', 'Renamed');
+  });
+
+  it('workspace key stays quiet after this tab renames its own diagram and another entry changes', () => {
+    const other = createDiagram('Other');
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    renameDiagram('default', 'Mine, renamed');
+    touchDiagram(other.id);
     fire(WORKSPACE_STORAGE_KEY);
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('malformed workspace JSON does not throw; it reads as the default diagram, so only a non-default tab fires', () => {
+    const entry = createDiagram('Two');
+    setActiveDiagramId(entry.id);
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, '{not json');
+    expect(() => fire(WORKSPACE_STORAGE_KEY)).not.toThrow();
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    stop();
+    const onDefault = vi.fn();
+    stop = watchOtherTabs(onDefault);
+    expect(() => fire(WORKSPACE_STORAGE_KEY)).not.toThrow();
+    expect(onDefault).not.toHaveBeenCalled();
   });
 
   it('workspace key fires when this diagram was deleted', () => {
