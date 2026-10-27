@@ -23,7 +23,7 @@ import {
   type ShapePosition,
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
-import { FALLBACK, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
+import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
 import { diffGraphs, sameContainers } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { alignContainerIds } from '@/lib/containerIds';
@@ -543,8 +543,13 @@ export function useChatLogic() {
             // renderToModeler to rebuild and report.
             try {
               target = await buildDiagramXml(result);
-            } catch {
+            } catch (err) {
               target = undefined;
+              recordDiagnostic(
+                'warn',
+                'Target diagram build failed',
+                err instanceof Error ? err.message : String(err),
+              );
             }
             if (
               incrementalApplyEnabled() &&
@@ -555,17 +560,7 @@ export function useChatLogic() {
               // cases; those fall back to import. The result is verified against
               // the target graph, and any failure restores the pre-apply canvas.
               const preApplyXml = await readXml(modeler);
-              const opList = ops
-                .map((op) => {
-                  const id =
-                    op.kind === 'create-element'
-                      ? op.element.id
-                      : op.kind === 'create-flow'
-                        ? op.flow.id
-                        : op.id;
-                  return `${op.kind} ${id}`;
-                })
-                .join(', ');
+              const opList = ops.map(describeOp).join(', ');
               let failure: { code: string; detail: string } | null = null;
               try {
                 if (!applyGraphOps(modeler, prevGraph, result, ops)) {
@@ -592,7 +587,9 @@ export function useChatLogic() {
               }
               if (failure) {
                 // applyGraphOps may have mutated the canvas before failing.
-                if (preApplyXml !== null) {
+                // Skip the re-import when nothing changed, so the command stack and
+                // viewport survive.
+                if (preApplyXml !== null && (await readXml(modeler)) !== preApplyXml) {
                   try {
                     await modeler.importXML(preApplyXml);
                   } catch {

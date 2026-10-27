@@ -1,5 +1,5 @@
 import { alignContainerIds } from './containerIds';
-import { diffGraphs } from './graphDiff';
+import { diffGraphs, type GraphOp } from './graphDiff';
 import { importBpmnXml } from './bpmnImport';
 import { normalizeRichGraph } from './richGraphNormalize';
 import type { RichGraph } from './richGraphSchema';
@@ -60,6 +60,13 @@ export function comparableGraph(graph: RichGraph): RichGraph {
   return g;
 }
 
+// `${kind} ${id}` for one op; the id is the element or flow the op acts on.
+export function describeOp(op: GraphOp): string {
+  const id =
+    op.kind === 'create-element' ? op.element.id : op.kind === 'create-flow' ? op.flow.id : op.id;
+  return `${op.kind} ${id}`;
+}
+
 // Semantic differences between the live canvas XML and the graph it should show.
 // Empty array means the canvas matches.
 export async function semanticMismatches(liveXml: string, target: RichGraph): Promise<string[]> {
@@ -67,13 +74,5 @@ export async function semanticMismatches(liveXml: string, target: RichGraph): Pr
   const prepared = (g: RichGraph) => comparableGraph(normalizeRichGraph(g).graph);
   const liveSide = prepared(alignContainerIds(live, target));
   const targetSide = prepared(target);
-  return diffGraphs(liveSide, targetSide).ops.map((op) => {
-    const id =
-      op.kind === 'create-element'
-        ? op.element.id
-        : op.kind === 'create-flow'
-          ? op.flow.id
-          : op.id;
-    return `${op.kind} ${id}`;
-  });
+  return diffGraphs(liveSide, targetSide).ops.map(describeOp);
 }
