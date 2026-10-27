@@ -12,15 +12,18 @@ import { getAdapter } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import {
+  buildDiagramXml,
   captureCanvasPositions,
   fitCanvas,
   readXml,
   renderToModeler,
   restoreCanvasPositions,
+  type DiagramTarget,
   type ModelerLike,
   type ShapePosition,
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
+import { FALLBACK, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
 import { diffGraphs, sameContainers } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { alignContainerIds } from '@/lib/containerIds';
@@ -527,6 +530,7 @@ export function useChatLogic() {
       let synced = false;
       let canvasReplaced = false;
       let incrementalApplied = false;
+      let target: DiagramTarget | undefined;
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
@@ -534,18 +538,78 @@ export function useChatLogic() {
           const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
           if (ops.length === 0) {
             synced = true;
-          } else if (
-            !semanticBlocked &&
-            (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
-          ) {
-            // Replay supported element/flow ops in place. Pool/lane changes are
-            // excluded, and applyGraphOps still returns false for unsupported
-            // cases; those fall back to import.
-            synced = applyGraphOps(modeler, prevGraph, result, ops);
-            if (synced) {
-              incrementalApplied = true;
-              markProgrammaticCanvasXml(await readXml(modeler));
-              canvasReplaced = true;
+          } else if (!semanticBlocked) {
+            // One target for both paths. A build failure is left for
+            // renderToModeler to rebuild and report.
+            try {
+              target = await buildDiagramXml(result);
+            } catch {
+              target = undefined;
+            }
+            if (
+              incrementalApplyEnabled() &&
+              (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
+            ) {
+              // Replay supported element/flow ops in place. Pool/lane changes are
+              // excluded, and applyGraphOps still returns false for unsupported
+              // cases; those fall back to import. The result is verified against
+              // the target graph, and any failure restores the pre-apply canvas.
+              const preApplyXml = await readXml(modeler);
+              const opList = ops
+                .map((op) => {
+                  const id =
+                    op.kind === 'create-element'
+                      ? op.element.id
+                      : op.kind === 'create-flow'
+                        ? op.flow.id
+                        : op.id;
+                  return `${op.kind} ${id}`;
+                })
+                .join(', ');
+              let failure: { code: string; detail: string } | null = null;
+              try {
+                if (!applyGraphOps(modeler, prevGraph, result, ops)) {
+                  failure = { code: FALLBACK.unsupported, detail: `ops: ${opList}` };
+                } else {
+                  const liveXml = await readXml(modeler);
+                  // An unreadable canvas cannot be verified, so it counts as a mismatch.
+                  const mismatches =
+                    liveXml === null
+                      ? ['live canvas unreadable']
+                      : await semanticMismatches(liveXml, result);
+                  if (mismatches.length > 0) {
+                    failure = {
+                      code: FALLBACK.mismatch,
+                      detail: `ops: ${opList}; differences: ${mismatches.join(', ')}`,
+                    };
+                  }
+                }
+              } catch (err) {
+                failure = {
+                  code: FALLBACK.threw,
+                  detail: `ops: ${opList}; ${err instanceof Error ? err.message : String(err)}`,
+                };
+              }
+              if (failure) {
+                // applyGraphOps may have mutated the canvas before failing.
+                if (preApplyXml !== null) {
+                  try {
+                    await modeler.importXML(preApplyXml);
+                  } catch {
+                    // The full path below rebuilds the canvas anyway.
+                  }
+                }
+                recordDiagnostic(
+                  'warn',
+                  'Incremental apply fallback',
+                  `${failure.code}: ${failure.detail}`,
+                );
+              } else {
+                synced = true;
+                incrementalApplied = true;
+                markProgrammaticCanvasXml(await readXml(modeler));
+                canvasReplaced = true;
+              }
             }
           }
         }
@@ -577,7 +641,7 @@ export function useChatLogic() {
             ? captureCanvasPositions(modeler)
             : new Map<string, ShapePosition>();
           try {
-            await renderToModeler(modeler, result);
+            await renderToModeler(modeler, result, target);
             restoreCanvasPositions(modeler, savedPositions);
             synced = true;
             canvasReplaced = true;

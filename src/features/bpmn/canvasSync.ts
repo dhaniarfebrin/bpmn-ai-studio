@@ -173,7 +173,17 @@ async function validateXml(
   }
 }
 
-export async function renderToModeler(modeler: unknown, graph: RichGraph): Promise<void> {
+export interface DiagramTarget {
+  baseXml: string;
+  xml: string;
+  laidOut: boolean;
+  warnings: string[];
+}
+
+// Builds the one target diagram for a graph: normalize, semantic check,
+// deterministic XML, then auto-layout when it validates. The warnings are
+// normalize, semantic and layout messages only; XML validation runs on import.
+export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> {
   // Normalize once so the semantic checks see repaired ids/lanes/subprocess
   // parents, then reuse that graph for the deterministic renderer.
   const normalizedResult = normalizeRichGraph(graph);
@@ -197,8 +207,6 @@ export async function renderToModeler(modeler: unknown, graph: RichGraph): Promi
   }
 
   const baseXml = graphToXml(richGraphToRenderGraph(normalized));
-  // Callers pass the bpmn-js Modeler from context; only these members are used.
-  const m = modeler as ModelerLike;
 
   const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
   let xml = baseXml;
@@ -234,6 +242,22 @@ export async function renderToModeler(modeler: unknown, graph: RichGraph): Promi
       }
     }
   }
+
+  return { baseXml, xml, laidOut, warnings: layoutWarnings };
+}
+
+export async function renderToModeler(
+  modeler: unknown,
+  graph: RichGraph,
+  target?: DiagramTarget,
+): Promise<void> {
+  const built = target ?? (await buildDiagramXml(graph));
+  const { baseXml, laidOut } = built;
+  let { xml } = built;
+  // Callers pass the bpmn-js Modeler from context; only these members are used.
+  const m = modeler as ModelerLike;
+  const layoutWarnings = [...built.warnings];
+  const { setBpmnImportWarnings } = useAppStore.getState();
 
   let { warnings, parseError } = await validateXml(m, xml);
 
