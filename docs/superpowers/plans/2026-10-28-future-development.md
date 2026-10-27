@@ -157,6 +157,36 @@
 
 ---
 
+### Task 2b: One artifact list and a ready-safe sample import (Wave 2, slot 2)
+
+Added during execution. Task 2 found that `richGraphNormalize.ts` keeps its own `ARTIFACT_TYPES` without `bpmn:DataObjectReference`, while `graphToXml.ts` and `semanticValidate.ts` include it. As a result, every imported data object gets a `missing-lane` warning; this is the root of D4's `element d1: no laneId`. Task 2 also found that **Explore sample** can fail with `Canvas is not ready` when it is clicked before the lazy canvas mounts.
+
+**Files:**
+- Modify: `src/lib/graphSchema.ts` (export the shared list)
+- Modify: `src/lib/richGraphNormalize.ts`, `src/lib/graphToXml.ts`, `src/lib/semanticValidate.ts` (use the shared list)
+- Modify: `src/lib/richGraphNormalize.selfcheck.ts`
+- Modify: `src/lib/fixtures/sample.bpmn` and `src/lib/sampleFixture.test.ts` (swap the data store back to a data object)
+- Modify: `src/features/bpmn/BpmnModelerContext.tsx`
+- Create: `src/features/bpmn/BpmnModelerContext.test.tsx`
+- Modify: `e2e/onboarding.spec.ts` (after **Explore sample**, assert sample-specific text such as `Review order`, not a bare `.djs-element`, which the default diagram already shows)
+- Modify: `.gitignore` (add `.vitest/`, the local reporter output)
+
+**Interfaces:**
+- Produces:
+  - `ARTIFACT_TYPES: Readonly<Record<string, true>>` in `graphSchema.ts`, holding `bpmn:TextAnnotation`, `bpmn:DataObjectReference`, `bpmn:DataStoreReference` and `bpmn:Group`
+  - `importBpmnFile` waits until both the importer and the modeler are registered, polling every 50 ms for up to 10 s, then imports. On timeout it throws `BPMN importer is not ready`, the existing message that `BpmnCanvas` already handles.
+
+- [ ] **Step 1: Write the failing tests:**
+  - in the normalize selfcheck, a graph with lanes and a lane-less `bpmn:DataObjectReference` produces no `missing-lane` warning and keeps `laneId` undefined;
+  - in `sampleFixture.test.ts`, the sample contains a `bpmn:DataObjectReference` (and still no warnings);
+  - in `BpmnModelerContext.test.tsx`, `importBpmnFile` called before `setModeler`/`setBpmnImporter` resolves after both are set 200 ms later, and rejects with `BPMN importer is not ready` when neither is ever set (use fake timers).
+- [ ] **Step 2:** Run `npx tsx src/lib/richGraphNormalize.selfcheck.ts` and `npx vitest run src/lib/sampleFixture.test.ts src/features/bpmn/BpmnModelerContext.test.tsx`. Expected: FAIL.
+- [ ] **Step 3:** Replace the three local artifact maps with the shared `ARTIFACT_TYPES`. Keep `graphToXml.ts`'s separate `NO_GROUP_REF` list; it has a different meaning. Regenerate `sample.bpmn` with a data object in place of the data store. Implement the wait in `importBpmnFile`.
+- [ ] **Step 4:** Run the full checks and the full E2E on slot ports, three times for the existing test `loads a sample diagram without an API key`. Expected: pass every time.
+- [ ] **Step 5:** Commit with `fix: share the artifact type list and wait for the canvas before importing`.
+
+---
+
 ### Task 4: Reset clears chat state; history and snapshots stay honest (Wave 2, slot 0)
 
 **Files:**
