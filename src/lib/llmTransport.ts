@@ -116,6 +116,7 @@ export async function* streamLLMResponse(
         if (controller.signal.aborted) {
           throw timeoutMessage ? new Error(timeoutMessage) : new Error('Request aborted.');
         }
+        if (streamError) throw streamError;
 
         const usage = await result.usage;
         if (import.meta.env.DEV) console.debug('[llm] usage', usage);

@@ -1,9 +1,16 @@
+import { getProviderDisplayName } from './providers';
 import type { ProviderId } from './providers';
+import { friendlyProviderError } from './providerErrors';
 
 export interface ModelOption {
   id: string;
   label: string;
   description?: string;
+}
+
+// Carries the HTTP status so friendlyProviderError can read it, even through wrapping errors.
+function httpError(message: string, response: Response): Error {
+  return Object.assign(new Error(message), { status: response.status });
 }
 
 async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
@@ -15,7 +22,7 @@ async function fetchOpenAIModels(apiKey: string): Promise<ModelOption[]> {
     });
 
     if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.statusText}`);
+      throw httpError(`OpenAI API error: ${response.statusText}`, response);
     }
 
     const data = (await response.json()) as { data: Array<{ id: string; owned_by: string }> };
@@ -50,7 +57,7 @@ async function fetchAnthropicModels(apiKey: string): Promise<ModelOption[]> {
     });
 
     if (!response.ok) {
-      throw new Error(`Anthropic API error: ${response.statusText}`);
+      throw httpError(`Anthropic API error: ${response.statusText}`, response);
     }
 
     const data = (await response.json()) as { data: Array<{ id: string; display_name?: string }> };
@@ -77,7 +84,7 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
     );
 
     if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.statusText}`);
+      throw httpError(`Gemini API error: ${response.statusText}`, response);
     }
 
     const data = (await response.json()) as {
@@ -138,28 +145,29 @@ export async function fetchAvailableModels(
 
 export type ConnectionTestResult = { ok: true } | { ok: false; error: string };
 
-function statusError(label: string, response: Response): string {
-  return `${label} API error: ${response.status}${
-    response.statusText ? ` ${response.statusText}` : ''
-  }`;
+function statusError(label: string, response: Response): Error {
+  return httpError(
+    `${label} API error: ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`,
+    response,
+  );
 }
 
 async function checkDeepseekConnection(apiKey: string): Promise<void> {
   const response = await fetch('https://api.deepseek.com/models', {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!response.ok) throw new Error(statusError('DeepSeek', response));
+  if (!response.ok) throw statusError('DeepSeek', response);
 }
 
 async function checkRouterConnection(baseUrl: string, apiKey: string): Promise<void> {
   const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!response.ok) throw new Error(statusError('Router', response));
+  if (!response.ok) throw statusError('Router', response);
 }
 
 /**
- * Validates a key without storing it. Never throws; the caller renders the error inline.
+ * Validates a key without storing it. Never throws; `error` is plain-language text the caller renders inline.
  */
 export async function testProviderConnection(
   provider: ProviderId,
@@ -181,7 +189,7 @@ export async function testProviderConnection(
     }
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    return { ok: false, error: friendlyProviderError(error, getProviderDisplayName(provider)) };
   }
 }
 

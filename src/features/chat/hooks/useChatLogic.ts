@@ -404,7 +404,7 @@ export function useChatLogic() {
       // Manual canvas edits exist only as XML. Re-import the live canvas so the
       // model edits what the user sees, and so a later save keeps those edits.
       let baseGraph: RichGraph | null = richGraph;
-      if (modeler && richGraph && appliedXmlRef.current) {
+      if (richGraph && appliedXmlRef.current) {
         const liveXml = await readXml(modeler);
         if (liveXml && liveXml !== appliedXmlRef.current) {
           try {
@@ -567,137 +567,133 @@ export function useChatLogic() {
 
       // Read the pre-edit XML now, but only save the snapshot once the edit
       // is applied: a failed or cancelled edit must not add a restore point.
-      const preEditXml = modeler ? await readXml(modeler) : null;
+      const preEditXml = await readXml(modeler);
       if (controller.signal.aborted) return;
 
       let synced = false;
       let canvasReplaced = false;
       let incrementalApplied = false;
       let target: DiagramTarget | undefined;
-      if (modeler) {
-        const prevGraph = appliedGraphRef.current;
-        if (prevGraph) {
-          // The awaits above may have moved the applied graph; then the diff is stale.
-          const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
-          if (ops.length === 0) {
-            synced = true;
-          } else if (!semanticBlocked) {
-            // One target for both paths. A build failure is left for
-            // renderToModeler to rebuild and report.
-            try {
-              target = await buildDiagramXml(result);
-            } catch (err) {
-              target = undefined;
-              recordDiagnostic(
-                'warn',
-                'Target diagram build failed',
-                err instanceof Error ? err.message : String(err),
-              );
-            }
-            if (controller.signal.aborted) return;
-            if (
-              incrementalApplyEnabled() &&
-              target !== undefined &&
-              (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
-            ) {
-              // Replay supported element/flow ops in place. Pool/lane changes are
-              // excluded, and applyGraphOps still returns false for unsupported
-              // cases; those fall back to import. The result is verified against
-              // the target graph, and any failure restores the pre-apply canvas.
-              const preApplyXml = await readXml(modeler);
-              const opList = ops.map(describeOp).join(', ');
-              let failure: { code: string; detail: string } | null = null;
-              try {
-                if (!(await applyGraphOps(modeler, prevGraph, result, ops, target.xml))) {
-                  failure = { code: FALLBACK.unsupported, detail: `ops: ${opList}` };
-                } else {
-                  const liveXml = await readXml(modeler);
-                  // An unreadable canvas cannot be verified, so it counts as a mismatch.
-                  const mismatches =
-                    liveXml === null
-                      ? ['live canvas unreadable']
-                      : await semanticMismatches(liveXml, result);
-                  if (mismatches.length > 0) {
-                    failure = {
-                      code: FALLBACK.mismatch,
-                      detail: `ops: ${opList}; differences: ${mismatches.join(', ')}`,
-                    };
-                  }
-                }
-              } catch (err) {
-                failure = {
-                  code: FALLBACK.threw,
-                  detail: `ops: ${opList}; ${err instanceof Error ? err.message : String(err)}`,
-                };
-              }
-              if (failure) {
-                // applyGraphOps may have mutated the canvas before failing.
-                // Skip the re-import when nothing changed, so the command stack and
-                // viewport survive.
-                if (preApplyXml !== null && (await readXml(modeler)) !== preApplyXml) {
-                  try {
-                    await modeler.importXML(preApplyXml);
-                  } catch {
-                    // The full path below rebuilds the canvas anyway.
-                  }
-                }
-                recordDiagnostic(
-                  'warn',
-                  'Incremental apply fallback',
-                  `${failure.code}: ${failure.detail}`,
-                );
-              } else {
-                synced = true;
-                incrementalApplied = true;
-                markProgrammaticCanvasXml(await readXml(modeler));
-                canvasReplaced = true;
-              }
-            }
-          }
-        }
-        if (!synced) {
-          const liveXml = await readXml(modeler);
-          const prevXml = appliedXmlRef.current;
-          const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
-          const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
-          if (discardConfirm) {
-            const ok = await requestConfirmation({
-              title: preservePositions ? 'Preserve manual positions?' : 'Discard manual canvas edits?',
-              description: preservePositions
-                ? 'The canvas contains manual edits. Rebuilding will keep manual element positions but may replace other manual changes.'
-                : 'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
-              details: preservePositions
-                ? ['Positions of existing elements are kept. Manually added elements or property edits may be replaced.']
-                : ['Manual edits cannot be recovered after this point.'],
-              confirmLabel: preservePositions ? 'Apply and preserve positions' : 'Discard and apply',
-              cancelLabel: 'Keep manual edits',
-              destructive: !preservePositions,
-            });
-            if (controller.signal.aborted) return;
-            if (!ok) {
-              setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
-              setLastFailedInput(prompt);
-              return;
-            }
+      const prevGraph = appliedGraphRef.current;
+      if (prevGraph) {
+        // The awaits above may have moved the applied graph; then the diff is stale.
+        const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
+        if (ops.length === 0) {
+          synced = true;
+        } else if (!semanticBlocked) {
+          // One target for both paths. A build failure is left for
+          // renderToModeler to rebuild and report.
+          try {
+            target = await buildDiagramXml(result);
+          } catch (err) {
+            target = undefined;
+            recordDiagnostic(
+              'warn',
+              'Target diagram build failed',
+              err instanceof Error ? err.message : String(err),
+            );
           }
           if (controller.signal.aborted) return;
-          const savedPositions = preservePositions
-            ? captureCanvasPositions(modeler)
-            : new Map<string, ShapePosition>();
-          try {
-            await renderToModeler(modeler, result, target);
-            restoreCanvasPositions(modeler, savedPositions);
-            synced = true;
-            canvasReplaced = true;
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            setRenderError(`Failed to render diagram: ${msg}`);
-            setLastFailedInput(prompt);
+          if (
+            incrementalApplyEnabled() &&
+            target !== undefined &&
+            (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
+          ) {
+            // Replay supported element/flow ops in place. Pool/lane changes are
+            // excluded, and applyGraphOps still returns false for unsupported
+            // cases; those fall back to import. The result is verified against
+            // the target graph, and any failure restores the pre-apply canvas.
+            const preApplyXml = await readXml(modeler);
+            if (controller.signal.aborted) return;
+            const opList = ops.map(describeOp).join(', ');
+            let failure: { code: string; detail: string } | null = null;
+            try {
+              if (!(await applyGraphOps(modeler, prevGraph, result, ops, target.xml))) {
+                failure = { code: FALLBACK.unsupported, detail: `ops: ${opList}` };
+              } else {
+                const liveXml = await readXml(modeler);
+                // An unreadable canvas cannot be verified, so it counts as a mismatch.
+                const mismatches =
+                  liveXml === null
+                    ? ['live canvas unreadable']
+                    : await semanticMismatches(liveXml, result);
+                if (mismatches.length > 0) {
+                  failure = {
+                    code: FALLBACK.mismatch,
+                    detail: `ops: ${opList}; differences: ${mismatches.join(', ')}`,
+                  };
+                }
+              }
+            } catch (err) {
+              failure = {
+                code: FALLBACK.threw,
+                detail: `ops: ${opList}; ${err instanceof Error ? err.message : String(err)}`,
+              };
+            }
+            if (failure) {
+              // applyGraphOps may have mutated the canvas before failing.
+              // Skip the re-import when nothing changed, so the command stack and
+              // viewport survive.
+              if (preApplyXml !== null && (await readXml(modeler)) !== preApplyXml) {
+                try {
+                  await modeler.importXML(preApplyXml);
+                } catch {
+                  // The full path below rebuilds the canvas anyway.
+                }
+              }
+              recordDiagnostic(
+                'warn',
+                'Incremental apply fallback',
+                `${failure.code}: ${failure.detail}`,
+              );
+            } else {
+              synced = true;
+              incrementalApplied = true;
+              markProgrammaticCanvasXml(await readXml(modeler));
+              canvasReplaced = true;
+            }
           }
         }
-      } else {
-        // No canvas to sync; the persisted graph is still the source of truth.
-        synced = true;
+      }
+      if (!synced) {
+        const liveXml = await readXml(modeler);
+        const prevXml = appliedXmlRef.current;
+        const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
+        const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
+        if (discardConfirm) {
+          const ok = await requestConfirmation({
+            title: preservePositions ? 'Preserve manual positions?' : 'Discard manual canvas edits?',
+            description: preservePositions
+              ? 'The canvas contains manual edits. Rebuilding will keep manual element positions but may replace other manual changes.'
+              : 'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
+            details: preservePositions
+              ? ['Positions of existing elements are kept. Manually added elements or property edits may be replaced.']
+              : ['Manual edits cannot be recovered after this point.'],
+            confirmLabel: preservePositions ? 'Apply and preserve positions' : 'Discard and apply',
+            cancelLabel: 'Keep manual edits',
+            destructive: !preservePositions,
+          });
+          if (controller.signal.aborted) return;
+          if (!ok) {
+            setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
+            setLastFailedInput(prompt);
+            return;
+          }
+        }
+        if (controller.signal.aborted) return;
+        const savedPositions = preservePositions
+          ? captureCanvasPositions(modeler)
+          : new Map<string, ShapePosition>();
+        try {
+          await renderToModeler(modeler, result, target);
+          restoreCanvasPositions(modeler, savedPositions);
+          synced = true;
+          canvasReplaced = true;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setRenderError(`Failed to render diagram: ${msg}`);
+          setLastFailedInput(prompt);
+        }
       }
 
       if (synced) {
@@ -706,10 +702,8 @@ export function useChatLogic() {
         }
         if (canvasReplaced) {
           appliedGraphRef.current = result;
-          if (modeler) {
-            const lastXml = await readXml(modeler);
-            if (lastXml) appliedXmlRef.current = lastXml;
-          }
+          const lastXml = await readXml(modeler);
+          if (lastXml) appliedXmlRef.current = lastXml;
         }
         // Base the history on what the app already has: the model's own
         // editHistory is advisory and may shrink between rounds.
@@ -734,7 +728,7 @@ export function useChatLogic() {
 
         if (canvasReplaced) {
           clearCanvasDraft();
-        } else if (modeler) {
+        } else {
           // A no-op edit must not invalidate a manual draft by advancing the
           // graph revision, so rebase the draft on the new revision.
           const lastXml = await readXml(modeler);

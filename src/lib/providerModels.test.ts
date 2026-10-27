@@ -51,25 +51,42 @@ describe('testProviderConnection', () => {
     );
   });
 
-  it('returns an error string on a 401 response', async () => {
+  it.each([
+    ['openai', 'OpenAI'],
+    ['anthropic', 'Anthropic (Claude)'],
+    ['gemini', 'Google Gemini'],
+    ['deepseek', 'DeepSeek'],
+  ] as const)('explains a 401 from %s', async (provider, name) => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response('', { status: 401, statusText: 'Unauthorized' })),
     );
 
-    const result = await testProviderConnection('openai', 'bad-key');
-
-    expect(result.ok).toBe(false);
-    expect(result.ok === false && result.error).toMatch(/Unauthorized/);
+    await expect(testProviderConnection(provider, 'bad-key')).resolves.toEqual({
+      ok: false,
+      error: `${name} rejected the API key. Check it in Settings.`,
+    });
   });
 
-  it('returns an error string on a network failure', async () => {
+  it('explains a 401 from the router', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('', { status: 401, statusText: 'Unauthorized' })),
+    );
+
+    await expect(testProviderConnection('router', 'bad', 'https://proxy.example.com/v1')).resolves.toEqual({
+      ok: false,
+      error: 'Custom Router rejected the API key. Check it in Settings.',
+    });
+  });
+
+  it('explains a network failure', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
-    const result = await testProviderConnection('openai', 'key');
-
-    expect(result.ok).toBe(false);
-    expect(result.ok === false && result.error).toMatch(/Failed to fetch/);
+    await expect(testProviderConnection('openai', 'key')).resolves.toEqual({
+      ok: false,
+      error: 'Could not reach OpenAI. Check your internet connection or the router URL.',
+    });
   });
 
   it('sends the browser-access header to Anthropic', async () => {
