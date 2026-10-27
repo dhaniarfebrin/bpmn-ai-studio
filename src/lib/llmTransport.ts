@@ -144,6 +144,8 @@ async function collectStream(
   opts?: TransportOpts,
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
+  // Each attempt writes a new graph, so the consumer restarts its count.
+  opts?.onProgress?.({ chars: 0, elements: 0 });
   let finishReason: FinishReason | undefined;
   for await (const event of streamLLMResponse(messages, systemPrompt, customModel, opts)) {
     if (event.type === 'text_delta' && event.text) {

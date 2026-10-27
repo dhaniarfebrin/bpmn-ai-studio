@@ -132,8 +132,29 @@ describe('onProgress', () => {
     const onProgress = vi.fn();
     // The partial JSON fails schema parsing; only the progress calls matter here.
     await analyzeRichGraph('make a process', undefined, { onProgress }).catch(() => undefined);
-    expect(onProgress.mock.calls[0]![0]).toEqual({ chars: first.length, elements: 1 });
-    expect(onProgress.mock.calls.at(-1)![0]).toEqual({ chars: first.length + second.length, elements: 2 });
+    // Calls: reset, delta 1, delta 2, then the schema retry's reset (its stream is already drained).
+    expect(onProgress.mock.calls.map(([p]) => p)).toEqual([
+      { chars: 0, elements: 0 },
+      { chars: first.length, elements: 1 },
+      { chars: first.length + second.length, elements: 2 },
+      { chars: 0, elements: 0 },
+    ]);
+  });
+
+  it('restarts the count for a truncation retry', async () => {
+    const cut = '{"elements":[{"type":"bpmn:StartEvent"},{"type":"bpmn:Task"}';
+    streamText
+      .mockResolvedValueOnce(result(cut, 'length', 100))
+      .mockResolvedValueOnce(result(validGraph, 'stop', 20));
+    const onProgress = vi.fn();
+    await analyzeRichGraph('make a process', undefined, { onProgress });
+    const calls = onProgress.mock.calls.map(([p]) => p);
+    expect(calls).toEqual([
+      { chars: 0, elements: 0 },
+      { chars: cut.length, elements: 2 },
+      { chars: 0, elements: 0 },
+      { chars: validGraph.length, elements: 1 },
+    ]);
   });
 });
 

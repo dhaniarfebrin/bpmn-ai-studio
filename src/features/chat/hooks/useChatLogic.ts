@@ -462,7 +462,6 @@ export function useChatLogic() {
         try {
           const plan = await proposeGraphOps(baseGraph, prompt, modelToUse, {
             signal: controller.signal,
-            onProgress,
           });
           result = plan.needsFullGraph
             ? await fullEdit()
@@ -484,6 +483,7 @@ export function useChatLogic() {
         (issue) => issue.severity === 'error',
       );
       if (semanticErrors.length > 0) {
+        elementCountRef.current = 0;
         progressOverrideRef.current = 'fixing semantic errors...';
         setProgress(progressOverrideRef.current);
         try {
@@ -497,6 +497,8 @@ export function useChatLogic() {
         } catch (err) {
           if (controller.signal.aborted) throw err;
           // Keep the original result; renderToModeler will show the errors.
+        } finally {
+          progressOverrideRef.current = null;
         }
       }
 
