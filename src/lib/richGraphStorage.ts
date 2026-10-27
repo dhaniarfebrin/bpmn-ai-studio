@@ -1,4 +1,5 @@
 import { RichGraph, EDIT_HISTORY_CAP, type RichGraph as RichGraphType, type RichGraphEditEntry } from './richGraphSchema';
+import { scopedKey, touchDiagram } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.richGraph.v1';
 
@@ -10,7 +11,7 @@ type Persisted = {
 
 export function loadRichGraph(): RichGraphType | null {
   if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(STORAGE_KEY);
+  const raw = localStorage.getItem(scopedKey(STORAGE_KEY));
   if (!raw) return null;
   try {
     const parsed: Persisted = JSON.parse(raw);
@@ -29,7 +30,8 @@ export function saveRichGraph(graph: RichGraphType): boolean {
     graph,
   };
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(payload));
+    touchDiagram();
     return true;
   } catch {
     return false;
@@ -38,7 +40,7 @@ export function saveRichGraph(graph: RichGraphType): boolean {
 
 export function clearRichGraph(): void {
   if (typeof localStorage === 'undefined') return;
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(scopedKey(STORAGE_KEY));
 }
 
 export function capEditHistory(entries: RichGraphEditEntry[]): RichGraphEditEntry[] {

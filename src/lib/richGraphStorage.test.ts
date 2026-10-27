@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from './richGraphSchema';
 import { saveRichGraph } from './richGraphStorage';
+import { createDiagram, listDiagrams, setActiveDiagramId } from './workspace';
 
 const now = '2026-01-01T00:00:00.000Z';
 
@@ -35,5 +36,22 @@ describe('richGraphStorage', () => {
   it('returns true after a successful write', () => {
     expect(saveRichGraph(graph())).toBe(true);
     expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toContain('"id":"S"');
+  });
+
+  it('writes to the active diagram key and bumps its updatedAt', () => {
+    const { id } = createDiagram('X');
+    setActiveDiagramId(id);
+    const before = listDiagrams().find((d) => d.id === id)!.updatedAt;
+    vi.useFakeTimers().setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
+    try {
+      expect(saveRichGraph(graph())).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(localStorage.getItem(`bpmn-studio.richGraph.v1@${id}`)).toContain('"id":"S"');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
+    const after = listDiagrams().find((d) => d.id === id)!.updatedAt;
+    expect(after).toBe('2030-01-01T00:00:00.000Z');
+    expect(after).not.toBe(before);
   });
 });

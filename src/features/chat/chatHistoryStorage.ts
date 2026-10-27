@@ -1,3 +1,4 @@
+import { scopedKey } from '@/lib/workspace';
 import type { ChatMessage } from './types';
 
 export const CHAT_STORAGE_KEY = 'bpmn-studio.chat.v1';
@@ -16,7 +17,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
 export function loadChatMessages(): ChatMessage[] {
   if (typeof localStorage === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedKey(CHAT_STORAGE_KEY));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -29,7 +30,7 @@ export function loadChatMessages(): ChatMessage[] {
 export function saveChatMessages(messages: ChatMessage[]): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
+    localStorage.setItem(scopedKey(CHAT_STORAGE_KEY), JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
   } catch {
     // Storage full or blocked; the chat still works without persistence.
   }

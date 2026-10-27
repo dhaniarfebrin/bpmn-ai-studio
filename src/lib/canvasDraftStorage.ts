@@ -1,3 +1,5 @@
+import { scopedKey } from './workspace';
+
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
 
 type CanvasDraft = {
@@ -41,7 +43,7 @@ export function saveCanvasDraftIfManual(xml: string, baseUpdatedAt: string): boo
   };
 
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    storage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(draft));
     return true;
   } catch {
     return false;
@@ -56,7 +58,7 @@ export function loadCanvasDraft(baseUpdatedAt: string): string | null {
   const storage = getStorage();
   if (!storage) return null;
 
-  const raw = storage.getItem(STORAGE_KEY);
+  const raw = storage.getItem(scopedKey(STORAGE_KEY));
   if (!raw) return null;
 
   try {
@@ -67,18 +69,18 @@ export function loadCanvasDraft(baseUpdatedAt: string): string | null {
       typeof parsed.xml !== 'string' ||
       !parsed.xml
     ) {
-      storage.removeItem(STORAGE_KEY);
+      storage.removeItem(scopedKey(STORAGE_KEY));
       return null;
     }
     return parsed.xml;
   } catch {
-    storage.removeItem(STORAGE_KEY);
+    storage.removeItem(scopedKey(STORAGE_KEY));
     return null;
   }
 }
 
 export function clearCanvasDraft(): void {
-  getStorage()?.removeItem(STORAGE_KEY);
+  getStorage()?.removeItem(scopedKey(STORAGE_KEY));
   for (const listener of resetListeners) listener();
 }
 

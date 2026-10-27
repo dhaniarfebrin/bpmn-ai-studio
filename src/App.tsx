@@ -1,10 +1,12 @@
 import { lazy, Suspense, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { FolderOpen, Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
+import { DiagramsModal } from '@/components/DiagramsModal';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
+import { getActiveDiagramName } from '@/lib/workspace';
 import './App.css';
 
 const BpmnCanvas = lazy(() =>
@@ -16,6 +18,7 @@ function App() {
   const hasAcknowledgedPrivacy = useAppStore((state) => state.hasAcknowledgedPrivacy);
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [diagramsOpen, setDiagramsOpen] = useState(false);
   const [setupSuppressed, setSetupSuppressed] = useState(false);
 
   return (
@@ -40,6 +43,18 @@ function App() {
         >
           <Settings className="w-4 h-4" />
         </button>
+
+        {/* Diagrams — left of settings */}
+        <button
+          type="button"
+          onClick={() => setDiagramsOpen(true)}
+          className="absolute top-4 right-16 z-10 h-9 max-w-48 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+          aria-label="Open diagrams"
+        >
+          <FolderOpen className="w-4 h-4 shrink-0" />
+          <span className="truncate">{getActiveDiagramName()}</span>
+        </button>
+        <DiagramsModal open={diagramsOpen} onOpenChange={setDiagramsOpen} />
 
         <OnboardingGate
           open={!hasAcknowledgedPrivacy}

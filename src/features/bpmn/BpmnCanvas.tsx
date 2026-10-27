@@ -27,6 +27,7 @@ import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { diagramFileName } from '@/lib/workspace';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -273,7 +274,7 @@ export function BpmnCanvas() {
       const { xml } = await modelerRef.current.saveXML({ format: true });
       downloadBlob(
         new Blob([xml ?? ''], { type: 'application/xml' }),
-        'diagram.bpmn'
+        diagramFileName('bpmn')
       );
     } catch (err: unknown) {
       console.error('Failed to export BPMN:', err);
@@ -291,7 +292,7 @@ export function BpmnCanvas() {
       const { svg } = await modelerRef.current.saveSVG({ format: true });
       downloadBlob(
         new Blob([svg ?? ''], { type: 'image/svg+xml' }),
-        'diagram.svg'
+        diagramFileName('svg')
       );
     } catch (err: unknown) {
       console.error('Failed to export SVG:', err);
