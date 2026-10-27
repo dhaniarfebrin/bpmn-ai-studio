@@ -18,6 +18,7 @@ import {
 } from './skill';
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import { normalizeUsage } from './usage';
+import { recordDiagnostic } from './diagnostics';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -153,6 +154,12 @@ const RICH_RETRY_HINT =
 const TRUNCATION_HINT =
   'Your previous output was cut off by the output limit. Return the complete RichGraph JSON, compact: omit element descriptions and attributes.custom.';
 
+/** Earlier user requests, oldest first, so the model can resolve "undo that". */
+export function historyBlock(graph: RichGraphType, limit = 5): string {
+  const prompts = graph.meta.editHistory.slice(-limit).map((entry) => `- ${entry.prompt}`);
+  return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
+}
+
 async function generateRichGraph(
   messages: UIMessage[],
   systemPrompt: string,
@@ -163,6 +170,7 @@ async function generateRichGraph(
   let text = first.text;
 
   if (first.finishReason === 'length') {
+    recordDiagnostic('warn', 'Truncation retry', 'First response hit the output limit; retrying compact.');
     const compact = await collectStream(
       [...messages, { role: 'assistant', content: text }, { role: 'user', content: TRUNCATION_HINT }],
       systemPrompt,
@@ -179,6 +187,11 @@ async function generateRichGraph(
     return parseRichGraph(text);
   } catch (error) {
     if (opts?.signal?.aborted) throw error;
+    recordDiagnostic(
+      'warn',
+      'Schema retry',
+      (error instanceof Error ? error.message : String(error)).slice(0, 200),
+    );
     const retry = await collectStream(
       [...messages, { role: 'assistant', content: text }, { role: 'user', content: RICH_RETRY_HINT }],
       systemPrompt,
@@ -208,7 +221,7 @@ export async function editRichGraph(
   customModel?: string,
   opts?: { signal?: AbortSignal },
 ): Promise<RichGraphType> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
   return generateRichGraph(
     [{ role: 'user', content }],
     RICH_GRAPH_EDIT_PROMPT,
@@ -245,7 +258,7 @@ export async function explainRichGraph(
   customModel?: string,
   opts?: { signal?: AbortSignal },
 ): Promise<string> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}\n\n[QUESTION]\n${question}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyBlock(graph)}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,
@@ -261,7 +274,7 @@ export async function proposeGraphOps(
   customModel?: string,
   opts?: { signal?: AbortSignal },
 ): Promise<GraphEditPlan> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,

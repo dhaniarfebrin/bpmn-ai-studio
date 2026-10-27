@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import * as skill from './skill';
+
+const prompts = Object.entries(skill).filter(([, v]) => typeof v === 'string') as [string, string][];
+const byName = (name: string) => prompts.find(([n]) => n === name)![1];
+
+describe('skill prompts', () => {
+  it('never force English output', () => {
+    for (const [, text] of prompts) {
+      expect(text).not.toContain('Always English');
+      expect(text).not.toContain('English summary');
+    }
+  });
+
+  it("follow the user's language where they write text", () => {
+    const needle = "same language as the user's request";
+    for (const [, text] of prompts) {
+      if (text.includes('"description"')) expect(text).toContain(needle);
+    }
+    expect(byName('RICH_GRAPH_EXPLAIN_PROMPT')).toContain(needle);
+  });
+
+  it('keeps the mock routing substrings', () => {
+    const all = prompts.map(([, t]) => t).join('\n');
+    for (const s of [
+      'classify a user request',
+      'answer questions about an existing BPMN process',
+      'repair a BPMN RichGraph',
+      'BPMN 2.0 process analyst',
+      'small JSON edit plan',
+      'BPMN 2.0 process editor',
+    ]) {
+      expect(all).toContain(s);
+    }
+  });
+
+  it('explains [HISTORY] in the edit, ops and explain prompts', () => {
+    for (const n of ['RICH_GRAPH_EDIT_PROMPT', 'RICH_GRAPH_OPS_PROMPT', 'RICH_GRAPH_EXPLAIN_PROMPT']) {
+      expect(byName(n)).toContain('[HISTORY]');
+    }
+  });
+});
