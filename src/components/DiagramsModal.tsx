@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -11,7 +12,9 @@ import { Input } from '@/components/ui/input';
 import {
   createDiagram,
   deleteDiagram,
+  exportWorkspace,
   getActiveDiagramId,
+  importWorkspace,
   listDiagrams,
   renameDiagram,
   setActiveDiagramId,
@@ -34,6 +37,8 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<{ text: string; error: boolean } | null>(null);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
 
   const activeId = getActiveDiagramId();
   const diagrams = [...listDiagrams()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -57,6 +62,29 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
     renameDiagram(id, renameValue);
     setRenamingId(null);
     refresh();
+  };
+
+  const handleDownloadBackup = () => {
+    const url = URL.createObjectURL(new Blob([exportWorkspace()], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    // Revoke after the click has been handled; immediate revoke breaks Safari.
+    requestAnimationFrame(() => URL.revokeObjectURL(url));
+  };
+
+  const handleRestore = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const count = importWorkspace(await file.text());
+      setBackupStatus({ text: `Imported ${count} diagrams`, error: false });
+      refresh();
+    } catch (err) {
+      setBackupStatus({ text: err instanceof Error ? err.message : 'Restore failed.', error: true });
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -164,6 +192,28 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
           />
           <Button type="submit">New diagram</Button>
         </form>
+
+        <div className="flex gap-2 border-t border-slate-100 pt-3">
+          <Button variant="outline" size="sm" onClick={handleDownloadBackup}>
+            Download backup
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => restoreInputRef.current?.click()}>
+            Restore from backup
+          </Button>
+          <input
+            ref={restoreInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={handleRestore}
+            aria-label="Backup file"
+          />
+        </div>
+        {backupStatus && (
+          <p role="status" className={`text-xs ${backupStatus.error ? 'text-red-600' : 'text-slate-600'}`}>
+            {backupStatus.text}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

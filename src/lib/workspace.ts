@@ -1,3 +1,5 @@
+import { RichGraph } from './richGraphSchema';
+
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
 export interface DiagramEntry {
   id: string;
@@ -122,4 +124,66 @@ export function diagramFileName(ext: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return `${slug || 'diagram'}.${ext}`;
+}
+
+const BACKUP_APP = 'bpmn-ai-studio';
+const GRAPH_KEY = SCOPED_BASE_KEYS[0];
+const CHAT_KEY = SCOPED_BASE_KEYS[1];
+
+function readJson(key: string): unknown {
+  try {
+    const raw = getStorage()?.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Backups carry graph + chat only; snapshots and drafts are per-session scratch.
+export function exportWorkspace(): string {
+  const diagrams = listDiagrams().map((d) => {
+    const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: unknown } | null;
+    const chat = readJson(scopedKey(CHAT_KEY, d.id));
+    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [] };
+  });
+  return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
+}
+
+function isChatMessage(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const { role, display, payload } = value as Record<string, unknown>;
+  return (role === 'user' || role === 'assistant') && typeof display === 'string' && typeof payload === 'string';
+}
+
+/** Adds each valid backup entry as a new diagram; never overwrites. Returns how many were added. */
+export function importWorkspace(json: string): number {
+  let data: { app?: unknown; version?: unknown; diagrams?: unknown };
+  try {
+    data = JSON.parse(json);
+  } catch {
+    throw new Error('Not a BPMN AI Studio backup.');
+  }
+  if (!data || data.app !== BACKUP_APP || data.version !== 1 || !Array.isArray(data.diagrams)) {
+    throw new Error('Not a BPMN AI Studio backup.');
+  }
+  let count = 0;
+  for (const item of data.diagrams as { name?: unknown; richGraph?: unknown; chat?: unknown }[]) {
+    const parsed = RichGraph.safeParse(item?.richGraph);
+    if (!parsed.success) continue;
+    const name = typeof item.name === 'string' ? item.name : DEFAULT_NAME;
+    const { id } = createDiagram(`${name} (imported)`);
+    const chat = Array.isArray(item.chat) ? item.chat.filter(isChatMessage) : [];
+    try {
+      const storage = getStorage();
+      storage?.setItem(
+        scopedKey(GRAPH_KEY, id),
+        JSON.stringify({ version: 1, savedAt: new Date().toISOString(), graph: parsed.data }),
+      );
+      storage?.setItem(scopedKey(CHAT_KEY, id), JSON.stringify(chat));
+    } catch {
+      // Storage full: keep the empty entry rather than abort the whole import.
+    }
+    count++;
+  }
+  return count;
 }

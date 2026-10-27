@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Download,
   FileImage,
+  ImageDown,
   Upload,
 } from 'lucide-react';
 // @ts-expect-error - untyped bpmn-js package
@@ -28,6 +29,7 @@ import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { diagramFileName, getActiveDiagramId } from '@/lib/workspace';
+import { svgToPng } from '@/lib/exportPng';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -301,6 +303,21 @@ export function BpmnCanvas() {
     }
   };
 
+  const handleExportPng = async () => {
+    if (!modelerRef.current) return;
+    try {
+      const { svg } = await modelerRef.current.saveSVG({ format: true });
+      downloadBlob(await svgToPng(svg ?? ''), diagramFileName('png'));
+    } catch (err: unknown) {
+      console.error('Failed to export PNG:', err);
+      recordDiagnostic(
+        'error',
+        'PNG export failed',
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  };
+
   const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -432,6 +449,15 @@ export function BpmnCanvas() {
             aria-label="Export SVG"
           >
             <FileImage className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={handleExportPng}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title="Export PNG"
+            aria-label="Export PNG"
+          >
+            <ImageDown className="w-5 h-5" />
           </button>
 
           <div className="w-full h-px bg-slate-200 my-1"></div>
