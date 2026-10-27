@@ -1,0 +1,58 @@
+[
+  {
+    "id": "leave-request-id",
+    "prompt": "Proses pengajuan cuti karyawan. Karyawan mengisi form cuti. Atasan langsung me-review: jika ditolak, karyawan diberi notifikasi dan proses selesai. Jika disetujui dan cuti lebih dari 5 hari, HR juga harus menyetujui. Setelah disetujui, sistem HRIS otomatis memotong saldo cuti dan mengirim email konfirmasi. Jika atasan tidak merespon dalam 3 hari, eskalasi ke manajer divisi.",
+    "expect": {
+      "minElements": 10,
+      "minLanes": 4,
+      "types": [
+        "bpmn:ExclusiveGateway",
+        "bpmn:BoundaryEvent"
+      ],
+      "timerBoundary": true
+    }
+  },
+  {
+    "id": "order-supplier-two-pool",
+    "prompt": "Model the order fulfilment between a customer company and its supplier as two pools. The customer sends a purchase order. The supplier checks stock: if items are available it ships them and sends an invoice, otherwise it sends a backorder notice to the customer. The customer pays the invoice and the supplier confirms the payment.",
+    "expect": {
+      "minElements": 8,
+      "minPools": 2,
+      "types": [
+        "bpmn:ExclusiveGateway"
+      ]
+    }
+  },
+  {
+    "id": "loan-approval-parallel",
+    "prompt": "Loan approval process. After the applicant submits an application, the bank runs a credit check and a fraud check in parallel. When both finish, a loan officer decides: approve and disburse the funds, or reject and notify the applicant.",
+    "expect": {
+      "minElements": 8,
+      "types": [
+        "bpmn:ParallelGateway",
+        "bpmn:ExclusiveGateway"
+      ]
+    }
+  },
+  {
+    "id": "incident-escalation-error",
+    "prompt": "Incident escalation process. Support triages a reported incident and the engineer attempts an automated fix as a service task. If the automated fix fails with an error, the incident escalates to the on-call manager, who assigns it for manual resolution. After a successful fix, support notifies the reporter and closes the incident.",
+    "expect": {
+      "minElements": 7,
+      "types": [
+        "bpmn:ServiceTask"
+      ],
+      "errorBoundary": true
+    }
+  },
+  {
+    "id": "vague-sales",
+    "vague": true,
+    "prompt": "proses penjualan"
+  },
+  {
+    "id": "vague-hiring",
+    "vague": true,
+    "prompt": "hiring process"
+  }
+]
