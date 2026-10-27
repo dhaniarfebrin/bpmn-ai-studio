@@ -2,7 +2,7 @@
 
 Review snapshot: 2026-10-28. Based on a full local run, a deterministic mock session, a live DeepSeek session and a code review of the current `main` (`b1bdab4`). This file replaces the previous backlog. `KNOWN-ISSUES.md` remains the defect list; the execution plan for everything below lives in [docs/superpowers/plans/2026-10-28-future-development.md](docs/superpowers/plans/2026-10-28-future-development.md).
 
-The longer-term agent / self-hosted / SaaS architecture, its layer contracts and per-component status live in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md).
+The longer-term agent / self-hosted / SaaS architecture, its layer contracts and per-component status live in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md); the milestone plan (M0–M6, MVP = M1 closed alpha) is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
 **Goal of this round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
 

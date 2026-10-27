@@ -253,6 +253,8 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 
 ## 6. Roadmap toward an agent and a SaaS
 
+The product milestones that schedule these phases (including the M1 closed-alpha MVP for non-technical testers) are in [MILESTONES.md](MILESTONES.md).
+
 Ordered. Each phase ships something usable and keeps every gate green.
 
 **Phase A — Extract the harness (prerequisite for everything else).**
