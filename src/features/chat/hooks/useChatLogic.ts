@@ -133,15 +133,27 @@ export function useChatLogic() {
   const richGraph = useAppStore((state) => state.richGraph);
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
-  const saveSnapshot = useCallback(
-    async (modeler: unknown, graph: RichGraph | null, label: string) => {
-      if (!modeler || !graph) return;
-      const xml = await readXml(modeler);
-      if (!xml) return;
-      setSnapshotCount(pushGraphSnapshot({ graph, xml, label }));
-    },
-    [],
-  );
+  const saveSnapshot = useCallback((xml: string | null, graph: RichGraph | null, label: string) => {
+    if (!xml || !graph) return;
+    setSnapshotCount(pushGraphSnapshot({ graph, xml, label }));
+  }, []);
+
+  // Reset clears the stored graph. Drop everything that described the old
+  // session, but keep snapshots: restore must still work after a reset.
+  const previousRichGraphRef = useRef(richGraph);
+  useEffect(() => {
+    if (previousRichGraphRef.current && !richGraph) {
+      appliedGraphRef.current = null;
+      appliedXmlRef.current = null;
+      redoRef.current = null;
+      setCanRedo(false);
+      setLastFailedInput(null);
+      setError(null);
+      setRenderError(null);
+      updateMessages(() => []);
+    }
+    previousRichGraphRef.current = richGraph;
+  }, [richGraph, updateMessages]);
 
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
 
@@ -270,7 +282,7 @@ export function useChatLogic() {
         if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
       }
 
-      await saveSnapshot(modeler, appliedGraphRef.current, `Before importing ${fileName}`);
+      saveSnapshot(liveXml, appliedGraphRef.current, `Before importing ${fileName}`);
 
       try {
         await renderToModeler(modeler, imported.graph);
@@ -366,10 +378,11 @@ export function useChatLogic() {
           try {
             const live = await importBpmnXml(liveXml, 'canvas.bpmn');
             const aligned = alignContainerIds(live.graph, richGraph);
-            baseGraph = aligned;
+            // The live canvas carries no edit history; keep the stored one.
+            baseGraph = { ...aligned, meta: richGraph.meta };
             // appliedXmlRef stays on the app-written baseline so a destructive
             // fallback still warns about manual geometry.
-            appliedGraphRef.current = aligned;
+            appliedGraphRef.current = baseGraph;
             if (live.skipped.length > 0) {
               const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
               setBpmnImportWarnings([
@@ -507,10 +520,9 @@ export function useChatLogic() {
         }
       }
 
-      const pendingOps = diff?.ops ?? [];
-      if (modeler && previousGraph && pendingOps.length > 0) {
-        await saveSnapshot(modeler, previousGraph, prompt);
-      }
+      // Read the pre-edit XML now, but only save the snapshot once the edit
+      // is applied: a failed or cancelled edit must not add a restore point.
+      const preEditXml = modeler ? await readXml(modeler) : null;
 
       let synced = false;
       let canvasReplaced = false;
@@ -518,7 +530,8 @@ export function useChatLogic() {
       if (modeler) {
         const prevGraph = appliedGraphRef.current;
         if (prevGraph) {
-          const { ops } = diff ?? diffGraphs(prevGraph, result);
+          // The awaits above may have moved the applied graph; then the diff is stale.
+          const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
           if (ops.length === 0) {
             synced = true;
           } else if (
@@ -580,6 +593,9 @@ export function useChatLogic() {
       }
 
       if (synced) {
+        if (previousGraph && (diff?.ops.length ?? 0) > 0) {
+          saveSnapshot(preEditXml, previousGraph, prompt);
+        }
         if (canvasReplaced) {
           appliedGraphRef.current = result;
           if (modeler) {
