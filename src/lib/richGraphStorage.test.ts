@@ -54,4 +54,16 @@ describe('richGraphStorage', () => {
     expect(after).toBe('2030-01-01T00:00:00.000Z');
     expect(after).not.toBe(before);
   });
+
+  it('does not touch updatedAt when the write fails', () => {
+    const { id } = createDiagram('X');
+    setActiveDiagramId(id);
+    const before = listDiagrams().find((d) => d.id === id)!.updatedAt;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    expect(saveRichGraph(graph())).toBe(false);
+    vi.restoreAllMocks();
+    expect(listDiagrams().find((d) => d.id === id)!.updatedAt).toBe(before);
+  });
 });

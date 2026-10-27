@@ -20,11 +20,16 @@ import {
 interface DiagramsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Fires after a rename or non-reloading delete, so the header can re-read the name. */
+  onChanged?: () => void;
 }
 
-export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
+export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalProps) {
   const [, setVersion] = useState(0);
-  const refresh = () => setVersion((v) => v + 1);
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    onChanged?.();
+  };
   const [newName, setNewName] = useState('');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -32,6 +37,11 @@ export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
 
   const activeId = getActiveDiagramId();
   const diagrams = [...listDiagrams()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next) setConfirmDeleteId(null);
+    onOpenChange(next);
+  };
 
   const openDiagram = (id: string) => {
     setActiveDiagramId(id);
@@ -62,7 +72,7 @@ export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Diagrams</DialogTitle>
@@ -88,7 +98,7 @@ export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
                     onChange={(e) => setRenameValue(e.target.value)}
                     aria-label="Diagram name"
                   />
-                  <Button type="submit" size="sm">
+                  <Button type="submit" size="sm" disabled={!renameValue.trim()}>
                     Save
                   </Button>
                 </form>
@@ -101,14 +111,21 @@ export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
                     </div>
                   </div>
                   {d.id !== activeId && (
-                    <Button variant="outline" size="sm" onClick={() => openDiagram(d.id)}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Open ${d.name}`}
+                      onClick={() => openDiagram(d.id)}
+                    >
                       Open
                     </Button>
                   )}
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={`Rename ${d.name}`}
                     onClick={() => {
+                      setConfirmDeleteId(null);
                       setRenamingId(d.id);
                       setRenameValue(d.name);
                     }}
@@ -119,6 +136,7 @@ export function DiagramsModal({ open, onOpenChange }: DiagramsModalProps) {
                     <Button
                       variant="outline"
                       size="sm"
+                      aria-label={`${confirmDeleteId === d.id ? 'Confirm delete' : 'Delete'} ${d.name}`}
                       className={confirmDeleteId === d.id ? 'text-red-600 border-red-300' : undefined}
                       onClick={() => handleDelete(d.id)}
                     >

@@ -102,6 +102,7 @@ export function renameDiagram(id: string, name: string): void {
 
 export function deleteDiagram(id: string): void {
   const state = read();
+  if (!state.diagrams.some((d) => d.id === id)) return;
   if (state.diagrams.length <= 1) throw new Error('Cannot delete the last diagram.');
   const diagrams = state.diagrams.filter((d) => d.id !== id);
   for (const base of SCOPED_BASE_KEYS) getStorage()?.removeItem(scopedKey(base, id));

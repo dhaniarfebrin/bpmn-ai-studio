@@ -19,6 +19,7 @@ function App() {
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [diagramsOpen, setDiagramsOpen] = useState(false);
+  const [diagramName, setDiagramName] = useState(getActiveDiagramName);
   const [setupSuppressed, setSetupSuppressed] = useState(false);
 
   return (
@@ -52,9 +53,13 @@ function App() {
           aria-label="Open diagrams"
         >
           <FolderOpen className="w-4 h-4 shrink-0" />
-          <span className="truncate">{getActiveDiagramName()}</span>
+          <span className="truncate">{diagramName}</span>
         </button>
-        <DiagramsModal open={diagramsOpen} onOpenChange={setDiagramsOpen} />
+        <DiagramsModal
+          open={diagramsOpen}
+          onOpenChange={setDiagramsOpen}
+          onChanged={() => setDiagramName(getActiveDiagramName())}
+        />
 
         <OnboardingGate
           open={!hasAcknowledgedPrivacy}

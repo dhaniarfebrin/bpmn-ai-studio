@@ -1,4 +1,4 @@
-import { scopedKey } from './workspace';
+import { getActiveDiagramId, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
 
@@ -28,9 +28,14 @@ export function markProgrammaticCanvasXml(xml: string | null): void {
 
 /**
  * Persists the live canvas only when it differs from the last app-written XML.
- * Returns true when a draft was written.
+ * Returns true when a draft was written. The canvas passes the diagram id it
+ * mounted with, so a flush during a diagram switch cannot hit the new diagram.
  */
-export function saveCanvasDraftIfManual(xml: string, baseUpdatedAt: string): boolean {
+export function saveCanvasDraftIfManual(
+  xml: string,
+  baseUpdatedAt: string,
+  diagramId: string = getActiveDiagramId(),
+): boolean {
   if (!xml || xml === lastProgrammaticXml) return false;
   const storage = getStorage();
   if (!storage) return false;
@@ -43,7 +48,7 @@ export function saveCanvasDraftIfManual(xml: string, baseUpdatedAt: string): boo
   };
 
   try {
-    storage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(draft));
+    storage.setItem(scopedKey(STORAGE_KEY, diagramId), JSON.stringify(draft));
     return true;
   } catch {
     return false;

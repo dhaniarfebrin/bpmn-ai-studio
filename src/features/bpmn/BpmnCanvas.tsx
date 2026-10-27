@@ -27,7 +27,7 @@ import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { diagramFileName } from '@/lib/workspace';
+import { diagramFileName, getActiveDiagramId } from '@/lib/workspace';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -107,6 +107,8 @@ export function BpmnCanvas() {
     // markProgrammaticCanvasXml so only user changes become drafts. Saves are
     // coalesced, not debounced: the first change serializes immediately and any
     // change during that save schedules one more pass.
+    // Captured once: a diagram switch changes the active id before the page reloads.
+    const draftDiagramId = getActiveDiagramId();
     let draftInFlight = false;
     let draftDirty = false;
     let draftDisposed = false;
@@ -121,7 +123,7 @@ export function BpmnCanvas() {
         const graph = useAppStore.getState().richGraph;
         if (graph) {
           const { xml } = await activeModeler.saveXML({ format: true });
-          if (xml && saveCanvasDraftIfManual(xml, graph.meta.updatedAt)) {
+          if (xml && saveCanvasDraftIfManual(xml, graph.meta.updatedAt, draftDiagramId)) {
             lastSavedDraftRef.current = { xml, baseUpdatedAt: graph.meta.updatedAt };
           }
         }
@@ -143,7 +145,7 @@ export function BpmnCanvas() {
       if (!saved) return;
       const graph = useAppStore.getState().richGraph;
       if (!graph || graph.meta.updatedAt !== saved.baseUpdatedAt) return;
-      saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt);
+      saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt, draftDiagramId);
     };
     const onCommandStackChanged = () => {
       void saveDraft();
