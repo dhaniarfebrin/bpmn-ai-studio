@@ -6,6 +6,7 @@ import {
   markProgrammaticCanvasXml,
   saveCanvasDraftIfManual,
 } from './canvasDraftStorage';
+import { createDiagram, scopedKey, setActiveDiagramId } from './workspace';
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,5 +39,17 @@ describe('canvasDraftStorage', () => {
     saveCanvasDraftIfManual('<xml>manual</xml>', 'rev-1');
     clearCanvasDraft();
     expect(localStorage.getItem(CANVAS_DRAFT_STORAGE_KEY)).toBeNull();
+  });
+
+  it('writes to the diagram it was given, even after the active diagram changed', () => {
+    const a = createDiagram('A');
+    const b = createDiagram('B');
+    setActiveDiagramId(a.id);
+    // A's canvas captured its id at mount; the switch to B happens before pagehide.
+    setActiveDiagramId(b.id);
+    localStorage.setItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY, b.id), 'pending-b');
+    expect(saveCanvasDraftIfManual('<xml>a</xml>', 'rev-1', a.id)).toBe(true);
+    expect(localStorage.getItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY, a.id))).toContain('<xml>a</xml>');
+    expect(localStorage.getItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY, b.id))).toBe('pending-b');
   });
 });
