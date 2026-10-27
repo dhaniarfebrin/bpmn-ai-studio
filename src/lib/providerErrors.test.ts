@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t } from '@/i18n';
 import { errorStatus, friendlyProviderError } from './providerErrors';
 
 const P = 'Acme';
@@ -17,37 +18,37 @@ describe('errorStatus', () => {
 describe('friendlyProviderError', () => {
   it.each([401, 403])('maps %i to a key message', (status) => {
     expect(friendlyProviderError(withStatus(status), P)).toBe(
-      'Acme rejected the API key. Check it in Settings.',
+      t('errors.keyRejected', { provider: P }),
     );
   });
 
   it('maps 402', () => {
     expect(friendlyProviderError(withStatus(402), P)).toBe(
-      'Acme reports an insufficient balance. Top up your account, then retry.',
+      t('errors.insufficientBalance', { provider: P }),
     );
   });
 
   it('maps 429', () => {
     expect(friendlyProviderError(withStatus(429), P)).toBe(
-      'Acme is limiting requests right now. Wait a minute, then retry.',
+      t('errors.rateLimited', { provider: P }),
     );
   });
 
   it('maps 404', () => {
     expect(friendlyProviderError(withStatus(404), P)).toBe(
-      'The selected model is not available for this key. Choose another model.',
+      t('errors.modelUnavailable'),
     );
   });
 
   it.each([500, 502, 503])('maps %i', (status) => {
     expect(friendlyProviderError(withStatus(status), P)).toBe(
-      'Acme is having problems. Retry in a few minutes.',
+      t('errors.providerDown', { provider: P }),
     );
   });
 
   it('maps a fetch TypeError without a status', () => {
     expect(friendlyProviderError(new TypeError('Failed to fetch'), P)).toBe(
-      'Could not reach Acme. Check your internet connection or the router URL.',
+      t('errors.unreachable', { provider: P }),
     );
   });
 

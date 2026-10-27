@@ -1,5 +1,6 @@
 import type { RichGraph } from './richGraphSchema';
 import type { NormalizeWarning } from './richGraphNormalize';
+import { t } from '../i18n';
 
 // Replaces whole-word ids with the element's name so users read "Review", not
 // "task_3f". Ids without a name stay, so nothing becomes blank.
@@ -24,16 +25,16 @@ export function withElementNames(message: string, graph: RichGraph | null): stri
 
 export function kindLabel(type: string): string {
   const kind = type.replace('bpmn:', '');
-  if (kind === 'StartEvent') return 'start';
-  if (kind === 'EndEvent') return 'end';
-  if (kind.endsWith('Event')) return 'event';
-  if (kind.endsWith('Task') || kind === 'Task') return 'step';
-  if (kind.endsWith('Gateway')) return 'decision';
-  if (kind === 'SubProcess' || kind === 'Transaction' || kind === 'CallActivity') return 'sub-process';
-  if (kind === 'TextAnnotation') return 'note';
-  if (kind.startsWith('DataObject') || kind === 'DataStoreReference') return 'data';
-  if (kind === 'Group') return 'group';
-  return 'element';
+  if (kind === 'StartEvent') return t('kind.start');
+  if (kind === 'EndEvent') return t('kind.end');
+  if (kind.endsWith('Event')) return t('kind.event');
+  if (kind.endsWith('Task') || kind === 'Task') return t('kind.step');
+  if (kind.endsWith('Gateway')) return t('kind.decision');
+  if (kind === 'SubProcess' || kind === 'Transaction' || kind === 'CallActivity') return t('kind.subprocess');
+  if (kind === 'TextAnnotation') return t('kind.note');
+  if (kind.startsWith('DataObject') || kind === 'DataStoreReference') return t('kind.data');
+  if (kind === 'Group') return t('kind.group');
+  return t('kind.element');
 }
 
 // Normalize repairs that only tidy structure; they are logged, never shown.
@@ -65,39 +66,44 @@ export function friendlyNormalizeWarning(
     const named = name(value);
     return named.startsWith('"') ? named : `"${named}"`;
   };
+  // An empty id has nothing to quote, so the sentence gets a generic subject.
+  const subject = () => (id ? quoted(id) : t('friendly.anElement'));
   switch (warning.code) {
     case 'dangling-flow':
-      return { text: 'A connection was removed because one of its ends is missing.', visible: true };
+      return { text: t('friendly.danglingFlow'), visible: true };
     case 'flow-cross-subprocess':
-      return { text: 'A connection was removed because it crossed a sub-process boundary.', visible: true };
+      return { text: t('friendly.flowCrossSubprocess'), visible: true };
     case 'subprocess-unknown':
-      return {
-        text: `${quoted(id)} was moved out of something that is not a sub-process.`,
-        visible: true,
-      };
+      return { text: t('friendly.subprocessUnknown', { subject: subject() }), visible: true };
     case 'subprocess-cycle':
-      return {
-        text: `${quoted(id)} was moved out of a sub-process that contained itself.`,
-        visible: true,
-      };
+      return { text: t('friendly.subprocessCycle', { subject: subject() }), visible: true };
     case 'boundary-unknown-host':
       return {
-        text: `Boundary event ${quoted(id)} was detached because its host cannot carry one.`,
+        text: t('friendly.boundaryUnknownHost', {
+          subject: id ? t('friendly.boundaryEvent', { name: quoted(id) }) : t('friendly.aBoundaryEvent'),
+        }),
         visible: true,
       };
     case 'boundary-in-subprocess':
       return {
-        text: `Boundary event ${quoted(id)} was moved out of a sub-process it cannot sit in.`,
+        text: t('friendly.boundaryInSubprocess', {
+          subject: id ? t('friendly.boundaryEvent', { name: quoted(id) }) : t('friendly.aBoundaryEvent'),
+        }),
         visible: true,
       };
     case 'group-missing':
-      return { text: `${quoted(id)} refers to a group frame that does not exist.`, visible: true };
+      return { text: t('friendly.groupMissing', { subject: subject() }), visible: true };
     case 'lane-parent-cycle':
-      return { text: `Lane ${quoted(id)} was nested inside itself, so the nesting was removed.`, visible: true };
+      return {
+        text: t('friendly.laneParentCycle', {
+          subject: id ? t('friendly.lane', { name: quoted(id) }) : t('friendly.aLane'),
+        }),
+        visible: true,
+      };
     case 'link-unpaired': {
-      if (id) return { text: `Off-page link ${quoted(id)} has no link name.`, visible: true };
+      if (id) return { text: t('friendly.linkNoName', { name: quoted(id) }), visible: true };
       const linkName = /^link (.+?): /.exec(warning.message)?.[1] ?? '';
-      return { text: `Off-page link "${linkName}" has no matching partner.`, visible: true };
+      return { text: t('friendly.linkUnpaired', { name: linkName }), visible: true };
     }
     default:
       return { text: withElementNames(warning.message, graph), visible: true };

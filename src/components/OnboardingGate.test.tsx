@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { t } from '@/i18n';
 import { OnboardingGate } from './OnboardingGate';
 
 afterEach(cleanup);
@@ -11,12 +12,13 @@ describe('OnboardingGate', () => {
     render(<OnboardingGate open onAcknowledge={onAcknowledge} />);
 
     expect(screen.getByRole('dialog')).toBeDefined();
-    expect(screen.getByText(/Prompts and diagram content are sent/i)).toBeDefined();
-    expect(screen.getByText(/stored in this browser's localStorage/i)).toBeDefined();
-    expect(screen.getByText(/cannot revoke or delete your key/i)).toBeDefined();
-    expect(screen.getByText(/Exports stay local/i)).toBeDefined();
+    expect(screen.getByText(t('onboarding.providerData'))).toBeDefined();
+    expect(screen.getByText(t('onboarding.apiKey'))).toBeDefined();
+    expect(screen.getByText(t('onboarding.noRevoke'))).toBeDefined();
+    expect(screen.getByText(t('onboarding.exports'))).toBeDefined();
+    expect(screen.getByText(/DeepSeek/)).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'I understand' }));
+    fireEvent.click(screen.getByRole('button', { name: t('onboarding.accept') }));
     expect(onAcknowledge).toHaveBeenCalledOnce();
   });
 

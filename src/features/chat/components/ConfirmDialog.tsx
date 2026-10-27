@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 export interface ConfirmRequest {
   id: string;
@@ -26,6 +27,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ request, onResolve }: ConfirmDialogProps) {
+    const t = useT();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   if (!request) return null;
@@ -79,14 +81,14 @@ export function ConfirmDialog({ request, onResolve }: ConfirmDialogProps) {
             variant="outline"
             onClick={() => onResolve(false)}
           >
-            {request?.cancelLabel ?? 'Cancel'}
+            {request?.cancelLabel ?? t('common.cancel')}
           </Button>
           <Button
             type="button"
             variant={request?.destructive ? 'destructive' : 'default'}
             onClick={() => onResolve(true)}
           >
-            {request?.confirmLabel ?? 'Continue'}
+            {request?.confirmLabel ?? t('common.continue')}
           </Button>
         </DialogFooter>
       </DialogContent>

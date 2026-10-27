@@ -78,4 +78,11 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().richGraph).toBeNull();
     expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
   });
+
+  it('persists the chosen locale', () => {
+    useAppStore.getState().setLocale('id');
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state.locale).toBe('id');
+    useAppStore.getState().setLocale('en');
+  });
 });

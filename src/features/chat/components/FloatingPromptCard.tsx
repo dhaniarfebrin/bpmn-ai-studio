@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
 import type { ImageAttachment } from '../imageAttachment';
+import { useT } from '@/i18n';
 
 const MAX_PROMPT_HEIGHT = 128;
 
@@ -68,6 +69,7 @@ export function FloatingPromptCard({
   onRetry,
   onDismissRenderError,
 }: FloatingPromptCardProps) {
+  const t = useT();
   useEffect(() => {
     const textarea = inputRef.current;
     if (!textarea) return;
@@ -111,7 +113,7 @@ export function FloatingPromptCard({
               {isConfigured && (
                 <>
                   <label htmlFor="model-float" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                    Model
+                                        {t('chat.model')}
                   </label>
                   <select
                     id="model-float"
@@ -120,7 +122,7 @@ export function FloatingPromptCard({
                     disabled={isLoading}
                     className="flex-1 px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                   >
-                    <option value="">Default: {defaultModel}</option>
+                    <option value="">{t('chat.defaultModel', { model: defaultModel })}</option>
                     {availableModels.map((model) => (
                       <option key={model.id} value={model.id}>
                         {model.label}
@@ -132,7 +134,7 @@ export function FloatingPromptCard({
               {usageLabel && (
                 <span
                   className="ml-auto shrink-0 text-[11px] tabular-nums text-slate-400"
-                  title="Tokens used by the last request"
+                  title={t('chat.usageTitle')}
                 >
                   {usageLabel}
                 </span>
@@ -142,12 +144,12 @@ export function FloatingPromptCard({
                   type="button"
                   onClick={onRestore}
                   disabled={isLoading}
-                  title={`Undo the last AI change (${snapshotCount} saved)`}
-                  aria-label={`Undo last AI change, ${snapshotCount} saved`}
+                  title={t('chat.undoTitle', { n: snapshotCount })}
+                  aria-label={t('chat.undoAria', { n: snapshotCount })}
                   className={`${isConfigured || usageLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Undo2 className="w-3.5 h-3.5" />
-                  <span className="text-xs">Undo AI change</span>
+                  <span className="text-xs">{t('chat.undoLabel')}</span>
                   <span className="text-[10px] tabular-nums">{snapshotCount}</span>
                 </button>
               )}
@@ -156,8 +158,8 @@ export function FloatingPromptCard({
                   type="button"
                   onClick={onRedo}
                   disabled={isLoading}
-                  title="Redo AI change"
-                  aria-label="Redo AI change"
+                  title={t('chat.redo')}
+                  aria-label={t('chat.redo')}
                   className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Redo2 className="w-3.5 h-3.5" />
@@ -169,7 +171,7 @@ export function FloatingPromptCard({
 
         {modelListFallback && isConfigured && (
           <p className="px-4 pb-2 text-[11px] text-amber-700">
-            Model list unavailable — using built-in defaults. Verify the model ID in Settings.
+            {t('chat.modelListFallback')}
           </p>
         )}
 
@@ -181,7 +183,7 @@ export function FloatingPromptCard({
                 type="button"
                 onClick={onRemoveAttachment}
                 disabled={isLoading}
-                aria-label="Remove image"
+                aria-label={t('chat.removeImage')}
                 className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-40"
               >
                 <X className="h-3 w-3" />
@@ -196,8 +198,8 @@ export function FloatingPromptCard({
             type="button"
             onClick={pickImage}
             disabled={!isConfigured || isLoading || !supportsImages}
-            title={supportsImages ? 'Attach an image of a process' : 'This provider does not accept images'}
-            aria-label="Attach image"
+            title={supportsImages ? t('chat.attachTitle') : t('chat.attachDisabled')}
+            aria-label={t('chat.attachAria')}
             className="flex-shrink-0 self-center rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Paperclip className="h-4 w-4" />
@@ -215,16 +217,14 @@ export function FloatingPromptCard({
               }
             }}
             placeholder={
-              isConfigured
-                ? 'Describe a process in your own words… (Shift+Enter for a new line)'
-                : 'Configure API key in settings first'
+              isConfigured ? t('chat.placeholder') : t('chat.placeholderUnconfigured')
             }
             disabled={!isConfigured || isLoading}
             className="flex-1 min-h-10 max-h-32 resize-none overflow-y-auto bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
           />
           <Button
             type="submit"
-            aria-label="Send prompt"
+            aria-label={t('chat.send')}
             size="sm"
             disabled={!isConfigured || (!input.trim() && !attachment) || isLoading}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 flex items-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg"
@@ -244,7 +244,7 @@ export function FloatingPromptCard({
                 onClick={onCancel}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 rounded-lg"
               >
-                Cancel
+                {t('common.cancel')}
               </Button>
             </>
           )}
