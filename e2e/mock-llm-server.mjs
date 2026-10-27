@@ -283,6 +283,33 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    if (user.includes("boundary with a path from 'Manual check'") && state?.elements) {
+      const task = state.elements.find((element) => element.id === 'manual');
+      const end = state.elements.find((element) => element.id === 'end');
+      if (task && end && !state.elements.some((element) => element.id === 'boundary_path')) {
+        send(res, JSON.stringify({
+          description: 'Added a boundary with a path.',
+          ops: [
+            {
+              kind: 'create-element',
+              element: {
+                id: 'boundary_path',
+                type: 'bpmn:BoundaryEvent',
+                name: 'Escalate',
+                attachedTo: task.id,
+                eventDefinition: 'escalation',
+                ...(task.laneId ? { laneId: task.laneId } : {}),
+              },
+            },
+            {
+              kind: 'create-flow',
+              flow: { id: 'flow_boundary_path', from: 'boundary_path', to: end.id, kind: 'sequence' },
+            },
+          ],
+        }));
+        return;
+      }
+    }
     if (user.includes("timer boundary to 'Manual check'") && state?.elements) {
       const task = state.elements.find((element) => element.id === 'manual');
       if (task && !state.elements.some((element) => element.id === 'boundary_timer')) {

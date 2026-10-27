@@ -414,8 +414,6 @@ export async function applyGraphOps(
     }
   }
 
-  const liveCenter = (shape: ShapeLike): Point => centerOf(shape);
-
   // New shapes keep the target layout's offset from a neighbour, applied to the
   // neighbour's live position. Without a neighbour the median live-vs-target
   // offset of all shared shapes is used.
@@ -428,17 +426,19 @@ export async function applyGraphOps(
     // bounds for them; the renderer's grid position is the only source left.
     if (!own) return { x: node.center.x * CELL_SIZE, y: node.center.y * CELL_SIZE };
     const ownCenter = centerOf(own);
+    // A boundary event must stay on its host's edge, so its host comes first even
+    // when a flow neighbour has been moved by hand.
     const anchorIds = [
+      ...(node.attachedTo === undefined ? [] : [node.attachedTo]),
       ...next.flows.filter((flow) => flow.to === id).map((flow) => flow.from),
       ...next.flows.filter((flow) => flow.from === id).map((flow) => flow.to),
-      ...(node.attachedTo === undefined ? [] : [node.attachedTo]),
       ...(node.subprocessId === undefined ? [] : [node.subprocessId]),
     ];
     for (const anchorId of anchorIds) {
       const live = registry.get(anchorId);
       const anchorTarget = targetDiagram.bounds.get(anchorId);
       if (live && !isConnection(live) && anchorTarget) {
-        return relativeCenter(liveCenter(live as ShapeLike), centerOf(anchorTarget), ownCenter);
+        return relativeCenter(centerOf(live as ShapeLike), centerOf(anchorTarget), ownCenter);
       }
     }
     const pairs: Array<{ live: Point; target: Point }> = [];
@@ -447,7 +447,7 @@ export async function applyGraphOps(
       const live = registry.get(element.id);
       const box = targetDiagram.bounds.get(element.id);
       if (live && !isConnection(live) && box) {
-        pairs.push({ live: liveCenter(live as ShapeLike), target: centerOf(box) });
+        pairs.push({ live: centerOf(live as ShapeLike), target: centerOf(box) });
       }
     }
     const offset = alignmentOffset(pairs);
@@ -466,7 +466,11 @@ export async function applyGraphOps(
           !isConnection(element) &&
           typeof (element as ShapeLike).width === 'number' &&
           !(element as ShapeLike).labelTarget &&
-          !ancestors.has(element),
+          !ancestors.has(element) &&
+          // Groups and annotations legitimately overlap flow nodes.
+          !['bpmn:Group', 'bpmn:TextAnnotation'].includes(
+            (element as ShapeLike).businessObject?.$type ?? '',
+          ),
       )
       .map((shape) => ({ x: shape.x, y: shape.y, width: shape.width, height: shape.height }));
   }

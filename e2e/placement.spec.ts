@@ -88,3 +88,47 @@ test('updates a loop marker in place', async ({ page }) => {
   );
   expect(diagnostics ?? '').not.toContain('Incremental apply fallback');
 });
+
+test('keeps a new boundary event on its host after its successor was moved', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const end = page.locator('g.djs-shape[data-element-id="end"]').first();
+  const endBefore = await end.boundingBox();
+  expect(endBefore).not.toBeNull();
+  if (!endBefore) return;
+  await page.mouse.move(endBefore.x + endBefore.width / 2, endBefore.y + endBefore.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(endBefore.x + endBefore.width / 2, endBefore.y + endBefore.height / 2 + 160, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const endMoved = await end.boundingBox();
+  expect(endMoved).not.toBeNull();
+  if (!endMoved) return;
+  expect(Math.abs(endMoved.y - endBefore.y)).toBeGreaterThan(40);
+
+  await submit(page, "Add a boundary with a path from 'Manual check'");
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect
+    .poll(async () => (await readGraph(page)).elements.some((e) => e.id === 'boundary_path'))
+    .toBe(true);
+
+  const host = await box(page, 'manual');
+  const boundary = await box(page, 'boundary_path');
+  expect(host).not.toBeNull();
+  expect(boundary).not.toBeNull();
+  if (!host || !boundary) return;
+  const cx = boundary.x + boundary.width / 2;
+  const cy = boundary.y + boundary.height / 2;
+  expect(cx).toBeGreaterThanOrEqual(host.x - 2);
+  expect(cx).toBeLessThanOrEqual(host.x + host.width + 2);
+  expect(cy).toBeGreaterThanOrEqual(host.y - 2);
+  expect(cy).toBeLessThanOrEqual(host.y + host.height + 2);
+
+  const diagnostics = await page.evaluate(() =>
+    localStorage.getItem('bpmn-studio.diagnostics.v1'),
+  );
+  expect(diagnostics ?? '').not.toContain('Incremental apply fallback');
+});
