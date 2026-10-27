@@ -1,12 +1,22 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { FolderOpen, Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
 import { DiagramsModal } from '@/components/DiagramsModal';
 import { OnboardingGate } from '@/components/OnboardingGate';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
+import { watchOtherTabs } from '@/lib/tabSync';
 import './App.css';
 
 const BpmnCanvas = lazy(() =>
@@ -21,6 +31,9 @@ function App() {
   const [diagramsOpen, setDiagramsOpen] = useState(false);
   const [diagramName, setDiagramName] = useState(getActiveDiagramName);
   const [setupSuppressed, setSetupSuppressed] = useState(false);
+  const [staleTab, setStaleTab] = useState(false);
+
+  useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-slate-100">
@@ -77,6 +90,25 @@ function App() {
             setSettingsOpen(false);
           }}
         />
+
+        <Dialog open={staleTab} onOpenChange={() => {}}>
+          <DialogContent
+            // No dismiss path: this tab is stale, so reloading is the only safe way on.
+            className="[&>button]:hidden"
+            onEscapeKeyDown={(event) => event.preventDefault()}
+            onInteractOutside={(event) => event.preventDefault()}
+          >
+            <DialogHeader>
+              <DialogTitle>This diagram changed in another tab</DialogTitle>
+              <DialogDescription>
+                Reload this tab to continue without overwriting that work.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button onClick={() => location.reload()}>Reload</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </BpmnModelerProvider>
     </div>
   );
