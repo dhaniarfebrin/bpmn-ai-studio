@@ -454,7 +454,8 @@ Added during execution. Task 2 found that `richGraphNormalize.ts` keeps its own 
 - [ ] **Step 4:** `useChatLogic` changes:
   - `cancel()` only calls `abortRef.current?.abort()`; the existing `finally` resets loading and progress;
   - after every `await` in `onSubmit` that precedes a confirmation dialog or a canvas mutation, return if `controller.signal.aborted`;
-  - errors show `friendlyProviderError(err, getProviderDisplayName(provider))`, while diagnostics keep the raw message.
+  - errors show `friendlyProviderError(err, getProviderDisplayName(provider))`, while diagnostics keep the raw message;
+  - (added during execution, from Task 10) a prompt sent before the lazy canvas mounts currently saves the graph but never renders it, because `getModeler()` returns `null`. `onSubmit` must wait for the modeler: poll every 50 ms for up to 10 s, the same rule as Task 2b's `importBpmnFile`, and stop waiting on abort. If the modeler never appears, show `Canvas is not ready. Reload the page and try again.`.
 
   In `SettingsModal`, the Test connection failure shows the friendly text.
 - [ ] **Step 5:** Mock triggers, checked before routing on the user text:
@@ -463,7 +464,8 @@ Added during execution. Task 2 found that `richGraphNormalize.ts` keeps its own 
   - `mock-slow` → wait 10 s before sending a normal analyze response.
 - [ ] **Step 6: Write** `e2e/errors.spec.ts`:
   - `mock-error-401` and `mock-error-402` show the exact friendly texts with provider name `Custom Router`;
-  - `mock-slow` then **Cancel**: the textarea is enabled within 2 s, no dialog appears, and the stored graph is unchanged after 12 s.
+  - `mock-slow` then **Cancel**: the textarea is enabled within 2 s, no dialog appears, and the stored graph is unchanged after 12 s;
+  - a prompt submitted immediately after `page.goto` (before `.djs-container` exists) ends with a rendered diagram: a `.djs-shape` for the generated task is visible.
 - [ ] **Step 7:** Run the unit tests, the spec, the full E2E suite and the full checks. Expected: pass.
 - [ ] **Step 8:** Commit with `feat(ai): idle timeout, safe cancel and plain-language provider errors`.
 
