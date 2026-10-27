@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const streamText = vi.hoisted(() => vi.fn());
 
@@ -155,6 +155,79 @@ describe('onProgress', () => {
       { chars: 0, elements: 0 },
       { chars: validGraph.length, elements: 1 },
     ]);
+  });
+});
+
+function slowResult(chunks: string[], gapMs: number) {
+  return {
+    textStream: (async function* () {
+      for (const chunk of chunks) {
+        await new Promise((resolve) => setTimeout(resolve, gapMs));
+        yield chunk;
+      }
+    })(),
+    finishReason: Promise.resolve('stop'),
+    usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
+  };
+}
+
+describe('request timeouts', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('lets a slow but steady stream finish', async () => {
+    const third = Math.ceil(validGraph.length / 3);
+    const chunks = [validGraph.slice(0, third), validGraph.slice(third, third * 2), validGraph.slice(third * 2)];
+    streamText.mockResolvedValue(slowResult(chunks, 50_000));
+    const pending = analyzeRichGraph('make a process');
+    await vi.advanceTimersByTimeAsync(151_000);
+    await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
+  });
+
+  it('fails a stream that goes silent for 60 seconds', async () => {
+    streamText.mockResolvedValue(slowResult(['x'], 61_000));
+    const pending = analyzeRichGraph('make a process');
+    const assertion = expect(pending).rejects.toThrow(
+      'The provider stopped responding for 60 seconds. Please retry.',
+    );
+    await vi.advanceTimersByTimeAsync(62_000);
+    await assertion;
+  });
+
+  it('caps a steady stream at 5 minutes', async () => {
+    streamText.mockResolvedValue(slowResult(Array<string>(6).fill('x'), 55_000));
+    const pending = analyzeRichGraph('make a process');
+    const assertion = expect(pending).rejects.toThrow(
+      'The request took longer than 5 minutes. Generate the main flow first, then add details in follow-up prompts.',
+    );
+    await vi.advanceTimersByTimeAsync(340_000);
+    await assertion;
+  });
+});
+
+describe('provider errors', () => {
+  it('surfaces the error streamText reports instead of "No output generated"', async () => {
+    const authError = Object.assign(new Error('Authentication Fails'), { statusCode: 401 });
+    streamText.mockImplementation(async (opts: { onError: (e: { error: unknown }) => void }) => {
+      opts.onError({ error: authError });
+      return {
+        textStream: (async function* () {})(),
+        get usage() {
+          return Promise.reject(new Error('No output generated. Check the stream for errors.'));
+        },
+      };
+    });
+    await expect(analyzeRichGraph('make a process')).rejects.toBe(authError);
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('truncation', () => {
+  it('explains a second truncated response', async () => {
+    streamText.mockResolvedValue(result('{"version":1,"description":"cut', 'length', 100));
+    await expect(analyzeRichGraph('make a process')).rejects.toThrow(
+      'This process is too large to generate in one go. Generate the main flow first, then add details in follow-up prompts.',
+    );
   });
 });
 
