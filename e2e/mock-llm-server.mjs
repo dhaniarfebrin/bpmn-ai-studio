@@ -224,6 +224,15 @@ const server = http.createServer(async (req, res) => {
     .join('\n');
   const state = stateFrom(user);
 
+  for (const [status, message] of [[401, 'Authentication Fails'], [402, 'Insufficient Balance']]) {
+    if (user.includes(`mock-error-${status}`)) {
+      res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify({ error: { message } }));
+      return;
+    }
+  }
+  if (user.includes('mock-slow')) await new Promise((resolve) => setTimeout(resolve, 10_000));
+
   if (system.includes('classify a user request')) {
     send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
     return;

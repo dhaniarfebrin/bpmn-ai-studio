@@ -11,7 +11,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/useAppStore';
-import { getProviderList } from '@/lib/providers';
+import { getProviderDisplayName, getProviderList } from '@/lib/providers';
+import { friendlyProviderError } from '@/lib/providerErrors';
 import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
@@ -93,8 +94,18 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
     setIsTesting(true);
     setTestResult(null);
     const result = await testProviderConnection(selectedProvider, trimmedKey, routerBaseUrl);
+    // The test helper only returns text; its "API error: 401 ..." keeps the status.
+    const status = result.ok ? undefined : /API error: (\d{3})/.exec(result.error)?.[1];
     setTestResult(
-      result.ok ? { ok: true, message: 'Connection OK' } : { ok: false, message: result.error }
+      result.ok
+        ? { ok: true, message: 'Connection OK' }
+        : {
+            ok: false,
+            message: friendlyProviderError(
+              Object.assign(new Error(result.error), { status: status ? Number(status) : undefined }),
+              getProviderDisplayName(selectedProvider),
+            ),
+          }
     );
     setIsTesting(false);
   };

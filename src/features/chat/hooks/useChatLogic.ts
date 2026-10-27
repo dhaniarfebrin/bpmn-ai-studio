@@ -8,7 +8,8 @@ import {
   repairRichGraph,
 } from '@/lib/llmTransport';
 import { useAppStore } from '@/store/useAppStore';
-import { getAdapter } from '@/lib/providers';
+import { getAdapter, getProviderDisplayName } from '@/lib/providers';
+import { friendlyProviderError } from '@/lib/providerErrors';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import {
@@ -54,6 +55,17 @@ const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
+
+const MODELER_POLL_MS = 50;
+const MODELER_WAIT_MS = 10_000;
+
+// The canvas is lazy: a prompt sent right after load must wait for it.
+async function waitForModelerOrAbort<T>(get: () => T | null, signal: AbortSignal): Promise<T | null> {
+  for (let waited = 0; !get() && !signal.aborted && waited < MODELER_WAIT_MS; waited += MODELER_POLL_MS) {
+    await new Promise((resolve) => setTimeout(resolve, MODELER_POLL_MS));
+  }
+  return get();
+}
 
 function looksLikeQuestion(prompt: string): boolean {
   return prompt.includes('?') || QUESTION_RE.test(prompt);
@@ -346,7 +358,6 @@ export function useChatLogic() {
   const onSubmit = async (onFocusInput?: () => void) => {
     if (!input.trim() || !isConfigured || isLoading) return;
 
-    const modeler = getModeler();
     const prompt = input.trim();
 
     const userMessage: ChatMessage = { role: 'user', display: prompt, payload: prompt };
@@ -379,6 +390,14 @@ export function useChatLogic() {
       if (provider === 'router' && !modelToUse) {
         setRenderError('Select a model in the dropdown or add one in Settings.');
         setIsLoading(false);
+        return;
+      }
+
+      const modeler = await waitForModelerOrAbort(getModeler, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!modeler) {
+        setRenderError('Canvas is not ready. Reload the page and try again.');
+        setLastFailedInput(prompt);
         return;
       }
 
@@ -438,6 +457,7 @@ export function useChatLogic() {
         const answer = await explainRichGraph(baseGraph, prompt, modelToUse, {
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
         updateMessages((prev) => [
           ...prev,
           { role: 'assistant', display: answer, payload: answer },
@@ -502,6 +522,9 @@ export function useChatLogic() {
         }
       }
 
+      // A cancel can land after the last model call returned; apply nothing then.
+      if (controller.signal.aborted) return;
+
       // Re-normalize after the repair pass: an incremental apply must never
       // bypass the semantic blocker, and its warnings must stay visible.
       const finalNormalized = normalizeRichGraph(result);
@@ -527,6 +550,7 @@ export function useChatLogic() {
             confirmLabel: 'Apply change',
             cancelLabel: 'Keep current diagram',
           });
+          if (controller.signal.aborted) return;
           if (!ok) {
             updateMessages((prev) => [
               ...prev,
@@ -544,6 +568,7 @@ export function useChatLogic() {
       // Read the pre-edit XML now, but only save the snapshot once the edit
       // is applied: a failed or cancelled edit must not add a restore point.
       const preEditXml = modeler ? await readXml(modeler) : null;
+      if (controller.signal.aborted) return;
 
       let synced = false;
       let canvasReplaced = false;
@@ -569,6 +594,7 @@ export function useChatLogic() {
                 err instanceof Error ? err.message : String(err),
               );
             }
+            if (controller.signal.aborted) return;
             if (
               incrementalApplyEnabled() &&
               target !== undefined &&
@@ -647,12 +673,14 @@ export function useChatLogic() {
               cancelLabel: 'Keep manual edits',
               destructive: !preservePositions,
             });
+            if (controller.signal.aborted) return;
             if (!ok) {
               setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
               setLastFailedInput(prompt);
               return;
             }
           }
+          if (controller.signal.aborted) return;
           const savedPositions = preservePositions
             ? captureCanvasPositions(modeler)
             : new Map<string, ShapePosition>();
@@ -733,7 +761,7 @@ export function useChatLogic() {
       if (!aborted) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
         recordDiagnostic('error', 'Prompt failed', errorMessage);
-        setError(new Error(errorMessage));
+        setError(new Error(friendlyProviderError(err, getProviderDisplayName(provider))));
         setLastFailedInput(prompt);
       }
     } finally {
@@ -746,9 +774,8 @@ export function useChatLogic() {
   };
 
   const cancel = () => {
+    // The submit's finally block resets loading and progress once it unwinds.
     abortRef.current?.abort();
-    setProgress(null);
-    setIsLoading(false);
   };
 
   const applyRestoredState = useCallback(

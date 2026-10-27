@@ -4,7 +4,8 @@ import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
 import type { ProviderId, UIMessage } from './providers';
-import { MAX_TOKENS, REQUEST_TIMEOUT_MS, RETRYABLE_STATUS } from './llmLimits';
+import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
+import { errorStatus } from './providerErrors';
 import { extractJson, parseRichGraph } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
@@ -36,17 +37,13 @@ export interface StreamProgress {
 
 type TransportOpts = { signal?: AbortSignal; onProgress?: (progress: StreamProgress) => void };
 
-const TIMEOUT_MESSAGE = 'Request timed out after 120s. Please retry.';
+const IDLE_MESSAGE = 'The provider stopped responding for 60 seconds. Please retry.';
+const MAX_MESSAGE =
+  'The request took longer than 5 minutes. Generate the main flow first, then add details in follow-up prompts.';
+const TOO_LARGE_MESSAGE =
+  'This process is too large to generate in one go. Generate the main flow first, then add details in follow-up prompts.';
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1000;
-
-function errorStatus(error: unknown, depth = 0): number | undefined {
-  if (!error || typeof error !== 'object' || depth > 3) return undefined;
-  const e = error as Record<string, unknown>;
-  const direct = e.statusCode ?? e.status;
-  if (typeof direct === 'number') return direct;
-  return errorStatus(e.cause ?? e.lastError, depth + 1);
-}
 
 export async function* streamLLMResponse(
   messages: UIMessage[],
@@ -62,11 +59,18 @@ export async function* streamLLMResponse(
   }
 
   const controller = new AbortController();
-  let timedOut = false;
-  const timeout = setTimeout(() => {
-    timedOut = true;
+  let timeoutMessage: string | null = null;
+  const expire = (message: string) => {
+    timeoutMessage ??= message;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  };
+  const maxTimer = setTimeout(() => expire(MAX_MESSAGE), REQUEST_MAX_MS);
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const armIdle = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => expire(IDLE_MESSAGE), REQUEST_IDLE_TIMEOUT_MS);
+  };
+  armIdle();
   const onAbort = () => controller.abort();
   opts?.signal?.addEventListener('abort', onAbort);
   if (opts?.signal?.aborted) controller.abort();
@@ -88,6 +92,8 @@ export async function* streamLLMResponse(
     let yieldedText = false;
 
     for (let attempt = 1; ; attempt++) {
+      // streamText swallows provider errors and ends the stream; the real one arrives here.
+      let streamError: unknown;
       try {
         const result = await streamText({
           model: modelInstance,
@@ -96,15 +102,19 @@ export async function* streamLLMResponse(
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
+          onError: ({ error }) => {
+            streamError = error;
+          },
         });
 
         for await (const textPart of result.textStream) {
+          armIdle();
           yieldedText = true;
           yield { type: 'text_delta', text: textPart };
         }
 
         if (controller.signal.aborted) {
-          throw timedOut ? new Error(TIMEOUT_MESSAGE) : new Error('Request aborted.');
+          throw timeoutMessage ? new Error(timeoutMessage) : new Error('Request aborted.');
         }
 
         const usage = await result.usage;
@@ -113,10 +123,11 @@ export async function* streamLLMResponse(
         const finishReason = await result.finishReason;
         yield { type: 'finish', finishReason, usage };
         return;
-      } catch (error) {
+      } catch (caught) {
+        const error = streamError ?? caught;
         const message = error instanceof Error ? error.message : String(error);
-        if (timedOut) throw new Error(TIMEOUT_MESSAGE, { cause: error });
-        if (controller.signal.aborted) throw new Error(message, { cause: error });
+        if (timeoutMessage) throw new Error(timeoutMessage, { cause: caught });
+        if (controller.signal.aborted) throw new Error(message, { cause: caught });
         const status = errorStatus(error);
         if (
           yieldedText ||
@@ -124,13 +135,14 @@ export async function* streamLLMResponse(
           status === undefined ||
           !RETRYABLE_STATUS.has(status)
         ) {
-          throw error instanceof Error ? error : new Error(message);
+          throw error instanceof Error ? error : new Error(message, { cause: caught });
         }
         await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
       }
     }
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(maxTimer);
+    clearTimeout(idleTimer);
     opts?.signal?.removeEventListener('abort', onAbort);
   }
 }
@@ -194,7 +206,7 @@ async function generateRichGraph(
       opts,
     );
     if (compact.finishReason === 'length') {
-      throw new Error('Model output was truncated by the output limit. Try a smaller change.');
+      throw new Error(TOO_LARGE_MESSAGE);
     }
     text = compact.text;
   }
