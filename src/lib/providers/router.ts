@@ -6,4 +6,5 @@ export const routerAdapter: ProviderAdapter = {
   keyUrl: '',
   defaultModel: '',
   maxOutputTokens: 16384,
+  supportsImages: true,
 };

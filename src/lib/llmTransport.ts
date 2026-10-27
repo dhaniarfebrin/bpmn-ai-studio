@@ -11,6 +11,7 @@ import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
 import {
   RICH_GRAPH_ANALYZE_PROMPT,
+  RICH_GRAPH_IMAGE_ADDENDUM,
   RICH_GRAPH_EDIT_PROMPT,
   RICH_GRAPH_INTENT_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
@@ -20,6 +21,7 @@ import {
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import { normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
+import type { ImageAttachment } from '@/features/chat/imageAttachment';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -80,7 +82,7 @@ export async function* streamLLMResponse(
     const modelToUse = customModel || adapter.defaultModel;
     const formattedMessages: ModelMessage[] = messages
       .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+      .map((m) => ({ role: m.role, content: m.content }) as ModelMessage);
 
     const modelInstance = await buildModelInstance(
       provider as ProviderId,
@@ -239,6 +241,28 @@ export async function analyzeRichGraph(
   return generateRichGraph(
     [{ role: 'user', content: prompt }],
     RICH_GRAPH_ANALYZE_PROMPT,
+    customModel,
+    opts,
+  );
+}
+export async function analyzeRichGraphFromImage(
+  image: ImageAttachment,
+  prompt: string,
+  customModel?: string,
+  opts?: TransportOpts,
+): Promise<RichGraphType> {
+  const text = prompt.trim() || 'Model the business process shown in this image.';
+  return generateRichGraph(
+    [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', image: image.dataUrl, mediaType: image.mediaType },
+          { type: 'text', text },
+        ],
+      },
+    ],
+    RICH_GRAPH_ANALYZE_PROMPT + RICH_GRAPH_IMAGE_ADDENDUM,
     customModel,
     opts,
   );

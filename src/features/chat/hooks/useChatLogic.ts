@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   analyzeRichGraph,
+  analyzeRichGraphFromImage,
   determineIntent,
   editRichGraph,
   explainRichGraph,
@@ -50,6 +51,7 @@ import type { ChatMessage, CompletionNotice } from '../types';
 import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { describeOps, summarizeOps } from '../opsSummary';
+import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 
 const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
@@ -80,6 +82,7 @@ export function useChatLogic() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const elementCountRef = useRef(0);
   const progressOverrideRef = useRef<string | null>(null);
   const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
@@ -259,6 +262,39 @@ export function useChatLogic() {
     setRenderError(null);
   };
 
+  const attachImage = useCallback(async (file: File) => {
+    const problem = validateImageFile(file);
+    if (problem) {
+      setRenderError(problem);
+      return;
+    }
+    try {
+      setAttachment(await readImageFile(file));
+      setRenderError(null);
+    } catch (err) {
+      setRenderError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const removeAttachment = useCallback(() => setAttachment(null), []);
+
+  // Replace the whole diagram: snapshot the old one, render, then re-sync the refs and store.
+  const replaceDiagram = useCallback(
+    async (graph: RichGraph, label: string) => {
+      const modeler = getModeler();
+      if (!modeler) throw new Error('Canvas is not ready');
+      saveSnapshot(await readXml(modeler), appliedGraphRef.current, label);
+      await renderToModeler(modeler, graph);
+      appliedGraphRef.current = graph;
+      appliedXmlRef.current = await readXml(modeler);
+      redoRef.current = null;
+      setCanRedo(false);
+      setRichGraph(graph);
+      clearCanvasDraft();
+    },
+    [getModeler, saveSnapshot, setRichGraph],
+  );
+
   const importBpmn = useCallback(
     async (xml: string, fileName: string) => {
       const modeler = getModeler();
@@ -299,22 +335,13 @@ export function useChatLogic() {
         if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
       }
 
-      saveSnapshot(liveXml, appliedGraphRef.current, `Before importing ${fileName}`);
-
       try {
-        await renderToModeler(modeler, imported.graph);
+        await replaceDiagram(imported.graph, `Before importing ${fileName}`);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         setRenderError(`Failed to import ${fileName}: ${message}`);
         throw err;
       }
-
-      appliedGraphRef.current = imported.graph;
-      appliedXmlRef.current = await readXml(modeler);
-      redoRef.current = null;
-      setCanRedo(false);
-      setRichGraph(imported.graph);
-      clearCanvasDraft();
 
       const skippedSummary = imported.skipped.length
         ? `Skipped ${imported.skipped.length}: ${imported.skipped.slice(0, 3).join('; ')}${
@@ -347,7 +374,7 @@ export function useChatLogic() {
         detail: summary,
       });
     },
-    [getModeler, notifyCompletion, requestConfirmation, saveSnapshot, setRichGraph, updateMessages],
+    [getModeler, notifyCompletion, replaceDiagram, requestConfirmation, updateMessages],
   );
 
   useEffect(() => {
@@ -356,11 +383,17 @@ export function useChatLogic() {
   }, [importBpmn, setBpmnImporter]);
 
   const onSubmit = async (onFocusInput?: () => void) => {
-    if (!input.trim() || !isConfigured || isLoading) return;
+    if ((!input.trim() && !attachment) || !isConfigured || isLoading) return;
+    if (attachment && !currentAdapter.supportsImages) {
+      setRenderError('This provider does not accept images.');
+      return;
+    }
 
     const prompt = input.trim();
+    const image = attachment;
 
-    const userMessage: ChatMessage = { role: 'user', display: prompt, payload: prompt };
+    const shown = image ? `${prompt} [image: ${image.name}]`.trim() : prompt;
+    const userMessage: ChatMessage = { role: 'user', display: shown, payload: shown };
     updateMessages((prev) => [...prev, userMessage]);
     setInput('');
     setIsLoading(true);
@@ -398,6 +431,59 @@ export function useChatLogic() {
       if (!modeler) {
         setRenderError('Canvas is not ready. Reload the page and try again.');
         setLastFailedInput(prompt);
+        return;
+      }
+
+      if (image) {
+        // The image replaces the diagram, so it never goes through the edit path.
+        if (richGraph) {
+          const ok = await requestConfirmation({
+            title: 'Replace the current diagram with the image?',
+            description:
+              'The diagram generated from the image replaces the current diagram and any manual edits.',
+            details: ['A snapshot is saved first, so you can restore the previous diagram.'],
+            confirmLabel: 'Replace diagram',
+            cancelLabel: 'Keep current diagram',
+            destructive: true,
+          });
+          if (controller.signal.aborted) return;
+          if (!ok) {
+            const note = 'Image discarded. The diagram was not modified.';
+            updateMessages((prev) => [...prev, { role: 'assistant', display: note, payload: note }]);
+            return;
+          }
+        }
+        const generated = await analyzeRichGraphFromImage(image, prompt, modelToUse, {
+          signal: controller.signal,
+          onProgress,
+        });
+        if (controller.signal.aborted) return;
+        const graph = appendEditEntry(
+          { ...generated, meta: { ...generated.meta, editHistory: [] } },
+          {
+            timestamp: new Date().toISOString(),
+            prompt: shown,
+            summary: generated.description,
+          },
+        );
+        try {
+          await replaceDiagram(graph, `Before generating from ${image.name}`);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setRenderError(`Failed to render diagram: ${msg}`);
+          setLastFailedInput(prompt);
+          return;
+        }
+        setAttachment(null);
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: graph.description, payload: graph.description },
+        ]);
+        notifyCompletion({
+          kind: 'diagram-generated',
+          title: 'BPMN diagram generated',
+          detail: graph.description,
+        });
         return;
       }
 
@@ -904,6 +990,8 @@ export function useChatLogic() {
       renderError,
       lastFailedInput,
       progress,
+      attachment,
+      supportsImages: currentAdapter.supportsImages,
       confirmRequest,
       isConfigured,
       provider,
@@ -916,6 +1004,8 @@ export function useChatLogic() {
     },
     actions: {
       setInput,
+      attachImage,
+      removeAttachment,
       setSelectedModel,
       setRenderError,
       setLastFailedInput,

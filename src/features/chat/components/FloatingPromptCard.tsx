@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Send, Undo2, Redo2 } from 'lucide-react';
+import { Send, Undo2, Redo2, Paperclip, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
+import type { ImageAttachment } from '../imageAttachment';
 
 const MAX_PROMPT_HEIGHT = 128;
 
@@ -26,6 +27,10 @@ interface FloatingPromptCardProps {
   onRedo: () => void;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  attachment: ImageAttachment | null;
+  supportsImages: boolean;
+  onAttach: (file: File) => void;
+  onRemoveAttachment: () => void;
   // Banner props
   error: Error | null;
   renderError: string | null;
@@ -53,6 +58,10 @@ export function FloatingPromptCard({
   onRedo,
   onSubmit,
   inputRef,
+  attachment,
+  supportsImages,
+  onAttach,
+  onRemoveAttachment,
   error,
   renderError,
   lastFailedInput,
@@ -65,6 +74,19 @@ export function FloatingPromptCard({
     textarea.style.height = 'auto';
     textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_PROMPT_HEIGHT)}px`;
   }, [input, inputRef]);
+
+  // The picker input is created on demand so the page keeps a single
+  // input[type=file] (the BPMN import one).
+  const pickImage = () => {
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'image/png,image/jpeg,image/webp';
+    picker.onchange = () => {
+      const file = picker.files?.[0];
+      if (file) onAttach(file);
+    };
+    picker.click();
+  };
 
   return (
     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 w-[min(720px,calc(100vw-2rem))]">
@@ -150,8 +172,35 @@ export function FloatingPromptCard({
           </p>
         )}
 
+        {attachment && (
+          <div className="px-4 pt-3">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-2.5 pr-1 text-xs text-slate-700">
+              <span className="truncate">{attachment.name}</span>
+              <button
+                type="button"
+                onClick={onRemoveAttachment}
+                disabled={isLoading}
+                aria-label="Remove image"
+                className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-40"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+        )}
+
         {/* Input row */}
         <form onSubmit={onSubmit} className="flex items-end gap-2 px-4 py-3">
+          <button
+            type="button"
+            onClick={pickImage}
+            disabled={!isConfigured || isLoading || !supportsImages}
+            title={supportsImages ? 'Attach an image of a process' : 'This provider does not accept images'}
+            aria-label="Attach image"
+            className="flex-shrink-0 self-center rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Paperclip className="h-4 w-4" />
+          </button>
           <Textarea
             ref={inputRef}
             value={input}
@@ -176,7 +225,7 @@ export function FloatingPromptCard({
             type="submit"
             aria-label="Send prompt"
             size="sm"
-            disabled={!isConfigured || !input.trim() || isLoading}
+            disabled={!isConfigured || (!input.trim() && !attachment) || isLoading}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 flex items-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg"
           >
             <Send className="w-4 h-4" />

@@ -2,7 +2,7 @@ export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'route
 
 export interface UIMessage {
   role: 'user' | 'assistant' | 'system';
-  content: string;
+  content: string | Array<{ type: 'text'; text: string } | { type: 'image'; image: string; mediaType: string }>;
 }
 
 export interface ProviderAdapter {
@@ -11,4 +11,5 @@ export interface ProviderAdapter {
   name: string;
   id: ProviderId;
   keyUrl: string;
+  supportsImages: boolean;
 }

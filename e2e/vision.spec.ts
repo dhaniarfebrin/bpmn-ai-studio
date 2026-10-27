@@ -1,0 +1,52 @@
+import path from 'node:path';
+import { test, expect } from '@playwright/test';
+import { openApp } from './helpers';
+
+const SKETCH = path.resolve('e2e/fixtures/sketch.png');
+
+test('generates a diagram from an attached image with no text', async ({ page }) => {
+  await openApp(page);
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach image' }).click();
+  await (await chooserPromise).setFiles(SKETCH);
+  await expect(page.getByText('sketch.png')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Send prompt' }).click();
+
+  await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+        return chat[chat.length - 1]?.display;
+      }),
+    )
+    .toBe('Mock generated process.');
+  await expect(page.getByRole('button', { name: 'Remove image' })).toHaveCount(0);
+});
+
+test('disables image attachment for a provider without image support', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: 'test-key',
+          isConfigured: true,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Attach image' })).toBeDisabled();
+});

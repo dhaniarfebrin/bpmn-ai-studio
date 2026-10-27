@@ -6,4 +6,5 @@ export const deepseekAdapter: ProviderAdapter = {
   keyUrl: 'https://platform.deepseek.com/api_keys',
   defaultModel: 'deepseek-chat',
   maxOutputTokens: 8192, // deepseek-chat rejects max_tokens above 8192
+  supportsImages: false,
 };

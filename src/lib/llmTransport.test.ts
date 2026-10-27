@@ -10,9 +10,10 @@ vi.mock('@/lib/providers/buildModelInstance', () => ({
   buildModelInstance: vi.fn(async () => ({})),
 }));
 
-import { analyzeRichGraph, editRichGraph, historyBlock, streamLLMResponse } from './llmTransport';
+import { analyzeRichGraph, analyzeRichGraphFromImage, editRichGraph, historyBlock, streamLLMResponse } from './llmTransport';
 import type { RichGraph } from './richGraphSchema';
 import { useAppStore } from '@/store/useAppStore';
+import { RICH_GRAPH_IMAGE_ADDENDUM } from './skill';
 
 const validGraph = JSON.stringify({
   version: 1,
@@ -50,6 +51,20 @@ beforeEach(() => {
 });
 
 describe('llmTransport', () => {
+  it('sends an attached image and the addendum for image analysis', async () => {
+    streamText.mockResolvedValue(result(validGraph));
+    await analyzeRichGraphFromImage(
+      { name: 'a.png', dataUrl: 'data:image/png;base64,AAAA', mediaType: 'image/png' },
+      '',
+    );
+    const call = streamText.mock.calls[0][0];
+    expect(call.system).toContain(RICH_GRAPH_IMAGE_ADDENDUM);
+    expect(call.messages[0].content).toEqual([
+      { type: 'image', image: 'data:image/png;base64,AAAA', mediaType: 'image/png' },
+      { type: 'text', text: 'Model the business process shown in this image.' },
+    ]);
+  });
+
   it('reports completion usage on the finish event', async () => {
     streamText.mockResolvedValue(result('hello', 'stop', 11));
     const events = [];
