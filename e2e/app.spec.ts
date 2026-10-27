@@ -7,9 +7,10 @@ const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
 const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
 const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
 const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn');
+const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/v1`;
 
 async function openApp(page: Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((baseUrl) => {
     localStorage.setItem(
       'bpmn-ai-storage',
       JSON.stringify({
@@ -20,7 +21,7 @@ async function openApp(page: Page) {
           hasAcknowledgedPrivacy: true,
           propertiesPanelCollapsed: true,
           availableModels: [],
-          routerBaseUrl: 'http://127.0.0.1:4321/v1',
+          routerBaseUrl: baseUrl,
           routerModels: [{ id: 'mock', label: 'Mock' }],
         },
         version: 0,
@@ -28,7 +29,7 @@ async function openApp(page: Page) {
     );
     localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.chat.v1');
-  });
+  }, MOCK_BASE_URL);
   await page.goto('/');
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
   await page.selectOption('#model-float', 'mock');
@@ -157,7 +158,7 @@ test('shows the stored provider, tests the connection and clears the API key', a
   await page.getByRole('button', { name: 'Open settings' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('#provider')).toHaveValue('router');
-  await expect(dialog.locator('#base-url')).toHaveValue('http://127.0.0.1:4321/v1');
+  await expect(dialog.locator('#base-url')).toHaveValue(MOCK_BASE_URL);
   await expect(dialog.getByPlaceholder('Model ID (e.g. openai/gpt-4o)')).toHaveValue('mock');
 
   await dialog.locator('#api-key').fill('test-key');
