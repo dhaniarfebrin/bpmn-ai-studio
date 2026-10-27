@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+import { importCoverage, openApp, submit } from './helpers';
+
+type GraphShape = {
+  elements: Array<{ id: string; type: string; name: string; loop?: { type: string } }>;
+  flows: Array<{ from: string; to: string }>;
+};
+
+const readGraph = (page: import('@playwright/test').Page) =>
+  page.evaluate(
+    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+  ) as Promise<GraphShape>;
+
+const box = (page: import('@playwright/test').Page, id: string) =>
+  page.locator(`g.djs-shape[data-element-id="${id}"]`).first().boundingBox();
+
+test('places a new task next to its source', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  await submit(page, 'Add Notify Legal');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  const graph = await readGraph(page);
+  const source = graph.flows.find((flow) => flow.to === 'task_notify_legal')?.from;
+  expect(source).toBeDefined();
+
+  const created = await box(page, 'task_notify_legal');
+  const anchor = await box(page, source as string);
+  expect(created).not.toBeNull();
+  expect(anchor).not.toBeNull();
+  if (!created || !anchor) return;
+  expect(created.x).toBeGreaterThanOrEqual(anchor.x + anchor.width - 1);
+
+  // Groups and annotations may legitimately overlap flow nodes.
+  const others = graph.elements.filter(
+    (element) =>
+      element.id !== 'task_notify_legal' &&
+      element.type !== 'bpmn:Group' &&
+      element.type !== 'bpmn:TextAnnotation',
+  );
+  for (const other of others) {
+    const otherBox = await box(page, other.id);
+    if (!otherBox) continue;
+    const overlaps =
+      created.x < otherBox.x + otherBox.width - 1 &&
+      otherBox.x < created.x + created.width - 1 &&
+      created.y < otherBox.y + otherBox.height - 1 &&
+      otherBox.y < created.y + created.height - 1;
+    expect(overlaps, `overlaps ${other.id}`).toBe(false);
+  }
+});
+
+test('updates a loop marker in place', async ({ page }) => {
+  await openApp(page);
+  await importCoverage(page);
+
+  const shape = page.locator('g.djs-shape[data-element-id="manual"]').first();
+  const before = await shape.boundingBox();
+  expect(before).not.toBeNull();
+  if (!before) return;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 170, before.y + before.height / 2 + 45, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const moved = await shape.boundingBox();
+  expect(moved).not.toBeNull();
+  if (!moved) return;
+  expect(Math.abs(moved.x - before.x)).toBeGreaterThan(20);
+
+  await submit(page, "Make 'Manual check' a loop");
+  await expect
+    .poll(async () => (await readGraph(page)).elements.find((e) => e.id === 'manual')?.loop?.type)
+    .toBe('standard');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  const after = await shape.boundingBox();
+  expect(after).not.toBeNull();
+  if (!after) return;
+  expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
+  expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
+
+  const diagnostics = await page.evaluate(() =>
+    localStorage.getItem('bpmn-studio.diagnostics.v1'),
+  );
+  expect(diagnostics ?? '').not.toContain('Incremental apply fallback');
+});

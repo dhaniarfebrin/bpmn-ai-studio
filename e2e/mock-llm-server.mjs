@@ -306,6 +306,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    if (user.includes("Make 'Manual check' a loop") && state?.elements) {
+      const task = state.elements.find((element) => element.name === 'Manual check');
+      if (task) {
+        send(res, JSON.stringify({
+          description: 'Made Manual check a loop.',
+          ops: [{ kind: 'update-element', id: task.id, patch: { loop: { type: 'standard' } } }],
+        }));
+        return;
+      }
+    }
     if (user.includes('extended artifacts') && state?.elements) {
       const task = state.elements.find((element) => element.type.endsWith('Task'));
       send(res, JSON.stringify({

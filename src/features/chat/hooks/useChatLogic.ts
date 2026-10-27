@@ -553,6 +553,7 @@ export function useChatLogic() {
             }
             if (
               incrementalApplyEnabled() &&
+              target !== undefined &&
               (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
             ) {
               // Replay supported element/flow ops in place. Pool/lane changes are
@@ -563,7 +564,7 @@ export function useChatLogic() {
               const opList = ops.map(describeOp).join(', ');
               let failure: { code: string; detail: string } | null = null;
               try {
-                if (!applyGraphOps(modeler, prevGraph, result, ops)) {
+                if (!(await applyGraphOps(modeler, prevGraph, result, ops, target.xml))) {
                   failure = { code: FALLBACK.unsupported, detail: `ops: ${opList}` };
                 } else {
                   const liveXml = await readXml(modeler);

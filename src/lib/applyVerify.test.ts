@@ -55,6 +55,17 @@ describe('applyVerify', () => {
     expect(await semanticMismatches(withNote, target)).toEqual([]);
   });
 
+  it('treats an omitted testBefore as the BPMN default false', async () => {
+    const { graph: g } = await importBpmnXml(readFileSync('e2e/fixtures/coverage-valid.bpmn', 'utf8'));
+    const task = g.elements.find((e) => e.type.endsWith('Task'))!;
+    const target = {
+      ...g,
+      elements: g.elements.map((e) => (e === task ? { ...e, loop: { type: 'standard' as const } } : e)),
+    };
+    const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(target).graph));
+    expect(await semanticMismatches(xml, target)).toEqual([]);
+  });
+
   it('honours the kill switch', () => {
     expect(incrementalApplyEnabled()).toBe(true);
     localStorage.setItem(FORCE_FULL_IMPORT_KEY, '1');

@@ -45,6 +45,8 @@ export function comparableGraph(graph: RichGraph): RichGraph {
       element.text = element.text ?? element.name;
       element.name = '';
     }
+    // testBefore defaults to false in BPMN, and the importer always reports it.
+    if (element.loop?.testBefore === false) delete element.loop.testBefore;
     const condition = element.attributes?.condition;
     element.attributes = condition === undefined ? undefined : { condition };
   }
