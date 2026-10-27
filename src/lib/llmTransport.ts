@@ -29,6 +29,13 @@ export interface StreamEvent {
   usage?: unknown;
 }
 
+export interface StreamProgress {
+  chars: number;
+  elements: number;
+}
+
+type TransportOpts = { signal?: AbortSignal; onProgress?: (progress: StreamProgress) => void };
+
 const TIMEOUT_MESSAGE = 'Request timed out after 120s. Please retry.';
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1000;
@@ -128,16 +135,23 @@ export async function* streamLLMResponse(
   }
 }
 
+const ELEMENT_TYPE_RE = /"type"\s*:\s*"bpmn:/g;
+
 async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
+  // Each attempt writes a new graph, so the consumer restarts its count.
+  opts?.onProgress?.({ chars: 0, elements: 0 });
   let finishReason: FinishReason | undefined;
   for await (const event of streamLLMResponse(messages, systemPrompt, customModel, opts)) {
-    if (event.type === 'text_delta' && event.text) text += event.text;
+    if (event.type === 'text_delta' && event.text) {
+      text += event.text;
+      opts?.onProgress?.({ chars: text.length, elements: text.match(ELEMENT_TYPE_RE)?.length ?? 0 });
+    }
     if (event.type === 'finish') {
       finishReason = event.finishReason;
       const usage = normalizeUsage(event.usage);
@@ -156,7 +170,9 @@ const TRUNCATION_HINT =
 
 /** Earlier user requests, oldest first, so the model can resolve "undo that". */
 export function historyBlock(graph: RichGraphType, limit = 5): string {
-  const prompts = graph.meta.editHistory.slice(-limit).map((entry) => `- ${entry.prompt}`);
+  const prompts = graph.meta.editHistory
+    .slice(-limit)
+    .map((entry) => `- ${entry.prompt.replace(/\s+/g, ' ').trim()}`);
   return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
 }
 
@@ -164,7 +180,7 @@ async function generateRichGraph(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<RichGraphType> {
   const first = await collectStream(messages, systemPrompt, customModel, opts);
   let text = first.text;
@@ -205,7 +221,7 @@ async function generateRichGraph(
 export async function analyzeRichGraph(
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<RichGraphType> {
   return generateRichGraph(
     [{ role: 'user', content: prompt }],
@@ -219,7 +235,7 @@ export async function editRichGraph(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<RichGraphType> {
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
   return generateRichGraph(
@@ -272,7 +288,7 @@ export async function proposeGraphOps(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<GraphEditPlan> {
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
   const { text } = await collectStream(
@@ -289,7 +305,7 @@ export async function repairRichGraph(
   errors: string[],
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: TransportOpts,
 ): Promise<RichGraphType> {
   const content = [
     '[STATE]',
