@@ -11,6 +11,7 @@ for (const viewport of [
     test('reset button is reachable with a plain click', async ({ page }) => {
       await openApp(page);
       await importCoverage(page);
+      await page.getByRole('button', { name: 'Show Properties Panel' }).click();
       await page.getByTitle('Reset Diagram').click();
       await expect(page.getByRole('heading', { name: 'Reset Diagram' })).toBeVisible();
     });
@@ -18,15 +19,22 @@ for (const viewport of [
     test('fit to screen keeps every shape clear of the floating chrome', async ({ page }) => {
       await openApp(page);
       await importCoverage(page);
+      await page.getByRole('button', { name: 'Show Properties Panel' }).click();
       await page.getByTitle('Fit to Screen').click();
 
       const palette = await page.locator('.djs-palette').boundingBox();
       const toolbar = await page.getByTitle('Zoom In').locator('xpath=..').boundingBox();
       const card = await page
         .locator('textarea[placeholder^="Describe"]')
-        .locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+        .locator('xpath=ancestor::div[contains(@class,"absolute")][1]')
         .boundingBox();
       expect(palette && toolbar && card).toBeTruthy();
+      const overlaps =
+        toolbar!.x < card!.x + card!.width &&
+        toolbar!.x + toolbar!.width > card!.x &&
+        toolbar!.y < card!.y + card!.height &&
+        toolbar!.y + toolbar!.height > card!.y;
+      expect(overlaps, 'zoom toolbar clear of prompt card').toBe(false);
 
       const shapes = page.locator(
         'g.djs-shape:not([data-element-id^="Participant"]):not([data-element-id^="Lane"])',
