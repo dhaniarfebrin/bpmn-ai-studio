@@ -716,7 +716,8 @@ Added during execution. Task 2 found that `richGraphNormalize.ts` keeps its own 
   - the structural review rule matches `graphDiff.ts`;
   - describe the hybrid apply with its kill switches and diagnostics codes;
   - list every feature from Tasks 2–17 and 19;
-  - update the project structure and the test counts from the final run.
+  - update the project structure and the test counts from the final run;
+  - link [docs/AGENT-ARCHITECTURE.md](../../AGENT-ARCHITECTURE.md) from README, and refresh its status tables (the L4 language row once i18n has landed).
 - [ ] **Step 2:** Update `KNOWN-ISSUES.md`:
   - move D1–D5, the code-reading risks, R1–R7 and U1–U6 to Resolved, each with its evidence spec;
   - add a **Bug intake** section: Copy diagnostics → regression JSON → differential suite;
