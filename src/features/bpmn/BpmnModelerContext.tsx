@@ -11,6 +11,9 @@ interface BpmnModelerContextType {
   importBpmnFile: (xml: string, fileName: string) => Promise<void>;
 }
 
+const IMPORT_POLL_MS = 50;
+const IMPORT_WAIT_MS = 10_000;
+
 const BpmnModelerContext = createContext<BpmnModelerContextType | null>(null);
 
 export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) => {
@@ -28,9 +31,12 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const importBpmnFile = useCallback(async (xml: string, fileName: string) => {
-    const importer = importerRef.current;
-    if (!importer) throw new Error('BPMN importer is not ready');
-    await importer(xml, fileName);
+    // The importer registers early, the lazy canvas sets the modeler later: wait for both.
+    for (let waited = 0; !(importerRef.current && modelerRef.current); waited += IMPORT_POLL_MS) {
+      if (waited >= IMPORT_WAIT_MS) throw new Error('BPMN importer is not ready');
+      await new Promise((resolve) => setTimeout(resolve, IMPORT_POLL_MS));
+    }
+    await importerRef.current(xml, fileName);
   }, []);
 
   const value = useMemo(

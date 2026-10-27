@@ -460,4 +460,17 @@ assert.equal(linkResult.warnings.filter((warning) => warning.code === 'link-unpa
 assert.ok(linkResult.warnings.some((warning) => warning.code === 'link-unpaired' && warning.message.includes('lonely')));
 console.log('PASS link-unpaired');
 
+// Artifacts (data object included) need no lane: no missing-lane warning, laneId stays unset.
+const dataObjectGraph = graph({
+  lanes: [{ id: 'L1', name: 'One', order: 0 }],
+  elements: [
+    { id: 'T', type: 'bpmn:Task', name: 'T', laneId: 'L1' },
+    { id: 'D', type: 'bpmn:DataObjectReference', name: 'Doc' },
+  ],
+});
+const dataObjectResult = normalizeRichGraph(dataObjectGraph);
+assert.equal(dataObjectResult.warnings.filter((warning) => warning.code === 'missing-lane').length, 0);
+assert.equal(dataObjectResult.graph.elements.find((element) => element.id === 'D')?.laneId, undefined);
+console.log('PASS artifact-lane');
+
 console.log('richGraphNormalize selfcheck PASS');

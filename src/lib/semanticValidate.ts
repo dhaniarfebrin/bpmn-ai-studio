@@ -1,3 +1,5 @@
+import { ARTIFACT_TYPES } from './graphSchema';
+
 export type SemanticSeverity = 'error' | 'warning';
 
 export interface SemanticIssue {
@@ -39,13 +41,6 @@ const EVENT_TYPES: Record<string, true> = {
   'bpmn:IntermediateThrowEvent': true,
   'bpmn:IntermediateCatchEvent': true,
   'bpmn:BoundaryEvent': true,
-};
-
-const ARTIFACT_TYPES: Record<string, true> = {
-  'bpmn:TextAnnotation': true,
-  'bpmn:DataStoreReference': true,
-  'bpmn:DataObjectReference': true,
-  'bpmn:Group': true,
 };
 
 const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {

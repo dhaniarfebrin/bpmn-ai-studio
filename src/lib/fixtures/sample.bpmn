@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
-  <bpmn:dataStore id="DataStore_Data" name="Order records" />
   <bpmn:collaboration id="Collaboration_1">
     <bpmn:participant id="Participant_1" name="Order fulfilment" processRef="Process_1" />
   </bpmn:collaboration>
@@ -20,7 +19,6 @@
         <bpmn:flowNodeRef>Ship</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Reject</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>EndRejected</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>Data</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:startEvent id="Start" name="Order placed" />
@@ -38,7 +36,8 @@
     <bpmn:endEvent id="EndDone" name="Order delivered" />
     <bpmn:sendTask id="Reject" name="Send rejection notice" />
     <bpmn:endEvent id="EndRejected" name="Order rejected" />
-    <bpmn:dataStoreReference id="Data" name="Order records" dataStoreRef="DataStore_Data" />
+    <bpmn:dataObjectReference id="Data" name="Order form" dataObjectRef="DataObject_Data" />
+    <bpmn:dataObject id="DataObject_Data" />
     <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Review" />
     <bpmn:sequenceFlow id="F2" sourceRef="Review" targetRef="Gw" />
     <bpmn:sequenceFlow id="F3" name="Approved" sourceRef="Gw" targetRef="Ship">
@@ -115,9 +114,9 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="BPMNShape_Data" bpmnElement="Data">
-        <dc:Bounds x="196" y="531" width="50" height="50" />
+        <dc:Bounds x="210" y="531" width="36" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="195" y="498" width="53" height="28" />
+          <dc:Bounds x="190" y="586" width="76" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="BPMNEdge_F1" bpmnElement="F1">

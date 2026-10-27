@@ -1,15 +1,11 @@
 import type { RichGraph, RichGraphLane } from './richGraphSchema';
+import { ARTIFACT_TYPES } from './graphSchema';
 
 export interface NormalizeWarning {
   code: string;
   message: string;
 }
 
-const ARTIFACT_TYPES: Record<string, true> = {
-  'bpmn:TextAnnotation': true,
-  'bpmn:DataStoreReference': true,
-  'bpmn:Group': true,
-};
 
 function nextFreeId(base: string, used: Set<string>): string {
   let n = 2;

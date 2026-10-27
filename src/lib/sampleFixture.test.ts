@@ -14,6 +14,11 @@ describe('Explore sample fixture', () => {
     expect(validateGraphSemantics(normalized.graph)).toEqual([]);
   });
 
+  it('includes a data object', async () => {
+    const { graph } = await importBpmnXml(sampleXml);
+    expect(graph.elements.some((e) => e.type === 'bpmn:DataObjectReference')).toBe(true);
+  });
+
   it('shows lanes, a gateway and a timer boundary', async () => {
     const { graph } = await importBpmnXml(sampleXml);
     expect((graph.lanes ?? []).length).toBeGreaterThanOrEqual(2);

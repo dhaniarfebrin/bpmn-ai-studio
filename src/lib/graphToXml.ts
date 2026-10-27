@@ -1,4 +1,4 @@
-import type { NodeType } from './graphSchema';
+import { ARTIFACT_TYPES, type NodeType } from './graphSchema';
 import { CELL_SIZE, nodeBounds, type Bounds } from './coordSystem';
 
 const PAD = 50;
@@ -6,12 +6,6 @@ const POOL_HEADER = 30; // left vertical strip
 const SUBPROCESS_PAD = 20; // subprocess bounds padding around its cell plus children
 const BOUNDARY_SIZE = 36; // boundary event DI shape, anchored to the host's bottom-right corner
 const BOUNDARY_OVERHANG = 18;
-const ARTIFACT_TYPES: Record<string, true> = {
-  'bpmn:TextAnnotation': true,
-  'bpmn:DataStoreReference': true,
-  'bpmn:DataObjectReference': true,
-  'bpmn:Group': true,
-};
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
 // Public input type for the deterministic renderer.

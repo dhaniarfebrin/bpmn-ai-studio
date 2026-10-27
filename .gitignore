@@ -64,3 +64,6 @@ blob-report/
 # Cloudflare
 .wrangler/
 .dev.vars
+
+# Vitest reporter output
+.vitest/
