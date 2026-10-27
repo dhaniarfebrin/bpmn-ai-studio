@@ -9,9 +9,16 @@ interface Scenario {
   name: string;
   fixture: string;
   prompts: string[];
+  // True when the last prompt must patch the canvas incrementally (no fallback, no full import).
+  expectIncremental: boolean;
 }
 
-const builtIn: Scenario[] = [
+interface Fallback {
+  message: string;
+  detail?: string;
+}
+
+const builtIn: Scenario[] = ([
   { name: 'notify legal', fixture: FIXTURE, prompts: ['Add Notify Legal after the first task'] },
   { name: 'timer boundary', fixture: FIXTURE, prompts: ["Add a timer boundary to 'Manual check'"] },
   { name: 'data store', fixture: FIXTURE, prompts: ['Add a Billing DB data store'] },
@@ -21,21 +28,34 @@ const builtIn: Scenario[] = [
   { name: 'message flow', fixture: PARTICIPANT_MESSAGE_FIXTURE, prompts: ['Add a message flow back to Customer'] },
   { name: 'loop update', fixture: FIXTURE, prompts: ["Make 'Manual check' a loop"] },
   { name: 'boundary path', fixture: FIXTURE, prompts: ["Add a boundary with a path from 'Manual check'"] },
-];
+] as Omit<Scenario, 'expectIncremental'>[]).map((scenario) => ({ expectIncremental: true, ...scenario }));
 
 const regressionDir = path.resolve('e2e/fixtures/regressions');
 const regressions: Scenario[] = fs
   .readdirSync(regressionDir)
   .filter((file) => file.endsWith('.json'))
   .map((file) => {
-    const spec = JSON.parse(fs.readFileSync(path.join(regressionDir, file), 'utf8')) as {
-      fixture: string;
-      prompts: string[];
-    };
+    let spec: { fixture?: unknown; prompts?: unknown; expectIncremental?: unknown };
+    try {
+      spec = JSON.parse(fs.readFileSync(path.join(regressionDir, file), 'utf8'));
+    } catch (error) {
+      throw new Error(`Invalid regression file ${file}: ${(error as Error).message}`, { cause: error });
+    }
+    if (typeof spec.fixture !== 'string') {
+      throw new Error(`Regression ${file}: "fixture" must be a string`);
+    }
+    if (
+      !Array.isArray(spec.prompts) ||
+      spec.prompts.length === 0 ||
+      !spec.prompts.every((prompt) => typeof prompt === 'string')
+    ) {
+      throw new Error(`Regression ${file}: "prompts" must be a non-empty string array`);
+    }
     return {
       name: `regression ${file}`,
       fixture: path.resolve('e2e/fixtures', spec.fixture),
-      prompts: spec.prompts,
+      prompts: spec.prompts as string[],
+      expectIncremental: spec.expectIncremental !== false,
     };
   });
 
@@ -49,7 +69,16 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   await expect
     .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
     .toBe(true);
-  for (const prompt of scenario.prompts) {
+  for (const [index, prompt] of scenario.prompts.entries()) {
+    // A full importXML recreates the SVG and drops this marker; an incremental patch keeps the node.
+    if (index === scenario.prompts.length - 1) {
+      await page.evaluate(() => {
+        const shape =
+          document.querySelector('g.djs-element.djs-shape[data-element-id*="start"]') ??
+          document.querySelector('g.djs-element.djs-shape[data-element-id]');
+        shape?.setAttribute('data-diff-marker', '1');
+      });
+    }
     const before = await chatLength(page);
     await send(page, prompt);
     // Structural changes ask for confirmation first.
@@ -69,24 +98,31 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   const diagnostics = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bpmn-studio.diagnostics.v1') || '[]'),
   );
-  return { xml, diagnostics: diagnostics as { message: string; detail?: string }[] };
+  const markerSurvived = await page.evaluate(() => !!document.querySelector('[data-diff-marker="1"]'));
+  return { xml, diagnostics: diagnostics as Fallback[], markerSurvived };
 }
 
 for (const scenario of [...builtIn, ...regressions]) {
   test(`differential: ${scenario.name}`, async ({ browser }) => {
-    const normalPage = await (await browser.newContext({ acceptDownloads: true })).newPage();
-    const normal = await run(normalPage, scenario, false);
-    const fullPage = await (await browser.newContext({ acceptDownloads: true })).newPage();
-    const full = await run(fullPage, scenario, true);
+    const normalContext = await browser.newContext({ acceptDownloads: true });
+    const fullContext = await browser.newContext({ acceptDownloads: true });
+    try {
+      const normal = await run(await normalContext.newPage(), scenario, false);
+      const full = await run(await fullContext.newPage(), scenario, true);
 
-    const mismatches = await semanticMismatches(full.xml, (await importBpmnXml(normal.xml)).graph);
-    expect(mismatches).toEqual([]);
+      const mismatches = await semanticMismatches(full.xml, (await importBpmnXml(normal.xml)).graph);
+      expect(mismatches).toEqual([]);
 
-    const fallbacks = normal.diagnostics.filter(
-      (entry) =>
-        entry.message === 'Incremental apply fallback' &&
-        /incremental-(mismatch|threw)/.test(entry.detail ?? ''),
-    );
-    expect(fallbacks).toEqual([]);
+      const fallbacks = normal.diagnostics.filter((entry) => entry.message === 'Incremental apply fallback');
+      expect(fallbacks.filter((entry) => /incremental-(mismatch|threw)/.test(entry.detail ?? ''))).toEqual([]);
+      if (scenario.expectIncremental) {
+        expect(fallbacks).toEqual([]);
+        expect(normal.markerSurvived, 'normal run should patch in place').toBe(true);
+      }
+      expect(full.markerSurvived, 'kill switch should force a full import').toBe(false);
+    } finally {
+      await normalContext.close();
+      await fullContext.close();
+    }
   });
 }
