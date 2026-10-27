@@ -11,7 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/useAppStore';
-import { getProviderList } from '@/lib/providers';
+import { getProviderDisplayName, getProviderList } from '@/lib/providers';
 import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
@@ -231,6 +231,9 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 </option>
               ))}
             </select>
+            <p className="text-xs text-slate-500">
+              Recommended for most users: DeepSeek — low cost and tested with this app.
+            </p>
             <div className="flex items-start justify-between gap-3">
               <p className="text-xs text-slate-500">{providerDescriptions[selectedProvider]}</p>
               {selectedKeyUrl && (
@@ -245,6 +248,17 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
               )}
             </div>
           </div>
+
+          {selectedProvider !== 'router' && (
+            <details className="text-xs text-slate-500">
+              <summary className="cursor-pointer font-medium text-slate-600">How to get a key</summary>
+              <p className="mt-1 leading-relaxed">
+                {selectedProvider === 'deepseek'
+                  ? '1. Sign up at platform.deepseek.com. 2. Top up a small prepaid balance. 3. Create an API key and paste it here.'
+                  : `1. Sign in to ${getProviderDisplayName(selectedProvider)}. 2. Set up billing. 3. Create an API key and paste it here.`}
+              </p>
+            </details>
+          )}
 
           {/* Router: Base URL */}
           {selectedProvider === 'router' && (

@@ -45,6 +45,12 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().isConfigured).toBe(false);
   });
 
+  it('has beginner defaults', () => {
+    useAppStore.setState(useAppStore.getInitialState());
+    expect(useAppStore.getState().provider).toBe('deepseek');
+    expect(useAppStore.getState().propertiesPanelCollapsed).toBe(true);
+  });
+
   it('persists privacy acknowledgment', () => {
     expect(useAppStore.getState().hasAcknowledgedPrivacy).toBe(false);
     useAppStore.getState().acknowledgePrivacy();

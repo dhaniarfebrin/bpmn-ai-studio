@@ -52,12 +52,12 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      provider: 'openai',
+      provider: 'deepseek',
       apiKey: '',
       isConfigured: false,
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
-      propertiesPanelCollapsed: false,
+      propertiesPanelCollapsed: true,
       availableModels: [],
       routerBaseUrl: '',
       routerModels: [],
