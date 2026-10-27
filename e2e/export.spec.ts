@@ -26,6 +26,6 @@ test('a downloaded backup restores as an imported diagram', async ({ page }) => 
   expect(download.suggestedFilename()).toMatch(/^bpmn-ai-studio-backup-\d{4}-\d{2}-\d{2}\.json$/);
 
   await page.getByLabel('Backup file').setInputFiles((await download.path()) as string);
-  await expect(page.getByText('Imported 1 diagrams')).toBeVisible();
+  await expect(page.getByText('Imported 1 diagram')).toBeVisible();
   await expect(page.getByText('Untitled diagram (imported)')).toBeVisible();
 });

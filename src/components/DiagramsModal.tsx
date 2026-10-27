@@ -79,11 +79,17 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
     event.target.value = '';
     if (!file) return;
     try {
-      const count = importWorkspace(await file.text());
-      setBackupStatus({ text: `Imported ${count} diagrams`, error: false });
+      const { imported, skipped } = importWorkspace(await file.text());
+      if (imported === 0 && skipped > 0) {
+        setBackupStatus({ text: 'No diagrams could be imported from this file.', error: true });
+        return;
+      }
+      const text = `Imported ${imported} ${imported === 1 ? 'diagram' : 'diagrams'}${skipped > 0 ? `, skipped ${skipped}` : ''}`;
+      setBackupStatus({ text, error: false });
       refresh();
     } catch (err) {
       setBackupStatus({ text: err instanceof Error ? err.message : 'Restore failed.', error: true });
+      refresh();
     }
   };
 

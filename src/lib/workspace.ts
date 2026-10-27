@@ -54,12 +54,18 @@ function read(): Persisted {
   }
 }
 
-function write(state: Persisted): void {
+function tryWrite(state: Persisted): boolean {
   try {
     getStorage()?.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
     // Storage full or blocked; the workspace falls back to the default diagram.
+    return false;
   }
+}
+
+function write(state: Persisted): void {
+  tryWrite(state);
 }
 
 export function listDiagrams(): DiagramEntry[] {
@@ -84,13 +90,17 @@ export function setActiveDiagramId(id: string): void {
   if (state.diagrams.some((d) => d.id === id)) write({ ...state, activeId: id });
 }
 
-export function createDiagram(name: string): DiagramEntry {
-  const state = read();
-  const entry: DiagramEntry = {
+function newEntry(name: string): DiagramEntry {
+  return {
     id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     name: name.trim() || DEFAULT_NAME,
     updatedAt: new Date().toISOString(),
   };
+}
+
+export function createDiagram(name: string): DiagramEntry {
+  const state = read();
+  const entry = newEntry(name);
   write({ ...state, diagrams: [...state.diagrams, entry] });
   return entry;
 }
@@ -149,14 +159,22 @@ export function exportWorkspace(): string {
   return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
 }
 
+// Same shape check as chatHistoryStorage.ts (not imported: it imports this module).
 function isChatMessage(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const { role, display, payload } = value as Record<string, unknown>;
   return (role === 'user' || role === 'assistant') && typeof display === 'string' && typeof payload === 'string';
 }
 
-/** Adds each valid backup entry as a new diagram; never overwrites. Returns how many were added. */
-export function importWorkspace(json: string): number {
+const MAX_IMPORT_CHAT = 50; // matches MAX_CHAT_MESSAGES in chatHistoryStorage.ts
+const MAX_NAME_LENGTH = 80;
+
+/**
+ * Adds each usable backup entry as a new diagram; never overwrites. An entry with a null graph
+ * is kept only when it has chat. Entries with an invalid graph or no usable data are skipped.
+ * Throws if storage runs out mid-import; diagrams already added stay.
+ */
+export function importWorkspace(json: string): { imported: number; skipped: number } {
   let data: { app?: unknown; version?: unknown; diagrams?: unknown };
   try {
     data = JSON.parse(json);
@@ -166,24 +184,48 @@ export function importWorkspace(json: string): number {
   if (!data || data.app !== BACKUP_APP || data.version !== 1 || !Array.isArray(data.diagrams)) {
     throw new Error('Not a BPMN AI Studio backup.');
   }
-  let count = 0;
-  for (const item of data.diagrams as { name?: unknown; richGraph?: unknown; chat?: unknown }[]) {
-    const parsed = RichGraph.safeParse(item?.richGraph);
-    if (!parsed.success) continue;
-    const name = typeof item.name === 'string' ? item.name : DEFAULT_NAME;
-    const { id } = createDiagram(`${name} (imported)`);
-    const chat = Array.isArray(item.chat) ? item.chat.filter(isChatMessage) : [];
-    try {
-      const storage = getStorage();
-      storage?.setItem(
-        scopedKey(GRAPH_KEY, id),
-        JSON.stringify({ version: 1, savedAt: new Date().toISOString(), graph: parsed.data }),
-      );
-      storage?.setItem(scopedKey(CHAT_KEY, id), JSON.stringify(chat));
-    } catch {
-      // Storage full: keep the empty entry rather than abort the whole import.
+  const storage = getStorage();
+  let imported = 0;
+  let skipped = 0;
+  for (const item of data.diagrams as unknown[]) {
+    const { name, richGraph, chat } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const graph = richGraph == null ? null : RichGraph.safeParse(richGraph);
+    const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
+    if ((graph && !graph.success) || (!graph && messages.length === 0)) {
+      skipped++;
+      continue;
     }
-    count++;
+    const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || DEFAULT_NAME;
+    const entry = newEntry(`${baseName} (imported)`);
+    const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id)];
+    let ok = !!storage;
+    try {
+      if (graph?.success) {
+        storage?.setItem(
+          keys[0],
+          JSON.stringify({ version: 1, savedAt: new Date().toISOString(), graph: graph.data }),
+        );
+      }
+      storage?.setItem(keys[1], JSON.stringify(messages));
+    } catch {
+      ok = false;
+    }
+    // Register last, so a failed write never leaves an entry without its data.
+    if (ok) {
+      const state = read();
+      ok = tryWrite({ ...state, diagrams: [...state.diagrams, entry] });
+    }
+    if (!ok) {
+      for (const key of keys) {
+        try {
+          storage?.removeItem(key);
+        } catch {
+          // Nothing more to clean up.
+        }
+      }
+      throw new Error(`Browser storage is full. Imported ${imported} diagrams before running out of space.`);
+    }
+    imported++;
   }
-  return count;
+  return { imported, skipped };
 }

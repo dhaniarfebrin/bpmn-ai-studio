@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SCOPED_BASE_KEYS,
   WORKSPACE_STORAGE_KEY,
@@ -129,7 +129,7 @@ describe('workspace backup', () => {
     seed(second.id, graph('B'), chat);
     const json = exportWorkspace();
     localStorage.clear();
-    expect(importWorkspace(json)).toBe(2);
+    expect(importWorkspace(json)).toEqual({ imported: 2, skipped: 0 });
     const added = listDiagrams().filter((d) => d.name.endsWith('(imported)'));
     expect(added.map((d) => d.name).sort()).toEqual(['Second (imported)', 'Untitled diagram (imported)']);
     const a = added.find((d) => d.name.startsWith('Untitled'))!;
@@ -143,14 +143,78 @@ describe('workspace backup', () => {
     expect(() => importWorkspace('nope')).toThrow('Not a BPMN AI Studio backup.');
   });
 
-  it('skips entries with an invalid graph', () => {
-    const entry = (g: unknown) => ({ name: 'N', richGraph: g, chat: [] });
-    const json = JSON.stringify({
-      app: 'bpmn-ai-studio',
-      version: 1,
-      exportedAt: 't',
-      diagrams: [entry(graph('A')), entry({ bad: true }), entry(graph('C'))],
+  const backup = (diagrams: unknown[]) =>
+    JSON.stringify({ app: 'bpmn-ai-studio', version: 1, exportedAt: 't', diagrams });
+  const entry = (g: unknown, c: unknown = [], name: unknown = 'N') => ({ name, richGraph: g, chat: c });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('skips entries with an invalid graph and counts them', () => {
+    const json = backup([entry(graph('A')), entry({ bad: true }), entry(graph('C'))]);
+    expect(importWorkspace(json)).toEqual({ imported: 2, skipped: 1 });
+  });
+
+  it('leaves existing diagrams and their data untouched', () => {
+    const before = createDiagram('Mine');
+    seed(before.id, graph('Mine'), chat);
+    const keys = SCOPED_BASE_KEYS.map((b) => scopedKey(b, before.id));
+    const snapshot = keys.map((k) => localStorage.getItem(k));
+    importWorkspace(backup([entry(graph('A'), chat)]));
+    expect(keys.map((k) => localStorage.getItem(k))).toEqual(snapshot);
+    expect(listDiagrams().map((d) => d.id)).toEqual(expect.arrayContaining(['default', before.id]));
+    expect(listDiagrams()).toHaveLength(3);
+  });
+
+  it('filters malformed chat messages and caps at 50', () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ role: 'user', display: `m${i}`, payload: 'p' }));
+    importWorkspace(backup([entry(graph('A'), [{ role: 'bot', display: 'x', payload: 'y' }, 5, null, ...many])]));
+    const added = listDiagrams().find((d) => d.name.endsWith('(imported)'))!;
+    const stored = JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', added.id))!);
+    expect(stored).toHaveLength(50);
+    expect(stored[0].display).toBe('m10');
+  });
+
+  it('skips null and primitive items', () => {
+    expect(importWorkspace(backup([null, 7, 'x', entry(graph('A'))]))).toEqual({ imported: 1, skipped: 3 });
+  });
+
+  it('keeps chat of an entry with a null graph, skips one with nothing', () => {
+    expect(importWorkspace(backup([entry(null, chat), entry(null, [])]))).toEqual({ imported: 1, skipped: 1 });
+    const added = listDiagrams().find((d) => d.name.endsWith('(imported)'))!;
+    expect(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v1', added.id))).toBeNull();
+    expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', added.id))!)).toEqual(chat);
+  });
+
+  it('caps long names and falls back for empty ones', () => {
+    importWorkspace(backup([entry(graph('A'), [], 'x'.repeat(200)), entry(graph('B'), [], '  ')]));
+    const names = listDiagrams().map((d) => d.name);
+    expect(names).toContain(`${'x'.repeat(80)} (imported)`);
+    expect(names).toContain('Untitled diagram (imported)');
+  });
+
+  it('leaves no orphans and reports when storage fills up mid-import', () => {
+    const original = Storage.prototype.setItem;
+    let calls = 0;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (++calls > 4) throw new Error('QuotaExceededError');
+      original.call(this, k, v);
     });
-    expect(importWorkspace(json)).toBe(2);
+    // Per diagram: graph, chat, workspace index. The 2nd diagram fails on its chat write.
+    expect(() => importWorkspace(backup([entry(graph('A')), entry(graph('B')), entry(graph('C'))]))).toThrow(
+      'Browser storage is full. Imported 1 diagrams before running out of space.',
+    );
+    vi.restoreAllMocks();
+    const ids = listDiagrams().map((d) => d.id);
+    expect(ids).toHaveLength(2);
+    const keys = Object.keys(localStorage).filter((k) => k.includes('@'));
+    for (const k of keys) expect(ids).toContain(k.split('@')[1]);
+  });
+
+  it('never puts settings or the API key in a backup', () => {
+    localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state: { apiKey: 'sk-secret' }, version: 0 }));
+    seed('default', graph('A'), chat);
+    const json = exportWorkspace();
+    expect(json).not.toContain('sk-secret');
+    expect(json).not.toContain('bpmn-ai-storage');
   });
 });
