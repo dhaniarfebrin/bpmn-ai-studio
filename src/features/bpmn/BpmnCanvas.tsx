@@ -23,6 +23,7 @@ import {
   saveCanvasDraftIfManual,
 } from '@/lib/canvasDraftStorage';
 import { BpmnImporterModule } from './BpmnImporterModule';
+import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -97,7 +98,6 @@ export function BpmnCanvas() {
     // 2. Store canvas reference
     canvasRef.current = modelerRef.current.get('canvas');
     const activeModeler = modelerRef.current;
-    const activeCanvas = canvasRef.current;
 
     // 2.5. Wire modeler to context (for ChatWindow access)
     setModeler(activeModeler);
@@ -172,7 +172,7 @@ export function BpmnCanvas() {
         activeModeler.get('importWarnings')?.setWarnings(warnings);
 
         // Auto-zoom to fit the diagram
-        activeCanvas.zoom('fit-viewport', 'auto');
+        fitCanvas(activeModeler);
         updateZoomLevel();
       } catch (err: unknown) {
         if (cancelled) return;
@@ -184,7 +184,7 @@ export function BpmnCanvas() {
         try {
           await activeModeler.importXML(emptyBpmnXML);
           if (cancelled) return;
-          activeCanvas.zoom('fit-viewport', 'auto');
+          fitCanvas(activeModeler);
           updateZoomLevel();
         } catch {
           /* keep whatever is on screen */
@@ -261,8 +261,8 @@ export function BpmnCanvas() {
   };
 
   const handleZoomFit = () => {
-    if (canvasRef.current) {
-      canvasRef.current.zoom('fit-viewport', 'auto');
+    if (modelerRef.current) {
+      fitCanvas(modelerRef.current);
       updateZoomLevel();
     }
   };
@@ -324,10 +324,8 @@ export function BpmnCanvas() {
         lastSavedDraftRef.current = null;
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
-        if (canvasRef.current) {
-          canvasRef.current.zoom('fit-viewport', 'auto');
-          updateZoomLevel();
-        }
+        fitCanvas(modelerRef.current);
+        updateZoomLevel();
       } catch (err) {
         console.error('Failed to reset diagram:', err);
       }
@@ -375,7 +373,7 @@ export function BpmnCanvas() {
         )}
 
         {/* Zoom Controls Toolbar */}
-        <div className="absolute bottom-6 right-6 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+        <div className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
           <button
             onClick={handleZoomIn}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"

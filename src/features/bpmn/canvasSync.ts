@@ -11,6 +11,8 @@ import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
+import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
+import type { Box } from '@/lib/fitViewport';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
@@ -142,10 +144,15 @@ export function restoreCanvasPositions(modeler: unknown, positions: Map<string, 
 }
 
 export function fitCanvas(modeler: unknown): void {
-  service<{ zoom: (v: string, f?: string) => void }>(modeler as ModelerLike, 'canvas').zoom(
-    'fit-viewport',
-    'auto',
-  );
+  const canvas = service<{
+    viewbox: {
+      (): { inner: Box; outer: { width: number; height: number } };
+      (box: Box): void;
+    };
+  }>(modeler as ModelerLike, 'canvas');
+  const { inner, outer } = canvas.viewbox();
+  const box = fitViewbox(inner, outer, CANVAS_INSETS);
+  if (box) canvas.viewbox(box);
 }
 
 // Fail open: a broken validator must never block rendering.
