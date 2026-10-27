@@ -10,6 +10,7 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
 import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
@@ -17,6 +18,7 @@ import type { Box } from '@/lib/fitViewport';
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
+const LAYOUT_FALLBACK_WARNING = 'Automatic layout failed, so a simpler layout is shown.';
 const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 
 type ConnectionElement = {
@@ -182,24 +184,36 @@ export interface DiagramTarget {
 
 // Builds the one target diagram for a graph: normalize, semantic check,
 // deterministic XML, then auto-layout when it validates. The warnings are
-// normalize, semantic and layout messages only; XML validation runs on import.
+// semantic and layout messages only; normalize repairs go to diagnostics and
+// XML validation runs on import.
 export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> {
   // Normalize once so the semantic checks see repaired ids/lanes/subprocess
   // parents, then reuse that graph for the deterministic renderer.
   const normalizedResult = normalizeRichGraph(graph);
   const { graph: normalized } = normalizedResult;
-  const normalizeWarnings = normalizedResult.warnings.map((warning) => warning.message);
+  if (normalizedResult.warnings.length > 0) {
+    recordDiagnostic(
+      'info',
+      'Auto-fixed',
+      normalizedResult.warnings.map((warning) => warning.message).join('; '),
+    );
+  }
+  // Cosmetic repairs stay in diagnostics; ones that drop or move content stay visible.
+  const normalizeWarnings = normalizedResult.warnings
+    .map((warning) => friendlyNormalizeWarning(warning, graph))
+    .filter((warning) => warning.visible)
+    .map((warning) => warning.text);
   const semanticIssues = validateGraphSemantics(normalized);
   const semanticWarnings = semanticIssues
     .filter((issue) => issue.severity === 'warning')
-    .map((issue) => `Semantic: ${issue.message}`);
+    .map((issue) => withElementNames(issue.message, normalized));
   const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
   const { setBpmnImportWarnings } = useAppStore.getState();
 
   if (semanticErrors.length > 0) {
     setBpmnImportWarnings([
       ...semanticWarnings,
-      ...semanticErrors.map((issue) => `Semantic: ${issue.message}`),
+      ...semanticErrors.map((issue) => withElementNames(issue.message, normalized)),
     ]);
     throw new Error(
       `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,
@@ -215,7 +229,8 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   if (AUTO_LAYOUT_ENABLED) {
     const layout = await autoLayoutXml(baseXml);
     if (!layout.ok) {
-      layoutWarnings.push(`Auto-layout fallback: ${layout.error}`);
+      layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+      recordDiagnostic('warn', 'Auto-layout fallback', layout.error);
     } else {
       let check: LayoutValidation;
       try {
@@ -236,8 +251,11 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
         laidOut = true;
         layoutWarnings.push(...layout.warnings);
       } else {
-        layoutWarnings.push(
-          `Auto-layout fallback: ${check.issues[0]?.message ?? 'layout validation failed'}`,
+        layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+        recordDiagnostic(
+          'warn',
+          'Auto-layout fallback',
+          check.issues[0]?.message ?? 'layout validation failed',
         );
       }
     }
@@ -262,7 +280,8 @@ export async function renderToModeler(
   let { warnings, parseError } = await validateXml(m, xml);
 
   if (parseError && laidOut) {
-    layoutWarnings.push('Auto-layout fallback: laid-out XML could not be parsed');
+    layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+    recordDiagnostic('warn', 'Auto-layout fallback', 'laid-out XML could not be parsed');
     xml = baseXml;
     ({ warnings, parseError } = await validateXml(m, xml));
   }

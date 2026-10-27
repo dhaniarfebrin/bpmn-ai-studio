@@ -39,6 +39,20 @@ describe('describeOps', () => {
     expect(describeOps(prev, next, [])).toContain('Added lane "Legal"');
   });
 
+  it('uses plain kinds and names for elements and connections', () => {
+    const review: RichGraphElement = { id: 'task_r', type: 'bpmn:UserTask', name: 'Review' };
+    const notify: RichGraphElement = { id: 'task_n', type: 'bpmn:Task', name: 'Notify Legal' };
+    const flow = { id: 'flow_1', from: 'task_r', to: 'task_n', kind: 'sequence' as const };
+    const prev = graph({ elements: [review] });
+    const next = graph({ elements: [review, notify], flows: [flow] });
+    expect(
+      describeOps(prev, next, [
+        { kind: 'create-element', element: notify },
+        { kind: 'create-flow', flow },
+      ]),
+    ).toEqual(['Added step "Notify Legal"', 'Added connection from "Review" to "Notify Legal"']);
+  });
+
   it('caps the list and counts the rest', () => {
     const ids = Array.from({ length: 10 }, (_, i) => `task_${i}`);
     const next = graph({ elements: ids.map(task) });

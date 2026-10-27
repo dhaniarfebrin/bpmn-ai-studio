@@ -1,5 +1,6 @@
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { kindLabel } from '@/lib/friendlyMessages';
 
 export function summarizeOps(ops: GraphOp[]): string {
   const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
@@ -20,8 +21,19 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
   const nextById = new Map(next.elements.map((element) => [element.id, element] as const));
   const label = (element: { type: string; id: string; name: string } | undefined) =>
     element
-      ? `${element.type.replace('bpmn:', '')} "${element.name || element.id}"`
+      ? `${kindLabel(element.type)} "${element.name || element.id}"`
       : 'element';
+  const endpoint = (id: string) => {
+    const element = nextById.get(id) ?? prevById.get(id);
+    return `"${element?.name || id}"`;
+  };
+  const connection = (flow: { from: string; to: string }) =>
+    `connection from ${endpoint(flow.from)} to ${endpoint(flow.to)}`;
+  const flowById = new Map([...prev.flows, ...next.flows].map((flow) => [flow.id, flow] as const));
+  const flowLabel = (id: string) => {
+    const flow = flowById.get(id);
+    return flow ? connection(flow) : 'connection';
+  };
   const details: string[] = [];
 
   // Pools and lanes are outside GraphOp. A structural review must name them,
@@ -52,9 +64,9 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
     if (op.kind === 'create-element') details.push(`Added ${label(op.element)}`);
     else if (op.kind === 'remove-element') details.push(`Removed ${label(prevById.get(op.id))}`);
     else if (op.kind === 'update-element') details.push(`Updated ${label(nextById.get(op.id))}`);
-    else if (op.kind === 'create-flow') details.push(`Added flow ${op.flow.id}`);
-    else if (op.kind === 'remove-flow') details.push(`Removed flow ${op.id}`);
-    else if (op.kind === 'update-flow') details.push(`Updated flow ${op.id}`);
+    else if (op.kind === 'create-flow') details.push(`Added ${connection(op.flow)}`);
+    else if (op.kind === 'remove-flow') details.push(`Removed ${flowLabel(op.id)}`);
+    else if (op.kind === 'update-flow') details.push(`Updated ${flowLabel(op.id)}`);
   }
   const MAX = 8;
   return details.length > MAX

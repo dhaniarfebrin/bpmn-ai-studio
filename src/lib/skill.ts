@@ -192,7 +192,7 @@ export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an 
 - A question that explicitly requests a diagram change is "modify".
 - Do not emit prose or markdown.`;
 
-export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Cite element ids when they make the answer verifiable.
+export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Refer to elements by their names; mention an id only when two elements share a name.
 
 [HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
 
