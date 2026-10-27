@@ -278,13 +278,16 @@ export function useChatLogic() {
 
   const removeAttachment = useCallback(() => setAttachment(null), []);
 
-  // Replace the whole diagram: snapshot the old one, render, then re-sync the refs and store.
+  // Replace the whole diagram: render, snapshot the old one, then re-sync the refs and store.
   const replaceDiagram = useCallback(
     async (graph: RichGraph, label: string) => {
       const modeler = getModeler();
       if (!modeler) throw new Error('Canvas is not ready');
-      saveSnapshot(await readXml(modeler), appliedGraphRef.current, label);
+      const previousXml = await readXml(modeler);
+      const previousGraph = appliedGraphRef.current;
       await renderToModeler(modeler, graph);
+      // Only a successful render leaves a restore point.
+      saveSnapshot(previousXml, previousGraph, label);
       appliedGraphRef.current = graph;
       appliedXmlRef.current = await readXml(modeler);
       redoRef.current = null;
@@ -382,6 +385,39 @@ export function useChatLogic() {
     return () => setBpmnImporter(null);
   }, [importBpmn, setBpmnImporter]);
 
+  // One bounded repair pass when deterministic validation would block the
+  // render. The error text is fed back verbatim; a second failure falls
+  // through to the normal blocker so the user sees the real issue.
+  const repairIfInvalid = async (
+    graph: RichGraph,
+    prompt: string,
+    modelToUse: string,
+    signal: AbortSignal,
+  ): Promise<RichGraph> => {
+    const semanticErrors = validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
+      (issue) => issue.severity === 'error',
+    );
+    if (semanticErrors.length === 0) return graph;
+    elementCountRef.current = 0;
+    progressOverrideRef.current = 'fixing semantic errors...';
+    setProgress(progressOverrideRef.current);
+    try {
+      return await repairRichGraph(
+        graph,
+        semanticErrors.map((issue) => issue.message),
+        prompt,
+        modelToUse,
+        { signal },
+      );
+    } catch (err) {
+      if (signal.aborted) throw err;
+      // Keep the original result; renderToModeler will show the errors.
+      return graph;
+    } finally {
+      progressOverrideRef.current = null;
+    }
+  };
+
   const onSubmit = async (onFocusInput?: () => void) => {
     if ((!input.trim() && !attachment) || !isConfigured || isLoading) return;
     if (attachment && !currentAdapter.supportsImages) {
@@ -453,10 +489,11 @@ export function useChatLogic() {
             return;
           }
         }
-        const generated = await analyzeRichGraphFromImage(image, prompt, modelToUse, {
+        const drafted = await analyzeRichGraphFromImage(image, prompt, modelToUse, {
           signal: controller.signal,
           onProgress,
         });
+        const generated = await repairIfInvalid(drafted, prompt, modelToUse, controller.signal);
         if (controller.signal.aborted) return;
         const graph = appendEditEntry(
           { ...generated, meta: { ...generated.meta, editHistory: [] } },
@@ -582,31 +619,7 @@ export function useChatLogic() {
         result = await fullEdit();
       }
 
-      // One bounded repair pass when deterministic validation would block the
-      // render. The error text is fed back verbatim; a second failure falls
-      // through to the normal blocker so the user sees the real issue.
-      const semanticErrors = validateGraphSemantics(normalizeRichGraph(result).graph).filter(
-        (issue) => issue.severity === 'error',
-      );
-      if (semanticErrors.length > 0) {
-        elementCountRef.current = 0;
-        progressOverrideRef.current = 'fixing semantic errors...';
-        setProgress(progressOverrideRef.current);
-        try {
-          result = await repairRichGraph(
-            result,
-            semanticErrors.map((issue) => issue.message),
-            prompt,
-            modelToUse,
-            { signal: controller.signal },
-          );
-        } catch (err) {
-          if (controller.signal.aborted) throw err;
-          // Keep the original result; renderToModeler will show the errors.
-        } finally {
-          progressOverrideRef.current = null;
-        }
-      }
+      result = await repairIfInvalid(result, prompt, modelToUse, controller.signal);
 
       // A cancel can land after the last model call returned; apply nothing then.
       if (controller.signal.aborted) return;

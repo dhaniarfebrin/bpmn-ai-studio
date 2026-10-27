@@ -1,8 +1,6 @@
-export interface ImageAttachment {
-  name: string;
-  dataUrl: string;
-  mediaType: string;
-}
+import type { ImageAttachment } from '@/lib/providers/types';
+
+export type { ImageAttachment };
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 

@@ -23,6 +23,13 @@ test('generates a diagram from an attached image with no text', async ({ page })
     )
     .toBe('Mock generated process.');
   await expect(page.getByRole('button', { name: 'Remove image' })).toHaveCount(0);
+  // The mock returns a start event with a link definition for image requests; the repair pass fixes it.
+  const start = await page.evaluate(() => {
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    return graph.elements.find((element: { id: string }) => element.id === 'start');
+  });
+  expect(start).toBeDefined();
+  expect(start.eventDefinition).toBeUndefined();
 });
 
 test('disables image attachment for a provider without image support', async ({ page }) => {

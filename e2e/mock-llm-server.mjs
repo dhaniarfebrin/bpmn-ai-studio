@@ -252,7 +252,8 @@ const server = http.createServer(async (req, res) => {
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), originalPrompt: 'mock', editHistory: [] },
       process: { id: 'Process_mock', name: 'Mock', kind: 'process' },
       elements: [
-        { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+        // An image request starts broken so the repair pass has something to fix.
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start', ...(user.includes('"image_url"') ? { eventDefinition: 'link', linkName: 'BROKEN' } : {}) },
         { id: 'task', type: 'bpmn:UserTask', name: 'Work' },
         { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
       ],

@@ -3,7 +3,7 @@ import type { ModelMessage, FinishReason } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
-import type { ProviderId, UIMessage } from './providers';
+import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
 import { errorStatus } from './providerErrors';
 import { extractJson, parseRichGraph } from './richGraphParse';
@@ -21,7 +21,6 @@ import {
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import { normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
-import type { ImageAttachment } from '@/features/chat/imageAttachment';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
