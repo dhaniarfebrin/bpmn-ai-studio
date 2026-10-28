@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter } from '@/features/bpmn/BpmnModelerContext';
-import { readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { captureCanvasPositions, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -10,7 +10,11 @@ import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
-import { t } from '@/i18n';
+import { getCurrentLocale, t } from '@/i18n';
+import { getTemplate } from '../templates';
+import { waitForModelerOrAbort } from '../submit/waitForModeler';
+
+const BLANK_CANVAS_SHAPE_ID = 'StartEvent_1';
 
 type BpmnImportDeps = {
   getModeler: () => BpmnModeler | null;
@@ -164,10 +168,66 @@ export function useBpmnImport({
     ],
   );
 
+  // Starts from a bundled template: no model call, so it works without an API key.
+  const loadTemplate = useCallback(
+    async (templateId: string) => {
+      setError(null);
+      setRenderError(null);
+      setLastFailedInput(null);
+      setCompletion(null);
+      useAppStore.getState().setBpmnImportWarnings([]);
+      try {
+        const graph = getTemplate(templateId, getCurrentLocale());
+        const title = graph.process.name;
+        // The canvas is lazy: a click right after page load must wait for it.
+        const modeler = await waitForModelerOrAbort(getModeler, new AbortController().signal);
+        // The empty state shows only without a stored graph, so shapes beyond the blank canvas's
+        // lone start event were drawn by hand and have no restore point.
+        const drawn = modeler ? [...captureCanvasPositions(modeler).keys()] : [];
+        if (drawn.some((id) => id !== BLANK_CANVAS_SHAPE_ID)) {
+          const ok = await requestConfirmation({
+            title: t('dialog.template.title'),
+            description: t('dialog.template.body', { title }),
+            confirmLabel: t('dialog.template.confirm'),
+            cancelLabel: t('common.keepCurrentDiagram'),
+            destructive: true,
+          });
+          if (!ok) return;
+        }
+        await replaceDiagram(graph, t('snapshot.beforeTemplate', { title }));
+        const summary = t('chat.templateLoaded', { title });
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: summary, payload: summary },
+        ]);
+        notifyCompletion({
+          kind: 'diagram-generated',
+          title: t('chat.templateTitle'),
+          detail: summary,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        recordDiagnostic('error', `Template failed: ${templateId}`, message);
+        setRenderError(t('errors.renderFailed', { message }));
+      }
+    },
+    [
+      getModeler,
+      notifyCompletion,
+      replaceDiagram,
+      requestConfirmation,
+      setCompletion,
+      setError,
+      setLastFailedInput,
+      setRenderError,
+      updateMessages,
+    ],
+  );
+
   useEffect(() => {
     setBpmnImporter(importBpmn);
     return () => setBpmnImporter(null);
   }, [importBpmn, setBpmnImporter]);
 
-  return { importBpmn, replaceDiagram };
+  return { importBpmn, replaceDiagram, loadTemplate };
 }

@@ -37,6 +37,7 @@ export function ChatWindow() {
             actions.setInput(text);
             inputRef.current?.focus();
           }}
+          onTemplate={(id) => void actions.loadTemplate(id)}
         />
       )}
 

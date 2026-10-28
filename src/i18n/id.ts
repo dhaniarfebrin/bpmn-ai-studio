@@ -373,4 +373,16 @@ export const id: Record<keyof typeof en, string> = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'perubahan pool atau lane',
+
+  // D2 templates: start from a ready-made process, no API key needed
+  'templates.heading': 'Atau mulai dari template',
+  'settings.startFromTemplate': 'Pakai template',
+  'snapshot.beforeTemplate': 'Sebelum memuat template {title}',
+  'dialog.template.title': 'Ganti kanvas dengan template?',
+  'dialog.template.body':
+    'Template "{title}" akan menggantikan isi kanvas, termasuk hasil edit manual.',
+  'dialog.template.confirm': 'Ganti dengan template',
+  'chat.templateTitle': 'Template dimuat',
+  'chat.templateLoaded':
+    'Template "{title}" dimuat. Edit di kanvas, atau tulis perubahan di kotak prompt.',
 };

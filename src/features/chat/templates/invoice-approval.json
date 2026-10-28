@@ -1,0 +1,45 @@
+{
+  "id": "invoice-approval",
+  "title": {"en": "Invoice approval", "id": "Persetujuan faktur"},
+  "summary": {"en": "Check, approve and pay, with a final sign-off for large amounts.", "id": "Cek, setujui, dan bayar; nominal besar perlu persetujuan akhir."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "Finance staff match a supplier invoice with the purchase order. The department head approves it. Amounts over the limit also need the finance manager, then payment is scheduled. Wrong or rejected invoices go back to the supplier.", "id": "Staf keuangan mencocokkan faktur pemasok dengan pesanan pembelian. Kepala departemen menyetujuinya. Nominal di atas batas juga perlu manajer keuangan, lalu pembayaran dijadwalkan. Faktur yang salah atau ditolak dikembalikan ke pemasok."},
+    "process": {"id": "process_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan faktur"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan faktur"}}
+    ],
+    "lanes": [
+      {"id": "lane_staff", "name": {"en": "Finance staff", "id": "Staf keuangan"}, "order": 0, "poolId": "pool_invoice"},
+      {"id": "lane_head", "name": {"en": "Department head", "id": "Kepala departemen"}, "order": 1, "poolId": "pool_invoice"},
+      {"id": "lane_manager", "name": {"en": "Finance manager", "id": "Manajer keuangan"}, "order": 2, "poolId": "pool_invoice"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Invoice received", "id": "Faktur diterima"}, "laneId": "lane_staff"},
+      {"id": "t_check", "type": "bpmn:UserTask", "name": {"en": "Match invoice with purchase order", "id": "Cocokkan faktur dengan pesanan pembelian"}, "laneId": "lane_staff"},
+      {"id": "g_match", "type": "bpmn:ExclusiveGateway", "name": {"en": "Invoice correct?", "id": "Faktur sudah benar?"}, "laneId": "lane_staff"},
+      {"id": "t_return", "type": "bpmn:SendTask", "name": {"en": "Return invoice to supplier", "id": "Kembalikan faktur ke pemasok"}, "laneId": "lane_staff"},
+      {"id": "end_returned", "type": "bpmn:EndEvent", "name": {"en": "Invoice returned", "id": "Faktur dikembalikan"}, "laneId": "lane_staff"},
+      {"id": "t_approve", "type": "bpmn:UserTask", "name": {"en": "Approve the invoice", "id": "Setujui faktur"}, "laneId": "lane_head"},
+      {"id": "g_approved", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved?", "id": "Disetujui?"}, "laneId": "lane_head"},
+      {"id": "g_limit", "type": "bpmn:ExclusiveGateway", "name": {"en": "Amount over the limit?", "id": "Nominal melebihi batas?"}, "laneId": "lane_staff"},
+      {"id": "t_final", "type": "bpmn:UserTask", "name": {"en": "Give final approval", "id": "Beri persetujuan akhir"}, "laneId": "lane_manager"},
+      {"id": "t_pay", "type": "bpmn:UserTask", "name": {"en": "Schedule payment", "id": "Jadwalkan pembayaran"}, "laneId": "lane_staff"},
+      {"id": "end_paid", "type": "bpmn:EndEvent", "name": {"en": "Invoice paid", "id": "Faktur dibayar"}, "laneId": "lane_staff"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_check"},
+      {"id": "f2", "from": "t_check", "to": "g_match"},
+      {"id": "f3", "from": "g_match", "to": "t_approve", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f4", "from": "g_match", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f5", "from": "t_approve", "to": "g_approved"},
+      {"id": "f6", "from": "g_approved", "to": "g_limit", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f7", "from": "g_approved", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f8", "from": "g_limit", "to": "t_final", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f9", "from": "g_limit", "to": "t_pay", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f10", "from": "t_final", "to": "t_pay"},
+      {"id": "f11", "from": "t_pay", "to": "end_paid"},
+      {"id": "f12", "from": "t_return", "to": "end_returned"}
+    ]
+  }
+}
