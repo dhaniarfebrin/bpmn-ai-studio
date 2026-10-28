@@ -28,7 +28,7 @@ import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
 export async function applyResult(
   ctx: SubmitContext,
   { prompt, baseGraph, result }: { prompt: string; baseGraph: RichGraph | null; result: RichGraph },
-  { appliedGraphRef, appliedXmlRef, saveSnapshot, setRichGraph, clearRedo }: CanvasSync,
+  { applied, saveSnapshot, setRichGraph, clearRedo }: CanvasSync,
 ): Promise<ApplyOutcome> {
   const { modeler, signal } = ctx;
 
@@ -50,7 +50,7 @@ export async function applyResult(
 
   // Local approval gate for structural changes. Property-only edits stay
   // frictionless; anything that adds/removes/reconnects asks first.
-  const previousGraph = appliedGraphRef.current;
+  const previousGraph = applied.graph();
   const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
   if (previousGraph && diff) {
     if (diff.structural && diff.ops.length > 0) {
@@ -85,7 +85,7 @@ export async function applyResult(
   let canvasReplaced = false;
   let incrementalApplied = false;
   let target: DiagramTarget | undefined;
-  const prevGraph = appliedGraphRef.current;
+  const prevGraph = applied.graph();
   if (prevGraph) {
     // The awaits above may have moved the applied graph; then the diff is stale.
     const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
@@ -168,7 +168,7 @@ export async function applyResult(
   }
   if (!synced) {
     const liveXml = await readXml(modeler);
-    const prevXml = appliedXmlRef.current;
+    const prevXml = applied.xml();
     const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
     const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
     if (discardConfirm) {
@@ -205,9 +205,9 @@ export async function applyResult(
     saveSnapshot(preEditXml, previousGraph, prompt);
   }
   if (canvasReplaced) {
-    appliedGraphRef.current = result;
+    applied.commitGraph(result);
     const lastXml = await readXml(modeler);
-    if (lastXml) appliedXmlRef.current = lastXml;
+    if (lastXml) applied.commitXml(lastXml);
   }
   // Base the history on what the app already has: the model's own
   // editHistory is advisory and may shrink between rounds.

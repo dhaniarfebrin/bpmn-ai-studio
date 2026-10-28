@@ -5,7 +5,6 @@ import { friendlyProviderError } from '@/lib/providerErrors';
 import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
-import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
@@ -21,6 +20,7 @@ import { useConfirmation } from './useConfirmation';
 import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
 import { useElapsedProgress } from './useElapsedProgress';
+import { useAppliedCanvas } from './useAppliedCanvas';
 import { t } from '@/i18n';
 
 const MODELER_POLL_MS = 50;
@@ -72,10 +72,7 @@ export function useChatLogic() {
   useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
   const { getModeler, setBpmnImporter } = useBpmnModeler();
-  // The graph the canvas currently shows; only updated when the modeler is in sync.
-  const appliedGraphRef = useRef<RichGraph | null>(null);
-  // XML last written by us; a mismatch means the user edited the canvas manually.
-  const appliedXmlRef = useRef<string | null>(null);
+  const applied = useAppliedCanvas();
 
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
@@ -87,8 +84,7 @@ export function useChatLogic() {
   const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
     useSnapshots({
       getModeler,
-      appliedGraphRef,
-      appliedXmlRef,
+      applied,
       setRichGraph,
       requestConfirmation,
       updateMessages,
@@ -101,8 +97,7 @@ export function useChatLogic() {
   const previousRichGraphRef = useRef(richGraph);
   useEffect(() => {
     if (previousRichGraphRef.current && !richGraph) {
-      appliedGraphRef.current = null;
-      appliedXmlRef.current = null;
+      applied.commitApplied(null, null);
       clearRedo();
       setLastFailedInput(null);
       setError(null);
@@ -110,7 +105,7 @@ export function useChatLogic() {
       updateMessages(() => []);
     }
     previousRichGraphRef.current = richGraph;
-  }, [richGraph, clearRedo, updateMessages]);
+  }, [richGraph, applied, clearRedo, updateMessages]);
 
   const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
 
@@ -175,8 +170,7 @@ export function useChatLogic() {
             }
           }
 
-          appliedGraphRef.current = richGraph;
-          appliedXmlRef.current = baselineXml;
+          applied.commitApplied(richGraph, baselineXml);
           return;
         } catch (err) {
           console.warn('Failed to render persisted RichGraph:', err);
@@ -218,8 +212,7 @@ export function useChatLogic() {
   const { replaceDiagram } = useBpmnImport({
     getModeler,
     setBpmnImporter,
-    appliedGraphRef,
-    appliedXmlRef,
+    applied,
     saveSnapshot,
     clearRedo,
     setRichGraph,
@@ -283,7 +276,7 @@ export function useChatLogic() {
         updateMessages,
         notify: notifyCompletion,
       };
-      const sync: CanvasSync = { appliedGraphRef, appliedXmlRef, saveSnapshot, setRichGraph, clearRedo };
+      const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
       const say = (text: string) =>
         updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
       const fail = (message: string) => {
@@ -331,8 +324,8 @@ export function useChatLogic() {
         return;
       }
 
-      const applied = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
-      if (applied.kind === 'failed') fail(applied.renderError);
+      const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
+      if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.
       const aborted =

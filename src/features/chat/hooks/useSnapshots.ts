@@ -15,26 +15,24 @@ import {
   pushGraphSnapshot,
   removeLatestGraphSnapshot,
 } from '@/lib/graphSnapshotStorage';
-import type { ChatMessage, CompletionNotice } from '../types';
-import type { RequestConfirmation } from './useConfirmation';
+import type { RequestConfirmation } from '../types';
+import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { t } from '@/i18n';
 
 type SnapshotDeps = {
   getModeler: () => BpmnModeler | null;
-  appliedGraphRef: { current: RichGraph | null };
-  appliedXmlRef: { current: string | null };
-  setRichGraph: (graph: RichGraph) => void;
+  applied: AppliedCanvas;
+  setRichGraph: CanvasSync['setRichGraph'];
   requestConfirmation: RequestConfirmation;
-  updateMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
-  notifyCompletion: (notice: Omit<CompletionNotice, 'id'>) => void;
+  updateMessages: SubmitContext['updateMessages'];
+  notifyCompletion: SubmitContext['notify'];
   setRenderError: (error: string | null) => void;
 };
 
 // Restore points before each applied edit, plus one redo slot to undo a restore.
 export function useSnapshots({
   getModeler,
-  appliedGraphRef,
-  appliedXmlRef,
+  applied,
   setRichGraph,
   requestConfirmation,
   updateMessages,
@@ -72,11 +70,10 @@ export function useSnapshots({
       const xml = await readXml(modeler);
       markProgrammaticCanvasXml(xml);
       clearCanvasDraft();
-      appliedGraphRef.current = state.graph;
-      appliedXmlRef.current = xml;
+      applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
     },
-    [appliedGraphRef, appliedXmlRef, setRichGraph],
+    [applied, setRichGraph],
   );
 
   const restorePrevious = useCallback(async () => {
@@ -107,8 +104,9 @@ export function useSnapshots({
     });
     if (!ok) return;
 
-    const previous = appliedGraphRef.current
-      ? { graph: appliedGraphRef.current, xml: appliedXmlRef.current, label: snapshot.label }
+    const appliedGraph = applied.graph();
+    const previous = appliedGraph
+      ? { graph: appliedGraph, xml: applied.xml(), label: snapshot.label }
       : null;
 
     try {
@@ -139,8 +137,7 @@ export function useSnapshots({
       setRenderError(t('errors.restoreFailed', { message }));
     }
   }, [
-    appliedGraphRef,
-    appliedXmlRef,
+    applied,
     applyRestoredState,
     getModeler,
     notifyCompletion,
@@ -158,8 +155,9 @@ export function useSnapshots({
       setRenderError(t('errors.canvasNotReadyDot'));
       return;
     }
-    const current = appliedGraphRef.current
-      ? { graph: appliedGraphRef.current, xml: appliedXmlRef.current, label: '' }
+    const appliedGraph = applied.graph();
+    const current = appliedGraph
+      ? { graph: appliedGraph, xml: applied.xml(), label: '' }
       : null;
 
     try {
@@ -182,8 +180,7 @@ export function useSnapshots({
       setRenderError(t('errors.redoFailed', { message }));
     }
   }, [
-    appliedGraphRef,
-    appliedXmlRef,
+    applied,
     applyRestoredState,
     getModeler,
     notifyCompletion,

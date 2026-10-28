@@ -14,20 +14,20 @@ import type { CanvasSync, SubmitContext } from './types';
 export async function reconcileCanvas(
   ctx: Pick<SubmitContext, 'modeler'>,
   richGraph: RichGraph | null,
-  { appliedGraphRef, appliedXmlRef }: Pick<CanvasSync, 'appliedGraphRef' | 'appliedXmlRef'>,
+  { applied }: Pick<CanvasSync, 'applied'>,
 ): Promise<RichGraph | null> {
   let baseGraph: RichGraph | null = richGraph;
-  if (richGraph && appliedXmlRef.current) {
+  if (richGraph && applied.xml()) {
     const liveXml = await readXml(ctx.modeler);
-    if (liveXml && liveXml !== appliedXmlRef.current) {
+    if (liveXml && liveXml !== applied.xml()) {
       try {
         const live = await importBpmnXml(liveXml, 'canvas.bpmn');
         const aligned = alignContainerIds(live.graph, richGraph);
         // The live canvas carries no edit history; keep the stored one.
         baseGraph = { ...aligned, meta: richGraph.meta };
-        // appliedXmlRef stays on the app-written baseline so a destructive
+        // The applied XML stays on the app-written baseline so a destructive
         // fallback still warns about manual geometry.
-        appliedGraphRef.current = baseGraph;
+        applied.commitGraph(baseGraph);
         if (live.skipped.length > 0) {
           const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
           setBpmnImportWarnings([

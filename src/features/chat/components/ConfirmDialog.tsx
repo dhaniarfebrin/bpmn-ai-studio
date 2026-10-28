@@ -10,16 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
-
-export interface ConfirmRequest {
-  id: string;
-  title: string;
-  description: string;
-  details?: string[];
-  confirmLabel?: string;
-  cancelLabel?: string;
-  destructive?: boolean;
-}
+import type { ConfirmRequest } from '../types';
 
 interface ConfirmDialogProps {
   request: ConfirmRequest | null;
