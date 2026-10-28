@@ -1,19 +1,48 @@
-# Private beta deployment
+# Deployment
 
-The app is a static Vite SPA. A private beta needs two things: a static host and an access gate. Repository privacy is not deployment privacy.
+The app is a static Vite SPA. Testers bring their own AI provider key, so hosting needs no backend, no shared key and no usage limits. An access gate is optional.
 
-## Cloudflare Pages + Access
+## Branches
 
-Cloudflare Pages serves the build, and Cloudflare Access puts email one-time-PIN authentication in front of it. The free Zero Trust plan covers a small beta group.
+| Branch | Purpose | Deployed |
+|---|---|---|
+| `main` | Development. Every merge runs CI. | No |
+| `release` | The stable version testers use. | Yes, Cloudflare Pages production |
 
-### Deploy
+Day-to-day work lands on `main` (through feature branches). Testers only see a change after it is promoted to `release`:
+
+```bash
+# On main, with build, lint, unit tests and E2E green:
+git checkout release
+git merge --ff-only main
+git push origin release   # Cloudflare builds and deploys this commit
+git checkout main
+```
+
+`--ff-only` keeps `release` an exact earlier state of `main`; never commit on `release` directly. To roll back, use **Deployments → Rollback** in the Cloudflare dashboard (instant), then fix forward on `main`.
+
+## Cloudflare Pages (Git integration)
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**, and pick this repository.
+2. Build settings:
+   - Production branch: `release`
+   - Framework preset: `None`
+   - Build command: `bun install && bun run build`
+   - Build output directory: `dist`
+   - Environment variables (Production): `NODE_VERSION` = `22`, and optionally `VITE_FEEDBACK_URL` = the feedback form link (for example a Google Form). Without it the **Send feedback** button is hidden.
+3. **Settings → Builds & deployments → Branch control**: set preview deployments to **None**, so pushes to `main` and feature branches do not publish preview URLs.
+4. Save and deploy. The site is served at `https://<project>.pages.dev`.
+
+`VITE_*` variables are read at build time: after changing one, retry the latest deployment so the build picks it up.
+
+### Manual deploy (CLI alternative)
 
 ```bash
 bun install
 bun run build
 bunx wrangler login
-bunx wrangler pages project create bpmn-ai-studio --production-branch main
-bunx wrangler pages deploy dist --project-name bpmn-ai-studio
+bunx wrangler pages project create bpmn-ai-studio --production-branch release
+bunx wrangler pages deploy dist --project-name bpmn-ai-studio --branch release
 ```
 
 `wrangler.toml` sets `pages_build_output_dir = "dist"`. `public/_headers` adds CSP, no-referrer, nosniff and a restrictive permissions policy to the deployed site.
@@ -22,7 +51,10 @@ bunx wrangler pages deploy dist --project-name bpmn-ai-studio
 
 `connect-src 'self' https:` is deliberately broad. Custom Router may point at any OpenAI-compatible host, including a self-hosted proxy, and a static header cannot vary by the user's router URL. An allowlist of the four built-in providers would silently break that feature. The rest of the policy stays narrow (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`). Revisit if Custom Router is removed or the router URL becomes a fixed deployment setting.
 
-### Gate access
+### Optional: gate access
+
+Without Access the URL is public: anyone with the link can open the app, but each visitor pays only for their own key. To restrict it to invited emails:
+
 
 1. Open Cloudflare dashboard → **Zero Trust** → **Access** → **Applications**.
 2. Add a **self-hosted** application for `<project>.pages.dev`.
@@ -47,12 +79,13 @@ bun run test
 bun run e2e
 ```
 
-Then smoke-test the deployed URL:
+Then smoke-test the deployed URL in a private window:
 
-1. Sign in through Access in a private window.
+1. If Access is enabled, sign in with an allowed email.
 2. Enter a key and generate a two-pool diagram.
 3. Move a shape, reload, and confirm the position survives.
 4. Ask a read-only question and confirm the graph is unchanged.
-5. Apply one structural edit, then use **Restore previous diagram**.
-6. Import a `.bpmn` file, export both `.bpmn` and `.svg`.
-7. Open the browser console and confirm there are no CSP violations.
+5. Apply one edit, then use **Undo AI change** and redo it.
+6. Import a `.bpmn` file, export `.bpmn`, `.svg` and `.png`.
+7. If `VITE_FEEDBACK_URL` is set, open **Send feedback** and confirm the form opens.
+8. Open the browser console and confirm there are no CSP violations.

@@ -90,6 +90,8 @@ The rest of this README is for developers.
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the last five edit prompts are also sent to the model as `[HISTORY]` so follow-ups such as "undo that" have context
+- **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
+- **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
 - **Token visibility** — the prompt row shows the token total of the last request
 - **Local diagnostics** — a capped local log records prompt, import, render and restore failures; error banners expose **Copy diagnostics**
@@ -187,6 +189,16 @@ Open **Settings** (gear icon) to configure:
 
 Settings are persisted in `localStorage`. DeepSeek is the default provider.
 
+Build-time variables (set in `.env.local` or the hosting provider):
+
+| Variable | Effect |
+|---|---|
+| `VITE_FEEDBACK_URL` | Link of the tester feedback form (for example a Google Form). Shows the **Send feedback** button; unset hides it |
+| `VITE_OPS_EDIT=false` | Disables the compact ops edit path |
+| `VITE_INCREMENTAL_APPLY=false` | Disables incremental canvas patching (always full import) |
+
+Deployment and the `main` / `release` branch flow are described in [DEPLOY.md](DEPLOY.md).
+
 ## Project structure
 
 ```
@@ -210,6 +222,8 @@ src/
     SettingsModal.tsx
     DiagramsModal.tsx              # workspace: list, create, rename, delete, switch, backup
     OnboardingGate.tsx             # first-run privacy gate
+    FeedbackDialog.tsx             # tester feedback: preview, copy, open form (VITE_FEEDBACK_URL)
+    SmallScreenNotice.tsx          # one-time notice below 768 px
     ResetConfirmModal.tsx
     ErrorBoundary.tsx
     ui/                            # button, dialog, input, textarea
@@ -379,7 +393,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 181 Vitest tests in 28 files, and `npx playwright test` lists 67 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 188 Vitest tests in 30 files, and `npx playwright test` lists 69 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
 
 Selfcheck files (16):
 
