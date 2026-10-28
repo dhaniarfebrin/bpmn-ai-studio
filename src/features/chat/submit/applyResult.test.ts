@@ -83,7 +83,7 @@ describe('applyResult container-only changes', () => {
 
   it.each([
     ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] }), ['Participant_2'], 'Changed: Added pool "Client"'],
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: pool or lane changes'],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: Renamed pool "Company" to "Customer"'],
   ])('%s: renders, commits, snapshots and drops the old draft', async (_label, edit, changedIds, changedSummary) => {
     const previous = base();
     const result = edit(base());
@@ -144,7 +144,7 @@ describe('applyResult container-only changes', () => {
     expect(outcome).toEqual({
       kind: 'applied',
       changedIds: ['Participant_1'],
-      changedSummary: 'Changed: pool or lane changes',
+      changedSummary: 'Changed: Renamed pool "Company" to "Client"',
     });
     expect(ctx.requestConfirmation).toHaveBeenCalledOnce();
     const request = vi.mocked(ctx.requestConfirmation).mock.calls[0][0];
@@ -227,7 +227,7 @@ describe('applyResult incremental branch', () => {
     expect(outcome).toEqual({
       kind: 'applied',
       changedIds: ['start'],
-      changedSummary: 'Changed: Updated start "Begin"',
+      changedSummary: 'Changed: Renamed start "Start" to "Begin"',
     });
     expect(applyGraphOps).toHaveBeenCalledOnce();
     const [, , , ops, xml] = vi.mocked(applyGraphOps).mock.calls[0];
@@ -239,7 +239,7 @@ describe('applyResult incremental branch', () => {
   });
 
   it.each([
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: pool or lane changes'],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: Renamed pool "Company" to "Customer"'],
     ['rename a lane', (g: RichGraph): RichGraph => ({ ...g, lanes: [{ ...g.lanes![0], name: 'Legal' }] }), ['Lane_1'], 'Changed: Renamed lane "Sales" to "Legal"'],
     [
       'rename a lane together with an element edit',
@@ -249,7 +249,7 @@ describe('applyResult incremental branch', () => {
         elements: g.elements.map((el) => (el.id === 'start' ? { ...el, name: 'Begin' } : el)),
       }),
       ['start', 'Lane_1'],
-      'Changed: Renamed lane "Sales" to "Legal", Updated start "Begin"',
+      'Changed: Renamed lane "Sales" to "Legal", Renamed start "Start" to "Begin"',
     ],
     [
       'add an empty lane',

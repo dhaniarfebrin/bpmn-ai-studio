@@ -116,6 +116,21 @@ describe('useChatLogic change highlight', () => {
     );
   });
 
+  it('adds no leading separator when the model gave no description', async () => {
+    vi.mocked(applyResult).mockImplementation(async (ctx) => {
+      ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: '', payload: '' }]);
+      return { kind: 'applied', changedIds: ['start'], changedSummary: 'Changed: Updated start "Begin"' };
+    });
+    vi.mocked(runModel).mockResolvedValue({ kind: 'graph', graph, frozen: 2 });
+    const { result } = await mount();
+
+    await submit(result, 'Rename start');
+
+    expect(result.current.state.messages.at(-1)?.display).toBe(
+      'Kept 2 other item(s) unchanged.\nChanged: Updated start "Begin"',
+    );
+  });
+
   it('clears the previous highlight when the next prompt starts and on unmount', async () => {
     vi.mocked(runModel).mockResolvedValue({ kind: 'graph', graph });
     const { result, unmount } = await mount();

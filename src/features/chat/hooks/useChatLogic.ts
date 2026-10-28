@@ -251,12 +251,13 @@ export function useChatLogic() {
 
       const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
-      // Replies already posted get their extra lines appended in place.
+      // Replies already posted get their extra lines appended in place. An
+      // empty reply (the model gave no description) gets no leading separator.
       const appendToReply = (text: string, separator: string) =>
         updateMessages((prev) =>
           prev.map((message, index) =>
             index === prev.length - 1 && message.role === 'assistant'
-              ? { ...message, display: `${message.display}${separator}${text}` }
+              ? { ...message, display: message.display.trim() ? `${message.display}${separator}${text}` : text }
               : message,
           ),
         );

@@ -10,7 +10,7 @@ import {
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
-import { diffGraphs } from '@/lib/graphDiff';
+import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -71,8 +71,10 @@ function freezeOrSkip(
 ): { graph: RichGraph; frozen: string[]; skipped?: true } {
   const out = freezeOutOfScope(base, raw, scope, base.meta.lockedNames ?? []);
   if (out.frozen.length === 0) return out;
+  // The same "nothing changed" test as applyResult: an unrendered in-scope
+  // change (a goal, a role) still counts.
   const diff = diffGraphs(base, out.graph);
-  if (diff.ops.length === 0 && !diff.containersChanged) {
+  if (diff.ops.length === 0 && !diff.containersChanged && sameEditableContent(base, out.graph)) {
     recordDiagnostic('warn', 'Freeze skipped', `scope incomplete: ${out.frozen.join(', ')}`);
     return { graph: raw, frozen: [], skipped: true };
   }

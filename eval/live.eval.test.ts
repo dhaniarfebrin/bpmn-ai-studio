@@ -132,6 +132,8 @@ const liveEdit: EditFn = async (graph, prompt) => {
   };
   const outcome = await runModel(ctx, { prompt, image: null, baseGraph: graph });
   if (outcome.kind === 'answer') return { graph, via: 'answer' };
+  // A question back is a model choice, not a transport failure: score the unchanged graph.
+  if (outcome.kind === 'clarify') return { graph, via: 'clarify' };
   if (outcome.kind === 'graph') return { graph: normalizeRichGraph(outcome.graph).graph, via: 'graph' };
   throw new Error(`unexpected model outcome: ${outcome.kind}`);
 };

@@ -394,4 +394,9 @@ export const id: Record<keyof typeof en, string> = {
   // Task C1: one-line summary of what the assistant changed
   'chat.changed': 'Yang berubah: {items}',
   'chat.changedMore': 'Yang berubah: {items} (+{n} lagi)',
+  // Final review M3: plainer "Changed:" items
+  'ops.renamedPool': 'Mengubah nama pool "{from}" menjadi "{to}"',
+  'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
+  'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
+  'ops.containersLayout': 'Susunan pool atau lane',
 };

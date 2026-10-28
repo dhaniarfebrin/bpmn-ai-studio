@@ -207,8 +207,11 @@ export function validateScenarios(data: unknown, bases: Record<Locale, RichGraph
 
 export interface EditResult {
   graph: RichGraph;
-  /** 'answer' when the app routed the prompt to a question reply and left the graph alone. */
-  via: 'answer' | 'graph';
+  /**
+   * 'answer' when the app routed the prompt to a question reply and 'clarify' when it asked
+   * the user a question back; both leave the graph alone.
+   */
+  via: 'answer' | 'clarify' | 'graph';
 }
 export type EditFn = (graph: RichGraph, prompt: string) => Promise<EditResult>;
 

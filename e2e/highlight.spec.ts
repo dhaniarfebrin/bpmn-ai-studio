@@ -36,6 +36,12 @@ test('an incremental edit marks what it added, names it in the reply, and a manu
   // Untouched shapes stay plain.
   await expect(shape(page, 'manual')).not.toHaveClass(/ai-changed/);
   await expect(marked(page)).toHaveCount(2);
+  // The arrowhead takes the highlight colour too, not only the line.
+  const arrowhead = await shape(page, 'flow_notify_legal')
+    .locator('marker path')
+    .first()
+    .evaluate((path) => getComputedStyle(path).fill);
+  expect(arrowhead).toBe('rgb(234, 88, 12)');
   const reply = await lastReply(page);
   expect(reply).toContain('Added a Notify Legal service task.');
   expect(reply).toMatch(/\nChanged: Added step "Notify Legal", Added connection from "Manual check" to "Notify Legal"$/);

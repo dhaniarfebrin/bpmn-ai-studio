@@ -1,4 +1,5 @@
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
+import { stripForEdit } from './richGraphStrip';
 
 export type GraphOp =
   | { kind: 'create-element'; element: RichGraphElement }
@@ -179,4 +180,17 @@ export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
 
 export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolean {
   return containerKey(prev, false) === containerKey(next, false);
+}
+
+// diffGraphs ignores fields that never render (descriptions, roles, goals).
+// Those are still real edits, so compare everything the model can edit. The
+// model's own summary (`description`) is not content.
+export function sameEditableContent(a: RichGraph, b: RichGraph): boolean {
+  try {
+    const key = (g: RichGraph) =>
+      canonical(JSON.parse(JSON.stringify({ ...stripForEdit(g), description: '' })));
+    return key(a) === key(b);
+  } catch {
+    return false;
+  }
 }

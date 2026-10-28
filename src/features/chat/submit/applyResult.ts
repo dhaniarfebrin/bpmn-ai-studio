@@ -11,9 +11,8 @@ import {
 import { applyGraphOps } from '@/lib/applyGraphOps';
 import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
 import { changedShapeIds } from '@/features/bpmn/highlightChanges';
-import { canonical, diffGraphs, sameContainerStructure, type GraphOp } from '@/lib/graphDiff';
+import { diffGraphs, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
-import { stripForEdit } from '@/lib/richGraphStrip';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
@@ -24,19 +23,6 @@ import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { t } from '@/i18n';
 import { healIfDiverged } from './healIfDiverged';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
-
-// diffGraphs ignores fields that never render (descriptions, roles, goals).
-// Those are still real edits, so compare everything the model can edit. The
-// model's own summary (`description`) is not content.
-function sameEditableContent(a: RichGraph, b: RichGraph): boolean {
-  try {
-    const key = (g: RichGraph) =>
-      canonical(JSON.parse(JSON.stringify({ ...stripForEdit(g), description: '' })));
-    return key(a) === key(b);
-  } catch {
-    return false;
-  }
-}
 
 // Puts a model result on the canvas: structural review gate, incremental
 // apply with verification and rollback, else a full render. A snapshot of the

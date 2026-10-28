@@ -179,6 +179,12 @@ describe('changedShapeIds', () => {
     expect(ids(graph(), next)).toEqual(['Participant_1']);
   });
 
+  it('marks the implicit pool for a process rename on a lanes-only graph', () => {
+    const lanesOnly: RichGraph = { ...graph(), pools: undefined, lanes: [{ id: 'Lane_1', name: 'Sales', order: 0 }] };
+    const renamed = { ...lanesOnly, process: { ...lanesOnly.process, name: 'Sales order' } };
+    expect(ids(lanesOnly, renamed)).toEqual(['Participant_1']);
+  });
+
   it('treats a removed lane without a pool id as belonging to the first pool', () => {
     const prev = { ...graph(), pools: [{ id: 'Pool_1', name: 'Company' }], lanes: [{ id: 'Lane_1', name: 'Sales', order: 0 }] };
     const withTwo = { ...prev, lanes: [...prev.lanes!, { id: 'Lane_2', name: 'Legal', order: 1 }] };

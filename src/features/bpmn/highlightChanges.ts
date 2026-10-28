@@ -95,6 +95,11 @@ export function changedShapeIds(prev: RichGraph, next: RichGraph, ops: GraphOp[]
     if (prevPools.get(pool.id)?.name !== pool.name) ids.push(...participantId(next, pool.id));
   }
 
+  // A lanes-only graph renders the process name as its one implicit pool.
+  if (!next.pools?.length && next.lanes?.length && prev.process.name !== next.process.name) {
+    ids.push('Participant_1');
+  }
+
   const firstPool = (graph: RichGraph) => graph.pools?.[0]?.id;
   const prevLanes = new Map((prev.lanes ?? []).map((lane) => [lane.id, lane] as const));
   const nextLanes = new Map((next.lanes ?? []).map((lane) => [lane.id, lane] as const));

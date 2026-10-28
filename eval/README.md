@@ -66,7 +66,7 @@ Metrics per step:
 - `precision`: touched names that are allowed, as `clean/touched`. Anything touched that is not in `changed`, `pools` or `lanes`, or that is in `unchanged`, counts against it.
 - `ok`: every expected name found and nothing unexpected touched.
 
-A step that asks a question expects no change at all, so any touched name fails it. The `via` column shows `answer` when the app replied in text and `graph` when it edited.
+A step that asks a question expects no change at all, so any touched name fails it. The `via` column shows `answer` when the app replied in text, `clarify` when it asked a question back (scored against the unchanged graph) and `graph` when it edited.
 
 Known gap: a move step checks that the element changed, not that it landed in the named lane.
 

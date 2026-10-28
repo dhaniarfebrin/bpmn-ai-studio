@@ -191,6 +191,28 @@ describe('runModel', () => {
     ).toBe(true);
   });
 
+  it('keeps the freeze when the in-scope change does not render', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: [], containers: true },
+    });
+    const edited = graph();
+    edited.process.goal = 'Ship within a day';
+    edited.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Set the process goal to ship within a day',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.graph.process.goal).toBe('Ship within a day');
+    expect(outcome.graph.elements.map((element) => element.name)).toEqual(['Start', 'Review', 'End']);
+    expect(outcome.frozen).toBe(1);
+  });
+
   it('freezes drift the repair pass adds and recounts', async () => {
     vi.mocked(proposeGraphOps).mockResolvedValue({
       needsFullGraph: true,

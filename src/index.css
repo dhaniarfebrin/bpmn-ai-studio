@@ -52,3 +52,16 @@ body {
   stroke: var(--ai-changed-color) !important;
   stroke-width: 4px !important;
 }
+/* bpmn-js draws each connection's arrowheads as <marker>s inside its own
+   visual (styled inline), so they can follow the line. Filled heads (sequence
+   flow end) take the colour as fill; open or white heads keep their fill. */
+.djs-container .djs-connection.ai-changed .djs-visual marker > * {
+  stroke: var(--ai-changed-color) !important;
+}
+.djs-container
+  .djs-connection.ai-changed
+  .djs-visual
+  marker
+  > :not([style*='fill: white']):not([style*='fill: none']):not([style*='fill: rgb(255, 255, 255)']) {
+  fill: var(--ai-changed-color) !important;
+}
