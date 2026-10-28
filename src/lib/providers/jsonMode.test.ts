@@ -73,11 +73,27 @@ describe('Anthropic', () => {
 describe('isJsonModeError', () => {
   it.each([
     "Unsupported parameter: 'response_format' is not supported with this model.",
-    'Invalid JSON mode for this model',
     'Request contains an invalid argument: response_mime_type',
+    'Invalid value: responseMimeType',
     'json_object is not supported',
+    "Unknown parameter: 'text.format'.",
   ])('recognises %s', (message) => {
     expect(isJsonModeError(new Error(message))).toBe(true);
+  });
+
+  it.each([400, 422])('recognises a %i that names the option', (statusCode) => {
+    expect(isJsonModeError(Object.assign(new Error("Unsupported parameter: 'response_format'"), { statusCode }))).toBe(true);
+  });
+
+  it('does not treat the bare word json as the option', () => {
+    expect(isJsonModeError(new Error('Invalid JSON mode for this model'))).toBe(false);
+    expect(isJsonModeError(Object.assign(new Error('Invalid JSON in request body'), { statusCode: 400 }))).toBe(false);
+  });
+
+  it('ignores an option name on a non-400/422 status', () => {
+    for (const statusCode of [401, 429, 500]) {
+      expect(isJsonModeError(Object.assign(new Error("response_format: server hiccup"), { statusCode }))).toBe(false);
+    }
   });
 
   it('looks at the response body and the cause', () => {

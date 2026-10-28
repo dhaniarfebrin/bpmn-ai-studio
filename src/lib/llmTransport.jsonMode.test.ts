@@ -85,21 +85,21 @@ describe('adapter jsonMode', () => {
       ['anthropic', 'none'],
       ['gemini', 'gemini'],
       ['deepseek', 'openai'],
-      ['router', 'openai'],
+      ['router', 'none'],
     ]);
   });
 });
 
 describe('JSON mode request option', () => {
-  it.each(['openai', 'gemini', 'deepseek', 'router'] as const)('asks %s for a JSON response', async (provider) => {
+  it.each(['openai', 'gemini', 'deepseek'] as const)('asks %s for a JSON response', async (provider) => {
     useProvider(provider);
     streamText.mockResolvedValue(result(validGraph));
     await analyzeRichGraph('make a process');
     await expect(callAt(0).output?.responseFormat).resolves.toEqual({ type: 'json' });
   });
 
-  it('leaves anthropic on plain text parsing', async () => {
-    useProvider('anthropic');
+  it.each(['anthropic', 'router'] as const)('leaves %s on plain text parsing', async (provider) => {
+    useProvider(provider);
     streamText.mockResolvedValue(result(validGraph));
     await analyzeRichGraph('make a process');
     expect(callAt(0).output).toBeUndefined();
