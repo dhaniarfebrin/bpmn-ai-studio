@@ -57,8 +57,11 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
   };
 
   const handleCreate = () => {
-    const entry = createDiagram(newName);
-    openDiagram(entry.id);
+    try {
+      openDiagram(createDiagram(newName).id);
+    } catch (err) {
+      setBackupStatus({ text: err instanceof Error ? err.message : t('errors.storageFull'), error: true });
+    }
   };
 
   const handleRename = (id: string) => {
