@@ -222,9 +222,13 @@ src/
       hooks/useBpmnImport.ts       # .bpmn import with replace confirmation
       hooks/useConfirmation.ts     # promise-based review/discard/replace dialog
       hooks/useElapsedProgress.ts  # elapsed seconds and streamed element count
+      hooks/useAppliedCanvas.ts    # single owner of the graph/XML currently applied to the canvas
+      hooks/useBootRender.ts       # renders the stored graph or manual draft on load
+      hooks/useModelSelection.ts   # model list and selected model for the prompt card
       submit/                      # React-free submit steps: reconcileCanvas (manual edits),
                                    # runModel (question/edit/generate/image + repair),
-                                   # applyResult (review gate, incremental or full apply, rollback)
+                                   # applyResult (review gate, incremental or full apply, rollback),
+                                   # applyImage (image-generated diagram), waitForModeler
       components/                  # prompt card, response panel, alert banners, empty state,
                                    # completion toast, ConfirmDialog (review/discard/replace)
       types.ts
