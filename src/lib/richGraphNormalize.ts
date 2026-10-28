@@ -17,6 +17,25 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   const graph = structuredClone(g);
   const warnings: NormalizeWarning[] = [];
 
+  // 0. One pool and no lanes: the pool gets one unnamed lane, as import does for a pool drawn
+  // without lanes. A lone lane-less pool would otherwise render without its collaboration
+  // (name lost), and the canvas re-import gives its elements a lane the stored graph lacks.
+  // Runs first so elements without a laneId (rule 3) land in the new lane. With several pools
+  // and no lanes an element cannot be tied to a pool, so those graphs are left as they are.
+  const soleLanelessPool = (graph.pools ?? []).length === 1 && (graph.lanes ?? []).length === 0;
+  if (soleLanelessPool) {
+    const pool = graph.pools![0];
+    const used = new Set([
+      ...graph.elements.map((element) => element.id),
+      ...graph.flows.map((flow) => flow.id),
+      pool.id,
+    ]);
+    const base = `Lane_${pool.id}`;
+    graph.lanes = [
+      { id: used.has(base) ? nextFreeId(base, used) : base, name: '', order: 0, poolId: pool.id },
+    ];
+  }
+
   // 1. Lane hierarchy: validate parents, then order siblings densely. Sibling
   // `order` is scoped to one parent; the flattened array keeps parents before
   // their children. With pools, rule 7 applies this per pool.

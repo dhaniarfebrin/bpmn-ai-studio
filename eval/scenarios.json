@@ -1,0 +1,185 @@
+[
+  {
+    "id": "en-add-step",
+    "locale": "en",
+    "steps": [
+      {
+        "prompt": "Add a step called 'Check Leave Balance' right after 'Submit Leave Form'.",
+        "expect": {
+          "changed": [
+            "Check Leave Balance"
+          ],
+          "unchanged": [
+            "Review Request",
+            "Approval Check",
+            "Update Leave Balance",
+            "Send Confirmation Email"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-rename-step",
+    "locale": "en",
+    "steps": [
+      {
+        "prompt": "Rename the task 'Review Request' to 'Verify Leave Request'. Change nothing else.",
+        "expect": {
+          "changed": [
+            "Review Request",
+            "Verify Leave Request"
+          ],
+          "unchanged": [
+            "Submit Leave Form",
+            "Approval Check",
+            "Update Leave Balance"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-add-pool",
+    "locale": "en",
+    "steps": [
+      {
+        "prompt": "Add a second, empty pool called 'Payroll Vendor'. Leave the existing process as it is.",
+        "expect": {
+          "pools": [
+            "Payroll Vendor"
+          ],
+          "unchanged": [
+            "Company",
+            "Submit Leave Form",
+            "Review Request",
+            "Update Leave Balance"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "en-chained-edit",
+    "locale": "en",
+    "steps": [
+      {
+        "prompt": "Rename the task 'Update Leave Balance' to 'Deduct Leave Balance'.",
+        "expect": {
+          "changed": [
+            "Update Leave Balance",
+            "Deduct Leave Balance"
+          ],
+          "unchanged": [
+            "Review Request",
+            "Send Confirmation Email"
+          ]
+        }
+      },
+      {
+        "prompt": "Add a task called 'Notify Payroll' right after 'Deduct Leave Balance'.",
+        "expect": {
+          "changed": [
+            "Notify Payroll"
+          ],
+          "unchanged": [
+            "Deduct Leave Balance",
+            "Send Confirmation Email",
+            "Review Request"
+          ]
+        }
+      },
+      {
+        "prompt": "Move the task 'Notify Payroll' to the 'Supervisor' lane.",
+        "expect": {
+          "changed": [
+            "Notify Payroll"
+          ],
+          "unchanged": [
+            "Deduct Leave Balance",
+            "Send Confirmation Email",
+            "Review Request"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "id-rename-lane",
+    "locale": "id",
+    "steps": [
+      {
+        "prompt": "Ubah nama lane 'HRD' menjadi 'Divisi SDM'. Jangan ubah yang lain.",
+        "expect": {
+          "changed": [
+            "HRD"
+          ],
+          "lanes": [
+            "Divisi SDM"
+          ],
+          "unchanged": [
+            "Isi Form Cuti",
+            "Tinjau Pengajuan",
+            "Potong Saldo Cuti",
+            "Kirim Email Konfirmasi"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "id-move-step",
+    "locale": "id",
+    "steps": [
+      {
+        "prompt": "Pindahkan langkah 'Beri Notifikasi Penolakan' ke lane 'Karyawan'.",
+        "expect": {
+          "changed": [
+            "Beri Notifikasi Penolakan"
+          ],
+          "unchanged": [
+            "Tinjau Pengajuan",
+            "Keputusan Atasan",
+            "Potong Saldo Cuti"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "id-remove-step",
+    "locale": "id",
+    "steps": [
+      {
+        "prompt": "Hapus langkah 'Kirim Email Konfirmasi' dari proses.",
+        "expect": {
+          "changed": [
+            "Kirim Email Konfirmasi"
+          ],
+          "unchanged": [
+            "Isi Form Cuti",
+            "Tinjau Pengajuan",
+            "Keputusan Atasan",
+            "Potong Saldo Cuti"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "id-question",
+    "locale": "id",
+    "steps": [
+      {
+        "prompt": "Siapa yang bertanggung jawab meninjau pengajuan cuti?",
+        "expect": {
+          "unchanged": [
+            "Tinjau Pengajuan",
+            "Keputusan Atasan",
+            "Potong Saldo Cuti"
+          ]
+        }
+      }
+    ]
+  }
+]
