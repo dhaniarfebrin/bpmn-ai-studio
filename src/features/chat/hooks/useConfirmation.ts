@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmRequest } from '../components/ConfirmDialog';
-
-export type RequestConfirmation = (request: Omit<ConfirmRequest, 'id'>) => Promise<boolean>;
+import type { ConfirmRequest, RequestConfirmation } from '../types';
 
 // One pending confirmation at a time; a new request cancels the previous one.
 export function useConfirmation() {

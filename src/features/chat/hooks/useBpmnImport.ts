@@ -8,21 +8,20 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
-import type { ChatMessage, CompletionNotice } from '../types';
-import type { RequestConfirmation } from './useConfirmation';
+import type { CompletionNotice, RequestConfirmation } from '../types';
+import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { t } from '@/i18n';
 
 type BpmnImportDeps = {
   getModeler: () => BpmnModeler | null;
   setBpmnImporter: (importer: BpmnImporter | null) => void;
-  appliedGraphRef: { current: RichGraph | null };
-  appliedXmlRef: { current: string | null };
-  saveSnapshot: (xml: string | null, graph: RichGraph | null, label: string) => void;
-  clearRedo: () => void;
-  setRichGraph: (graph: RichGraph) => void;
+  applied: AppliedCanvas;
+  saveSnapshot: CanvasSync['saveSnapshot'];
+  clearRedo: CanvasSync['clearRedo'];
+  setRichGraph: CanvasSync['setRichGraph'];
   requestConfirmation: RequestConfirmation;
-  updateMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
-  notifyCompletion: (notice: Omit<CompletionNotice, 'id'>) => void;
+  updateMessages: SubmitContext['updateMessages'];
+  notifyCompletion: SubmitContext['notify'];
   setError: (error: Error | null) => void;
   setRenderError: (error: string | null) => void;
   setLastFailedInput: (input: string | null) => void;
@@ -33,8 +32,7 @@ type BpmnImportDeps = {
 export function useBpmnImport({
   getModeler,
   setBpmnImporter,
-  appliedGraphRef,
-  appliedXmlRef,
+  applied,
   saveSnapshot,
   clearRedo,
   setRichGraph,
@@ -52,17 +50,17 @@ export function useBpmnImport({
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
       const previousXml = await readXml(modeler);
-      const previousGraph = appliedGraphRef.current;
+      const previousGraph = applied.graph();
       await renderToModeler(modeler, graph);
       // Only a successful render leaves a restore point.
       saveSnapshot(previousXml, previousGraph, label);
-      appliedGraphRef.current = graph;
-      appliedXmlRef.current = await readXml(modeler);
+      applied.commitGraph(graph);
+      applied.commitXml(await readXml(modeler));
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
     },
-    [appliedGraphRef, appliedXmlRef, clearRedo, getModeler, saveSnapshot, setRichGraph],
+    [applied, clearRedo, getModeler, saveSnapshot, setRichGraph],
   );
 
   const importBpmn = useCallback(
@@ -92,7 +90,7 @@ export function useBpmnImport({
       }
 
       const liveXml = await readXml(modeler);
-      const previousXml = appliedXmlRef.current;
+      const previousXml = applied.xml();
       if (previousXml && liveXml && liveXml !== previousXml) {
         const ok = await requestConfirmation({
           title: t('dialog.discardEdits.title'),
@@ -153,7 +151,7 @@ export function useBpmnImport({
       });
     },
     [
-      appliedXmlRef,
+      applied,
       getModeler,
       notifyCompletion,
       replaceDiagram,

@@ -1,7 +1,6 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { RichGraph } from '@/lib/richGraphSchema';
-import type { ChatMessage, CompletionNotice } from '../types';
-import type { ConfirmRequest } from '../components/ConfirmDialog';
+import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 
 // Everything one prompt submission needs from the hook, without React.
 export type SubmitContext = {
@@ -12,15 +11,26 @@ export type SubmitContext = {
   // Pins a status label over the elapsed timer until released.
   holdStatus: (text: string) => void;
   releaseStatus: () => void;
-  requestConfirmation: (request: Omit<ConfirmRequest, 'id'>) => Promise<boolean>;
+  requestConfirmation: RequestConfirmation;
   updateMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
   notify: (notice: Omit<CompletionNotice, 'id'>) => void;
 };
 
-// Hook state the apply step reads and writes; the refs stay owned by the hook.
+// What the canvas shows, owned by useAppliedCanvas. Graph and XML can be
+// written separately because some callers set the graph before awaiting the XML.
+export type AppliedCanvas = {
+  // The graph the canvas currently shows; only updated when the modeler is in sync.
+  graph: () => RichGraph | null;
+  // XML last written by us; a mismatch means the user edited the canvas manually.
+  xml: () => string | null;
+  commitApplied: (graph: RichGraph | null, xml: string | null) => void;
+  commitGraph: (graph: RichGraph) => void;
+  commitXml: (xml: string | null) => void;
+};
+
+// Hook state the submit steps read and write.
 export type CanvasSync = {
-  appliedGraphRef: { current: RichGraph | null };
-  appliedXmlRef: { current: string | null };
+  applied: AppliedCanvas;
   saveSnapshot: (xml: string | null, graph: RichGraph | null, label: string) => void;
   setRichGraph: (graph: RichGraph) => void;
   clearRedo: () => void;

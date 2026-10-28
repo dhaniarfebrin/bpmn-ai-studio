@@ -1,0 +1,66 @@
+import { useEffect } from 'react';
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
+import type { AppliedCanvas } from '../submit/types';
+
+// Boot-time: render persisted richGraph into modeler once available.
+export function useBootRender(
+  richGraph: RichGraph | null,
+  getModeler: () => BpmnModeler | null,
+  applied: AppliedCanvas,
+) {
+  useEffect(() => {
+    if (!richGraph) return;
+    let cancelled = false;
+    const waitForModeler = async () => {
+      // Modeler may not be ready on first tick.
+      for (let i = 0; i < 20 && !cancelled; i++) {
+        const modeler = getModeler();
+        if (modeler) return modeler;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return null;
+    };
+    const tryRender = async () => {
+      // A StrictMode remount destroys the first modeler mid-import; retry on
+      // whatever modeler is current instead of leaving an empty canvas.
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        const modeler = await waitForModeler();
+        if (!modeler || cancelled) return;
+        try {
+          const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
+          await renderToModeler(modeler, richGraph);
+          let baselineXml = await readXml(modeler);
+
+          // The canonical render is the app-written baseline. Restoring the
+          // draft on top keeps manual geometry while dirty detection still
+          // compares against this baseline.
+          if (draftXml && draftXml !== baselineXml) {
+            try {
+              await modeler.importXML(draftXml);
+              fitCanvas(modeler);
+            } catch {
+              clearCanvasDraft();
+              await renderToModeler(modeler, richGraph);
+              baselineXml = await readXml(modeler);
+            }
+          }
+
+          applied.commitApplied(richGraph, baselineXml);
+          return;
+        } catch (err) {
+          console.warn('Failed to render persisted RichGraph:', err);
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+    };
+    void tryRender();
+    return () => {
+      cancelled = true;
+    };
+    // Only run on mount — persisted state loaded once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
