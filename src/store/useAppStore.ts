@@ -179,7 +179,11 @@ export const useAppStore = create<AppState>()(
         const merged = { ...current, ...(persisted as Partial<AppState>) };
         // DeepSeek retired deepseek-chat / deepseek-reasoner; a saved list must not keep sending them.
         if (merged.provider === 'deepseek') merged.availableModels = migrateDeepseekModels(merged.availableModels);
-        return { ...merged, isConfigured: merged.isConfigured && !!merged.apiKey };
+        // Another tab may have saved false while this tab still holds a session key.
+        const isConfigured =
+          !!merged.apiKey &&
+          (merged.isConfigured || computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl));
+        return { ...merged, isConfigured };
       },
       partialize: (state) => {
         const {
@@ -203,6 +207,14 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// Settings changed in another tab (e.g. "Remember key" turned off) are adopted here, so this tab's
+// next write cannot put the key back into localStorage.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'bpmn-ai-storage') void useAppStore.persist.rehydrate();
+  });
+}
 
 // One-way link to i18n: the translator follows the persisted locale.
 setCurrentLocale(useAppStore.getState().locale);

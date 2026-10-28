@@ -239,6 +239,18 @@ JSON mode is verified at the request-body level against the real AI SDK with a f
 
 Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
 
+### 19. Session cost uses the model selected now — P3
+
+`ChatWindow` prices all of the session's input and output tokens at the rate of the provider and model selected now (`src/lib/modelPricing.ts`). After switching model or provider mid-session, the figure is wrong in either direction. DeepSeek rows use peak cache-miss rates, so for DeepSeek the figure is an upper estimate.
+
+Fix direction: accumulate cost per call in `recordUsage` with the call's provider and model, if testers report a misleading figure.
+
+### 20. Participant-order restore runs on the main thread — P3
+
+`restoreParticipantOrder` runs after the layout worker returns, outside its 5 s timeout, and the message-flow detour search checks every shape. It stayed under 300 ms on 440 generated diagrams; a very large real diagram is unmeasured.
+
+Fix direction: move the restore into `layout.worker.ts`, or limit the detour check to shapes near the route, if diagnostics show slow renders.
+
 ## Suggested order
 
 1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)

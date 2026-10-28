@@ -272,3 +272,35 @@ describe('retired DeepSeek model ids', () => {
     expect(o.availableModels).toEqual(legacy);
   });
 });
+
+describe('rememberKey across tabs', () => {
+  it('follows another tab turning remember off and never writes the key back', async () => {
+    useAppStore.getState().setApiKey('sk-secret');
+    // Another tab turned the option off: its blob has no key.
+    const blob = JSON.stringify({
+      state: { ...JSON.parse(localStorage.getItem('bpmn-ai-storage')!).state, apiKey: '', rememberKey: false },
+      version: 0,
+    });
+    localStorage.setItem('bpmn-ai-storage', blob);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bpmn-ai-storage', newValue: blob }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(useAppStore.getState().rememberKey).toBe(false);
+    useAppStore.getState().togglePropertiesPanel();
+    expect(localStorage.getItem('bpmn-ai-storage')).not.toContain('sk-secret');
+  });
+
+  it('stays configured after reload when another tab saved isConfigured false', async () => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: { provider: 'openai', apiKey: '', rememberKey: false, isConfigured: false },
+        version: 0,
+      }),
+    );
+    sessionStorage.setItem(SESSION_KEY, 'sk-secret');
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().apiKey).toBe('sk-secret');
+    expect(fresh.getState().isConfigured).toBe(true);
+  });
+});

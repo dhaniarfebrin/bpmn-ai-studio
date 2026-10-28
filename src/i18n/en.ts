@@ -391,7 +391,8 @@ export const en = {
   // S2: remember key on this browser
   'settings.rememberKey': 'Remember key on this browser',
   'settings.rememberKeyHelp':
-    'Using a shared computer? Turn this off. The key is then forgotten when you close the tab.',
+    'Using a shared computer? Turn this off, and clear the key when you are done.',
+  'errors.imageNotShrunk': 'This image could not be shrunk and is larger than 4 MB. Try a screenshot or a smaller photo.',
   // S1: data safety, backup reminder
   'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
   'backup.open': 'Back up now',

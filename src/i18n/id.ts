@@ -406,7 +406,8 @@ export const id: Record<keyof typeof en, string> = {
   // S2: remember key on this browser
   'settings.rememberKey': 'Ingat key di browser ini',
   'settings.rememberKeyHelp':
-    'Memakai komputer bersama? Matikan pilihan ini. Key akan dilupakan saat Anda menutup tab.',
+    'Memakai komputer bersama? Matikan pilihan ini, lalu hapus key setelah selesai.',
+  'errors.imageNotShrunk': 'Gambar ini tidak bisa diperkecil dan ukurannya lebih dari 4 MB. Coba screenshot atau foto yang lebih kecil.',
   // S1: data safety, backup reminder
   'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
   'backup.open': 'Cadangkan sekarang',

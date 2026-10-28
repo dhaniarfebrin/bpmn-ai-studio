@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
-import { MAX_IMAGE_BYTES, validateImageFile } from './imageAttachment';
+import { MAX_IMAGE_BYTES, readImageFile, validateImageFile } from './imageAttachment';
 
 describe('validateImageFile', () => {
   it('rejects an oversized image', () => {
@@ -20,5 +20,13 @@ describe('validateImageFile', () => {
 
   it('accepts a webp image', () => {
     expect(validateImageFile({ size: 10, type: 'image/webp' })).toBeNull();
+  });
+});
+
+describe('readImageFile', () => {
+  it('rejects a large image it could not shrink instead of sending it as is', async () => {
+    // jsdom has no createImageBitmap, so the downscale falls back.
+    const big = new File([new Uint8Array(5 * 1024 * 1024)], 'photo.jpg', { type: 'image/jpeg' });
+    await expect(readImageFile(big)).rejects.toThrow(t('errors.imageNotShrunk'));
   });
 });
