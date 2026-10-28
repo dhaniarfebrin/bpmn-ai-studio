@@ -352,4 +352,19 @@ export const id: Record<keyof typeof en, string> = {
     '{subject} bersarang di dalam dirinya sendiri, jadi sarangnya dihapus.',
   'friendly.linkNoName': 'Link antar-halaman {name} belum punya nama link.',
   'friendly.linkUnpaired': 'Link antar-halaman "{name}" tidak punya pasangan.',
+
+  // feedback dan layar kecil
+  'feedback.open': 'Kirim masukan',
+  'feedback.title': 'Kirim masukan',
+  'feedback.body': 'Ceritakan apa yang terjadi atau apa yang membingungkan. Teks di bawah akan disalin, lalu formulir masukan terbuka di tab baru: tempel teksnya di sana.',
+  'feedback.messageLabel': 'Apa yang terjadi?',
+  'feedback.messagePlaceholder': 'Contoh: saya minta tambah langkah persetujuan tapi diagram tidak berubah.',
+  'feedback.includeDiagram': 'Sertakan diagram saya (nama dan langkah-langkahnya)',
+  'feedback.previewLabel': 'Yang akan dikirim (API key Anda tidak pernah ikut)',
+  'feedback.submit': 'Salin dan buka formulir',
+  'feedback.copied': 'Tersalin. Tempel di formulir yang baru terbuka.',
+  'feedback.copyFailed': 'Gagal menyalin. Pilih teks di atas, salin, lalu tempel di formulir.',
+  'smallScreen.title': 'Paling nyaman di laptop atau komputer',
+  'smallScreen.body': 'Diagram butuh layar lebar. Di ponsel, kanvas dan chat saling menutupi sehingga sulit diedit.',
+  'smallScreen.continue': 'Tetap lanjut',
 };

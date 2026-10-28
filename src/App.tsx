@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FolderOpen, Settings } from 'lucide-react';
+import { FolderOpen, MessageSquareText, Settings } from 'lucide-react';
 import { SettingsModal } from '@/components/SettingsModal';
 import { DiagramsModal } from '@/components/DiagramsModal';
+import { FeedbackDialog } from '@/components/FeedbackDialog';
+import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +22,9 @@ import { watchOtherTabs } from '@/lib/tabSync';
 import { useT } from '@/i18n';
 import './App.css';
 
+// Set per deployment (for example a Google Form link); the feedback button is hidden without it.
+const FEEDBACK_URL: string = import.meta.env.VITE_FEEDBACK_URL ?? '';
+
 const BpmnCanvas = lazy(() =>
   import('@/features/bpmn/BpmnCanvas').then((module) => ({ default: module.BpmnCanvas })),
 );
@@ -32,6 +37,7 @@ function App() {
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [diagramsOpen, setDiagramsOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [diagramName, setDiagramName] = useState(getActiveDiagramName);
   const [setupSuppressed, setSetupSuppressed] = useState(false);
   const [staleTab, setStaleTab] = useState(false);
@@ -55,26 +61,41 @@ function App() {
         {/* Floating chat overlays (response panel + prompt card + lane modal) */}
         <ChatWindow />
 
-        {/* Floating settings icon — top-right */}
-        <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          className="absolute top-4 right-4 z-10 w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-          aria-label={t('app.openSettings')}
-        >
-          <Settings className="w-4 h-4" />
-        </button>
-
-        {/* Diagrams — left of settings */}
-        <button
-          type="button"
-          onClick={() => setDiagramsOpen(true)}
-          className="absolute top-4 right-16 z-10 h-9 max-w-48 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-          aria-label={t('app.openDiagrams')}
-        >
-          <FolderOpen className="w-4 h-4 shrink-0" />
-          <span className="truncate">{diagramName}</span>
-        </button>
+        {/* Floating header — top-right: feedback, diagrams, settings */}
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+          {FEEDBACK_URL && (
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="h-9 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+              aria-label={t('feedback.open')}
+            >
+              <MessageSquareText className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{t('feedback.open')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDiagramsOpen(true)}
+            className="h-9 max-w-48 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+            aria-label={t('app.openDiagrams')}
+          >
+            <FolderOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">{diagramName}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+            aria-label={t('app.openSettings')}
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </div>
+        {FEEDBACK_URL && (
+          <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />
+        )}
+        <SmallScreenNotice />
         <DiagramsModal
           open={diagramsOpen}
           onOpenChange={setDiagramsOpen}

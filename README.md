@@ -90,6 +90,8 @@ The rest of this README is for developers.
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the last five edit prompts are also sent to the model as `[HISTORY]` so follow-ups such as "undo that" have context
+- **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
+- **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
 - **Token visibility** — the prompt row shows the token total of the last request
 - **Local diagnostics** — a capped local log records prompt, import, render and restore failures; error banners expose **Copy diagnostics**
@@ -187,13 +189,26 @@ Open **Settings** (gear icon) to configure:
 
 Settings are persisted in `localStorage`. DeepSeek is the default provider.
 
+Build-time variables (set in `.env.local` or the hosting provider):
+
+| Variable | Effect |
+|---|---|
+| `VITE_FEEDBACK_URL` | Link of the tester feedback form (for example a Google Form). Shows the **Send feedback** button; unset hides it |
+| `VITE_OPS_EDIT=false` | Disables the compact ops edit path |
+| `VITE_INCREMENTAL_APPLY=false` | Disables incremental canvas patching (always full import) |
+
+Deployment and the `main` / `release` branch flow are described in [DEPLOY.md](DEPLOY.md).
+
 ## Project structure
 
 ```
 src/
   features/
     bpmn/
-      BpmnCanvas.tsx               # bpmn-js modeler, properties panel, zoom, export (BPMN/SVG/PNG), backup, warnings
+      BpmnCanvas.tsx               # canvas chrome: toolbar, zoom, properties panel, warnings, reset
+      useModelerLifecycle.ts       # create/destroy the modeler, listeners, initial render
+      useCanvasDraft.ts            # manual-edit draft save on change, pagehide flush
+      canvasExport.ts              # BPMN / SVG / PNG export
       BpmnModelerContext.tsx       # shares the modeler instance with the chat; importBpmnFile waits for the lazy modeler
       BpmnImporterModule.ts        # forwards import warnings onto the event bus
       canvasSync.ts                # buildDiagramXml, renderToModeler, position capture/restore, fit
@@ -202,7 +217,14 @@ src/
       chatHistoryStorage.ts        # last 50 messages per diagram
       imageAttachment.ts           # image validation (png/jpeg/webp, 4 MB) and reading
       opsSummary.ts                # per-element change summary for the review dialog
-      hooks/useChatLogic.ts        # submit, diff/apply, render, persistence, cancel
+      hooks/useChatLogic.ts        # chat state and the submit orchestration (calls submit/*)
+      hooks/useSnapshots.ts        # Undo AI change / redo, snapshot save after render
+      hooks/useBpmnImport.ts       # .bpmn import with replace confirmation
+      hooks/useConfirmation.ts     # promise-based review/discard/replace dialog
+      hooks/useElapsedProgress.ts  # elapsed seconds and streamed element count
+      submit/                      # React-free submit steps: reconcileCanvas (manual edits),
+                                   # runModel (question/edit/generate/image + repair),
+                                   # applyResult (review gate, incremental or full apply, rollback)
       components/                  # prompt card, response panel, alert banners, empty state,
                                    # completion toast, ConfirmDialog (review/discard/replace)
       types.ts
@@ -210,6 +232,8 @@ src/
     SettingsModal.tsx
     DiagramsModal.tsx              # workspace: list, create, rename, delete, switch, backup
     OnboardingGate.tsx             # first-run privacy gate
+    FeedbackDialog.tsx             # tester feedback: preview, copy, open form (VITE_FEEDBACK_URL)
+    SmallScreenNotice.tsx          # one-time notice below 768 px
     ResetConfirmModal.tsx
     ErrorBoundary.tsx
     ui/                            # button, dialog, input, textarea
@@ -225,6 +249,8 @@ src/
     llmTransport.ts                # streamLLMResponse, analyzeRichGraph(+FromImage), editRichGraph, [HISTORY]
     usage.ts                       # token usage normalization
     diagnostics.ts                 # capped local log, coded fallbacks, Copy diagnostics
+    download.ts                    # downloadBlob (exports and workspace backup)
+    feedbackSummary.ts             # tester feedback text, key redaction
     friendlyMessages.ts            # names instead of ids, normalize/semantic messages in plain words
     richGraphSchema.ts             # Zod schema for RichGraph
     richGraphStorage.ts            # load/save/clear + editHistory cap
@@ -236,7 +262,10 @@ src/
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
     richGraphOps.ts                # model edit plan -> deterministic graph operations
     bpmnImport.ts                  # BPMN XML -> RichGraph, loss report, unsupported-element rejection
-    semanticValidate.ts            # semantic rules: ids, starts, event defs, boundary, links, gateways
+    bpmnImport/                    # phases: xml helpers, scopes, nodes, events, lanes, flows, errors
+    semanticValidate.ts            # runs the semantic RULES in order
+    semanticValidate/              # 10 rules in 7 files: ids, endpoints, coverage (+event subprocesses),
+                                   # eventDefinitions (+compensation, loop markers), boundaries, links, gateways
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
     richGraphToRender.ts           # RichGraph -> RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph -> BPMN 2.0 XML
@@ -249,6 +278,7 @@ src/
     bpmnValidate.ts                # bpmn-moddle pre-validation of generated XML
     graphDiff.ts                   # structural diff -> GraphOp list, structural flag, sameContainers
     applyGraphOps.ts               # patches the live canvas from the target diagram (moddleCopy)
+    applyGraphOps/                 # validateOps (reject before mutating), mutations per op kind, target parse
     applyVerify.ts                 # read-back verification, fallback codes, kill switches
     incrementalPlacement.ts        # anchor-relative placement and collision nudging
     containerIds.ts                # aligns re-imported pool/process ids to the reference graph
@@ -271,11 +301,17 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 66 tests in 13 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 69 tests in 19 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
-  app.spec.ts                     # import, explain, repair, dialog, incremental/fallback preservation
+  import.spec.ts                  # .bpmn import fixtures, partial import, import diagnostics
+  incremental.spec.ts             # manual moves preserved through incremental apply, fallback
+  edit-review.spec.ts             # explain without change, structural review, pool ids after manual edit
+  restore.spec.ts                 # manual-edit draft after reload, restore before AI edit, manual deletion
+  validation.spec.ts              # semantic warnings and repair
+  onboarding-settings.spec.ts     # privacy gate, sample without key, settings and provider defaults
+  feedback.spec.ts                # Send feedback and the small-screen notice
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
   placement.spec.ts               # new shapes land next to their source
   reset.spec.ts                   # reset, restore, edit history
@@ -379,7 +415,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 181 Vitest tests in 28 files, and `npx playwright test` lists 67 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 218 Vitest tests in 36 files, and `npx playwright test` lists 69 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
 
 Selfcheck files (16):
 

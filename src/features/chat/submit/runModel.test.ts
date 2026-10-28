@@ -1,0 +1,116 @@
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RichGraph } from '@/lib/richGraphSchema';
+
+vi.mock('@/lib/llmTransport', () => ({
+  analyzeRichGraph: vi.fn(),
+  analyzeRichGraphFromImage: vi.fn(),
+  determineIntent: vi.fn(),
+  editRichGraph: vi.fn(),
+  explainRichGraph: vi.fn(),
+  proposeGraphOps: vi.fn(),
+  repairRichGraph: vi.fn(),
+}));
+
+import {
+  determineIntent,
+  editRichGraph,
+  explainRichGraph,
+  proposeGraphOps,
+} from '@/lib/llmTransport';
+import { runModel } from './runModel';
+import type { SubmitContext } from './types';
+
+function graph(taskName = 'Review'): RichGraph {
+  return {
+    version: 1,
+    description: `Process with ${taskName}`,
+    meta: {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      originalPrompt: '',
+      editHistory: [],
+    },
+    process: { id: 'process_1', name: 'Process', kind: 'process' },
+    elements: [
+      { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+      { id: 'task_review', type: 'bpmn:UserTask', name: taskName },
+      { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+    ],
+    flows: [
+      { id: 'flow_1', from: 'start', to: 'task_review', kind: 'sequence' },
+      { id: 'flow_2', from: 'task_review', to: 'end', kind: 'sequence' },
+    ],
+  };
+}
+
+function context(controller = new AbortController()): SubmitContext {
+  return {
+    modeler: {} as BpmnModeler,
+    signal: controller.signal,
+    model: 'test-model',
+    onProgress: () => {},
+    holdStatus: () => {},
+    releaseStatus: () => {},
+    requestConfirmation: async () => true,
+    updateMessages: () => {},
+    notify: () => {},
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+});
+
+describe('runModel', () => {
+  it('routes a question through the classifier to explain', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('The manager approves it.');
+
+    const outcome = await runModel(context(), {
+      prompt: 'Who approves the request?',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({ kind: 'answer', text: 'The manager approves it.' });
+    expect(determineIntent).toHaveBeenCalledTimes(1);
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+  });
+
+  it('sends an edit prompt to editRichGraph once without the classifier', async () => {
+    const edited = graph('Approve');
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(editRichGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns cancelled when the abort lands before the model resolves', async () => {
+    const controller = new AbortController();
+    vi.mocked(editRichGraph).mockImplementation(
+      (_graph, _prompt, _model, opts) =>
+        new Promise((resolve) => {
+          opts?.signal?.addEventListener('abort', () => resolve(graph('Approve')));
+        }),
+    );
+
+    const pending = runModel(context(controller), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+    await vi.waitFor(() => expect(editRichGraph).toHaveBeenCalledTimes(1));
+    controller.abort();
+
+    expect(await pending).toEqual({ kind: 'cancelled' });
+  });
+});

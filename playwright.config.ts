@@ -19,6 +19,7 @@ export default defineConfig({
   webServer: [
     {
       command: `bun run dev -- --port ${port} --strictPort`,
+      env: { VITE_FEEDBACK_URL: 'https://example.com/form' },
       url: `http://localhost:${port}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
