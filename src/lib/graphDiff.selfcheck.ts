@@ -167,3 +167,35 @@ console.log('graphDiff selfcheck PASS');
 }
 
 console.log('graphDiff selfcheck PASS');
+// containersChanged: pools, lanes and process name/kind are outside GraphOp, so
+// a change to them must still be reported, or the canvas never shows it.
+{
+  const base = graph({
+    process: { id: 'P', name: 'Order', kind: 'collaboration' },
+    pools: [{ id: 'Pool_1', name: 'Company' }],
+    lanes: [{ id: 'L1', name: 'Sales', order: 0, poolId: 'Pool_1' }],
+    elements: [element('A', { laneId: 'L1' })],
+  });
+  const changed = (over: Partial<RichGraph>, label: string) => {
+    const result = diffGraphs(base, graph({ ...base, ...over }));
+    assert.equal(result.ops.length, 0, `${label}: no element ops`);
+    assert.equal(result.containersChanged, true, `${label}: containers changed`);
+  };
+  changed({ pools: [...base.pools!, { id: 'Pool_2', name: 'Client' }] }, 'add pool');
+  changed({ pools: [{ id: 'Pool_1', name: 'Customer' }] }, 'rename pool');
+  changed({ lanes: [{ id: 'L1', name: 'Legal', order: 0, poolId: 'Pool_1' }] }, 'rename lane');
+  changed(
+    { lanes: [...base.lanes!, { id: 'L2', name: 'Empty', order: 1, poolId: 'Pool_1' }] },
+    'add empty lane',
+  );
+  changed({ process: { id: 'P', name: 'Refund', kind: 'collaboration' } }, 'rename process');
+  changed({ process: { id: 'P', name: 'Order', kind: 'process' } }, 'process kind');
+
+  const elementEdit = diffGraphs(base, graph({ ...base, elements: [element('A', { laneId: 'L1', name: 'Renamed' })] }));
+  assert.equal(elementEdit.ops.length, 1, 'element edit: one op');
+  assert.equal(elementEdit.containersChanged, false, 'element edit: containers unchanged');
+  const noop = diffGraphs(base, graph({ ...base, description: 'changed' }));
+  assert.equal(noop.containersChanged, false, 'metadata-only: containers unchanged');
+}
+
+console.log('graphDiff containers selfcheck PASS');

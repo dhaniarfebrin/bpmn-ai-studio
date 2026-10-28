@@ -164,6 +164,27 @@ function editGraph(state, request) {
     state.description = 'Added a Notify Legal service task.';
     return state;
   }
+  // Container-only edits. The rename branch comes first: the chat history in
+  // a later request still contains the add prompt.
+  if (request.includes('rename the pool Client to Customer')) {
+    const pool = state.pools?.find((candidate) => candidate.name === 'Client');
+    if (pool) pool.name = 'Customer';
+    state.description = 'Renamed the pool Client to Customer.';
+    return state;
+  }
+  if (request.includes('add an empty pool called Client')) {
+    if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
+      // A lanes-only diagram is one implicit pool: make it explicit first.
+      if (!state.pools?.length) {
+        state.pools = [{ id: 'pool_main', name: state.process.name }];
+        for (const lane of state.lanes ?? []) lane.poolId ??= 'pool_main';
+      }
+      state.pools.push({ id: 'pool_client', name: 'Client' });
+      state.process.kind = 'collaboration';
+    }
+    state.description = 'Added an empty Client pool.';
+    return state;
+  }
   const task = state.elements.find((element) => element.id === 'new_task_e2e');
   if (task && request.includes('Final Check')) task.name = 'Final Check';
   state.description = 'Updated the requested task.';

@@ -52,11 +52,13 @@ export async function applyResult(
   // frictionless; anything that adds/removes/reconnects asks first.
   const previousGraph = applied.graph();
   const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
+  const changed = diff !== null && (diff.ops.length > 0 || diff.containersChanged);
   if (previousGraph && diff) {
-    if (diff.structural && diff.ops.length > 0) {
+    if (diff.structural && changed) {
+      const summary = diff.ops.length > 0 ? summarizeOps(diff.ops) : t('ops.containersOnly');
       const ok = await ctx.requestConfirmation({
         title: t('dialog.structural.title'),
-        description: t('dialog.structural.body', { summary: summarizeOps(diff.ops) }),
+        description: t('dialog.structural.body', { summary }),
         details: describeOps(previousGraph, result, diff.ops),
         confirmLabel: t('dialog.structural.confirm'),
         cancelLabel: t('common.keepCurrentDiagram'),
@@ -88,8 +90,11 @@ export async function applyResult(
   const prevGraph = applied.graph();
   if (prevGraph) {
     // The awaits above may have moved the applied graph; then the diff is stale.
-    const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
-    if (ops.length === 0) {
+    const { ops, containersChanged } =
+      prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
+    // Pools, lanes and the process name are outside ops: only a diff with
+    // neither is already on the canvas.
+    if (ops.length === 0 && !containersChanged) {
       synced = true;
     } else if (!semanticBlocked) {
       // One target for both paths. A build failure is left for
@@ -108,7 +113,7 @@ export async function applyResult(
       if (
         incrementalApplyEnabled() &&
         target !== undefined &&
-        (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
+        !containersChanged
       ) {
         // Replay supported element/flow ops in place. Pool/lane changes are
         // excluded, and applyGraphOps still returns false for unsupported
@@ -201,7 +206,7 @@ export async function applyResult(
     }
   }
 
-  if (previousGraph && (diff?.ops.length ?? 0) > 0) {
+  if (previousGraph && changed) {
     saveSnapshot(preEditXml, previousGraph, prompt);
   }
   if (canvasReplaced) {
@@ -233,8 +238,8 @@ export async function applyResult(
   if (canvasReplaced) {
     clearCanvasDraft();
   } else {
-    // A no-op edit must not invalidate a manual draft by advancing the
-    // graph revision, so rebase the draft on the new revision.
+    // Only a true no-op leaves the canvas alone. It must not invalidate a
+    // manual draft by advancing the graph revision, so rebase the draft.
     const lastXml = await readXml(modeler);
     if (lastXml) saveCanvasDraftIfManual(lastXml, nextGraph.meta.updatedAt);
   }

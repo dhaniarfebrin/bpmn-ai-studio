@@ -73,7 +73,7 @@ function crossPool(flow: RichGraphFlow, graph: RichGraph): boolean {
 export function diffGraphs(
   prev: RichGraph,
   next: RichGraph,
-): { ops: GraphOp[]; structural: boolean } {
+): { ops: GraphOp[]; structural: boolean; containersChanged: boolean } {
   const prevElements = new Map(prev.elements.map((element) => [element.id, element]));
   const nextElements = new Map(next.elements.map((element) => [element.id, element]));
   const prevFlows = new Map(prev.flows.map((flow) => [flow.id, flow]));
@@ -134,17 +134,27 @@ export function diffGraphs(
     ...updatedFlows.map(({ id, patch }): GraphOp => ({ kind: 'update-flow', id, patch })),
   ];
 
-  return { ops, structural };
+  return { ops, structural, containersChanged: !sameContainers(prev, next) };
 }
 
 // Pools, lanes and process identity are outside GraphOp: a change to any of
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
+// Only fields the canvas renders count; descriptions and roles never re-render.
+function containerKey(graph: RichGraph): string {
+  return canonical({
+    pools: (graph.pools ?? []).map(({ id, name }) => ({ id, name })),
+    lanes: (graph.lanes ?? []).map(({ id, name, order, poolId, parentLaneId }) => ({
+      id,
+      name,
+      order,
+      poolId,
+      parentLaneId,
+    })),
+    process: { id: graph.process.id, name: graph.process.name, kind: graph.process.kind },
+  });
+}
+
 export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
-  return (
-    canonical(prev.pools ?? []) === canonical(next.pools ?? []) &&
-    canonical(prev.lanes ?? []) === canonical(next.lanes ?? []) &&
-    prev.process.id === next.process.id &&
-    prev.process.kind === next.process.kind
-  );
+  return containerKey(prev) === containerKey(next);
 }
