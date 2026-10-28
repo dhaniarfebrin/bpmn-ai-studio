@@ -153,7 +153,7 @@ See [DEPLOY.md](DEPLOY.md) for the private-beta hosting and access checklist. Hi
 
 The main open risks are:
 
-- the API key is stored in `localStorage` (BYOK has no server-side scope/revocation), though Settings can clear it and the copy says it goes to the provider;
+- the API key is stored in `localStorage` by default (BYOK has no server-side scope/revocation); Settings can clear it, and turning off "Remember key on this browser" keeps it in `sessionStorage` only, gone when the tab closes;
 - rare BPMN types and unknown event definitions are still skipped above the supported subset;
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
 - `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;

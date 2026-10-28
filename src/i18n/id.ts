@@ -32,7 +32,7 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.providerData':
     'Perintah dan isi diagram dikirim ke penyedia AI yang Anda pilih (DeepSeek, OpenAI, Anthropic, Google, atau router yang Anda atur sendiri).',
   'onboarding.apiKey':
-    'API key Anda disimpan di localStorage browser ini dan hanya dikirim ke penyedia tersebut.',
+    'API key Anda disimpan di browser ini dan hanya dikirim ke penyedia tersebut.',
   'onboarding.noRevoke':
     'Karena tidak ada backend, aplikasi ini tidak bisa mencabut atau menghapus key Anda. Gunakan key dengan batas pengeluaran.',
   'onboarding.exports':

@@ -29,7 +29,7 @@ export const en = {
   'onboarding.providerData':
     'Prompts and diagram content are sent to the AI provider you select (DeepSeek, OpenAI, Anthropic, Google, or a router you configure yourself).',
   'onboarding.apiKey':
-    "Your API key is stored in this browser's localStorage and is sent only to that provider.",
+    "Your API key is stored in this browser and is sent only to that provider.",
   'onboarding.noRevoke':
     'Because there is no backend, this app cannot revoke or delete your key. Use a key with a limited spend limit.',
   'onboarding.exports':
