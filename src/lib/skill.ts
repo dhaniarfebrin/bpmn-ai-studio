@@ -187,6 +187,8 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 
 export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.
 
+[HISTORY], when present, is the recent conversation, oldest first. Use it to read follow-ups: "yes, do that" after a suggestion is "modify".
+
 - "talk": the user asks a question, requests an explanation, wants a review, or discusses the process without asking for a diagram change.
 - "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram.
 - A question that explicitly requests a diagram change is "modify".

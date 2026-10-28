@@ -3,6 +3,7 @@ import type { ChatMessage } from './types';
 import {
   HISTORY_BUDGET_CHARS,
   HISTORY_LINE_CHARS,
+  LATEST_REPLY_CHARS,
   ROUTER_TAIL_CHARS,
   ROUTER_TAIL_MESSAGES,
   appliedPayload,
@@ -33,8 +34,16 @@ describe('conversationLines', () => {
   });
 
   it('cuts a long message to the line limit with an ellipsis', () => {
-    const [line] = conversationLines([bot('a'.repeat(1000))], 'x');
+    const [line] = conversationLines([bot('a'.repeat(1000)), user('q'), bot('ok')], 'x');
     expect(line).toBe(`Assistant: ${'a'.repeat(HISTORY_LINE_CHARS - 1)}…`);
+  });
+
+  it('keeps more of the latest assistant reply, which "add that" usually points into', () => {
+    const answer = `Suggestions: ${'x'.repeat(600)} third: add a fraud check`;
+    const lines = conversationLines([bot('old ' + 'y'.repeat(600)), user('what is missing?'), bot(answer)], 'add the third one');
+    expect(answer.length).toBeLessThan(LATEST_REPLY_CHARS);
+    expect(lines.at(-1)).toBe(`Assistant: ${answer}`);
+    expect(lines[0].length).toBeLessThanOrEqual('Assistant: '.length + HISTORY_LINE_CHARS);
   });
 
   it('fills newest first up to the budget and drops the older lines', () => {
