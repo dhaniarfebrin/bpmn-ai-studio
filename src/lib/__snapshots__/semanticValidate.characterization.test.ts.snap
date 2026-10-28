@@ -1,0 +1,587 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`semantic validation characterization > pins issue order across sections 1`] = `
+[
+  {
+    "code": "duplicate-id",
+    "message": "id P is used by both process and lane P",
+    "severity": "error",
+  },
+  {
+    "code": "duplicate-id",
+    "message": "id T1 is used by both bpmn:Task T1 and bpmn:Task T1",
+    "severity": "error",
+  },
+  {
+    "code": "duplicate-id",
+    "message": "id F1 is used by both flow F1 and flow F1",
+    "severity": "error",
+  },
+  {
+    "code": "dangling-ref",
+    "flowId": "F1",
+    "message": "flow F1 target nowhere is not an element",
+    "severity": "error",
+  },
+  {
+    "code": "dangling-ref",
+    "flowId": "F1",
+    "message": "flow F1 source ghost is not an element",
+    "severity": "error",
+  },
+  {
+    "code": "participant-flow-kind",
+    "flowId": "F1",
+    "message": "flow F1 connects a participant but is not a message flow",
+    "severity": "error",
+  },
+  {
+    "code": "dangling-ref",
+    "elementId": "T1",
+    "message": "T1 has missing subprocess ghost",
+    "severity": "error",
+  },
+  {
+    "code": "dangling-ref",
+    "elementId": "B4",
+    "message": "B4 is attached to missing element missing",
+    "severity": "error",
+  },
+  {
+    "code": "multiple-start",
+    "message": "pool A has 3 start events",
+    "severity": "warning",
+  },
+  {
+    "code": "no-end",
+    "message": "pool A has no end event",
+    "severity": "warning",
+  },
+  {
+    "code": "no-start",
+    "message": "pool B has no start event",
+    "severity": "warning",
+  },
+  {
+    "code": "invalid-event-subprocess",
+    "elementId": "ES",
+    "message": "ES is bpmn:Task; only bpmn:SubProcess can be an event subprocess",
+    "severity": "error",
+  },
+  {
+    "code": "event-subprocess-start",
+    "elementId": "SPS",
+    "message": "SP event subprocess start needs a trigger definition",
+    "severity": "error",
+  },
+  {
+    "code": "event-subprocess-flow",
+    "elementId": "SP",
+    "flowId": "F2",
+    "message": "SP event subprocess cannot take sequence flow F2",
+    "severity": "error",
+  },
+  {
+    "code": "invalid-event-def",
+    "elementId": "G1",
+    "message": "G1 is bpmn:ExclusiveGateway and cannot carry an event definition",
+    "severity": "error",
+  },
+  {
+    "code": "invalid-event-def",
+    "elementId": "S2",
+    "message": "S2 cannot be a error StartEvent",
+    "severity": "error",
+  },
+  {
+    "code": "timer-without-definition",
+    "elementId": "S2",
+    "message": "S2 has timer details but is not a timer event",
+    "severity": "error",
+  },
+  {
+    "code": "timer-no-detail",
+    "elementId": "S3",
+    "message": "S3 timer has no duration/date/cycle",
+    "severity": "warning",
+  },
+  {
+    "code": "conditional-no-condition",
+    "elementId": "S4",
+    "message": "S4 conditional event has no condition",
+    "severity": "warning",
+  },
+  {
+    "code": "compensation-not-activity",
+    "elementId": "X2",
+    "message": "X2 is bpmn:ExclusiveGateway; only an activity can be a compensation handler",
+    "severity": "error",
+  },
+  {
+    "code": "boundary-bad-host",
+    "elementId": "B1",
+    "message": "B1 is attached to bpmn:ExclusiveGateway G1, not a task or subprocess",
+    "severity": "error",
+  },
+  {
+    "code": "boundary-no-trigger",
+    "elementId": "B1",
+    "message": "B1 has no boundary trigger",
+    "severity": "warning",
+  },
+  {
+    "code": "boundary-bad-host",
+    "elementId": "B2",
+    "message": "B2 has no attachedTo host",
+    "severity": "error",
+  },
+  {
+    "code": "boundary-no-trigger",
+    "elementId": "B2",
+    "message": "B2 has no boundary trigger",
+    "severity": "warning",
+  },
+  {
+    "code": "boundary-error-cancel",
+    "elementId": "B3",
+    "message": "B3 error boundary must interrupt its host",
+    "severity": "error",
+  },
+  {
+    "code": "boundary-no-trigger",
+    "elementId": "B4",
+    "message": "B4 has no boundary trigger",
+    "severity": "warning",
+  },
+  {
+    "code": "link-unpaired",
+    "elementId": "L4",
+    "message": "L4 is a link event without linkName",
+    "severity": "error",
+  },
+  {
+    "code": "link-cross-pool",
+    "elementId": "L1",
+    "message": "link a pairs events in different pools (Pool_A -> Pool_B)",
+    "severity": "warning",
+  },
+  {
+    "code": "link-unpaired",
+    "message": "link b needs exactly one throw and one catch, found 1 throw / 0 catch",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-in",
+    "elementId": "G1",
+    "message": "G1 gateway has no incoming flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-out",
+    "elementId": "G1",
+    "message": "G1 gateway has no outgoing flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-in",
+    "elementId": "X2",
+    "message": "X2 gateway has no incoming flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-out",
+    "elementId": "X2",
+    "message": "X2 gateway has no outgoing flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-in",
+    "elementId": "G2",
+    "message": "G2 gateway has no incoming flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-out",
+    "elementId": "G2",
+    "message": "G2 gateway has no outgoing flow",
+    "severity": "error",
+  },
+  {
+    "code": "gateway-no-in",
+    "elementId": "G3",
+    "message": "G3 gateway has no incoming flow",
+    "severity": "error",
+  },
+  {
+    "code": "degenerate-gateway",
+    "elementId": "G3",
+    "message": "G3 gateway has one outgoing flow",
+    "severity": "warning",
+  },
+  {
+    "code": "degenerate-gateway",
+    "elementId": "G4",
+    "message": "G4 gateway has one outgoing flow",
+    "severity": "warning",
+  },
+]
+`;
+
+exports[`semantic validation characterization > pins issues for every selfcheck graph 1`] = `
+[
+  [],
+  [
+    {
+      "code": "duplicate-id",
+      "message": "id T is used by both bpmn:Task T and bpmn:Task T",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "dangling-ref",
+      "flowId": "F2",
+      "message": "flow F2 target ghost is not an element",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "dangling-ref",
+      "elementId": "B",
+      "message": "B is attached to missing element ghost",
+      "severity": "error",
+    },
+    {
+      "code": "timer-no-detail",
+      "elementId": "B",
+      "message": "B timer has no duration/date/cycle",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "dangling-ref",
+      "elementId": "X",
+      "message": "X has missing subprocess ghost",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "no-start",
+      "message": "process Process_1 has no start event",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "multiple-start",
+      "message": "process Process_1 has 2 start events",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "no-end",
+      "message": "process Process_1 has no end event",
+      "severity": "warning",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "no-start",
+      "message": "pool B has no start event",
+      "severity": "warning",
+    },
+    {
+      "code": "no-end",
+      "message": "pool B has no end event",
+      "severity": "warning",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "invalid-event-def",
+      "elementId": "S",
+      "message": "S cannot be a link StartEvent",
+      "severity": "error",
+    },
+    {
+      "code": "link-unpaired",
+      "elementId": "S",
+      "message": "S is a link event without linkName",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "invalid-event-def",
+      "elementId": "E",
+      "message": "E cannot be a timer EndEvent",
+      "severity": "error",
+    },
+    {
+      "code": "timer-no-detail",
+      "elementId": "E",
+      "message": "E timer has no duration/date/cycle",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "invalid-event-def",
+      "elementId": "T",
+      "message": "T is bpmn:Task and cannot carry an event definition",
+      "severity": "error",
+    },
+  ],
+  [],
+  [],
+  [],
+  [
+    {
+      "code": "timer-no-detail",
+      "elementId": "C",
+      "message": "C timer has no duration/date/cycle",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "conditional-no-condition",
+      "elementId": "C",
+      "message": "C conditional event has no condition",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "boundary-error-cancel",
+      "elementId": "B",
+      "message": "B error boundary must interrupt its host",
+      "severity": "error",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "invalid-loop",
+      "elementId": "G",
+      "message": "G cannot carry a loop marker",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-in",
+      "elementId": "G",
+      "message": "G gateway has no incoming flow",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-out",
+      "elementId": "G",
+      "message": "G gateway has no outgoing flow",
+      "severity": "error",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "event-subprocess-start",
+      "elementId": "EV",
+      "message": "EV event subprocess needs exactly one start event, found 0",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "event-subprocess-flow",
+      "elementId": "EV",
+      "flowId": "EF2",
+      "message": "EV event subprocess cannot take sequence flow EF2",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "multiple-start",
+      "message": "process Process_1 has 2 start events",
+      "severity": "warning",
+    },
+    {
+      "code": "invalid-event-def",
+      "elementId": "ES",
+      "message": "ES cannot be a error StartEvent",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "invalid-event-subprocess",
+      "elementId": "X",
+      "message": "X is bpmn:Task; only bpmn:SubProcess can be an event subprocess",
+      "severity": "error",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "participant-flow-kind",
+      "flowId": "F1",
+      "message": "flow F1 connects a participant but is not a message flow",
+      "severity": "error",
+    },
+    {
+      "code": "no-start",
+      "message": "process Process_1 has no start event",
+      "severity": "warning",
+    },
+    {
+      "code": "no-end",
+      "message": "process Process_1 has no end event",
+      "severity": "warning",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "compensation-not-activity",
+      "elementId": "G",
+      "message": "G is bpmn:ExclusiveGateway; only an activity can be a compensation handler",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-in",
+      "elementId": "G",
+      "message": "G gateway has no incoming flow",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-out",
+      "elementId": "G",
+      "message": "G gateway has no outgoing flow",
+      "severity": "error",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "timer-no-detail",
+      "elementId": "B",
+      "message": "B timer has no duration/date/cycle",
+      "severity": "warning",
+    },
+    {
+      "code": "boundary-bad-host",
+      "elementId": "B",
+      "message": "B is attached to bpmn:ExclusiveGateway G, not a task or subprocess",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-in",
+      "elementId": "G",
+      "message": "G gateway has no incoming flow",
+      "severity": "error",
+    },
+    {
+      "code": "gateway-no-out",
+      "elementId": "G",
+      "message": "G gateway has no outgoing flow",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "boundary-no-trigger",
+      "elementId": "B",
+      "message": "B has no boundary trigger",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "link-unpaired",
+      "message": "link L1 needs exactly one throw and one catch, found 1 throw / 0 catch",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "link-unpaired",
+      "message": "link L1 needs exactly one throw and one catch, found 2 throw / 1 catch",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "link-unpaired",
+      "elementId": "LT",
+      "message": "LT is a link event without linkName",
+      "severity": "error",
+    },
+  ],
+  [],
+  [
+    {
+      "code": "link-cross-pool",
+      "elementId": "LT",
+      "message": "link L pairs events in different pools (P1 -> P2)",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "gateway-no-out",
+      "elementId": "G",
+      "message": "G gateway has no outgoing flow",
+      "severity": "error",
+    },
+  ],
+  [
+    {
+      "code": "gateway-no-in",
+      "elementId": "G",
+      "message": "G gateway has no incoming flow",
+      "severity": "error",
+    },
+    {
+      "code": "degenerate-gateway",
+      "elementId": "G",
+      "message": "G gateway has one outgoing flow",
+      "severity": "warning",
+    },
+  ],
+  [
+    {
+      "code": "degenerate-gateway",
+      "elementId": "G",
+      "message": "G gateway has one outgoing flow",
+      "severity": "warning",
+    },
+  ],
+]
+`;
+
+exports[`semantic validation characterization > pins issues for fixture coverage-valid.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture event-subprocess.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture nested-boundary.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture nested-lanes.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture partial-unsupported.bpmn 1`] = `
+[
+  {
+    "code": "no-end",
+    "message": "process Process_partial has no end event",
+    "severity": "warning",
+  },
+]
+`;
+
+exports[`semantic validation characterization > pins issues for fixture participant-message.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture transaction.bpmn 1`] = `[]`;
