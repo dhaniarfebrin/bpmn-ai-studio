@@ -88,9 +88,12 @@ export function formatDiagnostics(): string {
     .join('\n');
 }
 
+export function copyDiagnostics(): Promise<boolean> {
+  return copyText(formatDiagnostics());
+}
+
 /** Clipboard with a selection fallback for browsers that block the async API. */
-export async function copyDiagnostics(): Promise<boolean> {
-  const text = formatDiagnostics();
+export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);

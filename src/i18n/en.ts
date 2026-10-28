@@ -337,4 +337,19 @@ export const en = {
   'friendly.laneParentCycle': '{subject} was nested inside itself, so the nesting was removed.',
   'friendly.linkNoName': 'Off-page link {name} has no link name.',
   'friendly.linkUnpaired': 'Off-page link "{name}" has no matching partner.',
+
+  // feedback and small screens
+  'feedback.open': 'Send feedback',
+  'feedback.title': 'Send feedback',
+  'feedback.body': 'Tell us what happened or what was confusing. The text below is copied, then the feedback form opens in a new tab: paste it there.',
+  'feedback.messageLabel': 'What happened?',
+  'feedback.messagePlaceholder': 'For example: I asked for an approval step and nothing changed.',
+  'feedback.includeDiagram': 'Include my diagram (its names and steps)',
+  'feedback.previewLabel': 'What will be sent (your API key is never included)',
+  'feedback.submit': 'Copy and open form',
+  'feedback.copied': 'Copied. Paste it into the form that just opened.',
+  'feedback.copyFailed': 'Copying failed. Select the text above, copy it, then paste it into the form.',
+  'smallScreen.title': 'Best on a laptop or desktop',
+  'smallScreen.body': 'Diagrams need room. On a phone the canvas and the chat overlap and are hard to edit.',
+  'smallScreen.continue': 'Continue anyway',
 } as const;
