@@ -50,15 +50,16 @@ describe('provider JSON option as the SDK sends it', () => {
   });
 
   it('streams the text deltas through unchanged', async () => {
+    // A fenced first chunk does not parse as partial JSON; Output.json() would hold it back.
     const chunk = (content: string) =>
       `data: ${JSON.stringify({ id: '1', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [{ index: 0, delta: { content } }] })}\n\n`;
-    const sse = chunk('{"a":') + chunk('1}') + 'data: [DONE]\n\n';
+    const sse = chunk('```json\n{"a":') + chunk('1}\n```') + 'data: [DONE]\n\n';
     const fetch = (async () =>
       new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } })) as unknown as Fetch;
     const result = streamText({ model: openai(fetch).chat('m'), prompt: 'x', output: jsonOutput });
     const deltas: string[] = [];
     for await (const part of result.fullStream) if (part.type === 'text-delta') deltas.push(part.text);
-    expect(deltas).toEqual(['{"a":', '1}']);
+    expect(deltas).toEqual(['```json\n{"a":', '1}\n```']);
   });
 });
 
@@ -77,6 +78,10 @@ describe('isJsonModeError', () => {
     'Invalid value: responseMimeType',
     'json_object is not supported',
     "Unknown parameter: 'text.format'.",
+    'JSON mode is not enabled for models/gemma-3-27b-it',
+    'JSON mode is not supported by this model',
+    'JSON output is not supported for this model',
+    'JSON response format is not supported',
   ])('recognises %s', (message) => {
     expect(isJsonModeError(new Error(message))).toBe(true);
   });
@@ -94,6 +99,13 @@ describe('isJsonModeError', () => {
     for (const statusCode of [401, 429, 500]) {
       expect(isJsonModeError(Object.assign(new Error("response_format: server hiccup"), { statusCode }))).toBe(false);
     }
+  });
+
+  it('follows lastError like the status lookup does', () => {
+    const retry = Object.assign(new Error('Failed after 3 attempts'), {
+      lastError: Object.assign(new Error("Unsupported parameter: 'response_format'"), { statusCode: 400 }),
+    });
+    expect(isJsonModeError(retry)).toBe(true);
   });
 
   it('looks at the response body and the cause', () => {

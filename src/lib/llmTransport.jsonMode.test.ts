@@ -20,6 +20,7 @@ import {
   repairRichGraph,
 } from './llmTransport';
 import { getAdapter } from './providers';
+import { resetJsonModeRejections } from './providers/jsonMode';
 import type { ProviderId } from './providers';
 import type { RichGraph } from './richGraphSchema';
 import * as skill from './skill';
@@ -72,6 +73,7 @@ function useProvider(provider: ProviderId) {
 beforeEach(() => {
   streamText.mockReset();
   recordDiagnostic.mockReset();
+  resetJsonModeRejections();
   useProvider('openai');
 });
 
@@ -120,6 +122,15 @@ describe('JSON mode request option', () => {
     streamText.mockResolvedValue(result(validGraph));
     await run();
     await expect(callAt(0).output?.responseFormat).resolves.toEqual({ type: 'json' });
+    // OpenAI JSON mode needs the word in the messages actually sent.
+    expect((callAt(0) as { system: string }).system).toMatch(/json/i);
+  });
+
+  it('skips JSON mode up front for Gemma models, which Gemini rejects it for', async () => {
+    useProvider('gemini');
+    streamText.mockResolvedValue(result(validGraph));
+    await analyzeRichGraph('make a process', 'gemma-3-27b-it');
+    expect(callAt(0).output).toBeUndefined();
   });
 
   it('is off for the explain call, which returns prose', async () => {
@@ -152,14 +163,57 @@ describe('JSON mode fallback', () => {
     expect(recordDiagnostic).toHaveBeenCalledWith('info', 'JSON mode unsupported', 'openai');
   });
 
-  it('decides the fallback per call, so the schema retry tries JSON mode again', async () => {
+  it.each([
+    'JSON mode is not enabled for models/gemma-3-27b-it',
+    'JSON mode is not supported by this model',
+    'JSON output is not supported for this model',
+    'JSON response format is not supported',
+  ])('falls back on "%s", which does not name the option', async (message) => {
     streamText
-      .mockImplementationOnce(failWith(unsupported))
-      .mockResolvedValueOnce(result('not json at all'))
+      .mockImplementationOnce(failWith(Object.assign(new Error(message), { statusCode: 400 })))
       .mockResolvedValueOnce(result(validGraph));
     await analyzeRichGraph('make a process');
-    // call 0 fails, call 1 is the fallback, call 2 is the schema retry (a new call, JSON mode on).
+    expect(streamText).toHaveBeenCalledTimes(2);
+    expect(callAt(1).output).toBeUndefined();
+  });
+
+  it('does not fall back once text has streamed', async () => {
+    streamText.mockImplementationOnce(async (opts: { onError: (e: { error: unknown }) => void }) => ({
+      fullStream: (async function* () {
+        yield { type: 'text-delta', text: '{"version":' };
+        opts.onError({ error: unsupported });
+      })(),
+      get usage() {
+        return Promise.reject(new Error('No output generated.'));
+      },
+    }));
+    await expect(analyzeRichGraph('make a process')).rejects.toBe(unsupported);
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(recordDiagnostic).not.toHaveBeenCalledWith('info', 'JSON mode unsupported', expect.anything());
+  });
+
+  it('remembers the rejection for that model, so later calls skip JSON mode and the diagnostic', async () => {
+    streamText.mockImplementationOnce(failWith(unsupported)).mockImplementation(async () => result(validGraph));
+    await analyzeRichGraph('first');
+    expect(streamText).toHaveBeenCalledTimes(2);
+    await analyzeRichGraph('second');
+    expect(streamText).toHaveBeenCalledTimes(3);
+    expect(callAt(2).output).toBeUndefined();
+    expect(recordDiagnostic.mock.calls.filter(([, message]) => message === 'JSON mode unsupported')).toHaveLength(1);
+  });
+
+  it('still tries JSON mode for another model of the same provider', async () => {
+    streamText.mockImplementationOnce(failWith(unsupported)).mockImplementation(async () => result(validGraph));
+    await analyzeRichGraph('first');
+    await analyzeRichGraph('second', 'gpt-4.1');
     expect(callAt(2).output).toBeDefined();
+  });
+
+  it('runs the schema retry in plain text, so an empty or unparseable JSON-mode reply is not repeated', async () => {
+    streamText.mockResolvedValueOnce(result('not json at all')).mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    expect(callAt(0).output).toBeDefined();
+    expect(callAt(1).output).toBeUndefined();
   });
 
   it('gives up after one fallback when the plain call fails too', async () => {
@@ -183,10 +237,13 @@ describe('JSON mode fallback', () => {
       .mockImplementationOnce(failWith(limited))
       .mockResolvedValueOnce(result(validGraph));
     vi.useFakeTimers();
-    const pending = analyzeRichGraph('make a process');
-    await vi.advanceTimersByTimeAsync(2_000);
-    await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
-    vi.useRealTimers();
+    try {
+      const pending = analyzeRichGraph('make a process');
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(streamText).toHaveBeenCalledTimes(3);
   });
 });
