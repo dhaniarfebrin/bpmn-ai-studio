@@ -6,6 +6,7 @@ import { applyGraphOps } from '@/lib/applyGraphOps';
 import { semanticMismatches } from '@/lib/applyVerify';
 import { clearCanvasDraft, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { applyResult } from './applyResult';
+import { healIfDiverged } from './healIfDiverged';
 import type { CanvasSync, SubmitContext } from './types';
 
 vi.mock('@/features/bpmn/canvasSync', () => ({
@@ -20,6 +21,7 @@ vi.mock('@/lib/applyVerify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/applyVerify')>()),
   semanticMismatches: vi.fn(),
 }));
+vi.mock('./healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 vi.mock('@/lib/canvasDraftStorage', () => ({
   clearCanvasDraft: vi.fn(),
   markProgrammaticCanvasXml: vi.fn(),
@@ -96,6 +98,9 @@ describe('applyResult container-only changes', () => {
     expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', previous, 'edit');
     expect(clearCanvasDraft).toHaveBeenCalledOnce();
     expect(saveCanvasDraftIfManual).not.toHaveBeenCalled();
+    // The invariant guard checks the stored graph right after the render.
+    const stored = vi.mocked(sync.setRichGraph).mock.calls[0][0];
+    expect(healIfDiverged).toHaveBeenCalledWith(ctx.modeler, stored, sync.applied, 'apply');
   });
 
   it('asks before adding a pool and names it in the review', async () => {
@@ -111,12 +116,16 @@ describe('applyResult container-only changes', () => {
     expect(request.details).toEqual(['Added pool "Client"']);
   });
 
-  it('a true no-op keeps the canvas and rebases the manual draft', async () => {
+  it('an edit that never renders keeps the canvas and rebases the manual draft', async () => {
     const previous = base();
+    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Company', description: 'Sells goods' }] };
     const { ctx, sync } = setup(previous);
 
-    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result: base() }, sync);
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
+    expect(outcome).toEqual({ kind: 'applied' });
+    expect(sync.setRichGraph).toHaveBeenCalledOnce();
+    expect(healIfDiverged).not.toHaveBeenCalled();
     expect(renderToModeler).not.toHaveBeenCalled();
     expect(sync.saveSnapshot).not.toHaveBeenCalled();
     expect(sync.applied.commitGraph).not.toHaveBeenCalled();

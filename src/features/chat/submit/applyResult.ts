@@ -10,8 +10,9 @@ import {
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
 import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
-import { diffGraphs, sameContainerStructure } from '@/lib/graphDiff';
+import { canonical, diffGraphs, sameContainerStructure } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { stripForEdit } from '@/lib/richGraphStrip';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
@@ -20,7 +21,21 @@ import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages'
 import { clearCanvasDraft, markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { describeOps, summarizeOps } from '../opsSummary';
 import { t } from '@/i18n';
+import { healIfDiverged } from './healIfDiverged';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
+
+// diffGraphs ignores fields that never render (descriptions, roles, goals).
+// Those are still real edits, so compare everything the model can edit. The
+// model's own summary (`description`) is not content.
+function sameEditableContent(a: RichGraph, b: RichGraph): boolean {
+  try {
+    const key = (g: RichGraph) =>
+      canonical(JSON.parse(JSON.stringify({ ...stripForEdit(g), description: '' })));
+    return key(a) === key(b);
+  } catch {
+    return false;
+  }
+}
 
 // Puts a model result on the canvas: structural review gate, incremental
 // apply with verification and rollback, else a full render. A snapshot of the
@@ -53,6 +68,14 @@ export async function applyResult(
   const previousGraph = applied.graph();
   const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
   const changed = diff !== null && (diff.ops.length > 0 || diff.containersChanged);
+  // An edit that changes nothing must not be reported as "updated". Say so,
+  // and write nothing: no history, snapshot, draft or redo change.
+  if (baseGraph && diff && !changed && sameEditableContent(baseGraph, result)) {
+    const text = t('chat.noChange');
+    ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
+    ctx.notify({ kind: 'no-change', title: text });
+    return { kind: 'no-change' };
+  }
   if (previousGraph && diff) {
     if (diff.structural && changed) {
       const summary = diff.ops.length > 0 ? summarizeOps(diff.ops) : t('ops.containersOnly');
@@ -227,6 +250,8 @@ export async function applyResult(
     },
   );
   setRichGraph(nextGraph);
+  // A divergence is healed from the stored graph before success is shown.
+  if (canvasReplaced) await healIfDiverged(modeler, nextGraph, applied, 'apply');
 
   if (incrementalApplied && syncWarnings.length > 0) {
     const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
@@ -239,8 +264,9 @@ export async function applyResult(
   if (canvasReplaced) {
     clearCanvasDraft();
   } else {
-    // Only a true no-op leaves the canvas alone. It must not invalidate a
-    // manual draft by advancing the graph revision, so rebase the draft.
+    // Only an edit that never renders (descriptions, roles) leaves the canvas
+    // alone. It must not invalidate a manual draft by advancing the graph
+    // revision, so rebase the draft.
     const lastXml = await readXml(modeler);
     if (lastXml) saveCanvasDraftIfManual(lastXml, nextGraph.meta.updatedAt);
   }

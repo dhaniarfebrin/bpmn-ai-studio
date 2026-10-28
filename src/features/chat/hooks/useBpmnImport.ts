@@ -10,6 +10,8 @@ import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { BLANK_START_EVENT_ID } from '@/lib/constants';
 import type { CompletionNotice, RequestConfirmation } from '../types';
+import { healIfDiverged } from '../submit/healIfDiverged';
+import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { getCurrentLocale, t } from '@/i18n';
 import { getTemplate } from '../templates';
@@ -64,7 +66,9 @@ export function useBpmnImport({
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
       const previousXml = await readXml(modeler);
-      const previousGraph = applied.graph();
+      // Manual canvas edits exist only in previousXml: reconcile them into the
+      // snapshot graph so a later undo restores them and the guard keeps them.
+      const previousGraph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
       await renderToModeler(modeler, graph);
       // Only a successful render leaves a restore point.
       saveSnapshot(previousXml, previousGraph, label);
@@ -73,6 +77,7 @@ export function useBpmnImport({
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
+      await healIfDiverged(modeler, graph, applied, 'replace diagram');
     },
     [applied, clearRedo, getModeler, saveSnapshot, setRichGraph],
   );

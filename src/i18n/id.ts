@@ -385,4 +385,6 @@ export const id: Record<keyof typeof en, string> = {
   'chat.templateTitle': 'Template dimuat',
   'chat.templateLoaded':
     'Template "{title}" dimuat. Edit di kanvas, atau tulis perubahan di kotak prompt.',
+  // trust and precision A-state: honest no-change outcome
+  'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
 };
