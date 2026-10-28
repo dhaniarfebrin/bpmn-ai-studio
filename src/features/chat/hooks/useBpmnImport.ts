@@ -9,6 +9,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import type { CompletionNotice, RequestConfirmation } from '../types';
+import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { t } from '@/i18n';
 
@@ -59,6 +60,7 @@ export function useBpmnImport({
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
+      await healIfDiverged(modeler, graph, applied, 'replace diagram');
     },
     [applied, clearRedo, getModeler, saveSnapshot, setRichGraph],
   );

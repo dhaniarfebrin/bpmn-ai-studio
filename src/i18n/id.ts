@@ -373,4 +373,7 @@ export const id: Record<keyof typeof en, string> = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'perubahan pool atau lane',
+
+  // trust and precision A-state: honest no-change outcome
+  'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
 };

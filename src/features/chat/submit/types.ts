@@ -43,10 +43,12 @@ export type ModelOutcome =
   | { kind: 'image'; graph: RichGraph }
   | { kind: 'graph'; graph: RichGraph };
 
-// 'applied' and 'declined' already posted their chat message; 'failed' carries
+// 'applied', 'declined' and 'no-change' already posted their chat message;
+// 'no-change' wrote nothing because the result equals the base. 'failed' carries
 // the render error text for the hook to show with a retry.
 export type ApplyOutcome =
   | { kind: 'cancelled' }
   | { kind: 'declined' }
   | { kind: 'failed'; renderError: string }
+  | { kind: 'no-change' }
   | { kind: 'applied' };

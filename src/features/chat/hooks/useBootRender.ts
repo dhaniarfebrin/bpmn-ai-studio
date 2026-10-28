@@ -3,6 +3,7 @@ import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
+import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas } from '../submit/types';
 
 // Boot-time: render persisted richGraph into modeler once available.
@@ -33,6 +34,7 @@ export function useBootRender(
           const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
           await renderToModeler(modeler, richGraph);
           let baselineXml = await readXml(modeler);
+          let draftRestored = false;
 
           // The canonical render is the app-written baseline. Restoring the
           // draft on top keeps manual geometry while dirty detection still
@@ -41,6 +43,7 @@ export function useBootRender(
             try {
               await modeler.importXML(draftXml);
               fitCanvas(modeler);
+              draftRestored = true;
             } catch {
               clearCanvasDraft();
               await renderToModeler(modeler, richGraph);
@@ -49,6 +52,8 @@ export function useBootRender(
           }
 
           applied.commitApplied(richGraph, baselineXml);
+          // A restored manual draft legitimately differs from the stored graph.
+          await healIfDiverged(modeler, richGraph, applied, 'boot', { checkCanvas: !draftRestored });
           return;
         } catch (err) {
           console.warn('Failed to render persisted RichGraph:', err);

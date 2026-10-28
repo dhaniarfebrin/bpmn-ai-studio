@@ -358,4 +358,7 @@ export const en = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'pool or lane changes',
+
+  // trust and precision A-state: honest no-change outcome
+  'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
 } as const;

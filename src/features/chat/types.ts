@@ -7,7 +7,7 @@ export type ChatMessage = {
 
 export type CompletionNotice = {
   id: number;
-  kind: 'diagram-generated' | 'diagram-updated' | 'answer' | 'import' | 'restore';
+  kind: 'diagram-generated' | 'diagram-updated' | 'no-change' | 'answer' | 'import' | 'restore';
   title: string;
   detail?: string;
 };
