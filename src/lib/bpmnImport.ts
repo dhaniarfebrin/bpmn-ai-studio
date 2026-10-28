@@ -5,8 +5,8 @@ import { createImportContext } from './bpmnImport/context';
 import { BpmnImportError } from './bpmnImport/errors';
 import { buildFlows } from './bpmnImport/flows';
 import { parseLanes, resolveLaneMembership } from './bpmnImport/lanes';
-import { applyGroups, collectDeclarations, parseScopes } from './bpmnImport/nodes';
-import { resolveScopes } from './bpmnImport/scopes';
+import { applyGroups, collectDeclarations } from './bpmnImport/nodes';
+import { parseScopes, resolveScopes } from './bpmnImport/scopes';
 import { basename, list, text, type ModdleElement } from './bpmnImport/xml';
 import type { BpmnImportResult } from './bpmnImport/errors';
 

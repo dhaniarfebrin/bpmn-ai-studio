@@ -11,3 +11,15 @@ export type CompletionNotice = {
   title: string;
   detail?: string;
 };
+
+export interface ConfirmRequest {
+  id: string;
+  title: string;
+  description: string;
+  details?: string[];
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+}
+
+export type RequestConfirmation = (request: Omit<ConfirmRequest, 'id'>) => Promise<boolean>;

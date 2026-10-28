@@ -1,6 +1,7 @@
 import { BpmnImportError } from './errors';
 import type { RichGraphPool } from '../richGraphSchema';
 import type { ImportContext } from './context';
+import { parseArtifacts, parseFlow, parseScope } from './nodes';
 import { list, refId, text, type ModdleElement } from './xml';
 
 /**
@@ -73,4 +74,20 @@ export function resolveScopes(
     throw new BpmnImportError(issues.length > 0 ? issues : ['no process could be resolved']);
   }
   return collaboration;
+}
+
+/** Reads every process scope, then the collaboration's artifacts and message flows. */
+export function parseScopes(ctx: ImportContext, collaboration: ModdleElement | undefined) {
+  const { scopes } = ctx;
+  for (const scope of scopes) {
+    parseScope(ctx, list(scope.process, 'flowElements'), scope, undefined, scope.firstLaneId);
+    parseArtifacts(ctx, scope.process, scope, undefined);
+  }
+
+  if (collaboration) {
+    parseArtifacts(ctx, collaboration, scopes[0], undefined);
+    for (const raw of list(collaboration, 'messageFlows')) {
+      parseFlow(ctx, raw, 'message');
+    }
+  }
 }
