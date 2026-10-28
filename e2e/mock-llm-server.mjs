@@ -289,7 +289,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('BPMN 2.0 process analyst')) {
-    send(res, JSON.stringify({
+    const generated = {
       version: 1,
       description: 'Mock generated process.',
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), originalPrompt: 'mock', editHistory: [] },
@@ -304,7 +304,25 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_1', from: 'start', to: 'task', kind: 'sequence' },
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
-    }));
+    };
+    // L2: a timer the model wrote as free text, which no repair can place. The
+    // retry gets a fixed answer only after its hint names the failing path;
+    // "mock-bad-timer-always" never fixes it.
+    if (user.includes('mock-bad-timer')) {
+      const fixed = !user.includes('mock-bad-timer-always') && user.includes('elements[2].timer');
+      generated.elements.splice(2, 0, {
+        id: 'wait',
+        type: 'bpmn:IntermediateCatchEvent',
+        name: 'Wait',
+        eventDefinition: 'timer',
+        timer: fixed ? { type: 'duration', value: 'PT1H' } : 'sometime tomorrow',
+      });
+      generated.flows.splice(1, 1,
+        { id: 'flow_2', from: 'task', to: 'wait', kind: 'sequence' },
+        { id: 'flow_3', from: 'wait', to: 'end', kind: 'sequence' },
+      );
+    }
+    send(res, JSON.stringify(generated));
     return;
   }
   if (system.includes('small JSON edit plan')) {

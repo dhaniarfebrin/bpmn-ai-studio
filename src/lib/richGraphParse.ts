@@ -1,5 +1,47 @@
+import type { ZodError } from 'zod';
 import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
+import { repairRichGraphJson } from './richGraphRepair';
+
+type SchemaIssue = ZodError['issues'][number];
+
+/** The model's answer was not JSON or did not fit the schema. `message` keeps the raw details. */
+export class ModelFormatError extends Error {
+  issues: SchemaIssue[];
+  constructor(message: string, options?: { cause?: unknown; issues?: SchemaIssue[] }) {
+    super(message, { cause: options?.cause });
+    this.name = 'ModelFormatError';
+    this.issues = options?.issues ?? [];
+  }
+}
+
+const TIMER_SHAPE = '{"type":"duration"|"date"|"cycle","value":"PT30M"}';
+const MAX_ISSUE_LINES = 5;
+const MAX_LISTED_VALUES = 10;
+
+function describeIssue(issue: SchemaIssue): string {
+  const path = issue.path
+    .map((key) => (typeof key === 'number' ? `[${key}]` : `.${String(key)}`))
+    .join('')
+    .replace(/^\./, '');
+  let expected = issue.message.replace(/^Invalid input: /, '');
+  if (issue.code === 'invalid_value') {
+    expected =
+      issue.values.length <= MAX_LISTED_VALUES
+        ? `one of ${issue.values.map((value) => JSON.stringify(value)).join('|')}`
+        : 'one of the allowed values from the schema';
+  }
+  const shape = issue.path.at(-1) === 'timer' ? `; use ${TIMER_SHAPE}` : '';
+  return `- ${path}: ${expected}${shape}`;
+}
+
+/** Failing paths with the expected type or shape, for the retry hint. Empty when there are none to name. */
+export function schemaIssueLines(error: unknown): string[] {
+  if (!(error instanceof ModelFormatError)) return [];
+  const lines = [...new Set(error.issues.map(describeIssue))];
+  if (lines.length <= MAX_ISSUE_LINES) return lines;
+  return [...lines.slice(0, MAX_ISSUE_LINES), `- (+${lines.length - MAX_ISSUE_LINES} more)`];
+}
 
 // Strip ```json ... ``` fences and find outermost JSON object.
 // Shared by llmTransport (production) and selfcheck (no store dependency).
@@ -87,16 +129,25 @@ export function preprocessRichGraph(raw: unknown): unknown {
   return obj;
 }
 
-export function parseRichGraph(text: string): RichGraphType {
+/** `onRepair` hears the near-misses fixed before validation (see richGraphRepair). */
+export function parseRichGraph(text: string, onRepair?: (repairs: string[]) => void): RichGraphType {
   const json = extractJson(text);
   let raw: unknown;
   try {
     raw = JSON.parse(json);
   } catch (error) {
-    throw new Error('Model returned malformed JSON. Please retry or rephrase the prompt.', {
+    throw new ModelFormatError('Model returned malformed JSON. Please retry or rephrase the prompt.', {
       cause: error,
     });
   }
-  const normalized = preprocessRichGraph(raw);
-  return RichGraph.parse(normalized);
+  const { value, repairs } = repairRichGraphJson(raw);
+  if (repairs.length > 0) onRepair?.(repairs);
+  const result = RichGraph.safeParse(preprocessRichGraph(value));
+  if (!result.success) {
+    throw new ModelFormatError(result.error.message, {
+      cause: result.error,
+      issues: result.error.issues,
+    });
+  }
+  return result.data;
 }

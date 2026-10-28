@@ -13,7 +13,7 @@ import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
 import { errorStatus } from './providerErrors';
 import { t } from '../i18n';
-import { extractJson, parseRichGraph } from './richGraphParse';
+import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
 import {
@@ -212,6 +212,19 @@ async function collectStream(
 const RICH_RETRY_HINT =
   'Your last response failed schema validation. Output ONLY the raw JSON object matching the RichGraph schema — no fences, no prose.';
 
+// Names what failed so the retry fixes it instead of rewriting blindly.
+const schemaRetryHint = (error: unknown): string => {
+  const lines = schemaIssueLines(error);
+  return lines.length
+    ? `${RICH_RETRY_HINT} These fields are wrong; fix them and keep everything else as is:\n${lines.join('\n')}`
+    : RICH_RETRY_HINT;
+};
+
+const parseGraph = (text: string): RichGraphType =>
+  parseRichGraph(text, (repairs) =>
+    recordDiagnostic('info', 'Output repaired', repairs.slice(0, 5).join('; ')),
+  );
+
 const TRUNCATION_HINT =
   'Your previous output was cut off by the output limit. Return the complete RichGraph JSON, compact: omit element descriptions and attributes.custom.';
 
@@ -255,7 +268,7 @@ async function generateRichGraph(
   }
 
   try {
-    return parseRichGraph(text);
+    return parseGraph(text);
   } catch (error) {
     if (opts?.signal?.aborted) throw error;
     recordDiagnostic(
@@ -264,12 +277,12 @@ async function generateRichGraph(
       (error instanceof Error ? error.message : String(error)).slice(0, 200),
     );
     const retry = await collectStream(
-      [...messages, { role: 'assistant', content: text }, { role: 'user', content: RICH_RETRY_HINT }],
+      [...messages, { role: 'assistant', content: text }, { role: 'user', content: schemaRetryHint(error) }],
       systemPrompt,
       customModel,
       opts,
     );
-    return parseRichGraph(retry.text);
+    return parseGraph(retry.text);
   }
 }
 

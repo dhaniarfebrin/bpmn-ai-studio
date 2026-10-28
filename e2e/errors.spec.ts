@@ -59,3 +59,27 @@ test('a prompt sent before the canvas mounts still renders', async ({ page }) =>
   await send(page, 'Create a simple process');
   await expect(page.locator('g.djs-shape[data-element-id="task"]')).toBeVisible({ timeout: 20_000 });
 });
+
+// A timer written as text that no repair can place. The mock fixes it only after the
+// retry hint names the failing path, so a render proves the hint carried the specifics.
+test('a schema failure is retried with the failing path and then renders', async ({ page }) => {
+  await openApp(page);
+  await send(page, 'mock-bad-timer');
+  await expect(page.locator('g.djs-shape[data-element-id="wait"]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('API Error')).toHaveCount(0);
+});
+
+test('a schema failure after the retry shows a plain message, not raw JSON', async ({ page }) => {
+  await openApp(page);
+  await send(page, 'mock-bad-timer-always');
+  await expect(
+    page.getByText("The AI's answer did not fit the diagram format. Try asking for one change at a time."),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Could not use the AI's answer")).toBeVisible();
+  await expect(page.getByText('API Error')).toHaveCount(0);
+  await expect(page.getByText('invalid_type')).toHaveCount(0);
+  // The raw details stay in diagnostics.
+  const diagnostics = await page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? '');
+  expect(diagnostics).toContain('Schema retry');
+  expect(diagnostics).toContain('invalid_type');
+});

@@ -398,4 +398,8 @@ export const en = {
   'backup.open': 'Back up now',
   // C2: session cost across models
   'chat.costPartial': '{cost} this session, models without a price not counted',
+  // L2: model output that does not fit the diagram format
+  'errors.badFormat':
+    "The AI's answer did not fit the diagram format. Try asking for one change at a time.",
+  'chat.formatError': "Could not use the AI's answer",
 } as const;

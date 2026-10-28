@@ -11,6 +11,7 @@ vi.mock('@/lib/providers/buildModelInstance', () => ({
 }));
 
 import { analyzeRichGraph, analyzeRichGraphFromImage, editRichGraph, historyBlock, streamLLMResponse } from './llmTransport';
+import { ModelFormatError } from './richGraphParse';
 import type { RichGraph } from './richGraphSchema';
 import { useAppStore } from '@/store/useAppStore';
 import { RICH_GRAPH_IMAGE_ADDENDUM } from './skill';
@@ -103,6 +104,58 @@ describe('llmTransport', () => {
       .mockResolvedValueOnce(result(validGraph));
     await analyzeRichGraph('make a process');
     expect(recordDiagnostic).toHaveBeenCalledWith('warn', 'Schema retry', expect.any(String));
+  });
+});
+
+describe('model output robustness', () => {
+  const withTimer = (timer: unknown) => {
+    const graph = JSON.parse(validGraph) as { elements: unknown[] };
+    graph.elements.push({
+      id: 'W',
+      type: 'bpmn:IntermediateCatchEvent',
+      name: 'Wait',
+      eventDefinition: 'timer',
+      timer,
+    });
+    return JSON.stringify(graph);
+  };
+  const retryHint = () => {
+    const messages = streamText.mock.calls[1][0].messages as { content: string }[];
+    return messages.at(-1)?.content ?? '';
+  };
+
+  it('repairs a timer written as text without a retry, and records it', async () => {
+    streamText.mockResolvedValueOnce(result(withTimer('PT30M')));
+    const graph = await analyzeRichGraph('make a process');
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(graph.elements[1].timer).toEqual({ type: 'duration', value: 'PT30M' });
+    expect(recordDiagnostic).toHaveBeenCalledWith('info', 'Output repaired', expect.stringContaining('elements[1].timer'));
+  });
+
+  it('tells the model which paths failed and the exact timer shape', async () => {
+    streamText
+      .mockResolvedValueOnce(result(withTimer('sometime tomorrow')))
+      .mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    const hint = retryHint();
+    expect(hint).toContain('failed schema validation');
+    expect(hint).toContain('- elements[1].timer: expected object, received string');
+    expect(hint).toContain('{"type":"duration"|"date"|"cycle","value":"PT30M"}');
+  });
+
+  it('keeps the plain hint when the answer was not JSON', async () => {
+    streamText
+      .mockResolvedValueOnce(result('not json at all'))
+      .mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    expect(retryHint()).toContain('Output ONLY the raw JSON');
+    expect(retryHint()).not.toContain('- ');
+  });
+
+  it('fails with a ModelFormatError when the retry is still wrong', async () => {
+    streamText.mockResolvedValue(result(withTimer('sometime tomorrow')));
+    await expect(analyzeRichGraph('make a process')).rejects.toBeInstanceOf(ModelFormatError);
+    expect(streamText).toHaveBeenCalledTimes(2);
   });
 });
 
