@@ -215,4 +215,38 @@ describe('runModel', () => {
     expect(outcome.graph.elements.map((element) => element.name)).toEqual(['Start', 'Approve', 'End']);
     expect(outcome.frozen).toBe(1);
   });
+
+  it('keeps a repair fix outside the scope when freezing it would block the render', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: ['task_review'], containers: false },
+    });
+    // The start event is already broken and outside the scope.
+    const broken = (taskName: string) => {
+      const value = graph(taskName);
+      value.elements[0] = { ...value.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+      return value;
+    };
+    vi.mocked(editRichGraph).mockResolvedValue(broken('Approve'));
+    const repaired = graph('Approve');
+    vi.mocked(repairRichGraph).mockResolvedValue(repaired);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: broken('Review'),
+    });
+
+    expect(repairRichGraph).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({ kind: 'graph', graph: repaired });
+    expect(
+      getDiagnostics().some(
+        (entry) =>
+          entry.level === 'warn' &&
+          entry.message === 'Freeze skipped' &&
+          entry.detail === 'repair needed out-of-scope changes: start',
+      ),
+    ).toBe(true);
+  });
 });

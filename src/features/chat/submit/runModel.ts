@@ -27,6 +27,12 @@ function looksLikeQuestion(prompt: string): boolean {
   return prompt.includes('?') || QUESTION_RE.test(prompt);
 }
 
+function semanticErrors(graph: RichGraph) {
+  return validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
+    (issue) => issue.severity === 'error',
+  );
+}
+
 // One bounded repair pass when deterministic validation would block the
 // render. The error text is fed back verbatim; a second failure falls
 // through to the normal blocker so the user sees the real issue.
@@ -35,15 +41,13 @@ async function repairIfInvalid(
   graph: RichGraph,
   prompt: string,
 ): Promise<RichGraph> {
-  const semanticErrors = validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
-    (issue) => issue.severity === 'error',
-  );
-  if (semanticErrors.length === 0) return graph;
+  const errors = semanticErrors(graph);
+  if (errors.length === 0) return graph;
   ctx.holdStatus(t('chat.progressRepair'));
   try {
     return await repairRichGraph(
       graph,
-      semanticErrors.map((issue) => issue.message),
+      errors.map((issue) => issue.message),
       prompt,
       ctx.model,
       { signal: ctx.signal },
@@ -176,8 +180,23 @@ export async function runModel(
   if (repaired !== result && baseGraph && scope) {
     // The repair reply is a full graph too: hold it to the same scope.
     const again = freezeOrSkip(baseGraph, repaired, scope);
-    frozen = again.skipped ? [] : [...new Set([...frozen, ...again.frozen])];
-    result = again.graph;
+    if (
+      again.frozen.length > 0 &&
+      semanticErrors(again.graph).length > 0 &&
+      semanticErrors(repaired).length === 0
+    ) {
+      // A valid diagram beats drift protection: keep the repair's fix.
+      recordDiagnostic(
+        'warn',
+        'Freeze skipped',
+        `repair needed out-of-scope changes: ${again.frozen.join(', ')}`,
+      );
+      frozen = [];
+      result = repaired;
+    } else {
+      frozen = again.skipped ? [] : [...new Set([...frozen, ...again.frozen])];
+      result = again.graph;
+    }
   } else {
     result = repaired;
   }
