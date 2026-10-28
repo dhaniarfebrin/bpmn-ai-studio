@@ -1,0 +1,893 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported coverage-valid.bpmn.",
+    "elements": [
+      {
+        "eventDefinition": "signal",
+        "id": "start",
+        "name": "Signal start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "manual",
+        "loop": {
+          "condition": "retry",
+          "maximum": 3,
+          "testBefore": true,
+          "type": "standard",
+        },
+        "name": "Manual check",
+        "type": "bpmn:ManualTask",
+      },
+      {
+        "attachedTo": "manual",
+        "eventDefinition": "error",
+        "id": "boundary",
+        "name": "Error",
+        "type": "bpmn:BoundaryEvent",
+      },
+      {
+        "id": "gateway",
+        "name": "Choose",
+        "type": "bpmn:InclusiveGateway",
+      },
+      {
+        "id": "send",
+        "name": "Send notice",
+        "type": "bpmn:SendTask",
+      },
+      {
+        "id": "recv",
+        "name": "Receive reply",
+        "type": "bpmn:ReceiveTask",
+      },
+      {
+        "eventDefinition": "timer",
+        "id": "timer",
+        "name": "Wait",
+        "timer": {
+          "type": "duration",
+          "value": "PT1H",
+        },
+        "type": "bpmn:IntermediateCatchEvent",
+      },
+      {
+        "eventDefinition": "terminate",
+        "id": "end",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "manual",
+      },
+      {
+        "from": "manual",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "gateway",
+      },
+      {
+        "from": "gateway",
+        "id": "f3",
+        "kind": "sequence",
+        "to": "send",
+      },
+      {
+        "from": "send",
+        "id": "f4",
+        "kind": "sequence",
+        "to": "timer",
+      },
+      {
+        "from": "timer",
+        "id": "f5",
+        "kind": "sequence",
+        "to": "end",
+      },
+      {
+        "from": "gateway",
+        "id": "f6",
+        "kind": "sequence",
+        "to": "recv",
+      },
+      {
+        "from": "recv",
+        "id": "f7",
+        "kind": "sequence",
+        "to": "end",
+      },
+      {
+        "from": "boundary",
+        "id": "f8",
+        "kind": "sequence",
+        "to": "end",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file coverage-valid.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "Process_Coverage",
+      "kind": "process",
+      "name": "coverage-valid",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported event-subprocess.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "work",
+        "name": "Do work",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "end",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "on_error",
+        "name": "Handle error",
+        "triggeredByEvent": true,
+        "type": "bpmn:SubProcess",
+      },
+      {
+        "eventDefinition": "error",
+        "id": "error_start",
+        "name": "Error",
+        "subprocessId": "on_error",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "recover",
+        "name": "Recover",
+        "subprocessId": "on_error",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "recovered",
+        "name": "Recovered",
+        "subprocessId": "on_error",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "error_start",
+        "id": "ef1",
+        "kind": "sequence",
+        "to": "recover",
+      },
+      {
+        "from": "recover",
+        "id": "ef2",
+        "kind": "sequence",
+        "to": "recovered",
+      },
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "work",
+      },
+      {
+        "from": "work",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "end",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file event-subprocess.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "event_subprocess_process",
+      "kind": "process",
+      "name": "event-subprocess",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture nested-boundary.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported nested-boundary.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "review",
+        "name": "Review",
+        "type": "bpmn:SubProcess",
+      },
+      {
+        "id": "review_start",
+        "name": "Start review",
+        "subprocessId": "review",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "check",
+        "name": "Check",
+        "subprocessId": "review",
+        "type": "bpmn:Task",
+      },
+      {
+        "attachedTo": "check",
+        "eventDefinition": "timer",
+        "id": "timeout",
+        "name": "Timeout",
+        "timer": {
+          "type": "duration",
+          "value": "PT5M",
+        },
+        "type": "bpmn:BoundaryEvent",
+      },
+      {
+        "id": "review_end",
+        "name": "Review done",
+        "subprocessId": "review",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "timeout_end",
+        "name": "Timed out",
+        "subprocessId": "review",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "end",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "review_start",
+        "id": "rf1",
+        "kind": "sequence",
+        "to": "check",
+      },
+      {
+        "from": "check",
+        "id": "rf2",
+        "kind": "sequence",
+        "to": "review_end",
+      },
+      {
+        "from": "timeout",
+        "id": "rf3",
+        "kind": "sequence",
+        "to": "timeout_end",
+      },
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "review",
+      },
+      {
+        "from": "review",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "end",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file nested-boundary.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "nested_boundary",
+      "kind": "process",
+      "name": "nested-boundary",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture nested-lanes.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported nested-lanes.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "laneId": "outer",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "review",
+        "laneId": "inner_a",
+        "name": "Review",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "approve",
+        "laneId": "inner_b",
+        "name": "Approve",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "end",
+        "laneId": "outer",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "review",
+      },
+      {
+        "from": "review",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "approve",
+      },
+      {
+        "from": "approve",
+        "id": "f3",
+        "kind": "sequence",
+        "to": "end",
+      },
+    ],
+    "lanes": [
+      {
+        "id": "outer",
+        "name": "Operations",
+        "order": 0,
+      },
+      {
+        "id": "inner_a",
+        "name": "Review",
+        "order": 0,
+        "parentLaneId": "outer",
+      },
+      {
+        "id": "inner_b",
+        "name": "Approve",
+        "order": 1,
+        "parentLaneId": "outer",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file nested-lanes.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "nested_lanes",
+      "kind": "process",
+      "name": "nested-lanes",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture partial-unsupported.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported partial-unsupported.bpmn.",
+    "elements": [
+      {
+        "id": "start_partial",
+        "name": "",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "task_partial",
+        "name": "Supported task",
+        "type": "bpmn:Task",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start_partial",
+        "id": "flow_partial_1",
+        "kind": "sequence",
+        "to": "task_partial",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file partial-unsupported.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "Process_partial",
+      "kind": "process",
+      "name": "partial-unsupported",
+    },
+    "version": 1,
+  },
+  "skipped": [
+    "bpmn:AdHocSubProcess adhoc_partial skipped: unsupported BPMN element",
+    "bpmn:SequenceFlow flow_partial_2 skipped: references skipped element adhoc_partial",
+  ],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture participant-message.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported participant-message.bpmn.",
+    "elements": [
+      {
+        "id": "customer_start",
+        "laneId": "Lane_pool_customer",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "customer_task",
+        "laneId": "Lane_pool_customer",
+        "name": "Request",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "customer_end",
+        "laneId": "Lane_pool_customer",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "supplier_start",
+        "laneId": "Lane_pool_supplier",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "supplier_receive",
+        "laneId": "Lane_pool_supplier",
+        "name": "Receive request",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "supplier_end",
+        "laneId": "Lane_pool_supplier",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "customer_start",
+        "id": "cf1",
+        "kind": "sequence",
+        "to": "customer_task",
+      },
+      {
+        "from": "customer_task",
+        "id": "cf2",
+        "kind": "sequence",
+        "to": "customer_end",
+      },
+      {
+        "from": "supplier_start",
+        "id": "sf1",
+        "kind": "sequence",
+        "to": "supplier_receive",
+      },
+      {
+        "from": "supplier_receive",
+        "id": "sf2",
+        "kind": "sequence",
+        "to": "supplier_end",
+      },
+      {
+        "from": "pool_customer",
+        "id": "mf1",
+        "kind": "message",
+        "to": "supplier_receive",
+      },
+      {
+        "from": "supplier_receive",
+        "id": "mf2",
+        "kind": "message",
+        "to": "pool_supplier",
+      },
+    ],
+    "lanes": [
+      {
+        "id": "Lane_pool_customer",
+        "name": "Customer",
+        "order": 0,
+        "poolId": "pool_customer",
+      },
+      {
+        "id": "Lane_pool_supplier",
+        "name": "Supplier",
+        "order": 0,
+        "poolId": "pool_supplier",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file participant-message.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "pools": [
+      {
+        "id": "pool_customer",
+        "name": "Customer",
+      },
+      {
+        "id": "pool_supplier",
+        "name": "Supplier",
+      },
+    ],
+    "process": {
+      "id": "customer_process",
+      "kind": "collaboration",
+      "name": "Customer",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [
+    "pool Customer had no lanes; added Lane_pool_customer",
+    "pool Supplier had no lanes; added Lane_pool_supplier",
+  ],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture transaction.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported transaction.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "booking",
+        "name": "Book seats",
+        "transaction": {
+          "method": "##Compensate",
+        },
+        "type": "bpmn:Transaction",
+      },
+      {
+        "id": "booking_start",
+        "name": "Start booking",
+        "subprocessId": "booking",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "reserve",
+        "name": "Reserve",
+        "subprocessId": "booking",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "booking_end",
+        "name": "Booked",
+        "subprocessId": "booking",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "end",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "booking_start",
+        "id": "bf1",
+        "kind": "sequence",
+        "to": "reserve",
+      },
+      {
+        "from": "reserve",
+        "id": "bf2",
+        "kind": "sequence",
+        "to": "booking_end",
+      },
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "booking",
+      },
+      {
+        "from": "booking",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "end",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file transaction.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "transaction_process",
+      "kind": "process",
+      "name": "transaction",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
+{
+  "graph": {
+    "description": "Imported sample.bpmn.",
+    "elements": [
+      {
+        "id": "Start",
+        "laneId": "Lane_Customer",
+        "name": "Order placed",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "Review",
+        "laneId": "Lane_Sales",
+        "name": "Review order",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "attachedTo": "Review",
+        "eventDefinition": "timer",
+        "id": "Timer",
+        "laneId": "Lane_Sales",
+        "name": "No reply in 48h",
+        "timer": {
+          "type": "duration",
+          "value": "PT48H",
+        },
+        "type": "bpmn:BoundaryEvent",
+      },
+      {
+        "id": "Escalate",
+        "laneId": "Lane_Sales",
+        "name": "Escalate to manager",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "EndEscalated",
+        "laneId": "Lane_Sales",
+        "name": "Order escalated",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "Gw",
+        "laneId": "Lane_Sales",
+        "name": "Order approved?",
+        "type": "bpmn:ExclusiveGateway",
+      },
+      {
+        "id": "Ship",
+        "laneId": "Lane_Sales",
+        "name": "Ship order",
+        "type": "bpmn:ServiceTask",
+      },
+      {
+        "id": "Receive",
+        "laneId": "Lane_Customer",
+        "name": "Receive order",
+        "type": "bpmn:ReceiveTask",
+      },
+      {
+        "id": "EndDone",
+        "laneId": "Lane_Customer",
+        "name": "Order delivered",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "Reject",
+        "laneId": "Lane_Sales",
+        "name": "Send rejection notice",
+        "type": "bpmn:SendTask",
+      },
+      {
+        "id": "EndRejected",
+        "laneId": "Lane_Sales",
+        "name": "Order rejected",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "Data",
+        "name": "Order form",
+        "type": "bpmn:DataObjectReference",
+      },
+    ],
+    "flows": [
+      {
+        "from": "Start",
+        "id": "F1",
+        "kind": "sequence",
+        "to": "Review",
+      },
+      {
+        "from": "Review",
+        "id": "F2",
+        "kind": "sequence",
+        "to": "Gw",
+      },
+      {
+        "condition": "approved",
+        "from": "Gw",
+        "id": "F3",
+        "kind": "sequence",
+        "label": "Approved",
+        "to": "Ship",
+      },
+      {
+        "default": true,
+        "from": "Gw",
+        "id": "F4",
+        "kind": "sequence",
+        "label": "Rejected",
+        "to": "Reject",
+      },
+      {
+        "from": "Ship",
+        "id": "F5",
+        "kind": "sequence",
+        "to": "Receive",
+      },
+      {
+        "from": "Receive",
+        "id": "F6",
+        "kind": "sequence",
+        "to": "EndDone",
+      },
+      {
+        "from": "Reject",
+        "id": "F7",
+        "kind": "sequence",
+        "to": "EndRejected",
+      },
+      {
+        "from": "Timer",
+        "id": "F8",
+        "kind": "sequence",
+        "to": "Escalate",
+      },
+      {
+        "from": "Escalate",
+        "id": "F9",
+        "kind": "sequence",
+        "to": "EndEscalated",
+      },
+      {
+        "from": "Data",
+        "id": "F10",
+        "kind": "association",
+        "to": "Review",
+      },
+    ],
+    "lanes": [
+      {
+        "id": "Lane_Customer",
+        "name": "Customer",
+        "order": 0,
+        "poolId": "Participant_1",
+      },
+      {
+        "id": "Lane_Sales",
+        "name": "Sales",
+        "order": 1,
+        "poolId": "Participant_1",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file sample.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "pools": [
+      {
+        "id": "Participant_1",
+        "name": "Order fulfilment",
+      },
+    ],
+    "process": {
+      "id": "Process_1",
+      "kind": "collaboration",
+      "name": "Order fulfilment",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > rejects invalid XML 1`] = `
+{
+  "issues": [
+    "not valid BPMN XML: unparsable content <not-xml detected
+	line: 0
+	column: 0
+	nested error: unclosed tag",
+  ],
+  "message": "Cannot import BPMN: not valid BPMN XML: unparsable content <not-xml detected
+	line: 0
+	column: 0
+	nested error: unclosed tag",
+}
+`;
+
+exports[`importBpmnXml characterization > rejects two collaborations 1`] = `
+{
+  "issues": [
+    "multiple collaborations are not supported (2)",
+    "process Process_2 is not referenced by a participant",
+  ],
+  "message": "Cannot import BPMN: multiple collaborations are not supported (2) (+1 more)",
+}
+`;
+
+exports[`importBpmnXml characterization > reports many issues in order 1`] = `
+{
+  "issues": [
+    "element A belongs to multiple lanes",
+    "sequence flow F2 crosses a subprocess boundary",
+    "sequence flow F3 has an unresolved endpoint",
+    "sequence flow F4 has an unresolved endpoint",
+  ],
+  "message": "Cannot import BPMN: element A belongs to multiple lanes (+3 more)",
+}
+`;
