@@ -1,13 +1,22 @@
+import { restoreParticipantOrder } from './restoreParticipantOrder';
+
 export type AutoLayoutResult =
   | { ok: true; xml: string; warnings: string[] }
   | { ok: false; error: string };
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
-export function autoLayoutXml(
+// The library stacks pools by message-flow score; put them back in declared order here so that
+// everything downstream (validation, import) sees the order the graph declares.
+export async function autoLayoutXml(
   xml: string,
   opts: { timeoutMs?: number } = {},
 ): Promise<AutoLayoutResult> {
+  const result = await layoutXml(xml, opts);
+  return result.ok ? { ...result, xml: await restoreParticipantOrder(result.xml) } : result;
+}
+
+function layoutXml(xml: string, opts: { timeoutMs?: number }): Promise<AutoLayoutResult> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   if (typeof window === 'undefined' || typeof Worker === 'undefined') {

@@ -273,7 +273,7 @@ Findings from the task reviews and the final review that were accepted and not f
 
 ## Follow-up ideas
 
-- **Restore participant order after auto-layout instead of rejecting.** `bpmn-auto-layout` reorders pools by message-flow score, so about 12% of multi-pool graphs with message flows fail `validateLayoutXml` (`participant-order`) and fall back to base geometry with an amber warning (KNOWN-ISSUES #13). Instead of rejecting, reorder the laid-out participants back to the declared order in `src/lib/autoLayout.ts` and re-validate. Check it against `participant-order.bpmn` and the round-trip property test, which can then drop its `participant-order` allowance.
+None open. The participant-order restore that was listed here shipped (KNOWN-ISSUES #13).
 
 ## Definition of done for this round
 
