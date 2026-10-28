@@ -138,7 +138,7 @@ function newEntry(name: string): DiagramEntry {
 export function createDiagram(name: string): DiagramEntry {
   const state = read();
   const entry = newEntry(name);
-  write({ ...state, diagrams: [...state.diagrams, entry] });
+  if (!tryWrite({ ...state, diagrams: [...state.diagrams, entry] })) throw new Error(t('errors.storageFull'));
   return entry;
 }
 

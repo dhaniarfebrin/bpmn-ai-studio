@@ -14,7 +14,7 @@ import {
   scopedKey,
   setActiveDiagramId,
 } from './workspace';
-import { setCurrentLocale } from '../i18n';
+import { setCurrentLocale, t } from '../i18n';
 
 beforeEach(() => {
   localStorage.clear();
@@ -29,6 +29,14 @@ describe('workspace', () => {
       { id: 'default', name: 'Untitled diagram', updatedAt: expect.any(String) },
     ]);
     expect(getActiveDiagramId()).toBe('default');
+  });
+
+  it('throws and keeps the list when storage is full while creating', () => {
+    const full = new DOMException('Quota exceeded', 'QuotaExceededError');
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw full; });
+    expect(() => createDiagram('Second')).toThrow(t('errors.storageFull'));
+    spy.mockRestore();
+    expect(listDiagrams()).toHaveLength(1);
   });
 
   it('scopes keys by active diagram', () => {

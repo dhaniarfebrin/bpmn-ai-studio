@@ -10,7 +10,7 @@ export function errorStatus(error: unknown, depth = 0): number | undefined {
 
 function isFetchFailure(error: unknown, depth = 0): boolean {
   if (!error || typeof error !== 'object' || depth > 3) return false;
-  if (error instanceof TypeError && /fetch/i.test(error.message)) return true;
+  if (error instanceof TypeError && /fetch|load failed/i.test(error.message)) return true;
   const e = error as Record<string, unknown>;
   return isFetchFailure(e.cause ?? e.lastError, depth + 1);
 }
