@@ -21,6 +21,9 @@ test('an edit that changes nothing says so and writes nothing', async ({ page })
   const updatedAt = await storedUpdatedAt(page);
   expect(updatedAt).not.toBeNull();
 
+  // No mock branch matches this request: the plan answers needsFullGraph and
+  // editGraph's catch-all returns the state unchanged (only `description`
+  // differs). A new generic default branch in the mock would change what this proves.
   await submit(page, 'change nothing please');
 
   const last = await page.evaluate(() => {
@@ -33,6 +36,7 @@ test('an edit that changes nothing says so and writes nothing', async ({ page })
   // The toast must not look like a success.
   await expect(page.locator('[role=status] [data-icon="info"]')).toBeVisible();
   await expect(page.locator('[role=status] [data-icon="success"]')).toHaveCount(0);
+  // Guard only, not red evidence: base never snapshotted a no-op either.
   await expect(undoButton(page)).toHaveAttribute('aria-label', /1 saved/);
   expect(await storedUpdatedAt(page)).toBe(updatedAt);
 });

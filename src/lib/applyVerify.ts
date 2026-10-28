@@ -73,6 +73,11 @@ export function describeOp(op: GraphOp): string {
 // Empty array means the canvas matches.
 export async function semanticMismatches(liveXml: string, target: RichGraph): Promise<string[]> {
   const { graph: live } = await importBpmnXml(liveXml);
+  return semanticGraphMismatches(live, target);
+}
+
+// The same comparison for a canvas graph that is already imported.
+export function semanticGraphMismatches(live: RichGraph, target: RichGraph): string[] {
   const prepared = (g: RichGraph) => comparableGraph(normalizeRichGraph(g).graph);
   const liveSide = prepared(alignContainerIds(live, target));
   const targetSide = prepared(target);

@@ -79,6 +79,31 @@ describe('checkAppliedState', () => {
     expect(mismatches.some((m) => m.includes('task'))).toBe(true);
   });
 
+  // Graphs the renderer cannot round-trip exactly: the canvas matches what the
+  // stored graph renders to, so this is a renderer limit, not a divergence.
+  it.each([
+    [
+      'two pools, no lanes, lane-less elements',
+      (): RichGraph => ({
+        ...twoPools(),
+        lanes: [],
+        elements: twoPools().elements.map((e) => ({ ...e, laneId: undefined })),
+      }),
+    ],
+    [
+      'one pool, no lanes, lane-less elements',
+      (): RichGraph => ({
+        ...twoPools(),
+        pools: [{ id: 'Pool_1', name: 'Co' }],
+        lanes: [],
+        elements: twoPools().elements.map((e) => ({ ...e, laneId: undefined })),
+      }),
+    ],
+  ])('reports nothing for %s rendered as is', async (_label, make) => {
+    const g = make();
+    expect(await checkAppliedState({ liveXml: render(g), stored: g, applied: g })).toEqual([]);
+  });
+
   it('has no false positives on any fixture round trip', async () => {
     const files = ['src/lib/fixtures', 'e2e/fixtures'].flatMap((dir) =>
       readdirSync(dir)

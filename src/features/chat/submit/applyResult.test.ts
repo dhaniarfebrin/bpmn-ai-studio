@@ -103,18 +103,6 @@ describe('applyResult container-only changes', () => {
     expect(healIfDiverged).toHaveBeenCalledWith(ctx.modeler, stored, sync.applied, 'apply');
   });
 
-  it('a failed heal reports a render error instead of success', async () => {
-    const previous = base();
-    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Customer' }] };
-    const { ctx, sync } = setup(previous);
-    vi.mocked(healIfDiverged).mockRejectedValueOnce(new Error('boom'));
-
-    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
-
-    expect(outcome).toEqual({ kind: 'failed', renderError: expect.stringContaining('boom') });
-    expect(ctx.notify).not.toHaveBeenCalled();
-  });
-
   it('asks before adding a pool and names it in the review', async () => {
     const previous = base();
     const result = { ...base(), pools: [...previous.pools!, { id: 'Pool_2', name: 'Client' }] };

@@ -5,16 +5,23 @@ import {
   restoreCanvasPositions,
   type ShapePosition,
 } from '@/features/bpmn/canvasSync';
-import { sameContainerStructure } from '@/lib/graphDiff';
+import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { sameContainerStructure } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { checkAppliedState } from '@/lib/stateInvariant';
 import type { AppliedCanvas } from './types';
 
+// Circuit breaker: each stored revision is healed at most once. A mismatch
+// that survives a heal is logged as persistent and never re-rendered again.
+// ponytail: grows by one key per healed revision; only divergent ones count.
+const healedRevisions = new Set<string>();
+
 // Call only right after a programmatic canvas change: the stored graph is the
 // truth, so a divergent canvas is re-rendered from it. Pass checkCanvas false
 // when the canvas may hold a manual draft: that draft is never discarded, so
-// only the applied graph is re-synced. Returns true when it healed.
+// only the applied graph is re-synced. Never throws: a failed heal is logged
+// and the committed state stays. Returns true when it healed.
 export async function healIfDiverged(
   modeler: unknown,
   stored: RichGraph,
@@ -22,22 +29,44 @@ export async function healIfDiverged(
   reason: string,
   { checkCanvas = true }: { checkCanvas?: boolean } = {},
 ): Promise<boolean> {
-  const liveXml = checkCanvas ? await readXml(modeler) : null;
+  const check = async () =>
+    checkAppliedState({
+      liveXml: checkCanvas ? await readXml(modeler) : null,
+      stored,
+      applied: applied.graph(),
+    });
   const appliedGraph = applied.graph();
-  const mismatches = await checkAppliedState({ liveXml, stored, applied: appliedGraph });
+  const mismatches = await check();
   if (mismatches.length === 0) return false;
+  const revision = stored.meta.updatedAt;
+  if (healedRevisions.has(revision)) return false;
+  healedRevisions.add(revision);
   recordDiagnostic('warn', 'State divergence', `${reason}: ${mismatches.join('; ')}`);
   if (!checkCanvas) {
     applied.commitGraph(stored);
     return true;
   }
-  // Same containers: shapes keep their (possibly manual) positions, as in applyResult.
-  const positions =
-    appliedGraph && sameContainerStructure(appliedGraph, stored)
-      ? captureCanvasPositions(modeler)
-      : new Map<string, ShapePosition>();
-  await renderToModeler(modeler, stored);
-  restoreCanvasPositions(modeler, positions);
-  applied.commitApplied(stored, await readXml(modeler));
+  try {
+    // Same containers: shapes keep their (possibly manual) positions, as in applyResult.
+    const positions =
+      appliedGraph && sameContainerStructure(appliedGraph, stored)
+        ? captureCanvasPositions(modeler)
+        : new Map<string, ShapePosition>();
+    // The position restore moves shapes; it must not become a manual draft.
+    await runProgrammaticRender(async () => {
+      await renderToModeler(modeler, stored);
+      restoreCanvasPositions(modeler, positions);
+      markProgrammaticCanvasXml(await readXml(modeler));
+    });
+    applied.commitApplied(stored, await readXml(modeler));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    recordDiagnostic('error', 'State heal failed', `${reason}: ${message}`);
+    return false;
+  }
+  const remaining = await check();
+  if (remaining.length > 0) {
+    recordDiagnostic('warn', 'State divergence persists', `${reason}: ${remaining.join('; ')}`);
+  }
   return true;
 }

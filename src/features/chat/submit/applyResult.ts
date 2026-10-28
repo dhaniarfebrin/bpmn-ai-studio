@@ -250,15 +250,8 @@ export async function applyResult(
     },
   );
   setRichGraph(nextGraph);
-  if (canvasReplaced) {
-    // A divergence is healed from the stored graph before success is shown.
-    try {
-      await healIfDiverged(modeler, nextGraph, applied, 'apply');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return { kind: 'failed', renderError: t('errors.renderFailed', { message: msg }) };
-    }
-  }
+  // A divergence is healed from the stored graph before success is shown.
+  if (canvasReplaced) await healIfDiverged(modeler, nextGraph, applied, 'apply');
 
   if (incrementalApplied && syncWarnings.length > 0) {
     const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
