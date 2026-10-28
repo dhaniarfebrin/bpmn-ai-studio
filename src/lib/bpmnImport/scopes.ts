@@ -1,0 +1,76 @@
+import { BpmnImportError } from './errors';
+import type { RichGraphPool } from '../richGraphSchema';
+import type { ImportContext } from './context';
+import { list, refId, text, type ModdleElement } from './xml';
+
+/**
+ * Resolves the collaboration, its participants and the process scopes to read.
+ * Returns the collaboration (if any); pools and scopes are appended to `ctx`.
+ */
+export function resolveScopes(
+  ctx: ImportContext,
+  rootElements: ModdleElement[],
+): ModdleElement | undefined {
+  const { issues, fail, pools, scopes } = ctx;
+  const processes = rootElements.filter((element) => element.$type === 'bpmn:Process');
+  const collaborations = rootElements.filter((element) => element.$type === 'bpmn:Collaboration');
+
+  if (processes.length === 0) {
+    throw new BpmnImportError(['no bpmn:process found']);
+  }
+  if (collaborations.length > 1) {
+    fail(`multiple collaborations are not supported (${collaborations.length})`);
+  }
+
+  const collaboration = collaborations[0];
+  const participants = collaboration ? list(collaboration, 'participants') : [];
+  const processById = new Map(processes.map((process) => [process.id, process] as const));
+
+  if (participants.length === 0 && processes.length > 1) {
+    fail(`multiple processes require a collaboration with participants (${processes.length})`);
+  }
+  if (participants.length > 0 && !collaboration) {
+    fail('participants found without a collaboration');
+  }
+
+  const usedProcessIds = new Set<string>();
+
+  if (participants.length > 0) {
+    for (const participant of participants) {
+      const processId = refId(participant, 'processRef');
+      if (!processId) {
+        fail(`participant ${participant.id ?? '?'} has no processRef`);
+        continue;
+      }
+      const process = processById.get(processId);
+      if (!process) {
+        fail(`participant ${participant.id ?? '?'} references missing process ${processId}`);
+        continue;
+      }
+      if (usedProcessIds.has(processId)) {
+        fail(`process ${processId} is referenced by more than one participant`);
+        continue;
+      }
+      usedProcessIds.add(processId);
+      const pool: RichGraphPool = {
+        id: participant.id ?? `Pool_${processId}`,
+        name: text(participant, 'name') ?? text(process, 'name') ?? processId,
+      };
+      pools.push(pool);
+      scopes.push({ process, pool, poolId: pool.id, firstLaneId: undefined });
+    }
+    for (const process of processes) {
+      if (process.id && !usedProcessIds.has(process.id)) {
+        fail(`process ${process.id} is not referenced by a participant`);
+      }
+    }
+  } else {
+    const process = processes[0];
+    scopes.push({ process, pool: undefined, poolId: undefined, firstLaneId: undefined });
+  }
+
+  if (scopes.length === 0) {
+    throw new BpmnImportError(issues.length > 0 ? issues : ['no process could be resolved']);
+  }
+  return collaboration;
+}
