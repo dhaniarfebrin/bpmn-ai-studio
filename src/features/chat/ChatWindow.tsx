@@ -7,8 +7,11 @@ import { CompletionToast } from './components/CompletionToast';
 import { EmptyState } from './components/EmptyState';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
+import { estimateCost, formatCost } from '@/lib/modelPricing';
+import { useT } from '@/i18n';
 
 export function ChatWindow() {
+  const t = useT();
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // The prompt box is disabled until the loading state commits, so a focus
@@ -24,6 +27,13 @@ export function ChatWindow() {
   }, [state.isLoading]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
+  const sessionInput = useAppStore((store) => store.sessionInput);
+  const sessionOutput = useAppStore((store) => store.sessionOutput);
+  const sessionCost = estimateCost(state.provider, state.selectedModel || state.defaultModel, {
+    input: sessionInput,
+    output: sessionOutput,
+  });
+  const costLabel = sessionCost === null ? null : t('chat.cost', { cost: formatCost(sessionCost) });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -81,6 +91,7 @@ export function ChatWindow() {
         snapshotCount={state.snapshotCount}
         canRedo={state.canRedo}
         usageLabel={usageLabel}
+        costLabel={costLabel}
         onRestore={() => void actions.restorePrevious()}
         onRedo={() => void actions.redoPrevious()}
         onSubmit={handleSubmit}

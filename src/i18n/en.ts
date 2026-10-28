@@ -384,4 +384,7 @@ export const en = {
   'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
+  // S4: approximate session cost
+  'chat.cost': '{cost} this session',
+  'chat.costTitle': "Approximate. Your provider's billing page is the real number.",
 } as const;

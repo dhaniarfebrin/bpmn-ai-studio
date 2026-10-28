@@ -399,4 +399,7 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
+  // S4: approximate session cost
+  'chat.cost': '{cost} sesi ini',
+  'chat.costTitle': 'Perkiraan saja. Angka sebenarnya ada di halaman tagihan penyedia AI Anda.',
 };
