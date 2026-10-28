@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collab">
+    <bpmn:participant id="P1" name="Customer" processRef="Proc1" />
+    <bpmn:participant id="P2" name="Supplier" processRef="Proc2" />
+    <bpmn:messageFlow id="m1" sourceRef="P2" targetRef="t2" />
+  </bpmn:collaboration>
+  <bpmn:process id="Proc1" isExecutable="false">
+    <bpmn:laneSet id="LS1">
+      <bpmn:lane id="L1" name="Front desk" />
+      <bpmn:lane id="L2" name="Orders">
+        <bpmn:flowNodeRef>s1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>t3</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L3" name="Archive">
+        <bpmn:flowNodeRef>e1</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="s1" name="Order placed" />
+    <bpmn:manualTask id="t1" name="Check order" />
+    <bpmn:sendTask id="t2" name="Confirm order" />
+    <bpmn:userTask id="t3" name="Approve order" />
+    <bpmn:endEvent id="e1" name="Order filed" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s1" targetRef="t1" />
+    <bpmn:sequenceFlow id="f2" sourceRef="t1" targetRef="t2" />
+    <bpmn:sequenceFlow id="f3" sourceRef="t2" targetRef="t3" />
+    <bpmn:sequenceFlow id="f4" sourceRef="t3" targetRef="e1" />
+  </bpmn:process>
+  <bpmn:process id="Proc2" isExecutable="false">
+    <bpmn:laneSet id="LS2" />
+  </bpmn:process>
+</bpmn:definitions>

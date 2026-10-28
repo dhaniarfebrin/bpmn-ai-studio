@@ -203,11 +203,13 @@ Artifact coverage is four fixtures plus one live two-pool graph (README: Live ve
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
-### 13. Auto-layout rejects some multi-pool diagrams on participant order — P2
+### 13. Auto-layout rejected some multi-pool diagrams on participant order — resolved
 
-`bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so the laid-out XML can list participants in a different order than the collaboration declares. `validateLayoutXml` rejects that (`participant-order`), and the app falls back to the base geometry with the amber warning. The round-trip property test (`src/lib/roundTrip.property.test.ts`) allows this rejection only for graphs with message flows and measured it at about 12% of generated multi-pool graphs with message flows. The same fallback covers elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs; the generator keeps elements in leaf lanes to avoid it. The diagram is still correct and editable, only less tidy.
+`bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so its output could list participants in a different order than the collaboration declares. `validateLayoutXml` rejected that (`participant-order`) and the app fell back to the base geometry with the amber warning. In a seeded run of 3000 generated pooled graphs, 854 laid-out results had the wrong order.
 
-Fix direction: restore the declared participant order after layout instead of rejecting (recorded in [FUTURE.md](FUTURE.md)), or take an engine fix when a stable 2.x ships (see #6).
+`autoLayoutXml` now runs `restoreParticipantOrder` (`src/lib/restoreParticipantOrder.ts`, routing in `src/lib/messageRoute.ts`) on every library result. It restacks the pool bands in declared order with the gaps the library drew, moves each pool's shapes, labels and sequence flows with its band, and reroutes the message flows that cross pools (a straight line, one jog in the gap between pools, or the cheapest orthogonal detour; the label position of a rerouted message flow is dropped and bpmn-js places it). Validation then runs on the restored XML as before. Anything it does not fully understand (an element with no known pool, overlapping pool bands, no clear route) comes back unchanged, so the old rejection and fallback still apply. In the same seeded run all 854 wrong-order layouts were restored with no new validation issue, as were 922 more in runs that add data objects, annotations, subprocesses and boundary events. Evidence: `src/lib/restoreParticipantOrder.test.ts`, `src/lib/messageRoute.test.ts`, and `src/lib/roundTrip.property.test.ts`, which no longer allows `participant-order`.
+
+Still open, and not an order problem: elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs and can route an edge through a gateway (`edge-through-shape`). Those fall back to the base geometry with the amber warning; the generator keeps elements in leaf lanes to avoid the overlap.
 
 ### 14. Pool name locks do not work — P3
 

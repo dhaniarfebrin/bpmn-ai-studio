@@ -48,15 +48,14 @@ describe('render pipeline round trip (seeded random graphs)', () => {
     const layout = await autoLayoutXml(baseXml);
     if (!layout.ok) throw new Error(`seed ${seed}: auto-layout failed: ${layout.error}`);
     const check = await validateLayoutXml(layout.xml);
-    // bpmn-auto-layout (pinned alpha) has two known limits that validateLayoutXml rejects; canvasSync
-    // then falls back to the base XML, which the check above already covers:
-    // - it reorders pools by message-flow score (participant-order);
-    // - with nested lanes it can route an edge through a gateway (edge-through-shape).
-    // Anything else, or either code on a graph without that feature, is a real failure.
-    const allowed = new Set<string>([
-      ...(graph.flows.some((flow) => flow.kind === 'message') ? ['participant-order'] : []),
-      ...((graph.lanes ?? []).some((lane) => lane.parentLaneId !== undefined) ? ['edge-through-shape'] : []),
-    ]);
+    // bpmn-auto-layout (pinned alpha) has a known limit that validateLayoutXml rejects; canvasSync
+    // then falls back to the base XML, which the check above already covers: with nested lanes it
+    // can route an edge through a gateway (edge-through-shape). Anything else, or that code on a
+    // graph without nested lanes, is a real failure. Pool order (participant-order) is restored
+    // by autoLayoutXml and is never allowed.
+    const allowed = new Set<string>(
+      (graph.lanes ?? []).some((lane) => lane.parentLaneId !== undefined) ? ['edge-through-shape'] : [],
+    );
     const unexpected = check.issues.filter((issue) => !allowed.has(issue.code));
     expect(unexpected, `seed ${seed}: layout validation`).toEqual([]);
     if (check.ok) await expectSameSignature(seed, 'auto-layout', layout.xml, graph);
