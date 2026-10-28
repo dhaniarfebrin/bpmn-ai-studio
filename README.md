@@ -300,7 +300,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 180 Vitest tests in 28 files, and `npx playwright test` lists 67 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 181 Vitest tests in 28 files, and `npx playwright test` lists 67 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
 
 Selfcheck files (16):
 
