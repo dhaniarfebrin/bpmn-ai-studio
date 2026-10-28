@@ -402,4 +402,9 @@ export const id: Record<keyof typeof en, string> = {
   // S4: approximate session cost
   'chat.cost': '{cost} sesi ini',
   'chat.costTitle': 'Perkiraan saja. Angka sebenarnya ada di halaman tagihan penyedia AI Anda.',
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Ingat key di browser ini',
+  'settings.rememberKeyHelp':
+    'Memakai komputer bersama? Matikan pilihan ini. Key akan dilupakan saat Anda menutup tab.',
 };

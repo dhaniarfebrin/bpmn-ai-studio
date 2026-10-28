@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, type PersistStorage } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -17,6 +17,46 @@ function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: 
   return !!apiKey;
 }
 
+// With rememberKey off, the key never reaches localStorage: it lives in sessionStorage
+// (same tab, gone on close). Derived from state on every write, so toggling needs no extra code.
+const SESSION_KEY = 'bpmn-ai-session-key';
+
+function guard<T>(fn: () => T): T | null {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+}
+
+function keyAwareStorage<S extends { apiKey: string; rememberKey: boolean }>(): PersistStorage<S> {
+  return {
+    getItem: (name) => {
+      const raw = guard(() => localStorage.getItem(name));
+      const value = raw ? guard(() => JSON.parse(raw) as { state: S; version?: number }) : null;
+      if (!value) return null;
+      if (value.state.rememberKey === false) {
+        value.state.apiKey = guard(() => sessionStorage.getItem(SESSION_KEY)) ?? '';
+      }
+      return value;
+    },
+    setItem: (name, value) => {
+      const remember = value.state.rememberKey !== false;
+      const { apiKey } = value.state;
+      guard(() => {
+        if (!remember && apiKey) sessionStorage.setItem(SESSION_KEY, apiKey);
+        else sessionStorage.removeItem(SESSION_KEY);
+      });
+      const stored = remember ? value : { ...value, state: { ...value.state, apiKey: '' } };
+      guard(() => localStorage.setItem(name, JSON.stringify(stored)));
+    },
+    removeItem: (name) => {
+      guard(() => localStorage.removeItem(name));
+      guard(() => sessionStorage.removeItem(SESSION_KEY));
+    },
+  };
+}
+
 function normalizeRichGraph(g: RichGraph): RichGraph {
   return {
     ...g,
@@ -27,6 +67,8 @@ function normalizeRichGraph(g: RichGraph): RichGraph {
 interface AppState {
   provider: ProviderId;
   apiKey: string;
+  rememberKey: boolean;
+  setRememberKey: (remember: boolean) => void;
   isConfigured: boolean;
   hasAcknowledgedPrivacy: boolean;
   acknowledgePrivacy: () => void;
@@ -61,6 +103,8 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       provider: 'deepseek',
       apiKey: '',
+      rememberKey: true,
+      setRememberKey: (remember: boolean) => set({ rememberKey: remember }),
       isConfigured: false,
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
@@ -129,6 +173,12 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'bpmn-ai-storage',
+      storage: keyAwareStorage(),
+      // A session-only key may be gone after a restart, so it cannot stay "configured".
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<AppState>) };
+        return { ...merged, isConfigured: merged.isConfigured && !!merged.apiKey };
+      },
       partialize: (state) => {
         const {
           richGraph: _r,

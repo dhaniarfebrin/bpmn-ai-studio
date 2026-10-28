@@ -387,4 +387,9 @@ export const en = {
   // S4: approximate session cost
   'chat.cost': '{cost} this session',
   'chat.costTitle': "Approximate. Your provider's billing page is the real number.",
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Remember key on this browser',
+  'settings.rememberKeyHelp':
+    'Using a shared computer? Turn this off. The key is then forgotten when you close the tab.',
 } as const;
