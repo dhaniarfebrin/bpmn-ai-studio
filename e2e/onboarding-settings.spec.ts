@@ -1,0 +1,136 @@
+import { test, expect } from '@playwright/test';
+import {
+  MOCK_BASE_URL,
+  openApp,
+} from './helpers';
+
+test('shows the privacy gate before the first prompt', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: '',
+          isConfigured: false,
+          hasAcknowledgedPrivacy: false,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+
+  await expect(page.getByRole('dialog')).toContainText('Before you start');
+  await expect(page.getByText(/Prompts and diagram content are sent/i)).toBeVisible();
+  await page.getByRole('button', { name: 'I understand' }).click();
+  await expect(page.getByRole('dialog')).toContainText('AI Provider Configuration');
+
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
+  );
+  expect(stored.hasAcknowledgedPrivacy).toBe(true);
+});
+
+test('loads a sample diagram without an API key', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: '',
+          isConfigured: false,
+          hasAcknowledgedPrivacy: false,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'I understand' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('AI Provider Configuration');
+  await dialog.getByRole('button', { name: 'Explore sample' }).click();
+
+  await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 15_000 });
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('textarea[placeholder="Configure API key in settings first"]')).toBeVisible();
+});
+
+test('auto-grows the prompt up to its max height', async ({ page }) => {
+  await openApp(page);
+  const input = page.locator('textarea[placeholder^="Describe"]');
+  const initialHeight = (await input.boundingBox())?.height ?? 0;
+  await input.fill('line one\nline two\nline three\nline four\nline five\nline six\nline seven');
+  await expect
+    .poll(async () => (await input.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(initialHeight + 20);
+  const grownHeight = (await input.boundingBox())?.height ?? 0;
+  expect(grownHeight).toBeLessThanOrEqual(132);
+  await input.fill('one line');
+  await expect
+    .poll(async () => (await input.boundingBox())?.height ?? 0)
+    .toBeLessThan(grownHeight - 20);
+});
+
+test('shows the stored provider, tests the connection and clears the API key', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#provider')).toHaveValue('router');
+  await expect(dialog.locator('#base-url')).toHaveValue(MOCK_BASE_URL);
+  await expect(dialog.getByPlaceholder('Model ID (e.g. openai/gpt-4o)')).toHaveValue('mock');
+
+  await dialog.locator('#api-key').fill('test-key');
+  await dialog.getByRole('button', { name: 'Test connection' }).click();
+  await expect(dialog.getByText('Connection OK')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Clear stored key' }).click();
+
+  await expect(page.locator('textarea[placeholder="Configure API key in settings first"]')).toBeVisible();
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
+  );
+  expect(stored.apiKey).toBe('');
+});
+
+test('marks built-in model defaults when the provider list is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'openai',
+          apiKey: 'test-key',
+          isConfigured: true,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+
+  await expect(page.getByText('Model list unavailable', { exact: false })).toBeVisible();
+  await expect(page.locator('#model-float')).toHaveValue('');
+});
