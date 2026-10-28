@@ -1,4 +1,4 @@
-import { isActivity, issue, type RuleContext } from './context';
+import { issue, type RuleContext } from './context';
 
 const EVENT_TYPES: Record<string, true> = {
   'bpmn:StartEvent': true,
@@ -121,41 +121,6 @@ export function checkEventDefinitions(ctx: RuleContext): void {
           `${element.id} has timer details but is not a timer event`,
           { elementId: element.id },
         ),
-      );
-    }
-  }
-}
-
-export function checkCompensation(ctx: RuleContext): void {
-  const { issues, elements } = ctx;
-
-  // Compensation activities are activities, not events or gateways.
-  for (const element of elements) {
-    if (!element.isForCompensation) continue;
-    if (!isActivity(element.type)) {
-      issues.push(
-        issue(
-          'compensation-not-activity',
-          'error',
-          `${element.id} is ${element.type}; only an activity can be a compensation handler`,
-          { elementId: element.id },
-        ),
-      );
-    }
-  }
-}
-
-export function checkLoopMarkers(ctx: RuleContext): void {
-  const { issues, elements } = ctx;
-
-  // Loop/multi-instance markers belong on tasks and subprocesses.
-  for (const element of elements) {
-    if (element.loop === undefined) continue;
-    if (element.type !== 'bpmn:SubProcess' && element.type !== 'bpmn:Transaction' && element.type !== 'bpmn:CallActivity' && !element.type.endsWith('Task')) {
-      issues.push(
-        issue('invalid-loop', 'error', `${element.id} cannot carry a loop marker`, {
-          elementId: element.id,
-        }),
       );
     }
   }

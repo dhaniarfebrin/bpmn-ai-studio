@@ -36,7 +36,6 @@ const ARTIFACT_NODES: Record<string, true> = {
   'bpmn:Group': true,
 };
 
-
 const FLOW_TYPES: Record<string, 'sequence' | 'message' | 'association'> = {
   'bpmn:SequenceFlow': 'sequence',
   'bpmn:MessageFlow': 'message',
@@ -203,11 +202,13 @@ function parseNode(
   }
 }
 
-function parseFlow(ctx: ImportContext, raw: ModdleElement, kind: RawFlow['kind']) {
+export function parseFlow(ctx: ImportContext, raw: ModdleElement, kind: RawFlow['kind']) {
   ctx.rawFlows.push({ element: raw, kind });
 }
 
-function parseArtifacts(
+// parseArtifacts and parseScope stay with parseNode: a subprocess recurses into
+// both, so splitting them out would create an import cycle.
+export function parseArtifacts(
   ctx: ImportContext,
   container: ModdleElement,
   scope: Scope,
@@ -222,7 +223,7 @@ function parseArtifacts(
   }
 }
 
-function parseScope(
+export function parseScope(
   ctx: ImportContext,
   flowElements: ModdleElement[],
   scope: Scope,
@@ -243,22 +244,6 @@ function parseScope(
       continue;
     }
     parseNode(ctx, raw, scope, subprocessId, inheritedLaneId);
-  }
-}
-
-/** Reads every process scope, then the collaboration's artifacts and message flows. */
-export function parseScopes(ctx: ImportContext, collaboration: ModdleElement | undefined) {
-  const { scopes } = ctx;
-  for (const scope of scopes) {
-    parseScope(ctx, list(scope.process, 'flowElements'), scope, undefined, scope.firstLaneId);
-    parseArtifacts(ctx, scope.process, scope, undefined);
-  }
-
-  if (collaboration) {
-    parseArtifacts(ctx, collaboration, scopes[0], undefined);
-    for (const raw of list(collaboration, 'messageFlows')) {
-      parseFlow(ctx, raw, 'message');
-    }
   }
 }
 

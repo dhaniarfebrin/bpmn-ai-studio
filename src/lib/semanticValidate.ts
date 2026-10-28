@@ -1,11 +1,14 @@
 import { checkBoundaries } from './semanticValidate/boundaries';
+import { checkCompensation } from './semanticValidate/compensation';
 import { createContext, type SemanticRule } from './semanticValidate/context';
-import { checkCoverage, checkEventSubprocesses } from './semanticValidate/coverage';
+import { checkCoverage } from './semanticValidate/coverage';
 import { checkEndpoints } from './semanticValidate/endpoints';
-import { checkCompensation, checkEventDefinitions, checkLoopMarkers } from './semanticValidate/eventDefinitions';
+import { checkEventDefinitions } from './semanticValidate/eventDefinitions';
+import { checkEventSubprocesses } from './semanticValidate/eventSubprocesses';
 import { checkGateways } from './semanticValidate/gateways';
 import { checkIds } from './semanticValidate/ids';
 import { checkLinks } from './semanticValidate/links';
+import { checkLoopMarkers } from './semanticValidate/loopMarkers';
 
 export type SemanticSeverity = 'error' | 'warning';
 

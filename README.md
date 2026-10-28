@@ -262,10 +262,10 @@ src/
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
     richGraphOps.ts                # model edit plan -> deterministic graph operations
     bpmnImport.ts                  # BPMN XML -> RichGraph, loss report, unsupported-element rejection
-    bpmnImport/                    # phases: xml helpers, scopes, nodes, events, lanes, flows, errors
+    bpmnImport/                    # phases: xml helpers, scopes (resolve + parse), nodes (+ subprocess recursion), events, lanes, flows, errors
     semanticValidate.ts            # runs the semantic RULES in order
-    semanticValidate/              # 10 rules in 7 files: ids, endpoints, coverage (+event subprocesses),
-                                   # eventDefinitions (+compensation, loop markers), boundaries, links, gateways
+    semanticValidate/              # one file per rule, in RULES order: ids, endpoints, coverage, eventSubprocesses,
+                                   # eventDefinitions, compensation, loopMarkers, boundaries, links, gateways
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
     richGraphToRender.ts           # RichGraph -> RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph -> BPMN 2.0 XML
