@@ -101,12 +101,15 @@ export async function* streamLLMResponse(
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
+          // OpenAI-compatible providers (DeepSeek-Reasoner) stream reasoning_content that the SDK
+          // drops; raw chunks still reach fullStream and keep the idle timer alive.
+          includeRawChunks: true,
           onError: ({ error }) => {
             streamError = error;
           },
         });
 
-        // fullStream carries reasoning parts too, so thinking counts as activity.
+        // fullStream carries reasoning and raw parts too, so thinking counts as activity.
         // 'start' is emitted before the provider answers, so it does not count.
         for await (const part of result.fullStream) {
           if (part.type !== 'start') armIdle();

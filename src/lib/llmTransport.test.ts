@@ -230,6 +230,25 @@ describe('request timeouts', () => {
     await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
   });
 
+  it('keeps an unmapped reasoning phase alive through raw chunks', async () => {
+    streamText.mockResolvedValue({
+      fullStream: (async function* () {
+        yield { type: 'start-step' };
+        for (let i = 0; i < 3; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50_000));
+          yield { type: 'raw', rawValue: { choices: [{ delta: { reasoning_content: 'hmm' } }] } };
+        }
+        yield { type: 'text-delta', text: validGraph };
+      })(),
+      finishReason: Promise.resolve('stop'),
+      usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
+    });
+    const pending = analyzeRichGraph('make a process');
+    await vi.advanceTimersByTimeAsync(160_000);
+    await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
+    expect(streamText).toHaveBeenCalledWith(expect.objectContaining({ includeRawChunks: true }));
+  });
+
   it('still fails when reasoning parts stop for 60 seconds', async () => {
     streamText.mockResolvedValue({
       fullStream: (async function* () {
