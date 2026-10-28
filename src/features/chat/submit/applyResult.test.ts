@@ -82,16 +82,16 @@ describe('applyResult container-only changes', () => {
   beforeEach(() => vi.mocked(renderToModeler).mockReset());
 
   it.each([
-    ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] })],
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] })],
-  ])('%s: renders, commits, snapshots and drops the old draft', async (_label, edit) => {
+    ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] }), ['Participant_2'], 'Changed: Added pool "Client"'],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: pool or lane changes'],
+  ])('%s: renders, commits, snapshots and drops the old draft', async (_label, edit, changedIds, changedSummary) => {
     const previous = base();
     const result = edit(base());
     const { ctx, sync } = setup(previous);
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
-    expect(outcome).toEqual({ kind: 'applied' });
+    expect(outcome).toEqual({ kind: 'applied', changedIds, changedSummary });
     expect(renderToModeler).toHaveBeenCalledOnce();
     expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
     expect(sync.applied.commitXml).toHaveBeenCalledWith('<rendered/>');
@@ -123,7 +123,8 @@ describe('applyResult container-only changes', () => {
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
-    expect(outcome).toEqual({ kind: 'applied' });
+    // Nothing visible changed, so there is nothing to highlight or summarize.
+    expect(outcome).toEqual({ kind: 'applied', changedIds: [] });
     expect(sync.setRichGraph).toHaveBeenCalledOnce();
     expect(healIfDiverged).not.toHaveBeenCalled();
     expect(renderToModeler).not.toHaveBeenCalled();
@@ -140,7 +141,11 @@ describe('applyResult container-only changes', () => {
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
-    expect(outcome).toEqual({ kind: 'applied' });
+    expect(outcome).toEqual({
+      kind: 'applied',
+      changedIds: ['Participant_1'],
+      changedSummary: 'Changed: pool or lane changes',
+    });
     expect(ctx.requestConfirmation).toHaveBeenCalledOnce();
     const request = vi.mocked(ctx.requestConfirmation).mock.calls[0][0];
     expect(request.title).toBe('Preserve manual positions?');
@@ -219,7 +224,11 @@ describe('applyResult incremental branch', () => {
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
-    expect(outcome).toEqual({ kind: 'applied' });
+    expect(outcome).toEqual({
+      kind: 'applied',
+      changedIds: ['start'],
+      changedSummary: 'Changed: Updated start "Begin"',
+    });
     expect(applyGraphOps).toHaveBeenCalledOnce();
     const [, , , ops, xml] = vi.mocked(applyGraphOps).mock.calls[0];
     expect(ops).toEqual([{ kind: 'update-element', id: 'start', patch: { name: 'Begin' } }]);
@@ -230,8 +239,8 @@ describe('applyResult incremental branch', () => {
   });
 
   it.each([
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] })],
-    ['rename a lane', (g: RichGraph): RichGraph => ({ ...g, lanes: [{ ...g.lanes![0], name: 'Legal' }] })],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: pool or lane changes'],
+    ['rename a lane', (g: RichGraph): RichGraph => ({ ...g, lanes: [{ ...g.lanes![0], name: 'Legal' }] }), ['Lane_1'], 'Changed: Renamed lane "Sales" to "Legal"'],
     [
       'rename a lane together with an element edit',
       (g: RichGraph): RichGraph => ({
@@ -239,6 +248,8 @@ describe('applyResult incremental branch', () => {
         lanes: [{ ...g.lanes![0], name: 'Legal' }],
         elements: g.elements.map((el) => (el.id === 'start' ? { ...el, name: 'Begin' } : el)),
       }),
+      ['start', 'Lane_1'],
+      'Changed: Renamed lane "Sales" to "Legal", Updated start "Begin"',
     ],
     [
       'add an empty lane',
@@ -246,19 +257,84 @@ describe('applyResult incremental branch', () => {
         ...g,
         lanes: [...g.lanes!, { id: 'Lane_2', name: 'Legal', order: 1, poolId: 'Pool_1' }],
       }),
+      ['Lane_2'],
+      'Changed: Added lane "Legal"',
     ],
-  ])('%s: takes the full render, never the incremental replay', async (_label, edit) => {
+  ])('%s: takes the full render, never the incremental replay', async (_label, edit, changedIds, changedSummary) => {
     const previous = base();
     const result = edit(base());
     const { ctx, sync } = setup(previous);
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
 
-    expect(outcome).toEqual({ kind: 'applied' });
+    expect(outcome).toEqual({ kind: 'applied', changedIds, changedSummary });
     expect(applyGraphOps).not.toHaveBeenCalled();
     expect(semanticMismatches).not.toHaveBeenCalled();
     expect(renderToModeler).toHaveBeenCalledOnce();
     expect(vi.mocked(renderToModeler).mock.calls[0][2]).toBe(target);
     expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
+  });
+});
+
+describe('applyResult change summary', () => {
+  const target = { baseXml: '<base/>', xml: '<target/>', laidOut: true, warnings: [] };
+
+  beforeEach(() => {
+    vi.mocked(renderToModeler).mockReset();
+    vi.mocked(buildDiagramXml).mockResolvedValue(target);
+    vi.mocked(applyGraphOps).mockResolvedValue(true);
+    vi.mocked(semanticMismatches).mockResolvedValue([]);
+  });
+
+  it('names the first three changes and counts the rest', async () => {
+    const previous = base();
+    const result: RichGraph = {
+      ...base(),
+      elements: [
+        ...base().elements,
+        { id: 'a', type: 'bpmn:Task', name: 'Check', laneId: 'Lane_1' },
+        { id: 'b', type: 'bpmn:Task', name: 'Pay', laneId: 'Lane_1' },
+      ],
+      flows: [
+        ...base().flows,
+        { id: 'flow_a', from: 'start', to: 'a', kind: 'sequence' },
+        { id: 'flow_b', from: 'a', to: 'b', kind: 'sequence' },
+      ],
+    };
+    const { ctx, sync } = setup(previous);
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome).toEqual({
+      kind: 'applied',
+      changedIds: ['a', 'b', 'flow_a', 'flow_b'],
+      changedSummary:
+        'Changed: Added step "Check", Added step "Pay", Added connection from "Start" to "Check" (+1 more)',
+    });
+  });
+
+  it('highlights and summarizes nothing for the first diagram', async () => {
+    const { ctx, sync } = setup(base());
+    const first = { ...sync, applied: { ...sync.applied, graph: () => null } };
+
+    const outcome = await applyResult(ctx, { prompt: 'make', baseGraph: null, result: base() }, first);
+
+    expect(outcome).toEqual({ kind: 'applied', changedIds: [] });
+  });
+
+  it('leaves the chat message text alone: the summary is the caller\'s to append', async () => {
+    const previous = base();
+    const result = {
+      ...base(),
+      elements: previous.elements.map((el) => (el.id === 'start' ? { ...el, name: 'Begin' } : el)),
+    };
+    const { ctx, sync } = setup(previous);
+
+    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
+    expect(updater([])).toEqual([
+      { role: 'assistant', display: 'Order process', payload: 'Order process' },
+    ]);
   });
 });

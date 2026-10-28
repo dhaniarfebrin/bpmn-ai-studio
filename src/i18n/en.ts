@@ -376,4 +376,7 @@ export const en = {
   'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pick one to continue',
+  // Task C1: one-line summary of what the assistant changed
+  'chat.changed': 'Changed: {items}',
+  'chat.changedMore': 'Changed: {items} (+{n} more)',
 } as const;

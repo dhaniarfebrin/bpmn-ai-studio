@@ -48,10 +48,12 @@ export type ModelOutcome =
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries
-// the render error text for the hook to show with a retry.
+// the render error text for the hook to show with a retry. 'applied' from an
+// edit carries the canvas ids to highlight and the "Changed: ..." line for the
+// reply; the image path has neither.
 export type ApplyOutcome =
   | { kind: 'cancelled' }
   | { kind: 'declined' }
   | { kind: 'failed'; renderError: string }
   | { kind: 'no-change' }
-  | { kind: 'applied' };
+  | { kind: 'applied'; changedIds?: string[]; changedSummary?: string };

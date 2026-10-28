@@ -10,7 +10,8 @@ import {
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
 import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
-import { canonical, diffGraphs, sameContainerStructure } from '@/lib/graphDiff';
+import { changedShapeIds } from '@/features/bpmn/highlightChanges';
+import { canonical, diffGraphs, sameContainerStructure, type GraphOp } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { stripForEdit } from '@/lib/richGraphStrip';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
@@ -19,7 +20,7 @@ import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
-import { describeOps, summarizeOps } from '../opsSummary';
+import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { t } from '@/i18n';
 import { healIfDiverged } from './healIfDiverged';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
@@ -110,11 +111,14 @@ export async function applyResult(
   let canvasReplaced = false;
   let incrementalApplied = false;
   let target: DiagramTarget | undefined;
+  // What this edit changed against the graph on the canvas, for highlighting.
+  let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
   const prevGraph = applied.graph();
   if (prevGraph) {
     // The awaits above may have moved the applied graph; then the diff is stale.
     const { ops, containersChanged } =
       prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
+    edit = { base: prevGraph, ops, containersChanged };
     // Pools, lanes and the process name are outside ops: only a diff with
     // neither is already on the canvas.
     if (ops.length === 0 && !containersChanged) {
@@ -282,5 +286,10 @@ export async function applyResult(
     title: baseGraph ? t('chat.updated') : t('chat.generated'),
     detail: result.description,
   });
-  return { kind: 'applied' };
+  if (!edit) return { kind: 'applied', changedIds: [] };
+  return {
+    kind: 'applied',
+    changedIds: changedShapeIds(edit.base, result, edit.ops),
+    changedSummary: changedSummary(edit.base, result, edit.ops, edit.containersChanged),
+  };
 }

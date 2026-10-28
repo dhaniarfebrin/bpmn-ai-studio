@@ -391,4 +391,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.frozenNote': '{count} item lain tetap tidak diubah.',
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
+  // Task C1: one-line summary of what the assistant changed
+  'chat.changed': 'Yang berubah: {items}',
+  'chat.changedMore': 'Yang berubah: {items} (+{n} lagi)',
 };
