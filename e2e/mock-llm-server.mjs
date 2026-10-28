@@ -432,6 +432,23 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    // L1: a step inserted into a flow retargets the flow and adds one that continues to the old end.
+    const insert = req.match(/^Insert Check Quota between '(.+)' and '(.+)'\.?$/);
+    if (insert && state?.flows && !state.elements.some((element) => element.id === 'task_quota')) {
+      const idOf = (name) => state.elements.find((element) => element.name === name)?.id;
+      const flow = state.flows.find((item) => item.from === idOf(insert[1]) && item.to === idOf(insert[2]));
+      if (flow) {
+        send(res, JSON.stringify({
+          description: 'Inserted Check Quota.',
+          ops: [
+            { kind: 'create-element', element: { id: 'task_quota', type: 'bpmn:UserTask', name: 'Check Quota' } },
+            { kind: 'create-flow', flow: { id: 'flow_quota', from: 'task_quota', to: flow.to, kind: 'sequence' } },
+            { kind: 'update-flow', id: flow.id, patch: { to: 'task_quota' } },
+          ],
+        }));
+        return;
+      }
+    }
     if (user.includes("Make 'Manual check' a loop") && state?.elements) {
       const task = state.elements.find((element) => element.name === 'Manual check');
       if (task) {

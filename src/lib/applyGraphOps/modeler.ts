@@ -35,6 +35,8 @@ export type ModelingLike = {
     hints?: Record<string, unknown>
   ) => unknown;
   connect: (source: unknown, target: unknown, attrs: Record<string, unknown>) => unknown;
+  // Lays the connection out again itself; no docking point is needed when both ends are given.
+  reconnect: (connection: unknown, source: unknown, target: unknown) => void;
   layoutConnection: (connection: ConnectionElement) => void;
 };
 export type ElementFactoryLike = { createShape: (attrs: Record<string, unknown>) => ShapeLike };

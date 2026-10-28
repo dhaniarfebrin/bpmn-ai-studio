@@ -1,3 +1,4 @@
+import { markArrangedByHand } from './arrangedByHand';
 import { getPageDiagramId, isTabStale, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
@@ -49,6 +50,8 @@ export function saveCanvasDraftIfManual(
   diagramId: string = getPageDiagramId(),
 ): boolean {
   if (!xml || programmaticRenders > 0 || xml === lastProgrammaticXml || isTabStale()) return false;
+  // The canvas differs from what the app wrote: the user changed it, so its positions are theirs.
+  markArrangedByHand(diagramId);
   const storage = getStorage();
   if (!storage) return false;
 

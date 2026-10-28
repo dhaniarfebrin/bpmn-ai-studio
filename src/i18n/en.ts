@@ -398,4 +398,10 @@ export const en = {
   'backup.open': 'Back up now',
   // C2: session cost across models
   'chat.costPartial': '{cost} this session, models without a price not counted',
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Layout was tidied because the change did not fit the current arrangement.',
+  'canvas.tidy': 'Tidy layout',
+  'snapshot.beforeTidy': 'Before tidying the layout',
+  'chat.tidied': 'Tidied the layout. The process itself is unchanged.',
+  'chat.tidiedTitle': 'Layout tidied',
 } as const;

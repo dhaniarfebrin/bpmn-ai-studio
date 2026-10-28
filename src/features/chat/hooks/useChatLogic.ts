@@ -19,6 +19,7 @@ import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
 import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
+import { useTidyLayout } from './useTidyLayout';
 import { useElapsedProgress } from './useElapsedProgress';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
@@ -75,7 +76,7 @@ export function useChatLogic() {
   // A stale tab must not apply an AI result over what another tab saved.
   useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
-  const { getModeler, setBpmnImporter } = useBpmnModeler();
+  const { getModeler, setBpmnImporter, setLayoutTidier } = useBpmnModeler();
   const applied = useAppliedCanvas();
 
   const isConfigured = useAppStore((state) => state.isConfigured);
@@ -155,6 +156,15 @@ export function useChatLogic() {
     setRenderError,
     setLastFailedInput,
     setCompletion,
+  });
+  useTidyLayout({
+    getModeler,
+    setLayoutTidier,
+    applied,
+    replaceDiagram,
+    updateMessages,
+    notifyCompletion,
+    setRenderError,
   });
 
   // `text` sends a picked clarify option instead of the input box (no image).

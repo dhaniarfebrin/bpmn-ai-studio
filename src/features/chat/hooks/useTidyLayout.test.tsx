@@ -1,0 +1,102 @@
+import { cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import { useAppStore } from '@/store/useAppStore';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import { useTidyLayout } from './useTidyLayout';
+
+vi.mock('@/features/bpmn/canvasSync', () => ({ readXml: vi.fn(async () => '<live/>') }));
+
+function graph(): RichGraph {
+  return {
+    version: 1,
+    description: 'Order',
+    meta: {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      originalPrompt: 'order',
+      editHistory: [],
+    },
+    process: { id: 'process_1', name: 'Order', kind: 'process' },
+    elements: [
+      { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+      { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+    ],
+    flows: [{ id: 'flow_1', from: 'start', to: 'end', kind: 'sequence' }],
+  };
+}
+
+function setup() {
+  const deps = {
+    getModeler: vi.fn(() => ({}) as BpmnModeler),
+    setLayoutTidier: vi.fn(),
+    // Nothing differs on the canvas, so the stored graph is what gets tidied.
+    applied: {
+      graph: () => null,
+      xml: () => null,
+      commitApplied: vi.fn(),
+      commitGraph: vi.fn(),
+      commitXml: vi.fn(),
+    },
+    replaceDiagram: vi.fn(async () => undefined),
+    updateMessages: vi.fn(),
+    notifyCompletion: vi.fn(),
+    setRenderError: vi.fn(),
+  };
+  const hook = renderHook(() => useTidyLayout(deps));
+  const tidy = () => deps.setLayoutTidier.mock.calls.at(-1)?.[0] as () => Promise<void>;
+  return { deps, hook, tidy };
+}
+
+beforeEach(() => {
+  useAppStore.setState({ locale: 'en', richGraph: graph(), assistantBusy: false });
+});
+afterEach(() => {
+  cleanup();
+  useAppStore.setState({ richGraph: null, assistantBusy: false });
+});
+
+describe('useTidyLayout', () => {
+  it('registers the tidier with the canvas and withdraws it on unmount', () => {
+    const { deps, hook } = setup();
+    expect(deps.setLayoutTidier).toHaveBeenLastCalledWith(expect.any(Function));
+    hook.unmount();
+    expect(deps.setLayoutTidier).toHaveBeenLastCalledWith(null);
+  });
+
+  it('re-renders the stored graph through the replace path, so it is snapshotted and not a manual draft', async () => {
+    const { deps, tidy } = setup();
+
+    await tidy()();
+
+    expect(deps.replaceDiagram).toHaveBeenCalledOnce();
+    const [tidied, label] = deps.replaceDiagram.mock.calls[0] as unknown as [RichGraph, string];
+    expect(tidied).toBe(useAppStore.getState().richGraph);
+    expect(label).toBe('Before tidying the layout');
+    const [{ role, display }] = deps.updateMessages.mock.calls[0][0]([]);
+    expect([role, display]).toEqual(['assistant', 'Tidied the layout. The process itself is unchanged.']);
+    expect(deps.notifyCompletion).toHaveBeenCalledWith({ kind: 'diagram-updated', title: 'Layout tidied' });
+  });
+
+  it('does nothing without a diagram or while the assistant is busy', async () => {
+    const { deps, tidy } = setup();
+    useAppStore.setState({ richGraph: null });
+    await tidy()();
+    useAppStore.setState({ richGraph: graph(), assistantBusy: true });
+    await tidy()();
+
+    expect(deps.replaceDiagram).not.toHaveBeenCalled();
+    expect(deps.updateMessages).not.toHaveBeenCalled();
+  });
+
+  it('shows a render error and posts no message when the layout fails', async () => {
+    const { deps, tidy } = setup();
+    deps.replaceDiagram.mockRejectedValueOnce(new Error('layout broke'));
+
+    await tidy()();
+
+    expect(deps.setRenderError).toHaveBeenCalledWith('Failed to render diagram: layout broke');
+    expect(deps.updateMessages).not.toHaveBeenCalled();
+    expect(deps.notifyCompletion).not.toHaveBeenCalled();
+  });
+});

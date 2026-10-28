@@ -16,11 +16,13 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
+import { TidyLayoutButton } from './TidyLayoutButton';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
 
@@ -117,6 +119,7 @@ export function BpmnCanvas() {
       try {
         clearRichGraph();
         clearCanvasDraft();
+        clearArrangedByHand();
         forgetSavedDraft();
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
@@ -197,6 +200,8 @@ export function BpmnCanvas() {
           >
             <Maximize2 className="w-5 h-5" />
           </button>
+
+          <TidyLayoutButton />
 
           <div className="w-full h-px bg-slate-200 my-1"></div>
 

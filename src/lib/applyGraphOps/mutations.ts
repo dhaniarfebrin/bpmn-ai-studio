@@ -56,18 +56,31 @@ export function updateFlow(
   ctx: MutationContext,
   op: Extract<GraphOp, { kind: 'update-flow' }>
 ): void {
-  const { registry, modeling } = ctx;
-  const flow = registry.get(op.id) as ConnectionElement & { businessObject: ModdleEl };
+  const { registry, prev, modeling } = ctx;
   const source = targetBo(ctx, op.id);
+  const reconnected = op.patch.from !== undefined || op.patch.to !== undefined;
+  if (reconnected) {
+    const live = registry.get(op.id) as ConnectionElement;
+    const end = (id: string | undefined, current: unknown) =>
+      id === undefined ? current : resolveEndpoint(registry, prev.pools, id);
+    const newSource = end(op.patch.from, live.source);
+    const newTarget = end(op.patch.to, live.target);
+    if (!newSource || !newTarget) throw new Error(`update-flow ${op.id}: endpoint missing`);
+    modeling.reconnect(live, newSource, newTarget);
+  }
+  // bpmn-js may replace the connection (and its id) when the new ends call for another kind.
+  const flow = registry.get(op.id) as (ConnectionElement & { businessObject: ModdleEl }) | undefined;
+  if (!flow) throw new Error(`update-flow ${op.id}: connection was replaced`);
   if ('label' in op.patch) modeling.updateProperties(flow, { name: source.name });
-  if ('condition' in op.patch) {
+  // Reconnecting can drop a condition or the old source's default, so both are synced again.
+  if ('condition' in op.patch || (reconnected && source.conditionExpression !== undefined)) {
     modeling.updateModdleProperties(
       flow,
       flow.businessObject,
       copiedProperties(ctx, source, flow.businessObject, ['conditionExpression'])
     );
   }
-  if ('default' in op.patch) syncDefault(ctx, op.id);
+  if ('default' in op.patch || reconnected) syncDefault(ctx, op.id);
 }
 
 export function createElement(

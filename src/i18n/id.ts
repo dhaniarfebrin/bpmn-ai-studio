@@ -413,4 +413,10 @@ export const id: Record<keyof typeof en, string> = {
   'backup.open': 'Cadangkan sekarang',
   // C2: session cost across models
   'chat.costPartial': '{cost} sesi ini, model tanpa harga tidak dihitung',
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Tata letak dirapikan karena perubahan ini tidak muat di susunan yang sekarang.',
+  'canvas.tidy': 'Rapikan tata letak',
+  'snapshot.beforeTidy': 'Sebelum tata letak dirapikan',
+  'chat.tidied': 'Tata letak sudah dirapikan. Isi prosesnya tidak berubah.',
+  'chat.tidiedTitle': 'Tata letak dirapikan',
 };

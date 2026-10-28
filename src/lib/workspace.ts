@@ -15,6 +15,7 @@ export const SCOPED_BASE_KEYS = [
   'bpmn-studio.chat.v1',
   'bpmn-studio.graphSnapshots.v1',
   'bpmn-studio.canvasDraft.v1',
+  'bpmn-studio.arranged.v1',
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
@@ -177,6 +178,7 @@ const BACKUP_APP = 'bpmn-ai-studio';
 const GRAPH_KEY = SCOPED_BASE_KEYS[0];
 const CHAT_KEY = SCOPED_BASE_KEYS[1];
 const DRAFT_KEY = SCOPED_BASE_KEYS[3];
+const ARRANGED_KEY = SCOPED_BASE_KEYS[4];
 
 function readJson(key: string): unknown {
   try {
@@ -187,8 +189,8 @@ function readJson(key: string): unknown {
   }
 }
 
-// Backups carry graph, chat and the manual canvas draft (only when it belongs to the saved graph
-// revision, as at boot). Snapshots are per-session scratch.
+// Backups carry graph, chat, the manual canvas draft (only when it belongs to the saved graph
+// revision, as at boot) and whether the diagram was arranged by hand. Snapshots are per-session scratch.
 export function exportWorkspace(): string {
   const diagrams = listDiagrams().map((d) => {
     const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: { meta?: { updatedAt?: unknown } } } | null;
@@ -198,7 +200,8 @@ export function exportWorkspace(): string {
       typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === saved?.graph?.meta?.updatedAt
         ? draft.xml
         : undefined;
-    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml };
+    const arranged = readJson(scopedKey(ARRANGED_KEY, d.id)) === 1;
+    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml, arranged };
   });
   return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
 }
@@ -233,7 +236,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat, canvasXml } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const { name, richGraph, chat, canvasXml, arranged } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const graph = richGraph == null ? null : RichGraph.safeParse(richGraph);
     const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
     if ((graph && !graph.success) || (!graph && messages.length === 0)) {
@@ -242,7 +245,12 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     }
     const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
     const entry = newEntry(`${baseName} (imported)`);
-    const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id), scopedKey(DRAFT_KEY, entry.id)];
+    const keys = [
+      scopedKey(GRAPH_KEY, entry.id),
+      scopedKey(CHAT_KEY, entry.id),
+      scopedKey(DRAFT_KEY, entry.id),
+      scopedKey(ARRANGED_KEY, entry.id),
+    ];
     let ok = !!storage;
     try {
       if (graph?.success) {
@@ -257,6 +265,8 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
         const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
         storage?.setItem(keys[2], JSON.stringify(draft));
       }
+      // A kept manual draft means the positions are the user's, even in an older backup.
+      if (arranged === true || storage?.getItem(keys[2])) storage?.setItem(keys[3], '1');
     } catch {
       ok = false;
     }

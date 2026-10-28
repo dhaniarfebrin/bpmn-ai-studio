@@ -2,6 +2,7 @@ import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { readXml } from '@/features/bpmn/canvasSync';
+import { isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import { graphToXml } from '@/lib/graphToXml';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -34,6 +35,41 @@ function graph(extra: RichGraph['elements'] = []): RichGraph {
 }
 
 describe('useBpmnImport replaceDiagram', () => {
+  it('hands the layout back to the app: a replaced diagram is no longer arranged by hand', async () => {
+    localStorage.clear();
+    markArrangedByHand();
+    vi.mocked(readXml).mockResolvedValue('<xml/>');
+    const noop = () => {};
+    const { result } = renderHook(() =>
+      useBpmnImport({
+        getModeler: () => ({}) as BpmnModeler,
+        setBpmnImporter: noop,
+        applied: {
+          graph: () => null,
+          xml: () => null,
+          commitApplied: vi.fn(),
+          commitGraph: vi.fn(),
+          commitXml: vi.fn(),
+        },
+        saveSnapshot: noop,
+        clearRedo: noop,
+        setRichGraph: noop,
+        requestConfirmation: async () => true,
+        updateMessages: noop,
+        notifyCompletion: noop,
+        setError: noop,
+        setRenderError: noop,
+        setLastFailedInput: noop,
+        setCompletion: noop,
+      }),
+    );
+    expect(isArrangedByHand()).toBe(true);
+
+    await result.current.replaceDiagram(graph(), 'Before template');
+
+    expect(isArrangedByHand()).toBe(false);
+  });
+
   it('snapshots the manual canvas edits together with a matching graph', async () => {
     const previous = graph();
     // The user drew a task by hand: it exists only in the live canvas XML.
