@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { ModelFormatError } from './richGraphParse';
 
 export function errorStatus(error: unknown, depth = 0): number | undefined {
   if (!error || typeof error !== 'object' || depth > 3) return undefined;
@@ -17,6 +18,7 @@ function isFetchFailure(error: unknown, depth = 0): boolean {
 
 /** Plain-language text for common provider failures; any other error keeps its own message. */
 export function friendlyProviderError(error: unknown, providerName: string): string {
+  if (error instanceof ModelFormatError) return t('errors.badFormat');
   const status = errorStatus(error);
   if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });

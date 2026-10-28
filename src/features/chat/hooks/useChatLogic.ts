@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
+import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -286,7 +287,9 @@ export function useChatLogic() {
       if (!aborted) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
         recordDiagnostic('error', 'Prompt failed', errorMessage);
-        setError(new Error(friendlyProviderError(err, getProviderDisplayName(provider))));
+        const friendly = friendlyProviderError(err, getProviderDisplayName(provider));
+        // The banner titles a format failure differently from a provider error.
+        setError(err instanceof ModelFormatError ? new ModelFormatError(friendly, { cause: err }) : new Error(friendly));
         setLastFailedInput(prompt);
       }
     } finally {

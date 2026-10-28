@@ -413,4 +413,8 @@ export const id: Record<keyof typeof en, string> = {
   'backup.open': 'Cadangkan sekarang',
   // C2: session cost across models
   'chat.costPartial': '{cost} sesi ini, model tanpa harga tidak dihitung',
+  // L2: model output that does not fit the diagram format
+  'errors.badFormat':
+    'Jawaban AI tidak sesuai format diagram. Coba minta satu perubahan dalam satu waktu.',
+  'chat.formatError': 'Jawaban AI tidak bisa dipakai',
 };
