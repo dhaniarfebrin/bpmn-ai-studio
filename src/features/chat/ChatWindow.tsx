@@ -7,7 +7,7 @@ import { CompletionToast } from './components/CompletionToast';
 import { EmptyState } from './components/EmptyState';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
-import { estimateCost, formatCost } from '@/lib/modelPricing';
+import { formatCost } from '@/lib/modelPricing';
 import { useT } from '@/i18n';
 
 export function ChatWindow() {
@@ -27,13 +27,12 @@ export function ChatWindow() {
   }, [state.isLoading]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
-  const sessionInput = useAppStore((store) => store.sessionInput);
-  const sessionOutput = useAppStore((store) => store.sessionOutput);
-  const sessionCost = estimateCost(state.provider, state.selectedModel || state.defaultModel, {
-    input: sessionInput,
-    output: sessionOutput,
-  });
-  const costLabel = sessionCost === null ? null : t('chat.cost', { cost: formatCost(sessionCost) });
+  const sessionCost = useAppStore((store) => store.sessionCost);
+  const sessionUnpriced = useAppStore((store) => store.sessionUnpriced);
+  const costLabel =
+    sessionCost > 0
+      ? t(sessionUnpriced ? 'chat.costPartial' : 'chat.cost', { cost: formatCost(sessionCost) })
+      : null;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
