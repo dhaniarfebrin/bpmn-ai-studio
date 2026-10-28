@@ -145,6 +145,55 @@ describe('workspace backup', () => {
     expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', a.id))!)).toEqual(chat);
   });
 
+  describe('canvas draft', () => {
+    const draftKey = (id: string) => scopedKey('bpmn-studio.canvasDraft.v1', id);
+    const seedDraft = (id: string, baseUpdatedAt: string, xml = '<xml>manual</xml>') =>
+      localStorage.setItem(draftKey(id), JSON.stringify({ version: 1, baseUpdatedAt, savedAt: 't', xml }));
+    const imported = () => listDiagrams().find((d) => d.name.endsWith('(imported)'))!;
+
+    it('round-trips a draft that matches the saved graph revision', () => {
+      seed('default', graph('A'), chat);
+      seedDraft('default', 't');
+      const json = exportWorkspace();
+      localStorage.clear();
+      expect(importWorkspace(json)).toEqual({ imported: 1, skipped: 0 });
+      const stored = JSON.parse(localStorage.getItem(draftKey(imported().id))!);
+      expect(stored).toMatchObject({ version: 1, baseUpdatedAt: 't', xml: '<xml>manual</xml>' });
+    });
+
+    it('leaves out a draft from an older graph revision', () => {
+      seed('default', graph('A'), chat);
+      seedDraft('default', 'older');
+      expect(JSON.parse(exportWorkspace()).diagrams[0].canvasXml).toBeUndefined();
+    });
+
+    it('imports an old backup without a draft', () => {
+      expect(importWorkspace(backup([entry(graph('A'), chat)]))).toEqual({ imported: 1, skipped: 0 });
+      expect(localStorage.getItem(draftKey(imported().id))).toBeNull();
+    });
+
+    it('ignores a draft that is not a string or too large, and keeps the graph', () => {
+      const big = { ...entry(graph('B'), chat), canvasXml: 'x'.repeat(2_000_001) };
+      const json = backup([{ ...entry(graph('A'), chat), canvasXml: 42 }, big]);
+      expect(importWorkspace(json)).toEqual({ imported: 2, skipped: 0 });
+      for (const d of listDiagrams().filter((x) => x.name.endsWith('(imported)'))) {
+        expect(localStorage.getItem(draftKey(d.id))).toBeNull();
+      }
+    });
+
+    it('removes the draft key when storage runs out mid-entry', () => {
+      const real = Storage.prototype.setItem;
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+        if (key.includes('canvasDraft')) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        return real.call(this, key, value);
+      });
+      const json = backup([{ ...entry(graph('A'), chat), canvasXml: '<xml/>' }]);
+      expect(() => importWorkspace(json)).toThrow();
+      expect(listDiagrams()).toHaveLength(1);
+      expect(Object.keys(localStorage).filter((k) => k.includes('@'))).toEqual([]);
+    });
+  });
+
   it('rejects a wrong app or version', () => {
     expect(() => importWorkspace('{"app":"x"}')).toThrow('Not a BPMN AI Studio backup.');
     expect(() => importWorkspace('nope')).toThrow('Not a BPMN AI Studio backup.');

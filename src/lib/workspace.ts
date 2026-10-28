@@ -176,6 +176,7 @@ export function diagramFileName(ext: string): string {
 const BACKUP_APP = 'bpmn-ai-studio';
 const GRAPH_KEY = SCOPED_BASE_KEYS[0];
 const CHAT_KEY = SCOPED_BASE_KEYS[1];
+const DRAFT_KEY = SCOPED_BASE_KEYS[3];
 
 function readJson(key: string): unknown {
   try {
@@ -186,12 +187,18 @@ function readJson(key: string): unknown {
   }
 }
 
-// Backups carry graph + chat only; snapshots and drafts are per-session scratch.
+// Backups carry graph, chat and the manual canvas draft (only when it belongs to the saved graph
+// revision, as at boot). Snapshots are per-session scratch.
 export function exportWorkspace(): string {
   const diagrams = listDiagrams().map((d) => {
-    const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: unknown } | null;
+    const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: { meta?: { updatedAt?: unknown } } } | null;
     const chat = readJson(scopedKey(CHAT_KEY, d.id));
-    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [] };
+    const draft = readJson(scopedKey(DRAFT_KEY, d.id)) as { baseUpdatedAt?: unknown; xml?: unknown } | null;
+    const canvasXml =
+      typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === saved?.graph?.meta?.updatedAt
+        ? draft.xml
+        : undefined;
+    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml };
   });
   return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
 }
@@ -205,6 +212,7 @@ function isChatMessage(value: unknown): boolean {
 
 const MAX_IMPORT_CHAT = 50; // matches MAX_CHAT_MESSAGES in chatHistoryStorage.ts
 const MAX_NAME_LENGTH = 80;
+const MAX_IMPORT_XML = 2_000_000; // chars; a larger draft is dropped, the graph still imports
 
 /**
  * Adds each usable backup entry as a new diagram; never overwrites. An entry with a null graph
@@ -225,7 +233,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const { name, richGraph, chat, canvasXml } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const graph = richGraph == null ? null : RichGraph.safeParse(richGraph);
     const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
     if ((graph && !graph.success) || (!graph && messages.length === 0)) {
@@ -234,7 +242,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     }
     const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
     const entry = newEntry(`${baseName} (imported)`);
-    const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id)];
+    const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id), scopedKey(DRAFT_KEY, entry.id)];
     let ok = !!storage;
     try {
       if (graph?.success) {
@@ -244,6 +252,11 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
         );
       }
       storage?.setItem(keys[1], JSON.stringify(messages));
+      if (graph?.success && typeof canvasXml === 'string' && canvasXml && canvasXml.length <= MAX_IMPORT_XML) {
+        const now = new Date().toISOString();
+        const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
+        storage?.setItem(keys[2], JSON.stringify(draft));
+      }
     } catch {
       ok = false;
     }
