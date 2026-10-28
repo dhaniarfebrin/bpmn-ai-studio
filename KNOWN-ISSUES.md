@@ -241,7 +241,7 @@ Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mod
 
 ## Suggested order
 
-1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2), participant order after layout (#13).
+1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)
 2. **Authoring workflow** — on-demand import types (#3), measured sketch quality for image input (#10), live verification of JSON mode and the precision eval (#18).
 3. **Semantics** — on-demand node types (#11), reference corpus (#12).
 

@@ -246,7 +246,7 @@ Small findings accepted during the round. Pick them up only when a related file 
 
 ## Parked after the trust and precision round
 
-Findings from the task reviews and the final review that were accepted and not fixed, one line each. The three product-visible limits (participant order after layout, pool name locks, no restore point on a hand-drawn canvas) are also in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) (#13–#15).
+Findings from the task reviews and the final review that were accepted and not fixed, one line each. The three product-visible limits (participant order after layout, since resolved; pool name locks; no restore point on a hand-drawn canvas) are also in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) (#13–#15).
 
 - **Typed ops, lone `create-pool`.** On a graph with neither lanes nor pools it wraps the whole process in the new pool, which may not be what the user meant.
 - **Typed ops, lane order.** Several lanes moved into a new pool in non-ascending emit order scramble their sibling order.
