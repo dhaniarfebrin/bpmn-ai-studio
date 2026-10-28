@@ -392,4 +392,7 @@ export const en = {
   'settings.rememberKey': 'Remember key on this browser',
   'settings.rememberKeyHelp':
     'Using a shared computer? Turn this off. The key is then forgotten when you close the tab.',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
+  'backup.open': 'Back up now',
 } as const;

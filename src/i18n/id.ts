@@ -407,4 +407,7 @@ export const id: Record<keyof typeof en, string> = {
   'settings.rememberKey': 'Ingat key di browser ini',
   'settings.rememberKeyHelp':
     'Memakai komputer bersama? Matikan pilihan ini. Key akan dilupakan saat Anda menutup tab.',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
+  'backup.open': 'Cadangkan sekarang',
 };

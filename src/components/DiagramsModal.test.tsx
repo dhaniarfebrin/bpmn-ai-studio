@@ -2,8 +2,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '@/i18n';
+import { BACKUP_REMINDER_KEY } from '@/lib/backupReminder';
+import { downloadBlob } from '@/lib/download';
 import { listDiagrams, resetPageState } from '@/lib/workspace';
 import { DiagramsModal } from './DiagramsModal';
+
+vi.mock('@/lib/download', () => ({ downloadBlob: vi.fn() }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -31,5 +35,16 @@ describe('DiagramsModal', () => {
     vi.restoreAllMocks();
     expect(listDiagrams()).toHaveLength(1);
     vi.unstubAllGlobals();
+  });
+
+  it('remembers the time of a downloaded backup', () => {
+    render(<DiagramsModal open onOpenChange={() => {}} />);
+    expect(localStorage.getItem(BACKUP_REMINDER_KEY)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: t('workspace.downloadBackup') }));
+
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const stored = JSON.parse(localStorage.getItem(BACKUP_REMINDER_KEY) ?? '{}');
+    expect(Math.abs(stored.lastBackupAt - Date.now())).toBeLessThan(5_000);
   });
 });
