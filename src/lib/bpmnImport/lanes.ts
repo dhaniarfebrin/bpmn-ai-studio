@@ -64,7 +64,7 @@ export function parseLanes(ctx: ImportContext) {
         };
         processLanes.push(graphLane);
         lanes.push(graphLane);
-        warnings.push(`pool ${scope.pool.name} had no lanes; added ${id}`);
+        warnings.push(`pool ${scope.pool.name || scope.pool.id} had no lanes; added ${id}`);
       }
     }
     scope.firstLaneId = processLanes[0]?.id;
