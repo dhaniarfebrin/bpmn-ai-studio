@@ -1,5 +1,5 @@
 import { streamText } from 'ai';
-import type { ModelMessage, FinishReason } from 'ai';
+import type { ModelMessage, FinishReason, SystemModelMessage } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
@@ -26,7 +26,7 @@ import {
   RICH_GRAPH_OPS_PROMPT,
 } from './skill';
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
-import { normalizeUsage } from './usage';
+import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
@@ -36,6 +36,9 @@ export interface StreamEvent {
   text?: string;
   finishReason?: FinishReason;
   usage?: unknown;
+  /** On 'finish': the provider and model that served the call, for pricing it. */
+  provider?: ProviderId;
+  model?: string;
 }
 
 export interface StreamProgress {
@@ -82,6 +85,12 @@ export async function* streamLLMResponse(
   try {
     const adapter = getAdapter(provider as ProviderId);
     const modelToUse = customModel || adapter.defaultModel;
+    // Anthropic caches only behind an explicit breakpoint; the system prompt is the large static prefix.
+    // OpenAI, Gemini and DeepSeek cache a stable prefix on their own.
+    const system: string | SystemModelMessage =
+      provider === 'anthropic'
+        ? { role: 'system', content: systemPrompt, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
+        : systemPrompt;
     const formattedMessages: ModelMessage[] = messages
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }) as ModelMessage);
@@ -104,7 +113,7 @@ export async function* streamLLMResponse(
       try {
         const result = await streamText({
           model: modelInstance,
-          system: systemPrompt,
+          system,
           messages: formattedMessages,
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
@@ -136,7 +145,7 @@ export async function* streamLLMResponse(
         if (import.meta.env.DEV) console.debug('[llm] usage', usage);
 
         const finishReason = await result.finishReason;
-        yield { type: 'finish', finishReason, usage };
+        yield { type: 'finish', finishReason, usage, provider: provider as ProviderId, model: modelToUse };
         return;
       } catch (caught) {
         const error = streamError ?? caught;
@@ -190,7 +199,11 @@ async function collectStream(
       finishReason = event.finishReason;
       const usage = normalizeUsage(event.usage);
       // A failed or truncated attempt still spent tokens, so every finish counts.
-      if (usage) useAppStore.getState().recordUsage(usage);
+      if (usage) {
+        const { provider, model } = event;
+        useAppStore.getState().recordUsage(usage, provider && model ? { provider, model } : undefined);
+        recordDiagnostic('info', 'Usage', `${provider} ${model}: ${describeUsage(usage)}`);
+      }
     }
   }
   return { text, finishReason };

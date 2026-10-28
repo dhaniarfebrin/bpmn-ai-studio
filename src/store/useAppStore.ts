@@ -4,6 +4,7 @@ import type { ProviderId } from '@/lib/providers';
 import { migrateDeepseekModels, type ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
+import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import {
   loadRichGraph,
@@ -84,9 +85,14 @@ interface AppState {
   sessionTokens: number;
   sessionInput: number;
   sessionOutput: number;
+  /** USD across the session, each call priced with the provider and model it used. Not persisted. */
+  sessionCost: number;
+  /** True once any call had no verified price, so `sessionCost` leaves it out. */
+  sessionUnpriced: boolean;
   assistantBusy: boolean;
   setAssistantBusy: (busy: boolean) => void;
-  recordUsage: (usage: UsageTotals) => void;
+  /** `model` is the call's own provider and model, so a later model switch does not reprice it. */
+  recordUsage: (usage: UsageTotals, model?: { provider: ProviderId; model: string }) => void;
   setProvider: (provider: ProviderId) => void;
   setApiKey: (key: string) => void;
   setAvailableModels: (models: ModelOption[]) => void;
@@ -137,15 +143,22 @@ export const useAppStore = create<AppState>()(
       sessionTokens: 0,
       sessionInput: 0,
       sessionOutput: 0,
+      sessionCost: 0,
+      sessionUnpriced: false,
       assistantBusy: false,
       setAssistantBusy: (busy: boolean) => set({ assistantBusy: busy }),
-      recordUsage: (usage: UsageTotals) =>
-        set((state) => ({
-          lastUsage: usage,
-          sessionTokens: state.sessionTokens + usage.total,
-          sessionInput: state.sessionInput + usage.input,
-          sessionOutput: state.sessionOutput + usage.output,
-        })),
+      recordUsage: (usage: UsageTotals, model) =>
+        set((state) => {
+          const cost = model ? estimateCost(model.provider, model.model, usage) : null;
+          return {
+            lastUsage: usage,
+            sessionTokens: state.sessionTokens + usage.total,
+            sessionInput: state.sessionInput + usage.input,
+            sessionOutput: state.sessionOutput + usage.output,
+            sessionCost: state.sessionCost + (cost ?? 0),
+            sessionUnpriced: state.sessionUnpriced || (cost === null && usage.input + usage.output > 0),
+          };
+        }),
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
         const normalized = normalizeRichGraph(g);
@@ -196,12 +209,14 @@ export const useAppStore = create<AppState>()(
           sessionTokens: _t,
           sessionInput: _si,
           sessionOutput: _so,
+          sessionCost: _sc,
+          sessionUnpriced: _sup,
           recordUsage: _ru,
           assistantBusy: _ab,
           setAssistantBusy: _sab,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _si; void _so; void _ru; void _ab; void _sab;
+        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
         return rest;
       },
     }

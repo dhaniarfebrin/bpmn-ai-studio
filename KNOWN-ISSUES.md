@@ -239,11 +239,13 @@ JSON mode is verified at the request-body level against the real AI SDK with a f
 
 Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
 
-### 19. Session cost uses the model selected now — P3
+### 19. Session cost uses the model selected now — resolved
 
-`ChatWindow` prices all of the session's input and output tokens at the rate of the provider and model selected now (`src/lib/modelPricing.ts`). After switching model or provider mid-session, the figure is wrong in either direction. DeepSeek rows use peak cache-miss rates, so for DeepSeek the figure is an upper estimate.
+`recordUsage` (`src/store/useAppStore.ts`) now prices each call when it finishes, with the provider and model that served it (`estimateCost` in `src/lib/modelPricing.ts`), and adds it to `sessionCost` (USD, not persisted). A call on a model without a verified price adds nothing and sets `sessionUnpriced`; `ChatWindow` then shows "… this session, models without a price not counted". Switching model or provider mid-session no longer reprices earlier calls.
 
-Fix direction: accumulate cost per call in `recordUsage` with the call's provider and model, if testers report a misleading figure.
+Cached input is priced at a cache-read rate verified on the official pricing pages on 2026-10-29 (OpenAI, Anthropic, Gemini, DeepSeek); a model without a verified cache rate prices cached tokens at its full input rate, an upper estimate. Anthropic cache writes use the verified 5-minute write rate. DeepSeek rows still use peak rates (off-peak is half), so for DeepSeek the figure stays an upper estimate. Evidence: `modelPricing.test.ts`, `sessionUsage.test.ts`, `llmTransport.usage.test.ts`, `e2e/session-cost.spec.ts`.
+
+Still open: the DeepSeek cache-hit count is read from `prompt_tokens_details.cached_tokens` (the AI SDK drops `prompt_cache_hit_tokens`), which DeepSeek's API reference documents as equal; no live DeepSeek response has confirmed it yet. If it is missing, the cost stays an upper estimate and the diagnostics line shows a 0% hit ratio.
 
 ### 20. Participant-order restore runs on the main thread — P3
 
