@@ -111,6 +111,11 @@ export const en = {
   'workspace.importedMany': 'Imported {n} diagrams',
   'workspace.skippedSuffix': ', skipped {n}',
   'workspace.restoreFailed': 'Restore failed.',
+  'workspace.defaultName': 'Untitled diagram',
+  'workspace.cannotDeleteLast': 'Cannot delete the last diagram.',
+  'workspace.notBackup': 'Not a BPMN AI Studio backup.',
+  'workspace.storageFullImport':
+    'Browser storage is full. Imported {n} diagrams before running out of space.',
 
   // canvas
   'canvas.importFileLabel': 'Import BPMN file',
@@ -214,6 +219,12 @@ export const en = {
   'errors.noPrevious': 'No previous diagram to restore.',
   'errors.restoreFailed': 'Failed to restore previous diagram: {message}',
   'errors.redoFailed': 'Failed to redo: {message}',
+  'errors.keyRequired': 'API Key is required. Please configure it in Settings.',
+  'errors.idle': 'The provider stopped responding for 60 seconds. Please retry.',
+  'errors.maxTime':
+    'The request took longer than 5 minutes. Generate the main flow first, then add details in follow-up prompts.',
+  'errors.tooLarge':
+    'This process is too large to generate in one go. Generate the main flow first, then add details in follow-up prompts.',
   'errors.storageFull':
     'Browser storage is full. The diagram is still open; export it and clear space.',
   'errors.imageType': 'Use a PNG, JPEG or WebP image.',
@@ -295,7 +306,22 @@ export const en = {
   'kind.group': 'group',
   'kind.element': 'element',
 
+  // semantic checks, shown at display time (the model keeps the English text)
+  'semantic.scopePool': 'pool {name}',
+  'semantic.scopeProcess': 'process {name}',
+  'semantic.noStart': '{scope} has no start event',
+  'semantic.multipleStart': '{scope} has {n} start events',
+  'semantic.noEnd': '{scope} has no end event',
+  'semantic.timerNoDetail': '{id} timer has no duration/date/cycle',
+  'semantic.conditionalNoCondition': '{id} conditional event has no condition',
+  'semantic.boundaryNoTrigger': '{id} has no boundary trigger',
+  'semantic.degenerateGateway': '{id} gateway has one outgoing flow',
+  'semantic.linkCrossPool': 'link {name} pairs events in different pools ({from} -> {to})',
+  'semantic.gatewayNoIn': '{id} gateway has no incoming flow',
+  'semantic.gatewayNoOut': '{id} gateway has no outgoing flow',
+
   // plain-language repair messages
+  'friendly.autoFixed': '{message}',
   'friendly.anElement': 'An element',
   'friendly.danglingFlow': 'A connection was removed because one of its ends is missing.',
   'friendly.flowCrossSubprocess': 'A connection was removed because it crossed a sub-process boundary.',

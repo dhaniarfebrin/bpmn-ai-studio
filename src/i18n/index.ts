@@ -1,8 +1,7 @@
-// Relative imports: lib modules reach this file from tsx selfchecks, which do not resolve '@/'.
-import { useAppStore } from '../store/useAppStore';
+import { useSyncExternalStore } from 'react';
 import { en } from './en';
 import { id } from './id';
-import type { Locale } from './locale';
+import { detectLocale, type Locale } from './locale';
 
 export { detectLocale } from './locale';
 export type { Locale } from './locale';
@@ -12,17 +11,38 @@ export type MessageKey = keyof typeof en;
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, id };
 
-// Reads the store locale at call time, so non-React modules can use it too.
+// The store pushes its persisted locale here, so this module never imports the
+// store: lib modules (workspace, providerErrors, ...) can import it without a
+// cycle, and tsx selfchecks can load them without the store graph.
+// Relative imports only: tsx selfchecks do not resolve '@/'.
+let current: Locale = detectLocale();
+const listeners = new Set<() => void>();
+
+export function setCurrentLocale(locale: Locale): void {
+  if (locale === current) return;
+  current = locale;
+  listeners.forEach((listener) => listener());
+}
+
+export function getCurrentLocale(): Locale {
+  return current;
+}
+
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
-  const text = dictionaries[useAppStore.getState().locale][key];
+  const text = dictionaries[current][key];
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in vars ? String(vars[name]) : match,
   );
 }
 
-// Subscribing to the locale re-renders the caller when it changes; t then reads it.
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+// Subscribing re-renders the caller when the locale changes; t then reads it.
 export function useT(): typeof t {
-  useAppStore((state) => state.locale);
+  useSyncExternalStore(subscribe, getCurrentLocale);
   return t;
 }

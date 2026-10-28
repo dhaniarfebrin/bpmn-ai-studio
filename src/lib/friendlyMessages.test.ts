@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
-import { friendlyNormalizeWarning, kindLabel, withElementNames } from './friendlyMessages';
+import { friendlyIssue, friendlyNormalizeWarning, kindLabel, withElementNames } from './friendlyMessages';
 import type { RichGraph } from './richGraphSchema';
 
 const graph = {
@@ -107,5 +107,46 @@ describe('friendlyNormalizeWarning', () => {
     expect(
       friendlyNormalizeWarning({ code: 'lane-parent-cycle', message: 'lane : cycle' }, graph).text,
     ).toBe('A lane was nested inside itself, so the nesting was removed.');
+  });
+});
+
+describe('friendlyIssue', () => {
+  const issues = [
+    { code: 'no-start', message: 'pool pool_1 has no start event' },
+    { code: 'multiple-start', message: 'process process_1 has 2 start events' },
+    { code: 'no-end', message: 'process process_1 has no end event' },
+    { code: 'timer-no-detail', message: 'b1 timer has no duration/date/cycle', elementId: 'b1' },
+    { code: 'boundary-no-trigger', message: 'b1 has no boundary trigger', elementId: 'b1' },
+    { code: 'degenerate-gateway', message: 'b10 gateway has one outgoing flow', elementId: 'b10' },
+    { code: 'gateway-no-in', message: 'b10 gateway has no incoming flow', elementId: 'b10' },
+    { code: 'conditional-no-condition', message: 'b1 conditional event has no condition', elementId: 'b1' },
+    { code: 'link-cross-pool', message: 'link DUP pairs events in different pools (a -> b)' },
+  ];
+
+  it('keeps the English text identical to the validator message with names resolved', () => {
+    expect(issues.map((issue) => friendlyIssue(issue, graph))).toEqual(
+      issues.map((issue) => withElementNames(issue.message, graph)),
+    );
+  });
+
+  it('translates known codes to Indonesian and falls back to the message for unknown ones', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyIssue(issues[0], graph)).toBe('pool "Sales" belum punya start event');
+    expect(friendlyIssue(issues[1], null)).toBe('proses process_1 punya 2 start event');
+    expect(friendlyIssue(issues[3], graph)).toBe('Timer "Timeout" belum punya durasi, tanggal, atau siklus');
+    expect(friendlyIssue(issues[5], graph)).toBe('Gateway "Other" hanya punya satu alur keluar');
+    expect(friendlyIssue(issues[8], graph)).toBe(
+      'Link DUP menghubungkan event di pool yang berbeda (a -> b)',
+    );
+    expect(friendlyIssue({ code: 'weird', message: 'b1 is odd' }, graph)).toBe('"Timeout" is odd');
+  });
+
+  it('frames an unknown normalize repair in Indonesian only', () => {
+    const warning = { code: 'something-new', message: 'b1 changed' };
+    expect(friendlyNormalizeWarning(warning, graph).text).toBe('"Timeout" changed');
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyNormalizeWarning(warning, graph).text).toBe(
+      'Ada bagian diagram yang diperbaiki otomatis: "Timeout" changed',
+    );
   });
 });

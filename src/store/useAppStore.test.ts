@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useAppStore } from './useAppStore';
 
@@ -84,5 +84,25 @@ describe('useAppStore', () => {
     const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
     expect(stored.state.locale).toBe('id');
     useAppStore.getState().setLocale('en');
+  });
+
+  it('falls back to the detected locale when persisted state has none', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('id-ID');
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({ state: { provider: 'openai', hasAcknowledgedPrivacy: true }, version: 0 }),
+    );
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().locale).toBe('id');
+    expect(fresh.getState().provider).toBe('openai');
+  });
+
+  it('keeps a persisted locale over the detected one', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('id-ID');
+    localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state: { locale: 'en' }, version: 0 }));
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().locale).toBe('en');
   });
 });

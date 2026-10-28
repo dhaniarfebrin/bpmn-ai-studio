@@ -4,8 +4,7 @@ import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
-import { detectLocale, type Locale } from '../i18n/locale';
-import { t } from '../i18n';
+import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import {
   loadRichGraph,
   saveRichGraph,
@@ -138,3 +137,7 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// One-way link to i18n: the translator follows the persisted locale.
+setCurrentLocale(useAppStore.getState().locale);
+useAppStore.subscribe((state) => setCurrentLocale(state.locale));

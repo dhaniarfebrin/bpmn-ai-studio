@@ -18,7 +18,7 @@ export function AlertBanners({
   onRetry,
   onDismissRenderError,
 }: AlertBannersProps) {
-    const t = useT();
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <>

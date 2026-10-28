@@ -98,7 +98,7 @@ export const id: Record<keyof typeof en, string> = {
   // workspace (diagrams) modal
   'workspace.title': 'Diagram',
   'workspace.description':
-    'Setiap diagram menyimpan grafik, obrolan, dan salinan sebelumnya sendiri di browser ini.',
+    'Setiap diagram menyimpan isi diagram, obrolan, dan salinan sebelumnya sendiri di browser ini.',
   'workspace.nameLabel': 'Nama diagram',
   'workspace.active': 'Sedang dibuka',
   'workspace.updated': 'Diperbarui {date}',
@@ -117,6 +117,11 @@ export const id: Record<keyof typeof en, string> = {
   'workspace.importedMany': '{n} diagram diimpor',
   'workspace.skippedSuffix': ', {n} dilewati',
   'workspace.restoreFailed': 'Gagal memulihkan.',
+  'workspace.defaultName': 'Diagram tanpa judul',
+  'workspace.cannotDeleteLast': 'Diagram terakhir tidak bisa dihapus.',
+  'workspace.notBackup': 'Ini bukan file cadangan BPMN AI Studio.',
+  'workspace.storageFullImport':
+    'Penyimpanan browser penuh. {n} diagram berhasil diimpor sebelum ruang habis.',
 
   // canvas
   'canvas.importFileLabel': 'Impor file BPMN',
@@ -221,6 +226,12 @@ export const id: Record<keyof typeof en, string> = {
   'errors.noPrevious': 'Tidak ada diagram sebelumnya untuk dipulihkan.',
   'errors.restoreFailed': 'Gagal memulihkan diagram sebelumnya: {message}',
   'errors.redoFailed': 'Gagal mengulangi: {message}',
+  'errors.keyRequired': 'API key wajib diisi. Atur dulu di Pengaturan.',
+  'errors.idle': 'Penyedia AI tidak merespons selama 60 detik. Silakan coba lagi.',
+  'errors.maxTime':
+    'Permintaan memakan waktu lebih dari 5 menit. Buat alur utamanya dulu, lalu tambahkan detail lewat perintah berikutnya.',
+  'errors.tooLarge':
+    'Proses ini terlalu besar untuk dibuat sekaligus. Buat alur utamanya dulu, lalu tambahkan detail lewat perintah berikutnya.',
   'errors.storageFull':
     'Penyimpanan browser penuh. Diagram masih terbuka; ekspor dulu lalu kosongkan ruang.',
   'errors.imageType': 'Gunakan gambar PNG, JPEG, atau WebP.',
@@ -305,7 +316,22 @@ export const id: Record<keyof typeof en, string> = {
   'kind.group': 'grup',
   'kind.element': 'elemen',
 
+  // semantic checks, shown at display time (the model keeps the English text)
+  'semantic.scopePool': 'pool {name}',
+  'semantic.scopeProcess': 'proses {name}',
+  'semantic.noStart': '{scope} belum punya start event',
+  'semantic.multipleStart': '{scope} punya {n} start event',
+  'semantic.noEnd': '{scope} belum punya end event',
+  'semantic.timerNoDetail': 'Timer {id} belum punya durasi, tanggal, atau siklus',
+  'semantic.conditionalNoCondition': 'Conditional event {id} belum punya kondisi',
+  'semantic.boundaryNoTrigger': 'Boundary event {id} belum punya pemicu',
+  'semantic.degenerateGateway': 'Gateway {id} hanya punya satu alur keluar',
+  'semantic.linkCrossPool': 'Link {name} menghubungkan event di pool yang berbeda ({from} -> {to})',
+  'semantic.gatewayNoIn': 'Gateway {id} belum punya alur masuk',
+  'semantic.gatewayNoOut': 'Gateway {id} belum punya alur keluar',
+
   // plain-language repair messages
+  'friendly.autoFixed': 'Ada bagian diagram yang diperbaiki otomatis: {message}',
   'friendly.anElement': 'Sebuah elemen',
   'friendly.danglingFlow': 'Sebuah alur dihapus karena salah satu ujungnya tidak ada.',
   'friendly.flowCrossSubprocess': 'Sebuah alur dihapus karena melintasi batas sub-proses.',

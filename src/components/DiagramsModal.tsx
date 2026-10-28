@@ -136,7 +136,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
                   />
                   <Button type="submit" size="sm" disabled={!renameValue.trim()}>
                     {t('common.save')}
-                </Button>
+                  </Button>
                 </form>
               ) : (
                 <>

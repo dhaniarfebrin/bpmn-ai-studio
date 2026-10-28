@@ -6,6 +6,7 @@ import { buildModelInstance } from './providers/buildModelInstance';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
 import { errorStatus } from './providerErrors';
+import { t } from '../i18n';
 import { extractJson, parseRichGraph } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
@@ -38,11 +39,6 @@ export interface StreamProgress {
 
 type TransportOpts = { signal?: AbortSignal; onProgress?: (progress: StreamProgress) => void };
 
-const IDLE_MESSAGE = 'The provider stopped responding for 60 seconds. Please retry.';
-const MAX_MESSAGE =
-  'The request took longer than 5 minutes. Generate the main flow first, then add details in follow-up prompts.';
-const TOO_LARGE_MESSAGE =
-  'This process is too large to generate in one go. Generate the main flow first, then add details in follow-up prompts.';
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1000;
 
@@ -56,7 +52,7 @@ export async function* streamLLMResponse(
   const { provider, apiKey } = state;
 
   if (!apiKey) {
-    throw new Error('API Key is required. Please configure it in Settings.');
+    throw new Error(t('errors.keyRequired'));
   }
 
   const controller = new AbortController();
@@ -65,11 +61,11 @@ export async function* streamLLMResponse(
     timeoutMessage ??= message;
     controller.abort();
   };
-  const maxTimer = setTimeout(() => expire(MAX_MESSAGE), REQUEST_MAX_MS);
+  const maxTimer = setTimeout(() => expire(t('errors.maxTime')), REQUEST_MAX_MS);
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const armIdle = () => {
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => expire(IDLE_MESSAGE), REQUEST_IDLE_TIMEOUT_MS);
+    idleTimer = setTimeout(() => expire(t('errors.idle')), REQUEST_IDLE_TIMEOUT_MS);
   };
   armIdle();
   const onAbort = () => controller.abort();
@@ -208,7 +204,7 @@ async function generateRichGraph(
       opts,
     );
     if (compact.finishReason === 'length') {
-      throw new Error(TOO_LARGE_MESSAGE);
+      throw new Error(t('errors.tooLarge'));
     }
     text = compact.text;
   }

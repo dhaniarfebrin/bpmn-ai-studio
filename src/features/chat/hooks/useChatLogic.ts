@@ -35,7 +35,7 @@ import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpm
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
+import { friendlyIssue, friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
   loadCanvasDraft,
@@ -649,7 +649,7 @@ export function useChatLogic() {
           .map((warning) => warning.text),
         ...finalIssues
           .filter((issue) => issue.severity === 'warning')
-          .map((issue) => withElementNames(issue.message, finalNormalized.graph)),
+          .map((issue) => friendlyIssue(issue, finalNormalized.graph)),
       ];
 
       // Local approval gate for structural changes. Property-only edits stay

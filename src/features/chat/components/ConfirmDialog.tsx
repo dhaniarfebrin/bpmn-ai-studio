@@ -27,7 +27,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ request, onResolve }: ConfirmDialogProps) {
-    const t = useT();
+  const t = useT();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   if (!request) return null;

@@ -1,6 +1,7 @@
 import type { RichGraph } from './richGraphSchema';
 import type { NormalizeWarning } from './richGraphNormalize';
 import { t } from '../i18n';
+import type { SemanticIssue } from './semanticValidate';
 
 // Replaces whole-word ids with the element's name so users read "Review", not
 // "task_3f". Ids without a name stay, so nothing becomes blank.
@@ -106,6 +107,63 @@ export function friendlyNormalizeWarning(
       return { text: t('friendly.linkUnpaired', { name: linkName }), visible: true };
     }
     default:
-      return { text: withElementNames(warning.message, graph), visible: true };
+      return {
+        text: t('friendly.autoFixed', { message: withElementNames(warning.message, graph) }),
+        visible: true,
+      };
   }
+}
+
+// Display text for a semantic issue. The issue's own English message stays as is:
+// it is the text fed back to the model. Unknown codes show that message.
+export function friendlyIssue(
+  issue: Pick<SemanticIssue, 'code' | 'message' | 'elementId'>,
+  graph: RichGraph | null,
+): string {
+  const id = issue.elementId ?? '';
+  const scope = () => {
+    const match = /^(pool|process) (.*) has (?:no|\d+) (?:start|end) events?$/.exec(issue.message);
+    return t(match?.[1] === 'pool' ? 'semantic.scopePool' : 'semantic.scopeProcess', {
+      name: match?.[2] ?? '',
+    });
+  };
+  let text: string | null = null;
+  switch (issue.code) {
+    case 'no-start':
+      text = t('semantic.noStart', { scope: scope() });
+      break;
+    case 'multiple-start':
+      text = t('semantic.multipleStart', {
+        scope: scope(),
+        n: /has (\d+) start events$/.exec(issue.message)?.[1] ?? '',
+      });
+      break;
+    case 'no-end':
+      text = t('semantic.noEnd', { scope: scope() });
+      break;
+    case 'timer-no-detail':
+      if (id) text = t('semantic.timerNoDetail', { id });
+      break;
+    case 'conditional-no-condition':
+      if (id) text = t('semantic.conditionalNoCondition', { id });
+      break;
+    case 'boundary-no-trigger':
+      if (id) text = t('semantic.boundaryNoTrigger', { id });
+      break;
+    case 'degenerate-gateway':
+      if (id) text = t('semantic.degenerateGateway', { id });
+      break;
+    case 'gateway-no-in':
+      if (id) text = t('semantic.gatewayNoIn', { id });
+      break;
+    case 'gateway-no-out':
+      if (id) text = t('semantic.gatewayNoOut', { id });
+      break;
+    case 'link-cross-pool': {
+      const match = /^link (.+) pairs events in different pools \((.*) -> (.*)\)$/.exec(issue.message);
+      if (match) text = t('semantic.linkCrossPool', { name: match[1], from: match[2], to: match[3] });
+      break;
+    }
+  }
+  return withElementNames(text ?? issue.message, graph);
 }

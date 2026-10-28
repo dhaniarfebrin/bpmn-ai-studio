@@ -113,7 +113,7 @@ export function FloatingPromptCard({
               {isConfigured && (
                 <>
                   <label htmlFor="model-float" className="text-xs font-medium text-slate-500 whitespace-nowrap">
-                                        {t('chat.model')}
+                    {t('chat.model')}
                   </label>
                   <select
                     id="model-float"
