@@ -20,6 +20,7 @@ import {
   setActiveDiagramId,
 } from '@/lib/workspace';
 import { downloadBlob } from '@/lib/download';
+import { recordBackupDone } from '@/lib/backupReminder';
 import { useT } from '@/i18n';
 
 interface DiagramsModalProps {
@@ -75,6 +76,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
       new Blob([exportWorkspace()], { type: 'application/json' }),
       `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
     );
+    recordBackupDone();
   };
 
   const handleRestore = async (event: ChangeEvent<HTMLInputElement>) => {

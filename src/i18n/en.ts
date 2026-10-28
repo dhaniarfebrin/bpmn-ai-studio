@@ -384,4 +384,7 @@ export const en = {
   'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
+  'backup.open': 'Back up now',
 } as const;

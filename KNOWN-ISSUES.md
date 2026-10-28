@@ -161,7 +161,7 @@ Fix direction: add the remaining activity types only when a target needs them; e
 
 ### 4. Workspace lives in one browser — P3
 
-Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics.
+Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics. The app asks the browser for persistent storage at start (the result is logged in diagnostics, and Safari may still clear storage after 7 days without a visit), and a dismissible reminder asks for a backup when none was downloaded in the last 7 days (3 days for a new workspace).
 
 ### 5. Single-pool lane tiling is content-derived — P3
 

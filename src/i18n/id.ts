@@ -399,4 +399,7 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
+  'backup.open': 'Cadangkan sekarang',
 };

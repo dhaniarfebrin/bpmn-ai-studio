@@ -5,6 +5,8 @@ import { DiagramsModal } from '@/components/DiagramsModal';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
+import { BackupReminder } from '@/components/BackupReminder';
+import { useCloseTabGuard } from '@/components/useCloseTabGuard';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -35,6 +37,7 @@ function App() {
   const isConfigured = useAppStore((state) => state.isConfigured);
   const hasAcknowledgedPrivacy = useAppStore((state) => state.hasAcknowledgedPrivacy);
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
+  const assistantBusy = useAppStore((state) => state.assistantBusy);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [diagramsOpen, setDiagramsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -43,6 +46,7 @@ function App() {
   const [staleTab, setStaleTab] = useState(false);
 
   useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
+  useCloseTabGuard(assistantBusy);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -96,6 +100,8 @@ function App() {
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />
         )}
         <SmallScreenNotice />
+        {/* Keyed on the dialog so the reminder re-checks after a backup is downloaded. */}
+        <BackupReminder key={String(diagramsOpen)} onOpenDiagrams={() => setDiagramsOpen(true)} />
         <DiagramsModal
           open={diagramsOpen}
           onOpenChange={setDiagramsOpen}
