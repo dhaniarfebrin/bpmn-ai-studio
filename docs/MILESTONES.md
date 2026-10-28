@@ -6,7 +6,7 @@ From prototype to something a non-technical person can try, then to an agent and
 
 | Milestone | Goal | Audience | Status |
 |---|---|---|---|
-| **M0 — Hardened prototype** | Finish the current robustness and usability round | Developer | In progress (`feat/future-development`) |
+| **M0 — Hardened prototype** | Finish the current robustness and usability round | Developer | Done (merged to `main` 2026-10-28) |
 | **M1 — Closed alpha (MVP)** | 5–10 invited non-technical testers create a real diagram without help | Invited testers | Next |
 | **M2 — Open beta** | Anyone can try it safely; learn from usage at scale | Public | Planned |
 | **M3 — Agent v1** | Harness extracted; tools + bounded agent loop | Public | Planned |
@@ -31,9 +31,11 @@ Rule: a milestone starts only when the previous one met its exit criteria. M3+ d
 - English + Indonesian UI.
 
 **Exit criteria:**
-- [ ] All plan tasks complete and the final whole-branch review is clean.
-- [ ] `bun run build`, `bun run lint`, `bun run test` and `npx playwright test` are green.
-- [ ] Branch merged to `main`.
+- [x] All plan tasks complete and the final whole-branch review is clean.
+- [x] `bun run build`, `bun run lint`, `bun run test` and `npx playwright test` are green (16 selfchecks, 181 Vitest, 67 E2E).
+- [x] Branch merged to `main`.
+
+The live provider check and `bun run eval:live` moved to the M1 release gate (see FUTURE.md, Deferred release gates).
 
 ---
 
