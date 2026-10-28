@@ -207,7 +207,7 @@ src/
     bpmn/
       BpmnCanvas.tsx               # canvas chrome: toolbar, zoom, properties panel, warnings, reset
       useModelerLifecycle.ts       # create/destroy the modeler, listeners, initial render
-      useCanvasDraft.ts            # manual-edit draft save/restore, pagehide flush, stale-tab gate
+      useCanvasDraft.ts            # manual-edit draft save on change, pagehide flush
       canvasExport.ts              # BPMN / SVG / PNG export
       BpmnModelerContext.tsx       # shares the modeler instance with the chat; importBpmnFile waits for the lazy modeler
       BpmnImporterModule.ts        # forwards import warnings onto the event bus
@@ -264,7 +264,8 @@ src/
     bpmnImport.ts                  # BPMN XML -> RichGraph, loss report, unsupported-element rejection
     bpmnImport/                    # phases: xml helpers, scopes, nodes, events, lanes, flows, errors
     semanticValidate.ts            # runs the semantic RULES in order
-    semanticValidate/              # one module per rule: ids, endpoints, coverage, event defs, boundaries, links, gateways
+    semanticValidate/              # 10 rules in 7 files: ids, endpoints, coverage (+event subprocesses),
+                                   # eventDefinitions (+compensation, loop markers), boundaries, links, gateways
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
     richGraphToRender.ts           # RichGraph -> RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph -> BPMN 2.0 XML
