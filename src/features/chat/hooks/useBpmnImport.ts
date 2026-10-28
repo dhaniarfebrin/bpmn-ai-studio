@@ -1,20 +1,30 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter } from '@/features/bpmn/BpmnModelerContext';
-import { captureCanvasPositions, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { BLANK_START_EVENT_ID } from '@/lib/constants';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { getCurrentLocale, t } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 
-const BLANK_CANVAS_SHAPE_ID = 'StartEvent_1';
+type RegistryElement = { id?: string; type?: string; parent?: unknown };
+
+// True when the canvas holds anything beyond the blank canvas's lone start event: every
+// shape and connection counts, containers included. The root and labels do not.
+function canvasHasDrawing(modeler: BpmnModeler): boolean {
+  const registry = modeler.get<{ getAll: () => RegistryElement[] }>('elementRegistry');
+  return registry
+    .getAll()
+    .some((el) => el.parent && el.type !== 'label' && el.id !== BLANK_START_EVENT_ID);
+}
 
 type BpmnImportDeps = {
   getModeler: () => BpmnModeler | null;
@@ -168,9 +178,15 @@ export function useBpmnImport({
     ],
   );
 
+  // A double click must not start a second load: it would repeat the message and toast,
+  // or ask to replace the template that is just landing.
+  const loadingTemplateRef = useRef(false);
+
   // Starts from a bundled template: no model call, so it works without an API key.
   const loadTemplate = useCallback(
     async (templateId: string) => {
+      if (loadingTemplateRef.current) return;
+      loadingTemplateRef.current = true;
       setError(null);
       setRenderError(null);
       setLastFailedInput(null);
@@ -181,10 +197,9 @@ export function useBpmnImport({
         const title = graph.process.name;
         // The canvas is lazy: a click right after page load must wait for it.
         const modeler = await waitForModelerOrAbort(getModeler, new AbortController().signal);
-        // The empty state shows only without a stored graph, so shapes beyond the blank canvas's
-        // lone start event were drawn by hand and have no restore point.
-        const drawn = modeler ? [...captureCanvasPositions(modeler).keys()] : [];
-        if (drawn.some((id) => id !== BLANK_CANVAS_SHAPE_ID)) {
+        // The empty state shows only without a stored graph, so a drawing here was made by hand
+        // and has no snapshot: the confirm is its only protection.
+        if (modeler && canvasHasDrawing(modeler)) {
           const ok = await requestConfirmation({
             title: t('dialog.template.title'),
             description: t('dialog.template.body', { title }),
@@ -209,6 +224,8 @@ export function useBpmnImport({
         const message = err instanceof Error ? err.message : String(err);
         recordDiagnostic('error', `Template failed: ${templateId}`, message);
         setRenderError(t('errors.renderFailed', { message }));
+      } finally {
+        loadingTemplateRef.current = false;
       }
     },
     [

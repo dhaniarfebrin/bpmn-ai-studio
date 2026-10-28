@@ -108,4 +108,45 @@ describe('process templates', () => {
       });
     },
   );
+
+  describe('everyday office wording and realism', () => {
+    it('uses the everyday Indonesian words, not the stilted ones', () => {
+      for (const id of IDS) {
+        const text = JSON.stringify(getTemplate(id, 'id'));
+        expect(text, id).not.toMatch(/peminta|faktur/i);
+      }
+      expect(JSON.stringify(getTemplate('purchase-order', 'id'))).toMatch(/Pemohon/);
+      expect(listTemplates('id').find((item) => item.id === 'invoice-approval')?.title).toBe(
+        'Persetujuan tagihan',
+      );
+    });
+
+    it('leave request: each rejection notice sits in the lane of the gateway that rejects', () => {
+      const graph = getTemplate('leave-request', 'en');
+      const byId = new Map(graph.elements.map((el) => [el.id, el]));
+      const rejections = graph.flows.filter(
+        (f) => f.label === 'No' && byId.get(f.to)?.type === 'bpmn:SendTask',
+      );
+      expect(rejections).toHaveLength(2);
+      for (const flow of rejections) {
+        expect(byId.get(flow.to)?.laneId, flow.id).toBe(byId.get(flow.from)?.laneId);
+      }
+      // Two different senders, so two notices, both ending the same rejected path.
+      expect(new Set(rejections.map((f) => f.to)).size).toBe(2);
+    });
+
+    it('invoice approval: the finance manager can reject, and a rejection goes back to the supplier', () => {
+      const graph = getTemplate('invoice-approval', 'en');
+      const managerLane = graph.lanes?.find((lane) => lane.name === 'Finance manager')?.id;
+      const gateways = graph.elements.filter(
+        (el) => el.laneId === managerLane && el.type === 'bpmn:ExclusiveGateway',
+      );
+      expect(gateways).toHaveLength(1);
+      const noBranch = graph.flows.find((f) => f.from === gateways[0].id && f.label === 'No');
+      expect(noBranch?.default).toBe(true);
+      expect(graph.elements.find((el) => el.id === noBranch?.to)?.name).toBe(
+        'Return invoice to supplier',
+      );
+    });
+  });
 });

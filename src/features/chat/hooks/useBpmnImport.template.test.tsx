@@ -4,15 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const canvas = vi.hoisted(() => ({
   readXml: vi.fn(),
   renderToModeler: vi.fn(),
-  captureCanvasPositions: vi.fn(),
 }));
 vi.mock('@/features/bpmn/canvasSync', () => canvas);
 
+import { BLANK_START_EVENT_ID } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { useBpmnImport } from './useBpmnImport';
 
+type RegistryElement = { id: string; type: string; parent?: object };
+const ROOT: RegistryElement = { id: 'Process_1', type: 'bpmn:Process' };
+const child = (id: string, type: string): RegistryElement => ({ id, type, parent: ROOT });
+const BLANK_CANVAS = [ROOT, child(BLANK_START_EVENT_ID, 'bpmn:StartEvent')];
+let registry: RegistryElement[] = BLANK_CANVAS;
+
 function setup(modelerReadyAfter = 0) {
-  const modeler = {} as never;
+  const modeler = { get: () => ({ getAll: () => registry }) } as never;
   let polls = 0;
   const applied = {
     graph: vi.fn(() => null),
@@ -37,7 +43,7 @@ function setup(modelerReadyAfter = 0) {
     setCompletion: vi.fn(),
   };
   const { result } = renderHook(() => useBpmnImport(deps));
-  return { deps, load: (id: string) => act(() => result.current.loadTemplate(id)) };
+  return { deps, result, load: (id: string) => act(() => result.current.loadTemplate(id)) };
 }
 
 beforeEach(() => {
@@ -45,7 +51,7 @@ beforeEach(() => {
   useAppStore.setState({ locale: 'en', richGraph: null, bpmnImportWarnings: [] });
   canvas.readXml.mockResolvedValue('<xml/>');
   canvas.renderToModeler.mockResolvedValue(undefined);
-  canvas.captureCanvasPositions.mockReturnValue(new Map());
+  registry = BLANK_CANVAS;
 });
 afterEach(() => {
   cleanup();
@@ -65,6 +71,11 @@ describe('loadTemplate', () => {
       'Manager',
       'HR',
     ]);
+    expect(deps.saveSnapshot).toHaveBeenCalledWith(
+      '<xml/>',
+      null,
+      'Before loading the template Leave request',
+    );
     expect(deps.applied.commitGraph).toHaveBeenCalledWith(graph);
     expect(deps.setRichGraph).toHaveBeenCalledWith(graph);
     expect(deps.clearRedo).toHaveBeenCalled();
@@ -90,15 +101,37 @@ describe('loadTemplate', () => {
   });
 
   it('does not ask on a blank canvas, which holds only the default start event', async () => {
-    canvas.captureCanvasPositions.mockReturnValue(new Map([['StartEvent_1', { x: 152, y: 102 }]]));
+    registry = BLANK_CANVAS;
     const { deps, load } = setup();
     await load('leave-request');
     expect(deps.requestConfirmation).not.toHaveBeenCalled();
     expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
   });
 
-  it('asks before replacing shapes the user drew, and keeps them when declined', async () => {
-    canvas.captureCanvasPositions.mockReturnValue(new Map([['Task_1', { x: 1, y: 1 }]]));
+  it('does not ask when even the default start event was deleted', async () => {
+    registry = [ROOT];
+    const { deps, load } = setup();
+    await load('leave-request');
+    expect(deps.requestConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('ignores labels when deciding whether the canvas is blank', async () => {
+    registry = [...BLANK_CANVAS, child(`${BLANK_START_EVENT_ID}_label`, 'label')];
+    const { deps, load } = setup();
+    await load('leave-request');
+    expect(deps.requestConfirmation).not.toHaveBeenCalled();
+  });
+
+  // A hand-drawn canvas never has a stored graph, so the confirm is its only protection.
+  it.each([
+    ['a task', 'bpmn:Task'],
+    ['a pool', 'bpmn:Participant'],
+    ['a lane', 'bpmn:Lane'],
+    ['a subprocess', 'bpmn:SubProcess'],
+    ['a connection', 'bpmn:SequenceFlow'],
+    ['a boundary event', 'bpmn:BoundaryEvent'],
+  ])('asks before replacing %s the user drew, and keeps it when declined', async (_name, type) => {
+    registry = [...BLANK_CANVAS, child('Drawn_1', type)];
     const { deps, load } = setup();
     deps.requestConfirmation.mockResolvedValueOnce(false);
     await load('leave-request');
@@ -108,11 +141,45 @@ describe('loadTemplate', () => {
     expect(deps.setRichGraph).not.toHaveBeenCalled();
   });
 
-  it('replaces the drawing once confirmed', async () => {
-    canvas.captureCanvasPositions.mockReturnValue(new Map([['Task_1', { x: 1, y: 1 }]]));
+  it('asks about a canvas holding only a pool and lane, then replaces it once confirmed', async () => {
+    registry = [ROOT, child('Participant_1', 'bpmn:Participant'), child('Lane_1', 'bpmn:Lane')];
     const { deps, load } = setup();
     await load('leave-request');
+    expect(deps.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(canvas.renderToModeler).toHaveBeenCalledTimes(1);
+    expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a double click one load, one message, one toast and no confirm over the template', async () => {
+    let finishRender: () => void = () => {};
+    canvas.renderToModeler.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishRender = resolve)),
+    );
+    const { deps, result } = setup();
+    await act(async () => {
+      const first = result.current.loadTemplate('leave-request');
+      await vi.waitFor(() => expect(canvas.renderToModeler).toHaveBeenCalledTimes(1));
+      // The second click lands while the first render runs, and the canvas already holds the
+      // template's lanes: they must not be mistaken for a hand drawing.
+      registry = [...BLANK_CANVAS, child('lane_hr', 'bpmn:Lane'), child('start', 'bpmn:StartEvent')];
+      const second = result.current.loadTemplate('leave-request');
+      finishRender();
+      await Promise.all([first, second]);
+    });
+
+    expect(deps.requestConfirmation).not.toHaveBeenCalled();
+    expect(canvas.renderToModeler).toHaveBeenCalledTimes(1);
+    expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
+    expect(deps.updateMessages).toHaveBeenCalledTimes(1);
+    expect(deps.notifyCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a new load after the previous one finished or failed', async () => {
+    canvas.renderToModeler.mockRejectedValueOnce(new Error('boom'));
+    const { deps, load } = setup();
+    await load('leave-request');
+    await load('leave-request');
+    expect(canvas.renderToModeler).toHaveBeenCalledTimes(2);
     expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
   });
 

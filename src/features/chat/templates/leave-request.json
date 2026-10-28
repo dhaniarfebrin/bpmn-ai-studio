@@ -22,7 +22,8 @@
       {"id": "g_long", "type": "bpmn:ExclusiveGateway", "name": {"en": "More than 5 days?", "id": "Lebih dari 5 hari?"}, "laneId": "lane_manager"},
       {"id": "t_hr", "type": "bpmn:UserTask", "name": {"en": "Approve long leave", "id": "Setujui cuti panjang"}, "laneId": "lane_hr"},
       {"id": "g_hr", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved by HR?", "id": "Disetujui HR?"}, "laneId": "lane_hr"},
-      {"id": "t_reject", "type": "bpmn:SendTask", "name": {"en": "Notify employee: rejected", "id": "Beri tahu karyawan: ditolak"}, "laneId": "lane_manager"},
+      {"id": "t_reject_mgr", "type": "bpmn:SendTask", "name": {"en": "Notify employee: rejected", "id": "Beri tahu karyawan: ditolak"}, "laneId": "lane_manager"},
+      {"id": "t_reject_hr", "type": "bpmn:SendTask", "name": {"en": "Notify employee: rejected by HR", "id": "Beri tahu karyawan: ditolak HR"}, "laneId": "lane_hr"},
       {"id": "end_rejected", "type": "bpmn:EndEvent", "name": {"en": "Leave rejected", "id": "Cuti ditolak"}, "laneId": "lane_employee"},
       {"id": "t_deduct", "type": "bpmn:ServiceTask", "name": {"en": "Deduct leave balance in HRIS", "id": "Potong saldo cuti di HRIS"}, "laneId": "lane_hr"},
       {"id": "t_confirm", "type": "bpmn:SendTask", "name": {"en": "Confirm leave to employee", "id": "Konfirmasi cuti ke karyawan"}, "laneId": "lane_hr"},
@@ -33,15 +34,16 @@
       {"id": "f2", "from": "t_form", "to": "t_review"},
       {"id": "f3", "from": "t_review", "to": "g_ok"},
       {"id": "f4", "from": "g_ok", "to": "g_long", "label": {"en": "Yes", "id": "Ya"}},
-      {"id": "f5", "from": "g_ok", "to": "t_reject", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f5", "from": "g_ok", "to": "t_reject_mgr", "label": {"en": "No", "id": "Tidak"}, "default": true},
       {"id": "f6", "from": "g_long", "to": "t_hr", "label": {"en": "Yes", "id": "Ya"}},
       {"id": "f7", "from": "g_long", "to": "t_deduct", "label": {"en": "No", "id": "Tidak"}, "default": true},
       {"id": "f8", "from": "t_hr", "to": "g_hr"},
       {"id": "f9", "from": "g_hr", "to": "t_deduct", "label": {"en": "Yes", "id": "Ya"}},
-      {"id": "f10", "from": "g_hr", "to": "t_reject", "label": {"en": "No", "id": "Tidak"}, "default": true},
-      {"id": "f11", "from": "t_reject", "to": "end_rejected"},
-      {"id": "f12", "from": "t_deduct", "to": "t_confirm"},
-      {"id": "f13", "from": "t_confirm", "to": "end_ok"}
+      {"id": "f10", "from": "g_hr", "to": "t_reject_hr", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f11", "from": "t_reject_mgr", "to": "end_rejected"},
+      {"id": "f12", "from": "t_reject_hr", "to": "end_rejected"},
+      {"id": "f13", "from": "t_deduct", "to": "t_confirm"},
+      {"id": "f14", "from": "t_confirm", "to": "end_ok"}
     ]
   }
 }

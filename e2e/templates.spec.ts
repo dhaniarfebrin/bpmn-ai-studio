@@ -82,3 +82,16 @@ test('the purchase order template shows both pools with their message flows', as
   await expect(page.locator('.djs-element[data-element-id="m2"]')).toBeAttached();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('a double click loads the template once', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: /^Leave request/ }).dblclick();
+
+  await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length),
+    )
+    .toBe(1);
+});

@@ -1,13 +1,13 @@
 {
   "id": "invoice-approval",
-  "title": {"en": "Invoice approval", "id": "Persetujuan faktur"},
+  "title": {"en": "Invoice approval", "id": "Persetujuan tagihan"},
   "summary": {"en": "Check, approve and pay, with a final sign-off for large amounts.", "id": "Cek, setujui, dan bayar; nominal besar perlu persetujuan akhir."},
   "graph": {
     "version": 1,
-    "description": {"en": "Finance staff match a supplier invoice with the purchase order. The department head approves it. Amounts over the limit also need the finance manager, then payment is scheduled. Wrong or rejected invoices go back to the supplier.", "id": "Staf keuangan mencocokkan faktur pemasok dengan pesanan pembelian. Kepala departemen menyetujuinya. Nominal di atas batas juga perlu manajer keuangan, lalu pembayaran dijadwalkan. Faktur yang salah atau ditolak dikembalikan ke pemasok."},
-    "process": {"id": "process_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan faktur"}, "kind": "collaboration"},
+    "description": {"en": "Finance staff match a supplier invoice with the purchase order. The department head approves it. Amounts over the limit also need the finance manager, who can approve or reject, then payment is scheduled. Wrong or rejected invoices go back to the supplier.", "id": "Staf keuangan mencocokkan tagihan pemasok dengan pesanan pembelian. Kepala departemen menyetujuinya. Nominal di atas batas juga perlu manajer keuangan, yang bisa menyetujui atau menolak, lalu pembayaran dijadwalkan. Tagihan yang salah atau ditolak dikembalikan ke pemasok."},
+    "process": {"id": "process_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan tagihan"}, "kind": "collaboration"},
     "pools": [
-      {"id": "pool_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan faktur"}}
+      {"id": "pool_invoice", "name": {"en": "Invoice approval", "id": "Persetujuan tagihan"}}
     ],
     "lanes": [
       {"id": "lane_staff", "name": {"en": "Finance staff", "id": "Staf keuangan"}, "order": 0, "poolId": "pool_invoice"},
@@ -15,17 +15,18 @@
       {"id": "lane_manager", "name": {"en": "Finance manager", "id": "Manajer keuangan"}, "order": 2, "poolId": "pool_invoice"}
     ],
     "elements": [
-      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Invoice received", "id": "Faktur diterima"}, "laneId": "lane_staff"},
-      {"id": "t_check", "type": "bpmn:UserTask", "name": {"en": "Match invoice with purchase order", "id": "Cocokkan faktur dengan pesanan pembelian"}, "laneId": "lane_staff"},
-      {"id": "g_match", "type": "bpmn:ExclusiveGateway", "name": {"en": "Invoice correct?", "id": "Faktur sudah benar?"}, "laneId": "lane_staff"},
-      {"id": "t_return", "type": "bpmn:SendTask", "name": {"en": "Return invoice to supplier", "id": "Kembalikan faktur ke pemasok"}, "laneId": "lane_staff"},
-      {"id": "end_returned", "type": "bpmn:EndEvent", "name": {"en": "Invoice returned", "id": "Faktur dikembalikan"}, "laneId": "lane_staff"},
-      {"id": "t_approve", "type": "bpmn:UserTask", "name": {"en": "Approve the invoice", "id": "Setujui faktur"}, "laneId": "lane_head"},
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Invoice received", "id": "Tagihan diterima"}, "laneId": "lane_staff"},
+      {"id": "t_check", "type": "bpmn:UserTask", "name": {"en": "Match invoice with purchase order", "id": "Cocokkan tagihan dengan pesanan pembelian"}, "laneId": "lane_staff"},
+      {"id": "g_match", "type": "bpmn:ExclusiveGateway", "name": {"en": "Invoice correct?", "id": "Tagihan sudah benar?"}, "laneId": "lane_staff"},
+      {"id": "t_return", "type": "bpmn:SendTask", "name": {"en": "Return invoice to supplier", "id": "Kembalikan tagihan ke pemasok"}, "laneId": "lane_staff"},
+      {"id": "end_returned", "type": "bpmn:EndEvent", "name": {"en": "Invoice returned", "id": "Tagihan dikembalikan"}, "laneId": "lane_staff"},
+      {"id": "t_approve", "type": "bpmn:UserTask", "name": {"en": "Approve the invoice", "id": "Setujui tagihan"}, "laneId": "lane_head"},
       {"id": "g_approved", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved?", "id": "Disetujui?"}, "laneId": "lane_head"},
       {"id": "g_limit", "type": "bpmn:ExclusiveGateway", "name": {"en": "Amount over the limit?", "id": "Nominal melebihi batas?"}, "laneId": "lane_staff"},
-      {"id": "t_final", "type": "bpmn:UserTask", "name": {"en": "Give final approval", "id": "Beri persetujuan akhir"}, "laneId": "lane_manager"},
+      {"id": "t_final", "type": "bpmn:UserTask", "name": {"en": "Review for final approval", "id": "Tinjau untuk persetujuan akhir"}, "laneId": "lane_manager"},
+      {"id": "g_final", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved by finance manager?", "id": "Disetujui manajer keuangan?"}, "laneId": "lane_manager"},
       {"id": "t_pay", "type": "bpmn:UserTask", "name": {"en": "Schedule payment", "id": "Jadwalkan pembayaran"}, "laneId": "lane_staff"},
-      {"id": "end_paid", "type": "bpmn:EndEvent", "name": {"en": "Invoice paid", "id": "Faktur dibayar"}, "laneId": "lane_staff"}
+      {"id": "end_paid", "type": "bpmn:EndEvent", "name": {"en": "Invoice paid", "id": "Tagihan dibayar"}, "laneId": "lane_staff"}
     ],
     "flows": [
       {"id": "f1", "from": "start", "to": "t_check"},
@@ -37,9 +38,11 @@
       {"id": "f7", "from": "g_approved", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
       {"id": "f8", "from": "g_limit", "to": "t_final", "label": {"en": "Yes", "id": "Ya"}},
       {"id": "f9", "from": "g_limit", "to": "t_pay", "label": {"en": "No", "id": "Tidak"}, "default": true},
-      {"id": "f10", "from": "t_final", "to": "t_pay"},
-      {"id": "f11", "from": "t_pay", "to": "end_paid"},
-      {"id": "f12", "from": "t_return", "to": "end_returned"}
+      {"id": "f10", "from": "t_final", "to": "g_final"},
+      {"id": "f11", "from": "g_final", "to": "t_pay", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f12", "from": "g_final", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f13", "from": "t_pay", "to": "end_paid"},
+      {"id": "f14", "from": "t_return", "to": "end_returned"}
     ]
   }
 }
