@@ -27,13 +27,17 @@ git checkout main
 2. Build settings:
    - Production branch: `release`
    - Framework preset: `None`
-   - Build command: `bun install && bun run build`
+   - Build command: `bun install --frozen-lockfile && bun run build` (the repo has only `bun.lock`; npm would resolve different versions)
    - Build output directory: `dist`
-   - Environment variables (Production): `NODE_VERSION` = `22`, and optionally `VITE_FEEDBACK_URL` = the feedback form link (for example a Google Form). Without it the **Send feedback** button is hidden.
+   - Environment variables (Production): `NODE_VERSION` = `22.20.0` (same as CI), and optionally `VITE_FEEDBACK_URL` = the feedback form link (for example a Google Form). Without it the **Send feedback** button is hidden.
 3. **Settings → Builds & deployments → Branch control**: set preview deployments to **None**, so pushes to `main` and feature branches do not publish preview URLs.
 4. Save and deploy. The site is served at `https://<project>.pages.dev`.
 
 `VITE_*` variables are read at build time: after changing one, retry the latest deployment so the build picks it up.
+
+### Link previews
+
+`index.html` carries Open Graph and Twitter card tags, so a shared link shows a title, description and `public/og-image.jpg` (1200×630, under 300 KB for WhatsApp) in WhatsApp, Telegram, Slack and X. The tags use the absolute URL `https://bpmn-ai-studio.pages.dev/`; change `og:url`, `og:image` and `twitter:image` if the project gets another name or a custom domain. Messengers cache previews: to refresh one, use Telegram's @WebpageBot or append a query such as `?v=2` to the link.
 
 ### Manual deploy (CLI alternative)
 
