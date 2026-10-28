@@ -36,7 +36,10 @@ describe('skill prompts', () => {
 
   it('explains [HISTORY] in the edit, ops and explain prompts', () => {
     for (const n of ['RICH_GRAPH_EDIT_PROMPT', 'RICH_GRAPH_OPS_PROMPT', 'RICH_GRAPH_EXPLAIN_PROMPT']) {
-      expect(byName(n)).toContain('[HISTORY]');
+      expect(byName(n)).toContain(
+        '[HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.',
+      );
+      expect(byName(n)).not.toContain('[HISTORY] lists earlier user requests');
     }
   });
 });

@@ -223,6 +223,11 @@ export function historyBlock(graph: RichGraphType, limit = 5): string {
   return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
 }
 
+/** `history`: conversation lines from the chat; none means the edit-history prompts. */
+type WithHistory = { history?: string[] };
+const historyFor = (graph: RichGraphType, lines?: string[]) =>
+  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : historyBlock(graph);
+
 async function generateRichGraph(
   messages: UIMessage[],
   systemPrompt: string,
@@ -307,9 +312,9 @@ export async function editRichGraph(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & WithHistory,
 ): Promise<RichGraphType> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   return generateRichGraph(
     [{ role: 'user', content }],
     RICH_GRAPH_EDIT_PROMPT,
@@ -323,9 +328,11 @@ export async function determineIntent(
   prompt: string,
   graph: RichGraphType,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<'modify' | 'talk'> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}\n\n[REQUEST]\n${prompt}`;
+  // Only the short tail, with no edit-history fallback: the router needs the last turn, not the past.
+  const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${tail}\n\n[REQUEST]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_INTENT_PROMPT,
@@ -344,9 +351,9 @@ export async function explainRichGraph(
   graph: RichGraphType,
   question: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<string> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyBlock(graph)}\n\n[QUESTION]\n${question}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,
@@ -360,9 +367,9 @@ export async function proposeGraphOps(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & WithHistory,
 ): Promise<GraphEditPlan> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,

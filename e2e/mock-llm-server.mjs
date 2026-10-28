@@ -313,6 +313,28 @@ const server = http.createServer(async (req, res) => {
     // "rename the pool to X — <pool name>" picks the pool. Match the [REQ]
     // only: the [HISTORY] block still holds earlier prompts.
     const req = user.slice(user.lastIndexOf('[REQ]') + '[REQ]'.length).trim();
+    // Conversation history: "add that" refers to the explain answer. The new task is named
+    // after the answer only when the answer reached the [HISTORY] block. `[HISTORY]\n` (with
+    // the newline) is the real block; the system prompt says "[HISTORY] is".
+    if (req === 'add that' && state?.elements) {
+      const at = user.lastIndexOf('[HISTORY]\n');
+      const history = at < 0 ? '' : user.slice(at, user.lastIndexOf('[REQ]'));
+      const seen = history.includes('Assistant: The timer waits for PT1H');
+      const task = state.elements.find((element) => element.type.endsWith('Task'));
+      send(res, JSON.stringify({
+        description: seen ? 'Added a task for the timer wait.' : 'The explain answer did not reach the model.',
+        ops: [{
+          kind: 'create-element',
+          element: {
+            id: 'task_history',
+            type: 'bpmn:ServiceTask',
+            name: seen ? 'Wait for PT1H' : 'History missing',
+            ...(task?.laneId ? { laneId: task.laneId } : {}),
+          },
+        }],
+      }));
+      return;
+    }
     const poolRename = req.match(/^rename the pool to (.+?)(?: — (.+))?$/);
     if (poolRename && state?.pools?.length) {
       const [, name, picked] = poolRename;

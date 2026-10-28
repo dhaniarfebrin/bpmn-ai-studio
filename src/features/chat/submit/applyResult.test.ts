@@ -322,7 +322,7 @@ describe('applyResult change summary', () => {
     expect(outcome).toEqual({ kind: 'applied', changedIds: [] });
   });
 
-  it('leaves the chat message text alone: the summary is the caller\'s to append', async () => {
+  it('shows the description but tells the model what changed', async () => {
     const previous = base();
     const result = {
       ...base(),
@@ -330,11 +330,41 @@ describe('applyResult change summary', () => {
     };
     const { ctx, sync } = setup(previous);
 
-    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    // The summary is the caller's to append to the display; the payload carries it already.
+    expect(outcome).toMatchObject({ kind: 'applied', changedSummary: expect.stringMatching(/^Changed: /) });
+    const summary = outcome.kind === 'applied' ? outcome.changedSummary : undefined;
+    const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
+    expect(updater([])).toEqual([
+      { role: 'assistant', display: 'Order process', payload: `Applied. ${summary}` },
+    ]);
+  });
+
+  it('tells the model the description for the first diagram, which has no summary', async () => {
+    const { ctx, sync } = setup(base());
+    const first = { ...sync, applied: { ...sync.applied, graph: () => null } };
+
+    await applyResult(ctx, { prompt: 'make', baseGraph: null, result: base() }, first);
 
     const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
     expect(updater([])).toEqual([
-      { role: 'assistant', display: 'Order process', payload: 'Order process' },
+      { role: 'assistant', display: 'Order process', payload: 'Applied. Order process' },
     ]);
+  });
+
+  it('tells the model a declined structural review changed nothing', async () => {
+    const previous = base();
+    const result = { ...base(), pools: [...previous.pools!, { id: 'Pool_2', name: 'Client' }] };
+    const { ctx, sync } = setup(previous);
+    vi.mocked(ctx.requestConfirmation).mockResolvedValue(false);
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome).toEqual({ kind: 'declined' });
+    const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
+    const [message] = updater([]);
+    expect(message.payload).toBe('Not applied: the user kept the current diagram.');
+    expect(message.display).not.toBe(message.payload);
   });
 });

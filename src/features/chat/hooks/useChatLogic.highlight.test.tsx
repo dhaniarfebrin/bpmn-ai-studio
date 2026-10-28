@@ -101,7 +101,7 @@ describe('useChatLogic change highlight', () => {
     expect(highlightChanges).toHaveBeenCalledWith(modeler, ['start', 'flow_1']);
     const reply = result.current.state.messages.at(-1);
     expect(reply?.display).toBe('Updated the review step\nChanged: Updated start "Begin"');
-    // The model-facing history never sees the UI summary.
+    // Appending to the reply only touches what the reader sees; applyResult wrote the payload.
     expect(reply?.payload).toBe('Updated the review step');
   });
 

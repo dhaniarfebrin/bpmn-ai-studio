@@ -15,6 +15,8 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ImageAttachment } from '../imageAttachment';
+import type { ChatMessage } from '../types';
+import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
 import { t } from '@/i18n';
 import type { ModelOutcome, SubmitContext } from './types';
 
@@ -114,9 +116,21 @@ async function draftFromImage(
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
   ctx: SubmitContext,
-  { prompt, image, baseGraph }: { prompt: string; image: ImageAttachment | null; baseGraph: RichGraph | null },
+  {
+    prompt,
+    image,
+    baseGraph,
+    chat = [],
+  }: {
+    prompt: string;
+    image: ImageAttachment | null;
+    baseGraph: RichGraph | null;
+    // The conversation before this prompt; the model gets it as [HISTORY].
+    chat?: ChatMessage[];
+  },
 ): Promise<ModelOutcome> {
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
+  const history = conversationLines(chat, prompt);
 
   // Questions about an existing diagram should not mutate it. Only route
   // question-shaped prompts through the classifier, so edit commands keep
@@ -126,6 +140,10 @@ export async function runModel(
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
+        history: conversationLines(chat, prompt, {
+          budget: ROUTER_TAIL_CHARS,
+          maxLines: ROUTER_TAIL_MESSAGES,
+        }),
       });
     } catch (err) {
       if (ctx.signal.aborted) throw err;
@@ -135,6 +153,7 @@ export async function runModel(
   if (intent === 'talk' && baseGraph) {
     const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
+      history,
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
     return { kind: 'answer', text: answer };
@@ -144,6 +163,7 @@ export async function runModel(
     editRichGraph(baseGraph as RichGraph, prompt, ctx.model, {
       signal: ctx.signal,
       onProgress: ctx.onProgress,
+      history,
     });
 
   let result: RichGraph;
@@ -158,6 +178,7 @@ export async function runModel(
     try {
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
+        history,
       });
       if (plan.clarify) {
         if (ctx.signal.aborted) return { kind: 'cancelled' };

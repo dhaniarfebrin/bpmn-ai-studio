@@ -20,6 +20,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
+import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
 import { healIfDiverged } from './healIfDiverged';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
@@ -59,7 +60,7 @@ export async function applyResult(
   // and write nothing: no history, snapshot, draft or redo change.
   if (baseGraph && diff && !changed && sameEditableContent(baseGraph, result)) {
     const text = t('chat.noChange');
-    ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
+    ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: NO_CHANGE_PAYLOAD }]);
     ctx.notify({ kind: 'no-change', title: text });
     return { kind: 'no-change' };
   }
@@ -80,7 +81,7 @@ export async function applyResult(
           {
             role: 'assistant',
             display: t('chat.structuralDiscarded'),
-            payload: t('chat.structuralDiscarded'),
+            payload: DECLINED_PAYLOAD,
           },
         ]);
         return { kind: 'declined' };
@@ -263,9 +264,17 @@ export async function applyResult(
 
   // A new applied edit makes the restore-undo state stale.
   clearRedo();
+  const summary = edit
+    ? changedSummary(edit.base, result, edit.ops, edit.containersChanged)
+    : undefined;
+  // The reader sees the description (the caller appends the summary); the model is told what changed.
   ctx.updateMessages((prev) => [
     ...prev,
-    { role: 'assistant', display: result.description, payload: result.description },
+    {
+      role: 'assistant',
+      display: result.description,
+      payload: appliedPayload(summary, result.description),
+    },
   ]);
   ctx.notify({
     kind: baseGraph ? 'diagram-updated' : 'diagram-generated',
@@ -276,6 +285,6 @@ export async function applyResult(
   return {
     kind: 'applied',
     changedIds: changedShapeIds(edit.base, result, edit.ops),
-    changedSummary: changedSummary(edit.base, result, edit.ops, edit.containersChanged),
+    changedSummary: summary,
   };
 }
