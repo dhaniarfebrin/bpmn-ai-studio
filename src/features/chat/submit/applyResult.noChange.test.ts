@@ -80,7 +80,7 @@ describe('applyResult no-change outcome', () => {
     const outcome = await applyResult(ctx, { prompt: 'change nothing please', baseGraph: previous, result }, sync);
 
     expect(outcome).toEqual({ kind: 'no-change' });
-    expect(messages).toEqual([{ role: 'assistant', display: NO_CHANGE, payload: NO_CHANGE }]);
+    expect(messages).toEqual([{ role: 'assistant', display: NO_CHANGE, payload: 'No change was needed.' }]);
     expect(sync.setRichGraph).not.toHaveBeenCalled();
     expect(sync.saveSnapshot).not.toHaveBeenCalled();
     expect(sync.clearRedo).not.toHaveBeenCalled();

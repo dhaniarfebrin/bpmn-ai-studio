@@ -208,4 +208,39 @@ describe('useChatLogic routing', () => {
     });
     expect(useAppStore.getState().richGraph?.elements.find((e) => e.id === 'task_review')?.name).toBe('Approve');
   });
+
+  it('gives the next edit the question, the explain answer and its own clarify question as [HISTORY]', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('The manager approves it.');
+    vi.mocked(proposeGraphOps).mockResolvedValueOnce({
+      clarify: { question: 'Which task should I rename?', options: ['Review', 'Notify'] },
+    });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    const { result } = await mountAndSettle();
+
+    // Nothing to refer to yet: the first call carries no conversation.
+    await submit(result, 'Who approves the request?');
+    expect(vi.mocked(explainRichGraph).mock.calls[0][3]).toMatchObject({ history: [] });
+
+    await submit(result, 'add that');
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({
+      history: ['User: Who approves the request?', 'Assistant: The manager approves it.'],
+    });
+    // The reader still sees the plain question; the model also gets its options.
+    expect(result.current.state.messages[3]).toMatchObject({
+      role: 'assistant',
+      display: 'Which task should I rename?',
+      payload: 'Asked: Which task should I rename? Options: Review | Notify',
+    });
+
+    await submit(result, 'the review one');
+    expect(vi.mocked(proposeGraphOps).mock.calls[1][3]).toMatchObject({
+      history: [
+        'User: Who approves the request?',
+        'Assistant: The manager approves it.',
+        'User: add that',
+        'Assistant: Asked: Which task should I rename? Options: Review | Notify',
+      ],
+    });
+  });
 });
