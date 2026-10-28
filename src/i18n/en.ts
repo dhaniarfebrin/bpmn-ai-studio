@@ -352,4 +352,7 @@ export const en = {
   'smallScreen.title': 'Best on a laptop or desktop',
   'smallScreen.body': 'Diagrams need room. On a phone the canvas and the chat overlap and are hard to edit.',
   'smallScreen.continue': 'Continue anyway',
+
+  // tester polish: lock canvas buttons while the assistant works
+  'canvas.lockedWhileBusy': 'Wait for the assistant to finish, or cancel it first',
 } as const;

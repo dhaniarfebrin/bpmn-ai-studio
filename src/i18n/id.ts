@@ -367,4 +367,7 @@ export const id: Record<keyof typeof en, string> = {
   'smallScreen.title': 'Paling nyaman di laptop atau komputer',
   'smallScreen.body': 'Diagram butuh layar lebar. Di ponsel, kanvas dan chat saling menutupi sehingga sulit diedit.',
   'smallScreen.continue': 'Tetap lanjut',
+
+  // tester polish: lock canvas buttons while the assistant works
+  'canvas.lockedWhileBusy': 'Tunggu asisten selesai, atau batalkan dulu',
 };

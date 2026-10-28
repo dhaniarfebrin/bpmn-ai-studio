@@ -45,6 +45,7 @@ export function BpmnCanvas() {
     (state) => state.propertiesPanelCollapsed
   );
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
+  const assistantBusy = useAppStore((state) => state.assistantBusy);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
   const setBpmnImportWarnings = useAppStore(
     (state) => state.setBpmnImportWarnings
@@ -201,8 +202,9 @@ export function BpmnCanvas() {
 
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.import')}
+            disabled={assistantBusy}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.import')}
             aria-label={t('canvas.import')}
           >
             <Upload className="w-5 h-5" />
@@ -239,8 +241,10 @@ export function BpmnCanvas() {
 
           <button
             onClick={() => setIsResetModalOpen(true)}
-            className="p-2.5 hover:bg-red-50 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-red-600"
-            title={t('canvas.reset')}
+            disabled={assistantBusy}
+            className="p-2.5 hover:bg-red-50 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-600"
+            title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.reset')}
+            aria-label={t('canvas.reset')}
           >
             <RotateCcw className="w-5 h-5" />
           </button>
