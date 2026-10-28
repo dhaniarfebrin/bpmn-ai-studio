@@ -235,7 +235,8 @@ src/
     chat/
       ChatWindow.tsx               # floating prompt card + response panel
       chatHistoryStorage.ts        # last 50 messages per diagram
-      imageAttachment.ts           # image validation (png/jpeg/webp, 4 MB) and reading
+      downscaleImage.ts            # long side at most 1568 px, JPEG 0.85, falls back to the original
+      imageAttachment.ts           # image validation (png/jpeg/webp, 20 MB) and reading
       opsSummary.ts                # per-element change summary for the review dialog
       hooks/useChatLogic.ts        # chat state and the submit orchestration (calls submit/*)
       hooks/useSnapshots.ts        # Undo AI change / redo, snapshot save after render

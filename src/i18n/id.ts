@@ -235,7 +235,7 @@ export const id: Record<keyof typeof en, string> = {
   'errors.storageFull':
     'Penyimpanan browser penuh. Diagram masih terbuka; ekspor dulu lalu kosongkan ruang.',
   'errors.imageType': 'Gunakan gambar PNG, JPEG, atau WebP.',
-  'errors.imageSize': 'Ukuran gambar lebih dari 4 MB.',
+  'errors.imageSize': 'Ukuran gambar lebih dari 20 MB.',
   'errors.imageRead': 'Gambar tidak bisa dibaca.',
   'errors.keyRejected': '{provider} menolak API key. Periksa di Pengaturan.',
   'errors.insufficientBalance':

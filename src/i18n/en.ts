@@ -228,7 +228,7 @@ export const en = {
   'errors.storageFull':
     'Browser storage is full. The diagram is still open; export it and clear space.',
   'errors.imageType': 'Use a PNG, JPEG or WebP image.',
-  'errors.imageSize': 'Image is larger than 4 MB.',
+  'errors.imageSize': 'Image is larger than 20 MB.',
   'errors.imageRead': 'Could not read the image.',
   'errors.keyRejected': '{provider} rejected the API key. Check it in Settings.',
   'errors.insufficientBalance':
