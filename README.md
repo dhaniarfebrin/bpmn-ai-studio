@@ -20,7 +20,7 @@ Every organisation has processes: approving leave, handling an order, onboarding
 
 ## How it works
 
-1. **Connect an AI provider.** Open Settings (gear icon), choose a provider (DeepSeek is the default and low-cost) and paste your API key. Without a key you can still open the built-in sample to look around.
+1. **Connect an AI provider.** Open Settings (gear icon), choose a provider (DeepSeek is the default and low-cost) and paste your API key. Without a key you can still open the built-in sample or start from a template to look around.
 2. **Describe the process.** Type it the way you would explain it to a colleague, in English or Indonesian, or click one of the example prompts. You can also attach a photo of a whiteboard sketch (with a provider that supports images).
 3. **Refine it by chatting.**
    - Ask for a change: *"Add a document check by HR before approval."*
@@ -28,6 +28,14 @@ Every organisation has processes: approving leave, handling an order, onboarding
    - Drag shapes on the canvas yourself; the AI keeps your manual changes.
    - Use **Undo AI change** to roll back an AI edit.
 4. **Save or share it.** Download the diagram as PNG (for documents and chat), SVG, or `.bpmn` (for other BPMN tools). Keep several diagrams in one workspace and back them all up to one file.
+
+### What the assistant does for you
+
+- **It says so honestly when nothing changed.** If your request leads to no change, the assistant tells you in the chat instead of announcing an update.
+- **It highlights what it changed and names it.** After an edit, the new or changed shapes are outlined for a few seconds, and the reply ends with a short line such as *Changed: Added step "Verify documents"*.
+- **It changes only what you asked and keeps names you edited yourself.** Everything else in the diagram stays as it was, and a step you renamed on the canvas keeps your name.
+- **It asks when your request is ambiguous.** If you say "rename the pool" and there are two, it asks which one and offers the choices as buttons, instead of guessing.
+- **It offers templates, so you can start without a key.** Leave request, purchase order, customer complaint, employee onboarding, invoice approval and IT incident open as ready-made diagrams that you can then edit by chatting.
 
 ### Reading the diagram
 
@@ -105,13 +113,24 @@ The rest of this README is for developers.
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
 - **Model-emitted ops** — local edits return a compact operation plan (update/create/remove element or flow) that is applied deterministically; structural requests fall back to the full-graph edit. Set `VITE_OPS_EDIT=false` to disable the ops path.
+- **Typed container ops** — the ops plan also edits pools, lanes and the process: `create-pool`, `update-pool`, `remove-pool`, `create-lane`, `update-lane`, `remove-lane` and `update-process` (`src/lib/richGraphOps.ts`). A plan applies all-or-nothing on a clone, then runs normalize and semantic validation. An unknown id, a pool that still has lanes, a lane that is still in use, a parent cycle or a lone `create-pool` on a lanes-only graph rejects the plan, and the edit falls back to the full-graph path. Lane `order` inserts at the requested slot and renumbers the siblings
+- **Scope freeze with safety valves** — a full-graph fallback must carry `scope: { elements, containers }`. `freezeOutOfScope` (`src/lib/editScope.ts`) restores everything outside that scope from the base graph, measured against what the model saw, and the reply notes "Kept N other item(s) unchanged." No scope means no freeze. The freeze is skipped, with a `Freeze skipped` warning in diagnostics, when it would turn the model's result into a no-change, or when a repair pass needed an out-of-scope change. The user's request beats drift protection
+- **User-name locks** — before an edit, `reconcileCanvas` compares the live canvas with the applied XML and records the ids of elements and lanes the user renamed by hand in `meta.lockedNames`. The model never sees the list. A full-graph edit cannot rename a locked name unless the plan's scope names that id. Pool locks do not work yet (see [KNOWN-ISSUES.md](KNOWN-ISSUES.md))
+- **Honest outcome** — when an edit result equals the base graph (no diff and no change to editable content), `applyResult` returns `no-change`: it says so in the chat with a neutral info toast and writes no history, snapshot, draft or redo entry
+- **State invariant with heal** — after every programmatic canvas change (AI apply, undo, redo, import, image, template, boot render) `checkAppliedState` (`src/lib/stateInvariant.ts`) compares the canvas with the expected render of the stored graph, and the stored graph with the applied graph. On a mismatch `healIfDiverged` (`src/features/chat/submit/healIfDiverged.ts`) logs `State divergence`, re-renders from the stored graph (keeping manual positions when the containers are unchanged) and re-syncs the applied state. It heals each revision at most once and never throws
+- **Change highlighting** — `highlightChanges` (`src/features/bpmn/highlightChanges.ts`) marks the created or updated shapes, flows, lanes and pools with the `ai-changed` canvas marker (orange dashed outline, never written to the XML) for 6 s or until the next canvas command. The reply ends with a `Changed: …` line (`changedSummary`)
+- **Clarifying questions** — on the ops path the model may return `{ clarify: { question, options } }` (2–4 distinct options) when a named pool, lane or step matches two or more items. The chat shows the options as buttons, active only on the latest assistant message, and a pick resends the request with the choice. A clarify writes no graph, snapshot, history or toast
+- **Process templates** — six bilingual templates in `src/features/chat/templates/`, shown on the empty state and through a **Use a template** button in Settings when no key is set. Loading one makes no model call, confirms only when something is drawn on the canvas, and goes through the same render, snapshot and invariant path as an import
+- **Property tests** — `src/lib/testing/randomGraph.ts` is a seeded generator of valid RichGraphs (pools, nested lanes, unicode and empty names). `roundTrip.property.test.ts` runs 150 seeds through normalize, render, XML, auto-layout, layout validation and import and compares an id-independent signature. `graphDiff.property.test.ts` checks that replaying `diffGraphs` ops reproduces the edited graph and that `containersChanged` is exact. The generator exposed a pool without lanes that vanished on render, now fixed in `normalizeRichGraph` (rule 0)
+- **Precision eval** — `eval/scenarios.json` holds eight edit scenarios (four English, four Indonesian) run against fixed base graphs (`eval/bases.json`) through the app's own edit routing. `eval/precision.ts` scores each step for compliance (expected changes present) and precision (nothing else touched) per provider and model, and `bun run eval:live` writes `eval/results/<date>-<model>.md`. A key-free dry run and unit tests (`src/lib/evalPrecision.test.ts`) cover the scoring. See `eval/README.md`
+- **JSON mode** — analyze, image analyze, edit, repair, ops plan and intent calls ask the provider for JSON output; explain stays plain prose (`src/lib/providers/jsonMode.ts`, through the AI SDK `output` option). It is on for OpenAI, DeepSeek and Gemini, and off for Anthropic and the custom router. When a provider answers 400 or 422 naming the option, the call retries once without it and the rejection is remembered per provider and model for the session. A schema retry runs without JSON mode
 - **Hybrid apply with verification** — every edit builds one target diagram (`graphToXml`, auto-layout, validation). When pools, lanes and process identity are unchanged, or only existing elements are updated (all ops are `update-element`), the live canvas is patched in place from that target: business objects are copied with bpmn-js `moddleCopy`, new shapes are placed relative to an anchor neighbour, and only connections touching changed elements are re-routed. After every incremental apply the canvas is read back and compared semantically with the target; a mismatch or a throw restores the pre-apply XML and takes the full import. See [Incremental apply](#incremental-apply-and-kill-switches)
 - **Structural review** — an edit that changes the set of pools or lanes, changes the process kind, adds or removes a cross-pool flow, or changes more than 30% of the existing elements opens an in-app review dialog (`Apply structural change?`) with a per-element summary and safe-action focus. Smaller element and flow edits apply without a dialog. Pool/lane/process changes use an explicit destructive discard dialog. The same dialog handles `.bpmn` import replacement
 - **Multiple LLM providers** — OpenAI, Anthropic Claude, Google Gemini, DeepSeek (default), or any OpenAI-compatible proxy
 - **Onboarding** — provider key links and steps, explicit Test connection (with plain-language errors for every provider), and an Explore sample button that works without a key
 - **No backend required** — BYOK, RichGraph JSON, deterministic layout and browser storage; there is no server-side account, database or proxy
 - **Private-beta hardening** — provider keys can be cleared from Settings, prompts disclose that content goes to the provider, and `public/_headers` adds CSP and related security headers on Cloudflare Pages
-- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈865 KB (≈245 KB gzip)
+- **Lazy canvas** — bpmn-js and the properties panel load as a separate async chunk, keeping the main bundle at ≈917 KB (≈259 KB gzip)
 - **Import and export** — open a `.bpmn` file from the toolbar and edit it with the assistant; download the current diagram as `.bpmn`, `.svg` or `.png`. Imported XML is converted to RichGraph; unsupported elements are skipped and listed, and layout is recomputed
 - **Workspace backup and restore** — export all diagrams with their chats and manual canvas edits to one JSON file and restore it later as imported diagrams. Invalid entries are skipped and counted, a storage failure leaves no half-written import, and the backup never contains settings or the API key
 - **Multi-tab guard** — when another tab deletes or switches away from the active diagram, or changes its stored data, a dialog offers a reload instead of silently overwriting
@@ -120,12 +139,12 @@ The rest of this README is for developers.
 - **Manual-edit persistence** — canvas edits are saved as a draft tied to the current graph revision and restored after reload; before an AI edit the live canvas is re-imported so manual additions, renames and deletions reach the model and the next saved graph
 - **Undo AI change** — the last five applied states are stored locally with their exact XML; the labelled **Undo AI change** button shows the snapshot count and a redo control undoes the restore. A snapshot is taken only after a successful render, and a reset starts a clean session (applied state cleared, history kept)
 - **Bounded edit history** — last 20 edits kept in `meta.editHistory`; a manual canvas edit keeps it
-- **Live evaluation corpus** — `bun run eval:live` runs four concrete prompts and two vague prompts against a real provider with semantic and layout invariants. It needs an API key, is manual, and never runs in CI
+- **Live evaluation corpus** — `bun run eval:live` runs four concrete prompts and two vague prompts against a real provider with semantic and layout invariants, plus the precision scenarios above. It needs an API key, is manual, and never runs in CI
 - **Differential and regression tests** — the same edit scenarios run through the incremental and the full path and must produce semantically identical diagrams; a diagnostics report copied with **Copy diagnostics** becomes a fixture in `e2e/fixtures/regressions/`
 
 ## Current status
 
-Milestone M0 (hardened prototype, the `feat/future-development` round, Tasks 0–19) is complete and merged to `main`: every confirmed defect, robustness risk and non-technical-user finding from [FUTURE.md](FUTURE.md) is resolved, each with a named test in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Twelve documented product limits remain in KNOWN-ISSUES.md. [FUTURE.md](FUTURE.md) keeps the open decisions, rabbit holes, deferred release gates and parked items. Where the product is going next:
+Milestone M0 (hardened prototype, the `feat/future-development` round, Tasks 0–19) is complete and merged to `main`: every confirmed defect, robustness risk and non-technical-user finding from [FUTURE.md](FUTURE.md) is resolved, each with a named test in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). The trust-and-precision round (phases A–D, [plan](docs/superpowers/plans/2026-10-28-trust-and-precision.md)) is complete on `feat/trust-precision`: honest outcomes, a state invariant, typed container ops with a scope freeze, change highlighting, clarifying questions, templates, property tests, a precision eval and JSON mode. Eighteen documented product limits remain in KNOWN-ISSUES.md. [FUTURE.md](FUTURE.md) keeps the open decisions, rabbit holes, deferred release gates and parked items. Where the product is going next:
 
 - [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) — the layer model (Model, Harness, Tools and Environment, Brain), deployment tiers (local BYOK, self-hosted, managed SaaS) and a per-component status table.
 - [docs/MILESTONES.md](docs/MILESTONES.md) — milestones M0–M6; the next one is the M1 closed alpha for non-technical testers.
@@ -139,11 +158,11 @@ The main open risks are:
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
 - `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
 - storage is `localStorage` only; there is no sync between devices (use workspace backup);
-- the lazy canvas chunk is ≈1.56 MB, though the initial main chunk is ≈865 KB.
+- the lazy canvas chunk is ≈1.56 MB, though the initial main chunk is ≈917 KB.
 
 Manual canvas edits persist through reload and are reconciled into the AI context before an edit; the last five applied states can be restored with their exact XML, and a redo control undoes a restore. Nested lanes, transactions, call activities, event subprocesses, participant message-flow endpoints, complex gateways, compensation activities, artifacts and link events are covered by round-trip checks and local E2E.
 
-The live checks with DeepSeek and one image-capable provider, and `bun run eval:live`, are deferred to the M1 release gate (see [FUTURE.md](FUTURE.md) and [docs/MILESTONES.md](docs/MILESTONES.md)) because they need an API key. The only live evidence on record is the 2026-10-24 DeepSeek run in [Live verification](#live-verification). No backend or coordinate-owning model is involved.
+The live checks with DeepSeek and one image-capable provider, `bun run eval:live` (which now includes the precision scenarios) and a smoke test of JSON mode on DeepSeek are deferred to the M1 release gate (see [FUTURE.md](FUTURE.md) and [docs/MILESTONES.md](docs/MILESTONES.md)) because they need an API key. The only live evidence on record is the 2026-10-24 DeepSeek run in [Live verification](#live-verification). No backend or coordinate-owning model is involved.
 
 Canvas overlays — sticky notes, numbered badges, `+` markers — are out of scope. The canvas renders the BPMN diagram and nothing else; annotations belong to `bpmn:TextAnnotation` nodes in the graph.
 
@@ -212,6 +231,7 @@ src/
       BpmnModelerContext.tsx       # shares the modeler instance with the chat; importBpmnFile waits for the lazy modeler
       BpmnImporterModule.ts        # forwards import warnings onto the event bus
       canvasSync.ts                # buildDiagramXml, renderToModeler, position capture/restore, fit
+      highlightChanges.ts          # ai-changed canvas marker for what the assistant changed, changed-id mapping
     chat/
       ChatWindow.tsx               # floating prompt card + response panel
       chatHistoryStorage.ts        # last 50 messages per diagram
@@ -225,12 +245,14 @@ src/
       hooks/useAppliedCanvas.ts    # single owner of the graph/XML currently applied to the canvas
       hooks/useBootRender.ts       # renders the stored graph or manual draft on load
       hooks/useModelSelection.ts   # model list and selected model for the prompt card
-      submit/                      # React-free submit steps: reconcileCanvas (manual edits),
-                                   # runModel (question/edit/generate/image + repair),
-                                   # applyResult (review gate, incremental or full apply, rollback),
+      submit/                      # React-free submit steps: reconcileCanvas (manual edits, name locks),
+                                   # runModel (question/edit/generate/image + repair, clarify, scope freeze),
+                                   # applyResult (no-change outcome, review gate, incremental or full apply, rollback),
+                                   # healIfDiverged (state invariant heal after programmatic canvas changes),
                                    # applyImage (image-generated diagram), waitForModeler
-      components/                  # prompt card, response panel, alert banners, empty state,
-                                   # completion toast, ConfirmDialog (review/discard/replace)
+      templates/                   # six bilingual process templates (JSON) + index.ts (listTemplates, getTemplate)
+      components/                  # prompt card, response panel, alert banners, empty state (examples, templates),
+                                   # clarify option chips, completion toast, ConfirmDialog (review/discard/replace)
       types.ts
   components/
     SettingsModal.tsx
@@ -246,6 +268,7 @@ src/
     index.ts, locale.ts            # t(), locale detection and persistence
   lib/
     providers/                     # OpenAI / Anthropic / Gemini / DeepSeek / Router adapters
+                                   # jsonMode.ts: JSON output spec, rejection matcher, per-model memory
     providerModels.ts              # model-list fetch and Test connection
     providerErrors.ts              # status -> plain-language provider errors
     skill.ts                       # analyze / edit / ops / explain / repair / intent / image prompts
@@ -264,7 +287,10 @@ src/
     graphSnapshotStorage.ts        # last 5 graph/XML snapshots for restore
     richGraphParse.ts              # extractJson + preprocessRichGraph (tsx-friendly)
     richGraphNormalize.ts          # prunes dangling flows, repairs lanes/ids/pools
-    richGraphOps.ts                # model edit plan -> deterministic graph operations
+    richGraphOps.ts                # model edit plan (element, flow, pool, lane, process, clarify) -> deterministic graph operations
+    editScope.ts                   # scope freeze: restores out-of-scope changes from the base graph, honours name locks
+    stateInvariant.ts              # checkAppliedState: canvas vs stored vs applied graph
+    testing/randomGraph.ts         # seeded RichGraph generator and graphSignature for the property tests
     bpmnImport.ts                  # BPMN XML -> RichGraph, loss report, unsupported-element rejection
     bpmnImport/                    # phases: xml helpers, scopes (resolve + parse), nodes (+ subprocess recursion), events, lanes, flows, errors
     semanticValidate.ts            # runs the semantic RULES in order
@@ -293,7 +319,13 @@ src/
   store/
     useAppStore.ts                 # Zustand store: settings, locale, richGraph, import warnings, usage
   test files                       # *.test.ts(x) unit tests (Vitest) and *.selfcheck.ts
-eval/                              # key-gated live corpus (bun run eval:live), never in CI
+eval/                              # key-gated live evaluation (bun run eval:live), never in CI
+  corpus.json                      # four concrete and two vague generation prompts
+  scenarios.json                   # eight edit scenarios (4 EN, 4 ID) for the precision eval
+  bases.json                       # fixed base graph per locale for the scenarios
+  precision.ts                     # scoring (compliance, precision), scenario runner, results table
+  live.eval.test.ts                # corpus and precision suites, key-gated; dry run without a key
+  README.md                        # how to run per model and read eval/results/
 docs/
   AGENT-ARCHITECTURE.md            # layer model, deployment tiers, component status
   MILESTONES.md                    # M0-M6 plan
@@ -305,7 +337,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 74 tests in 22 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 85 tests in 27 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -318,6 +350,11 @@ e2e/
   feedback.spec.ts                # Send feedback and the small-screen notice
   busy-toolbar.spec.ts            # Import and Reset locked while the assistant works
   container-edits.spec.ts         # pool/lane/process-only edits render, survive reload, undo
+  honest-outcome.spec.ts          # a request that changes nothing says so and writes no history or snapshot
+  precise-edits.spec.ts           # typed pool ops, scope freeze on full-graph edits, hand-typed name survives
+  highlight.spec.ts               # changed shapes are marked and named in the reply; a move or 6 s clears the marks
+  clarify.spec.ts                 # ambiguous request asks which pool, a picked option applies, old chips are inert
+  templates.spec.ts               # template loads without a key, two-pool template, double click loads once
   app-render-draft.spec.ts        # an AI render never becomes a manual draft
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
   placement.spec.ts               # new shapes land next to their source
@@ -422,7 +459,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 251 Vitest tests in 41 files, and `npx playwright test` lists 74 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 984 Vitest tests in 64 files, and `npx playwright test` lists 85 E2E tests in 27 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

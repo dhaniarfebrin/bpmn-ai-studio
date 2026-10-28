@@ -1,10 +1,20 @@
 # Known Issues
 
-Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24 and updated after the 2026-10-28 future-development round, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are recorded in [docs/archive/REFERENCE-REPOS.md](docs/archive/REFERENCE-REPOS.md) (historical); open decisions, parked items and deferred release gates are in [FUTURE.md](FUTURE.md); the layer model and next milestones are in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) and [docs/MILESTONES.md](docs/MILESTONES.md). Corporate/backend items remain parked.
+Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24 and updated after the 2026-10-28 future-development and trust-and-precision rounds, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are recorded in [docs/archive/REFERENCE-REPOS.md](docs/archive/REFERENCE-REPOS.md) (historical); open decisions, parked items and deferred release gates are in [FUTURE.md](FUTURE.md); the layer model and next milestones are in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) and [docs/MILESTONES.md](docs/MILESTONES.md). Corporate/backend items remain parked.
 
-Baseline after the future-development round (Tasks 0–19) and the M1 feedback/small-screen change: `bun run test` passes 16 selfcheck files and 251 Vitest tests in 41 files, Playwright lists 74 E2E tests, `bun run build` and `bun run lint` succeed, and the last build emits a ≈865 KB main chunk, a lazy ≈1.56 MB canvas chunk, per-provider SDK chunks, and a separate ≈152 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`). The live corpus (`bun run eval:live`) is manual and key-gated.
+Baseline after the trust-and-precision round (phases A–D, `feat/trust-precision`): `bun run test` passes 16 selfcheck files and 984 Vitest tests in 64 files, `npx playwright test` lists 85 E2E tests in 27 spec files, `bun run build` and `bun run lint` succeed, and the last build emits a ≈917 KB main chunk, a lazy ≈1.56 MB canvas chunk, per-provider SDK chunks, and a separate ≈152 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`). The live corpus (`bun run eval:live`) is manual and key-gated.
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
+
+## Resolved (2026-10-28 trust-and-precision round)
+
+The round's feature deliveries (typed container ops, scope freeze, name locks, highlighting, clarifying questions, templates, JSON mode, property tests and the precision eval) are described in the README Features list and in [the plan](docs/superpowers/plans/2026-10-28-trust-and-precision.md). The defects below were found and fixed on the way. Evidence is deterministic (mock LLM, unit and property tests); none of it is a live-model run.
+
+- **A request that changed nothing was reported as an update** — `applyResult` treated an empty diff as a synced no-op: it still appended edit history, rewrote the stored graph, rebased the manual draft, cleared redo and posted the model's description with an "updated" toast. It now returns `no-change` when a base graph exists, the diff has no ops and no container change, and `sameEditableContent` holds (an edit to a field that never renders, such as the process goal or a description, keeps the applied path). The reply is `chat.noChange`, the toast is neutral (info icon, not the success check), and nothing is written. The scope freeze uses the same test, so a freeze can never turn a real edit into a false no-change. Commits `35d18c1`, `a49c290`, `c31d051`. Evidence: `e2e/honest-outcome.spec.ts`, `src/features/chat/submit/applyResult.noChange.test.ts`, `src/features/chat/components/CompletionToast.test.tsx`, `src/features/chat/submit/runModel.test.ts` (freeze safety valve).
+- **The stored graph, the applied state and the canvas could drift apart without any sign** — nothing compared them after a programmatic canvas change. `checkAppliedState` (`src/lib/stateInvariant.ts`) now compares the live canvas with the expected render of the stored graph, and the stored graph with the applied graph, after an AI apply, undo, redo, import, image, template and boot render. `healIfDiverged` logs `State divergence`, re-renders from the stored graph (keeping manual positions when the containers are unchanged), heals each revision at most once and never throws, so a committed edit is never reported as failed because of the heal. Review fixes: the expected render avoids false heals on graphs whose pools have no lanes, and an import or image snapshot now keeps the manual edits made before it. Commits `35d18c1`, `a49c290`, `b8709be`, `73a79ab`. Evidence: `src/lib/stateInvariant.test.ts` (round-trips every `.bpmn` fixture), `src/features/chat/submit/healIfDiverged.test.ts`, `src/features/chat/hooks/useBpmnImport.test.tsx`.
+- **A lone pool without lanes vanished on render** — `graphToXml` emitted no collaboration for exactly one pool and no lanes, so the pool and its name disappeared. A typed `create-pool` on a lane-less diagram produces exactly this graph. `normalizeRichGraph` rule 0 now gives that pool one unnamed lane (`Lane_<poolId>`), so the canvas and the stored graph agree. A lane-less pool next to laned pools is unchanged. Commit `46d6103`. Evidence: `src/lib/poolsWithoutLanes.test.ts`, `src/lib/roundTrip.property.test.ts`.
+- **Ops results are no longer normalized, like full edits** — `applyGraphEditPlan` returned the normalized graph while the stored base and full-graph edits stay raw, so normalize-only repairs (the rule 0 lane, `kind` corrected to `collaboration`) looked like assistant changes. A one-word rename on a lone lane-less pool opened the structural review, skipped the incremental path, marked every shape as changed, and a rename to the same name was reported as an update. The plan is still validated on the normalized graph, but the parsed result is returned. Commit `4e468d6`. Evidence: `src/features/chat/submit/applyResult.opsRename.test.ts`, `src/lib/richGraphOps.containers.test.ts`.
+- **Final review minors** — the freeze safety valve now uses the same no-change test as `applyResult` (`src/features/chat/submit/runModel.test.ts`); the live eval scores a clarify as a metric miss, not a transport error; the summary line names pool and process renames and shows old and new names (`src/features/chat/opsSummary.test.ts`, `src/features/bpmn/highlightChanges.test.ts`); an empty model description no longer leaves a leading space in the reply (`src/features/chat/hooks/useChatLogic.highlight.test.tsx`); arrowheads of a highlighted connection take the highlight colour (`e2e/highlight.spec.ts`). Commit `c31d051`.
 
 ## Resolved (2026-10-28 future-development round)
 
@@ -193,10 +203,44 @@ Artifact coverage is four fixtures plus one live two-pool graph (README: Live ve
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
+### 13. Auto-layout rejects some multi-pool diagrams on participant order — P2
+
+`bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so the laid-out XML can list participants in a different order than the collaboration declares. `validateLayoutXml` rejects that (`participant-order`), and the app falls back to the base geometry with the amber warning. The round-trip property test (`src/lib/roundTrip.property.test.ts`) allows this rejection only for graphs with message flows and measured it at about 12% of generated multi-pool graphs with message flows. The same fallback covers elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs; the generator keeps elements in leaf lanes to avoid it. The diagram is still correct and editable, only less tidy.
+
+Fix direction: restore the declared participant order after layout instead of rejecting (recorded in [FUTURE.md](FUTURE.md)), or take an engine fix when a stable 2.x ships (see #6).
+
+### 14. Pool name locks do not work — P3
+
+A hand-typed name is kept through a full-graph edit by `meta.lockedNames` (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/editScope.ts`). Element and lane locks work. Pool locks do not: the renderer writes `Participant_N` ids, `alignContainerIds` matches pools to the stored graph by unique name, and a pool renamed on the canvas therefore no longer matches its stored id, so no lock is recorded. A later full-graph edit can therefore overwrite the pool name.
+
+Fix direction: carry the stored pool ids through render and import so a rename can still be matched.
+
+### 15. A hand-drawn canvas without a stored graph gets a confirm but no restore point — P3
+
+Loading a template over shapes that were drawn by hand, with no stored RichGraph behind them, asks for confirmation (`loadTemplate` in `useBpmnImport.ts`). Snapshots need a RichGraph, so the replacement cannot be undone, and the confirm is the only protection. For the same reason a template or first diagram loaded onto an empty canvas leaves no Undo; **Reset Diagram** returns to the empty state.
+
+Fix direction: import the drawn canvas into a RichGraph and snapshot it before replacing; support restoring to an empty canvas.
+
+### 16. Clarifying questions run only on the ops path — P3
+
+The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram with `VITE_OPS_EDIT` not set to `false`. A first prompt, an image prompt, an edit after an invalid ops plan (which falls back to the full-graph edit) and every edit with the ops path disabled never ask. Whether vague first prompts should ask too is still an open decision (see FUTURE.md, Decisions); the two vague prompts in `eval/corpus.json` are meant to inform it.
+
+### 17. The JSON mode rejection memory lasts per session only — P3
+
+When a provider answers 400 or 422 naming a JSON option, the call retries once without it and the rejection is remembered per `provider:model` in a module-level set. A reload forgets it, so the first call after a reload pays one rejected request and one `JSON mode unsupported` info diagnostic. Changing the API key does not clear it. A 400 that names none of the known option names or "JSON mode is not enabled/supported" phrasings does not trigger the fallback and surfaces as a normal provider error.
+
+Fix direction: persist the rejection per model in `localStorage`, once a live run shows which providers refuse the option.
+
+### 18. Live-provider verification of JSON mode and of the precision eval is pending — P2
+
+JSON mode is verified at the request-body level against the real AI SDK with a fake `fetch` (`src/lib/providers/jsonMode.test.ts`, `src/lib/llmTransport.jsonMode.test.ts`). No real OpenAI, DeepSeek or Gemini endpoint has accepted or rejected it yet, and the error texts the fallback matches come from recollection of the providers' messages, not from a live response. The precision eval (`eval/scenarios.json`, `eval/bases.json`) has only run as a key-free dry run, so its expected names and loose matching are untested against a real model. Both are M1 release-gate items for the product owner ([docs/MILESTONES.md](docs/MILESTONES.md), M1 §6).
+
+Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
+
 ## Suggested order
 
-1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2).
-2. **Authoring workflow** — on-demand import types (#3), image downscale (#10).
+1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2), participant order after layout (#13).
+2. **Authoring workflow** — on-demand import types (#3), image downscale (#10), live verification of JSON mode and the precision eval (#18).
 3. **Semantics** — on-demand node types (#11), reference corpus (#12).
 
 ## Document inventory
