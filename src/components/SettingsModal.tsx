@@ -35,6 +35,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
   const setLocale = useAppStore((state) => state.setLocale);
   const storedProvider = useAppStore((state) => state.provider);
   const configured = useAppStore((state) => state.isConfigured);
+  const hasDiagram = useAppStore((state) => state.richGraph !== null);
   const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
   const storedRouterModels = useAppStore((state) => state.routerModels);
   const [apiKey, setApiKey] = useState('');
@@ -114,6 +115,13 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
         error instanceof Error ? error.message : t('settings.sampleFailed')
       );
     }
+  };
+
+  // Without a key the setup dialog cannot be dismissed, so this is the way to the
+  // empty canvas, where the templates are.
+  const handleStartFromTemplate = () => {
+    onExploreSample?.();
+    handleOpenChange(false);
   };
 
   const handleSaveRouter = () => {
@@ -417,9 +425,16 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
 
         <DialogFooter className="flex gap-2 justify-end">
           {!configured && (
-            <Button variant="secondary" onClick={handleExploreSample} disabled={isFetching}>
-              {t('settings.exploreSample')}
-            </Button>
+            <>
+              <Button variant="secondary" onClick={handleExploreSample} disabled={isFetching}>
+                {t('settings.exploreSample')}
+              </Button>
+              {!hasDiagram && (
+                <Button variant="secondary" onClick={handleStartFromTemplate} disabled={isFetching}>
+                  {t('settings.startFromTemplate')}
+                </Button>
+              )}
+            </>
           )}
           <Button
             variant="outline"

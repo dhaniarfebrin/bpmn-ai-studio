@@ -358,4 +358,16 @@ export const en = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'pool or lane changes',
+
+  // D2 templates: start from a ready-made process, no API key needed
+  'templates.heading': 'Or start from a template',
+  'settings.startFromTemplate': 'Use a template',
+  'snapshot.beforeTemplate': 'Before loading the template {title}',
+  'dialog.template.title': 'Replace the canvas with a template?',
+  'dialog.template.body':
+    'The template "{title}" will replace what is on the canvas, including manual edits.',
+  'dialog.template.confirm': 'Replace with template',
+  'chat.templateTitle': 'Template loaded',
+  'chat.templateLoaded':
+    'Loaded the template "{title}". Edit it on the canvas, or describe a change in the prompt box.',
 } as const;

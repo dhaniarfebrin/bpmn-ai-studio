@@ -1,0 +1,48 @@
+{
+  "id": "employee-onboarding",
+  "title": {"en": "Employee onboarding", "id": "Onboarding karyawan baru"},
+  "summary": {"en": "Contract, laptop and work plan run in parallel, then orientation.", "id": "Kontrak, laptop, dan rencana kerja berjalan bersamaan, lalu orientasi."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "After a job offer is accepted, HR prepares the contract. HR, IT and the manager then work in parallel on the desk, the laptop and the work plan. After the first-day orientation the manager checks in after 30 days.", "id": "Setelah tawaran kerja diterima, HR menyiapkan kontrak. HR, IT, dan atasan lalu bekerja bersamaan untuk meja, laptop, dan rencana kerja. Setelah orientasi hari pertama, atasan mengevaluasi setelah 30 hari."},
+    "process": {"id": "process_onboarding", "name": {"en": "Employee onboarding", "id": "Onboarding karyawan baru"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_onboarding", "name": {"en": "Employee onboarding", "id": "Onboarding karyawan baru"}}
+    ],
+    "lanes": [
+      {"id": "lane_hr", "name": {"en": "HR", "id": "HR"}, "order": 0, "poolId": "pool_onboarding"},
+      {"id": "lane_it", "name": {"en": "IT", "id": "IT"}, "order": 1, "poolId": "pool_onboarding"},
+      {"id": "lane_manager", "name": {"en": "Manager", "id": "Atasan"}, "order": 2, "poolId": "pool_onboarding"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Job offer accepted", "id": "Tawaran kerja diterima"}, "laneId": "lane_hr"},
+      {"id": "t_contract", "type": "bpmn:UserTask", "name": {"en": "Prepare contract and employee file", "id": "Siapkan kontrak dan berkas karyawan"}, "laneId": "lane_hr"},
+      {"id": "g_fork", "type": "bpmn:ParallelGateway", "name": "", "laneId": "lane_hr"},
+      {"id": "t_desk", "type": "bpmn:UserTask", "name": {"en": "Arrange desk and access card", "id": "Siapkan meja dan kartu akses"}, "laneId": "lane_hr"},
+      {"id": "t_it", "type": "bpmn:UserTask", "name": {"en": "Set up laptop and accounts", "id": "Siapkan laptop dan akun"}, "laneId": "lane_it"},
+      {"id": "t_plan", "type": "bpmn:UserTask", "name": {"en": "Prepare the 30-day work plan", "id": "Siapkan rencana kerja 30 hari"}, "laneId": "lane_manager"},
+      {"id": "g_join", "type": "bpmn:ParallelGateway", "name": "", "laneId": "lane_hr"},
+      {"id": "t_orient", "type": "bpmn:UserTask", "name": {"en": "Run first-day orientation", "id": "Adakan orientasi hari pertama"}, "laneId": "lane_hr"},
+      {"id": "t_checkin", "type": "bpmn:UserTask", "name": {"en": "Check in after 30 days", "id": "Evaluasi setelah 30 hari"}, "laneId": "lane_manager"},
+      {"id": "g_ok", "type": "bpmn:ExclusiveGateway", "name": {"en": "Settled in well?", "id": "Sudah beradaptasi dengan baik?"}, "laneId": "lane_manager"},
+      {"id": "t_support", "type": "bpmn:UserTask", "name": {"en": "Agree on extra support", "id": "Sepakati pendampingan tambahan"}, "laneId": "lane_hr"},
+      {"id": "end_ok", "type": "bpmn:EndEvent", "name": {"en": "Onboarding completed", "id": "Onboarding selesai"}, "laneId": "lane_manager"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_contract"},
+      {"id": "f2", "from": "t_contract", "to": "g_fork"},
+      {"id": "f3", "from": "g_fork", "to": "t_desk"},
+      {"id": "f4", "from": "g_fork", "to": "t_it"},
+      {"id": "f5", "from": "g_fork", "to": "t_plan"},
+      {"id": "f6", "from": "t_desk", "to": "g_join"},
+      {"id": "f7", "from": "t_it", "to": "g_join"},
+      {"id": "f8", "from": "t_plan", "to": "g_join"},
+      {"id": "f9", "from": "g_join", "to": "t_orient"},
+      {"id": "f10", "from": "t_orient", "to": "t_checkin"},
+      {"id": "f11", "from": "t_checkin", "to": "g_ok"},
+      {"id": "f12", "from": "g_ok", "to": "end_ok", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f13", "from": "g_ok", "to": "t_support", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f14", "from": "t_support", "to": "end_ok"}
+    ]
+  }
+}

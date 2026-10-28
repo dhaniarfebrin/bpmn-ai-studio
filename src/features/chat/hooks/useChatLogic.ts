@@ -132,7 +132,7 @@ export function useChatLogic() {
 
   const removeAttachment = useCallback(() => setAttachment(null), []);
 
-  const { replaceDiagram } = useBpmnImport({
+  const { replaceDiagram, loadTemplate } = useBpmnImport({
     getModeler,
     setBpmnImporter,
     applied,
@@ -293,6 +293,7 @@ export function useChatLogic() {
       restorePrevious,
       redoPrevious,
       dismissCompletion,
+      loadTemplate,
     },
   };
 }

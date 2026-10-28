@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
+import { listTemplates } from '../templates';
 import { EmptyState } from './EmptyState';
 
 afterEach(cleanup);
@@ -45,5 +46,34 @@ describe('EmptyState', () => {
     act(() => useAppStore.setState({ locale: 'id' }));
     expect(screen.getByText(t('empty.heading'))).toBeDefined();
     expect(t('empty.heading')).toMatch(/^Jelaskan/);
+  });
+
+  describe('templates', () => {
+    it('shows the heading and every template with its title and summary', () => {
+      render(<EmptyState onPick={() => {}} onTemplate={() => {}} />);
+      expect(screen.getByText(t('templates.heading'))).toBeDefined();
+      const templates = listTemplates('en');
+      expect(templates).toHaveLength(6);
+      for (const item of templates) {
+        expect(screen.getByText(item.title)).toBeDefined();
+        expect(screen.getByText(item.summary)).toBeDefined();
+      }
+    });
+
+    it('calls onTemplate with the template id and does not pick an example', () => {
+      const onPick = vi.fn();
+      const onTemplate = vi.fn();
+      render(<EmptyState onPick={onPick} onTemplate={onTemplate} />);
+      fireEvent.click(screen.getByRole('button', { name: /^Leave request/ }));
+      expect(onTemplate).toHaveBeenCalledWith('leave-request');
+      expect(onPick).not.toHaveBeenCalled();
+    });
+
+    it('lists the templates in Indonesian when the locale is id', () => {
+      useAppStore.setState({ locale: 'id' });
+      render(<EmptyState onPick={() => {}} onTemplate={() => {}} />);
+      expect(screen.getByText('Atau mulai dari template')).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Pengajuan cuti/ })).toBeDefined();
+    });
   });
 });

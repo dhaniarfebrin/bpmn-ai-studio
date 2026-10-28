@@ -1,0 +1,42 @@
+{
+  "id": "it-incident",
+  "title": {"en": "IT incident", "id": "Insiden IT"},
+  "summary": {"en": "Report, triage, and escalate to an engineer after 4 hours.", "id": "Lapor, periksa, dan eskalasi ke teknisi setelah 4 jam."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "A user reports an IT problem and the helpdesk triages it. Urgent problems go straight to an engineer. Others are solved with standard steps and escalate to an engineer if not solved within 4 hours.", "id": "Pengguna melaporkan insiden IT dan helpdesk memeriksanya. Insiden mendesak langsung ke teknisi. Yang lain diselesaikan dengan langkah standar dan dieskalasi ke teknisi bila belum selesai dalam 4 jam."},
+    "process": {"id": "process_incident", "name": {"en": "IT incident", "id": "Insiden IT"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_incident", "name": {"en": "IT incident", "id": "Insiden IT"}}
+    ],
+    "lanes": [
+      {"id": "lane_user", "name": {"en": "User", "id": "Pengguna"}, "order": 0, "poolId": "pool_incident"},
+      {"id": "lane_helpdesk", "name": {"en": "Helpdesk", "id": "Helpdesk"}, "order": 1, "poolId": "pool_incident"},
+      {"id": "lane_engineer", "name": {"en": "Engineer", "id": "Teknisi"}, "order": 2, "poolId": "pool_incident"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Problem noticed", "id": "Masalah ditemukan"}, "laneId": "lane_user"},
+      {"id": "t_report", "type": "bpmn:UserTask", "name": {"en": "Report the problem", "id": "Laporkan masalah"}, "laneId": "lane_user"},
+      {"id": "t_triage", "type": "bpmn:UserTask", "name": {"en": "Log and triage the ticket", "id": "Catat dan periksa tiket"}, "laneId": "lane_helpdesk"},
+      {"id": "g_urgent", "type": "bpmn:ExclusiveGateway", "name": {"en": "Is it urgent?", "id": "Mendesak?"}, "laneId": "lane_helpdesk"},
+      {"id": "t_solve", "type": "bpmn:UserTask", "name": {"en": "Solve with standard steps", "id": "Selesaikan dengan langkah standar"}, "laneId": "lane_helpdesk"},
+      {"id": "b_timer", "type": "bpmn:BoundaryEvent", "name": {"en": "Not solved in 4 hours", "id": "Belum selesai dalam 4 jam"}, "laneId": "lane_helpdesk", "attachedTo": "t_solve", "cancelActivity": true, "eventDefinition": "timer", "timer": {"type": "duration", "value": "PT4H"}},
+      {"id": "t_fix", "type": "bpmn:UserTask", "name": {"en": "Fix the problem", "id": "Perbaiki masalahnya"}, "laneId": "lane_engineer"},
+      {"id": "t_notify", "type": "bpmn:SendTask", "name": {"en": "Tell the user it is solved", "id": "Beri tahu pengguna: sudah teratasi"}, "laneId": "lane_helpdesk"},
+      {"id": "t_close", "type": "bpmn:UserTask", "name": {"en": "Close the ticket", "id": "Tutup tiket"}, "laneId": "lane_helpdesk"},
+      {"id": "end", "type": "bpmn:EndEvent", "name": {"en": "Problem solved", "id": "Masalah teratasi"}, "laneId": "lane_user"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_report"},
+      {"id": "f2", "from": "t_report", "to": "t_triage"},
+      {"id": "f3", "from": "t_triage", "to": "g_urgent"},
+      {"id": "f4", "from": "g_urgent", "to": "t_fix", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f5", "from": "g_urgent", "to": "t_solve", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f6", "from": "t_solve", "to": "t_notify"},
+      {"id": "f7", "from": "b_timer", "to": "t_fix"},
+      {"id": "f8", "from": "t_fix", "to": "t_notify"},
+      {"id": "f9", "from": "t_notify", "to": "t_close"},
+      {"id": "f10", "from": "t_close", "to": "end"}
+    ]
+  }
+}
