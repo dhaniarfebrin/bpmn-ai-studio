@@ -1,38 +1,27 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
-import { getAdapter, getProviderDisplayName } from '@/lib/providers';
+import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
-import { fallbackModels } from '@/lib/providerModels';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
-import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
-import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
-import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
+import { applyImage } from '../submit/applyImage';
+import { waitForModelerOrAbort } from '../submit/waitForModeler';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
 import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
 import { useElapsedProgress } from './useElapsedProgress';
 import { useAppliedCanvas } from './useAppliedCanvas';
+import { useBootRender } from './useBootRender';
+import { useModelSelection } from './useModelSelection';
 import { t } from '@/i18n';
-
-const MODELER_POLL_MS = 50;
-const MODELER_WAIT_MS = 10_000;
-
-// The canvas is lazy: a prompt sent right after load must wait for it.
-async function waitForModelerOrAbort<T>(get: () => T | null, signal: AbortSignal): Promise<T | null> {
-  for (let waited = 0; !get() && !signal.aborted && waited < MODELER_WAIT_MS; waited += MODELER_POLL_MS) {
-    await new Promise((resolve) => setTimeout(resolve, MODELER_POLL_MS));
-  }
-  return get();
-}
 
 export function useChatLogic() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadChatMessages);
@@ -76,8 +65,6 @@ export function useChatLogic() {
 
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
-  const storedModels = useAppStore((state) => state.availableModels);
-  const routerModels = useAppStore((state) => state.routerModels);
   const richGraph = useAppStore((state) => state.richGraph);
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
@@ -107,84 +94,14 @@ export function useChatLogic() {
     previousRichGraphRef.current = richGraph;
   }, [richGraph, applied, clearRedo, updateMessages]);
 
-  const currentAdapter = useMemo(() => getAdapter(provider), [provider]);
+  const { currentAdapter, availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel } =
+    useModelSelection(provider, selectedModel);
 
-  const availableModels = useMemo(() => {
-    if (provider === 'router') return routerModels;
-    return storedModels.length > 0 ? storedModels : fallbackModels[provider];
-  }, [provider, storedModels, routerModels]);
-
-  // DeepSeek presets are fixed, so only the fetchable providers can be stale.
-  const modelsFromFallback =
-    storedModels.length === 0 &&
-    (provider === 'openai' || provider === 'anthropic' || provider === 'gemini');
-
-  // Prefer the provider's freshly fetched list over a hardcoded model id that
-  // may already be retired.
-  const defaultModel = useMemo(
-    () => availableModels[0]?.id ?? currentAdapter.defaultModel,
-    [availableModels, currentAdapter],
-  );
-
-  // Do not keep a model id from another provider in the prompt; fall back to
-  // the provider's default instead of sending an incompatible model.
-  const effectiveSelectedModel = availableModels.some((model) => model.id === selectedModel)
-    ? selectedModel
-    : '';
-
-  // Boot-time: render persisted richGraph into modeler once available.
-  useEffect(() => {
-    if (!richGraph) return;
-    let cancelled = false;
-    const waitForModeler = async () => {
-      // Modeler may not be ready on first tick.
-      for (let i = 0; i < 20 && !cancelled; i++) {
-        const modeler = getModeler();
-        if (modeler) return modeler;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      return null;
-    };
-    const tryRender = async () => {
-      // A StrictMode remount destroys the first modeler mid-import; retry on
-      // whatever modeler is current instead of leaving an empty canvas.
-      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
-        const modeler = await waitForModeler();
-        if (!modeler || cancelled) return;
-        try {
-          const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
-          await renderToModeler(modeler, richGraph);
-          let baselineXml = await readXml(modeler);
-
-          // The canonical render is the app-written baseline. Restoring the
-          // draft on top keeps manual geometry while dirty detection still
-          // compares against this baseline.
-          if (draftXml && draftXml !== baselineXml) {
-            try {
-              await modeler.importXML(draftXml);
-              fitCanvas(modeler);
-            } catch {
-              clearCanvasDraft();
-              await renderToModeler(modeler, richGraph);
-              baselineXml = await readXml(modeler);
-            }
-          }
-
-          applied.commitApplied(richGraph, baselineXml);
-          return;
-        } catch (err) {
-          console.warn('Failed to render persisted RichGraph:', err);
-          await new Promise((r) => setTimeout(r, 100));
-        }
-      }
-    };
-    void tryRender();
-    return () => {
-      cancelled = true;
-    };
-    // Only run on mount — persisted state loaded once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Effects run in call order, and this call replaces the inline boot effect
+  // at its original position: after the tab-stale and reset effects, before
+  // useBpmnImport registers the importer. Keep it here so the mount-time
+  // effects run in their original order.
+  useBootRender(richGraph, getModeler, applied);
 
   const handleRetry = () => {
     if (!lastFailedInput) return;
@@ -297,30 +214,15 @@ export function useChatLogic() {
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
         return;
       }
+      // `image` is always set here; if it were not, the result falls through to applyResult.
       if (outcome.kind === 'image' && image) {
-        const generated = outcome.graph;
-        const graph = appendEditEntry(
-          { ...generated, meta: { ...generated.meta, editHistory: [] } },
-          {
-            timestamp: new Date().toISOString(),
-            prompt: shown,
-            summary: generated.description,
-          },
+        const imageOutcome = await applyImage(
+          ctx,
+          { shown, imageName: image.name, generated: outcome.graph },
+          replaceDiagram,
+          () => setAttachment(null),
         );
-        try {
-          await replaceDiagram(graph, t('snapshot.beforeImage', { file: image.name }));
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          fail(t('errors.renderFailed', { message: msg }));
-          return;
-        }
-        setAttachment(null);
-        say(graph.description);
-        notifyCompletion({
-          kind: 'diagram-generated',
-          title: t('chat.generated'),
-          detail: graph.description,
-        });
+        if (imageOutcome.kind === 'failed') fail(imageOutcome.renderError);
         return;
       }
 
