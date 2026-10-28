@@ -6,6 +6,8 @@ const canvas = vi.hoisted(() => ({
   renderToModeler: vi.fn(),
 }));
 vi.mock('@/features/bpmn/canvasSync', () => canvas);
+// The state-invariant heal has its own tests; here it would re-render against the mocked XML.
+vi.mock('../submit/healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 
 import { BLANK_START_EVENT_ID } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
