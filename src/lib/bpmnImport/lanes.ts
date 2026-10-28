@@ -28,7 +28,7 @@ export function parseLanes(ctx: ImportContext) {
       usedLaneIds.add(id);
       const graphLane: RichGraphLane = {
         id,
-        name: text(lane, 'name') ?? id,
+        name: text(lane, 'name') ?? '',
         order: siblingOrder,
         ...(scope.poolId ? { poolId: scope.poolId } : {}),
         ...(parentLaneId ? { parentLaneId } : {}),

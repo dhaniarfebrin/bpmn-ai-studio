@@ -70,6 +70,15 @@ function crossPool(flow: RichGraphFlow, graph: RichGraph): boolean {
   return poolOf(flow.from) !== poolOf(flow.to);
 }
 
+// graphToXml sorts lanes by `order`, so their position in the array is not
+// meaningful: compare them by (poolId, order, id).
+function sortedLanes(graph: RichGraph) {
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...(graph.lanes ?? [])].sort(
+    (a, b) => cmp(a.poolId ?? '', b.poolId ?? '') || a.order - b.order || cmp(a.id, b.id),
+  );
+}
+
 export function diffGraphs(
   prev: RichGraph,
   next: RichGraph,
@@ -116,8 +125,8 @@ export function diffGraphs(
   const structural =
     canonical((prev.pools ?? []).map((pool) => pool.id)) !==
       canonical((next.pools ?? []).map((pool) => pool.id)) ||
-    canonical((prev.lanes ?? []).map((lane) => lane.id)) !==
-      canonical((next.lanes ?? []).map((lane) => lane.id)) ||
+    canonical(sortedLanes(prev).map((lane) => lane.id)) !==
+      canonical(sortedLanes(next).map((lane) => lane.id)) ||
     prev.process.kind !== next.process.kind ||
     createdFlows.some((flow) => crossPool(flow, next)) ||
     removedFlows.some((flow) => crossPool(flow, prev)) ||
@@ -141,20 +150,26 @@ export function diffGraphs(
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
 // Only fields the canvas renders count; descriptions and roles never re-render.
+// The process name renders only without pools (the pool name wins otherwise).
 // Without names the key is the container structure: renaming keeps every shape
 // where it is, so manual positions can be restored after the re-render.
 function containerKey(graph: RichGraph, withNames: boolean): string {
   const name = (value: string) => (withNames ? value : undefined);
+  const hasPools = (graph.pools ?? []).length > 0;
   return canonical({
     pools: (graph.pools ?? []).map((pool) => ({ id: pool.id, name: name(pool.name) })),
-    lanes: (graph.lanes ?? []).map((lane) => ({
+    lanes: sortedLanes(graph).map((lane) => ({
       id: lane.id,
       name: name(lane.name),
       order: lane.order,
       poolId: lane.poolId,
       parentLaneId: lane.parentLaneId,
     })),
-    process: { id: graph.process.id, name: name(graph.process.name), kind: graph.process.kind },
+    process: {
+      id: graph.process.id,
+      name: hasPools ? undefined : name(graph.process.name),
+      kind: graph.process.kind,
+    },
   });
 }
 

@@ -34,4 +34,19 @@ describe('importBpmnXml unnamed participant', () => {
     expect(xml.match(/<bpmn:participant /g)).toHaveLength(2);
     expect(xml).not.toContain('Process_manual');
   });
+
+  it('keeps pool and lane names empty through render and re-import', async () => {
+    const { graph } = await importBpmnXml(unnamedPool, 'live.bpmn');
+    const normalized = normalizeRichGraph(structuredClone(graph)).graph;
+    const xml = graphToXml(richGraphToRenderGraph(normalized));
+    const again = (await importBpmnXml(xml, 'canvas.bpmn')).graph;
+    expect(again.pools?.map((pool) => pool.name)).toEqual(['Leave', '']);
+    expect(again.lanes?.find((l) => l.id === 'Lane_Part_manual')?.name).toBe('');
+  });
+
+  it('an unnamed first participant keeps the file name as process name', async () => {
+    const xml = unnamedPool.replace('name="Leave" ', '');
+    const { graph } = await importBpmnXml(xml, 'live.bpmn');
+    expect(graph.process.name).toBe('live');
+  });
 });

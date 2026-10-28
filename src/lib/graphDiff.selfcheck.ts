@@ -151,8 +151,6 @@ function element(id: string, over: Partial<RichGraphElement> = {}): RichGraphEle
   );
 }
 
-console.log('graphDiff selfcheck PASS');
-
 // sameContainers gates incremental apply: metadata changes are safe, lane changes are not.
 {
   const a = graph({
@@ -166,7 +164,6 @@ console.log('graphDiff selfcheck PASS');
   assert.equal(sameContainers(a, laneChange), false, 'lane change is not incremental');
 }
 
-console.log('graphDiff selfcheck PASS');
 // containersChanged: pools, lanes and process name/kind are outside GraphOp, so
 // a change to them must still be reported, or the canvas never shows it.
 {
@@ -188,7 +185,6 @@ console.log('graphDiff selfcheck PASS');
     { lanes: [...base.lanes!, { id: 'L2', name: 'Empty', order: 1, poolId: 'Pool_1' }] },
     'add empty lane',
   );
-  changed({ process: { id: 'P', name: 'Refund', kind: 'collaboration' } }, 'rename process');
   changed({ process: { id: 'P', name: 'Order', kind: 'process' } }, 'process kind');
 
   const elementEdit = diffGraphs(base, graph({ ...base, elements: [element('A', { laneId: 'L1', name: 'Renamed' })] }));
@@ -204,4 +200,43 @@ console.log('graphDiff selfcheck PASS');
   assert.equal(noop.containersChanged, false, 'metadata-only: containers unchanged');
 }
 
-console.log('graphDiff containers selfcheck PASS');
+// Lanes compare by (poolId, order, id), not by array position: graphToXml sorts
+// them by `order`, so a pure reorder of the array renders identically.
+{
+  const lanes = (rows: [string, number][]) =>
+    rows.map(([id, order]) => ({ id, name: id, order, poolId: 'Pool_1' }));
+  const two = graph({
+    process: { id: 'P', name: 'Order', kind: 'collaboration' },
+    pools: [{ id: 'Pool_1', name: 'Company' }],
+    lanes: lanes([['L1', 0], ['L2', 1]]),
+  });
+  const reversed = graph({ ...two, lanes: lanes([['L2', 1], ['L1', 0]]) });
+  const reorder = diffGraphs(two, reversed);
+  assert.equal(reorder.containersChanged, false, 'array reorder: containers unchanged');
+  assert.equal(reorder.structural, false, 'array reorder: not structural');
+  assert.equal(sameContainerStructure(two, reversed), true, 'array reorder: same structure');
+  const swapped = graph({ ...two, lanes: lanes([['L1', 1], ['L2', 0]]) });
+  assert.equal(diffGraphs(two, swapped).containersChanged, true, 'order change counts');
+  assert.equal(sameContainerStructure(two, swapped), false, 'order change moves lanes');
+}
+
+// The process name renders only when the graph has no pools (graphToXml uses the
+// pool name first), so only then does a rename count as a container change.
+{
+  const pooled = graph({
+    process: { id: 'P', name: 'Order', kind: 'collaboration' },
+    pools: [{ id: 'Pool_1', name: 'Company' }],
+    lanes: [{ id: 'L1', name: 'Sales', order: 0, poolId: 'Pool_1' }],
+  });
+  const pooledRenamed = graph({ ...pooled, process: { id: 'P', name: 'Refund', kind: 'collaboration' } });
+  const pooledDiff = diffGraphs(pooled, pooledRenamed);
+  assert.equal(pooledDiff.containersChanged, false, 'pooled: process rename is invisible');
+  assert.equal(sameContainers(pooled, pooledRenamed), true, 'pooled: same containers');
+
+  const bare = graph({ process: { id: 'P', name: 'Order', kind: 'process' } });
+  const bareRenamed = graph({ ...bare, process: { id: 'P', name: 'Refund', kind: 'process' } });
+  assert.equal(diffGraphs(bare, bareRenamed).containersChanged, true, 'pool-less: process rename renders');
+  assert.equal(sameContainerStructure(bare, bareRenamed), true, 'pool-less: rename keeps structure');
+}
+
+console.log('graphDiff selfcheck PASS');

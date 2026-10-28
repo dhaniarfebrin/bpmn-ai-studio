@@ -58,7 +58,7 @@ test('container-only edits reach the canvas, survive reload and undo', async ({ 
 
 // The user's flow: draw an empty pool by hand, then ask the model to name it.
 // A rename moves nothing, so it must offer to keep positions, not discard them.
-test('naming a hand-drawn pool keeps the manual canvas and survives reload', async ({ page, context }) => {
+test('naming a hand-drawn pool offers to preserve positions, keeps the drawn pool and survives reload', async ({ page, context }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);

@@ -43,6 +43,28 @@ describe('describeOps', () => {
     expect(describeOps(prev, next, [])).toContain(t('ops.addedLane', { name: 'Legal' }));
   });
 
+  it('falls back to the id for unnamed pools and lanes', () => {
+    const unnamed = graph({
+      pools: [{ id: 'pool_a', name: '' }],
+      lanes: [{ id: 'lane_a', name: '', order: 0, poolId: 'pool_a' }],
+    });
+    const named = graph({
+      pools: [{ id: 'pool_a', name: '' }],
+      lanes: [{ id: 'lane_a', name: 'Legal', order: 0, poolId: 'pool_a' }],
+    });
+    expect(describeOps(graph(), unnamed, [])).toEqual([
+      t('ops.addedPool', { name: 'pool_a' }),
+      t('ops.addedLane', { name: 'lane_a' }),
+    ]);
+    expect(describeOps(unnamed, graph(), [])).toEqual([
+      t('ops.removedPool', { name: 'pool_a' }),
+      t('ops.removedLane', { name: 'lane_a' }),
+    ]);
+    expect(describeOps(unnamed, named, [])).toEqual([
+      t('ops.renamedLane', { from: 'lane_a', to: 'Legal' }),
+    ]);
+  });
+
   it('uses plain kinds and names for elements and connections', () => {
     const review: RichGraphElement = { id: 'task_r', type: 'bpmn:UserTask', name: 'Review' };
     const notify: RichGraphElement = { id: 'task_n', type: 'bpmn:Task', name: 'Notify Legal' };

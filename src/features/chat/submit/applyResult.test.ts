@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { RichGraph } from '@/lib/richGraphSchema';
-import { captureCanvasPositions, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { buildDiagramXml, captureCanvasPositions, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { applyGraphOps } from '@/lib/applyGraphOps';
+import { semanticMismatches } from '@/lib/applyVerify';
 import { clearCanvasDraft, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { applyResult } from './applyResult';
 import type { CanvasSync, SubmitContext } from './types';
@@ -12,6 +14,11 @@ vi.mock('@/features/bpmn/canvasSync', () => ({
   readXml: vi.fn(),
   renderToModeler: vi.fn(),
   restoreCanvasPositions: vi.fn(),
+}));
+vi.mock('@/lib/applyGraphOps', () => ({ applyGraphOps: vi.fn() }));
+vi.mock('@/lib/applyVerify', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/applyVerify')>()),
+  semanticMismatches: vi.fn(),
 }));
 vi.mock('@/lib/canvasDraftStorage', () => ({
   clearCanvasDraft: vi.fn(),
@@ -75,7 +82,6 @@ describe('applyResult container-only changes', () => {
   it.each([
     ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] })],
     ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] })],
-    ['rename the process', (g: RichGraph): RichGraph => ({ ...g, process: { ...g.process, name: 'Refund' } })],
   ])('%s: renders, commits, snapshots and drops the old draft', async (_label, edit) => {
     const previous = base();
     const result = edit(base());
@@ -144,5 +150,106 @@ describe('applyResult container-only changes', () => {
     const titles = vi.mocked(ctx.requestConfirmation).mock.calls.map(([request]) => request.title);
     expect(titles).toEqual(['Apply structural change?', 'Discard manual canvas edits?']);
     expect(captureCanvasPositions).not.toHaveBeenCalled();
+  });
+});
+
+// A pool-less graph renders the process name; a pooled graph never does.
+function poolless(): RichGraph {
+  const g = base();
+  return {
+    ...g,
+    process: { ...g.process, kind: 'process' },
+    pools: undefined,
+    lanes: g.lanes!.map(({ id, name, order }) => ({ id, name, order })),
+  };
+}
+
+describe('applyResult process name', () => {
+  beforeEach(() => vi.mocked(renderToModeler).mockReset());
+
+  it('a pool-less process rename renders', async () => {
+    const previous = poolless();
+    const result = { ...poolless(), process: { ...previous.process, name: 'Refund' } };
+    const { ctx, sync } = setup(previous);
+
+    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(renderToModeler).toHaveBeenCalledOnce();
+    expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
+  });
+
+  it('a pooled process rename is invisible and leaves the canvas alone', async () => {
+    const previous = base();
+    const result = { ...base(), process: { ...previous.process, name: 'Refund' } };
+    const { ctx, sync } = setup(previous);
+
+    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(renderToModeler).not.toHaveBeenCalled();
+    expect(sync.saveSnapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyResult incremental branch', () => {
+  const target = { baseXml: '<base/>', xml: '<target/>', laidOut: true, warnings: [] };
+
+  beforeEach(() => {
+    vi.mocked(renderToModeler).mockReset();
+    vi.mocked(buildDiagramXml).mockResolvedValue(target);
+    vi.mocked(applyGraphOps).mockResolvedValue(true);
+    vi.mocked(semanticMismatches).mockResolvedValue([]);
+  });
+
+  it('replays an element-only edit in place when containers are unchanged', async () => {
+    const previous = base();
+    const result = {
+      ...base(),
+      elements: previous.elements.map((el) => (el.id === 'start' ? { ...el, name: 'Begin' } : el)),
+    };
+    const { ctx, sync } = setup(previous);
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome).toEqual({ kind: 'applied' });
+    expect(applyGraphOps).toHaveBeenCalledOnce();
+    const [, , , ops, xml] = vi.mocked(applyGraphOps).mock.calls[0];
+    expect(ops).toEqual([{ kind: 'update-element', id: 'start', patch: { name: 'Begin' } }]);
+    expect(xml).toBe('<target/>');
+    expect(renderToModeler).not.toHaveBeenCalled();
+    expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
+    expect(clearCanvasDraft).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] })],
+    ['rename a lane', (g: RichGraph): RichGraph => ({ ...g, lanes: [{ ...g.lanes![0], name: 'Legal' }] })],
+    [
+      'rename a lane together with an element edit',
+      (g: RichGraph): RichGraph => ({
+        ...g,
+        lanes: [{ ...g.lanes![0], name: 'Legal' }],
+        elements: g.elements.map((el) => (el.id === 'start' ? { ...el, name: 'Begin' } : el)),
+      }),
+    ],
+    [
+      'add an empty lane',
+      (g: RichGraph): RichGraph => ({
+        ...g,
+        lanes: [...g.lanes!, { id: 'Lane_2', name: 'Legal', order: 1, poolId: 'Pool_1' }],
+      }),
+    ],
+  ])('%s: takes the full render, never the incremental replay', async (_label, edit) => {
+    const previous = base();
+    const result = edit(base());
+    const { ctx, sync } = setup(previous);
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome).toEqual({ kind: 'applied' });
+    expect(applyGraphOps).not.toHaveBeenCalled();
+    expect(semanticMismatches).not.toHaveBeenCalled();
+    expect(renderToModeler).toHaveBeenCalledOnce();
+    expect(vi.mocked(renderToModeler).mock.calls[0][2]).toBe(target);
+    expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
   });
 });

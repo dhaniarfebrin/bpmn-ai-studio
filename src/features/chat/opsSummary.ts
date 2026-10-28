@@ -42,20 +42,20 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
   const prevPools = new Map((prev.pools ?? []).map((pool) => [pool.id, pool] as const));
   const nextPools = new Map((next.pools ?? []).map((pool) => [pool.id, pool] as const));
   for (const pool of nextPools.values()) {
-    if (!prevPools.has(pool.id)) details.push(t('ops.addedPool', { name: pool.name }));
+    if (!prevPools.has(pool.id)) details.push(t('ops.addedPool', { name: pool.name || pool.id }));
   }
   for (const pool of prevPools.values()) {
-    if (!nextPools.has(pool.id)) details.push(t('ops.removedPool', { name: pool.name }));
+    if (!nextPools.has(pool.id)) details.push(t('ops.removedPool', { name: pool.name || pool.id }));
   }
   const prevLanes = new Map((prev.lanes ?? []).map((lane) => [lane.id, lane] as const));
   const nextLanes = new Map((next.lanes ?? []).map((lane) => [lane.id, lane] as const));
   for (const lane of nextLanes.values()) {
     const previous = prevLanes.get(lane.id);
-    if (!previous) details.push(t('ops.addedLane', { name: lane.name }));
-    else if (previous.name !== lane.name) details.push(t('ops.renamedLane', { from: previous.name, to: lane.name }));
+    if (!previous) details.push(t('ops.addedLane', { name: lane.name || lane.id }));
+    else if (previous.name !== lane.name) details.push(t('ops.renamedLane', { from: previous.name || previous.id, to: lane.name || lane.id }));
   }
   for (const lane of prevLanes.values()) {
-    if (!nextLanes.has(lane.id)) details.push(t('ops.removedLane', { name: lane.name }));
+    if (!nextLanes.has(lane.id)) details.push(t('ops.removedLane', { name: lane.name || lane.id }));
   }
   if (prev.process.kind !== next.process.kind) {
     details.push(t('ops.processKind', { kind: next.process.kind }));
