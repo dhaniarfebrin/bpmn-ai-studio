@@ -145,7 +145,7 @@ Each item names the code that now handles it. These are code-path and fixture cl
 
 ### 1. API key in localStorage — P2
 
-BYOK is a deliberate design constraint ([docs/archive/github-issue-setup.md](docs/archive/github-issue-setup.md)), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side. Settings now labels the provider-bound flow correctly and can clear the stored key.
+BYOK is a deliberate design constraint ([docs/archive/github-issue-setup.md](docs/archive/github-issue-setup.md)), but the key is readable by any script on the origin. There is no backend, so a key cannot be scoped or revoked server-side. Settings labels the provider-bound flow correctly and can clear the stored key. Settings also has "Remember key on this browser" (default on, no change for existing users). Turned off, the key is not written to `localStorage` but kept in `sessionStorage`, so it survives a reload in the same tab and is forgotten when the tab or browser closes; this suits shared computers. The option does not protect against XSS or a malicious browser extension, which can read either storage. A provider-side spending limit remains the real protection.
 
 ### 2. Full import remains for container changes and a few ops — P3
 

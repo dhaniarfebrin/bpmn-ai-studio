@@ -384,4 +384,9 @@ export const en = {
   'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Remember key on this browser',
+  'settings.rememberKeyHelp':
+    'Using a shared computer? Turn this off. The key is then forgotten when you close the tab.',
 } as const;

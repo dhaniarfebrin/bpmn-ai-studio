@@ -108,6 +108,21 @@ test('shows the stored provider, tests the connection and clears the API key', a
   expect(stored.apiKey).toBe('');
 });
 
+test('forgets the key on close when "Remember key" is off', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Open settings' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Remember key on this browser').uncheck();
+
+  const stores = await page.evaluate(() => ({
+    local: JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
+    session: sessionStorage.getItem('bpmn-ai-session-key'),
+  }));
+  expect(stores.local.rememberKey).toBe(false);
+  expect(stores.local.apiKey).toBe('');
+  expect(stores.session).toBe('test-key');
+});
+
 test('marks built-in model defaults when the provider list is unavailable', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(

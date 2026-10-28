@@ -399,4 +399,9 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Ingat key di browser ini',
+  'settings.rememberKeyHelp':
+    'Memakai komputer bersama? Matikan pilihan ini. Key akan dilupakan saat Anda menutup tab.',
 };

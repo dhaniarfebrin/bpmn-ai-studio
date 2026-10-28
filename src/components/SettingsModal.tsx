@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { RememberKeyField } from '@/components/RememberKeyField';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName, getProviderList } from '@/lib/providers';
 import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
@@ -349,6 +350,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
               </p>
             )}
             <p className="text-xs text-slate-500">{t('settings.keyPrivacy')}</p>
+            <RememberKeyField />
           </div>
 
           {/* Router: Model List */}

@@ -17,9 +17,11 @@ function graph(): RichGraph {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   useAppStore.setState({
     provider: 'openai',
     apiKey: '',
+    rememberKey: true,
     isConfigured: false,
     hasAcknowledgedPrivacy: false,
     propertiesPanelCollapsed: false,
@@ -114,5 +116,118 @@ describe('useAppStore', () => {
     vi.resetModules();
     const { useAppStore: fresh } = await import('./useAppStore');
     expect(fresh.getState().locale).toBe('en');
+  });
+});
+
+const SESSION_KEY = 'bpmn-ai-session-key';
+const blob = () => localStorage.getItem('bpmn-ai-storage') ?? '';
+
+describe('rememberKey', () => {
+  it('defaults to true and keeps the key in localStorage only', () => {
+    expect(useAppStore.getInitialState().rememberKey).toBe(true);
+    useAppStore.getState().setApiKey('sk-secret');
+    expect(JSON.parse(blob()).state.apiKey).toBe('sk-secret');
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it('keeps the key out of localStorage and in sessionStorage when off', () => {
+    useAppStore.getState().setRememberKey(false);
+    useAppStore.getState().setApiKey('sk-secret');
+    expect(blob()).not.toContain('sk-secret');
+    expect(JSON.parse(blob()).state.rememberKey).toBe(false);
+    expect(sessionStorage.getItem(SESSION_KEY)).toBe('sk-secret');
+    expect(useAppStore.getState().isConfigured).toBe(true);
+  });
+
+  it('moves the key between storages when toggled', () => {
+    useAppStore.getState().setApiKey('sk-secret');
+    useAppStore.getState().setRememberKey(false);
+    expect(blob()).not.toContain('sk-secret');
+    expect(sessionStorage.getItem(SESSION_KEY)).toBe('sk-secret');
+    useAppStore.getState().setRememberKey(true);
+    expect(JSON.parse(blob()).state.apiKey).toBe('sk-secret');
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
+  it('clearing the key empties both storages', () => {
+    useAppStore.getState().setApiKey('sk-secret');
+    useAppStore.getState().setRememberKey(false);
+    useAppStore.getState().setApiKey('');
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+    useAppStore.getState().setRememberKey(true);
+    expect(JSON.parse(blob()).state.apiKey).toBe('');
+  });
+
+  it('rehydrates a session-only key and stays configured after reload', async () => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: { provider: 'openai', apiKey: '', rememberKey: false, isConfigured: true },
+        version: 0,
+      }),
+    );
+    sessionStorage.setItem(SESSION_KEY, 'sk-secret');
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().rememberKey).toBe(false);
+    expect(fresh.getState().apiKey).toBe('sk-secret');
+    expect(fresh.getState().isConfigured).toBe(true);
+  });
+
+  it('is not configured after the tab closed (session key gone)', async () => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: { provider: 'openai', apiKey: '', rememberKey: false, isConfigured: true },
+        version: 0,
+      }),
+    );
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().apiKey).toBe('');
+    expect(fresh.getState().isConfigured).toBe(false);
+  });
+
+  it('treats a blob from before the option existed as remembered', async () => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({ state: { provider: 'openai', apiKey: 'sk-old', isConfigured: true }, version: 0 }),
+    );
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().rememberKey).toBe(true);
+    expect(fresh.getState().apiKey).toBe('sk-old');
+    expect(fresh.getState().isConfigured).toBe(true);
+  });
+
+  it('survives storage that throws (private mode)', async () => {
+    // Only this store's keys throw; the RichGraph storage guards itself separately.
+    const proto = Storage.prototype;
+    const { setItem, getItem, removeItem } = proto;
+    const mine = (k: string) => k === 'bpmn-ai-storage' || k === SESSION_KEY;
+    const spies = [
+      vi.spyOn(proto, 'setItem').mockImplementation(function (this: Storage, k, v) {
+        if (mine(k)) throw new Error('denied');
+        setItem.call(this, k, v);
+      }),
+      vi.spyOn(proto, 'getItem').mockImplementation(function (this: Storage, k) {
+        if (mine(k)) throw new Error('denied');
+        return getItem.call(this, k);
+      }),
+      vi.spyOn(proto, 'removeItem').mockImplementation(function (this: Storage, k) {
+        if (mine(k)) throw new Error('denied');
+        removeItem.call(this, k);
+      }),
+    ];
+    try {
+      useAppStore.getState().setRememberKey(false);
+      expect(() => useAppStore.getState().setApiKey('sk-secret')).not.toThrow();
+      expect(useAppStore.getState().apiKey).toBe('sk-secret');
+      vi.resetModules();
+      const { useAppStore: fresh } = await import('./useAppStore');
+      expect(fresh.getState().apiKey).toBe('');
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
   });
 });
