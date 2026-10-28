@@ -30,3 +30,25 @@ body {
     background-size: 24px 24px;
   }
 }
+
+/* Task C1: what the assistant just changed on the canvas (marker added by
+   highlightChanges). Colour is not the only cue: shapes also get a dashed
+   outline and a heavier stroke. Orange #ea580c is 3.6:1 on white and 4.6:1 on
+   near-black, so one colour reads on a light and a dark canvas. */
+.djs-container .ai-changed {
+  --ai-changed-color: #ea580c;
+}
+.djs-container .djs-shape.ai-changed:not(.selected) .djs-outline {
+  visibility: visible;
+  stroke: var(--ai-changed-color);
+  stroke-width: 3px;
+  stroke-dasharray: 6 4;
+}
+.djs-container .djs-shape.ai-changed .djs-visual > :nth-child(1) {
+  stroke: var(--ai-changed-color) !important;
+  stroke-width: 3px !important;
+}
+.djs-container .djs-connection.ai-changed .djs-visual > path {
+  stroke: var(--ai-changed-color) !important;
+  stroke-width: 4px !important;
+}

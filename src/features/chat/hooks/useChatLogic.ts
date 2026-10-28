@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { highlightChanges } from '@/features/bpmn/highlightChanges';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
 import type { ChatMessage, CompletionNotice } from '../types';
@@ -38,6 +39,13 @@ export function useChatLogic() {
   const completionIdRef = useRef(0);
   const { confirmRequest, requestConfirmation, resolveConfirmation } = useConfirmation();
   const abortRef = useRef<AbortController | null>(null);
+  // Cleanup of the canvas highlight for the last applied edit.
+  const highlightRef = useRef<(() => void) | null>(null);
+  const clearHighlight = useCallback(() => {
+    highlightRef.current?.();
+    highlightRef.current = null;
+  }, []);
+  useEffect(() => clearHighlight, [clearHighlight]);
 
   const notifyCompletion = useCallback(
     (notice: Omit<CompletionNotice, 'id'>) => {
@@ -166,6 +174,7 @@ export function useChatLogic() {
     setError(null);
     setRenderError(null);
     setCompletion(null);
+    clearHighlight();
     useAppStore.getState().setBpmnImportWarnings([]);
     const stopProgress = startProgress();
 
@@ -234,16 +243,25 @@ export function useChatLogic() {
 
       const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
-      if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
-        // The freeze guard kept drift out; say so on the reply just posted.
-        const note = t('chat.frozenNote', { count: outcome.frozen });
+      // Replies already posted get their extra lines appended in place.
+      const appendToReply = (text: string, separator: string) =>
         updateMessages((prev) =>
           prev.map((message, index) =>
             index === prev.length - 1 && message.role === 'assistant'
-              ? { ...message, display: `${message.display} ${note}` }
+              ? { ...message, display: `${message.display}${separator}${text}` }
               : message,
           ),
         );
+      if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
+        // The freeze guard kept drift out; say so on the reply just posted.
+        appendToReply(t('chat.frozenNote', { count: outcome.frozen }), ' ');
+      }
+      if (applyOutcome.kind === 'applied') {
+        // Apply and its state heal have finished rendering, so the marks stay.
+        if (applyOutcome.changedIds?.length) {
+          highlightRef.current = highlightChanges(modeler, applyOutcome.changedIds);
+        }
+        if (applyOutcome.changedSummary) appendToReply(applyOutcome.changedSummary, '\n');
       }
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.

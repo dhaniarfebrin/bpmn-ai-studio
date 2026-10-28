@@ -17,7 +17,13 @@ export function summarizeOps(ops: GraphOp[]): string {
   return parts.join(', ') || t('ops.metadataOnly');
 }
 
-export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): string[] {
+// `max` caps the lines; the rest collapse into one "+N more" line.
+export function describeOps(
+  prev: RichGraph,
+  next: RichGraph,
+  ops: GraphOp[],
+  max = 8,
+): string[] {
   const prevById = new Map(prev.elements.map((element) => [element.id, element] as const));
   const nextById = new Map(next.elements.map((element) => [element.id, element] as const));
   const label = (element: { type: string; id: string; name: string } | undefined) =>
@@ -69,8 +75,26 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
     else if (op.kind === 'remove-flow') details.push(t('ops.removedItem', { what: flowLabel(op.id) }));
     else if (op.kind === 'update-flow') details.push(t('ops.updatedItem', { what: flowLabel(op.id) }));
   }
-  const MAX = 8;
-  return details.length > MAX
-    ? [...details.slice(0, MAX), t('ops.more', { n: details.length - MAX })]
+  return details.length > max
+    ? [...details.slice(0, max), t('ops.more', { n: details.length - max })]
     : details;
+}
+
+const SUMMARY_ITEMS = 3;
+
+// One reply line: the first few changes by name, then a count of the rest.
+// A pool rename has no line of its own, so it falls back to the generic one.
+export function changedSummary(
+  prev: RichGraph,
+  next: RichGraph,
+  ops: GraphOp[],
+  hasContainerChange: boolean,
+): string | undefined {
+  const lines = describeOps(prev, next, ops, Infinity);
+  const items = lines.length > 0 ? lines : hasContainerChange ? [t('ops.containersOnly')] : [];
+  if (items.length === 0) return undefined;
+  const shown = items.slice(0, SUMMARY_ITEMS).join(', ');
+  return items.length > SUMMARY_ITEMS
+    ? t('chat.changedMore', { items: shown, n: items.length - SUMMARY_ITEMS })
+    : t('chat.changed', { items: shown });
 }

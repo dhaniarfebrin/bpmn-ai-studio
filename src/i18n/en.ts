@@ -374,4 +374,7 @@ export const en = {
   'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
   // Task B: freeze guard note after a full-graph edit
   'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
+  // Task C1: one-line summary of what the assistant changed
+  'chat.changed': 'Changed: {items}',
+  'chat.changedMore': 'Changed: {items} (+{n} more)',
 } as const;
