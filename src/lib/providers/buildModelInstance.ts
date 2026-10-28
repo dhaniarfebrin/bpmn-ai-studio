@@ -1,8 +1,8 @@
 import type { ProviderId } from './types';
 
 // DeepSeek V4 thinks by default (https://api-docs.deepseek.com/guides/thinking_mode). The AI SDK has no
-// pass-through for this body field, so the request is rewritten here. deepseek-flash runs non-thinking:
-// the JSON graph task does not need it, and thinking costs latency and output tokens.
+// pass-through for this body field, so the request is rewritten here. Both models run non-thinking: the JSON graph
+// task does not need it, thinking costs latency and output tokens, and reasoning could exhaust the 8192 cap.
 const withoutThinking: typeof fetch = (input, init) => {
   if (typeof init?.body !== 'string') return fetch(input, init);
   const body = JSON.stringify({ ...JSON.parse(init.body), thinking: { type: 'disabled' } });
@@ -39,7 +39,7 @@ export async function buildModelInstance(
       return createOpenAI({
         apiKey,
         baseURL: 'https://api.deepseek.com/v1',
-        fetch: modelToUse === 'deepseek-flash' ? withoutThinking : undefined,
+        fetch: withoutThinking,
       }).chat(modelToUse);
     }
     if (!routerBaseUrl)

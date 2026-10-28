@@ -42,10 +42,10 @@ describe('DeepSeek models', () => {
     expect(body.stream).toBe(true);
   });
 
-  it('leaves deepseek-v4-pro on the provider default', async () => {
+  it('turns thinking off for deepseek-v4-pro too', async () => {
     const { body } = await send('deepseek-v4-pro');
     expect(body.model).toBe('deepseek-v4-pro');
-    expect(body).not.toHaveProperty('thinking');
+    expect(body.thinking).toEqual({ type: 'disabled' });
   });
 
   it('does not touch a custom router that serves a model with the same name', async () => {
