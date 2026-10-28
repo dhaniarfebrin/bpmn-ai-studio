@@ -1,6 +1,84 @@
 # BPMN AI Studio
 
-AI-powered BPMN 2.0 diagram editor. Describe a business process in natural language and the AI builds or edits the diagram for you.
+**Describe how work gets done in your own words, and get a clear process diagram back.**
+
+BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard business-process diagram. You can then change it by chatting, ask questions about it, and download it as a picture for a document or a presentation. No diagramming or BPMN knowledge is needed.
+
+![A leave-request process generated from one sentence, with the AI assistant's summary and its answer to "Who approves the leave request?"](docs/screenshots/diagram-en.png)
+
+## What is this, in plain language?
+
+Every organisation has processes: approving leave, handling an order, onboarding a new hire, resolving an IT incident. They are usually explained in long documents or in someone's head. A **process diagram** shows the same thing as one picture:
+
+- **who** does each step,
+- **in which order** the steps happen,
+- **where a decision** sends the work one way or another.
+
+**BPMN** (Business Process Model and Notation) is the international standard for drawing these diagrams, so the result can be opened by other BPMN tools (Camunda, Signavio, bpmn.io and others). Drawing BPMN by hand takes time and training. This app lets an AI do the drawing while you stay in control of the content.
+
+**Who it is for:** process owners, HR and operations staff, business analysts, auditors, students and anyone who needs to explain or improve a process.
+
+## How it works
+
+1. **Connect an AI provider.** Open Settings (gear icon), choose a provider (DeepSeek is the default and low-cost) and paste your API key. Without a key you can still open the built-in sample to look around.
+2. **Describe the process.** Type it the way you would explain it to a colleague, in English or Indonesian, or click one of the example prompts. You can also attach a photo of a whiteboard sketch (with a provider that supports images).
+3. **Refine it by chatting.**
+   - Ask for a change: *"Add a document check by HR before approval."*
+   - Ask a question: *"Who approves leave longer than 5 days?"*
+   - Drag shapes on the canvas yourself; the AI keeps your manual changes.
+   - Use **Undo AI change** to roll back an AI edit.
+4. **Save or share it.** Download the diagram as PNG (for documents and chat), SVG, or `.bpmn` (for other BPMN tools). Keep several diagrams in one workspace and back them all up to one file.
+
+### Reading the diagram
+
+| Shape | Meaning |
+|---|---|
+| Thin circle | Where the process starts |
+| Thick circle | Where the process ends |
+| Rounded box | A step someone (or a system) performs |
+| Diamond with an X | A decision: the path depends on the answer (for example *Yes* / *No*) |
+| Horizontal band (lane) | Who is responsible for the steps inside it (for example Employee, Manager, HR) |
+| Arrow | The order of the steps |
+
+### Screenshots
+
+| Start screen with example prompts | Indonesian interface |
+|---|---|
+| ![Empty start screen with three example prompts](docs/screenshots/empty-state.png) | ![The same leave-request process with the interface in Indonesian](docs/screenshots/diagram-id.png) |
+
+| Choosing an AI provider |
+|---|
+| ![Settings dialog: language, AI provider, API key and a Test connection button](docs/screenshots/settings.png) |
+
+### Privacy and cost
+
+- **No account and no app server.** The app runs in your browser. Your diagrams, chat and settings are stored only in this browser.
+- **Your text goes to the AI provider you choose.** Prompts and diagram contents are sent directly from your browser to that provider (for example DeepSeek or OpenAI), never to us. Do not paste confidential information you are not allowed to share with that provider.
+- **Your API key stays in this browser.** Use a key with a spending limit. Settings has a **Clear stored key** button.
+- **Cost:** you pay the AI provider for what you use. A typical diagram costs a fraction of a cent with DeepSeek.
+
+### Ringkasan (Bahasa Indonesia)
+
+BPMN AI Studio mengubah penjelasan proses kerja dalam bahasa sehari-hari menjadi diagram proses standar (BPMN). Contohnya: *"karyawan mengajukan cuti, atasan menyetujui atau menolak, HR memperbarui data."*
+
+Cara pakainya:
+
+1. Buka Settings (ikon gerigi), pilih penyedia AI, lalu tempel API key.
+2. Ketik prosesnya dengan kata-kata sendiri, atau klik salah satu contoh.
+3. Minta perubahan atau ajukan pertanyaan lewat chat, misalnya *"Tambahkan verifikasi dokumen oleh HR"* atau *"Siapa yang menyetujui cuti?"*.
+4. Unduh diagramnya sebagai PNG, SVG atau `.bpmn`.
+
+Tampilan tersedia dalam bahasa Indonesia, otomatis mengikuti bahasa browser, dan bisa diganti di Settings.
+
+Semua data hanya tersimpan di browser Anda. Teks yang Anda ketik dikirim langsung ke penyedia AI yang Anda pilih.
+
+### Try it
+
+A hosted link for invited testers is planned for the closed alpha (see [docs/MILESTONES.md](docs/MILESTONES.md), M1). Until then, run it locally as described in [Getting started](#getting-started).
+
+---
+
+The rest of this README is for developers.
 
 ## Features
 
@@ -45,7 +123,7 @@ AI-powered BPMN 2.0 diagram editor. Describe a business process in natural langu
 
 ## Current status
 
-The `feat/future-development` round (Tasks 0–19) is complete: every confirmed defect, robustness risk and non-technical-user finding from [FUTURE.md](FUTURE.md) is resolved, each with a named test in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Twelve documented product limits remain in KNOWN-ISSUES.md. [FUTURE.md](FUTURE.md) keeps the open decisions, rabbit holes, deferred release gates and parked items. Where the product is going next:
+Milestone M0 (hardened prototype, the `feat/future-development` round, Tasks 0–19) is complete and merged to `main`: every confirmed defect, robustness risk and non-technical-user finding from [FUTURE.md](FUTURE.md) is resolved, each with a named test in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Twelve documented product limits remain in KNOWN-ISSUES.md. [FUTURE.md](FUTURE.md) keeps the open decisions, rabbit holes, deferred release gates and parked items. Where the product is going next:
 
 - [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) — the layer model (Model, Harness, Tools and Environment, Brain), deployment tiers (local BYOK, self-hosted, managed SaaS) and a per-component status table.
 - [docs/MILESTONES.md](docs/MILESTONES.md) — milestones M0–M6; the next one is the M1 closed alpha for non-technical testers.
@@ -186,6 +264,7 @@ docs/
   AGENT-ARCHITECTURE.md            # layer model, deployment tiers, component status
   MILESTONES.md                    # M0-M6 plan
   archive/                         # historical plans and issue drafts
+  screenshots/                     # README screenshots (seeded demo diagram, 1440x900 @2x)
   superpowers/plans/               # execution plans
 ```
 
