@@ -187,7 +187,7 @@ There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN o
 
 ### 10. Image input quality on real sketches is unmeasured — P3
 
-Image input exists (png/jpeg/webp up to 20 MB, semantic extraction only, no coordinates). Since this round `src/features/chat/downscaleImage.ts` shrinks the long side to 1568 px and re-encodes as JPEG quality 0.85 before sending (transparent PNGs are painted on white; images already within 1568 px and 1 MB pass through; any decode or encode failure sends the original). Providers without vision (DeepSeek chat) still cannot use image input. Quality on real hand-drawn sketches after the downscale is unmeasured; the live evaluation has no image case.
+Image input exists (png/jpeg/webp up to 20 MB, semantic extraction only, no coordinates). Since this round `src/features/chat/downscaleImage.ts` shrinks the long side to 1568 px and re-encodes as JPEG quality 0.85 before sending (transparent PNGs are painted on white; images already within 1568 px and 1 MB pass through; any decode or encode failure sends the original). Providers without vision (DeepSeek) still cannot use image input. Quality on real hand-drawn sketches after the downscale is unmeasured; the live evaluation has no image case.
 
 Fix direction: add an image case to the live corpus when a vision provider is available and check that 1568 px / 0.85 keeps thin pencil lines legible.
 

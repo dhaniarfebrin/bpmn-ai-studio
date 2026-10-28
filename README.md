@@ -94,7 +94,7 @@ The rest of this README is for developers.
 - **English and Indonesian UI** — a small in-repo dictionary (`src/i18n/`, no library). The locale is detected from the browser, persisted, and switchable in Settings. Model prompts, diagnostics and ids stay English; model answers follow the language the user writes in
 - **Empty state with examples** — a new diagram offers example prompt chips; the properties panel starts collapsed and DeepSeek is the default provider with a short key walk-through (hidden for the custom router)
 - **Multiple diagrams** — a workspace keeps a diagram list with a per-diagram graph, chat, snapshots and canvas draft in `localStorage`; create, rename, delete and switch from the header
-- **Image input** — attach a photo, whiteboard or screenshot and the model extracts the process semantically (no coordinates); disabled for providers without vision, such as DeepSeek chat. A replace confirmation protects an existing diagram
+- **Image input** — attach a photo, whiteboard or screenshot and the model extracts the process semantically (no coordinates); disabled for providers without vision, such as DeepSeek. A replace confirmation protects an existing diagram
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the last five edit prompts are also sent to the model as `[HISTORY]` so follow-ups such as "undo that" have context

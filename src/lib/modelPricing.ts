@@ -11,8 +11,10 @@ export interface ModelPrice {
 //   openai    https://developers.openai.com/api/docs/pricing (redirect of platform.openai.com/docs/pricing)
 //   anthropic https://platform.claude.com/docs/en/about-claude/pricing
 //   gemini    https://ai.google.dev/gemini-api/docs/pricing (Pro: prompts <= 200k tokens; output includes thinking)
-// Left out on purpose: deepseek-chat and deepseek-reasoner (not on https://api-docs.deepseek.com/quick_start/pricing
-// on that date), the custom router (unknown backend) and any model not verified. Unlisted means tokens only.
+//   deepseek  https://api-docs.deepseek.com/quick_start/pricing (cache-miss input; PEAK rates: off-peak and cache hits are
+//             cheaper, so this is an upper estimate)
+// Left out on purpose: the retired deepseek-chat and deepseek-reasoner, the custom router (unknown backend) and any
+// model not verified. Unlisted means tokens only.
 const PRICES: Partial<Record<ProviderId, Record<string, ModelPrice>>> = {
   openai: {
     'gpt-4.1': { input: 2, output: 8 },
@@ -25,6 +27,10 @@ const PRICES: Partial<Record<ProviderId, Record<string, ModelPrice>>> = {
   gemini: {
     'gemini-2.5-flash': { input: 0.3, output: 2.5 },
     'gemini-2.5-pro': { input: 1.25, output: 10 },
+  },
+  deepseek: {
+    'deepseek-flash': { input: 0.3, output: 1.2 },
+    'deepseek-v4-pro': { input: 1.32, output: 3.96 },
   },
 };
 

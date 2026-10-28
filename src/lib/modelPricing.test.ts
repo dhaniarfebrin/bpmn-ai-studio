@@ -19,6 +19,12 @@ describe('getModelPrice', () => {
     expect(getModelPrice('openai', 'gpt-4.10')).toBeNull();
   });
 
+  it('prices the two current DeepSeek models at peak cache-miss rates', () => {
+    expect(getModelPrice('deepseek', 'deepseek-flash')).toEqual({ input: 0.3, output: 1.2 });
+    expect(getModelPrice('deepseek', 'deepseek-v4-pro')).toEqual({ input: 1.32, output: 3.96 });
+    expect(getModelPrice('router', 'deepseek-flash')).toBeNull();
+  });
+
   it('returns null for unknown models, other providers and inherited keys', () => {
     expect(getModelPrice('openai', 'some-future-model')).toBeNull();
     expect(getModelPrice('anthropic', 'gpt-4.1')).toBeNull();
@@ -37,6 +43,7 @@ describe('estimateCost', () => {
 
   it('returns null when the model has no verified price', () => {
     expect(estimateCost('deepseek', 'deepseek-chat', { input: 1000, output: 1000 })).toBeNull();
+    expect(estimateCost('deepseek', 'deepseek-reasoner', { input: 1000, output: 1000 })).toBeNull();
     expect(estimateCost('router', 'mock', { input: 1000, output: 1000 })).toBeNull();
   });
 

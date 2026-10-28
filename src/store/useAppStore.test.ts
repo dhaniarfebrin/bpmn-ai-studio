@@ -231,3 +231,44 @@ describe('rememberKey', () => {
     }
   });
 });
+
+describe('retired DeepSeek model ids', () => {
+  async function rehydrate(state: Record<string, unknown>) {
+    localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state, version: 0 }));
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    return fresh.getState();
+  }
+
+  it('moves a saved deepseek-chat / deepseek-reasoner list onto the current models', async () => {
+    const s = await rehydrate({
+      provider: 'deepseek',
+      availableModels: [
+        { id: 'deepseek-chat', label: 'DeepSeek-V3 Chat' },
+        { id: 'deepseek-reasoner', label: 'DeepSeek-Reasoner' },
+      ],
+    });
+    expect(s.availableModels.map((m) => m.id)).toEqual(['deepseek-flash', 'deepseek-v4-pro']);
+    expect(s.availableModels[0]?.label).toBe('DeepSeek Flash');
+  });
+
+  it('does not list a model twice when the new id is already saved', async () => {
+    const s = await rehydrate({
+      provider: 'deepseek',
+      availableModels: [
+        { id: 'deepseek-chat', label: 'old' },
+        { id: 'deepseek-flash', label: 'DeepSeek Flash' },
+      ],
+    });
+    expect(s.availableModels.map((m) => m.id)).toEqual(['deepseek-flash']);
+  });
+
+  it('leaves other providers and router models alone', async () => {
+    const legacy = [{ id: 'deepseek-chat', label: 'mine' }];
+    const s = await rehydrate({ provider: 'router', availableModels: legacy, routerModels: legacy });
+    expect(s.availableModels).toEqual(legacy);
+    expect(s.routerModels).toEqual(legacy);
+    const o = await rehydrate({ provider: 'openai', availableModels: legacy });
+    expect(o.availableModels).toEqual(legacy);
+  });
+});
