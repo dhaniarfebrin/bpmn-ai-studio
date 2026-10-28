@@ -40,6 +40,8 @@ interface AppState {
   bpmnImportWarnings: string[];
   lastUsage: UsageTotals | null;
   sessionTokens: number;
+  sessionInput: number;
+  sessionOutput: number;
   assistantBusy: boolean;
   setAssistantBusy: (busy: boolean) => void;
   recordUsage: (usage: UsageTotals) => void;
@@ -89,12 +91,16 @@ export const useAppStore = create<AppState>()(
       bpmnImportWarnings: [],
       lastUsage: null,
       sessionTokens: 0,
+      sessionInput: 0,
+      sessionOutput: 0,
       assistantBusy: false,
       setAssistantBusy: (busy: boolean) => set({ assistantBusy: busy }),
       recordUsage: (usage: UsageTotals) =>
         set((state) => ({
           lastUsage: usage,
           sessionTokens: state.sessionTokens + usage.total,
+          sessionInput: state.sessionInput + usage.input,
+          sessionOutput: state.sessionOutput + usage.output,
         })),
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
@@ -132,12 +138,14 @@ export const useAppStore = create<AppState>()(
           setBpmnImportWarnings: _sw,
           lastUsage: _u,
           sessionTokens: _t,
+          sessionInput: _si,
+          sessionOutput: _so,
           recordUsage: _ru,
           assistantBusy: _ab,
           setAssistantBusy: _sab,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _ru; void _ab; void _sab;
+        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _si; void _so; void _ru; void _ab; void _sab;
         return rest;
       },
     }
