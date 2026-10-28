@@ -5,6 +5,7 @@ import {
   createDiagram,
   deleteDiagram,
   renameDiagram,
+  resetPageState,
   scopedKey,
   setActiveDiagramId,
   touchDiagram,
@@ -14,7 +15,10 @@ const fire = (key: string | null) => window.dispatchEvent(new StorageEvent('stor
 
 let stop: () => void = () => {};
 afterEach(() => stop());
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  resetPageState();
+});
 
 describe('watchOtherTabs', () => {
   it('fires for the active diagram keys and for a cleared storage', () => {
@@ -44,6 +48,7 @@ describe('watchOtherTabs', () => {
   it('uses the diagram active when the watcher started', () => {
     const entry = createDiagram('Two');
     setActiveDiagramId(entry.id);
+    resetPageState(); // a reload
     const onChange = vi.fn();
     stop = watchOtherTabs(onChange);
     fire('bpmn-studio.richGraph.v1');
@@ -84,6 +89,7 @@ describe('watchOtherTabs', () => {
   it('malformed workspace JSON does not throw; it reads as the default diagram, so only a non-default tab fires', () => {
     const entry = createDiagram('Two');
     setActiveDiagramId(entry.id);
+    resetPageState(); // a reload
     const onChange = vi.fn();
     stop = watchOtherTabs(onChange);
     localStorage.setItem(WORKSPACE_STORAGE_KEY, '{not json');
@@ -91,6 +97,7 @@ describe('watchOtherTabs', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
 
     stop();
+    resetPageState(); // a reload now reads the corrupt index as the default diagram
     const onDefault = vi.fn();
     stop = watchOtherTabs(onDefault);
     expect(() => fire(WORKSPACE_STORAGE_KEY)).not.toThrow();
@@ -100,6 +107,7 @@ describe('watchOtherTabs', () => {
   it('workspace key fires when this diagram was deleted', () => {
     const entry = createDiagram('Two');
     setActiveDiagramId(entry.id);
+    resetPageState(); // a reload
     const onChange = vi.fn();
     stop = watchOtherTabs(onChange);
     deleteDiagram(entry.id);

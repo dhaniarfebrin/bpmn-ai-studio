@@ -78,12 +78,47 @@ export function getActiveDiagramId(): string {
   return read().activeId;
 }
 
-export function getActiveDiagramName(): string {
-  const { activeId, diagrams } = read();
-  return diagrams.find((d) => d.id === activeId)?.name ?? defaultName();
+// The diagram this page shows, captured on first use. Another tab can change the shared
+// active id at any time; a switch always reloads the page, so this id stays exact.
+let pageDiagramId: string | null = null;
+
+export function getPageDiagramId(): string {
+  return (pageDiagramId ??= read().activeId);
 }
 
-export function scopedKey(baseKey: string, id: string = getActiveDiagramId()): string {
+let tabStale = false;
+const staleListeners = new Set<() => void>();
+
+/** Another tab took over this tab's diagram: persistent writers stop until the page reloads. */
+export function markTabStale(): void {
+  if (tabStale) return;
+  tabStale = true;
+  for (const listener of staleListeners) listener();
+}
+
+export function isTabStale(): boolean {
+  return tabStale;
+}
+
+/** Lets in-flight work (an AI request) abort when the tab turns stale. */
+export function onTabStale(listener: () => void): () => void {
+  staleListeners.add(listener);
+  return () => staleListeners.delete(listener);
+}
+
+/** Test seam: forget the captured diagram id and the stale flag. */
+export function resetPageState(): void {
+  pageDiagramId = null;
+  tabStale = false;
+  staleListeners.clear();
+}
+
+export function getActiveDiagramName(): string {
+  const { diagrams } = read();
+  return diagrams.find((d) => d.id === getPageDiagramId())?.name ?? defaultName();
+}
+
+export function scopedKey(baseKey: string, id: string = getPageDiagramId()): string {
   return id === DEFAULT_DIAGRAM_ID ? baseKey : `${baseKey}@${id}`;
 }
 
@@ -125,7 +160,7 @@ export function deleteDiagram(id: string): void {
 
 export function touchDiagram(id?: string): void {
   const state = read();
-  const target = id ?? state.activeId;
+  const target = id ?? getPageDiagramId();
   const updatedAt = new Date().toISOString();
   write({ ...state, diagrams: state.diagrams.map((d) => (d.id === target ? { ...d, updatedAt } : d)) });
 }

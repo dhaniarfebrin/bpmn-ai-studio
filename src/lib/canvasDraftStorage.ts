@@ -1,4 +1,4 @@
-import { getActiveDiagramId, scopedKey } from './workspace';
+import { getPageDiagramId, isTabStale, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
 
@@ -34,9 +34,9 @@ export function markProgrammaticCanvasXml(xml: string | null): void {
 export function saveCanvasDraftIfManual(
   xml: string,
   baseUpdatedAt: string,
-  diagramId: string = getActiveDiagramId(),
+  diagramId: string = getPageDiagramId(),
 ): boolean {
-  if (!xml || xml === lastProgrammaticXml) return false;
+  if (!xml || xml === lastProgrammaticXml || isTabStale()) return false;
   const storage = getStorage();
   if (!storage) return false;
 
@@ -85,7 +85,7 @@ export function loadCanvasDraft(baseUpdatedAt: string): string | null {
 }
 
 export function clearCanvasDraft(): void {
-  getStorage()?.removeItem(scopedKey(STORAGE_KEY));
+  if (!isTabStale()) getStorage()?.removeItem(scopedKey(STORAGE_KEY));
   for (const listener of resetListeners) listener();
 }
 

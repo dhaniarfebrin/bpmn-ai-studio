@@ -28,7 +28,7 @@ import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { diagramFileName, getActiveDiagramId } from '@/lib/workspace';
+import { diagramFileName, getPageDiagramId } from '@/lib/workspace';
 import { svgToPng } from '@/lib/exportPng';
 import { t, useT } from '@/i18n';
 
@@ -112,8 +112,8 @@ export function BpmnCanvas() {
     // markProgrammaticCanvasXml so only user changes become drafts. Saves are
     // coalesced, not debounced: the first change serializes immediately and any
     // change during that save schedules one more pass.
-    // Captured once: a diagram switch changes the active id before the page reloads.
-    const draftDiagramId = getActiveDiagramId();
+    // Same id the storage modules default to; a diagram switch reloads the page.
+    const draftDiagramId = getPageDiagramId();
     let draftInFlight = false;
     let draftDirty = false;
     let draftDisposed = false;

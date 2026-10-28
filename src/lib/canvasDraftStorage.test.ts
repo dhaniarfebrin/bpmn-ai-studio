@@ -6,10 +6,11 @@ import {
   markProgrammaticCanvasXml,
   saveCanvasDraftIfManual,
 } from './canvasDraftStorage';
-import { createDiagram, scopedKey, setActiveDiagramId } from './workspace';
+import { createDiagram, resetPageState, scopedKey, setActiveDiagramId } from './workspace';
 
 beforeEach(() => {
   localStorage.clear();
+  resetPageState();
   markProgrammaticCanvasXml(null);
 });
 

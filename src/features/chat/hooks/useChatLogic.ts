@@ -35,6 +35,7 @@ import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpm
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { onTabStale } from '@/lib/workspace';
 import { friendlyIssue, friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
@@ -133,6 +134,9 @@ export function useChatLogic() {
     setConfirmRequest(null);
     resolve?.(confirmed);
   }, []);
+
+  // A stale tab must not apply an AI result over what another tab saved.
+  useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
   useEffect(
     () => () => {

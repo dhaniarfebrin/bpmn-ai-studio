@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from './richGraphSchema';
 import { saveRichGraph } from './richGraphStorage';
-import { createDiagram, listDiagrams, setActiveDiagramId } from './workspace';
+import { createDiagram, listDiagrams, resetPageState, setActiveDiagramId } from './workspace';
 
 const now = '2026-01-01T00:00:00.000Z';
 
@@ -18,6 +18,7 @@ function graph(): RichGraph {
 
 beforeEach(() => {
   localStorage.clear();
+  resetPageState();
 });
 
 afterEach(() => {
@@ -41,6 +42,7 @@ describe('richGraphStorage', () => {
   it('writes to the active diagram key and bumps its updatedAt', () => {
     const { id } = createDiagram('X');
     setActiveDiagramId(id);
+    resetPageState();
     const before = listDiagrams().find((d) => d.id === id)!.updatedAt;
     vi.useFakeTimers().setSystemTime(new Date('2030-01-01T00:00:00.000Z'));
     try {
@@ -58,6 +60,7 @@ describe('richGraphStorage', () => {
   it('does not touch updatedAt when the write fails', () => {
     const { id } = createDiagram('X');
     setActiveDiagramId(id);
+    resetPageState();
     const before = listDiagrams().find((d) => d.id === id)!.updatedAt;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError');

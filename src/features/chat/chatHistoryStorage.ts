@@ -1,4 +1,4 @@
-import { scopedKey } from '@/lib/workspace';
+import { isTabStale, scopedKey } from '@/lib/workspace';
 import type { ChatMessage } from './types';
 
 export const CHAT_STORAGE_KEY = 'bpmn-studio.chat.v1';
@@ -28,7 +28,7 @@ export function loadChatMessages(): ChatMessage[] {
 }
 
 export function saveChatMessages(messages: ChatMessage[]): void {
-  if (typeof localStorage === 'undefined') return;
+  if (typeof localStorage === 'undefined' || isTabStale()) return;
   try {
     localStorage.setItem(scopedKey(CHAT_STORAGE_KEY), JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
   } catch {

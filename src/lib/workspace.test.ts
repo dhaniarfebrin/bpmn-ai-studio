@@ -10,6 +10,7 @@ import {
   importWorkspace,
   listDiagrams,
   renameDiagram,
+  resetPageState,
   scopedKey,
   setActiveDiagramId,
 } from './workspace';
@@ -17,6 +18,7 @@ import { setCurrentLocale } from '../i18n';
 
 beforeEach(() => {
   localStorage.clear();
+  resetPageState();
 });
 
 afterEach(() => setCurrentLocale('en'));
@@ -33,6 +35,7 @@ describe('workspace', () => {
     expect(scopedKey('k')).toBe('k');
     const { id } = createDiagram('Second');
     setActiveDiagramId(id);
+    resetPageState(); // a diagram switch reloads the page
     expect(scopedKey('k')).toBe(`k@${id}`);
   });
 
@@ -63,6 +66,7 @@ describe('workspace', () => {
   it('falls back to diagram when the slug is empty', () => {
     const { id } = createDiagram('日本語');
     setActiveDiagramId(id);
+    resetPageState();
     expect(diagramFileName('svg')).toBe('diagram.svg');
   });
 

@@ -1,5 +1,5 @@
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
-import { scopedKey } from './workspace';
+import { isTabStale, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.graphSnapshots.v1';
 const MAX_SNAPSHOTS = 5;
@@ -63,7 +63,7 @@ function readSnapshots(): GraphSnapshot[] {
 
 function writeSnapshots(snapshots: GraphSnapshot[]): void {
   const storage = getStorage();
-  if (!storage) return;
+  if (!storage || isTabStale()) return;
 
   const payload: Persisted = { version: 1, snapshots };
   try {
@@ -127,6 +127,7 @@ export function removeLatestGraphSnapshot(): number {
 }
 
 export function clearGraphSnapshots(): void {
+  if (isTabStale()) return;
   getStorage()?.removeItem(scopedKey(STORAGE_KEY));
 }
 
