@@ -93,3 +93,19 @@ Then smoke-test the deployed URL in a private window:
 6. Import a `.bpmn` file, export `.bpmn`, `.svg` and `.png`.
 7. If `VITE_FEEDBACK_URL` is set, open **Send feedback** and confirm the form opens.
 8. Open the browser console and confirm there are no CSP violations.
+
+## Releasing a version
+
+Each promotion of `release` is a version, recorded in [CHANGELOG.md](CHANGELOG.md), a git tag and a GitHub Release.
+
+1. On `main`, move the changes since the last version into a new `## [x.y.z] — YYYY-MM-DD` section of `CHANGELOG.md`, written for testers (what they will notice), and add its compare link at the bottom.
+2. Set the same version in `package.json`, then commit: `chore(release): vX.Y.Z`.
+3. Run the release check above, push `main`, then promote and tag:
+
+```bash
+git checkout release && git merge --ff-only main && git push origin release && git checkout main
+git tag -a vX.Y.Z -m "vX.Y.Z" release && git push origin vX.Y.Z
+gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <(awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
+```
+
+The repository is private, so GitHub Releases are visible to the team only.
