@@ -389,4 +389,6 @@ export const id: Record<keyof typeof en, string> = {
   'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
   // Task B: freeze guard note after a full-graph edit
   'chat.frozenNote': '{count} item lain tetap tidak diubah.',
+  // Task D1: clarifying question options
+  'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
 };

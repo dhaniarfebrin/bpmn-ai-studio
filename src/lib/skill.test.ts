@@ -40,3 +40,12 @@ describe('skill prompts', () => {
     }
   });
 });
+
+describe('ops prompt clarify rule', () => {
+  it('offers the clarify shape only for real ambiguity, never to confirm a clear request', () => {
+    const ops = byName('RICH_GRAPH_OPS_PROMPT');
+    expect(ops).toContain('{"clarify": {"question"');
+    expect(ops).toContain('Never ask to confirm a clear request');
+    expect(ops).not.toContain('If the request is ambiguous or needs a structural change, return the full-graph fallback.');
+  });
+});

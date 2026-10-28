@@ -31,6 +31,8 @@ export interface GraphEditPlan {
   ops?: EditPlanOp[];
   needsFullGraph?: boolean;
   scope?: EditScope;
+  // Set only when the request is genuinely ambiguous; the caller asks instead of editing.
+  clarify?: { question: string; options: string[] };
 }
 
 function fail(message: string): never {
@@ -61,6 +63,15 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   }
   if (!raw || typeof raw !== 'object') fail('Edit plan must be an object.');
   const record = raw as Record<string, unknown>;
+  if (record.clarify !== undefined) {
+    const { question, options } = (record.clarify ?? {}) as Record<string, unknown>;
+    const valid =
+      typeof question === 'string' && question.trim() !== '' &&
+      Array.isArray(options) && options.length >= 2 && options.length <= 4 &&
+      options.every((option) => typeof option === 'string' && option.trim() !== '');
+    if (!valid) fail('Edit plan "clarify" needs a question and 2-4 options.');
+    return { clarify: { question: question.trim(), options: options.map((option: string) => option.trim()) } };
+  }
   if (record.needsFullGraph === true) {
     const scope = parseScope(record.scope);
     return scope ? { needsFullGraph: true, scope } : { needsFullGraph: true };

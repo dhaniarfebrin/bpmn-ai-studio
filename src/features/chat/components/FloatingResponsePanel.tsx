@@ -8,9 +8,10 @@ interface FloatingResponsePanelProps {
   messages: ChatMessage[];
   isLoading: boolean;
   progress?: string | null;
+  onPickOption?: (prompt: string, option: string) => void;
 }
 
-export function FloatingResponsePanel({ messages, isLoading, progress }: FloatingResponsePanelProps) {
+export function FloatingResponsePanel({ messages, isLoading, progress, onPickOption }: FloatingResponsePanelProps) {
   const t = useT();
   const [expanded, setExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -68,6 +69,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress }: Floatin
               messages={messages}
               isLoading={isLoading}
               messagesEndRef={messagesEndRef}
+              onPickOption={onPickOption}
             />
           </div>
         </div>

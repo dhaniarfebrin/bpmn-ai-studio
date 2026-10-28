@@ -14,6 +14,18 @@ function isChatMessage(value: unknown): value is ChatMessage {
   );
 }
 
+// A malformed clarify is dropped; the message itself still loads.
+function withValidClarify(message: ChatMessage): ChatMessage {
+  if (message.clarify === undefined) return message;
+  const { prompt, options } = (message.clarify ?? {}) as Record<string, unknown>;
+  const valid =
+    typeof prompt === 'string' &&
+    Array.isArray(options) &&
+    options.every((option) => typeof option === 'string');
+  if (valid) return message;
+  return { role: message.role, display: message.display, payload: message.payload };
+}
+
 export function loadChatMessages(): ChatMessage[] {
   if (typeof localStorage === 'undefined') return [];
   try {
@@ -21,7 +33,7 @@ export function loadChatMessages(): ChatMessage[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isChatMessage).slice(-MAX_CHAT_MESSAGES);
+    return parsed.filter(isChatMessage).slice(-MAX_CHAT_MESSAGES).map(withValidClarify);
   } catch {
     return [];
   }

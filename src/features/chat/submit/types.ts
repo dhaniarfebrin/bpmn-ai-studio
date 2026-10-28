@@ -39,6 +39,8 @@ export type CanvasSync = {
 export type ModelOutcome =
   | { kind: 'cancelled' }
   | { kind: 'answer'; text: string }
+  // The request is ambiguous: ask, change nothing.
+  | { kind: 'clarify'; question: string; options: string[] }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
   // frozen: how many out-of-scope items the freeze guard kept unchanged.

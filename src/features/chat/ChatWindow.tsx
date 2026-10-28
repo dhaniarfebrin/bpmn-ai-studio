@@ -45,6 +45,7 @@ export function ChatWindow() {
         messages={state.messages}
         isLoading={state.isLoading}
         progress={state.progress}
+        onPickOption={(prompt, option) => void actions.pickOption(prompt, option)}
       />
 
       <ConfirmDialog

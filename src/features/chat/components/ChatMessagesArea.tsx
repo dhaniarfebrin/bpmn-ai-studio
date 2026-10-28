@@ -6,9 +6,10 @@ interface ChatMessagesAreaProps {
   messages: ChatMessage[];
   isLoading: boolean;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
+  onPickOption?: (prompt: string, option: string) => void;
 }
 
-export function ChatMessagesArea({ messages, isLoading, messagesEndRef }: ChatMessagesAreaProps) {
+export function ChatMessagesArea({ messages, isLoading, messagesEndRef, onPickOption }: ChatMessagesAreaProps) {
   const t = useT();
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
@@ -37,6 +38,21 @@ export function ChatMessagesArea({ messages, isLoading, messagesEndRef }: ChatMe
                   <p className="text-sm text-slate-700 leading-relaxed break-words whitespace-pre-wrap">
                     {message.display}
                   </p>
+                  {message.clarify && (
+                    <div role="group" aria-label={t('chat.clarifyOptions')} className="mt-2 flex flex-wrap gap-2">
+                      {message.clarify.options.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          disabled={isLoading || !onPickOption}
+                          onClick={() => message.clarify && onPickOption?.(message.clarify.prompt, option)}
+                          className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50"
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

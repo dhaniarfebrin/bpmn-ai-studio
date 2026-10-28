@@ -308,6 +308,30 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('small JSON edit plan')) {
+    // Task D1: "rename the pool to X" names no pool. With one pool it is clear
+    // and applies; with two or more the mock asks which. A follow-up
+    // "rename the pool to X — <pool name>" picks the pool. Match the [REQ]
+    // only: the [HISTORY] block still holds earlier prompts.
+    const req = user.slice(user.lastIndexOf('[REQ]') + '[REQ]'.length).trim();
+    const poolRename = req.match(/^rename the pool to (.+?)(?: — (.+))?$/);
+    if (poolRename && state?.pools?.length) {
+      const [, name, picked] = poolRename;
+      const pools = state.pools;
+      const target = picked ? pools.find((pool) => pool.name === picked) : pools.length === 1 ? pools[0] : undefined;
+      if (target) {
+        send(res, JSON.stringify({
+          description: `Renamed the pool ${target.name} to ${name}.`,
+          ops: [{ kind: 'update-pool', id: target.id, patch: { name } }],
+        }));
+        return;
+      }
+      if (!picked) {
+        send(res, JSON.stringify({
+          clarify: { question: 'Which pool should I rename?', options: pools.slice(0, 4).map((pool) => pool.name) },
+        }));
+        return;
+      }
+    }
     if (user.includes("new lane called 'Legal'") || user.includes('break semantic')) {
       send(res, JSON.stringify({ needsFullGraph: true }));
       return;
