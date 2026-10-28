@@ -10,12 +10,19 @@ export const ROUTER_TAIL_CHARS = 400;
 
 export const DECLINED_PAYLOAD = 'Not applied: the user kept the current diagram.';
 export const NO_CHANGE_PAYLOAD = 'No change was needed.';
+// Failed and cancelled requests leave no reply; say so, or the model may still carry them out.
+export const NOT_DONE_PAYLOAD = 'Not done (failed or cancelled).';
 export const appliedPayload = (summary: string | undefined, description: string) =>
   `Applied. ${summary ?? description}`;
 export const clarifyPayload = (question: string, options: string[]) =>
   `Asked: ${question} Options: ${options.join(' | ')}`;
 
-const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+// One line per message, and no past message can open a section of the request.
+const flat = (text: string) =>
+  text
+    .replace(/\s+/g, ' ')
+    .replace(/\[(STATE|REQ|REQUEST|HISTORY|QUESTION|ERRORS)\]/g, '($1)')
+    .trim();
 const cut = (text: string, limit = HISTORY_LINE_CHARS) =>
   text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
 
@@ -40,9 +47,12 @@ export function conversationLines(
     const limit = isReply && latestReply ? Math.min(LATEST_REPLY_CHARS, budget - 'Assistant: '.length - 1) : HISTORY_LINE_CHARS;
     if (isReply) latestReply = false;
     const line = `${isReply ? 'Assistant' : 'User'}: ${cut(text, limit)}`;
-    if (used + line.length + 1 > budget) break;
-    used += line.length + 1;
-    lines.unshift(line);
+    const unanswered = !isReply && (i + 1 === end || chat[i + 1].role === 'user');
+    const block = unanswered ? [line, `Assistant: ${NOT_DONE_PAYLOAD}`] : [line];
+    const size = block.reduce((sum, entry) => sum + entry.length + 1, 0);
+    if (used + size > budget) break;
+    used += size;
+    lines.unshift(...block);
   }
   return lines;
 }
