@@ -10,7 +10,7 @@ import {
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
 import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
-import { diffGraphs, sameContainers } from '@/lib/graphDiff';
+import { diffGraphs, sameContainerStructure } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -175,7 +175,8 @@ export async function applyResult(
     const liveXml = await readXml(modeler);
     const prevXml = applied.xml();
     const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
-    const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
+    // Renames re-render but move nothing, so positions survive them.
+    const preservePositions = prevGraph !== null && sameContainerStructure(prevGraph, result);
     if (discardConfirm) {
       const ok = await ctx.requestConfirmation({
         title: preservePositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { RichGraph } from '@/lib/richGraphSchema';
-import { readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { captureCanvasPositions, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import { clearCanvasDraft, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import { applyResult } from './applyResult';
 import type { CanvasSync, SubmitContext } from './types';
@@ -40,9 +40,9 @@ function base(): RichGraph {
   };
 }
 
-function setup(previous: RichGraph) {
-  // The canvas shows exactly what was last applied: no manual edits.
-  let canvasXml = '<applied/>';
+function setup(previous: RichGraph, { manualEdits = false } = {}) {
+  // Without manual edits the canvas shows exactly what was last applied.
+  let canvasXml = manualEdits ? '<manual/>' : '<applied/>';
   vi.mocked(readXml).mockImplementation(async () => canvasXml);
   vi.mocked(renderToModeler).mockImplementation(async () => {
     canvasXml = '<rendered/>';
@@ -116,5 +116,33 @@ describe('applyResult container-only changes', () => {
     expect(sync.applied.commitGraph).not.toHaveBeenCalled();
     expect(saveCanvasDraftIfManual).toHaveBeenCalledOnce();
     expect(clearCanvasDraft).not.toHaveBeenCalled();
+  });
+
+  it('a pool rename over manual edits keeps positions instead of discarding them', async () => {
+    const previous = base();
+    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Client' }] };
+    const { ctx, sync } = setup(previous, { manualEdits: true });
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome).toEqual({ kind: 'applied' });
+    expect(ctx.requestConfirmation).toHaveBeenCalledOnce();
+    const request = vi.mocked(ctx.requestConfirmation).mock.calls[0][0];
+    expect(request.title).toBe('Preserve manual positions?');
+    expect(request.destructive).toBe(false);
+    expect(captureCanvasPositions).toHaveBeenCalledOnce();
+    expect(renderToModeler).toHaveBeenCalledOnce();
+  });
+
+  it('a new pool over manual edits still asks to discard them', async () => {
+    const previous = base();
+    const result = { ...base(), pools: [...previous.pools!, { id: 'Pool_2', name: 'Client' }] };
+    const { ctx, sync } = setup(previous, { manualEdits: true });
+
+    await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    const titles = vi.mocked(ctx.requestConfirmation).mock.calls.map(([request]) => request.title);
+    expect(titles).toEqual(['Apply structural change?', 'Discard manual canvas edits?']);
+    expect(captureCanvasPositions).not.toHaveBeenCalled();
   });
 });

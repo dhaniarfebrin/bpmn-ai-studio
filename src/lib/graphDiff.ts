@@ -141,20 +141,27 @@ export function diffGraphs(
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
 // Only fields the canvas renders count; descriptions and roles never re-render.
-function containerKey(graph: RichGraph): string {
+// Without names the key is the container structure: renaming keeps every shape
+// where it is, so manual positions can be restored after the re-render.
+function containerKey(graph: RichGraph, withNames: boolean): string {
+  const name = (value: string) => (withNames ? value : undefined);
   return canonical({
-    pools: (graph.pools ?? []).map(({ id, name }) => ({ id, name })),
-    lanes: (graph.lanes ?? []).map(({ id, name, order, poolId, parentLaneId }) => ({
-      id,
-      name,
-      order,
-      poolId,
-      parentLaneId,
+    pools: (graph.pools ?? []).map((pool) => ({ id: pool.id, name: name(pool.name) })),
+    lanes: (graph.lanes ?? []).map((lane) => ({
+      id: lane.id,
+      name: name(lane.name),
+      order: lane.order,
+      poolId: lane.poolId,
+      parentLaneId: lane.parentLaneId,
     })),
-    process: { id: graph.process.id, name: graph.process.name, kind: graph.process.kind },
+    process: { id: graph.process.id, name: name(graph.process.name), kind: graph.process.kind },
   });
 }
 
 export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
-  return containerKey(prev) === containerKey(next);
+  return containerKey(prev, true) === containerKey(next, true);
+}
+
+export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolean {
+  return containerKey(prev, false) === containerKey(next, false);
 }

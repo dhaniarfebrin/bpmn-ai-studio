@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { RichGraph, RichGraphElement } from './richGraphSchema';
-import { diffGraphs, sameContainers } from './graphDiff';
+import { diffGraphs, sameContainerStructure, sameContainers } from './graphDiff';
 
 const now = '2026-01-01T00:00:00.000Z';
 
@@ -194,6 +194,12 @@ console.log('graphDiff selfcheck PASS');
   const elementEdit = diffGraphs(base, graph({ ...base, elements: [element('A', { laneId: 'L1', name: 'Renamed' })] }));
   assert.equal(elementEdit.ops.length, 1, 'element edit: one op');
   assert.equal(elementEdit.containersChanged, false, 'element edit: containers unchanged');
+  // Structure ignores names: a rename moves nothing, so positions can survive it.
+  const renamed = graph({ ...base, pools: [{ id: 'Pool_1', name: 'Customer' }], process: { id: 'P', name: 'Refund', kind: 'collaboration' } });
+  assert.equal(sameContainerStructure(base, renamed), true, 'rename keeps structure');
+  assert.equal(sameContainers(base, renamed), false, 'rename changes containers');
+  const added = graph({ ...base, pools: [...base.pools!, { id: 'Pool_2', name: 'Client' }] });
+  assert.equal(sameContainerStructure(base, added), false, 'added pool changes structure');
   const noop = diffGraphs(base, graph({ ...base, description: 'changed' }));
   assert.equal(noop.containersChanged, false, 'metadata-only: containers unchanged');
 }

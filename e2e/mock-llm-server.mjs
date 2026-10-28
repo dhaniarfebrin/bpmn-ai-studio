@@ -172,6 +172,16 @@ function editGraph(state, request) {
     state.description = 'Renamed the pool Client to Customer.';
     return state;
   }
+  if (request.includes('rename the empty pool to Client')) {
+    // "Empty" means no element sits in one of its lanes, so the handler does
+    // not depend on what name the importer gives a nameless participant.
+    const lanePool = new Map((state.lanes ?? []).map((lane) => [lane.id, lane.poolId]));
+    const used = new Set(state.elements.map((element) => lanePool.get(element.laneId)));
+    const pool = state.pools?.find((candidate) => !used.has(candidate.id));
+    if (pool) pool.name = 'Client';
+    state.description = 'Renamed the empty pool to Client.';
+    return state;
+  }
   if (request.includes('add an empty pool called Client')) {
     if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
       // A lanes-only diagram is one implicit pool: make it explicit first.
