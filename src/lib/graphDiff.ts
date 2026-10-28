@@ -33,7 +33,7 @@ const ELEMENT_FIELDS = [
 const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'condition', 'default'] as const;
 
 // Canonical form so arrays/records compare by value, not identity.
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (value === undefined) return 'undefined';
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;

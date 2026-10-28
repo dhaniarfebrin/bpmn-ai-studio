@@ -9,6 +9,8 @@ import {
 } from '@/lib/llmTransport';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
+import { freezeOutOfScope } from '@/lib/editScope';
+import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ImageAttachment } from '../imageAttachment';
@@ -119,6 +121,7 @@ export async function runModel(
     });
 
   let result: RichGraph;
+  let frozen: string[] = [];
   if (!baseGraph) {
     result = await analyzeRichGraph(prompt, ctx.model, {
       signal: ctx.signal,
@@ -129,9 +132,19 @@ export async function runModel(
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
       });
-      result = plan.needsFullGraph
-        ? await fullEdit()
-        : applyGraphEditPlan(baseGraph, plan);
+      if (plan.needsFullGraph) {
+        // Change one thing, freeze the rest: the plan's own scope decides
+        // what the full-graph reply may change. No scope, no freezing.
+        ({ graph: result, frozen } = freezeOutOfScope(
+          baseGraph,
+          await fullEdit(),
+          plan.scope,
+          baseGraph.meta.lockedNames ?? [],
+        ));
+        if (frozen.length > 0) recordDiagnostic('info', 'Freeze guard', frozen.join(', '));
+      } else {
+        result = applyGraphEditPlan(baseGraph, plan);
+      }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
       // Invalid ops, a structural request or a provider failure falls back
@@ -143,8 +156,14 @@ export async function runModel(
   }
 
   result = await repairIfInvalid(ctx, result, prompt);
+  // The model never sees the canvas name locks (stripForEdit clears meta), so
+  // carry them over from the base graph; applyResult stores result.meta.
+  const lockedNames = baseGraph?.meta.lockedNames;
+  if (lockedNames) result = { ...result, meta: { ...result.meta, lockedNames } };
 
   // A cancel can land after the last model call returned; apply nothing then.
   if (ctx.signal.aborted) return { kind: 'cancelled' };
-  return { kind: 'graph', graph: result };
+  return frozen.length > 0
+    ? { kind: 'graph', graph: result, frozen: frozen.length }
+    : { kind: 'graph', graph: result };
 }

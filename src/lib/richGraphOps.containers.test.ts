@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGraphEditPlan, type GraphEditPlan } from './richGraphOps';
+import { applyGraphEditPlan, parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import type { RichGraph } from './richGraphSchema';
 
 function graph(): RichGraph {
@@ -123,5 +123,20 @@ describe('container edit-plan ops', () => {
       ),
     ).toThrow();
     expect(base).toEqual(before);
+  });
+});
+
+describe('parseGraphEditPlan scope', () => {
+  it('keeps a well-formed scope on the full-graph fallback', () => {
+    expect(
+      parseGraphEditPlan('{"needsFullGraph":true,"scope":{"elements":["task"],"containers":false}}'),
+    ).toEqual({ needsFullGraph: true, scope: { elements: ['task'], containers: false } });
+  });
+
+  it('drops a malformed scope, so nothing is frozen', () => {
+    expect(parseGraphEditPlan('{"needsFullGraph":true,"scope":{"elements":"task"}}')).toEqual({
+      needsFullGraph: true,
+    });
+    expect(parseGraphEditPlan('{"needsFullGraph":true}')).toEqual({ needsFullGraph: true });
   });
 });

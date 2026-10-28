@@ -358,4 +358,7 @@ export const en = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'pool or lane changes',
+
+  // Task B: freeze guard note after a full-graph edit
+  'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
 } as const;

@@ -8,6 +8,7 @@ import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
 import type { GraphOp } from './graphDiff';
+import type { EditScope } from './editScope';
 
 // Model-facing container ops. GraphOp (graphDiff) stays element/flow only.
 export type ContainerOp =
@@ -29,10 +30,20 @@ export interface GraphEditPlan {
   description?: string;
   ops?: EditPlanOp[];
   needsFullGraph?: boolean;
+  scope?: EditScope;
 }
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+// A malformed scope is dropped: no scope means no freezing.
+function parseScope(value: unknown): EditScope | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { elements, containers } = value as Record<string, unknown>;
+  if (!Array.isArray(elements) || !elements.every((id) => typeof id === 'string')) return undefined;
+  if (typeof containers !== 'boolean') return undefined;
+  return { elements, containers };
 }
 
 function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): void {
@@ -50,7 +61,10 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   }
   if (!raw || typeof raw !== 'object') fail('Edit plan must be an object.');
   const record = raw as Record<string, unknown>;
-  if (record.needsFullGraph === true) return { needsFullGraph: true };
+  if (record.needsFullGraph === true) {
+    const scope = parseScope(record.scope);
+    return scope ? { needsFullGraph: true, scope } : { needsFullGraph: true };
+  }
   if (!Array.isArray(record.ops)) fail('Edit plan needs an "ops" array.');
   return {
     ...(typeof record.description === 'string' ? { description: record.description } : {}),

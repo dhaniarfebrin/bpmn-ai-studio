@@ -41,7 +41,8 @@ export type ModelOutcome =
   | { kind: 'answer'; text: string }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
-  | { kind: 'graph'; graph: RichGraph };
+  // frozen: how many out-of-scope items the freeze guard kept unchanged.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number };
 
 // 'applied' and 'declined' already posted their chat message; 'failed' carries
 // the render error text for the hook to show with a retry.

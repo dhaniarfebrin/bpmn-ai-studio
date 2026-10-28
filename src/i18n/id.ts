@@ -373,4 +373,7 @@ export const id: Record<keyof typeof en, string> = {
 
   // container edits: review summary when only pools, lanes or the process change
   'ops.containersOnly': 'perubahan pool atau lane',
+
+  // Task B: freeze guard note after a full-graph edit
+  'chat.frozenNote': '{count} item lain tetap tidak diubah.',
 };

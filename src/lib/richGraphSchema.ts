@@ -95,6 +95,8 @@ const Meta = z.object({
   updatedAt: z.string(),
   originalPrompt: z.string(),
   editHistory: z.array(EditEntry).default([]),
+  // Ids whose names the user edited on the canvas; never sent to the model.
+  lockedNames: z.array(z.string()).optional(),
 });
 
 const Process = z.object({
