@@ -1,6 +1,6 @@
 # Agent Architecture
 
-The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects `feat/future-development` as of 2026-10-28.
+The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects `feat/future-development` as of 2026-10-28, after Tasks 2–17 and 19 landed.
 
 ## 1. North star
 
@@ -185,7 +185,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Cancellation, timeouts, single in-flight request, multi-tab guard | `useChatLogic`, `llmTransport`, `tabSync.ts` | ✅ | Diagram switch during an in-flight request is a narrow residual race |
 | Human-in-the-loop (structural review, replace/discard confirms) | `ConfirmDialog`, `requestConfirmation` | 🟢 | Coupled to React; should become a `confirm` harness event |
 | Context builder (stripped state, last 5 requests) | `richGraphStrip.ts`, `historyBlock` | 🟡 | No token budget or summarization for very large graphs |
-| **Harness portability** (framework-free, runs on a server) | logic lives in `useChatLogic.ts` (≈1,040 lines) | 🟡 | **Biggest blocker** for an agent loop and SaaS: extract into `src/agent/` |
+| **Harness portability** (framework-free, runs on a server) | logic lives in `useChatLogic.ts` (1,052 lines) | 🟡 | **Biggest blocker** for an agent loop and SaaS: extract into `src/agent/` |
 | Agent loop (multi-step, model chooses tools, observe → act → verify) | — | ⬜ | Needs Phase A and B |
 | Clarifying questions for vague prompts | — | ⬜ | Deferred until the live eval shows vague-prompt failure rates |
 
@@ -210,7 +210,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Domain knowledge (BPMN rules) | embedded in prompts and `semanticValidate.ts` | 🟡 | Not retrievable or extensible as data |
 | Working memory (current graph) | store `richGraph`, stripped state in prompts | ✅ | — |
 | Short-term memory (chat 50, edit history 20, `[HISTORY]` 5) | `chatHistoryStorage.ts`, `meta.editHistory`, `historyBlock` | 🟢 | Local only |
-| Language and persona | answer-in-user-language prompts, i18n | 🟢 (i18n in progress, Task 19) | — |
+| Language and persona | answer-in-user-language prompts (`skill.ts`), English and Indonesian UI (`src/i18n/{en,id,index,locale}.ts`; locale auto-detected from the browser, persisted, switch in Settings) | 🟢 | A few messages stay English in the Indonesian UI (listed under Parked minors in FUTURE.md); no persona or per-user tone |
 | Long-term memory (naming conventions, glossary, roles, preferences) | — | ⬜ | Start local (IndexedDB), explicit "remember this" |
 | Workspace memory (reuse across diagrams, shared sub-processes) | — | ⬜ | Workspace exists but is never used as context |
 | RAG (SOP documents, templates, process library) | — | ⬜ | Small client-side index is possible; server index for teams |
@@ -223,7 +223,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Deterministic E2E with mock LLM | `e2e/*.spec.ts`, `e2e/mock-llm-server.mjs` | ✅ | — |
 | Differential tests (incremental vs full) and regression intake | `e2e/differential.spec.ts`, `e2e/fixtures/regressions/` | ✅ | — |
 | Unit tests and selfchecks | `src/**/*.test.ts`, `src/lib/*.selfcheck.ts` | ✅ | — |
-| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; no score history |
+| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; not yet run live (deferred to the M1 release gate); no score history |
 | Observability | `diagnostics.ts` (local, coded) | 🟡 | No per-request trace of steps, tokens and latency; no telemetry |
 | Safety (trust boundaries, CSP, no model-owned coordinates) | import/backup/image validation, `public/_headers` | 🟢 | Prompt injection from imported files or images is not addressed |
 | Privacy (privacy gate, BYOK, local data) | `OnboardingGate.tsx` | 🟢 local / ⛔ SaaS | SaaS needs retention, DPA and PII handling |
@@ -232,7 +232,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 
 | Component | Status | Note |
 |---|---|---|
-| UI shell (canvas, chat, settings, onboarding, empty state, workspace, i18n) | 🟢 | i18n lands with Task 19 |
+| UI shell (canvas, chat, settings, onboarding, empty state, workspace, i18n) | 🟢 | English and Indonesian; desktop-first, no mobile pass |
 | Deployment (Cloudflare Pages + Access) | 🟡 | Prepared, not activated (user-owned) |
 | Identity and auth | ⛔ | SaaS only |
 | Multi-tenant storage and sync | ⛔ | SaaS only |
@@ -246,7 +246,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 |---|---|---|---|---|---|---|
 | L1 Model | 2 | 2 | 3 | 2 | (key custody) | Solid for BYOK; routing and caching are the next wins |
 | L2 Harness | 3 | 3 | 2 | 2 | — | Safe and reliable as a pipeline; not yet portable or agentic |
-| L3 Tools & Env | 4 | 2 | 2 | 1 | (server storage) | Strongest layer |
+| L3 Tools & Env | 3 | 2 | 2 | 1 | (server storage) | Strongest layer |
 | L4 Brain | 1 | 2 | 2 | 4 | — | Weakest layer; most agent value is here |
 | Trust & Quality | 3 | 3 | 1 | — | (SaaS privacy) | Strong testing, weak runtime observability |
 | Platform | — | 1 | 1 | — | 5 | Local product only |

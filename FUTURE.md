@@ -4,6 +4,8 @@ Review snapshot: 2026-10-28. Based on a full local run, a deterministic mock ses
 
 The longer-term agent / self-hosted / SaaS architecture, its layer contracts and per-component status live in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md); the milestone plan (M0–M6, MVP = M1 closed alpha) is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
+**Status (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 168 Vitest tests in 27 files; Playwright lists 66 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+
 **Goal of this round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
 
 ## Guardrails
@@ -152,27 +154,38 @@ The incremental path came first (2026-10-24). Position preservation for the full
 
 ## Roadmap
 
-Ordered; each phase ships working software.
+Ordered; each phase shipped working software. All ten phases are done.
 
-1. **Fix and polish** — D1–D5, I1.
-2. **Hybrid apply** — I6 with its safety net and differential tests.
-3. **AI experience and request robustness** — I2–I5, I7.
-4. **Multi-diagram workspace.**
+1. **Fix and polish** — D1–D5, I1. Done: `42f0662` (I1 split), `40d97ac` and `7807934` (sample, title, send label, shared artifact list, canvas-ready import), `9e057a0` (D1 reset), `c255c1b` and `f4380f9` (D3 chrome).
+2. **Hybrid apply** — I6 with its safety net and differential tests. Done: `7812cc5` and `a9e28e3` (target build and verification), `4902cc7` and `b27360a` (generic copy and placement), `f2b4907` and `dab1c51` (differential suite and regression intake).
+3. **AI experience and request robustness** — I2–I5, I7. Done: `b61f147` and `ecbad02` (I2 streamed element count), `37a68cb` (I3 language, I4 `[HISTORY]`, I5 retry diagnostics), `4c922b5` and `0357fb0` (I7 idle timeout, safe cancel, provider errors, truncation guidance).
+4. **Multi-diagram workspace.** Done: `bbe624a` and `1c1d4d9`.
    - A diagram list with a per-diagram graph, chat, snapshots and draft.
    - Storage stays in `localStorage` with per-diagram keys. The default diagram keeps today's keys, so no migration is needed.
    - A small diagram is ≈25 KB. Move to IndexedDB only when quota warnings appear in diagnostics.
-5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable providers. DeepSeek chat is text-only, so the control is disabled there.
-6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI.
-7. **Non-technical user layer** — I8, I9.
-8. **Safety for local data** — I10, I11.
-9. **Indonesian UI** — U7, following the decision below.
-10. **Documentation consolidation** — README, KNOWN-ISSUES and this file; historical plans move to `docs/archive/`.
+5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable providers. DeepSeek chat is text-only, so the control is disabled there. Done: `9bb0ac5` and `c75cd3a`.
+6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7` (not yet run live; see Deferred release gates).
+7. **Non-technical user layer** — I8, I9. Done: `4be6876` and `0531966` (I8), `1fc533b` (I9).
+8. **Safety for local data** — I10, I11. Done: `a6014fa` and `f0719b8` (I10 PNG export, backup), `384c318` and `9abbf9a` (I11 multi-tab guard).
+9. **Indonesian UI** — U7, following the decision below. Done: `f6e2a0a` and `6c5c519`.
+10. **Documentation consolidation** — README, KNOWN-ISSUES and this file; historical plans moved to `docs/archive/`. Done: the commit `docs: consolidate backlog and archive historical plans`.
 
 ### Deferred release gates (user-owned, manual)
 
 - Activate the Cloudflare Pages deployment (`DEPLOY.md`, `wrangler.toml`, `public/_headers` are ready).
 - Enable Cloudflare Access (email one-time PIN) on the production hostname and preview wildcard.
 - Smoke-test the deployed URL in a private window: key, generate, reload, restore, export.
+- Live check with DeepSeek and one image-capable provider, and `bun run eval:live` with a key. Both are deferred to the M1 release gate ([docs/MILESTONES.md](docs/MILESTONES.md) M1 §6) because the coordinator holds no API key. The live check covers:
+  1. generate from an example chip;
+  2. edit;
+  3. manual move plus edit;
+  4. reset, then restore;
+  5. image generate;
+  6. new diagram, then switch back;
+  7. backup and restore;
+  8. two tabs.
+
+  Diagnostics after the live check must show no `incremental-mismatch` or `incremental-threw` entries. `bun run eval:live` must pass every non-vague corpus entry, and its vague-prompt results feed the clarifying-questions decision.
 
 ## Decisions (product owner, 2026-10-28)
 
@@ -205,9 +218,24 @@ Ordered; each phase ships working software.
 - Central template/process library.
 - Server-side AI proxy or analytics.
 
+## Parked minors (from the task reviews)
+
+Small findings accepted during the round. Pick them up only when a related file is touched again or diagnostics show a real cost.
+
+- **In-flight request across a diagram switch.** A request that finishes after `setActiveDiagramId` but before unload could write graph, chat or draft into the newly active diagram, because keys resolve at call time. Hardening: snapshot the diagram id at submit time in `useChatLogic`. Also: `onSubmit` reuses `diff` after awaits even if `appliedGraphRef` changed mid-submit, and the snapshot gate may use a stale `previousGraph`/`diff`.
+- **Apply and verification.** The annotation comparison ignores `label` (false mismatch, safe fallback); nested event-definition refs (`messageRef`, `signalRef`) would point at target-model objects; a partial-failure throw is labelled `incremental-unsupported`; unknown `laneId` falls back to the root; the rollback skip and the build-failure diagnostic have no dedicated unit tests; `describeOp` and `describeOps` names are close; `group` patches and lane moves stay `incremental-unsupported`.
+- **Streaming and transport.** O(n²) regex rescan per delta for the element count; `cancel()` followed by a new submit can share refs during the old `finally`; "1 elements" plural; idle timer not re-armed at retry start; Safari "Load failed" not mapped; the 429-via-`onError` retry has no unit test; cancel during an open confirm dialog keeps loading until answered; the truncation diagnostic order is not pinned by call order and `[HISTORY]` is tested only for `editRichGraph`.
+- **Provider errors.** Any 404 maps to "model not available", which misleads for a wrong router base URL; Gemini answers 400 for an invalid key and shows the raw "Gemini API error: Bad Request".
+- **Workspace and backup.** The download helper is duplicated from `BpmnCanvas.downloadBlob`; a PNG export failure has no user-visible message; corrupt stored entries export as `null`; fresh empty diagrams are skipped on import (counted); the name cap applies before the " (imported)" suffix (up to 91 characters); the storage-full message uses a plural for N=1; `scopedKey` parses workspace JSON per call; a stale multi-tab dialog may stack with Settings or Onboarding dialogs; another tab's rename leaves the header name stale until reload.
+- **Image input.** The `as ModelMessage` cast loosens types; there are no unit tests for the `onSubmit` guards or E2E for the validation banner and replace confirm; an image replaces manual drawings without confirmation when `richGraph` is null; no unit test that a failed render leaves no snapshot; no client-side downscale.
+- **Plain-language layer.** The thrown "Semantic validation failed" error and auto-layout warnings still carry raw ids; id-like English words (for example `end`) could be replaced by names; dangling-flow sentences omit flow names; link names containing ": " truncate.
+- **Localization.** `detectLocale` needs a global `navigator` on Node below 21; some tests use `spyOn` without restore; remaining English strings in the Indonesian UI: workspace restore/import errors, provider-model fetch errors (`API Key is required`, the `Skipped:` prefix), `bpmnImport` issue texts, `canvasSync` render errors, the usage `tok` unit, `Unknown error occurred`, unmapped semantic codes, and the bpmn-js properties panel; "router" and "boundary event" are unexplained in id copy.
+- **Onboarding and layout polish.** The empty-state card at `bottom-44` can be overlapped by a tall prompt card; no unit tests for `ChatWindow` hide conditions or the Settings copy; the sample flow F5 routing is cosmetic; an up-to-10 s silent wait for `importBpmnFile` callers (no spinner); no test for the already-registered fast path.
+- **Tests and eval.** `waitForTimeout(500)` before export in the differential suite and a fixed `waitForTimeout(300)` in `reset.spec.ts`; only the "Apply change" dialog is auto-handled in the differential suite; no comment at the `expectIncremental` parse; a second browser context leaks if the second `newContext` rejects; `eval/` is not type-checked by the build; the Worker stub is never restored; boundary assertions lack messages; no log line when `analyze` throws; the language heuristic is crude; the router provider is unsupported in the eval; stray blank lines in `richGraphNormalize.ts` and `tabSync.test.ts`; a long meta literal in `opsSummary.test.ts`; long unformatted lines in `applyVerify.test.ts`; triple-slash node types where `import.meta.glob` is an alternative.
+
 ## Definition of done for this round
 
 - Generate, import, edit, explain, restore and export work end to end, live and with the mock.
 - D1–D5, R1–R7 and U1–U6 are resolved, each with a test named in KNOWN-ISSUES.
 - Incremental and full paths pass the differential suite; diagnostics record every fallback with a code.
-- Build, lint, selfchecks, Vitest and Playwright pass in CI; the live corpus passes on DeepSeek and one image-capable provider.
+- Build, lint, selfchecks, Vitest and Playwright pass in CI; the live corpus passes on DeepSeek and one image-capable provider (deferred to the M1 release gate, see Deferred release gates).

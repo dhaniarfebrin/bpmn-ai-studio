@@ -1,10 +1,68 @@
 # Known Issues
 
-Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are tracked in [REFERENCE-REPOS.md](REFERENCE-REPOS.md); the prioritized P0–P3 gap register is in [FUTURE.md](FUTURE.md). Corporate/backend items remain parked.
+Living list of defects and gaps in the current codebase. Derived from the code on 2026-10-24 and updated after the 2026-10-28 future-development round, not carried over from older sprint notes. Backend-free improvements sourced from two reference repos are recorded in [docs/archive/REFERENCE-REPOS.md](docs/archive/REFERENCE-REPOS.md) (historical); open decisions, parked items and deferred release gates are in [FUTURE.md](FUTURE.md); the layer model and next milestones are in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) and [docs/MILESTONES.md](docs/MILESTONES.md). Corporate/backend items remain parked.
 
-Baseline after P0–P2 + semantic validation + import + the reliability passes: all 16 `src/lib/*.selfcheck.ts` pass, 39 Vitest unit tests pass, `bun run build` and `bun run lint` succeed, and the last build emits a ≈800 KB main chunk, a lazy ≈1.5 MB canvas chunk, per-provider SDK chunks, and a separate ≈149 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`).
+Baseline after the future-development round (Tasks 0–19): `bun run test` passes 16 selfcheck files and 168 Vitest tests in 27 files, Playwright lists 66 E2E tests, `bun run build` and `bun run lint` succeed, and the last build emits a ≈865 KB main chunk, a lazy ≈1.56 MB canvas chunk, per-provider SDK chunks, and a separate ≈152 KB `layout.worker` chunk. CI runs build, lint, selfchecks, unit tests and Playwright Chromium on Node 22.20 (`.github/workflows/ci.yml`). The live corpus (`bun run eval:live`) is manual and key-gated.
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
+
+## Resolved (2026-10-28 future-development round)
+
+Each item names the commit that fixed it and the spec or test that proves it. Evidence is deterministic (mock LLM, unit tests); none of it is a live-model run. Item ids come from the [FUTURE.md](FUTURE.md) review.
+
+### Confirmed defects (D1–D5)
+
+- **D1. Reset leaves stale chat state** — reset clears the applied graph and XML, keeps chat history, and takes a snapshot only after a successful render; the first prompt after a reset opens no false structural review or discard dialog. Commit `9e057a0`. Evidence: `e2e/reset.spec.ts` (`reset starts a clean session`, `restore after reset brings the diagram back`).
+- **D2. Incremental creates land in the wrong place** — a new shape takes its offset from an anchor neighbour in the target layout and applies it to the anchor's live position; collisions are nudged, and a boundary event anchors on its host. Commits `7812cc5`, `4902cc7`, `b27360a`. Evidence: `e2e/placement.spec.ts` (`places a new task next to its source`, `keeps a new boundary event on its host after its successor was moved`) and `src/lib/incrementalPlacement.test.ts`.
+- **D3. Floating chrome covers controls and the diagram** — controls stay reachable and `fit-viewport` fits inside the free area between the palette, prompt card and toolbar. Commits `c255c1b`, `f4380f9`. Evidence: `e2e/canvas-chrome.spec.ts` (`reset button is reachable with a plain click`, `fit to screen keeps every shape clear of the floating chrome`) and `src/lib/fitViewport.test.ts`.
+- **D4. Explore sample shows warnings on first contact** — the sample diagram imports and validates without warnings and still shows lanes, a gateway, a timer boundary and a data object (a shared `ARTIFACT_TYPES` list lets the normalizer accept the data object). Commits `40d97ac`, `7807934`. Evidence: `src/lib/sampleFixture.test.ts` and `e2e/onboarding.spec.ts`.
+- **D5. Small polish** — page title, labelled send button, and summaries that follow the user's language. Commits `40d97ac`, `37a68cb`. Evidence: `e2e/onboarding.spec.ts` and `src/lib/skill.test.ts` (`follow the user's language where they write text`).
+
+### Risks found by reading code
+
+- **Partial incremental apply** — a throw midway restores the pre-apply XML and records `incremental-threw`; the false manual-edits dialog cannot appear. Commits `7812cc5`, `a9e28e3`. Evidence: `src/lib/applyVerify.test.ts`, `src/lib/applyGraphOps.test.ts` (an unsupported op returns false before any mutation) and `e2e/differential.spec.ts`.
+- **Every incremental apply re-routes every edge** — only connections touching changed elements are re-routed. Commit `4902cc7`. `applyGraphOps.ts` re-routes only the connections it touched. Evidence: `e2e/app.spec.ts` (`preserves a manual shape move through an incremental apply`) and the manual-move scenarios in `e2e/differential.spec.ts`.
+- **Snapshot before render** — snapshots are taken only after the render succeeds, for text edits and image replacement alike. Commits `9e057a0`, `c75cd3a`. Evidence: `e2e/reset.spec.ts` (the first edit saves the snapshot the undo button counts); a unit test for a failed render leaving no snapshot is still missing (see FUTURE.md, Parked).
+- **Edit history reset by a manual edit** — the reconciled base graph keeps `meta.editHistory`. Commit `9e057a0`. Evidence: `e2e/reset.spec.ts` (`a manual edit keeps edit history`).
+- **Stateless model context** — the last five edit prompts are sent as `[HISTORY]`, with whitespace collapsed so a past prompt cannot fake a section marker. Commits `37a68cb`, `ecbad02`. Evidence: `src/lib/llmTransport.test.ts` (`sends [HISTORY] between [STATE] and [REQ]`, `collapses whitespace so a past prompt cannot fake a section marker`) and `src/lib/skill.test.ts`.
+
+### Robustness (R1–R7)
+
+- **R1. Total request timeout** — an idle timeout (60 s without data) and a 5-minute cap replace the fixed 120 s budget. Commits `4c922b5`, `0357fb0`. Evidence: `src/lib/llmTransport.test.ts` (`request timeouts`).
+- **R2. Truncated output ends in jargon** — a second truncated response explains how to split the request. Commit `4c922b5`. Evidence: `src/lib/llmTransport.test.ts` (`explains a second truncated response`).
+- **R3. Cancel only stops the LLM call** — cancel aborts the call, checks the abort signal before validation and apply, and the prompt cannot race a still-writing request. Commits `4c922b5`, `0357fb0`. Evidence: `e2e/errors.spec.ts` (`cancelling a slow request frees the prompt and changes nothing`).
+- **R4. Two tabs overwrite each other** — a `storage` listener warns the other tab and reload recovers. Commits `384c318`, `9abbf9a`. Evidence: `e2e/multitab.spec.ts` and `src/lib/tabSync.test.ts`.
+- **R5. Raw provider errors** — status codes map to plain sentences with the provider name; Test connection uses the same mapping for all five providers. Commits `4c922b5`, `0357fb0`. Evidence: `src/lib/providerErrors.test.ts` and `e2e/errors.spec.ts` (`a 401 shows the key message with the provider name`, `a 402 shows the balance message`).
+- **R6. No backup** — workspace backup exports every diagram with its chat to JSON and restores it atomically (invalid entries skipped and counted, no orphans on a full storage, no settings or key in the file). Commits `a6014fa`, `f0719b8`. Evidence: `src/lib/workspace.test.ts` (`workspace backup`) and `e2e/export.spec.ts` (`a downloaded backup restores as an imported diagram`).
+- **R7. Split undo** — the AI undo control is a labelled **Undo AI change** button with the snapshot count, next to the redo control. Commit `4be6876`. Evidence: `e2e/reset.spec.ts` and `e2e/app.spec.ts` (`restores the diagram before an applied AI edit`).
+
+### Non-technical users (U1–U7)
+
+- **U1. BPMN and ids in the UI** — messages use element names and plain words (`kindLabel`, `withElementNames`). Commit `4be6876`. Evidence: `src/lib/friendlyMessages.test.ts`.
+- **U2. Empty canvas gives no starting point** — an empty state offers example prompt chips and hides after the first diagram. Commit `1fc533b`. Evidence: `e2e/empty-state.spec.ts` and `src/features/chat/components/EmptyState.test.tsx`.
+- **U3. Properties panel open by default** — it starts collapsed. Commit `1fc533b`. Evidence: `src/store/useAppStore.test.ts` (`has beginner defaults`).
+- **U4. No image export** — PNG export joins `.bpmn` and `.svg`. Commit `a6014fa`. Evidence: `e2e/export.spec.ts` (`PNG export downloads a real PNG`).
+- **U5. Auto-fixes share the banner with real problems** — cosmetic normalize codes go to diagnostics only; content-affecting repairs stay visible as plain sentences. Commits `4be6876`, `0531966`. Evidence: `src/lib/friendlyMessages.test.ts` (`friendlyNormalizeWarning`).
+- **U6. No provider recommendation** — DeepSeek is the default with key steps (hidden for the custom router). Commit `1fc533b`. Evidence: `src/store/useAppStore.test.ts` and `src/components/OnboardingGate.test.tsx`.
+- **U7. English-only UI** — English and Indonesian dictionaries, browser-detected and switchable in Settings; semantic warnings, transport and workspace messages are localized, while prompts, diagnostics and ids stay English. Commits `f6e2a0a`, `6c5c519`. Evidence: `src/i18n/i18n.test.ts`, `src/lib/friendlyMessages.test.ts` and `e2e/i18n.spec.ts`.
+
+### Other deliveries of the round
+
+- **Hybrid apply with verification** — one target diagram per edit, in-place patching with `moddleCopy`, read-back verification, `incremental-unsupported` / `incremental-mismatch` / `incremental-threw` diagnostics, and the kill switches `VITE_INCREMENTAL_APPLY=false` and `localStorage['bpmn-studio.debug.forceFullImport'] = '1'`. Commits `7812cc5`, `4902cc7`, `b27360a`. Evidence: `src/lib/applyVerify.test.ts`, `src/lib/applyGraphOps.test.ts` and `e2e/differential.spec.ts`, which runs every edit scenario through both paths and requires identical diagrams (and proves each scenario really took the incremental path; `dab1c51`).
+- **Multi-diagram workspace** — per-diagram graph, chat, snapshots and draft, with the default diagram keeping today's keys. Commits `bbe624a`, `1c1d4d9`. Evidence: `src/lib/workspace.test.ts` and `e2e/workspace.spec.ts`.
+- **Image input** — attach an image, extract semantics only, repair once, and confirm before replacing an existing diagram; disabled for providers without vision. Commits `9bb0ac5`, `c75cd3a`. Evidence: `e2e/vision.spec.ts` and `src/features/chat/imageAttachment.test.ts`.
+- **Streaming progress** — the prompt shows the number of elements streamed so far and restarts per attempt. Commits `b61f147`, `ecbad02`. Evidence: `src/lib/llmTransport.test.ts` (`onProgress`).
+- **Retry diagnostics** — schema and truncation retries are recorded. Commit `37a68cb`. Evidence: `src/lib/llmTransport.test.ts` (`records a diagnostic before the truncation retry`, `records a diagnostic before the schema retry`).
+- **Shared artifact list and sample import race** — one `ARTIFACT_TYPES` list (`src/lib/graphSchema.ts`), and `importBpmnFile` waits for the lazy modeler. Commit `7807934`. Evidence: `src/features/bpmn/BpmnModelerContext.test.tsx` and `e2e/errors.spec.ts` (`a prompt sent before the canvas mounts still renders`).
+- **Live evaluation corpus** — four concrete and two vague prompts with semantic and layout invariants, key-gated, never in CI. Commit `29251d7`. Evidence: `eval/corpus.json`, `eval/live.eval.test.ts`. The corpus has not been run live yet; see FUTURE.md (Deferred release gates).
+
+## Bug intake
+
+A user-reported defect becomes a permanent regression test in three steps:
+
+1. **Copy diagnostics.** The user clicks **Copy diagnostics** on the error banner; the plain-text report holds the recent diagnostic entries, including the coded fallbacks (`incremental-unsupported`, `incremental-mismatch`, `incremental-threw`), the op list and the difference.
+2. **Regression JSON.** Turn the report into a fixture in `e2e/fixtures/regressions/` (see `example-notify-legal.json` for the shape: a `fixture` name from `e2e/fixtures/` and the `prompts` to replay).
+3. **Differential suite.** `e2e/differential.spec.ts` picks up every file in that folder, runs it through the incremental and the full path, and requires semantically identical diagrams. Fix the generic copy or rewiring rule, not a per-type special case.
 
 ## Resolved (2026-10-24, plus the 2026-10-25 reliability pass)
 
@@ -35,18 +93,18 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Nested lanes** — `RichGraphLane.parentLaneId` preserves `childLaneSet` hierarchy; import, normalization, emitter (recursive `childLaneSet`) and renderer row placement handle it; round-trip and E2E fixtures cover it.
 - **Expanded subprocess geometry** — validation checks same-plane child containment and nested-plane child overlap; failure fixtures cover both branches.
 - **Hosted/annotation incremental edits** — `applyGraphOps` creates boundary events, subprocess children and text annotations/associations without a full re-import; E2E proves manual moves survive these edits.
-- **Manual canvas persistence** — `BpmnCanvas` saves the live XML after a debounced `commandStack.changed`, but only when it differs from the XML last written by the app (`markProgrammaticCanvasXml`). The draft is keyed by `richGraph.meta.updatedAt`; boot renders the canonical graph first, then imports the draft. E2E moves a shape, opens a fresh page, and checks the position survives.
+- **Manual canvas persistence** — `BpmnCanvas` saves the live XML after a coalesced `commandStack.changed` (the first change serializes immediately, later changes during that save run one follow-up pass; not debounced), but only when it differs from the XML last written by the app (`markProgrammaticCanvasXml`). The draft is keyed by `richGraph.meta.updatedAt`; boot renders the canonical graph first, then imports the draft. E2E moves a shape, opens a fresh page, and checks the position survives.
 - **Previous diagram restore** — the last five pre-edit graph/XML pairs are stored in `bpmn-studio.graphSnapshots.v1`; the prompt card exposes a restore button with a destructive confirmation. E2E adds a task, restores, and checks the task is gone.
 - **Settings/provider hardening** — Settings starts from the stored provider, can clear the key, and says the key goes only to the selected provider. Anthropic model fetches now send the browser-access header; the prompt default follows the fetched model list and ignores a model id left over from another provider.
 - **Security headers** — `public/_headers` supplies CSP, no-referrer, nosniff and a permissions policy for Cloudflare Pages; `DEPLOY.md` documents Access and the release smoke test. Access must still be enabled in the Cloudflare dashboard.
 - **Privacy gate and onboarding** — first run shows a non-dismissible privacy notice (provider data flow, localStorage key, no revocation). Settings adds provider key links, explicit Test connection, Explore sample, and a supported-import help block; a failed model fetch no longer persists the key. The privacy acknowledgment is persisted in `useAppStore`.
 - **Completion feedback** — successful generation, edit, answer, import and restore set a toast with an accessible live region; a hidden tab title is marked until the user returns.
 - **Partial import diagnostic** — unsupported nodes/artifacts/event definitions and flows touching them are omitted with a `skipped` list; the import summary and amber warning surface the first entries instead of rejecting the whole file.
-- **Browser E2E in CI** — CI installs Chromium and runs the 25-test Playwright suite after unit tests.
+- **Browser E2E in CI** — CI installs Chromium and runs the Playwright suite after unit tests.
 - **Storage quota and draft durability** — `saveRichGraph` reports write failure and appends a visible warning; the canvas keeps the last successfully saved XML for a synchronous `pagehide` flush and clears it on programmatic replacement.
-- **Copy and dialog accessibility** — user-facing strings are English-only (intent detection still recognizes Indonesian prompts); the restore control renders without a key; Radix dialog descriptions are wired without the missing-description warning.
+- **Copy and dialog accessibility** — user-facing strings were English-only at this point (intent detection also recognizes Indonesian prompts; the UI is now bilingual, see U7); the restore control renders without a key; Radix dialog descriptions are wired without the missing-description warning.
 - **Fallback position preservation** — when containers are unchanged but an unsupported op forces a re-import, existing shape positions are captured and restored; connections are re-routed. Container changes still require explicit discard. Evidence: E2E timer-boundary fallback keeps a manual move.
-- **Unit test runner** — Vitest + jsdom + Testing Library. `src/store/useAppStore.test.ts` covers configuration, persistence and warnings; `useChatLogic.test.tsx` covers persisted chat, draft input and the unconfigured submit guard; `autoLayout.test.ts` covers the inline fallback when no Worker exists; `llmTransport.test.ts` covers usage reporting and the length-truncated compact retry; `canvasDraftStorage.test.ts` and `graphSnapshotStorage.test.ts` cover draft revisioning, restore snapshots and malformed storage; `providerModels.test.ts` covers the Anthropic browser-access header. `richGraphStorage.test.ts` covers quota failure; `OnboardingGate.test.tsx` covers the privacy gate; `providerModels.test.ts` also covers connection checks. `bun run test` now runs the selfchecks and 28 unit tests; CI uses the same command.
+- **Unit test runner** — Vitest + jsdom + Testing Library. `src/store/useAppStore.test.ts` covers configuration, persistence and warnings; `useChatLogic.test.tsx` covers persisted chat, draft input and the unconfigured submit guard; `autoLayout.test.ts` covers the inline fallback when no Worker exists; `llmTransport.test.ts` covers usage reporting and the length-truncated compact retry; `canvasDraftStorage.test.ts` and `graphSnapshotStorage.test.ts` cover draft revisioning, restore snapshots and malformed storage; `providerModels.test.ts` covers the Anthropic browser-access header. `richGraphStorage.test.ts` covers quota failure; `OnboardingGate.test.tsx` covers the privacy gate; `providerModels.test.ts` also covers connection checks. `bun run test` now runs the 16 selfcheck files and the Vitest suite (168 tests in 27 files after the 2026-10-28 round); CI uses the same command.
 - **Token budget signal** — `streamLLMResponse` emits provider usage on its finish event, and a unit test proves a `finishReason: 'length'` response is retried compactly and parsed. Live usage capture remains optional.
 - **Canvas lazy split** — `App` loads `BpmnCanvas` with `React.lazy` + `Suspense`. The main chunk fell from ≈2.33 MB to ≈796 KB raw (≈218 KB gzip); bpmn-js, the properties panel and its CSS now load as a ≈1.5 MB canvas chunk. E2E still passes; further splitting inside that chunk is optional.
 - **Lane-less flow-node contract** — `graphToXml` rejects a non-artifact node with no lane when lanes exist instead of emitting a shape without `flowNodeRef`; `graphToXml.selfcheck.ts` covers the throw.
@@ -54,8 +112,8 @@ Each item names the code that now handles it. These are code-path and fixture cl
 - **Event subprocess** — `bpmn:SubProcess` with `triggeredByEvent` imports and emits; exactly one start event with an allowed trigger is enforced, and sequence flows to the event subprocess are rejected. Evidence: import/emitter round-trip and semantic selfchecks, plus a Playwright fixture through the layout pipeline.
 - **Transaction, CallActivity and nested boundary** — `bpmn:Transaction` imports with `method`/`protocol` and children; `bpmn:CallActivity` imports with `calledElement` and loops; boundary events attached to activities inside a subprocess now import and render in the host's scope. Evidence: `bpmnImport.selfcheck.ts` covers all three with graph→XML→graph round-trips; `e2e/app.spec.ts` imports nested-boundary and transaction fixtures through the layout pipeline.
 - **Model-emitted ops** — `proposeGraphOps` returns a compact update/create/remove element/flow plan; `applyGraphEditPlan` applies it to a copy, validates schema and semantics, and falls back to full-graph editing for `needsFullGraph`, invalid ops or provider failure. Evidence: `richGraphOps.selfcheck.ts` covers update/create/remove/reject paths; E2E add-task makes exactly one model call; live DeepSeek rename returned one ops plan and applied in one API call.
-- **Browser E2E** — Playwright starts Vite and a deterministic OpenAI-compatible mock server, then covers import, nested boundary import, transaction import, event-subprocess import, participant message flow import, nested lanes, prompt growth, negative artifact/link cases, incremental and fallback edit preservation, manual reload persistence, previous-state restore, settings key clearing, explain mode, the custom structural dialog (apply and cancel), one-shot semantic repair, incremental add-task apply, manual shape-move preservation, and the full-import fallback discard prompt. Evidence: `e2e/app.spec.ts`, 25 tests passing locally. CI runs selfchecks, unit tests and the browser E2E suite.
-- **Incremental structural apply** — `diffGraphs` exposes `sameContainers`; when pools, lanes and process identity are unchanged, `useChatLogic` attempts `applyGraphOps` even for create/remove/reconnect ops instead of rebuilding the XML. Unsupported ops still return false and fall back to the full import path. Evidence: `graphDiff.selfcheck.ts` covers the container gate; live DeepSeek add-task edit rendered 26 shapes with the expected new service task. Manual-edit preservation is not yet browser-tested.
+- **Browser E2E** — Playwright starts Vite and a deterministic OpenAI-compatible mock server, then covers import, nested boundary import, transaction import, event-subprocess import, participant message flow import, nested lanes, prompt growth, negative artifact/link cases, incremental and fallback edit preservation, manual reload persistence, previous-state restore, settings key clearing, explain mode, the custom structural dialog (apply and cancel), one-shot semantic repair, incremental add-task apply, manual shape-move preservation, and the full-import fallback discard prompt. Evidence: `e2e/app.spec.ts`; the whole Playwright suite now lists 66 tests. CI runs selfchecks, unit tests and the browser E2E suite.
+- **Incremental structural apply** — `diffGraphs` exposes `sameContainers`; when pools, lanes and process identity are unchanged, `useChatLogic` attempts `applyGraphOps` even for create/remove/reconnect ops instead of rebuilding the XML. Unsupported ops still return false and fall back to the full import path. Evidence: `graphDiff.selfcheck.ts` covers the container gate; live DeepSeek add-task edit rendered 26 shapes with the expected new service task. Manual-edit preservation was later covered by `e2e/differential.spec.ts`.
 - **Agent loop safety** — `determineIntent` routes question-shaped prompts to read-only `explainRichGraph`; `repairRichGraph` runs once on semantic errors before blocking; structural diffs open a custom `ConfirmDialog` with a per-element summary, safe-action focus, Escape/overlay cancel, and the same dialog for manual-edit/import replacement. Evidence: live DeepSeek run on 2026-10-24: a question made exactly two API posts (classify + explain), returned an answer with element ids, and left the graph unchanged; a seeded invalid link StartEvent plus a rename made two posts (edit + repair), cleared the error and rendered 24 shapes; a lane-change prompt showed the dialog, **Apply change** added the `Legal` lane and moved the task, and **Keep current diagram** left the graph unchanged.
 - **Semantic validation before render** — `validateGraphSemantics` (`src/lib/semanticValidate.ts`) runs on the normalized graph and blocks imports with duplicate ids, dangling flow/attachment/subprocess references, invalid event definitions, boundary events without an activity host/trigger, unpaired links, or gateways without in/out flows. No start, multiple starts, missing ends, boundary-without-trigger and one-out exclusive/event-based gateways are warnings. BPMN permits a process with no Start Event, so that case must not block. Evidence: `semanticValidate.selfcheck.ts` covers every rule; browser smoke confirmed warnings render and a valid graph renders clean.
 - **Artifacts, groups, link events and a detached second pool** — the schema accepts `bpmn:TextAnnotation`, `bpmn:DataStoreReference` and `bpmn:Group` plus `eventDefinition: 'link'`, `text`, `linkName` and `group`. `graphToXml` emits the root `dataStore`, `category`/`categoryValue`, `textAnnotation`, `dataStoreReference`, `group`, `linkEventDefinition` and member `categoryValueRef` on the simple, lane and multi-pool paths. `normalizeRichGraph` skips artifacts in lane repair and warns `link-unpaired`; in a collaboration a lane-less artifact takes its pool from its association partner and a group from one of its members. Evidence: `richGraphSchema.selfcheck.ts`, `richGraphNormalize.selfcheck.ts` and `graphToXml.selfcheck.ts` assert the new elements and roots; `autoLayout.selfcheck.ts` lays out `fixtures/artifacts.bpmn`, `fixtures/two-pool-detached.bpmn` and `fixtures/link.bpmn`; `layoutValidate.selfcheck.ts` validates the laid-out XML of all three. Code-path and fixture evidence, not a live-model run.
@@ -75,13 +133,13 @@ Each item names the code that now handles it. These are code-path and fixture cl
 
 ### 1. API key in localStorage — P2
 
-BYOK is a deliberate design constraint (`github-issue-setup.md`), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side. Settings now labels the provider-bound flow correctly and can clear the stored key.
+BYOK is a deliberate design constraint ([docs/archive/github-issue-setup.md](docs/archive/github-issue-setup.md)), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side. Settings now labels the provider-bound flow correctly and can clear the stored key.
 
-### 2. Full import remains for container and attribute-heavy changes — P3
+### 2. Full import remains for container changes and a few ops — P3
 
-`useChatLogic` attempts `applyGraphOps` for supported ops whenever pools, lanes and process identity are unchanged (`sameContainers`). The incremental path now covers element/flow updates, hosted shapes, subprocess children, annotations, data stores, groups, timer/loop/conditional/link events, and message flows, including participant endpoints. Attribute-heavy creates (`assignee`, `inputs`, `outputs`, custom attributes), `update-flow`, and any pool/lane/process change still rebuild the XML; same-container rebuilds preserve existing shape positions after confirmation, and container changes keep the explicit discard dialog. Manual canvas edits are re-imported before the request, so the AI base includes them.
+`useChatLogic` patches the live canvas from the target diagram whenever pools, lanes and process identity are unchanged (`sameContainers`), then verifies the result (`applyVerify.ts`). Pool/lane/process changes, `group` patches and lane moves still rebuild the XML (`incremental-unsupported`); same-container rebuilds preserve existing shape positions after confirmation, and container changes keep the explicit discard dialog. Any verification mismatch also takes the full path, and each fallback shows up in diagnostics with its code. Manual canvas edits are re-imported before the request, so the AI base includes them.
 
-Fix direction: apply attribute updates through `modeling.updateProperties`; keep the discard dialog for container changes.
+Fix direction: watch the fallback code frequencies in real diagnostics; extend the generic copy or rewiring rule, never per-type code. Keep the discard dialog for container changes.
 
 ### 3. Import skips BPMN types outside the RichGraph subset — P2
 
@@ -89,9 +147,9 @@ The importer accepts the 25 supported types, including event subprocesses, trans
 
 Fix direction: add the remaining activity types only when a target needs them; each needs schema/emitter/importer/prompt coverage and a round-trip fixture.
 
-### 4. Multi-diagram support — P3
+### 4. Workspace lives in one browser — P3
 
-One stored graph, one `bpmn-studio.richGraph.v1` key, one canvas. Starting a new diagram means resetting the current one.
+Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics.
 
 ### 5. Single-pool lane tiling is content-derived — P3
 
@@ -115,11 +173,11 @@ The alpha lays out each pool's contents independently, so lane bands and pool ma
 
 There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN overlay on the canvas. Notes are expressed as `bpmn:TextAnnotation` elements in the graph instead. This is a deliberate boundary, not a pending defect; the renderer must not grow an overlay layer without an explicit request.
 
-### 10. No reference-image input — P2
+### 10. Image input has no client-side downscale — P3
 
-The app accepts text and produces a RichGraph; there is no file input, drop handler, image attachment or vision path (`src/features/chat`, `src/features/bpmn`, `src/lib`). A hand-arranged reference diagram can only be transcribed into a prompt by a human. Adding an image without a design would also invite the model to own coordinates, which the architecture forbids.
+Image input exists (png/jpeg/webp up to 4 MB, semantic extraction only, no coordinates), but a large photo is sent as is, and providers without vision (DeepSeek chat) cannot use it. Quality on real hand-drawn sketches is unmeasured; the live evaluation has no image case.
 
-Fix direction: image upload → semantic extraction only (elements, flows, lanes, artifacts, link pairs) → normal RichGraph → existing layout pipeline. Keep coordinates and DI out of the model response, same as the current text path.
+Fix direction: downscale before sending if live runs show cost or latency problems; add an image case to the live corpus when a vision provider is available.
 
 ### 11. Remaining BPMN type coverage gaps — P3
 
@@ -129,30 +187,29 @@ Fix direction: add types only when a target prompt needs them, wiring schema, em
 
 ### 12. No full reference-diagram regression corpus — P3
 
-Artifact coverage is four fixtures plus one live two-pool graph (README: Live verification); there is no recorded prompt/graph pair for the full hand-arranged reference (≈36 elements, multiple callouts) and no visual or semantic diff against it. A future change can therefore regress the target shape while all current checks stay green.
+Artifact coverage is four fixtures plus one live two-pool graph (README: Live verification), and `eval/corpus.json` now holds four concrete prompts with semantic and layout invariants that have not yet been run live. There is still no recorded prompt/graph pair for the full hand-arranged reference (≈36 elements, multiple callouts) and no visual or semantic diff against it. A future change can therefore regress the target shape while all current checks stay green.
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
 ## Suggested order
 
-1. **Engineering** — alpha upgrade plan (#6).
-2. **Authoring workflow** — `.bpmn` import (#3), reference image (#10).
+1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2).
+2. **Authoring workflow** — on-demand import types (#3), image downscale (#10).
 3. **Semantics** — on-demand node types (#11), reference corpus (#12).
 
 ## Document inventory
 
-Historical, not a source of truth. Kept for context.
+Historical files live in [docs/archive/](docs/archive/). They are not a source of truth and are kept for context.
 
 | File | Subject | Status |
 |---|---|---|
-| `github-issue-setup.md` | initial scaffold, 30/70 split | layout superseded; BYOK/storage rules still binding |
-| `github-issue-sprint1-fix.md` | grid layout, component exports | superseded by floating UI |
-| `github-issue-sprint1.5-ui-polish.md` | navbar, slate/indigo theme | navbar removed; palette still in use |
-| `github-issue-sprint6-llm-refactor.md` | adopt Vercel AI SDK `streamText` | implemented in `src/lib/llmTransport.ts` |
-| `github-issue-sprint8-token-optimization.md` | token budgeting | implemented: limits + compact retry |
-| `github-issue-sprint9-pool-lane-rendering.md` | pool/lane DI via `bpmn-auto-layout` | revived: 2.0 alpha now writes DI in the layout stage |
-| `github-issue-sprint10-incremental-json.md` | 100% incremental JSON commands | superseded by RichGraph full-state |
-| `github-issue-sprint12-layout-fixes.md` | stacked lanes, missing names, duplicate nodes | fixed in `normalizeRichGraph` |
+| `docs/archive/github-issue-setup.md` | initial scaffold, 30/70 split | layout superseded; BYOK/storage rules still binding |
+| `docs/archive/github-issue-sprint1-fix.md` | grid layout, component exports | superseded by floating UI |
+| `docs/archive/github-issue-sprint1.5-ui-polish.md` | navbar, slate/indigo theme | navbar removed; palette still in use |
+| `docs/archive/OPTIMIZATION-PLAN.md` | earlier optimization plan | superseded by FUTURE.md and the Resolved list above |
+| `docs/archive/REFERENCE-REPOS.md` | backend-free ideas from two reference repos | historical input to FUTURE.md |
+
+The later sprint issue drafts (LLM refactor, token optimization, pool/lane rendering, incremental JSON, layout fixes) were never committed; their outcomes are in the Resolved list (Vercel AI SDK transport, limits and compact retry, 2.0 alpha layout stage, RichGraph full-state, `normalizeRichGraph`).
 
 ## Verification commands
 
