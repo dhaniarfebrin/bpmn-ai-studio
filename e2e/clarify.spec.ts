@@ -42,6 +42,9 @@ test('an ambiguous request asks which pool, and a picked option renames that poo
   await page.keyboard.press('Enter');
   await waitAssistant(page, length);
   await expect(page.getByText('rename the pool to Partner — Supplier')).toBeVisible();
+  // Focus returns to the prompt box; the answered question's chips go inert.
+  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeFocused();
+  for (const chip of await options.getByRole('button').all()) await expect(chip).toBeDisabled();
   await expect(participantLabel(page, 'Partner')).toHaveCount(1);
   await expect(participantLabel(page, 'Supplier')).toHaveCount(0);
   await expect(participantLabel(page, 'Customer')).toHaveCount(1);
@@ -57,5 +60,8 @@ test('an ambiguous request asks which pool, and a picked option renames that poo
   await expect(
     reloaded.getByRole('group', { name: 'Pick one to continue' }).getByRole('button'),
   ).toHaveText(['Customer', 'Supplier']);
+  for (const chip of await reloaded.getByRole('group', { name: 'Pick one to continue' }).getByRole('button').all()) {
+    await expect(chip).toBeDisabled();
+  }
   await expect(participantLabel(reloaded, 'Partner')).toHaveCount(1);
 });

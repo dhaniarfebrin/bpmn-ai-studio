@@ -271,7 +271,8 @@ export function useChatLogic() {
     }
   };
 
-  const pickOption = (prompt: string, option: string) => onSubmit(undefined, `${prompt} — ${option}`);
+  const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
+    onSubmit(onFocusInput, `${prompt} — ${option}`);
 
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.

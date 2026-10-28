@@ -20,11 +20,11 @@ describe('chat history storage', () => {
       JSON.stringify([
         { role: 'assistant', display: 'Which?', payload: 'Which?', clarify: { prompt: 'x', options: [1] } },
         { role: 'assistant', display: 'old', payload: 'old' },
+        { role: 'assistant', display: 'Empty', payload: 'Empty', clarify: { prompt: 'x', options: [] } },
       ]),
     );
     const messages = loadChatMessages();
-    expect(messages.map((m) => m.display)).toEqual(['Which?', 'old']);
-    expect(messages[0]).not.toHaveProperty('clarify');
-    expect(messages[1]).not.toHaveProperty('clarify');
+    expect(messages.map((m) => m.display)).toEqual(['Which?', 'old', 'Empty']);
+    for (const message of messages) expect(message).not.toHaveProperty('clarify');
   });
 });

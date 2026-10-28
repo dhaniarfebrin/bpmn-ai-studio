@@ -21,6 +21,7 @@ function withValidClarify(message: ChatMessage): ChatMessage {
   const valid =
     typeof prompt === 'string' &&
     Array.isArray(options) &&
+    options.length > 0 &&
     options.every((option) => typeof option === 'string');
   if (valid) return message;
   return { role: message.role, display: message.display, payload: message.payload };

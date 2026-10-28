@@ -26,6 +26,27 @@ describe('clarify edit plan', () => {
     }
   });
 
+  it('treats "clarify": null as absent', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({
+        clarify: null,
+        ops: [{ kind: 'update-pool', id: 'pool_client', patch: { name: 'Customer' } }],
+      }),
+    );
+    expect(plan.clarify).toBeUndefined();
+    expect(plan.ops).toHaveLength(1);
+  });
+
+  it('dedupes options and needs 2 distinct ones', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({ clarify: { question: 'Which?', options: ['Review', ' Review', 'Notify'] } }),
+    );
+    expect(plan.clarify?.options).toEqual(['Review', 'Notify']);
+    expect(() =>
+      parseGraphEditPlan(JSON.stringify({ clarify: { question: 'Which?', options: ['A', 'A'] } })),
+    ).toThrow();
+  });
+
   it('keeps a clear request as ops, never a clarify', () => {
     const plan = parseGraphEditPlan(
       JSON.stringify({

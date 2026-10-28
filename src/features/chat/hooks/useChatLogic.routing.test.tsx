@@ -195,9 +195,11 @@ describe('useChatLogic routing', () => {
       clarify: { prompt: 'Rename the task to Approve', options: ['Review', 'Notify'] },
     });
 
+    const focus = vi.fn();
     await act(async () => {
-      await result.current.actions.pickOption('Rename the task to Approve', 'Review');
+      await result.current.actions.pickOption('Rename the task to Approve', 'Review', focus);
     });
+    expect(focus).toHaveBeenCalledTimes(1);
 
     expect(vi.mocked(proposeGraphOps).mock.calls.at(-1)?.[1]).toBe('Rename the task to Approve — Review');
     expect(result.current.state.messages[2]).toMatchObject({
