@@ -26,8 +26,8 @@ const validGraph = JSON.stringify({
 
 function result(text: string, finishReason = 'stop', completionTokens = 7) {
   return {
-    textStream: (async function* () {
-      yield text;
+    fullStream: (async function* () {
+      yield { type: 'text-delta', text };
     })(),
     finishReason: Promise.resolve(finishReason),
     usage: Promise.resolve({ completionTokens, totalTokens: completionTokens }),
@@ -137,9 +137,9 @@ describe('onProgress', () => {
     const first = '{"elements":[{"type":"bpmn:StartEvent"';
     const second = ',{"type":"bpmn:Task"}]';
     streamText.mockResolvedValue({
-      textStream: (async function* () {
-        yield first;
-        yield second;
+      fullStream: (async function* () {
+        yield { type: 'text-delta', text: first };
+        yield { type: 'text-delta', text: second };
       })(),
       finishReason: Promise.resolve('stop'),
       usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
@@ -175,10 +175,10 @@ describe('onProgress', () => {
 
 function slowResult(chunks: string[], gapMs: number) {
   return {
-    textStream: (async function* () {
+    fullStream: (async function* () {
       for (const chunk of chunks) {
         await new Promise((resolve) => setTimeout(resolve, gapMs));
-        yield chunk;
+        yield { type: 'text-delta', text: chunk };
       }
     })(),
     finishReason: Promise.resolve('stop'),
@@ -200,12 +200,50 @@ describe('request timeouts', () => {
   });
 
   it('fails a stream that goes silent for 60 seconds', async () => {
-    streamText.mockResolvedValue(slowResult(['x'], 61_000));
+    // The idle timer starts at the first part (at 61 s); the second part never arrives in time.
+    streamText.mockResolvedValue(slowResult(['x', 'x'], 61_000));
     const pending = analyzeRichGraph('make a process');
     const assertion = expect(pending).rejects.toThrow(
       'The provider stopped responding for 60 seconds. Please retry.',
     );
-    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(125_000);
+    await assertion;
+  });
+
+  it('does not time out while a reasoning model is silent before its first part', async () => {
+    streamText.mockResolvedValue({
+      fullStream: (async function* () {
+        yield { type: 'start' };
+        await new Promise((resolve) => setTimeout(resolve, 90_000));
+        yield { type: 'start-step' };
+        yield { type: 'reasoning-delta', text: 'hmm' };
+        await new Promise((resolve) => setTimeout(resolve, 50_000));
+        yield { type: 'reasoning-delta', text: 'hmm' };
+        await new Promise((resolve) => setTimeout(resolve, 50_000));
+        yield { type: 'text-delta', text: validGraph };
+      })(),
+      finishReason: Promise.resolve('stop'),
+      usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
+    });
+    const pending = analyzeRichGraph('make a process');
+    await vi.advanceTimersByTimeAsync(200_000);
+    await expect(pending).resolves.toMatchObject({ elements: [{ id: 'S' }] });
+  });
+
+  it('still fails when reasoning parts stop for 60 seconds', async () => {
+    streamText.mockResolvedValue({
+      fullStream: (async function* () {
+        yield { type: 'start-step' };
+        await new Promise((resolve) => setTimeout(resolve, 61_000));
+        yield { type: 'reasoning-delta', text: 'hmm' };
+      })(),
+      finishReason: Promise.resolve('stop'),
+      usage: Promise.resolve({ completionTokens: 7, totalTokens: 7 }),
+    });
+    const assertion = expect(analyzeRichGraph('make a process')).rejects.toThrow(
+      'The provider stopped responding for 60 seconds. Please retry.',
+    );
+    await vi.advanceTimersByTimeAsync(130_000);
     await assertion;
   });
 
@@ -226,7 +264,7 @@ describe('provider errors', () => {
     streamText.mockImplementation(async (opts: { onError: (e: { error: unknown }) => void }) => {
       opts.onError({ error: authError });
       return {
-        textStream: (async function* () {})(),
+        fullStream: (async function* () {})(),
         get usage() {
           return Promise.reject(new Error('No output generated. Check the stream for errors.'));
         },

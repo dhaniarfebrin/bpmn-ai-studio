@@ -67,7 +67,8 @@ export async function* streamLLMResponse(
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => expire(t('errors.idle')), REQUEST_IDLE_TIMEOUT_MS);
   };
-  armIdle();
+  // Not armed until the provider sends its first part: a reasoning model may think for
+  // minutes before it answers, and only REQUEST_MAX_MS bounds that wait.
   const onAbort = () => controller.abort();
   opts?.signal?.addEventListener('abort', onAbort);
   if (opts?.signal?.aborted) controller.abort();
@@ -91,6 +92,7 @@ export async function* streamLLMResponse(
     for (let attempt = 1; ; attempt++) {
       // streamText swallows provider errors and ends the stream; the real one arrives here.
       let streamError: unknown;
+      clearTimeout(idleTimer);
       try {
         const result = await streamText({
           model: modelInstance,
@@ -104,10 +106,13 @@ export async function* streamLLMResponse(
           },
         });
 
-        for await (const textPart of result.textStream) {
-          armIdle();
+        // fullStream carries reasoning parts too, so thinking counts as activity.
+        // 'start' is emitted before the provider answers, so it does not count.
+        for await (const part of result.fullStream) {
+          if (part.type !== 'start') armIdle();
+          if (part.type !== 'text-delta') continue;
           yieldedText = true;
-          yield { type: 'text_delta', text: textPart };
+          yield { type: 'text_delta', text: part.text };
         }
 
         if (controller.signal.aborted) {
