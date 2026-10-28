@@ -41,6 +41,76 @@ describe('container edit-plan ops', () => {
     expect(next.process.kind).toBe('collaboration');
   });
 
+  it('rejects a lone create-pool on a lanes-only graph', () => {
+    const lanesOnly = { ...graph(), pools: undefined, process: { id: 'p', name: 'Order', kind: 'process' as const } };
+    for (const lane of lanesOnly.lanes!) delete lane.poolId;
+    expect(() =>
+      apply([{ kind: 'create-pool', pool: { id: 'pool_c', name: 'Client' } }], lanesOnly),
+    ).toThrow(/poolId/);
+  });
+
+  it('adds a second pool to a lanes-only graph when the plan places every lane', () => {
+    const lanesOnly = { ...graph(), pools: undefined, process: { id: 'p', name: 'Order', kind: 'process' as const } };
+    for (const lane of lanesOnly.lanes!) delete lane.poolId;
+    const next = apply(
+      [
+        { kind: 'create-pool', pool: { id: 'pool_main', name: 'Order' } },
+        ...lanesOnly.lanes!.map((lane) => ({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } })),
+        { kind: 'create-pool', pool: { id: 'pool_c', name: 'Client' } },
+      ],
+      lanesOnly,
+    );
+    expect(next.pools?.map((pool) => pool.id)).toEqual(['pool_main', 'pool_c']);
+    expect(next.lanes?.every((lane) => lane.poolId === 'pool_main')).toBe(true);
+  });
+
+  it('moves a lane to the top and shifts its siblings', () => {
+    const next = apply([{ kind: 'update-lane', id: 'lane_ops', patch: { order: 0 } }]);
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    expect(shop.map((lane) => [lane.id, lane.order])).toEqual([
+      ['lane_ops', 0],
+      ['lane_sales', 1],
+    ]);
+  });
+
+  // lane_zeta sorts after lane_sales by id, so a tie would put it second.
+  it('moves a lane whose id sorts last to the top', () => {
+    const next = apply([
+      { kind: 'create-lane', lane: { id: 'lane_zeta', name: 'Zeta', order: 2, poolId: 'pool_a' } },
+      { kind: 'update-lane', id: 'lane_zeta', patch: { order: 0 } },
+    ]);
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    expect(shop.map((lane) => lane.id)).toEqual(['lane_zeta', 'lane_sales', 'lane_ops']);
+  });
+
+  it('inserts a new lane at a taken order', () => {
+    const next = apply([
+      { kind: 'create-lane', lane: { id: 'lane_zeta', name: 'Zeta', order: 0, poolId: 'pool_a' } },
+    ]);
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    expect(shop.map((lane) => lane.id)).toEqual(['lane_zeta', 'lane_sales', 'lane_ops']);
+  });
+
+  it('rejects a lane parent cycle or self-parent', () => {
+    expect(() => apply([{ kind: 'update-lane', id: 'lane_ops', patch: { parentLaneId: 'lane_ops' } }])).toThrow(/cycle/);
+    expect(() =>
+      apply([
+        { kind: 'update-lane', id: 'lane_ops', patch: { parentLaneId: 'lane_sales' } },
+        { kind: 'update-lane', id: 'lane_sales', patch: { parentLaneId: 'lane_ops' } },
+      ]),
+    ).toThrow(/cycle/);
+  });
+
+  it('moves child lanes with their parent to another pool', () => {
+    const next = apply([
+      { kind: 'update-lane', id: 'lane_ops', patch: { parentLaneId: 'lane_sales' } },
+      { kind: 'update-lane', id: 'lane_sales', patch: { poolId: 'pool_b' } },
+    ]);
+    const ops = next.lanes?.find((lane) => lane.id === 'lane_ops');
+    expect(ops?.poolId).toBe('pool_b');
+    expect(ops?.parentLaneId).toBe('lane_sales');
+  });
+
   it('renames a pool', () => {
     const next = apply([{ kind: 'update-pool', id: 'pool_b', patch: { name: 'Lender' } }]);
     expect(next.pools?.find((pool) => pool.id === 'pool_b')?.name).toBe('Lender');

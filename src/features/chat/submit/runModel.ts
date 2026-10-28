@@ -9,7 +9,8 @@ import {
 } from '@/lib/llmTransport';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
-import { freezeOutOfScope } from '@/lib/editScope';
+import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
+import { diffGraphs } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -54,6 +55,25 @@ async function repairIfInvalid(
   } finally {
     ctx.releaseStatus();
   }
+}
+
+// Change one thing, freeze the rest: the plan's own scope decides what a
+// full-graph reply may change. When freezing would leave no change at all,
+// the scope missed the requested change, so the raw reply wins.
+function freezeOrSkip(
+  base: RichGraph,
+  raw: RichGraph,
+  scope: EditScope | undefined,
+): { graph: RichGraph; frozen: string[]; skipped?: true } {
+  const out = freezeOutOfScope(base, raw, scope, base.meta.lockedNames ?? []);
+  if (out.frozen.length === 0) return out;
+  const diff = diffGraphs(base, out.graph);
+  if (diff.ops.length === 0 && !diff.containersChanged) {
+    recordDiagnostic('warn', 'Freeze skipped', `scope incomplete: ${out.frozen.join(', ')}`);
+    return { graph: raw, frozen: [], skipped: true };
+  }
+  recordDiagnostic('info', 'Freeze guard', out.frozen.join(', '));
+  return out;
 }
 
 // The image replaces the diagram, so it never goes through the edit path.
@@ -122,6 +142,7 @@ export async function runModel(
 
   let result: RichGraph;
   let frozen: string[] = [];
+  let scope: EditScope | undefined;
   if (!baseGraph) {
     result = await analyzeRichGraph(prompt, ctx.model, {
       signal: ctx.signal,
@@ -133,15 +154,11 @@ export async function runModel(
         signal: ctx.signal,
       });
       if (plan.needsFullGraph) {
-        // Change one thing, freeze the rest: the plan's own scope decides
-        // what the full-graph reply may change. No scope, no freezing.
-        ({ graph: result, frozen } = freezeOutOfScope(
-          baseGraph,
-          await fullEdit(),
-          plan.scope,
-          baseGraph.meta.lockedNames ?? [],
-        ));
-        if (frozen.length > 0) recordDiagnostic('info', 'Freeze guard', frozen.join(', '));
+        // No scope, no freezing.
+        const out = freezeOrSkip(baseGraph, await fullEdit(), plan.scope);
+        ({ graph: result, frozen } = out);
+        // A skipped freeze means the scope is wrong; do not apply it to the repair either.
+        if (!out.skipped) scope = plan.scope;
       } else {
         result = applyGraphEditPlan(baseGraph, plan);
       }
@@ -155,7 +172,15 @@ export async function runModel(
     result = await fullEdit();
   }
 
-  result = await repairIfInvalid(ctx, result, prompt);
+  const repaired = await repairIfInvalid(ctx, result, prompt);
+  if (repaired !== result && baseGraph && scope) {
+    // The repair reply is a full graph too: hold it to the same scope.
+    const again = freezeOrSkip(baseGraph, repaired, scope);
+    frozen = again.skipped ? [] : [...new Set([...frozen, ...again.frozen])];
+    result = again.graph;
+  } else {
+    result = repaired;
+  }
   // The model never sees the canvas name locks (stripForEdit clears meta), so
   // carry them over from the base graph; applyResult stores result.meta.
   const lockedNames = baseGraph?.meta.lockedNames;

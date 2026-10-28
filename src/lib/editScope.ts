@@ -90,6 +90,8 @@ export function freezeOutOfScope(
     const keptLanes = (graph.lanes ?? []).filter(
       (lane) => !baseLaneIds.has(lane.id) && needed.has(lane.id),
     );
+    // Pools are restored below: a base without pools leaves no pool to point at.
+    if (base.pools === undefined) for (const lane of keptLanes) delete lane.poolId;
     const resultLanes = (graph.lanes ?? []).filter((lane) => !keptLanes.includes(lane));
     frozen.push(
       ...changedIds(seen.pools ?? [], graph.pools ?? []),

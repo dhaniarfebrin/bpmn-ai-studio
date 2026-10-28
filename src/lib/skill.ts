@@ -247,7 +247,10 @@ Rules:
 - A new element must have id, type, name and laneId when the graph has lanes.
 - A new flow must reference existing or newly created element ids; remove attached flows when removing an element.
 - Pools, lanes and the process name are edited with the pool, lane and process ops above. Remove or move a pool's lanes before "remove-pool"; move or remove a lane's elements and child lanes before "remove-lane".
-- A graph without pools is one implicit pool. To add a second pool, first "create-pool" for the existing process, set every existing lane's "poolId" to it with "update-lane", then create the new pool.
+- A graph without pools is one implicit pool. To add a second pool, first "create-pool" for the existing process, set every existing lane's "poolId" to it with "update-lane", then create the new pool. A plan that adds pools but leaves a lane without "poolId" is rejected.
+  Example on a graph without pools: [{"kind":"create-pool","pool":{"id":"pool_main","name":"<process name>"}},{"kind":"update-lane","id":"<each lane>","patch":{"poolId":"pool_main"}},{"kind":"create-pool","pool":{"id":"pool_client","name":"Client"}}]
+- Lane "order" is the position among lanes with the same pool and parent (0 = topmost). Setting a lane's "order" moves it to that slot and shifts its siblings, so one "update-lane" moves a lane, e.g. to the top with "order": 0. Moving a lane to another pool moves its child lanes with it.
+- When pools exist, the visible diagram name is the pool's name: rename the pool with "update-pool", not the process.
 - Do not include layout/coordinates, meta, editHistory, or the full graph.
 - If the request is ambiguous or needs a structural change, return the full-graph fallback.
 - The full-graph fallback MUST carry "scope": "elements" lists the ids of every existing element, pool or lane the request changes, and "containers" is true only when the request adds, removes, renames or reorders pools or lanes or renames the process. Anything outside the scope is kept unchanged.

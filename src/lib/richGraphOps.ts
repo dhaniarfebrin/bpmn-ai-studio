@@ -72,6 +72,35 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   };
 }
 
+// Siblings share a pool and a parent. The lane takes the requested slot and
+// the others keep their relative order, so a taken order shifts, never ties.
+function placeLane(lanes: RichGraphLane[], lane: RichGraphLane, order: number): void {
+  const siblings = lanes
+    .filter((other) => other !== lane && other.poolId === lane.poolId && other.parentLaneId === lane.parentLaneId)
+    .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const slot = Number.isInteger(order) ? Math.max(0, Math.min(order, siblings.length)) : siblings.length;
+  siblings.splice(slot, 0, lane);
+  siblings.forEach((sibling, index) => {
+    sibling.order = index;
+  });
+}
+
+function checkLaneParent(kind: string, lanes: RichGraphLane[], lane: RichGraphLane): void {
+  const seen = new Set<string>();
+  let id = lane.parentLaneId;
+  while (id !== undefined) {
+    if (id === lane.id || seen.has(id)) fail(`${kind}: lane ${lane.id} would form a parent cycle`);
+    seen.add(id);
+    const parentId: string = id;
+    id = lanes.find((candidate) => candidate.id === parentId)?.parentLaneId;
+  }
+}
+
+function descendants(lanes: RichGraphLane[], lane: RichGraphLane): RichGraphLane[] {
+  const children = lanes.filter((child) => child.parentLaneId === lane.id);
+  return [...children, ...children.flatMap((child) => descendants(lanes, child))];
+}
+
 /**
  * Applies a model-proposed op list to a copy of the graph. This is deliberately
  * strict: any unknown op, duplicate id, missing endpoint or semantic error is a
@@ -164,7 +193,9 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         if (takenId(op.lane.id)) fail(`create-lane: duplicate id ${op.lane.id}`);
         if (op.lane.poolId !== undefined) findPool(op.kind, op.lane.poolId);
         if (op.lane.parentLaneId !== undefined) findLane(op.kind, op.lane.parentLaneId);
-        lanes.push(structuredClone(op.lane));
+        const lane = structuredClone(op.lane);
+        lanes.push(lane);
+        placeLane(lanes, lane, lane.order);
         break;
       }
       case 'update-lane': {
@@ -172,7 +203,16 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         const lane = findLane(op.kind, op.id);
         if (op.patch.poolId !== undefined) findPool(op.kind, op.patch.poolId);
         if (op.patch.parentLaneId !== undefined) findLane(op.kind, op.patch.parentLaneId);
-        Object.assign(lane, op.patch);
+        const { order, ...placement } = op.patch;
+        if (order !== undefined && !Number.isInteger(order)) fail(`${op.kind}: order must be an integer`);
+        const poolMoved = placement.poolId !== undefined && placement.poolId !== lane.poolId;
+        Object.assign(lane, placement);
+        checkLaneParent(op.kind, lanes, lane);
+        // Child lanes move with their parent.
+        if (poolMoved) for (const child of descendants(lanes, lane)) child.poolId = lane.poolId;
+        if (order !== undefined || placement.poolId !== undefined || placement.parentLaneId !== undefined) {
+          placeLane(lanes, lane, order ?? lane.order);
+        }
         break;
       }
       case 'remove-lane': {
@@ -192,6 +232,13 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
       default:
         fail(`Unsupported operation ${(op as { kind?: string }).kind ?? '?'}.`);
     }
+  }
+
+  // Normalize would put every lane without a pool into the first pool, so a
+  // lanes-only graph that gains pools must place each lane explicitly.
+  if (!current.pools?.length && pools.length > 0) {
+    const loose = lanes.find((lane) => lane.poolId === undefined);
+    if (loose) fail(`create-pool: lane ${loose.id} needs a poolId once the graph has pools`);
   }
 
   const elementIds = new Set(elements.map((element) => element.id));

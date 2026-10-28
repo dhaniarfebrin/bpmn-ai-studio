@@ -18,6 +18,7 @@ import {
   editRichGraph,
   explainRichGraph,
   proposeGraphOps,
+  repairRichGraph,
 } from '@/lib/llmTransport';
 import { runModel } from './runModel';
 import type { SubmitContext } from './types';
@@ -165,5 +166,53 @@ describe('runModel', () => {
 
     if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
     expect(outcome.graph.meta.lockedNames).toEqual(['task_review']);
+  });
+
+  it('skips the freeze when it would revert the only change', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: [], containers: false },
+    });
+    const edited = graph('Approve');
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+    expect(
+      getDiagnostics().some(
+        (entry) => entry.level === 'warn' && entry.message === 'Freeze skipped' && entry.detail?.includes('task_review'),
+      ),
+    ).toBe(true);
+  });
+
+  it('freezes drift the repair pass adds and recounts', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: ['start', 'task_review'], containers: false },
+    });
+    const edited = graph('Approve');
+    // A broken, in-scope start event makes the repair pass run.
+    edited.elements[0] = { ...edited.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+    const repaired = graph('Approve');
+    repaired.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(repairRichGraph).mockResolvedValue(repaired);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(repairRichGraph).toHaveBeenCalledTimes(1);
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.graph.elements.map((element) => element.name)).toEqual(['Start', 'Approve', 'End']);
+    expect(outcome.frozen).toBe(1);
   });
 });

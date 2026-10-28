@@ -135,6 +135,34 @@ describe('freezeOutOfScope', () => {
     expect(graph.elements.find((element) => element.id === 'review')?.laneId).toBe('lane_legal');
   });
 
+  it('drops a dangling poolId from a kept lane when the base has no pools', () => {
+    const lanesOnly = base();
+    delete lanesOnly.pools;
+    lanesOnly.process.kind = 'process';
+    for (const lane of lanesOnly.lanes!) delete lane.poolId;
+    const reply = stripForEdit(lanesOnly);
+    reply.lanes!.push({ id: 'lane_legal', name: 'Legal', order: 2 });
+    reply.elements.push({ id: 'check', type: 'bpmn:UserTask', name: 'Check', laneId: 'lane_legal' });
+    const result = parseRichGraph(JSON.stringify(reply));
+    expect(result.lanes?.find((lane) => lane.id === 'lane_legal')?.poolId).toBe('pool_default');
+
+    const { graph } = freezeOutOfScope(lanesOnly, result, { elements: ['check'], containers: false }, []);
+
+    expect(graph.pools).toBeUndefined();
+    expect(graph.lanes?.find((lane) => lane.id === 'lane_legal')).toEqual({ id: 'lane_legal', name: 'Legal', order: 2 });
+  });
+
+  it('only the lock keeps a lane name under containers true', () => {
+    const result = modelReply();
+    result.lanes![1].name = 'Logistics';
+    const scope = { elements: [], containers: true };
+
+    expect(freezeOutOfScope(base(), result, scope, []).graph.lanes![1].name).toBe('Logistics');
+    const locked = freezeOutOfScope(base(), result, scope, ['lane_ops']);
+    expect(locked.graph.lanes![1].name).toBe('Ops');
+    expect(locked.frozen).toEqual(['lane_ops']);
+  });
+
   it('keeps container changes when containers is true', () => {
     const result = modelReply();
     result.pools![0].name = 'Store';
