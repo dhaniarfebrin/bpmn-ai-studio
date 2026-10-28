@@ -417,4 +417,10 @@ export const id: Record<keyof typeof en, string> = {
   'errors.badFormat':
     'Jawaban AI tidak sesuai format diagram. Coba minta satu perubahan dalam satu waktu.',
   'chat.formatError': 'Jawaban AI tidak bisa dipakai',
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Tata letak dirapikan karena perubahan ini tidak muat di susunan yang sekarang.',
+  'canvas.tidy': 'Rapikan tata letak',
+  'snapshot.beforeTidy': 'Sebelum tata letak dirapikan',
+  'chat.tidied': 'Tata letak sudah dirapikan. Isi prosesnya tidak berubah.',
+  'chat.tidiedTitle': 'Tata letak dirapikan',
 };

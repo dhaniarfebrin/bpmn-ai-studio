@@ -1,4 +1,5 @@
 {
   "fixture": "coverage-valid.bpmn",
-  "prompts": ["Add Notify Legal after the first task"]
+  "prompts": ["Add Notify Legal after the first task"],
+  "expectIncremental": false
 }

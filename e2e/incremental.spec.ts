@@ -20,9 +20,11 @@ test('preserves a manual shape move through an incremental apply', async ({ page
 
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await page.mouse.down();
+  // A move that leaves room: the new task is placed without regard to existing edges, and an edge
+  // through it would make the layout policy lay the diagram out afresh instead of keeping this move.
   await page.mouse.move(
-    before.x + before.width / 2 + 170,
-    before.y + before.height / 2 + 45,
+    before.x + before.width / 2 + 60,
+    before.y + before.height / 2 + 70,
     { steps: 12 },
   );
   await page.mouse.up();
@@ -31,7 +33,7 @@ test('preserves a manual shape move through an incremental apply', async ({ page
   const moved = await shape.boundingBox();
   expect(moved).not.toBeNull();
   if (!moved) return;
-  expect(Math.abs(moved.x - before.x)).toBeGreaterThan(20);
+  expect(Math.abs(moved.y - before.y)).toBeGreaterThan(20);
 
   await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
   await expect
@@ -216,6 +218,8 @@ test('applies data-store, group, loop and conditional creates incrementally', as
 }) => {
   await openApp(page);
   await importCoverage(page);
+  // A diagram never arranged by hand is laid out afresh on a structural edit; arranged ones are patched in place.
+  await page.evaluate(() => localStorage.setItem('bpmn-studio.arranged.v1', '1'));
 
   const beforeChat = await chatLength(page);
   await send(page, 'Add extended artifacts.');

@@ -8,6 +8,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { BLANK_START_EVENT_ID } from '@/lib/constants';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
@@ -77,6 +78,8 @@ export function useBpmnImport({
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
+      // A fresh layout is the app's again, not the user's.
+      clearArrangedByHand();
       await healIfDiverged(modeler, graph, applied, 'replace diagram');
     },
     [applied, clearRedo, getModeler, saveSnapshot, setRichGraph],

@@ -9,6 +9,7 @@ import {
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { clearCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
+import { markArrangedByHand } from '@/lib/arrangedByHand';
 import {
   countGraphSnapshots,
   getLatestGraphSnapshot,
@@ -71,6 +72,8 @@ export function useSnapshots({
       const xml = await readXml(modeler);
       markProgrammaticCanvasXml(xml);
       clearCanvasDraft();
+      // The user chose to bring this arrangement back; the next edit keeps it unless it would not fit.
+      markArrangedByHand();
       applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
       await healIfDiverged(modeler, state.graph, applied, reason);

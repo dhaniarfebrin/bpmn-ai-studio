@@ -11,7 +11,7 @@ const modeler = {
 };
 
 vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
-  useBpmnModeler: () => ({ getModeler: () => modeler, setBpmnImporter: () => {} }),
+  useBpmnModeler: () => ({ getModeler: () => modeler, setBpmnImporter: () => {}, setLayoutTidier: () => {} }),
 }));
 
 vi.mock('@/features/bpmn/canvasSync', async (importOriginal) => ({

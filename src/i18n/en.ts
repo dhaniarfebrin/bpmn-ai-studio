@@ -402,4 +402,10 @@ export const en = {
   'errors.badFormat':
     "The AI's answer did not fit the diagram format. Try asking for one change at a time.",
   'chat.formatError': "Could not use the AI's answer",
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Layout was tidied because the change did not fit the current arrangement.',
+  'canvas.tidy': 'Tidy layout',
+  'snapshot.beforeTidy': 'Before tidying the layout',
+  'chat.tidied': 'Tidied the layout. The process itself is unchanged.',
+  'chat.tidiedTitle': 'Layout tidied',
 } as const;

@@ -19,7 +19,8 @@ interface Fallback {
 }
 
 const builtIn: Scenario[] = ([
-  { name: 'notify legal', fixture: FIXTURE, prompts: ['Add Notify Legal after the first task'] },
+  // The new task lands on an existing edge, so the layout policy lays the diagram out afresh (a full import).
+  { name: 'notify legal', fixture: FIXTURE, prompts: ['Add Notify Legal after the first task'], expectIncremental: false },
   { name: 'timer boundary', fixture: FIXTURE, prompts: ["Add a timer boundary to 'Manual check'"] },
   { name: 'data store', fixture: FIXTURE, prompts: ['Add a Billing DB data store'] },
   { name: 'loop task', fixture: FIXTURE, prompts: ['Add a Retry payment task'] },
@@ -28,7 +29,10 @@ const builtIn: Scenario[] = ([
   { name: 'message flow', fixture: PARTICIPANT_MESSAGE_FIXTURE, prompts: ['Add a message flow back to Customer'] },
   { name: 'loop update', fixture: FIXTURE, prompts: ["Make 'Manual check' a loop"] },
   { name: 'boundary path', fixture: FIXTURE, prompts: ["Add a boundary with a path from 'Manual check'"] },
-] as Omit<Scenario, 'expectIncremental'>[]).map((scenario) => ({ expectIncremental: true, ...scenario }));
+] as (Omit<Scenario, 'expectIncremental'> & { expectIncremental?: boolean })[]).map((scenario) => ({
+  expectIncremental: true,
+  ...scenario,
+}));
 
 const regressionDir = path.resolve('e2e/fixtures/regressions');
 const regressions: Scenario[] = fs
@@ -69,6 +73,9 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   await expect
     .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
     .toBe(true);
+  // A diagram never arranged by hand gets a fresh layout (a full import) on a structural edit.
+  // Mark it arranged, as a manual move would, so these scenarios keep exercising the in-place patch.
+  await page.evaluate(() => localStorage.setItem('bpmn-studio.arranged.v1', '1'));
   for (const [index, prompt] of scenario.prompts.entries()) {
     // A full importXML recreates the SVG and drops this marker; an incremental patch keeps the node.
     if (index === scenario.prompts.length - 1) {
