@@ -91,7 +91,7 @@ export function freezeOutOfScope(
       (lane) => !baseLaneIds.has(lane.id) && needed.has(lane.id),
     );
     // Pools are restored below: a base without pools leaves no pool to point at.
-    if (base.pools === undefined) for (const lane of keptLanes) delete lane.poolId;
+    if (!base.pools?.length) for (const lane of keptLanes) delete lane.poolId;
     const resultLanes = (graph.lanes ?? []).filter((lane) => !keptLanes.includes(lane));
     frozen.push(
       ...changedIds(seen.pools ?? [], graph.pools ?? []),
@@ -99,7 +99,7 @@ export function freezeOutOfScope(
     );
     if (canonical(seen.process) !== canonical(graph.process)) frozen.push(base.process.id);
 
-    if (base.pools === undefined) delete graph.pools;
+    if (!base.pools?.length) delete graph.pools;
     else graph.pools = structuredClone(base.pools);
     if (base.lanes === undefined && keptLanes.length === 0) delete graph.lanes;
     else graph.lanes = [...structuredClone(base.lanes ?? []), ...keptLanes];

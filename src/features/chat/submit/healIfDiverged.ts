@@ -22,7 +22,7 @@ const healedRevisions = new Set<string>();
 // when the canvas may hold a manual draft: that draft is never discarded, so
 // only the applied graph is re-synced. Never throws: a failed heal is logged
 // and the committed state stays. Returns true when it healed.
-export async function healIfDiverged(
+async function healOnce(
   modeler: unknown,
   stored: RichGraph,
   applied: AppliedCanvas,
@@ -39,7 +39,10 @@ export async function healIfDiverged(
   const mismatches = await check();
   if (mismatches.length === 0) return false;
   const revision = stored.meta.updatedAt;
-  if (healedRevisions.has(revision)) return false;
+  if (healedRevisions.has(revision)) {
+    recordDiagnostic('info', 'State heal skipped', `${reason}: revision already healed once`);
+    return false;
+  }
   healedRevisions.add(revision);
   recordDiagnostic('warn', 'State divergence', `${reason}: ${mismatches.join('; ')}`);
   if (!checkCanvas) {
@@ -69,4 +72,17 @@ export async function healIfDiverged(
     recordDiagnostic('warn', 'State divergence persists', `${reason}: ${remaining.join('; ')}`);
   }
   return true;
+}
+
+/** Never throws: a failed check or heal is logged and reported as "not healed". */
+export async function healIfDiverged(
+  ...args: Parameters<typeof healOnce>
+): Promise<boolean> {
+  try {
+    return await healOnce(...args);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    recordDiagnostic('error', 'State heal failed', `${args[3]}: ${message}`);
+    return false;
+  }
 }
