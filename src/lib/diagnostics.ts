@@ -56,9 +56,12 @@ export function recordDiagnostic(
   message: string,
   detail?: string,
 ): void {
-  entries = [...entries, { at: new Date().toISOString(), level, message, detail }].slice(
-    -MAX_ENTRIES,
-  );
+  entries = [...entries, { at: new Date().toISOString(), level, message, detail }];
+  // Routine info (per-call usage) must not push out the warnings and errors a tester reports.
+  while (entries.length > MAX_ENTRIES) {
+    const oldestInfo = entries.findIndex((entry) => entry.level === 'info');
+    entries.splice(oldestInfo === -1 ? 0 : oldestInfo, 1);
+  }
   persist();
   for (const listener of listeners) listener();
 }

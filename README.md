@@ -97,7 +97,7 @@ The rest of this README is for developers.
 - **Image input** — attach a photo, whiteboard or screenshot and the model extracts the process semantically (no coordinates); disabled for providers without vision, such as DeepSeek. A replace confirmation protects an existing diagram
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
-- **Persisted chat** — the last 50 messages survive a reload; the last five edit prompts are also sent to the model as `[HISTORY]` so follow-ups such as "undo that" have context
+- **Persisted chat** — the last 50 messages survive a reload; the recent conversation (your requests, the assistant's replies and questions, whether an edit was applied or declined; about 2,000 characters, newest first) is also sent to the model as `[HISTORY]`, so follow-ups such as "add that" or "undo that" have context; the current diagram always stays the source of truth
 - **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
 - **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
@@ -338,7 +338,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 89 tests in 28 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 92 tests in 30 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -460,7 +460,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 1065 Vitest tests in 75 files, and `npx playwright test` lists 89 E2E tests in 28 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 1132 Vitest tests in 79 files, and `npx playwright test` lists 92 E2E tests in 30 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

@@ -411,4 +411,6 @@ export const id: Record<keyof typeof en, string> = {
   // S1: data safety, backup reminder
   'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
   'backup.open': 'Cadangkan sekarang',
+  // C2: session cost across models
+  'chat.costPartial': '{cost} sesi ini, model tanpa harga tidak dihitung',
 };

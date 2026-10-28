@@ -8,6 +8,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
+import { clarifyPayload } from '../conversationContext';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { runModel } from '../submit/runModel';
@@ -218,7 +219,8 @@ export function useChatLogic() {
 
       // The image path replaces the diagram, so it skips the canvas re-import.
       const baseGraph = image ? richGraph : await reconcileCanvas(ctx, richGraph, sync);
-      const outcome = await runModel(ctx, { prompt, image, baseGraph });
+      // `messages` is the chat before this prompt, so it never holds the new request.
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -228,7 +230,12 @@ export function useChatLogic() {
         const { question, options } = outcome;
         updateMessages((prev) => [
           ...prev,
-          { role: 'assistant', display: question, payload: question, clarify: { prompt, options } },
+          {
+            role: 'assistant',
+            display: question,
+            payload: clarifyPayload(question, options),
+            clarify: { prompt, options },
+          },
         ]);
         return;
       }

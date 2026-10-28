@@ -3,14 +3,14 @@ import { estimateCost, formatCost, getModelPrice } from './modelPricing';
 
 describe('getModelPrice', () => {
   it('matches an exact model id for its provider', () => {
-    expect(getModelPrice('openai', 'gpt-4.1-mini')).toEqual({ input: 0.4, output: 1.6 });
-    expect(getModelPrice('anthropic', 'claude-haiku-4-5')).toEqual({ input: 1, output: 5 });
+    expect(getModelPrice('openai', 'gpt-4.1-mini')).toMatchObject({ input: 0.4, output: 1.6 });
+    expect(getModelPrice('anthropic', 'claude-haiku-4-5')).toMatchObject({ input: 1, output: 5 });
   });
 
   it('matches a dated snapshot of a priced model', () => {
-    expect(getModelPrice('anthropic', 'claude-sonnet-4-5-20250929')).toEqual({ input: 3, output: 15 });
-    expect(getModelPrice('openai', 'gpt-4.1-2025-04-14')).toEqual({ input: 2, output: 8 });
-    expect(getModelPrice('openai', 'gpt-4.1-mini-2025-04-14')).toEqual({ input: 0.4, output: 1.6 });
+    expect(getModelPrice('anthropic', 'claude-sonnet-4-5-20250929')).toMatchObject({ input: 3, output: 15 });
+    expect(getModelPrice('openai', 'gpt-4.1-2025-04-14')).toMatchObject({ input: 2, output: 8 });
+    expect(getModelPrice('openai', 'gpt-4.1-mini-2025-04-14')).toMatchObject({ input: 0.4, output: 1.6 });
   });
 
   it('never prices a different model that only shares a prefix', () => {
@@ -20,8 +20,8 @@ describe('getModelPrice', () => {
   });
 
   it('prices the two current DeepSeek models at peak cache-miss rates', () => {
-    expect(getModelPrice('deepseek', 'deepseek-flash')).toEqual({ input: 0.3, output: 1.2 });
-    expect(getModelPrice('deepseek', 'deepseek-v4-pro')).toEqual({ input: 1.32, output: 3.96 });
+    expect(getModelPrice('deepseek', 'deepseek-flash')).toMatchObject({ input: 0.3, output: 1.2 });
+    expect(getModelPrice('deepseek', 'deepseek-v4-pro')).toMatchObject({ input: 1.32, output: 3.96 });
     expect(getModelPrice('router', 'deepseek-flash')).toBeNull();
   });
 
@@ -31,6 +31,56 @@ describe('getModelPrice', () => {
     expect(getModelPrice('router', 'gpt-4.1')).toBeNull();
     expect(getModelPrice('openai', 'constructor')).toBeNull();
     expect(getModelPrice('openai', '')).toBeNull();
+  });
+});
+
+// Cache rates per 1M tokens, checked 2026-10-29 on each provider's official pricing page (see modelPricing.ts).
+describe('cache rates', () => {
+  it.each([
+    ['openai', 'gpt-4.1', 0.5],
+    ['openai', 'gpt-4.1-mini', 0.1],
+    ['anthropic', 'claude-sonnet-4-5', 0.3],
+    ['anthropic', 'claude-haiku-4-5', 0.1],
+    ['gemini', 'gemini-2.5-flash', 0.03],
+    ['gemini', 'gemini-2.5-pro', 0.125],
+    ['deepseek', 'deepseek-flash', 0.006],
+    ['deepseek', 'deepseek-v4-pro', 0.044],
+  ] as const)('prices cached input of %s %s at %f', (provider, model, cachedInput) => {
+    expect(getModelPrice(provider, model)?.cachedInput).toBe(cachedInput);
+  });
+
+  it('prices Anthropic cache writes at the 5-minute rate the ephemeral breakpoint uses', () => {
+    expect(getModelPrice('anthropic', 'claude-sonnet-4-5')?.cacheWrite).toBe(3.75);
+    expect(getModelPrice('anthropic', 'claude-haiku-4-5')?.cacheWrite).toBe(1.25);
+    expect(getModelPrice('openai', 'gpt-4.1')?.cacheWrite).toBeUndefined();
+  });
+});
+
+describe('estimateCost with cache', () => {
+  it('prices cached input at the cache-read rate and the rest at the input rate', () => {
+    // gpt-4.1: 200k fresh at $2 + 800k cached at $0.50 + 100k out at $8
+    expect(estimateCost('openai', 'gpt-4.1', { input: 1_000_000, output: 100_000, cachedInput: 800_000 })).toBeCloseTo(
+      0.4 + 0.4 + 0.8,
+    );
+  });
+
+  it('prices Anthropic cache writes above base input', () => {
+    // sonnet: 100k fresh at $3 + 600k read at $0.30 + 300k written at $3.75 + 10k out at $15
+    expect(
+      estimateCost('anthropic', 'claude-sonnet-4-5', { input: 1_000_000, output: 10_000, cachedInput: 600_000, cacheWrite: 300_000 }),
+    ).toBeCloseTo(0.3 + 0.18 + 1.125 + 0.15);
+  });
+
+  it('bills a cache write at the full input rate when the model has no verified write rate', () => {
+    expect(estimateCost('openai', 'gpt-4.1', { input: 1_000_000, output: 0, cacheWrite: 500_000 })).toBeCloseTo(2);
+  });
+
+  it('is unchanged when nothing was cached', () => {
+    expect(estimateCost('deepseek', 'deepseek-flash', { input: 10_000, output: 2_000 })).toBeCloseTo(0.0054);
+  });
+
+  it('never prices more cached tokens than input tokens', () => {
+    expect(estimateCost('openai', 'gpt-4.1', { input: 1_000_000, output: 0, cachedInput: 5_000_000 })).toBeCloseTo(0.5);
   });
 });
 

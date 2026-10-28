@@ -396,4 +396,6 @@ export const en = {
   // S1: data safety, backup reminder
   'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
   'backup.open': 'Back up now',
+  // C2: session cost across models
+  'chat.costPartial': '{cost} this session, models without a price not counted',
 } as const;

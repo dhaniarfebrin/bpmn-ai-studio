@@ -37,6 +37,15 @@ describe('diagnostics', () => {
     expect(getDiagnostics().at(-1)?.message).toBe('entry-59');
   });
 
+  it('evicts info entries before warnings and errors', () => {
+    recordDiagnostic('error', 'Prompt failed');
+    for (let index = 0; index < 60; index += 1) recordDiagnostic('info', `usage-${index}`);
+    const entries = getDiagnostics();
+    expect(entries.length).toBe(50);
+    expect(entries[0].message).toBe('Prompt failed');
+    expect(entries.at(-1)?.message).toBe('usage-59');
+  });
+
   it('survives malformed stored data and an explicit clear', () => {
     localStorage.setItem(DIAGNOSTICS_STORAGE_KEY, '{not json');
     expect(() => clearDiagnostics()).not.toThrow();

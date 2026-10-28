@@ -1,5 +1,5 @@
 import { streamText } from 'ai';
-import type { ModelMessage, FinishReason } from 'ai';
+import type { ModelMessage, FinishReason, SystemModelMessage } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
@@ -26,7 +26,7 @@ import {
   RICH_GRAPH_OPS_PROMPT,
 } from './skill';
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
-import { normalizeUsage } from './usage';
+import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
@@ -36,6 +36,9 @@ export interface StreamEvent {
   text?: string;
   finishReason?: FinishReason;
   usage?: unknown;
+  /** On 'finish': the provider and model that served the call, for pricing it. */
+  provider?: ProviderId;
+  model?: string;
 }
 
 export interface StreamProgress {
@@ -82,6 +85,12 @@ export async function* streamLLMResponse(
   try {
     const adapter = getAdapter(provider as ProviderId);
     const modelToUse = customModel || adapter.defaultModel;
+    // Anthropic caches only behind an explicit breakpoint; the system prompt is the large static prefix.
+    // OpenAI, Gemini and DeepSeek cache a stable prefix on their own.
+    const system: string | SystemModelMessage =
+      provider === 'anthropic'
+        ? { role: 'system', content: systemPrompt, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
+        : systemPrompt;
     const formattedMessages: ModelMessage[] = messages
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }) as ModelMessage);
@@ -104,7 +113,7 @@ export async function* streamLLMResponse(
       try {
         const result = await streamText({
           model: modelInstance,
-          system: systemPrompt,
+          system,
           messages: formattedMessages,
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
@@ -136,7 +145,7 @@ export async function* streamLLMResponse(
         if (import.meta.env.DEV) console.debug('[llm] usage', usage);
 
         const finishReason = await result.finishReason;
-        yield { type: 'finish', finishReason, usage };
+        yield { type: 'finish', finishReason, usage, provider: provider as ProviderId, model: modelToUse };
         return;
       } catch (caught) {
         const error = streamError ?? caught;
@@ -190,7 +199,11 @@ async function collectStream(
       finishReason = event.finishReason;
       const usage = normalizeUsage(event.usage);
       // A failed or truncated attempt still spent tokens, so every finish counts.
-      if (usage) useAppStore.getState().recordUsage(usage);
+      if (usage) {
+        const { provider, model } = event;
+        useAppStore.getState().recordUsage(usage, provider && model ? { provider, model } : undefined);
+        recordDiagnostic('info', 'Usage', `${provider} ${model}: ${describeUsage(usage)}`);
+      }
     }
   }
   return { text, finishReason };
@@ -209,6 +222,11 @@ export function historyBlock(graph: RichGraphType, limit = 5): string {
     .map((entry) => `- ${entry.prompt.replace(/\s+/g, ' ').trim()}`);
   return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
 }
+
+/** `history`: conversation lines from the chat; none means the edit-history prompts. */
+type WithHistory = { history?: string[] };
+const historyFor = (graph: RichGraphType, lines?: string[]) =>
+  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : historyBlock(graph);
 
 async function generateRichGraph(
   messages: UIMessage[],
@@ -294,9 +312,9 @@ export async function editRichGraph(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & WithHistory,
 ): Promise<RichGraphType> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   return generateRichGraph(
     [{ role: 'user', content }],
     RICH_GRAPH_EDIT_PROMPT,
@@ -310,9 +328,11 @@ export async function determineIntent(
   prompt: string,
   graph: RichGraphType,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<'modify' | 'talk'> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}\n\n[REQUEST]\n${prompt}`;
+  // Only the short tail, with no edit-history fallback: the router needs the last turn, not the past.
+  const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${tail}\n\n[REQUEST]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_INTENT_PROMPT,
@@ -331,9 +351,9 @@ export async function explainRichGraph(
   graph: RichGraphType,
   question: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<string> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyBlock(graph)}\n\n[QUESTION]\n${question}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,
@@ -347,9 +367,9 @@ export async function proposeGraphOps(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & WithHistory,
 ): Promise<GraphEditPlan> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyBlock(current)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,

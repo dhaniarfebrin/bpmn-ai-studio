@@ -155,7 +155,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 [REQ]
 {user edit request}
 
-[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
+[HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.
 
 ## Rules
 - Write "description" and edit summaries in the same language as the user's request; ids and BPMN type names stay English.
@@ -187,6 +187,8 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 
 export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.
 
+[HISTORY], when present, is the recent conversation, oldest first. Use it to read follow-ups: "yes, do that" after a suggestion is "modify".
+
 - "talk": the user asks a question, requests an explanation, wants a review, or discusses the process without asking for a diagram change.
 - "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram.
 - A question that explicitly requests a diagram change is "modify".
@@ -194,7 +196,7 @@ export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an 
 
 export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Refer to elements by their names; mention an id only when two elements share a name.
 
-[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
+[HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.
 
 Rules:
 - Answer in the same language as the user's request; ids and BPMN type names stay English.
@@ -241,7 +243,7 @@ Return one of these shapes:
 3. Clarifying question, only when the request is genuinely ambiguous in this graph (e.g. "rename the pool" when there are two pools, or "remove the approval step" when two steps match):
 {"clarify": {"question": "Which pool should I rename?", "options": ["Customer", "Supplier"]}}
 
-[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
+[HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.
 
 Rules:
 - Write the "description" in the same language as the user's request; ids and BPMN type names stay English.

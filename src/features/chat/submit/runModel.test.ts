@@ -21,6 +21,7 @@ import {
   repairRichGraph,
 } from '@/lib/llmTransport';
 import { runModel } from './runModel';
+import type { ChatMessage } from '../types';
 import type { SubmitContext } from './types';
 
 function graph(taskName = 'Review'): RichGraph {
@@ -304,5 +305,33 @@ describe('runModel', () => {
 
     expect(outcome.kind).toBe('graph');
     expect(editRichGraph).not.toHaveBeenCalled();
+  });
+});
+
+describe('runModel conversation history', () => {
+  const chat: ChatMessage[] = [
+    { role: 'user', display: 'What does the timer do?', payload: 'What does the timer do?' },
+    { role: 'assistant', display: 'It waits.', payload: 'It waits an hour.' },
+  ];
+  const lines = ['User: What does the timer do?', 'Assistant: It waits an hour.'];
+
+  it('gives the router a short tail, and explain, ops and full edit the whole block', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Because.');
+    await runModel(context(), { prompt: 'Why?', image: null, baseGraph: graph(), chat });
+    expect(vi.mocked(determineIntent).mock.calls[0][3]).toMatchObject({ history: lines });
+    expect(vi.mocked(explainRichGraph).mock.calls[0][3]).toMatchObject({ history: lines });
+
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    await runModel(context(), { prompt: 'add that', image: null, baseGraph: graph(), chat });
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ history: lines });
+    expect(vi.mocked(editRichGraph).mock.calls[0][3]).toMatchObject({ history: lines });
+  });
+
+  it('sends an empty history without a chat, so the transport falls back to the edit prompts', async () => {
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    await runModel(context(), { prompt: 'add that', image: null, baseGraph: graph() });
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ history: [] });
   });
 });

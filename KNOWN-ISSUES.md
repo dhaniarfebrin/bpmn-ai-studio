@@ -36,7 +36,7 @@ Each item names the commit that fixed it and the spec or test that proves it. Ev
 - **Every incremental apply re-routes every edge** — only connections touching changed elements are re-routed. Commit `4902cc7`. `applyGraphOps.ts` re-routes only the connections it touched. Evidence: `e2e/incremental.spec.ts` (`preserves a manual shape move through an incremental apply`) and the manual-move scenarios in `e2e/differential.spec.ts`.
 - **Snapshot before render** — snapshots are taken only after the render succeeds, for text edits and image replacement alike. Commits `9e057a0`, `c75cd3a`. Evidence: `e2e/reset.spec.ts` (the first edit saves the snapshot the undo button counts); a unit test for a failed render leaving no snapshot is still missing (see FUTURE.md, Parked).
 - **Edit history reset by a manual edit** — the reconciled base graph keeps `meta.editHistory`. Commit `9e057a0`. Evidence: `e2e/reset.spec.ts` (`a manual edit keeps edit history`).
-- **Stateless model context** — the last five edit prompts are sent as `[HISTORY]`, with whitespace collapsed so a past prompt cannot fake a section marker. Commits `37a68cb`, `ecbad02`. Evidence: `src/lib/llmTransport.test.ts` (`sends [HISTORY] between [STATE] and [REQ]`, `collapses whitespace so a past prompt cannot fake a section marker`) and `src/lib/skill.test.ts`.
+- **Stateless model context** — each call is still stateless, but `[HISTORY]` now carries the recent conversation from the persisted chat: `User:` / `Assistant:` lines from each message's model-facing `payload`, oldest first, whitespace collapsed so a past message cannot fake a section marker (markers such as `[STATE]` are also rewritten to `(STATE)`), a request with no reply marked "Not done", the latest reply kept up to 1,200 characters, each cut to 240 characters, filled newest first up to 2,000 characters, never including the current request. Assistant lines say what happened (`Applied. Changed: …`, `Not applied: the user kept the current diagram.`, `No change was needed.`, `Asked: … Options: a | b`, or the explain answer), so "add that" after an answer and a typed reply to a question have something to refer to. The router gets a short tail (last two messages, 400 characters). An empty chat falls back to the last five edit prompts. The diagram state stays the source of truth. Evidence: `src/features/chat/conversationContext.test.ts`, `src/lib/llmTransport.history.test.ts`, `src/lib/llmTransport.test.ts` (`sends [HISTORY] between [STATE] and [REQ]`), `src/features/chat/hooks/useChatLogic.routing.test.tsx` (`gives the next edit the question, the explain answer and its own clarify question as [HISTORY]`), `src/lib/skill.test.ts` and `e2e/conversation-history.spec.ts`. Not done: the full transcript, LLM-based summaries, per-diagram notes for the AI.
 
 ### Robustness (R1–R7)
 
@@ -239,11 +239,13 @@ JSON mode is verified at the request-body level against the real AI SDK with a f
 
 Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
 
-### 19. Session cost uses the model selected now — P3
+### 19. Session cost uses the model selected now — resolved
 
-`ChatWindow` prices all of the session's input and output tokens at the rate of the provider and model selected now (`src/lib/modelPricing.ts`). After switching model or provider mid-session, the figure is wrong in either direction. DeepSeek rows use peak cache-miss rates, so for DeepSeek the figure is an upper estimate.
+`recordUsage` (`src/store/useAppStore.ts`) now prices each call when it finishes, with the provider and model that served it (`estimateCost` in `src/lib/modelPricing.ts`), and adds it to `sessionCost` (USD, not persisted). A call on a model without a verified price adds nothing and sets `sessionUnpriced`; `ChatWindow` then shows "… this session, models without a price not counted". Switching model or provider mid-session no longer reprices earlier calls.
 
-Fix direction: accumulate cost per call in `recordUsage` with the call's provider and model, if testers report a misleading figure.
+Cached input is priced at a cache-read rate verified on the official pricing pages on 2026-10-29 (OpenAI, Anthropic, Gemini, DeepSeek); a model without a verified cache rate prices cached tokens at its full input rate, an upper estimate. Anthropic cache writes use the verified 5-minute write rate. DeepSeek rows still use peak rates (off-peak is half), so for DeepSeek the figure stays an upper estimate. Evidence: `modelPricing.test.ts`, `sessionUsage.test.ts`, `llmTransport.usage.test.ts`, `e2e/session-cost.spec.ts`.
+
+Still open: the DeepSeek cache-hit count is read from `prompt_tokens_details.cached_tokens` (the AI SDK drops `prompt_cache_hit_tokens`), which DeepSeek's API reference documents as equal; no live DeepSeek response has confirmed it yet. If it is missing, the cost stays an upper estimate and the diagnostics line shows a 0% hit ratio.
 
 ### 20. Participant-order restore runs on the main thread — P3
 
