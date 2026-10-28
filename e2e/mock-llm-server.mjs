@@ -224,6 +224,15 @@ const server = http.createServer(async (req, res) => {
     .join('\n');
   const state = stateFrom(user);
 
+  for (const [status, message] of [[401, 'Authentication Fails'], [402, 'Insufficient Balance']]) {
+    if (user.includes(`mock-error-${status}`)) {
+      res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify({ error: { message } }));
+      return;
+    }
+  }
+  if (user.includes('mock-slow')) await new Promise((resolve) => setTimeout(resolve, 10_000));
+
   if (system.includes('classify a user request')) {
     send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
     return;
@@ -243,7 +252,8 @@ const server = http.createServer(async (req, res) => {
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), originalPrompt: 'mock', editHistory: [] },
       process: { id: 'Process_mock', name: 'Mock', kind: 'process' },
       elements: [
-        { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+        // An image request starts broken so the repair pass has something to fix.
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start', ...(user.includes('"image_url"') ? { eventDefinition: 'link', linkName: 'BROKEN' } : {}) },
         { id: 'task', type: 'bpmn:UserTask', name: 'Work' },
         { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
       ],
@@ -283,6 +293,33 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    if (user.includes("boundary with a path from 'Manual check'") && state?.elements) {
+      const task = state.elements.find((element) => element.id === 'manual');
+      const end = state.elements.find((element) => element.id === 'end');
+      if (task && end && !state.elements.some((element) => element.id === 'boundary_path')) {
+        send(res, JSON.stringify({
+          description: 'Added a boundary with a path.',
+          ops: [
+            {
+              kind: 'create-element',
+              element: {
+                id: 'boundary_path',
+                type: 'bpmn:BoundaryEvent',
+                name: 'Escalate',
+                attachedTo: task.id,
+                eventDefinition: 'escalation',
+                ...(task.laneId ? { laneId: task.laneId } : {}),
+              },
+            },
+            {
+              kind: 'create-flow',
+              flow: { id: 'flow_boundary_path', from: 'boundary_path', to: end.id, kind: 'sequence' },
+            },
+          ],
+        }));
+        return;
+      }
+    }
     if (user.includes("timer boundary to 'Manual check'") && state?.elements) {
       const task = state.elements.find((element) => element.id === 'manual');
       if (task && !state.elements.some((element) => element.id === 'boundary_timer')) {
@@ -302,6 +339,16 @@ const server = http.createServer(async (req, res) => {
               },
             },
           ],
+        }));
+        return;
+      }
+    }
+    if (user.includes("Make 'Manual check' a loop") && state?.elements) {
+      const task = state.elements.find((element) => element.name === 'Manual check');
+      if (task) {
+        send(res, JSON.stringify({
+          description: 'Made Manual check a loop.',
+          ops: [{ kind: 'update-element', id: task.id, patch: { loop: { type: 'standard' } } }],
         }));
         return;
       }

@@ -11,11 +11,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/useAppStore';
-import { getProviderList } from '@/lib/providers';
+import { getProviderDisplayName, getProviderList } from '@/lib/providers';
 import { fetchAvailableModels, testProviderConnection } from '@/lib/providerModels';
 import type { ProviderId } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
-import sampleXml from '@/lib/fixtures/rich-laid-out.bpmn?raw';
+import { useT, type Locale } from '@/i18n';
+import sampleXml from '@/lib/fixtures/sample.bpmn?raw';
 
 interface ModelRow {
   id: string;
@@ -29,6 +30,9 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsModalProps) {
+  const t = useT();
+  const locale = useAppStore((state) => state.locale);
+  const setLocale = useAppStore((state) => state.setLocale);
   const storedProvider = useAppStore((state) => state.provider);
   const configured = useAppStore((state) => state.isConfigured);
   const storedRouterBaseUrl = useAppStore((state) => state.routerBaseUrl);
@@ -94,7 +98,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
     setTestResult(null);
     const result = await testProviderConnection(selectedProvider, trimmedKey, routerBaseUrl);
     setTestResult(
-      result.ok ? { ok: true, message: 'Connection OK' } : { ok: false, message: result.error }
+      result.ok ? { ok: true, message: t('settings.connectionOk') } : { ok: false, message: result.error }
     );
     setIsTesting(false);
   };
@@ -107,7 +111,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
       handleOpenChange(false);
     } catch (error) {
       setSampleError(
-        error instanceof Error ? error.message : 'Could not load the sample diagram'
+        error instanceof Error ? error.message : t('settings.sampleFailed')
       );
     }
   };
@@ -156,7 +160,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
       setApiKey('');
       handleOpenChange(false);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch models';
+      const errorMessage = error instanceof Error ? error.message : t('settings.fetchFailed');
       setFetchError(errorMessage);
       // Do not persist a key that failed validation. Keeping the modal open and
       // the previous configuration intact is safer for a non-technical user.
@@ -173,11 +177,11 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
     setModelRows((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
 
   const providerDescriptions: Record<ProviderId, string> = {
-    openai: 'Use your OpenAI API key (starts with sk-)',
-    anthropic: 'Use your Anthropic API key (starts with sk-ant-)',
-    gemini: 'Use your Google AI API key from Google Cloud Console',
-    deepseek: 'DeepSeek. Enter the API key; the model list is built in.',
-    router: 'OpenAI-compatible proxy. Enter Base URL, API key and models.',
+    openai: t('settings.providerDesc.openai'),
+    anthropic: t('settings.providerDesc.anthropic'),
+    gemini: t('settings.providerDesc.gemini'),
+    deepseek: t('settings.providerDesc.deepseek'),
+    router: t('settings.providerDesc.router'),
   };
 
   const isRouterSaveDisabled =
@@ -190,12 +194,10 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>AI Provider Configuration</DialogTitle>
+          <DialogTitle>{t('settings.title')}</DialogTitle>
           <DialogDescription>
-            {selectedProvider === 'router'
-              ? 'Configure your custom OpenAI-compatible proxy.'
-              : "Select your AI provider and enter your API key. We'll fetch available models."}{' '}
-            The key stays in this browser and is sent only to that provider.
+            {selectedProvider === 'router' ? t('settings.descRouter') : t('settings.descProvider')}{' '}
+            {t('settings.descKeyStays')}
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -204,19 +206,35 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
             <div className="bg-amber-50 border border-amber-200 rounded-md p-3 flex items-start gap-3">
               <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-amber-900 font-medium">Warning</p>
+                <p className="text-sm text-amber-900 font-medium">{t('settings.warning')}</p>
                 <p className="text-xs text-amber-800 mt-0.5">{fetchError}</p>
                 <p className="text-xs text-amber-700 mt-1">
-                  The key was not saved. Check the key or use Test connection.
+                  {t('settings.keyNotSaved')}
                 </p>
               </div>
             </div>
           )}
 
+          {/* Language */}
+          <div className="space-y-2">
+            <label htmlFor="language" className="text-sm font-medium text-slate-900">
+              {t('settings.language')}
+            </label>
+            <select
+              id="language"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as Locale)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-900 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="en">English</option>
+              <option value="id">Bahasa Indonesia</option>
+            </select>
+          </div>
+
           {/* Provider Selection */}
           <div className="space-y-2">
             <label htmlFor="provider" className="text-sm font-medium text-slate-900">
-              AI Provider
+              {t('settings.provider')}
             </label>
             <select
               id="provider"
@@ -231,6 +249,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 </option>
               ))}
             </select>
+            <p className="text-xs text-slate-500">{t('settings.recommended')}</p>
             <div className="flex items-start justify-between gap-3">
               <p className="text-xs text-slate-500">{providerDescriptions[selectedProvider]}</p>
               {selectedKeyUrl && (
@@ -240,17 +259,30 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                   rel="noreferrer"
                   className="flex-shrink-0 text-xs font-medium text-indigo-600 hover:text-indigo-800"
                 >
-                  Get a key
+                  {t('settings.getKey')}
                 </a>
               )}
             </div>
           </div>
 
+          {selectedProvider !== 'router' && (
+            <details className="text-xs text-slate-500">
+              <summary className="cursor-pointer font-medium text-slate-600">
+                {t('settings.howToKey')}
+              </summary>
+              <p className="mt-1 leading-relaxed">
+                {selectedProvider === 'deepseek'
+                  ? t('settings.howToKeyDeepseek')
+                  : t('settings.howToKeyOther', { provider: getProviderDisplayName(selectedProvider) })}
+              </p>
+            </details>
+          )}
+
           {/* Router: Base URL */}
           {selectedProvider === 'router' && (
             <div className="space-y-2">
               <label htmlFor="base-url" className="text-sm font-medium text-slate-900">
-                Base URL
+                {t('settings.baseUrl')}
               </label>
               <Input
                 id="base-url"
@@ -266,13 +298,17 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
           {/* API Key */}
           <div className="space-y-2">
             <label htmlFor="api-key" className="text-sm font-medium text-slate-900">
-              API Key
+              {t('settings.apiKeyLabel')}
             </label>
             <div className="flex gap-2 items-center">
               <Input
                 id="api-key"
                 type="password"
-                placeholder={`Enter your ${selectedProvider === 'router' ? 'proxy' : selectedProvider} API key`}
+                placeholder={
+                  selectedProvider === 'router'
+                    ? t('settings.apiKeyPlaceholderRouter')
+                    : t('settings.apiKeyPlaceholder', { provider: selectedProvider })
+                }
                 value={apiKey}
                 onChange={(e) => {
                   setApiKey(e.target.value);
@@ -293,7 +329,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 disabled={!apiKey.trim() || isTesting || isFetching}
                 className="flex-shrink-0"
               >
-                {isTesting ? 'Testing...' : 'Test connection'}
+                {isTesting ? t('settings.testing') : t('settings.testConnection')}
               </Button>
             </div>
             {testResult && (
@@ -304,28 +340,24 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 {testResult.message}
               </p>
             )}
-            <p className="text-xs text-slate-500">
-              Stored in this browser. Requests go directly to your AI provider; no app server sees
-              the key. Prompts and diagram contents are sent to that provider. Use a
-              limited-spend key: clearing it here does not revoke it at the provider.
-            </p>
+            <p className="text-xs text-slate-500">{t('settings.keyPrivacy')}</p>
           </div>
 
           {/* Router: Model List */}
           {selectedProvider === 'router' && (
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-900">Model List</label>
+              <label className="text-sm font-medium text-slate-900">{t('settings.modelList')}</label>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {modelRows.map((row, index) => (
                   <div key={index} className="flex gap-2 items-center">
                     <Input
-                      placeholder="Model ID (e.g. openai/gpt-4o)"
+                      placeholder={t('settings.modelIdPlaceholder')}
                       value={row.id}
                       onChange={(e) => updateModelRow(index, 'id', e.target.value)}
                       className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                     />
                     <Input
-                      placeholder="Label (optional)"
+                      placeholder={t('settings.modelLabelPlaceholder')}
                       value={row.label}
                       onChange={(e) => updateModelRow(index, 'label', e.target.value)}
                       className="bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 text-sm w-32"
@@ -335,7 +367,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                       onClick={() => removeModelRow(index)}
                       disabled={modelRows.length === 1}
                       className="text-slate-400 hover:text-red-500 disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0"
-                      aria-label="Remove model"
+                      aria-label={t('settings.removeModel')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -348,7 +380,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"
               >
                 <Plus className="w-3 h-3" />
-                Add model
+                {t('settings.addModel')}
               </button>
             </div>
           )}
@@ -363,18 +395,13 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
         <div className="pt-2 border-t border-slate-200">
           <details className="mb-3 text-xs text-slate-500">
             <summary className="cursor-pointer font-medium text-slate-600">
-              Supported BPMN import
+              {t('settings.importSupported')}
             </summary>
-            <p className="mt-1 leading-relaxed">
-              Imports tasks, events, gateways, subprocesses, transactions, call activities,
-              boundary events, pools, nested lanes, data objects, artifacts and sequence/message/
-              association flows. Unsupported elements are skipped and listed after import.
-            </p>
+            <p className="mt-1 leading-relaxed">{t('settings.importSupportedBody')}</p>
           </details>
           <div className="flex items-start justify-between gap-3">
             <p className="text-xs text-slate-500">
-              Tip: the semantic pipeline needs a model with strong JSON output (for example a recent
-              DeepSeek, GPT, Claude or Gemini model).
+              {t('settings.modelTip')}
             </p>
             {configured && (
               <button
@@ -382,7 +409,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                 onClick={handleClearKey}
                 className="flex-shrink-0 text-xs font-medium text-red-600 hover:text-red-700"
               >
-                Clear stored key
+                {t('settings.clearKey')}
               </button>
             )}
           </div>
@@ -391,7 +418,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
         <DialogFooter className="flex gap-2 justify-end">
           {!configured && (
             <Button variant="secondary" onClick={handleExploreSample} disabled={isFetching}>
-              Explore sample
+              {t('settings.exploreSample')}
             </Button>
           )}
           <Button
@@ -399,7 +426,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
             onClick={() => handleOpenChange(false)}
             disabled={isFetching}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={handleSave}
@@ -409,10 +436,10 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
             {isFetching ? (
               <>
                 <Loader className="w-4 h-4 animate-spin" />
-                Fetching Models...
+                {t('settings.fetching')}
               </>
             ) : (
-              'Save Configuration'
+              t('settings.save')
             )}
           </Button>
         </DialogFooter>

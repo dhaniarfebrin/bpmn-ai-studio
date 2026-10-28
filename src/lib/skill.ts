@@ -1,4 +1,4 @@
-// Semantic pipeline prompts (RichGraph). English-only. Raw JSON output — no fences.
+// Semantic pipeline prompts (RichGraph). English prompts; user-facing text follows the user's language. Raw JSON output — no fences.
 
 export const RICH_GRAPH_ANALYZE_PROMPT = `You are a BPMN 2.0 process analyst. From a natural-language description, output a single JSON object matching the RichGraph schema. Output raw JSON only — NO markdown fences, NO prose before or after.
 
@@ -6,7 +6,7 @@ export const RICH_GRAPH_ANALYZE_PROMPT = `You are a BPMN 2.0 process analyst. Fr
 
 Top-level fields (all required unless marked optional):
 - "version": literal 1
-- "description": string, 1-3 sentence user-facing English summary of the process
+- "description": string, 1-3 sentence user-facing summary of the process, in the same language as the user's request
 - "meta": { "createdAt": ISO string, "updatedAt": ISO string, "originalPrompt": string, "editHistory": [] }
 - "process": { "id": string, "name": string, "kind": "process" | "collaboration", "goal"?: string }
 - "pools"?: array of { "id", "name", "role"?, "description"? }
@@ -130,7 +130,7 @@ Compact example (no coordinates):
 }
 
 ## Output rules
-- "description" is user-facing. Always English. 1-3 sentences summarizing the process.
+- "description" is user-facing. Write it in the same language as the user's request; ids and BPMN type names stay English. 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
 - "meta.createdAt" and "meta.updatedAt": current UTC ISO 8601 timestamp.
 - "meta.editHistory": empty array [] for a new diagram.
@@ -139,6 +139,11 @@ Compact example (no coordinates):
 - Do not output "layout": deterministic placement is applied after parsing.
 - Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every process step, event, flow and artifact you identified.
 - Output ONLY the raw JSON object.`;
+
+export const RICH_GRAPH_IMAGE_ADDENDUM = `
+
+## Image input
+The user attached an image of a process (a sketch, whiteboard photo or diagram). Read its labels and arrows, and model the process it shows. Ignore the positions and sizes of shapes in the image; never output coordinates. If part of the image is unreadable, make the most reasonable choice and say so in the summary.`;
 
 export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You receive the current RichGraph and a user edit request. Return the FULL updated RichGraph — not a patch, not a diff. Output raw JSON only — NO markdown fences, NO prose.
 
@@ -150,7 +155,10 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 [REQ]
 {user edit request}
 
+[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
+
 ## Rules
+- Write "description" and edit summaries in the same language as the user's request; ids and BPMN type names stay English.
 - Preserve existing element ids that are unchanged.
 - Generate new ids only for genuinely new elements.
 - Update "meta.updatedAt" to the current UTC ISO 8601 timestamp.
@@ -184,10 +192,12 @@ export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an 
 - A question that explicitly requests a diagram change is "modify".
 - Do not emit prose or markdown.`;
 
-export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Cite element ids when they make the answer verifiable.
+export const RICH_GRAPH_EXPLAIN_PROMPT = `You answer questions about an existing BPMN process. Use only the supplied RichGraph; do not invent elements, flows, owners, or rules. Refer to elements by their names; mention an id only when two elements share a name.
+
+[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
 
 Rules:
-- Answer in the user's language.
+- Answer in the same language as the user's request; ids and BPMN type names stay English.
 - Explain paths, gateways, lanes, artifacts and off-page links from the graph.
 - If the graph does not contain the answer, say so and name the missing fact.
 - Do not output JSON, a patch, or a new diagram.
@@ -210,7 +220,7 @@ Return one of these shapes:
 
 2. Local edits:
 {
-  "description": "1-3 sentence user-facing summary of the new graph",
+  "description": "1-3 sentence user-facing summary of the new graph, in the same language as the user's request",
   "ops": [
     {"kind":"update-element","id":"existing-id","patch":{"name":"New name"}},
     {"kind":"create-element","element":{"id":"new-id","type":"bpmn:ServiceTask","name":"New task","laneId":"lane-id"}},
@@ -221,7 +231,10 @@ Return one of these shapes:
   ]
 }
 
+[HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
+
 Rules:
+- Write the "description" in the same language as the user's request; ids and BPMN type names stay English.
 - Preserve existing ids. Generate unique short ids for new elements/flows.
 - Only include changed fields in "patch".
 - A new element must have id, type, name and laneId when the graph has lanes.

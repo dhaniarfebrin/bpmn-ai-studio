@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useAppStore } from './useAppStore';
 
@@ -45,6 +45,12 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().isConfigured).toBe(false);
   });
 
+  it('has beginner defaults', () => {
+    useAppStore.setState(useAppStore.getInitialState());
+    expect(useAppStore.getState().provider).toBe('deepseek');
+    expect(useAppStore.getState().propertiesPanelCollapsed).toBe(true);
+  });
+
   it('persists privacy acknowledgment', () => {
     expect(useAppStore.getState().hasAcknowledgedPrivacy).toBe(false);
     useAppStore.getState().acknowledgePrivacy();
@@ -71,5 +77,32 @@ describe('useAppStore', () => {
     useAppStore.getState().clearRichGraph();
     expect(useAppStore.getState().richGraph).toBeNull();
     expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
+  });
+
+  it('persists the chosen locale', () => {
+    useAppStore.getState().setLocale('id');
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state.locale).toBe('id');
+    useAppStore.getState().setLocale('en');
+  });
+
+  it('falls back to the detected locale when persisted state has none', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('id-ID');
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({ state: { provider: 'openai', hasAcknowledgedPrivacy: true }, version: 0 }),
+    );
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().locale).toBe('id');
+    expect(fresh.getState().provider).toBe('openai');
+  });
+
+  it('keeps a persisted locale over the detected one', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('id-ID');
+    localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state: { locale: 'en' }, version: 0 }));
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().locale).toBe('en');
   });
 });

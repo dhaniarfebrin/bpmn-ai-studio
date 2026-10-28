@@ -1,0 +1,303 @@
+import { useAppStore } from '@/store/useAppStore';
+import { graphToXml } from '@/lib/graphToXml';
+import { validateBpmnXml } from '@/lib/bpmnValidate';
+import type { ModdleLike } from '@/lib/bpmnValidate';
+import { autoLayoutXml } from '@/lib/autoLayout';
+import { validateLayoutXml } from '@/lib/layoutValidate';
+import type { LayoutValidation } from '@/lib/layoutValidate';
+import { richGraphToRenderGraph } from '@/lib/richGraphToRender';
+import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { validateGraphSemantics } from '@/lib/semanticValidate';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import { recordDiagnostic } from '@/lib/diagnostics';
+import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
+import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
+import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
+import type { Box } from '@/lib/fitViewport';
+
+// bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
+// validator message is advisory, so the import must still be attempted.
+const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
+const LAYOUT_FALLBACK_WARNING = 'Automatic layout failed, so a simpler layout is shown.';
+const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
+
+type ConnectionElement = {
+  id: string;
+  waypoints: unknown[];
+  di?: { waypoint?: unknown };
+};
+type ElementRegistryLike = { getAll: () => unknown[] };
+type ModelingLike = { layoutConnection: (connection: ConnectionElement) => void };
+type CommandStackLike = { clear: () => void };
+
+export type ModelerLike = {
+  importXML: (xml: string) => Promise<unknown>;
+  saveXML: (opts?: { format?: boolean }) => Promise<{ xml?: string }>;
+  get: (name: string) => unknown;
+};
+
+// Serializes the live canvas; a failed save must not block the chat flow.
+export async function readXml(modeler: unknown): Promise<string | null> {
+  try {
+    const { xml } = await (modeler as ModelerLike).saveXML({ format: true });
+    return xml ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// bpmn-js service locator is untyped; each call names the shape it expects.
+function service<T>(modeler: ModelerLike, name: string): T {
+  return modeler.get(name) as T;
+}
+
+function isConnection(el: unknown): el is ConnectionElement {
+  return (
+    typeof el === 'object' &&
+    el !== null &&
+    'waypoints' in el &&
+    Array.isArray(el.waypoints) &&
+    'id' in el &&
+    typeof el.id === 'string'
+  );
+}
+
+// Fallback for edges that arrive without waypoints; auto-layout output already
+// carries them, so those connections are skipped below.
+export function layoutConnections(modeler: ModelerLike): void {
+  const connections = service<ElementRegistryLike>(modeler, 'elementRegistry')
+    .getAll()
+    .filter(isConnection)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (connections.length === 0) return;
+
+  const modeling = service<ModelingLike>(modeler, 'modeling');
+  for (const connection of connections) {
+    // The importer invents a mid-to-mid route when the XML has no edge
+    // waypoints; only those connections need real routing.
+    const diWaypoints = connection.di?.waypoint;
+    if (Array.isArray(diWaypoints) && diWaypoints.length >= 2) continue;
+    try {
+      modeling.layoutConnection(connection);
+    } catch {
+      // A single unroutable connection must not abort the rest.
+    }
+  }
+  service<CommandStackLike>(modeler, 'commandStack').clear();
+}
+
+export type ShapePosition = { x: number; y: number };
+type LayoutShape = { id?: string; type?: string; x?: number; y?: number; parent?: { type?: string } };
+
+export function captureCanvasPositions(modeler: unknown): Map<string, ShapePosition> {
+  const positions = new Map<string, ShapePosition>();
+  try {
+    const registry = (
+      modeler as { get: (name: string) => { getAll: () => unknown[] } }
+    ).get('elementRegistry');
+    for (const raw of registry.getAll()) {
+      const shape = raw as LayoutShape;
+      if (!shape.id || shape.type === 'label' || shape.type === 'bpmn:BoundaryEvent') continue;
+      if (shape.type === 'bpmn:Lane' || shape.type === 'bpmn:Participant') continue;
+      if (shape.type === 'bpmn:SubProcess' || shape.type === 'bpmn:Transaction') continue;
+      if (typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
+      positions.set(shape.id, { x: shape.x, y: shape.y });
+    }
+  } catch {
+    return new Map();
+  }
+  return positions;
+}
+
+export function restoreCanvasPositions(modeler: unknown, positions: Map<string, ShapePosition>): void {
+  if (positions.size === 0) return;
+  try {
+    const m = modeler as {
+      get: (name: string) => unknown;
+    };
+    const registry = m.get('elementRegistry') as {
+      get: (id: string) => LayoutShape | undefined;
+      getAll: () => unknown[];
+    };
+    const modeling = m.get('modeling') as {
+      moveElements: (elements: unknown[], delta: { x: number; y: number }) => void;
+      layoutConnection: (connection: unknown) => void;
+    };
+    for (const [id, saved] of positions) {
+      const shape = registry.get(id);
+      if (!shape || typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
+      const dx = saved.x - shape.x;
+      const dy = saved.y - shape.y;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+      modeling.moveElements([shape], { x: dx, y: dy });
+    }
+    for (const raw of registry.getAll()) {
+      if (!isConnection(raw)) continue;
+      try {
+        modeling.layoutConnection(raw);
+      } catch {
+        // One unroutable edge must not block the restore.
+      }
+    }
+    fitCanvas(m);
+  } catch {
+    // Position restore is best-effort; the graph itself is already valid.
+  }
+}
+
+export function fitCanvas(modeler: unknown): void {
+  const canvas = service<{
+    viewbox: {
+      (): { inner: Box; outer: { width: number; height: number } };
+      (box: Box): void;
+    };
+  }>(modeler as ModelerLike, 'canvas');
+  const { inner, outer } = canvas.viewbox();
+  const box = fitViewbox(inner, outer, CANVAS_INSETS);
+  if (box) canvas.viewbox(box);
+}
+
+// Fail open: a broken validator must never block rendering.
+async function validateXml(
+  m: ModelerLike,
+  xml: string,
+): Promise<{ warnings: string[]; parseError: string | null }> {
+  try {
+    const validation = await validateBpmnXml(xml, service<ModdleLike>(m, 'moddle'));
+    return {
+      warnings: validation.warnings,
+      parseError: validation.ok
+        ? null
+        : (validation.warnings.find((warning) => PARSE_ERROR_RE.test(warning)) ?? null),
+    };
+  } catch {
+    return { warnings: [], parseError: null };
+  }
+}
+
+export interface DiagramTarget {
+  baseXml: string;
+  xml: string;
+  laidOut: boolean;
+  warnings: string[];
+}
+
+// Builds the one target diagram for a graph: normalize, semantic check,
+// deterministic XML, then auto-layout when it validates. The warnings are
+// semantic and layout messages only; normalize repairs go to diagnostics and
+// XML validation runs on import.
+export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> {
+  // Normalize once so the semantic checks see repaired ids/lanes/subprocess
+  // parents, then reuse that graph for the deterministic renderer.
+  const normalizedResult = normalizeRichGraph(graph);
+  const { graph: normalized } = normalizedResult;
+  if (normalizedResult.warnings.length > 0) {
+    recordDiagnostic(
+      'info',
+      'Auto-fixed',
+      normalizedResult.warnings.map((warning) => warning.message).join('; '),
+    );
+  }
+  // Cosmetic repairs stay in diagnostics; ones that drop or move content stay visible.
+  const normalizeWarnings = normalizedResult.warnings
+    .map((warning) => friendlyNormalizeWarning(warning, graph))
+    .filter((warning) => warning.visible)
+    .map((warning) => warning.text);
+  const semanticIssues = validateGraphSemantics(normalized);
+  const semanticWarnings = semanticIssues
+    .filter((issue) => issue.severity === 'warning')
+    .map((issue) => friendlyIssue(issue, normalized));
+  const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
+  const { setBpmnImportWarnings } = useAppStore.getState();
+
+  if (semanticErrors.length > 0) {
+    setBpmnImportWarnings([
+      ...semanticWarnings,
+      ...semanticErrors.map((issue) => friendlyIssue(issue, normalized)),
+    ]);
+    throw new Error(
+      `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,
+    );
+  }
+
+  const baseXml = graphToXml(richGraphToRenderGraph(normalized));
+
+  const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
+  let xml = baseXml;
+  let laidOut = false;
+
+  if (AUTO_LAYOUT_ENABLED) {
+    const layout = await autoLayoutXml(baseXml);
+    if (!layout.ok) {
+      layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+      recordDiagnostic('warn', 'Auto-layout fallback', layout.error);
+    } else {
+      let check: LayoutValidation;
+      try {
+        check = await validateLayoutXml(layout.xml);
+      } catch (err) {
+        check = {
+          ok: false,
+          issues: [
+            {
+              code: 'validator-crash',
+              message: err instanceof Error ? err.message : String(err),
+            },
+          ],
+        };
+      }
+      if (check.ok) {
+        xml = layout.xml;
+        laidOut = true;
+        layoutWarnings.push(...layout.warnings);
+      } else {
+        layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+        recordDiagnostic(
+          'warn',
+          'Auto-layout fallback',
+          check.issues[0]?.message ?? 'layout validation failed',
+        );
+      }
+    }
+  }
+
+  return { baseXml, xml, laidOut, warnings: layoutWarnings };
+}
+
+export async function renderToModeler(
+  modeler: unknown,
+  graph: RichGraph,
+  target?: DiagramTarget,
+): Promise<void> {
+  const built = target ?? (await buildDiagramXml(graph));
+  const { baseXml, laidOut } = built;
+  let { xml } = built;
+  // Callers pass the bpmn-js Modeler from context; only these members are used.
+  const m = modeler as ModelerLike;
+  const layoutWarnings = [...built.warnings];
+  const { setBpmnImportWarnings } = useAppStore.getState();
+
+  let { warnings, parseError } = await validateXml(m, xml);
+
+  if (parseError && laidOut) {
+    layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+    recordDiagnostic('warn', 'Auto-layout fallback', 'laid-out XML could not be parsed');
+    xml = baseXml;
+    ({ warnings, parseError } = await validateXml(m, xml));
+  }
+
+  const combinedWarnings = [...layoutWarnings, ...warnings];
+  if (layoutWarnings.length > 0) {
+    recordDiagnostic('warn', 'Diagram rendered with warnings', layoutWarnings.join('; '));
+  }
+  if (parseError) {
+    setBpmnImportWarnings(combinedWarnings);
+    throw new Error(parseError);
+  }
+
+  await m.importXML(xml);
+  layoutConnections(m);
+  fitCanvas(m);
+  setBpmnImportWarnings(combinedWarnings);
+  markProgrammaticCanvasXml(await readXml(m));
+}

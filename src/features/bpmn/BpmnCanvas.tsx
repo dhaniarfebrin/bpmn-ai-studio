@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Download,
   FileImage,
+  ImageDown,
   Upload,
 } from 'lucide-react';
 // @ts-expect-error - untyped bpmn-js package
@@ -23,9 +24,13 @@ import {
   saveCanvasDraftIfManual,
 } from '@/lib/canvasDraftStorage';
 import { BpmnImporterModule } from './BpmnImporterModule';
+import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { diagramFileName, getPageDiagramId } from '@/lib/workspace';
+import { svgToPng } from '@/lib/exportPng';
+import { t, useT } from '@/i18n';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -38,6 +43,8 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function BpmnCanvas() {
+  // Re-render on locale change; the module-level t reads the same locale.
+  useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,7 +104,6 @@ export function BpmnCanvas() {
     // 2. Store canvas reference
     canvasRef.current = modelerRef.current.get('canvas');
     const activeModeler = modelerRef.current;
-    const activeCanvas = canvasRef.current;
 
     // 2.5. Wire modeler to context (for ChatWindow access)
     setModeler(activeModeler);
@@ -106,6 +112,8 @@ export function BpmnCanvas() {
     // markProgrammaticCanvasXml so only user changes become drafts. Saves are
     // coalesced, not debounced: the first change serializes immediately and any
     // change during that save schedules one more pass.
+    // Same id the storage modules default to; a diagram switch reloads the page.
+    const draftDiagramId = getPageDiagramId();
     let draftInFlight = false;
     let draftDirty = false;
     let draftDisposed = false;
@@ -120,7 +128,7 @@ export function BpmnCanvas() {
         const graph = useAppStore.getState().richGraph;
         if (graph) {
           const { xml } = await activeModeler.saveXML({ format: true });
-          if (xml && saveCanvasDraftIfManual(xml, graph.meta.updatedAt)) {
+          if (xml && saveCanvasDraftIfManual(xml, graph.meta.updatedAt, draftDiagramId)) {
             lastSavedDraftRef.current = { xml, baseUpdatedAt: graph.meta.updatedAt };
           }
         }
@@ -142,7 +150,7 @@ export function BpmnCanvas() {
       if (!saved) return;
       const graph = useAppStore.getState().richGraph;
       if (!graph || graph.meta.updatedAt !== saved.baseUpdatedAt) return;
-      saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt);
+      saveCanvasDraftIfManual(saved.xml, saved.baseUpdatedAt, draftDiagramId);
     };
     const onCommandStackChanged = () => {
       void saveDraft();
@@ -172,7 +180,7 @@ export function BpmnCanvas() {
         activeModeler.get('importWarnings')?.setWarnings(warnings);
 
         // Auto-zoom to fit the diagram
-        activeCanvas.zoom('fit-viewport', 'auto');
+        fitCanvas(activeModeler);
         updateZoomLevel();
       } catch (err: unknown) {
         if (cancelled) return;
@@ -184,13 +192,13 @@ export function BpmnCanvas() {
         try {
           await activeModeler.importXML(emptyBpmnXML);
           if (cancelled) return;
-          activeCanvas.zoom('fit-viewport', 'auto');
+          fitCanvas(activeModeler);
           updateZoomLevel();
         } catch {
           /* keep whatever is on screen */
         }
         if (cancelled) return;
-        setBpmnImportWarnings([`Diagram could not be rendered: ${message}`]);
+        setBpmnImportWarnings([t('canvas.renderFailed', { message })]);
       }
     };
 
@@ -261,8 +269,8 @@ export function BpmnCanvas() {
   };
 
   const handleZoomFit = () => {
-    if (canvasRef.current) {
-      canvasRef.current.zoom('fit-viewport', 'auto');
+    if (modelerRef.current) {
+      fitCanvas(modelerRef.current);
       updateZoomLevel();
     }
   };
@@ -273,7 +281,7 @@ export function BpmnCanvas() {
       const { xml } = await modelerRef.current.saveXML({ format: true });
       downloadBlob(
         new Blob([xml ?? ''], { type: 'application/xml' }),
-        'diagram.bpmn'
+        diagramFileName('bpmn')
       );
     } catch (err: unknown) {
       console.error('Failed to export BPMN:', err);
@@ -291,10 +299,25 @@ export function BpmnCanvas() {
       const { svg } = await modelerRef.current.saveSVG({ format: true });
       downloadBlob(
         new Blob([svg ?? ''], { type: 'image/svg+xml' }),
-        'diagram.svg'
+        diagramFileName('svg')
       );
     } catch (err: unknown) {
       console.error('Failed to export SVG:', err);
+    }
+  };
+
+  const handleExportPng = async () => {
+    if (!modelerRef.current) return;
+    try {
+      const { svg } = await modelerRef.current.saveSVG({ format: true });
+      downloadBlob(await svgToPng(svg ?? ''), diagramFileName('png'));
+    } catch (err: unknown) {
+      console.error('Failed to export PNG:', err);
+      recordDiagnostic(
+        'error',
+        'PNG export failed',
+        err instanceof Error ? err.message : String(err),
+      );
     }
   };
 
@@ -303,7 +326,7 @@ export function BpmnCanvas() {
     event.target.value = '';
     if (!file) return;
     if (!/\.bpmn$/i.test(file.name)) {
-      setBpmnImportWarnings(['Import failed: choose a .bpmn file']);
+      setBpmnImportWarnings([t('canvas.importNeedsBpmn')]);
       return;
     }
     try {
@@ -311,7 +334,7 @@ export function BpmnCanvas() {
       await importBpmnFile(xml, file.name);
     } catch (err) {
       if (err instanceof Error && err.message === 'BPMN importer is not ready') {
-        setBpmnImportWarnings(['Import failed: canvas is not ready yet']);
+        setBpmnImportWarnings([t('canvas.importNotReady')]);
       }
     }
   };
@@ -324,10 +347,8 @@ export function BpmnCanvas() {
         lastSavedDraftRef.current = null;
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
-        if (canvasRef.current) {
-          canvasRef.current.zoom('fit-viewport', 'auto');
-          updateZoomLevel();
-        }
+        fitCanvas(modelerRef.current);
+        updateZoomLevel();
       } catch (err) {
         console.error('Failed to reset diagram:', err);
       }
@@ -346,7 +367,7 @@ export function BpmnCanvas() {
           accept=".bpmn,application/xml,text/xml"
           className="hidden"
           onChange={handleImportFile}
-          aria-label="Import BPMN file"
+          aria-label={t('canvas.importFileLabel')}
         />
 
         {/* Import warnings */}
@@ -360,14 +381,14 @@ export function BpmnCanvas() {
               ))}
               {bpmnImportWarnings.length > 3 && (
                 <div className="text-amber-800">
-                  +{bpmnImportWarnings.length - 3} more
+                  {t('canvas.moreWarnings', { n: bpmnImportWarnings.length - 3 })}
                 </div>
               )}
             </div>
             <button
               onClick={() => setBpmnImportWarnings([])}
               className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
-              aria-label="Dismiss import warnings"
+              aria-label={t('canvas.dismissWarnings')}
             >
               &times;
             </button>
@@ -375,11 +396,11 @@ export function BpmnCanvas() {
         )}
 
         {/* Zoom Controls Toolbar */}
-        <div className="absolute bottom-6 right-6 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+        <div className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
           <button
             onClick={handleZoomIn}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title="Zoom In"
+            title={t('canvas.zoomIn')}
           >
             <ZoomIn className="w-5 h-5" />
           </button>
@@ -391,7 +412,7 @@ export function BpmnCanvas() {
           <button
             onClick={handleZoomOut}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title="Zoom Out"
+            title={t('canvas.zoomOut')}
           >
             <ZoomOut className="w-5 h-5" />
           </button>
@@ -399,7 +420,7 @@ export function BpmnCanvas() {
           <button
             onClick={handleZoomFit}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900 border-t border-slate-200"
-            title="Fit to Screen"
+            title={t('canvas.fit')}
           >
             <Maximize2 className="w-5 h-5" />
           </button>
@@ -409,8 +430,8 @@ export function BpmnCanvas() {
           <button
             onClick={() => fileInputRef.current?.click()}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title="Import BPMN"
-            aria-label="Import BPMN"
+            title={t('canvas.import')}
+            aria-label={t('canvas.import')}
           >
             <Upload className="w-5 h-5" />
           </button>
@@ -418,8 +439,8 @@ export function BpmnCanvas() {
           <button
             onClick={handleExportBpmn}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title="Export BPMN"
-            aria-label="Export BPMN"
+            title={t('canvas.exportBpmn')}
+            aria-label={t('canvas.exportBpmn')}
           >
             <Download className="w-5 h-5" />
           </button>
@@ -427,10 +448,19 @@ export function BpmnCanvas() {
           <button
             onClick={handleExportSvg}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title="Export SVG"
-            aria-label="Export SVG"
+            title={t('canvas.exportSvg')}
+            aria-label={t('canvas.exportSvg')}
           >
             <FileImage className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={handleExportPng}
+            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
+            title={t('canvas.exportPng')}
+            aria-label={t('canvas.exportPng')}
+          >
+            <ImageDown className="w-5 h-5" />
           </button>
 
           <div className="w-full h-px bg-slate-200 my-1"></div>
@@ -438,7 +468,7 @@ export function BpmnCanvas() {
           <button
             onClick={() => setIsResetModalOpen(true)}
             className="p-2.5 hover:bg-red-50 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-red-600"
-            title="Reset Diagram"
+            title={t('canvas.reset')}
           >
             <RotateCcw className="w-5 h-5" />
           </button>
@@ -475,9 +505,13 @@ export function BpmnCanvas() {
           shadow-md z-20
           ${propertiesPanelCollapsed ? 'right-0' : 'right-80'}
         `}
-        title={propertiesPanelCollapsed ? 'Show Properties' : 'Hide Properties'}
+        title={
+          propertiesPanelCollapsed ? t('canvas.showProperties') : t('canvas.hideProperties')
+        }
         aria-label={
-          propertiesPanelCollapsed ? 'Show Properties Panel' : 'Hide Properties Panel'
+          propertiesPanelCollapsed
+            ? t('canvas.showPropertiesPanel')
+            : t('canvas.hidePropertiesPanel')
         }
       >
         <ChevronRight

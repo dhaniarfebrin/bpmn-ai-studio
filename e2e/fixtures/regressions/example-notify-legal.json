@@ -1,0 +1,4 @@
+{
+  "fixture": "coverage-valid.bpmn",
+  "prompts": ["Add Notify Legal after the first task"]
+}

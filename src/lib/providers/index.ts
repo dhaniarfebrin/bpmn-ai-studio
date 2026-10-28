@@ -5,7 +5,7 @@ import { deepseekAdapter } from './deepseek';
 import { routerAdapter } from './router';
 import type { ProviderId, ProviderAdapter } from './types';
 
-export type { ProviderId, ProviderAdapter, UIMessage } from './types';
+export type { ProviderId, ProviderAdapter, UIMessage, ImageAttachment } from './types';
 
 const providerRegistry: Record<ProviderId, ProviderAdapter> = {
   openai: openaiAdapter,

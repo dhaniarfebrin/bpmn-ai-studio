@@ -1,6 +1,6 @@
 # Optimization Execution Plan
 
-Scope: fix token blow-up and non-deterministic canvas geometry. Derived from the analysis in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) and the two design passes recorded in this session.
+Scope: fix token blow-up and non-deterministic canvas geometry. Derived from the analysis in [KNOWN-ISSUES.md](../../KNOWN-ISSUES.md) and the two design passes recorded in this session.
 
 Two decisions drive every task below:
 

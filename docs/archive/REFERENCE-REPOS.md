@@ -198,5 +198,5 @@ Hybrid apply is implemented for local edits: the model returns a compact op plan
 
 - bpmn-assistant paper: <https://doi.org/10.3390/app16052213>
 - Slickflow docs: <http://doc.slickflow.net>
-- Current gap list: [KNOWN-ISSUES.md](KNOWN-ISSUES.md)
-- Current architecture and live verification: [README.md](README.md)
+- Current gap list: [KNOWN-ISSUES.md](../../KNOWN-ISSUES.md)
+- Current architecture and live verification: [README.md](../../README.md)

@@ -4,12 +4,14 @@ import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CompletionToast } from './components/CompletionToast';
+import { EmptyState } from './components/EmptyState';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
 
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const hasGraph = useAppStore((store) => store.richGraph !== null);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -28,6 +30,15 @@ export function ChatWindow() {
         notice={state.completion}
         onDismiss={actions.dismissCompletion}
       />
+
+      {!hasGraph && !state.isLoading && (
+        <EmptyState
+          onPick={(text) => {
+            actions.setInput(text);
+            inputRef.current?.focus();
+          }}
+        />
+      )}
 
       <FloatingResponsePanel
         messages={state.messages}
@@ -59,6 +70,10 @@ export function ChatWindow() {
         onRedo={() => void actions.redoPrevious()}
         onSubmit={handleSubmit}
         inputRef={inputRef}
+        attachment={state.attachment}
+        supportsImages={state.supportsImages}
+        onAttach={actions.attachImage}
+        onRemoveAttachment={actions.removeAttachment}
         error={state.error}
         renderError={state.renderError}
         lastFailedInput={state.lastFailedInput}

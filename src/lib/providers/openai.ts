@@ -6,4 +6,5 @@ export const openaiAdapter: ProviderAdapter = {
   keyUrl: 'https://platform.openai.com/api-keys',
   defaultModel: 'gpt-4.1-mini',
   maxOutputTokens: 16384,
+  supportsImages: true,
 };

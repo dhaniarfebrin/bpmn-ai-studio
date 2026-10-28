@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import { ChatMessagesArea } from './ChatMessagesArea';
 import type { ChatMessage } from '../types';
+import { useT } from '@/i18n';
 
 interface FloatingResponsePanelProps {
   messages: ChatMessage[];
@@ -10,6 +11,7 @@ interface FloatingResponsePanelProps {
 }
 
 export function FloatingResponsePanel({ messages, isLoading, progress }: FloatingResponsePanelProps) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef(0);
@@ -45,7 +47,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress }: Floatin
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 flex-shrink-0">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-indigo-600" />
-              <span className="text-sm font-semibold text-slate-800">Assistant</span>
+              <span className="text-sm font-semibold text-slate-800">{t('chat.assistant')}</span>
               {isLoading && progress && (
                 <span className="text-xs text-slate-400 whitespace-nowrap">{progress}</span>
               )}
@@ -54,7 +56,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress }: Floatin
               type="button"
               onClick={() => setExpanded(false)}
               className="text-slate-400 hover:text-slate-700"
-              aria-label="Collapse panel"
+              aria-label={t('chat.collapsePanel')}
             >
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -75,10 +77,10 @@ export function FloatingResponsePanel({ messages, isLoading, progress }: Floatin
           type="button"
           onClick={() => setExpanded(true)}
           className="flex items-center gap-2 bg-white border border-slate-200 rounded-full px-3 py-1.5 shadow-md text-sm text-slate-700 hover:bg-slate-50"
-          aria-label="Expand assistant panel"
+          aria-label={t('chat.expandPanel')}
         >
           <MessageSquare className="w-4 h-4 text-indigo-600" />
-          <span className="font-medium">Assistant</span>
+          <span className="font-medium">{t('chat.assistant')}</span>
           {isLoading && progress && (
             <span className="text-xs text-slate-400 whitespace-nowrap">{progress}</span>
           )}

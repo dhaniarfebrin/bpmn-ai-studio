@@ -1,73 +1,19 @@
 import path from 'node:path';
-import { test, expect, type Page } from '@playwright/test';
-
-const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
-const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
-const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn');
-const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
-const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
-const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn');
-
-async function openApp(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'bpmn-ai-storage',
-      JSON.stringify({
-        state: {
-          provider: 'router',
-          apiKey: 'test-key',
-          isConfigured: true,
-          hasAcknowledgedPrivacy: true,
-          propertiesPanelCollapsed: true,
-          availableModels: [],
-          routerBaseUrl: 'http://127.0.0.1:4321/v1',
-          routerModels: [{ id: 'mock', label: 'Mock' }],
-        },
-        version: 0,
-      }),
-    );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
-    localStorage.removeItem('bpmn-studio.chat.v1');
-  });
-  await page.goto('/');
-  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
-  await page.selectOption('#model-float', 'mock');
-}
-
-async function importCoverage(page: Page) {
-  await page.setInputFiles('input[type=file]', FIXTURE);
-  await expect(page.locator('.djs-element').first()).toBeVisible();
-  await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
-    .toBe(true);
-}
-
-async function send(page: Page, text: string) {
-  const input = page.locator('textarea[placeholder^="Describe"]');
-  await input.fill(text);
-  await input.press('Enter');
-}
-
-async function chatLength(page: Page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length);
-}
-
-async function waitAssistant(page: Page, before: number) {
-  await page.waitForFunction(
-    (length) => {
-      const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
-      return chat.length > length && chat[chat.length - 1]?.role === 'assistant';
-    },
-    before,
-    { timeout: 20_000 },
-  );
-}
-
-async function submit(page: Page, text: string) {
-  const before = await chatLength(page);
-  await send(page, text);
-  await waitAssistant(page, before);
-}
+import { test, expect } from '@playwright/test';
+import {
+  EVENT_SUBPROCESS_FIXTURE,
+  MOCK_BASE_URL,
+  NESTED_BOUNDARY_FIXTURE,
+  NESTED_LANES_FIXTURE,
+  PARTICIPANT_MESSAGE_FIXTURE,
+  TRANSACTION_FIXTURE,
+  chatLength,
+  importCoverage,
+  openApp,
+  send,
+  submit,
+  waitAssistant,
+} from './helpers';
 
 test('shows the privacy gate before the first prompt', async ({ page }) => {
   await page.addInitScript(() => {
@@ -157,7 +103,7 @@ test('shows the stored provider, tests the connection and clears the API key', a
   await page.getByRole('button', { name: 'Open settings' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('#provider')).toHaveValue('router');
-  await expect(dialog.locator('#base-url')).toHaveValue('http://127.0.0.1:4321/v1');
+  await expect(dialog.locator('#base-url')).toHaveValue(MOCK_BASE_URL);
   await expect(dialog.getByPlaceholder('Model ID (e.g. openai/gpt-4o)')).toHaveValue('mock');
 
   await dialog.locator('#api-key').fill('test-key');
@@ -178,7 +124,7 @@ test('warns when a group reference has no matching frame', async ({ page }) => {
   await importCoverage(page);
 
   await submit(page, 'Put the manual check in a frame without a frame.');
-  await expect(page.getByText(/group Manual Step has no matching frame/)).toBeVisible();
+  await expect(page.getByText(/"[^"]+" refers to a group frame that does not exist/)).toBeVisible();
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 
   const graph = await page.evaluate(() =>
@@ -530,7 +476,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
     )
     .toBe(true);
 
-  await page.getByRole('button', { name: 'Restore previous diagram' }).click();
+  await page.getByRole('button', { name: /^Undo last AI change/ }).click();
   const restoreDialog = page.getByRole('dialog');
   await expect(restoreDialog).toContainText('Restore previous diagram?');
   await restoreDialog.getByRole('button', { name: 'Restore diagram' }).click();
@@ -546,7 +492,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
     .toBe(false);
 
   // Undo the restore itself.
-  await page.getByRole('button', { name: 'Redo the restore' }).click();
+  await page.getByRole('button', { name: 'Redo AI change' }).click();
   await expect
     .poll(async () =>
       page.evaluate(() => {

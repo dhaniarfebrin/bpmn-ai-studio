@@ -1,0 +1,30 @@
+import { t } from '../i18n';
+
+export function errorStatus(error: unknown, depth = 0): number | undefined {
+  if (!error || typeof error !== 'object' || depth > 3) return undefined;
+  const e = error as Record<string, unknown>;
+  const direct = e.statusCode ?? e.status;
+  if (typeof direct === 'number') return direct;
+  return errorStatus(e.cause ?? e.lastError, depth + 1);
+}
+
+function isFetchFailure(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== 'object' || depth > 3) return false;
+  if (error instanceof TypeError && /fetch/i.test(error.message)) return true;
+  const e = error as Record<string, unknown>;
+  return isFetchFailure(e.cause ?? e.lastError, depth + 1);
+}
+
+/** Plain-language text for common provider failures; any other error keeps its own message. */
+export function friendlyProviderError(error: unknown, providerName: string): string {
+  const status = errorStatus(error);
+  if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
+  if (status === 402) return t('errors.insufficientBalance', { provider: providerName });
+  if (status === 429) return t('errors.rateLimited', { provider: providerName });
+  if (status === 404) return t('errors.modelUnavailable');
+  if (status !== undefined && status >= 500) return t('errors.providerDown', { provider: providerName });
+  if (status === undefined && isFetchFailure(error)) {
+    return t('errors.unreachable', { provider: providerName });
+  }
+  return error instanceof Error ? error.message : String(error);
+}

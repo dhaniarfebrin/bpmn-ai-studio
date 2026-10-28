@@ -12,3 +12,11 @@ export const NodeType = z.enum([
 ]);
 
 export type NodeType = z.infer<typeof NodeType>;
+
+// Node types that are artifacts: no lane, never part of control flow.
+export const ARTIFACT_TYPES: Readonly<Record<string, true>> = {
+  'bpmn:TextAnnotation': true,
+  'bpmn:DataObjectReference': true,
+  'bpmn:DataStoreReference': true,
+  'bpmn:Group': true,
+};
