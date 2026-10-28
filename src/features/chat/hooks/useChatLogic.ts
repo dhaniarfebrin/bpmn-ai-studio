@@ -57,6 +57,12 @@ export function useChatLogic() {
     });
   }, []);
 
+  // Import and Reset lock while a request runs; the cleanup also covers unmount.
+  useEffect(() => {
+    useAppStore.getState().setAssistantBusy(isLoading);
+    return () => useAppStore.getState().setAssistantBusy(false);
+  }, [isLoading]);
+
   // A stale tab must not apply an AI result over what another tab saved.
   useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
