@@ -16,6 +16,7 @@ import {
   removeLatestGraphSnapshot,
 } from '@/lib/graphSnapshotStorage';
 import type { RequestConfirmation } from '../types';
+import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { t } from '@/i18n';
 
@@ -55,7 +56,7 @@ export function useSnapshots({
   }, []);
 
   const applyRestoredState = useCallback(
-    async (modeler: unknown, state: { graph: RichGraph; xml: string | null }) => {
+    async (modeler: unknown, state: { graph: RichGraph; xml: string | null }, reason: string) => {
       const m = modeler as ModelerLike;
       if (state.xml) {
         try {
@@ -72,6 +73,7 @@ export function useSnapshots({
       clearCanvasDraft();
       applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
+      await healIfDiverged(modeler, state.graph, applied, reason);
     },
     [applied, setRichGraph],
   );
@@ -110,7 +112,7 @@ export function useSnapshots({
       : null;
 
     try {
-      await applyRestoredState(modeler, snapshot);
+      await applyRestoredState(modeler, snapshot, 'restore');
       redoRef.current = previous;
       setCanRedo(previous !== null);
       removeLatestGraphSnapshot();
@@ -161,7 +163,7 @@ export function useSnapshots({
       : null;
 
     try {
-      await applyRestoredState(modeler, redo);
+      await applyRestoredState(modeler, redo, 'redo');
       redoRef.current = current;
       setCanRedo(current !== null);
       updateMessages((prev) => [

@@ -3,6 +3,12 @@ import type { ModelMessage, FinishReason } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
+import {
+  isJsonModeError,
+  jsonModeAvailable,
+  jsonOutput,
+  rememberJsonModeRejection,
+} from './providers/jsonMode';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
 import { errorStatus } from './providerErrors';
@@ -46,7 +52,7 @@ export async function* streamLLMResponse(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal; json?: boolean },
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const state = useAppStore.getState();
   const { provider, apiKey } = state;
@@ -88,6 +94,8 @@ export async function* streamLLMResponse(
     );
 
     let yieldedText = false;
+    // Native JSON mode for calls that return JSON; dropped, and remembered for the session, if the provider rejects it.
+    let jsonMode = Boolean(opts?.json) && jsonModeAvailable(provider as ProviderId, adapter.jsonMode, modelToUse);
 
     for (let attempt = 1; ; attempt++) {
       // streamText swallows provider errors and ends the stream; the real one arrives here.
@@ -101,6 +109,7 @@ export async function* streamLLMResponse(
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
+          output: jsonMode ? jsonOutput : undefined,
           // OpenAI-compatible providers (DeepSeek-Reasoner) stream reasoning_content that the SDK
           // drops; raw chunks still reach fullStream and keep the idle timer alive.
           includeRawChunks: true,
@@ -134,6 +143,13 @@ export async function* streamLLMResponse(
         const message = error instanceof Error ? error.message : String(error);
         if (timeoutMessage) throw new Error(timeoutMessage, { cause: caught });
         if (controller.signal.aborted) throw new Error(message, { cause: caught });
+        if (jsonMode && !yieldedText && isJsonModeError(error)) {
+          jsonMode = false;
+          rememberJsonModeRejection(provider as ProviderId, modelToUse);
+          recordDiagnostic('info', 'JSON mode unsupported', provider);
+          attempt--; // the fallback is not a transient-error retry
+          continue;
+        }
         const status = errorStatus(error);
         if (
           yieldedText ||
@@ -159,7 +175,7 @@ async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & { json?: boolean },
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
   // Each attempt writes a new graph, so the consumer restarts its count.
@@ -200,7 +216,10 @@ async function generateRichGraph(
   customModel?: string,
   opts?: TransportOpts,
 ): Promise<RichGraphType> {
-  const first = await collectStream(messages, systemPrompt, customModel, opts);
+  // Native JSON mode for the graph and its truncation retry. The schema retry runs in plain text:
+  // if JSON mode returned empty or unparseable content, asking for it again would repeat the failure.
+  const jsonOpts = { ...opts, json: true };
+  const first = await collectStream(messages, systemPrompt, customModel, jsonOpts);
   let text = first.text;
 
   if (first.finishReason === 'length') {
@@ -209,7 +228,7 @@ async function generateRichGraph(
       [...messages, { role: 'assistant', content: text }, { role: 'user', content: TRUNCATION_HINT }],
       systemPrompt,
       customModel,
-      opts,
+      jsonOpts,
     );
     if (compact.finishReason === 'length') {
       throw new Error(t('errors.tooLarge'));
@@ -298,7 +317,7 @@ export async function determineIntent(
     [{ role: 'user', content }],
     RICH_GRAPH_INTENT_PROMPT,
     customModel,
-    opts,
+    { ...opts, json: true },
   );
   try {
     const parsed = JSON.parse(extractJson(text)) as { intent?: unknown };
@@ -335,7 +354,7 @@ export async function proposeGraphOps(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,
     customModel,
-    opts,
+    { ...opts, json: true },
   );
   return parseGraphEditPlan(text);
 }

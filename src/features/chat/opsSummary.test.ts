@@ -3,7 +3,7 @@ import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph, RichGraphElement } from '@/lib/richGraphSchema';
-import { describeOps, summarizeOps } from './opsSummary';
+import { changedSummary, describeOps, summarizeOps } from './opsSummary';
 
 function graph(overrides: Partial<RichGraph> = {}): RichGraph {
   return {
@@ -43,6 +43,28 @@ describe('describeOps', () => {
     expect(describeOps(prev, next, [])).toContain(t('ops.addedLane', { name: 'Legal' }));
   });
 
+  it('falls back to the id for unnamed pools and lanes', () => {
+    const unnamed = graph({
+      pools: [{ id: 'pool_a', name: '' }],
+      lanes: [{ id: 'lane_a', name: '', order: 0, poolId: 'pool_a' }],
+    });
+    const named = graph({
+      pools: [{ id: 'pool_a', name: '' }],
+      lanes: [{ id: 'lane_a', name: 'Legal', order: 0, poolId: 'pool_a' }],
+    });
+    expect(describeOps(graph(), unnamed, [])).toEqual([
+      t('ops.addedPool', { name: 'pool_a' }),
+      t('ops.addedLane', { name: 'lane_a' }),
+    ]);
+    expect(describeOps(unnamed, graph(), [])).toEqual([
+      t('ops.removedPool', { name: 'pool_a' }),
+      t('ops.removedLane', { name: 'lane_a' }),
+    ]);
+    expect(describeOps(unnamed, named, [])).toEqual([
+      t('ops.renamedLane', { from: 'lane_a', to: 'Legal' }),
+    ]);
+  });
+
   it('uses plain kinds and names for elements and connections', () => {
     const review: RichGraphElement = { id: 'task_r', type: 'bpmn:UserTask', name: 'Review' };
     const notify: RichGraphElement = { id: 'task_n', type: 'bpmn:Task', name: 'Notify Legal' };
@@ -77,5 +99,45 @@ describe('Indonesian', () => {
     const next = graph({ lanes: [{ id: 'lane_legal', name: 'Legal', order: 0 }] });
     expect(describeOps(graph(), next, [])).toEqual(['Menambah lane "Legal"']);
     expect(summarizeOps([])).toBe('hanya perubahan metadata');
+  });
+});
+
+describe('changedSummary', () => {
+  const pooled = (poolName: string, elements: RichGraphElement[] = []) =>
+    graph({
+      process: { id: 'process_1', name: 'Process', kind: 'collaboration' },
+      pools: [{ id: 'pool_a', name: poolName }],
+      lanes: [
+        { id: 'lane_a', name: 'Sales', order: 0, poolId: 'pool_a' },
+        { id: 'lane_b', name: 'Legal', order: 1, poolId: 'pool_a' },
+      ],
+      elements,
+    });
+
+  it('names a pool rename next to other changes', () => {
+    const notify = task('notify');
+    expect(changedSummary(pooled('Shop'), pooled('Store', [notify]), [createOp('notify')], true)).toBe(
+      'Changed: Renamed pool "Shop" to "Store", Added step "notify"',
+    );
+  });
+
+  it('names a process rename', () => {
+    const next = graph({ process: { id: 'process_1', name: 'Orders', kind: 'process' } });
+    expect(changedSummary(graph(), next, [], true)).toBe('Changed: Renamed process "Process" to "Orders"');
+  });
+
+  it('shows both names for a name-only element update', () => {
+    const prev = graph({ elements: [{ id: 'start', type: 'bpmn:StartEvent', name: 'Start' }] });
+    const next = graph({ elements: [{ id: 'start', type: 'bpmn:StartEvent', name: 'Begin' }] });
+    const ops: GraphOp[] = [{ kind: 'update-element', id: 'start', patch: { name: 'Begin' } }];
+    expect(changedSummary(prev, next, ops, false)).toBe('Changed: Renamed start "Start" to "Begin"');
+  });
+
+  it('describes a lane reorder in a capitalised item, in both languages', () => {
+    const prev = pooled('Shop');
+    const next = { ...prev, lanes: prev.lanes!.map((lane) => ({ ...lane, order: 1 - lane.order })) };
+    expect(changedSummary(prev, next, [], true)).toBe('Changed: Pool or lane layout');
+    useAppStore.setState({ locale: 'id' });
+    expect(changedSummary(prev, next, [], true)).toBe('Yang berubah: Susunan pool atau lane');
   });
 });

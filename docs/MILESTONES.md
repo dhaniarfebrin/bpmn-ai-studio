@@ -70,12 +70,15 @@ Status as of 2026-10-28. The scope changed on 2026-10-28: testers bring their ow
    - The privacy note (prompts go to the AI provider; the key stays in the browser).
 6. **Release gate.** To do.
    - `bun run eval:live` passes on DeepSeek for the four concrete prompts.
+   - `bun run eval:live` with a key also runs the eight precision scenarios (`eval/scenarios.json`). Run it once per model you want to compare, read `eval/results/<date>-<model>.md`, and tune the scenarios after the first run. Owner: product owner (needs an API key).
+   - A smoke test of JSON mode on DeepSeek passes: generate, edit and ask a question, then check the diagnostics. A `JSON mode unsupported` entry means DeepSeek refused the option and the app fell back to plain text; record it. Owner: product owner (needs an API key).
    - A smoke test on the deployed URL in a private window passes: generate, edit, explain, undo/redo, export PNG, and no CSP errors in the console.
    - Cloudflare preview deployments are off, so only `release` is public.
 
 Also delivered for M1 before inviting testers:
 - **Maintainability split** of the largest modules (behavior-preserving; `docs/superpowers/plans/2026-10-28-module-split.md`).
 - **Tester polish:** Import and Reset lock while the assistant works; creating a diagram on full storage shows a message; the model history keeps the image tag in English; Safari's "Load failed" shows the friendly network message.
+- **Trust and precision round** (phases A–D, [plan](superpowers/plans/2026-10-28-trust-and-precision.md)): the assistant says so when nothing changed, highlights and names what it changed, changes only what was asked and keeps names the user edited, and asks when a request is ambiguous. It also adds a state invariant with heal, typed container ops with a scope freeze, six process templates that work without a key, round-trip property tests, a per-model precision eval and provider JSON mode. The defects it fixed and the limits it leaves are in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
 
 ### Tester tasks (the MVP's acceptance script)
 
@@ -122,8 +125,8 @@ Updated 2026-10-28. The first set of defaults was replaced after the product own
 **In scope:**
 - **Optional trial provider** (moved from M1): only if M1 shows that creating an API key is the main reason testers drop out. A small Cloudflare Worker at `/api/llm/v1` forwards to DeepSeek with a server-held key, behind a Turnstile check, per-IP and per-browser daily caps, and a global daily budget with a friendly "trial is busy, use your own key" fallback.
 - **Privacy page and terms**; an opt-in, anonymous usage counter (events only, never diagram content).
-- **Template gallery** (5–10 common processes) as an extra starting point next to the example chips.
-- **Clarifying questions decision**, using M1 feedback and the live eval's vague-prompt results.
+- **Template gallery.** Six built-in templates already ship on the empty state (trust and precision round); M2 decides whether to grow the set (5–10 common processes) or add a gallery view.
+- **Clarifying questions decision** for vague first prompts, using M1 feedback and the live eval's vague-prompt results. Clarifying questions for ambiguous edits of an existing diagram already ship.
 - **Fixes** from M1 feedback; a refreshed tester kit as an in-app "How it works" page.
 
 **Exit criteria:**

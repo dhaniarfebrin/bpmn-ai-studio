@@ -6,5 +6,6 @@ export const anthropicAdapter: ProviderAdapter = {
   keyUrl: 'https://console.anthropic.com/settings/keys',
   defaultModel: 'claude-sonnet-4-5',
   maxOutputTokens: 16384,
+  jsonMode: 'none',
   supportsImages: true,
 };

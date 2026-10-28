@@ -17,7 +17,13 @@ export function summarizeOps(ops: GraphOp[]): string {
   return parts.join(', ') || t('ops.metadataOnly');
 }
 
-export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): string[] {
+// `max` caps the lines; the rest collapse into one "+N more" line.
+export function describeOps(
+  prev: RichGraph,
+  next: RichGraph,
+  ops: GraphOp[],
+  max = 8,
+): string[] {
   const prevById = new Map(prev.elements.map((element) => [element.id, element] as const));
   const nextById = new Map(next.elements.map((element) => [element.id, element] as const));
   const label = (element: { type: string; id: string; name: string } | undefined) =>
@@ -42,20 +48,25 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
   const prevPools = new Map((prev.pools ?? []).map((pool) => [pool.id, pool] as const));
   const nextPools = new Map((next.pools ?? []).map((pool) => [pool.id, pool] as const));
   for (const pool of nextPools.values()) {
-    if (!prevPools.has(pool.id)) details.push(t('ops.addedPool', { name: pool.name }));
+    const previous = prevPools.get(pool.id);
+    if (!previous) details.push(t('ops.addedPool', { name: pool.name || pool.id }));
+    else if (previous.name !== pool.name) details.push(t('ops.renamedPool', { from: previous.name || previous.id, to: pool.name || pool.id }));
   }
   for (const pool of prevPools.values()) {
-    if (!nextPools.has(pool.id)) details.push(t('ops.removedPool', { name: pool.name }));
+    if (!nextPools.has(pool.id)) details.push(t('ops.removedPool', { name: pool.name || pool.id }));
   }
   const prevLanes = new Map((prev.lanes ?? []).map((lane) => [lane.id, lane] as const));
   const nextLanes = new Map((next.lanes ?? []).map((lane) => [lane.id, lane] as const));
   for (const lane of nextLanes.values()) {
     const previous = prevLanes.get(lane.id);
-    if (!previous) details.push(t('ops.addedLane', { name: lane.name }));
-    else if (previous.name !== lane.name) details.push(t('ops.renamedLane', { from: previous.name, to: lane.name }));
+    if (!previous) details.push(t('ops.addedLane', { name: lane.name || lane.id }));
+    else if (previous.name !== lane.name) details.push(t('ops.renamedLane', { from: previous.name || previous.id, to: lane.name || lane.id }));
   }
   for (const lane of prevLanes.values()) {
-    if (!nextLanes.has(lane.id)) details.push(t('ops.removedLane', { name: lane.name }));
+    if (!nextLanes.has(lane.id)) details.push(t('ops.removedLane', { name: lane.name || lane.id }));
+  }
+  if (prev.process.name !== next.process.name) {
+    details.push(t('ops.renamedProcess', { from: prev.process.name, to: next.process.name }));
   }
   if (prev.process.kind !== next.process.kind) {
     details.push(t('ops.processKind', { kind: next.process.kind }));
@@ -64,13 +75,40 @@ export function describeOps(prev: RichGraph, next: RichGraph, ops: GraphOp[]): s
   for (const op of ops) {
     if (op.kind === 'create-element') details.push(t('ops.addedItem', { what: label(op.element) }));
     else if (op.kind === 'remove-element') details.push(t('ops.removedItem', { what: label(prevById.get(op.id)) }));
-    else if (op.kind === 'update-element') details.push(t('ops.updatedItem', { what: label(nextById.get(op.id)) }));
+    else if (op.kind === 'update-element') {
+      const before = prevById.get(op.id);
+      const after = nextById.get(op.id);
+      const nameOnly = Object.keys(op.patch).every((key) => key === 'name');
+      details.push(
+        nameOnly && before && after
+          ? t('ops.renamedItem', { kind: kindLabel(after.type), from: before.name || before.id, to: after.name || after.id })
+          : t('ops.updatedItem', { what: label(after) }),
+      );
+    }
     else if (op.kind === 'create-flow') details.push(t('ops.addedItem', { what: connection(op.flow) }));
     else if (op.kind === 'remove-flow') details.push(t('ops.removedItem', { what: flowLabel(op.id) }));
     else if (op.kind === 'update-flow') details.push(t('ops.updatedItem', { what: flowLabel(op.id) }));
   }
-  const MAX = 8;
-  return details.length > MAX
-    ? [...details.slice(0, MAX), t('ops.more', { n: details.length - MAX })]
+  return details.length > max
+    ? [...details.slice(0, max), t('ops.more', { n: details.length - max })]
     : details;
+}
+
+const SUMMARY_ITEMS = 3;
+
+// One reply line: the first few changes by name, then a count of the rest.
+// Lane moves and reorders have no line of their own, so they fall back to a generic one.
+export function changedSummary(
+  prev: RichGraph,
+  next: RichGraph,
+  ops: GraphOp[],
+  hasContainerChange: boolean,
+): string | undefined {
+  const lines = describeOps(prev, next, ops, Infinity);
+  const items = lines.length > 0 ? lines : hasContainerChange ? [t('ops.containersLayout')] : [];
+  if (items.length === 0) return undefined;
+  const shown = items.slice(0, SUMMARY_ITEMS).join(', ');
+  return items.length > SUMMARY_ITEMS
+    ? t('chat.changedMore', { items: shown, n: items.length - SUMMARY_ITEMS })
+    : t('chat.changed', { items: shown });
 }

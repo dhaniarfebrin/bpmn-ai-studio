@@ -9,6 +9,9 @@ import {
 } from '@/lib/llmTransport';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
+import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
+import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
+import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ImageAttachment } from '../imageAttachment';
@@ -24,6 +27,12 @@ function looksLikeQuestion(prompt: string): boolean {
   return prompt.includes('?') || QUESTION_RE.test(prompt);
 }
 
+function semanticErrors(graph: RichGraph) {
+  return validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
+    (issue) => issue.severity === 'error',
+  );
+}
+
 // One bounded repair pass when deterministic validation would block the
 // render. The error text is fed back verbatim; a second failure falls
 // through to the normal blocker so the user sees the real issue.
@@ -32,15 +41,13 @@ async function repairIfInvalid(
   graph: RichGraph,
   prompt: string,
 ): Promise<RichGraph> {
-  const semanticErrors = validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
-    (issue) => issue.severity === 'error',
-  );
-  if (semanticErrors.length === 0) return graph;
+  const errors = semanticErrors(graph);
+  if (errors.length === 0) return graph;
   ctx.holdStatus(t('chat.progressRepair'));
   try {
     return await repairRichGraph(
       graph,
-      semanticErrors.map((issue) => issue.message),
+      errors.map((issue) => issue.message),
       prompt,
       ctx.model,
       { signal: ctx.signal },
@@ -52,6 +59,27 @@ async function repairIfInvalid(
   } finally {
     ctx.releaseStatus();
   }
+}
+
+// Change one thing, freeze the rest: the plan's own scope decides what a
+// full-graph reply may change. When freezing would leave no change at all,
+// the scope missed the requested change, so the raw reply wins.
+function freezeOrSkip(
+  base: RichGraph,
+  raw: RichGraph,
+  scope: EditScope | undefined,
+): { graph: RichGraph; frozen: string[]; skipped?: true } {
+  const out = freezeOutOfScope(base, raw, scope, base.meta.lockedNames ?? []);
+  if (out.frozen.length === 0) return out;
+  // The same "nothing changed" test as applyResult: an unrendered in-scope
+  // change (a goal, a role) still counts.
+  const diff = diffGraphs(base, out.graph);
+  if (diff.ops.length === 0 && !diff.containersChanged && sameEditableContent(base, out.graph)) {
+    recordDiagnostic('warn', 'Freeze skipped', `scope incomplete: ${out.frozen.join(', ')}`);
+    return { graph: raw, frozen: [], skipped: true };
+  }
+  recordDiagnostic('info', 'Freeze guard', out.frozen.join(', '));
+  return out;
 }
 
 // The image replaces the diagram, so it never goes through the edit path.
@@ -119,6 +147,8 @@ export async function runModel(
     });
 
   let result: RichGraph;
+  let frozen: string[] = [];
+  let scope: EditScope | undefined;
   if (!baseGraph) {
     result = await analyzeRichGraph(prompt, ctx.model, {
       signal: ctx.signal,
@@ -129,9 +159,19 @@ export async function runModel(
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
       });
-      result = plan.needsFullGraph
-        ? await fullEdit()
-        : applyGraphEditPlan(baseGraph, plan);
+      if (plan.clarify) {
+        if (ctx.signal.aborted) return { kind: 'cancelled' };
+        return { kind: 'clarify', ...plan.clarify };
+      }
+      if (plan.needsFullGraph) {
+        // No scope, no freezing.
+        const out = freezeOrSkip(baseGraph, await fullEdit(), plan.scope);
+        ({ graph: result, frozen } = out);
+        // A skipped freeze means the scope is wrong; do not apply it to the repair either.
+        if (!out.skipped) scope = plan.scope;
+      } else {
+        result = applyGraphEditPlan(baseGraph, plan);
+      }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
       // Invalid ops, a structural request or a provider failure falls back
@@ -142,9 +182,38 @@ export async function runModel(
     result = await fullEdit();
   }
 
-  result = await repairIfInvalid(ctx, result, prompt);
+  const repaired = await repairIfInvalid(ctx, result, prompt);
+  if (repaired !== result && baseGraph && scope) {
+    // The repair reply is a full graph too: hold it to the same scope.
+    const again = freezeOrSkip(baseGraph, repaired, scope);
+    if (
+      again.frozen.length > 0 &&
+      semanticErrors(again.graph).length > 0 &&
+      semanticErrors(repaired).length === 0
+    ) {
+      // A valid diagram beats drift protection: keep the repair's fix.
+      recordDiagnostic(
+        'warn',
+        'Freeze skipped',
+        `repair needed out-of-scope changes: ${again.frozen.join(', ')}`,
+      );
+      frozen = [];
+      result = repaired;
+    } else {
+      frozen = again.skipped ? [] : [...new Set([...frozen, ...again.frozen])];
+      result = again.graph;
+    }
+  } else {
+    result = repaired;
+  }
+  // The model never sees the canvas name locks (stripForEdit clears meta), so
+  // carry them over from the base graph; applyResult stores result.meta.
+  const lockedNames = baseGraph?.meta.lockedNames;
+  if (lockedNames) result = { ...result, meta: { ...result.meta, lockedNames } };
 
   // A cancel can land after the last model call returned; apply nothing then.
   if (ctx.signal.aborted) return { kind: 'cancelled' };
-  return { kind: 'graph', graph: result };
+  return frozen.length > 0
+    ? { kind: 'graph', graph: result, frozen: frozen.length }
+    : { kind: 'graph', graph: result };
 }

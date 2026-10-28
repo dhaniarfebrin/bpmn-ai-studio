@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Info, X } from 'lucide-react';
 import type { CompletionNotice } from '../types';
 import { useT } from '@/i18n';
 
@@ -55,6 +55,8 @@ export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
   }, [notice]);
 
   if (!notice) return null;
+  // "Nothing changed" is not a success: no green check, a neutral info look.
+  const neutral = notice.kind === 'no-change';
 
   return (
     <div
@@ -62,8 +64,14 @@ export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
       aria-live="polite"
       className="absolute top-20 left-1/2 z-30 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2"
     >
-      <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-lg">
-        <CheckCircle2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600" />
+      <div
+        className={`flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-lg ${neutral ? 'border-slate-200' : 'border-emerald-200'}`}
+      >
+        {neutral ? (
+          <Info data-icon="info" className="mt-0.5 h-5 w-5 flex-shrink-0 text-slate-500" />
+        ) : (
+          <CheckCircle2 data-icon="success" className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600" />
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-slate-900">{notice.title}</p>
           {notice.detail && (

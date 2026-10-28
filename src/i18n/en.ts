@@ -355,4 +355,33 @@ export const en = {
 
   // tester polish: lock canvas buttons while the assistant works
   'canvas.lockedWhileBusy': 'Wait for the assistant to finish, or cancel it first',
+
+  // container edits: review summary when only pools, lanes or the process change
+  'ops.containersOnly': 'pool or lane changes',
+
+  // D2 templates: start from a ready-made process, no API key needed
+  'templates.heading': 'Or start from a template',
+  'settings.startFromTemplate': 'Use a template',
+  'snapshot.beforeTemplate': 'Before loading the template {title}',
+  'dialog.template.title': 'Replace the canvas with a template?',
+  'dialog.template.body':
+    'The template "{title}" will replace what is on the canvas, including manual edits.',
+  'dialog.template.confirm': 'Replace with template',
+  'chat.templateTitle': 'Template loaded',
+  'chat.templateLoaded':
+    'Loaded the template "{title}". Edit it on the canvas, or describe a change in the prompt box.',
+  // trust and precision A-state: honest no-change outcome
+  'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
+  // Task B: freeze guard note after a full-graph edit
+  'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
+  // Task D1: clarifying question options
+  'chat.clarifyOptions': 'Pick one to continue',
+  // Task C1: one-line summary of what the assistant changed
+  'chat.changed': 'Changed: {items}',
+  'chat.changedMore': 'Changed: {items} (+{n} more)',
+  // Final review M3: plainer "Changed:" items
+  'ops.renamedPool': 'Renamed pool "{from}" to "{to}"',
+  'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
+  'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
+  'ops.containersLayout': 'Pool or lane layout',
 } as const;

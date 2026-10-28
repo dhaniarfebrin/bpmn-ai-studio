@@ -215,8 +215,8 @@ export const RICH_GRAPH_OPS_PROMPT = `You edit an existing BPMN RichGraph by ret
 
 Return one of these shapes:
 
-1. Full-graph fallback when the change affects pools, lanes, process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, or more than 8 operations:
-{"needsFullGraph": true}
+1. Full-graph fallback when the change affects process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, or more than 8 operations:
+{"needsFullGraph": true, "scope": {"elements": ["id-you-will-change"], "containers": false}}
 
 2. Local edits:
 {
@@ -227,18 +227,35 @@ Return one of these shapes:
     {"kind":"remove-element","id":"existing-id"},
     {"kind":"create-flow","flow":{"id":"new-flow","from":"a","to":"b","kind":"sequence"}},
     {"kind":"remove-flow","id":"existing-flow"},
-    {"kind":"update-flow","id":"existing-flow","patch":{"label":"approved"}}
+    {"kind":"update-flow","id":"existing-flow","patch":{"label":"approved"}},
+    {"kind":"create-pool","pool":{"id":"new-pool","name":"Client"}},
+    {"kind":"update-pool","id":"existing-pool","patch":{"name":"Customer"}},
+    {"kind":"remove-pool","id":"existing-pool"},
+    {"kind":"create-lane","lane":{"id":"new-lane","name":"Legal","order":0,"poolId":"pool-id"}},
+    {"kind":"update-lane","id":"existing-lane","patch":{"name":"Finance","order":1,"poolId":"pool-id","parentLaneId":"lane-id"}},
+    {"kind":"remove-lane","id":"existing-lane"},
+    {"kind":"update-process","patch":{"name":"Order handling"}}
   ]
 }
+
+3. Clarifying question, only when the request is genuinely ambiguous in this graph (e.g. "rename the pool" when there are two pools, or "remove the approval step" when two steps match):
+{"clarify": {"question": "Which pool should I rename?", "options": ["Customer", "Supplier"]}}
 
 [HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
 
 Rules:
 - Write the "description" in the same language as the user's request; ids and BPMN type names stay English.
-- Preserve existing ids. Generate unique short ids for new elements/flows.
-- Only include changed fields in "patch".
+- Preserve existing ids. Generate unique short ids for new elements/flows/pools/lanes.
+- Only include changed fields in "patch". Pool and process patches may only set "name"; lane patches may only set "name", "order", "poolId" and "parentLaneId".
 - A new element must have id, type, name and laneId when the graph has lanes.
 - A new flow must reference existing or newly created element ids; remove attached flows when removing an element.
-- Do not include layout/coordinates, meta, editHistory, pools, lanes, or the full graph.
-- If the request is ambiguous or needs a structural change, return {"needsFullGraph": true}.
+- Pools, lanes and the process name are edited with the pool, lane and process ops above. Remove or move a pool's lanes before "remove-pool"; move or remove a lane's elements and child lanes before "remove-lane".
+- A graph without pools is one implicit pool. To add a second pool, first "create-pool" for the existing process, set every existing lane's "poolId" to it with "update-lane", then create the new pool. A plan that adds pools but leaves a lane without "poolId" is rejected.
+  Example on a graph without pools: [{"kind":"create-pool","pool":{"id":"pool_main","name":"<process name>"}},{"kind":"update-lane","id":"<each lane>","patch":{"poolId":"pool_main"}},{"kind":"create-pool","pool":{"id":"pool_client","name":"Client"}}]
+- Lane "order" is the position among lanes with the same pool and parent (0 = topmost). Setting a lane's "order" moves it to that slot and shifts its siblings, so one "update-lane" moves a lane, e.g. to the top with "order": 0. Moving a lane to another pool moves its child lanes with it.
+- When pools exist, the visible diagram name is the pool's name: rename the pool with "update-pool", not the process.
+- Do not include layout/coordinates, meta, editHistory, or the full graph.
+- If the request needs a structural change, return the full-graph fallback.
+- Use "clarify" only when a pool, lane or step the request names matches two or more items in this graph, or the request refers to one without saying which ("the pool" when there are two). An open-ended request ("add error handling", "add an approval step") is NOT ambiguous: make a reasonable edit or use the full-graph fallback as usual. The question names the ambiguity in the same language as the user's request; "options" lists 2-4 distinct, short plain-language choices that each pick one item (e.g. the pool or step name; tell same-named items apart by lane or neighbouring step). Never ask to confirm a clear request: if only one reading fits, make the edit.
+- The full-graph fallback MUST carry "scope": "elements" lists the ids of every existing element, pool or lane the request changes, and "containers" is true only when the request adds, removes, renames or reorders pools or lanes or renames the process. Anything outside the scope is kept unchanged.
 - Keep the JSON schema-valid and output only the object.`;

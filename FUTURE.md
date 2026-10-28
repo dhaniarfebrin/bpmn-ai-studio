@@ -6,7 +6,9 @@ The longer-term agent / self-hosted / SaaS architecture, its layer contracts and
 
 **Status (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 180 Vitest tests in 28 files; Playwright lists 67 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
-**Goal of this round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
+**Trust strategy (delivered 2026-10-29):** the follow-on round on `feat/trust-precision` made the assistant honest, precise and checkable, in phases A–D: honest no-change outcomes and a state invariant with heal, round-trip property tests, typed container ops with a scope freeze and name locks, change highlighting, a per-model precision eval, clarifying questions, process templates and provider JSON mode. The plan is [docs/superpowers/plans/2026-10-28-trust-and-precision.md](docs/superpowers/plans/2026-10-28-trust-and-precision.md); the defects it fixed and the limits it leaves are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Final run: `bun run test` passes 16 selfcheck files and 984 Vitest tests in 64 files; Playwright lists 85 E2E tests. Two items need a key and stay with the product owner: `bun run eval:live` for the precision scenarios and a JSON mode smoke test on DeepSeek (see Deferred release gates).
+
+**Goal of the future-development round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
 
 ## Guardrails
 
@@ -154,7 +156,7 @@ The incremental path came first (2026-10-24). Position preservation for the full
 
 ## Roadmap
 
-Ordered; each phase shipped working software. All ten phases are done.
+Ordered; each phase shipped working software. All eleven phases are done.
 
 1. **Fix and polish** — D1–D5, I1. Done: `42f0662` (I1 split), `40d97ac` and `7807934` (sample, title, send label, shared artifact list, canvas-ready import), `9e057a0` (D1 reset), `c255c1b` and `f4380f9` (D3 chrome).
 2. **Hybrid apply** — I6 with its safety net and differential tests. Done: `7812cc5` and `a9e28e3` (target build and verification), `4902cc7` and `b27360a` (generic copy and placement), `f2b4907` and `dab1c51` (differential suite and regression intake).
@@ -169,13 +171,19 @@ Ordered; each phase shipped working software. All ten phases are done.
 8. **Safety for local data** — I10, I11. Done: `a6014fa` and `f0719b8` (I10 PNG export, backup), `384c318` and `9abbf9a` (I11 multi-tab guard).
 9. **Indonesian UI** — U7, following the decision below. Done: `f6e2a0a` and `6c5c519`.
 10. **Documentation consolidation** — README, KNOWN-ISSUES and this file; historical plans moved to `docs/archive/`. Done: the commit `docs: consolidate backlog and archive historical plans`.
+11. **Trust and precision** — phases A–D of [the plan](docs/superpowers/plans/2026-10-28-trust-and-precision.md), on `feat/trust-precision`. Done:
+    - A, honest outcomes and state: `35d18c1`, `a49c290`, `b8709be` (no-change outcome, state invariant, heal); `d48107a`, `46d6103` (property tests, lone lane-less pool).
+    - B, change one thing: `e9c55e1`, `4ba4b4b`, `0343657` (typed container ops, scope freeze, name locks), with safety valves in `47f8ddd`, `369e315`.
+    - C, visible and measured: `8836612` (highlight), `6b5da62` (precision eval).
+    - D, asking and starting: `9ac9cd5`, `687e233` (clarifying questions); `37f97a6`, `bae1af7` (templates); `b2d3088`, `4cba520`, `4711e44` (JSON mode).
+    - Final review fixes: `4e468d6`, `c31d051`.
 
 ### Deferred release gates (user-owned, manual)
 
 - Activate the Cloudflare Pages deployment (`DEPLOY.md`, `wrangler.toml`, `public/_headers` are ready).
 - Enable Cloudflare Access (email one-time PIN) on the production hostname and preview wildcard.
 - Smoke-test the deployed URL in a private window: key, generate, reload, restore, export.
-- Live check with DeepSeek and one image-capable provider, and `bun run eval:live` with a key. Both are deferred to the M1 release gate ([docs/MILESTONES.md](docs/MILESTONES.md) M1 §6) because the coordinator holds no API key. The live check covers:
+- Live check with DeepSeek and one image-capable provider, and `bun run eval:live` with a key (the corpus and, since the trust round, the eight precision scenarios, run once per model you want to compare). Both are deferred to the M1 release gate ([docs/MILESTONES.md](docs/MILESTONES.md) M1 §6) because the coordinator holds no API key. The live check covers:
   1. generate from an example chip;
   2. edit;
   3. manual move plus edit;
@@ -185,12 +193,13 @@ Ordered; each phase shipped working software. All ten phases are done.
   7. backup and restore;
   8. two tabs.
 
-  Diagnostics after the live check must show no `incremental-mismatch` or `incremental-threw` entries. `bun run eval:live` must pass every non-vague corpus entry, and its vague-prompt results feed the clarifying-questions decision.
+  Diagnostics after the live check must show no `incremental-mismatch` or `incremental-threw` entries. `bun run eval:live` must pass every non-vague corpus entry, and its vague-prompt results feed the clarifying-questions decision. The precision results (`eval/results/<date>-<model>.md`) show per model how often an edit touches more than was asked; tune `eval/scenarios.json` after the first run.
+- Smoke-test JSON mode on DeepSeek (generate, edit, ops edit, question) and check the diagnostics for `JSON mode unsupported`. The fallback is proven only against a fake `fetch`, so one real run per JSON-mode provider (OpenAI, DeepSeek, Gemini) is the evidence that is still missing.
 
 ## Decisions (product owner, 2026-10-28)
 
 - **UI language (U7): English and Indonesian.** A small in-repo dictionary, no library. The locale comes from `navigator.language`, with a switch in Settings. Model prompts, diagnostics and ids stay English; model answers follow the user's language (I3).
-- **Clarifying questions for vague prompts: deferred.** Decide after the live eval corpus shows how often vague prompts produce wrong processes. The corpus includes two vague prompts for this.
+- **Clarifying questions for vague prompts: deferred.** Decide after the live eval corpus shows how often vague prompts produce wrong processes. The corpus includes two vague prompts for this. The trust round added clarifying questions only for ambiguous edits of an existing diagram (the ops path); first prompts still never ask.
 
 ## Rabbit holes
 
@@ -198,7 +207,7 @@ Ordered; each phase shipped working software. All ten phases are done.
 2. **Layout pixel-chasing.** Ragged participant edges, content-derived lane heights and cross-plane containment are cosmetic, and the layout library is a pinned alpha. Upgrade only to a stable 2.x after diffing every fixture.
 3. **Full BPMN spec coverage.** Rare types add schema, prompt and emitter weight for no current user. Add a type only with a user and a fixture.
 4. **Tuning the intent regex.** `looksLikeQuestion` is a cheap pre-filter; the LLM classifier decides.
-5. **Structured-output mode across five providers.** Measure retries first (I5).
+5. **Structured-output mode across five providers.** Measure retries first (I5). The trust round shipped JSON mode for OpenAI, DeepSeek and Gemini behind a one-retry fallback; do not extend it to Anthropic or the router without a live measurement.
 6. **Generating huge processes in one call.** Chunked or continued generation fights the output cap and the schema. Guide users to generate the main flow first, then refine (I7).
 7. **Documentation as a second codebase.** Keep three living documents and archive the rest.
 8. **Collaboration without a backend.** Stays parked.
@@ -234,6 +243,37 @@ Small findings accepted during the round. Pick them up only when a related file 
 - **Localization.** `detectLocale` needs a global `navigator` on Node below 21; some tests use `spyOn` without restore; remaining English strings in the Indonesian UI: workspace restore/import errors, provider-model fetch errors (`API Key is required`, the `Skipped:` prefix), `bpmnImport` issue texts, `canvasSync` render errors, the usage `tok` unit, `Unknown error occurred`, unmapped semantic codes, and the bpmn-js properties panel; "router" and "boundary event" are unexplained in id copy.
 - **Onboarding and layout polish.** The empty-state card at `bottom-44` can be overlapped by a tall prompt card; no unit tests for `ChatWindow` hide conditions or the Settings copy; the sample flow F5 routing is cosmetic; an up-to-10 s silent wait for `importBpmnFile` callers (no spinner); no test for the already-registered fast path.
 - **Tests and eval.** `waitForTimeout(500)` before export in the differential suite and a fixed `waitForTimeout(300)` in `reset.spec.ts`; only the "Apply change" dialog is auto-handled in the differential suite; no comment at the `expectIncremental` parse; a second browser context leaks if the second `newContext` rejects; `eval/` is not type-checked by the build; the Worker stub is never restored; boundary assertions lack messages; no log line when `analyze` throws; the language heuristic is crude; the router provider is unsupported in the eval; stray blank lines in `richGraphNormalize.ts` and `tabSync.test.ts`; a long meta literal in `opsSummary.test.ts`; long unformatted lines in `applyVerify.test.ts`; triple-slash node types where `import.meta.glob` is an alternative.
+
+## Parked after the trust and precision round
+
+Findings from the task reviews and the final review that were accepted and not fixed, one line each. The three product-visible limits (participant order after layout, pool name locks, no restore point on a hand-drawn canvas) are also in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) (#13–#15).
+
+- **Typed ops, lone `create-pool`.** On a graph with neither lanes nor pools it wraps the whole process in the new pool, which may not be what the user meant.
+- **Typed ops, lane order.** Several lanes moved into a new pool in non-ascending emit order scramble their sibling order.
+- **Typed ops, cross-pool parents.** A `parentLaneId` that points into another pool is accepted and then dropped by normalize, and a child lane moved alone to another pool loses its parent silently.
+- **Freeze valve, custom attributes.** `stripForEdit` drops custom attributes, so a wrongly scoped element that carries them produces a spurious `update-element` and the safety valve misses.
+- **Freeze valve, element descriptions.** For the same reason an edit that changes only an element description is treated as no-change by `applyResult`, and it trips the valve.
+- **Freeze note after a skipped repair freeze.** A skipped second freeze resets `frozen` to `[]`, so the "Kept N other item(s) unchanged." note is hidden although the first pass froze items.
+- **Name locks, pruning.** Ids of removed items stay in `meta.lockedNames` forever; harmless, but unbounded by anything except the number of renames.
+- **Name locks, evidence.** `e2e/precise-edits.spec.ts` would still pass without the lock, because the freeze alone keeps the typed name; only a unit test proves a lane lock revert.
+- **Reconciled snapshot graph.** It drops fields that are not in the XML (pool `role`, lane `responsibilities`, element and flow `description`), so undoing an import after manual edits restores the canvas without them. This was inherited from `reconcileCanvas`.
+- **Heal once per revision.** The breaker key is `meta.updatedAt`, so a snapshot that shares a revision already healed in the session is checked but not healed again.
+- **Submit during restore or redo.** The prompt is not locked, so a submit between the heal's render and its commit could reconcile a half-healed canvas. The window is tiny and the race pre-dates the round.
+- **Templates, undo to empty.** A template or first diagram loaded onto an empty canvas leaves no Undo; Reset Diagram covers it. Supporting it needs a snapshot schema change and restore-to-null logic.
+- **Clarify tests and size.** No unit test for a cancel during the ops call followed by a clarify, and `useChatLogic.ts` is about 340 lines, over the 300-line rule for new files.
+- **Highlight, clearing.** Any `commandStack.changed` after marking clears the marks, and there is no way to tell a user command from a programmatic one.
+- **Highlight, colour.** The canvas has no dark theme, so one orange is used for both; the arrowhead exemption matches inline style text (`fill: white`, `fill: none`), so a custom fill in another format would turn orange on a highlighted conditional diamond.
+- **Summary line wording.** `Renamed start "…"` and `Renamed end "…"` use the bare kind label, and a process rename on a graph with pools prints a "Renamed process" line although the canvas shows no change.
+- **Applied outcome type.** `changedIds` and `changedSummary` are optional on the `applied` outcome because `applyImage` returns neither.
+- **Ops result warnings.** Normalize warnings with a visible code now reach the warning list (`syncWarnings`) for an ops result, as they already did for a full edit.
+- **JSON mode, tests and naming.** No test distinguishes validating the normalized graph from the raw one in `applyGraphEditPlan`; the `'openai'` and `'gemini'` values of `jsonMode` are never branched on (a boolean would do); `llmTransport.ts` is about 385 lines, already over the limit before the round.
+- **Property tests.** `graphDiff.property.test.ts` compares the raw applied result with `normalizeRichGraph(after)` and passes only because its bases are already normalized; a black-box pool (lane-less beside laned pools) gets a synthetic lane named after the pool when the canvas is re-imported.
+- **Test size.** `runModel.test.ts` is 308 lines, and the I1 incremental-eligibility assertion is an inline boolean rather than a drive through `applyResult`.
+- **Precision eval.** A move step checks that the element changed, not that it landed in the named lane; a same-day rerun with the same model overwrites its results file; the clarify scoring change has no automated red test because it needs a key.
+
+## Follow-up ideas
+
+- **Restore participant order after auto-layout instead of rejecting.** `bpmn-auto-layout` reorders pools by message-flow score, so about 12% of multi-pool graphs with message flows fail `validateLayoutXml` (`participant-order`) and fall back to base geometry with an amber warning (KNOWN-ISSUES #13). Instead of rejecting, reorder the laid-out participants back to the declared order in `src/lib/autoLayout.ts` and re-validate. Check it against `participant-order.bpmn` and the round-trip property test, which can then drop its `participant-order` allowance.
 
 ## Definition of done for this round
 

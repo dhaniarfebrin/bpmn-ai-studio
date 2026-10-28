@@ -55,7 +55,7 @@ export function resolveScopes(
       usedProcessIds.add(processId);
       const pool: RichGraphPool = {
         id: participant.id ?? `Pool_${processId}`,
-        name: text(participant, 'name') ?? text(process, 'name') ?? processId,
+        name: text(participant, 'name') ?? text(process, 'name') ?? '',
       };
       pools.push(pool);
       scopes.push({ process, pool, poolId: pool.id, firstLaneId: undefined });

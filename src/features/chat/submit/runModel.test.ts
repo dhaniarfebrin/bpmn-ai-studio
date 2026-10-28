@@ -1,6 +1,7 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { clearDiagnostics, getDiagnostics } from '@/lib/diagnostics';
 
 vi.mock('@/lib/llmTransport', () => ({
   analyzeRichGraph: vi.fn(),
@@ -17,6 +18,7 @@ import {
   editRichGraph,
   explainRichGraph,
   proposeGraphOps,
+  repairRichGraph,
 } from '@/lib/llmTransport';
 import { runModel } from './runModel';
 import type { SubmitContext } from './types';
@@ -112,5 +114,195 @@ describe('runModel', () => {
     controller.abort();
 
     expect(await pending).toEqual({ kind: 'cancelled' });
+  });
+
+  it('freezes drift outside the scope of a full-graph plan', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: ['task_review'], containers: false },
+    });
+    const edited = graph('Approve');
+    edited.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    const names = outcome.graph.elements.map((element) => element.name);
+    expect(names).toEqual(['Start', 'Approve', 'End']);
+    expect(outcome.frozen).toBe(1);
+    expect(getDiagnostics().some((entry) => entry.message === 'Freeze guard' && entry.detail === 'end')).toBe(true);
+  });
+
+  it('does not freeze a full-graph edit without a scope', async () => {
+    const edited = graph('Approve');
+    edited.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+  });
+
+  it('keeps the canvas name locks of the base graph', async () => {
+    const base = graph();
+    base.meta.lockedNames = ['task_review'];
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: base,
+    });
+
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.graph.meta.lockedNames).toEqual(['task_review']);
+  });
+
+  it('skips the freeze when it would revert the only change', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: [], containers: false },
+    });
+    const edited = graph('Approve');
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+    expect(
+      getDiagnostics().some(
+        (entry) => entry.level === 'warn' && entry.message === 'Freeze skipped' && entry.detail?.includes('task_review'),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the freeze when the in-scope change does not render', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: [], containers: true },
+    });
+    const edited = graph();
+    edited.process.goal = 'Ship within a day';
+    edited.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Set the process goal to ship within a day',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.graph.process.goal).toBe('Ship within a day');
+    expect(outcome.graph.elements.map((element) => element.name)).toEqual(['Start', 'Review', 'End']);
+    expect(outcome.frozen).toBe(1);
+  });
+
+  it('freezes drift the repair pass adds and recounts', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: ['start', 'task_review'], containers: false },
+    });
+    const edited = graph('Approve');
+    // A broken, in-scope start event makes the repair pass run.
+    edited.elements[0] = { ...edited.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+    const repaired = graph('Approve');
+    repaired.elements.find((element) => element.id === 'end')!.name = 'Finished';
+    vi.mocked(repairRichGraph).mockResolvedValue(repaired);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(repairRichGraph).toHaveBeenCalledTimes(1);
+    if (outcome.kind !== 'graph') throw new Error(`unexpected ${outcome.kind}`);
+    expect(outcome.graph.elements.map((element) => element.name)).toEqual(['Start', 'Approve', 'End']);
+    expect(outcome.frozen).toBe(1);
+  });
+
+  it('keeps a repair fix outside the scope when freezing it would block the render', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      needsFullGraph: true,
+      scope: { elements: ['task_review'], containers: false },
+    });
+    // The start event is already broken and outside the scope.
+    const broken = (taskName: string) => {
+      const value = graph(taskName);
+      value.elements[0] = { ...value.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+      return value;
+    };
+    vi.mocked(editRichGraph).mockResolvedValue(broken('Approve'));
+    const repaired = graph('Approve');
+    vi.mocked(repairRichGraph).mockResolvedValue(repaired);
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: broken('Review'),
+    });
+
+    expect(repairRichGraph).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({ kind: 'graph', graph: repaired });
+    expect(
+      getDiagnostics().some(
+        (entry) =>
+          entry.level === 'warn' &&
+          entry.message === 'Freeze skipped' &&
+          entry.detail === 'repair needed out-of-scope changes: start',
+      ),
+    ).toBe(true);
+  });
+  it('returns a clarifying question without editing or repairing anything', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      clarify: { question: 'Which pool should I rename?', options: ['Customer', 'Supplier'] },
+    });
+
+    const outcome = await runModel(context(), {
+      prompt: 'rename the pool to Partner',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({
+      kind: 'clarify',
+      question: 'Which pool should I rename?',
+      options: ['Customer', 'Supplier'],
+    });
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(repairRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('applies a clear ops plan without asking', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'update-element', id: 'task_review', patch: { name: 'Approve' } }],
+    });
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome.kind).toBe('graph');
+    expect(editRichGraph).not.toHaveBeenCalled();
   });
 });

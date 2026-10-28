@@ -39,14 +39,21 @@ export type CanvasSync = {
 export type ModelOutcome =
   | { kind: 'cancelled' }
   | { kind: 'answer'; text: string }
+  // The request is ambiguous: ask, change nothing.
+  | { kind: 'clarify'; question: string; options: string[] }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
-  | { kind: 'graph'; graph: RichGraph };
+  // frozen: how many out-of-scope items the freeze guard kept unchanged.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number };
 
-// 'applied' and 'declined' already posted their chat message; 'failed' carries
-// the render error text for the hook to show with a retry.
+// 'applied', 'declined' and 'no-change' already posted their chat message;
+// 'no-change' wrote nothing because the result equals the base. 'failed' carries
+// the render error text for the hook to show with a retry. 'applied' from an
+// edit carries the canvas ids to highlight and the "Changed: ..." line for the
+// reply; the image path has neither.
 export type ApplyOutcome =
   | { kind: 'cancelled' }
   | { kind: 'declined' }
   | { kind: 'failed'; renderError: string }
-  | { kind: 'applied' };
+  | { kind: 'no-change' }
+  | { kind: 'applied'; changedIds?: string[]; changedSummary?: string };

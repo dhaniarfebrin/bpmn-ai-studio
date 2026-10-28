@@ -1,17 +1,57 @@
-import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
+import {
+  RichGraph,
+  type RichGraph as RichGraphType,
+  type RichGraphLane,
+  type RichGraphPool,
+} from './richGraphSchema';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
 import type { GraphOp } from './graphDiff';
+import type { EditScope } from './editScope';
+
+// Model-facing container ops. GraphOp (graphDiff) stays element/flow only.
+export type ContainerOp =
+  | { kind: 'create-pool'; pool: RichGraphPool }
+  | { kind: 'update-pool'; id: string; patch: { name?: string } }
+  | { kind: 'remove-pool'; id: string }
+  | { kind: 'create-lane'; lane: RichGraphLane }
+  | {
+      kind: 'update-lane';
+      id: string;
+      patch: { name?: string; order?: number; poolId?: string; parentLaneId?: string };
+    }
+  | { kind: 'remove-lane'; id: string }
+  | { kind: 'update-process'; patch: { name?: string } };
+
+export type EditPlanOp = GraphOp | ContainerOp;
 
 export interface GraphEditPlan {
   description?: string;
-  ops?: GraphOp[];
+  ops?: EditPlanOp[];
   needsFullGraph?: boolean;
+  scope?: EditScope;
+  // Set only when the request is genuinely ambiguous; the caller asks instead of editing.
+  clarify?: { question: string; options: string[] };
 }
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+// A malformed scope is dropped: no scope means no freezing.
+function parseScope(value: unknown): EditScope | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { elements, containers } = value as Record<string, unknown>;
+  if (!Array.isArray(elements) || !elements.every((id) => typeof id === 'string')) return undefined;
+  if (typeof containers !== 'boolean') return undefined;
+  return { elements, containers };
+}
+
+function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): void {
+  if (!patch || typeof patch !== 'object') fail(`${kind}: patch must be an object.`);
+  const extra = Object.keys(patch).filter((key) => !allowed.includes(key));
+  if (extra.length > 0) fail(`${kind}: cannot change ${extra.join(', ')}.`);
 }
 
 export function parseGraphEditPlan(text: string): GraphEditPlan {
@@ -23,12 +63,56 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   }
   if (!raw || typeof raw !== 'object') fail('Edit plan must be an object.');
   const record = raw as Record<string, unknown>;
-  if (record.needsFullGraph === true) return { needsFullGraph: true };
+  // null counts as absent: JSON modes often emit null for unused keys.
+  if (record.clarify != null) {
+    const { question, options } = record.clarify as Record<string, unknown>;
+    const choices = Array.isArray(options)
+      ? [...new Set(options.map((option) => (typeof option === 'string' ? option.trim() : '')))]
+      : [];
+    const valid =
+      typeof question === 'string' && question.trim() !== '' &&
+      choices.length >= 2 && choices.length <= 4 && !choices.includes('');
+    if (!valid) fail('Edit plan "clarify" needs a question and 2-4 distinct options.');
+    return { clarify: { question: question.trim(), options: choices } };
+  }
+  if (record.needsFullGraph === true) {
+    const scope = parseScope(record.scope);
+    return scope ? { needsFullGraph: true, scope } : { needsFullGraph: true };
+  }
   if (!Array.isArray(record.ops)) fail('Edit plan needs an "ops" array.');
   return {
     ...(typeof record.description === 'string' ? { description: record.description } : {}),
     ops: record.ops as GraphOp[],
   };
+}
+
+// Siblings share a pool and a parent. The lane takes the requested slot and
+// the others keep their relative order, so a taken order shifts, never ties.
+function placeLane(lanes: RichGraphLane[], lane: RichGraphLane, order: number): void {
+  const siblings = lanes
+    .filter((other) => other !== lane && other.poolId === lane.poolId && other.parentLaneId === lane.parentLaneId)
+    .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const slot = Number.isInteger(order) ? Math.max(0, Math.min(order, siblings.length)) : siblings.length;
+  siblings.splice(slot, 0, lane);
+  siblings.forEach((sibling, index) => {
+    sibling.order = index;
+  });
+}
+
+function checkLaneParent(kind: string, lanes: RichGraphLane[], lane: RichGraphLane): void {
+  const seen = new Set<string>();
+  let id = lane.parentLaneId;
+  while (id !== undefined) {
+    if (id === lane.id || seen.has(id)) fail(`${kind}: lane ${lane.id} would form a parent cycle`);
+    seen.add(id);
+    const parentId: string = id;
+    id = lanes.find((candidate) => candidate.id === parentId)?.parentLaneId;
+  }
+}
+
+function descendants(lanes: RichGraphLane[], lane: RichGraphLane): RichGraphLane[] {
+  const children = lanes.filter((child) => child.parentLaneId === lane.id);
+  return [...children, ...children.flatMap((child) => descendants(lanes, child))];
 }
 
 /**
@@ -43,6 +127,14 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   const next = structuredClone(current);
   const elements = next.elements;
   const flows = next.flows;
+  const pools = (next.pools ??= []);
+  const lanes = (next.lanes ??= []);
+  const takenId = (id: string) =>
+    [elements, flows, lanes, pools].some((list) => list.some((item) => item.id === id));
+  const findPool = (kind: string, id: string) =>
+    pools.find((pool) => pool.id === id) ?? fail(`${kind}: missing pool ${id}`);
+  const findLane = (kind: string, id: string) =>
+    lanes.find((lane) => lane.id === id) ?? fail(`${kind}: missing lane ${id}`);
 
   for (const op of plan.ops) {
     if (!op || typeof op !== 'object') fail('Invalid operation.');
@@ -91,19 +183,90 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         Object.assign(flow, op.patch);
         break;
       }
+      case 'create-pool': {
+        if (takenId(op.pool.id)) fail(`create-pool: duplicate id ${op.pool.id}`);
+        pools.push(structuredClone(op.pool));
+        next.process.kind = 'collaboration';
+        break;
+      }
+      case 'update-pool': {
+        checkPatch(op.kind, op.patch, ['name']);
+        Object.assign(findPool(op.kind, op.id), op.patch);
+        break;
+      }
+      case 'remove-pool': {
+        const pool = findPool(op.kind, op.id);
+        if (lanes.some((lane) => lane.poolId === pool.id)) {
+          fail(`remove-pool: pool ${pool.id} still has lanes`);
+        }
+        pools.splice(pools.indexOf(pool), 1);
+        if (pools.length === 0) next.process.kind = 'process';
+        break;
+      }
+      case 'create-lane': {
+        if (takenId(op.lane.id)) fail(`create-lane: duplicate id ${op.lane.id}`);
+        if (op.lane.poolId !== undefined) findPool(op.kind, op.lane.poolId);
+        if (op.lane.parentLaneId !== undefined) findLane(op.kind, op.lane.parentLaneId);
+        const lane = structuredClone(op.lane);
+        lanes.push(lane);
+        placeLane(lanes, lane, lane.order);
+        break;
+      }
+      case 'update-lane': {
+        checkPatch(op.kind, op.patch, ['name', 'order', 'poolId', 'parentLaneId']);
+        const lane = findLane(op.kind, op.id);
+        if (op.patch.poolId !== undefined) findPool(op.kind, op.patch.poolId);
+        if (op.patch.parentLaneId !== undefined) findLane(op.kind, op.patch.parentLaneId);
+        const { order, ...placement } = op.patch;
+        if (order !== undefined && !Number.isInteger(order)) fail(`${op.kind}: order must be an integer`);
+        const poolMoved = placement.poolId !== undefined && placement.poolId !== lane.poolId;
+        Object.assign(lane, placement);
+        checkLaneParent(op.kind, lanes, lane);
+        // Child lanes move with their parent.
+        if (poolMoved) for (const child of descendants(lanes, lane)) child.poolId = lane.poolId;
+        if (order !== undefined || placement.poolId !== undefined || placement.parentLaneId !== undefined) {
+          placeLane(lanes, lane, order ?? lane.order);
+        }
+        break;
+      }
+      case 'remove-lane': {
+        const lane = findLane(op.kind, op.id);
+        const user =
+          elements.find((element) => element.laneId === lane.id) ??
+          lanes.find((child) => child.parentLaneId === lane.id);
+        if (user) fail(`remove-lane: lane ${lane.id} is still used by ${user.id}`);
+        lanes.splice(lanes.indexOf(lane), 1);
+        break;
+      }
+      case 'update-process': {
+        checkPatch(op.kind, op.patch, ['name']);
+        Object.assign(next.process, op.patch);
+        break;
+      }
       default:
         fail(`Unsupported operation ${(op as { kind?: string }).kind ?? '?'}.`);
     }
   }
 
+  // Normalize would put every lane without a pool into the first pool, so a
+  // lanes-only graph that gains pools must place each lane explicitly.
+  if (!current.pools?.length && pools.length > 0) {
+    const loose = lanes.find((lane) => lane.poolId === undefined);
+    if (loose) fail(`create-pool: lane ${loose.id} needs a poolId once the graph has pools`);
+  }
+
   const elementIds = new Set(elements.map((element) => element.id));
-  const participantIds = new Set((next.pools ?? []).map((pool) => pool.id));
+  const participantIds = new Set(pools.map((pool) => pool.id));
   for (const flow of flows) {
     const known = (id: string) => elementIds.has(id) || participantIds.has(id);
     if (!known(flow.from) || !known(flow.to)) {
       fail(`flow ${flow.id} has a dangling endpoint.`);
     }
   }
+
+  // Keep an absent container list absent, so an element-only plan changes nothing else.
+  if (pools.length === 0 && current.pools === undefined) delete next.pools;
+  if (lanes.length === 0 && current.lanes === undefined) delete next.lanes;
 
   if (plan.description?.trim()) next.description = plan.description.trim();
   next.meta.updatedAt = new Date().toISOString();
@@ -115,10 +278,13 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
     const message = error instanceof Error ? error.message : String(error);
     fail(`Edit plan produced an invalid graph: ${message}`);
   }
+  // Validate what will render, but return the plan's own result, like the
+  // full-edit path: the stored base is unnormalized, so a normalized result
+  // would show normalize's repairs as assistant changes.
   const normalized = normalizeRichGraph(parsed).graph;
   const errors = validateGraphSemantics(normalized).filter((issue) => issue.severity === 'error');
   if (errors.length > 0) {
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
-  return normalized;
+  return parsed;
 }

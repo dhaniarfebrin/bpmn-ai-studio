@@ -1,0 +1,52 @@
+{
+  "id": "purchase-order",
+  "title": {"en": "Purchase order", "id": "Pembelian barang (PO)"},
+  "summary": {"en": "Request, budget check, order to the supplier and payment.", "id": "Permintaan, cek anggaran, pesan ke pemasok, lalu pembayaran."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "A requester asks to buy something. Finance checks the budget, Procurement sends the purchase order to the supplier, receives the goods and the invoice, and Finance pays.", "id": "Pemohon mengajukan pembelian. Keuangan memeriksa anggaran, Pengadaan mengirim pesanan ke pemasok dan menerima barang serta tagihan, lalu Keuangan membayar."},
+    "process": {"id": "process_po", "name": {"en": "Purchase order", "id": "Pembelian barang (PO)"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_company", "name": {"en": "Company", "id": "Perusahaan"}},
+      {"id": "pool_supplier", "name": {"en": "Supplier", "id": "Pemasok"}}
+    ],
+    "lanes": [
+      {"id": "lane_requester", "name": {"en": "Requester", "id": "Pemohon"}, "order": 0, "poolId": "pool_company"},
+      {"id": "lane_procurement", "name": {"en": "Procurement", "id": "Pengadaan"}, "order": 1, "poolId": "pool_company"},
+      {"id": "lane_finance", "name": {"en": "Finance", "id": "Keuangan"}, "order": 2, "poolId": "pool_company"},
+      {"id": "lane_supplier", "name": {"en": "Sales", "id": "Penjualan"}, "order": 0, "poolId": "pool_supplier"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Need to buy something", "id": "Perlu beli barang"}, "laneId": "lane_requester"},
+      {"id": "t_request", "type": "bpmn:UserTask", "name": {"en": "Create purchase request", "id": "Buat permintaan pembelian"}, "laneId": "lane_requester"},
+      {"id": "t_choose", "type": "bpmn:UserTask", "name": {"en": "Check request and pick supplier", "id": "Periksa permintaan dan pilih pemasok"}, "laneId": "lane_procurement"},
+      {"id": "t_budget", "type": "bpmn:UserTask", "name": {"en": "Check budget", "id": "Periksa anggaran"}, "laneId": "lane_finance"},
+      {"id": "g_budget", "type": "bpmn:ExclusiveGateway", "name": {"en": "Budget available?", "id": "Anggaran tersedia?"}, "laneId": "lane_finance"},
+      {"id": "t_po", "type": "bpmn:SendTask", "name": {"en": "Send purchase order", "id": "Kirim pesanan ke pemasok"}, "laneId": "lane_procurement"},
+      {"id": "t_reject", "type": "bpmn:SendTask", "name": {"en": "Notify requester: rejected", "id": "Beri tahu pemohon: ditolak"}, "laneId": "lane_finance"},
+      {"id": "end_rejected", "type": "bpmn:EndEvent", "name": {"en": "Request rejected", "id": "Permintaan ditolak"}, "laneId": "lane_requester"},
+      {"id": "t_receive", "type": "bpmn:ReceiveTask", "name": {"en": "Receive goods and invoice", "id": "Terima barang dan tagihan"}, "laneId": "lane_procurement"},
+      {"id": "t_pay", "type": "bpmn:UserTask", "name": {"en": "Pay the supplier", "id": "Bayar pemasok"}, "laneId": "lane_finance"},
+      {"id": "end_done", "type": "bpmn:EndEvent", "name": {"en": "Purchase completed", "id": "Pembelian selesai"}, "laneId": "lane_finance"},
+      {"id": "s_start", "type": "bpmn:StartEvent", "name": {"en": "Order received", "id": "Pesanan diterima"}, "laneId": "lane_supplier", "eventDefinition": "message"},
+      {"id": "s_ship", "type": "bpmn:SendTask", "name": {"en": "Deliver goods and send invoice", "id": "Kirim barang dan tagihan"}, "laneId": "lane_supplier"},
+      {"id": "s_end", "type": "bpmn:EndEvent", "name": {"en": "Order delivered", "id": "Pesanan terkirim"}, "laneId": "lane_supplier"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_request"},
+      {"id": "f2", "from": "t_request", "to": "t_choose"},
+      {"id": "f3", "from": "t_choose", "to": "t_budget"},
+      {"id": "f4", "from": "t_budget", "to": "g_budget"},
+      {"id": "f5", "from": "g_budget", "to": "t_po", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f6", "from": "g_budget", "to": "t_reject", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f7", "from": "t_reject", "to": "end_rejected"},
+      {"id": "f8", "from": "t_po", "to": "t_receive"},
+      {"id": "f9", "from": "t_receive", "to": "t_pay"},
+      {"id": "f10", "from": "t_pay", "to": "end_done"},
+      {"id": "f11", "from": "s_start", "to": "s_ship"},
+      {"id": "f12", "from": "s_ship", "to": "s_end"},
+      {"id": "m1", "from": "t_po", "to": "s_start", "kind": "message", "label": {"en": "Purchase order", "id": "Pesanan pembelian"}},
+      {"id": "m2", "from": "s_ship", "to": "t_receive", "kind": "message", "label": {"en": "Goods and invoice", "id": "Barang dan tagihan"}}
+    ]
+  }
+}

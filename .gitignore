@@ -67,3 +67,6 @@ blob-report/
 
 # Vitest reporter output
 .vitest/
+
+# Live eval output (eval/README.md)
+eval/results/

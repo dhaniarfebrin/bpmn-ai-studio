@@ -172,4 +172,40 @@ describe('useChatLogic routing', () => {
     expect(result.current.state.isLoading).toBe(false);
     expect(result.current.state.snapshotCount).toBe(0);
   });
+  it('asks a clarifying question without changing the graph, then sends the picked option', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValueOnce({
+      clarify: { question: 'Which task should I rename?', options: ['Review', 'Notify'] },
+    });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    const { result } = await mountAndSettle();
+
+    await submit(result, 'Rename the task to Approve');
+
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(useAppStore.getState().richGraph).toBe(initial);
+    expect(result.current.state.snapshotCount).toBe(0);
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.renderError).toBeNull();
+    expect(result.current.state.lastFailedInput).toBeNull();
+    expect(result.current.state.isLoading).toBe(false);
+    const asked = result.current.state.messages[1];
+    expect(asked).toMatchObject({
+      role: 'assistant',
+      display: 'Which task should I rename?',
+      clarify: { prompt: 'Rename the task to Approve', options: ['Review', 'Notify'] },
+    });
+
+    const focus = vi.fn();
+    await act(async () => {
+      await result.current.actions.pickOption('Rename the task to Approve', 'Review', focus);
+    });
+    expect(focus).toHaveBeenCalledTimes(1);
+
+    expect(vi.mocked(proposeGraphOps).mock.calls.at(-1)?.[1]).toBe('Rename the task to Approve — Review');
+    expect(result.current.state.messages[2]).toMatchObject({
+      role: 'user',
+      display: 'Rename the task to Approve — Review',
+    });
+    expect(useAppStore.getState().richGraph?.elements.find((e) => e.id === 'task_review')?.name).toBe('Approve');
+  });
 });

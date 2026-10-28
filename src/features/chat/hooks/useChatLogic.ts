@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { highlightChanges } from '@/features/bpmn/highlightChanges';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
 import type { ChatMessage, CompletionNotice } from '../types';
@@ -38,6 +39,13 @@ export function useChatLogic() {
   const completionIdRef = useRef(0);
   const { confirmRequest, requestConfirmation, resolveConfirmation } = useConfirmation();
   const abortRef = useRef<AbortController | null>(null);
+  // Cleanup of the canvas highlight for the last applied edit.
+  const highlightRef = useRef<(() => void) | null>(null);
+  const clearHighlight = useCallback(() => {
+    highlightRef.current?.();
+    highlightRef.current = null;
+  }, []);
+  useEffect(() => clearHighlight, [clearHighlight]);
 
   const notifyCompletion = useCallback(
     (notice: Omit<CompletionNotice, 'id'>) => {
@@ -132,7 +140,7 @@ export function useChatLogic() {
 
   const removeAttachment = useCallback(() => setAttachment(null), []);
 
-  const { replaceDiagram } = useBpmnImport({
+  const { replaceDiagram, loadTemplate } = useBpmnImport({
     getModeler,
     setBpmnImporter,
     applied,
@@ -148,24 +156,25 @@ export function useChatLogic() {
     setCompletion,
   });
 
-  const onSubmit = async (onFocusInput?: () => void) => {
-    if ((!input.trim() && !attachment) || !isConfigured || isLoading) return;
-    if (attachment && !currentAdapter.supportsImages) {
+  // `text` sends a picked clarify option instead of the input box (no image).
+  const onSubmit = async (onFocusInput?: () => void, text?: string) => {
+    const image = text === undefined ? attachment : null;
+    const prompt = (text ?? input).trim();
+    if ((!prompt && !image) || !isConfigured || isLoading) return;
+    if (image && !currentAdapter.supportsImages) {
       setRenderError(t('errors.noImages'));
       return;
     }
 
-    const prompt = input.trim();
-    const image = attachment;
-
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = { role: 'user', display: shown, payload: shown };
     updateMessages((prev) => [...prev, userMessage]);
-    setInput('');
+    if (text === undefined) setInput('');
     setIsLoading(true);
     setError(null);
     setRenderError(null);
     setCompletion(null);
+    clearHighlight();
     useAppStore.getState().setBpmnImportWarnings([]);
     const stopProgress = startProgress();
 
@@ -215,6 +224,14 @@ export function useChatLogic() {
         say(t('chat.imageDiscarded'));
         return;
       }
+      if (outcome.kind === 'clarify') {
+        const { question, options } = outcome;
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: question, payload: question, clarify: { prompt, options } },
+        ]);
+        return;
+      }
       if (outcome.kind === 'answer') {
         say(outcome.text);
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
@@ -234,6 +251,27 @@ export function useChatLogic() {
 
       const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
+      // Replies already posted get their extra lines appended in place. An
+      // empty reply (the model gave no description) gets no leading separator.
+      const appendToReply = (text: string, separator: string) =>
+        updateMessages((prev) =>
+          prev.map((message, index) =>
+            index === prev.length - 1 && message.role === 'assistant'
+              ? { ...message, display: message.display.trim() ? `${message.display}${separator}${text}` : text }
+              : message,
+          ),
+        );
+      if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
+        // The freeze guard kept drift out; say so on the reply just posted.
+        appendToReply(t('chat.frozenNote', { count: outcome.frozen }), ' ');
+      }
+      if (applyOutcome.kind === 'applied') {
+        // Apply and its state heal have finished rendering, so the marks stay.
+        if (applyOutcome.changedIds?.length) {
+          highlightRef.current = highlightChanges(modeler, applyOutcome.changedIds);
+        }
+        if (applyOutcome.changedSummary) appendToReply(applyOutcome.changedSummary, '\n');
+      }
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.
       const aborted =
@@ -251,6 +289,9 @@ export function useChatLogic() {
       onFocusInput?.();
     }
   };
+
+  const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
+    onSubmit(onFocusInput, `${prompt} — ${option}`);
 
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.
@@ -289,10 +330,12 @@ export function useChatLogic() {
       resolveConfirmation,
       handleRetry,
       onSubmit,
+      pickOption,
       cancel,
       restorePrevious,
       redoPrevious,
       dismissCompletion,
+      loadTemplate,
     },
   };
 }

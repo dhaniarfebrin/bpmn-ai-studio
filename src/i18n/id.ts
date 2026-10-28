@@ -370,4 +370,33 @@ export const id: Record<keyof typeof en, string> = {
 
   // tester polish: lock canvas buttons while the assistant works
   'canvas.lockedWhileBusy': 'Tunggu asisten selesai, atau batalkan dulu',
+
+  // container edits: review summary when only pools, lanes or the process change
+  'ops.containersOnly': 'perubahan pool atau lane',
+
+  // D2 templates: start from a ready-made process, no API key needed
+  'templates.heading': 'Atau mulai dari template',
+  'settings.startFromTemplate': 'Pakai template',
+  'snapshot.beforeTemplate': 'Sebelum memuat template {title}',
+  'dialog.template.title': 'Ganti kanvas dengan template?',
+  'dialog.template.body':
+    'Template "{title}" akan menggantikan isi kanvas, termasuk hasil edit manual.',
+  'dialog.template.confirm': 'Ganti dengan template',
+  'chat.templateTitle': 'Template dimuat',
+  'chat.templateLoaded':
+    'Template "{title}" dimuat. Edit di kanvas, atau tulis perubahan di kotak prompt.',
+  // trust and precision A-state: honest no-change outcome
+  'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
+  // Task B: freeze guard note after a full-graph edit
+  'chat.frozenNote': '{count} item lain tetap tidak diubah.',
+  // Task D1: clarifying question options
+  'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
+  // Task C1: one-line summary of what the assistant changed
+  'chat.changed': 'Yang berubah: {items}',
+  'chat.changedMore': 'Yang berubah: {items} (+{n} lagi)',
+  // Final review M3: plainer "Changed:" items
+  'ops.renamedPool': 'Mengubah nama pool "{from}" menjadi "{to}"',
+  'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
+  'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
+  'ops.containersLayout': 'Susunan pool atau lane',
 };

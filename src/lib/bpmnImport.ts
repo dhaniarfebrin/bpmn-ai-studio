@@ -62,7 +62,7 @@ export async function importBpmnXml(
     },
     process: {
       id: processId,
-      name: text(primaryProcess, 'name') ?? poolName ?? basename(fileName).replace(/\.bpmn$/i, ''),
+      name: text(primaryProcess, 'name') || poolName || basename(fileName).replace(/\.bpmn$/i, ''),
       kind: pools.length > 0 ? 'collaboration' : 'process',
     },
     ...(pools.length > 0 ? { pools } : {}),

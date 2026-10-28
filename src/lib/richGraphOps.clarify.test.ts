@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { parseGraphEditPlan } from './richGraphOps';
+
+describe('clarify edit plan', () => {
+  it('parses a clarifying question with its options', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({
+        clarify: { question: 'Which pool should I rename?', options: ['Customer', 'Supplier'] },
+      }),
+    );
+    expect(plan).toEqual({
+      clarify: { question: 'Which pool should I rename?', options: ['Customer', 'Supplier'] },
+    });
+  });
+
+  it('rejects a clarify without a question or with fewer than 2 or more than 4 options', () => {
+    const bad = [
+      { question: '', options: ['A', 'B'] },
+      { question: 'Which?', options: ['A'] },
+      { question: 'Which?', options: ['A', 'B', 'C', 'D', 'E'] },
+      { question: 'Which?', options: ['A', ' '] },
+      { question: 'Which?', options: 'A, B' },
+    ];
+    for (const clarify of bad) {
+      expect(() => parseGraphEditPlan(JSON.stringify({ clarify }))).toThrow();
+    }
+  });
+
+  it('treats "clarify": null as absent', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({
+        clarify: null,
+        ops: [{ kind: 'update-pool', id: 'pool_client', patch: { name: 'Customer' } }],
+      }),
+    );
+    expect(plan.clarify).toBeUndefined();
+    expect(plan.ops).toHaveLength(1);
+  });
+
+  it('dedupes options and needs 2 distinct ones', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({ clarify: { question: 'Which?', options: ['Review', ' Review', 'Notify'] } }),
+    );
+    expect(plan.clarify?.options).toEqual(['Review', 'Notify']);
+    expect(() =>
+      parseGraphEditPlan(JSON.stringify({ clarify: { question: 'Which?', options: ['A', 'A'] } })),
+    ).toThrow();
+  });
+
+  it('keeps a clear request as ops, never a clarify', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({
+        description: 'Renamed Client to Customer.',
+        ops: [{ kind: 'update-pool', id: 'pool_client', patch: { name: 'Customer' } }],
+      }),
+    );
+    expect(plan.clarify).toBeUndefined();
+    expect(plan.ops).toHaveLength(1);
+  });
+});

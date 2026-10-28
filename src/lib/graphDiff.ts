@@ -1,4 +1,5 @@
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
+import { stripForEdit } from './richGraphStrip';
 
 export type GraphOp =
   | { kind: 'create-element'; element: RichGraphElement }
@@ -33,7 +34,7 @@ const ELEMENT_FIELDS = [
 const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'condition', 'default'] as const;
 
 // Canonical form so arrays/records compare by value, not identity.
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (value === undefined) return 'undefined';
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -70,10 +71,19 @@ function crossPool(flow: RichGraphFlow, graph: RichGraph): boolean {
   return poolOf(flow.from) !== poolOf(flow.to);
 }
 
+// graphToXml sorts lanes by `order`, so their position in the array is not
+// meaningful: compare them by (poolId, order, id).
+function sortedLanes(graph: RichGraph) {
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return [...(graph.lanes ?? [])].sort(
+    (a, b) => cmp(a.poolId ?? '', b.poolId ?? '') || a.order - b.order || cmp(a.id, b.id),
+  );
+}
+
 export function diffGraphs(
   prev: RichGraph,
   next: RichGraph,
-): { ops: GraphOp[]; structural: boolean } {
+): { ops: GraphOp[]; structural: boolean; containersChanged: boolean } {
   const prevElements = new Map(prev.elements.map((element) => [element.id, element]));
   const nextElements = new Map(next.elements.map((element) => [element.id, element]));
   const prevFlows = new Map(prev.flows.map((flow) => [flow.id, flow]));
@@ -116,8 +126,8 @@ export function diffGraphs(
   const structural =
     canonical((prev.pools ?? []).map((pool) => pool.id)) !==
       canonical((next.pools ?? []).map((pool) => pool.id)) ||
-    canonical((prev.lanes ?? []).map((lane) => lane.id)) !==
-      canonical((next.lanes ?? []).map((lane) => lane.id)) ||
+    canonical(sortedLanes(prev).map((lane) => lane.id)) !==
+      canonical(sortedLanes(next).map((lane) => lane.id)) ||
     prev.process.kind !== next.process.kind ||
     createdFlows.some((flow) => crossPool(flow, next)) ||
     removedFlows.some((flow) => crossPool(flow, prev)) ||
@@ -134,17 +144,53 @@ export function diffGraphs(
     ...updatedFlows.map(({ id, patch }): GraphOp => ({ kind: 'update-flow', id, patch })),
   ];
 
-  return { ops, structural };
+  return { ops, structural, containersChanged: !sameContainers(prev, next) };
 }
 
 // Pools, lanes and process identity are outside GraphOp: a change to any of
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
+// Only fields the canvas renders count; descriptions and roles never re-render.
+// The process name renders only without pools (the pool name wins otherwise).
+// Without names the key is the container structure: renaming keeps every shape
+// where it is, so manual positions can be restored after the re-render.
+function containerKey(graph: RichGraph, withNames: boolean): string {
+  const name = (value: string) => (withNames ? value : undefined);
+  const hasPools = (graph.pools ?? []).length > 0;
+  return canonical({
+    pools: (graph.pools ?? []).map((pool) => ({ id: pool.id, name: name(pool.name) })),
+    lanes: sortedLanes(graph).map((lane) => ({
+      id: lane.id,
+      name: name(lane.name),
+      order: lane.order,
+      poolId: lane.poolId,
+      parentLaneId: lane.parentLaneId,
+    })),
+    process: {
+      id: graph.process.id,
+      name: hasPools ? undefined : name(graph.process.name),
+      kind: graph.process.kind,
+    },
+  });
+}
+
 export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
-  return (
-    canonical(prev.pools ?? []) === canonical(next.pools ?? []) &&
-    canonical(prev.lanes ?? []) === canonical(next.lanes ?? []) &&
-    prev.process.id === next.process.id &&
-    prev.process.kind === next.process.kind
-  );
+  return containerKey(prev, true) === containerKey(next, true);
+}
+
+export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolean {
+  return containerKey(prev, false) === containerKey(next, false);
+}
+
+// diffGraphs ignores fields that never render (descriptions, roles, goals).
+// Those are still real edits, so compare everything the model can edit. The
+// model's own summary (`description`) is not content.
+export function sameEditableContent(a: RichGraph, b: RichGraph): boolean {
+  try {
+    const key = (g: RichGraph) =>
+      canonical(JSON.parse(JSON.stringify({ ...stripForEdit(g), description: '' })));
+    return key(a) === key(b);
+  } catch {
+    return false;
+  }
 }

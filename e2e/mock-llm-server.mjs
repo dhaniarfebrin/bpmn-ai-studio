@@ -164,6 +164,49 @@ function editGraph(state, request) {
     state.description = 'Added a Notify Legal service task.';
     return state;
   }
+  // Task B drift: renames the requested task, plus an unrelated task and a
+  // lane the plan's scope does not cover. The freeze guard must revert those.
+  if (request.includes('with drift')) {
+    for (const element of state.elements) {
+      if (element.name === 'Review') element.name = 'Inspect';
+      else if (element.type.endsWith('Task')) element.name = `${element.name} (drifted)`;
+    }
+    const lane = state.lanes?.find((candidate) => candidate.name === 'Approve');
+    if (lane) lane.name = 'Drifted lane';
+    state.description = 'Renamed Review to Inspect.';
+    return state;
+  }
+  // Container-only edits. The rename branch comes first: the chat history in
+  // a later request still contains the add prompt.
+  if (request.includes('rename the pool Client to Customer')) {
+    const pool = state.pools?.find((candidate) => candidate.name === 'Client');
+    if (pool) pool.name = 'Customer';
+    state.description = 'Renamed the pool Client to Customer.';
+    return state;
+  }
+  if (request.includes('rename the empty pool to Client')) {
+    // "Empty" means no element sits in one of its lanes, so the handler does
+    // not depend on what name the importer gives a nameless participant.
+    const lanePool = new Map((state.lanes ?? []).map((lane) => [lane.id, lane.poolId]));
+    const used = new Set(state.elements.map((element) => lanePool.get(element.laneId)));
+    const pool = state.pools?.find((candidate) => !used.has(candidate.id));
+    if (pool) pool.name = 'Client';
+    state.description = 'Renamed the empty pool to Client.';
+    return state;
+  }
+  if (request.includes('add an empty pool called Client')) {
+    if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
+      // A lanes-only diagram is one implicit pool: make it explicit first.
+      if (!state.pools?.length) {
+        state.pools = [{ id: 'pool_main', name: state.process.name }];
+        for (const lane of state.lanes ?? []) lane.poolId ??= 'pool_main';
+      }
+      state.pools.push({ id: 'pool_client', name: 'Client' });
+      state.process.kind = 'collaboration';
+    }
+    state.description = 'Added an empty Client pool.';
+    return state;
+  }
   const task = state.elements.find((element) => element.id === 'new_task_e2e');
   if (task && request.includes('Final Check')) task.name = 'Final Check';
   state.description = 'Updated the requested task.';
@@ -265,6 +308,30 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('small JSON edit plan')) {
+    // Task D1: "rename the pool to X" names no pool. With one pool it is clear
+    // and applies; with two or more the mock asks which. A follow-up
+    // "rename the pool to X — <pool name>" picks the pool. Match the [REQ]
+    // only: the [HISTORY] block still holds earlier prompts.
+    const req = user.slice(user.lastIndexOf('[REQ]') + '[REQ]'.length).trim();
+    const poolRename = req.match(/^rename the pool to (.+?)(?: — (.+))?$/);
+    if (poolRename && state?.pools?.length) {
+      const [, name, picked] = poolRename;
+      const pools = state.pools;
+      const target = picked ? pools.find((pool) => pool.name === picked) : pools.length === 1 ? pools[0] : undefined;
+      if (target) {
+        send(res, JSON.stringify({
+          description: `Renamed the pool ${target.name} to ${name}.`,
+          ops: [{ kind: 'update-pool', id: target.id, patch: { name } }],
+        }));
+        return;
+      }
+      if (!picked) {
+        send(res, JSON.stringify({
+          clarify: { question: 'Which pool should I rename?', options: pools.slice(0, 4).map((pool) => pool.name) },
+        }));
+        return;
+      }
+    }
     if (user.includes("new lane called 'Legal'") || user.includes('break semantic')) {
       send(res, JSON.stringify({ needsFullGraph: true }));
       return;
@@ -451,6 +518,40 @@ const server = http.createServer(async (req, res) => {
             element: { id: 'group_review', type: 'bpmn:Group', name: 'Review group' },
           },
         ],
+      }));
+      return;
+    }
+    // Task B: container edits as typed ops. The rename branch comes first:
+    // the chat history in a later request still contains the add prompt.
+    if (user.includes('rename the pool Client to Customer') && state?.pools) {
+      const pool = state.pools.find((candidate) => candidate.name === 'Client');
+      if (pool) {
+        send(res, JSON.stringify({
+          description: 'Renamed the pool Client to Customer.',
+          ops: [{ kind: 'update-pool', id: pool.id, patch: { name: 'Customer' } }],
+        }));
+        return;
+      }
+    }
+    if (user.includes('add an empty pool called Client') && state?.elements
+      && !state.pools?.some((pool) => pool.id === 'pool_client')) {
+      const ops = [];
+      // A lanes-only diagram is one implicit pool: make it explicit first.
+      if (!state.pools?.length) {
+        ops.push({ kind: 'create-pool', pool: { id: 'pool_main', name: state.process.name } });
+        for (const lane of state.lanes ?? []) {
+          ops.push({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } });
+        }
+      }
+      ops.push({ kind: 'create-pool', pool: { id: 'pool_client', name: 'Client' } });
+      send(res, JSON.stringify({ description: 'Added an empty Client pool.', ops }));
+      return;
+    }
+    if (user.includes('with drift') && state?.elements) {
+      const target = state.elements.find((element) => element.name === 'Review');
+      send(res, JSON.stringify({
+        needsFullGraph: true,
+        scope: { elements: target ? [target.id] : [], containers: false },
       }));
       return;
     }

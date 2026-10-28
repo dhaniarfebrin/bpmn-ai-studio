@@ -1,0 +1,43 @@
+{
+  "id": "customer-complaint",
+  "title": {"en": "Customer complaint", "id": "Keluhan pelanggan"},
+  "summary": {"en": "Log it, then solve it on the spot or escalate it.", "id": "Catat, lalu selesaikan langsung atau eskalasi ke supervisor."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "Customer service logs a complaint and tries to solve it on the spot. Otherwise a supervisor investigates, Operations corrects the problem when the complaint is valid, and the customer is told the outcome.", "id": "Layanan pelanggan mencatat keluhan dan mencoba menyelesaikannya langsung. Jika tidak bisa, supervisor menyelidiki, Operasional memperbaiki masalah bila keluhan valid, lalu pelanggan diberi tahu hasilnya."},
+    "process": {"id": "process_complaint", "name": {"en": "Customer complaint", "id": "Keluhan pelanggan"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_complaint", "name": {"en": "Customer complaint", "id": "Keluhan pelanggan"}}
+    ],
+    "lanes": [
+      {"id": "lane_cs", "name": {"en": "Customer service", "id": "Layanan pelanggan"}, "order": 0, "poolId": "pool_complaint"},
+      {"id": "lane_supervisor", "name": {"en": "Supervisor", "id": "Supervisor"}, "order": 1, "poolId": "pool_complaint"},
+      {"id": "lane_ops", "name": {"en": "Operations", "id": "Operasional"}, "order": 2, "poolId": "pool_complaint"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Complaint received", "id": "Keluhan masuk"}, "laneId": "lane_cs"},
+      {"id": "t_log", "type": "bpmn:UserTask", "name": {"en": "Log the complaint", "id": "Catat keluhan"}, "laneId": "lane_cs"},
+      {"id": "g_quick", "type": "bpmn:ExclusiveGateway", "name": {"en": "Can it be solved on the spot?", "id": "Bisa diselesaikan langsung?"}, "laneId": "lane_cs"},
+      {"id": "t_solve", "type": "bpmn:UserTask", "name": {"en": "Solve it with the customer", "id": "Selesaikan bersama pelanggan"}, "laneId": "lane_cs"},
+      {"id": "t_investigate", "type": "bpmn:UserTask", "name": {"en": "Investigate the complaint", "id": "Selidiki keluhan"}, "laneId": "lane_supervisor"},
+      {"id": "g_valid", "type": "bpmn:ExclusiveGateway", "name": {"en": "Is the complaint valid?", "id": "Keluhan valid?"}, "laneId": "lane_supervisor"},
+      {"id": "t_fix", "type": "bpmn:UserTask", "name": {"en": "Correct the problem", "id": "Perbaiki masalahnya"}, "laneId": "lane_ops"},
+      {"id": "t_inform", "type": "bpmn:SendTask", "name": {"en": "Tell the customer the outcome", "id": "Sampaikan hasil ke pelanggan"}, "laneId": "lane_cs"},
+      {"id": "t_close", "type": "bpmn:UserTask", "name": {"en": "Close the ticket", "id": "Tutup tiket"}, "laneId": "lane_cs"},
+      {"id": "end", "type": "bpmn:EndEvent", "name": {"en": "Complaint closed", "id": "Keluhan selesai"}, "laneId": "lane_cs"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_log"},
+      {"id": "f2", "from": "t_log", "to": "g_quick"},
+      {"id": "f3", "from": "g_quick", "to": "t_solve", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f4", "from": "g_quick", "to": "t_investigate", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f5", "from": "t_solve", "to": "t_close"},
+      {"id": "f6", "from": "t_investigate", "to": "g_valid"},
+      {"id": "f7", "from": "g_valid", "to": "t_fix", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f8", "from": "g_valid", "to": "t_inform", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f9", "from": "t_fix", "to": "t_inform"},
+      {"id": "f10", "from": "t_inform", "to": "t_close"},
+      {"id": "f11", "from": "t_close", "to": "end"}
+    ]
+  }
+}

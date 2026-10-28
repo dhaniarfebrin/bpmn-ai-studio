@@ -10,7 +10,8 @@ import {
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
 import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
-import { diffGraphs, sameContainers } from '@/lib/graphDiff';
+import { changedShapeIds } from '@/features/bpmn/highlightChanges';
+import { diffGraphs, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -18,8 +19,9 @@ import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
-import { describeOps, summarizeOps } from '../opsSummary';
+import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { t } from '@/i18n';
+import { healIfDiverged } from './healIfDiverged';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
 
 // Puts a model result on the canvas: structural review gate, incremental
@@ -52,11 +54,21 @@ export async function applyResult(
   // frictionless; anything that adds/removes/reconnects asks first.
   const previousGraph = applied.graph();
   const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
+  const changed = diff !== null && (diff.ops.length > 0 || diff.containersChanged);
+  // An edit that changes nothing must not be reported as "updated". Say so,
+  // and write nothing: no history, snapshot, draft or redo change.
+  if (baseGraph && diff && !changed && sameEditableContent(baseGraph, result)) {
+    const text = t('chat.noChange');
+    ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
+    ctx.notify({ kind: 'no-change', title: text });
+    return { kind: 'no-change' };
+  }
   if (previousGraph && diff) {
-    if (diff.structural && diff.ops.length > 0) {
+    if (diff.structural && changed) {
+      const summary = diff.ops.length > 0 ? summarizeOps(diff.ops) : t('ops.containersOnly');
       const ok = await ctx.requestConfirmation({
         title: t('dialog.structural.title'),
-        description: t('dialog.structural.body', { summary: summarizeOps(diff.ops) }),
+        description: t('dialog.structural.body', { summary }),
         details: describeOps(previousGraph, result, diff.ops),
         confirmLabel: t('dialog.structural.confirm'),
         cancelLabel: t('common.keepCurrentDiagram'),
@@ -85,11 +97,17 @@ export async function applyResult(
   let canvasReplaced = false;
   let incrementalApplied = false;
   let target: DiagramTarget | undefined;
+  // What this edit changed against the graph on the canvas, for highlighting.
+  let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
   const prevGraph = applied.graph();
   if (prevGraph) {
     // The awaits above may have moved the applied graph; then the diff is stale.
-    const { ops } = prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
-    if (ops.length === 0) {
+    const { ops, containersChanged } =
+      prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
+    edit = { base: prevGraph, ops, containersChanged };
+    // Pools, lanes and the process name are outside ops: only a diff with
+    // neither is already on the canvas.
+    if (ops.length === 0 && !containersChanged) {
       synced = true;
     } else if (!semanticBlocked) {
       // One target for both paths. A build failure is left for
@@ -108,7 +126,7 @@ export async function applyResult(
       if (
         incrementalApplyEnabled() &&
         target !== undefined &&
-        (ops.every((op) => op.kind === 'update-element') || sameContainers(prevGraph, result))
+        !containersChanged
       ) {
         // Replay supported element/flow ops in place. Pool/lane changes are
         // excluded, and applyGraphOps still returns false for unsupported
@@ -170,7 +188,8 @@ export async function applyResult(
     const liveXml = await readXml(modeler);
     const prevXml = applied.xml();
     const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
-    const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
+    // Renames re-render but move nothing, so positions survive them.
+    const preservePositions = prevGraph !== null && sameContainerStructure(prevGraph, result);
     if (discardConfirm) {
       const ok = await ctx.requestConfirmation({
         title: preservePositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),
@@ -201,7 +220,7 @@ export async function applyResult(
     }
   }
 
-  if (previousGraph && (diff?.ops.length ?? 0) > 0) {
+  if (previousGraph && changed) {
     saveSnapshot(preEditXml, previousGraph, prompt);
   }
   if (canvasReplaced) {
@@ -221,6 +240,8 @@ export async function applyResult(
     },
   );
   setRichGraph(nextGraph);
+  // A divergence is healed from the stored graph before success is shown.
+  if (canvasReplaced) await healIfDiverged(modeler, nextGraph, applied, 'apply');
 
   if (incrementalApplied && syncWarnings.length > 0) {
     const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
@@ -233,8 +254,9 @@ export async function applyResult(
   if (canvasReplaced) {
     clearCanvasDraft();
   } else {
-    // A no-op edit must not invalidate a manual draft by advancing the
-    // graph revision, so rebase the draft on the new revision.
+    // Only an edit that never renders (descriptions, roles) leaves the canvas
+    // alone. It must not invalidate a manual draft by advancing the graph
+    // revision, so rebase the draft.
     const lastXml = await readXml(modeler);
     if (lastXml) saveCanvasDraftIfManual(lastXml, nextGraph.meta.updatedAt);
   }
@@ -250,5 +272,10 @@ export async function applyResult(
     title: baseGraph ? t('chat.updated') : t('chat.generated'),
     detail: result.description,
   });
-  return { kind: 'applied' };
+  if (!edit) return { kind: 'applied', changedIds: [] };
+  return {
+    kind: 'applied',
+    changedIds: changedShapeIds(edit.base, result, edit.ops),
+    changedSummary: changedSummary(edit.base, result, edit.ops, edit.containersChanged),
+  };
 }
