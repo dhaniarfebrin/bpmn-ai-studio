@@ -305,7 +305,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 70 tests in 20 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 74 tests in 22 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -317,6 +317,8 @@ e2e/
   onboarding-settings.spec.ts     # privacy gate, sample without key, settings and provider defaults
   feedback.spec.ts                # Send feedback and the small-screen notice
   busy-toolbar.spec.ts            # Import and Reset locked while the assistant works
+  container-edits.spec.ts         # pool/lane/process-only edits render, survive reload, undo
+  app-render-draft.spec.ts        # an AI render never becomes a manual draft
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
   placement.spec.ts               # new shapes land next to their source
   reset.spec.ts                   # reset, restore, edit history
@@ -420,7 +422,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 231 Vitest tests in 39 files, and `npx playwright test` lists 70 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 251 Vitest tests in 41 files, and `npx playwright test` lists 74 E2E tests. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n and more). The live corpus under `eval/` is excluded from `bun run test` and runs only with `bun run eval:live`.
 
 Selfcheck files (16):
 
