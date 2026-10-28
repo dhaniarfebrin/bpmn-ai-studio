@@ -1,4 +1,11 @@
-import { readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import {
+  captureCanvasPositions,
+  readXml,
+  renderToModeler,
+  restoreCanvasPositions,
+  type ShapePosition,
+} from '@/features/bpmn/canvasSync';
+import { sameContainerStructure } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { checkAppliedState } from '@/lib/stateInvariant';
@@ -16,14 +23,21 @@ export async function healIfDiverged(
   { checkCanvas = true }: { checkCanvas?: boolean } = {},
 ): Promise<boolean> {
   const liveXml = checkCanvas ? await readXml(modeler) : null;
-  const mismatches = await checkAppliedState({ liveXml, stored, applied: applied.graph() });
+  const appliedGraph = applied.graph();
+  const mismatches = await checkAppliedState({ liveXml, stored, applied: appliedGraph });
   if (mismatches.length === 0) return false;
   recordDiagnostic('warn', 'State divergence', `${reason}: ${mismatches.join('; ')}`);
   if (!checkCanvas) {
     applied.commitGraph(stored);
     return true;
   }
+  // Same containers: shapes keep their (possibly manual) positions, as in applyResult.
+  const positions =
+    appliedGraph && sameContainerStructure(appliedGraph, stored)
+      ? captureCanvasPositions(modeler)
+      : new Map<string, ShapePosition>();
   await renderToModeler(modeler, stored);
+  restoreCanvasPositions(modeler, positions);
   applied.commitApplied(stored, await readXml(modeler));
   return true;
 }

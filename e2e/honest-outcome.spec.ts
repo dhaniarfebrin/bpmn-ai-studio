@@ -30,6 +30,9 @@ test('an edit that changes nothing says so and writes nothing', async ({ page })
   expect(last).toMatchObject({ role: 'assistant', display: NO_CHANGE });
   await expect(page.getByText(NO_CHANGE).first()).toBeVisible();
   await expect(page.getByText('BPMN diagram updated')).toHaveCount(0);
+  // The toast must not look like a success.
+  await expect(page.locator('[role=status] [data-icon="info"]')).toBeVisible();
+  await expect(page.locator('[role=status] [data-icon="success"]')).toHaveCount(0);
   await expect(undoButton(page)).toHaveAttribute('aria-label', /1 saved/);
   expect(await storedUpdatedAt(page)).toBe(updatedAt);
 });
