@@ -372,4 +372,6 @@ export const en = {
     'Loaded the template "{title}". Edit it on the canvas, or describe a change in the prompt box.',
   // trust and precision A-state: honest no-change outcome
   'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
+  // Task B: freeze guard note after a full-graph edit
+  'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
 } as const;

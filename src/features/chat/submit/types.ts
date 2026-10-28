@@ -41,7 +41,8 @@ export type ModelOutcome =
   | { kind: 'answer'; text: string }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
-  | { kind: 'graph'; graph: RichGraph };
+  // frozen: how many out-of-scope items the freeze guard kept unchanged.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number };
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries

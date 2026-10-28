@@ -164,6 +164,18 @@ function editGraph(state, request) {
     state.description = 'Added a Notify Legal service task.';
     return state;
   }
+  // Task B drift: renames the requested task, plus an unrelated task and a
+  // lane the plan's scope does not cover. The freeze guard must revert those.
+  if (request.includes('with drift')) {
+    for (const element of state.elements) {
+      if (element.name === 'Review') element.name = 'Inspect';
+      else if (element.type.endsWith('Task')) element.name = `${element.name} (drifted)`;
+    }
+    const lane = state.lanes?.find((candidate) => candidate.name === 'Approve');
+    if (lane) lane.name = 'Drifted lane';
+    state.description = 'Renamed Review to Inspect.';
+    return state;
+  }
   // Container-only edits. The rename branch comes first: the chat history in
   // a later request still contains the add prompt.
   if (request.includes('rename the pool Client to Customer')) {
@@ -482,6 +494,40 @@ const server = http.createServer(async (req, res) => {
             element: { id: 'group_review', type: 'bpmn:Group', name: 'Review group' },
           },
         ],
+      }));
+      return;
+    }
+    // Task B: container edits as typed ops. The rename branch comes first:
+    // the chat history in a later request still contains the add prompt.
+    if (user.includes('rename the pool Client to Customer') && state?.pools) {
+      const pool = state.pools.find((candidate) => candidate.name === 'Client');
+      if (pool) {
+        send(res, JSON.stringify({
+          description: 'Renamed the pool Client to Customer.',
+          ops: [{ kind: 'update-pool', id: pool.id, patch: { name: 'Customer' } }],
+        }));
+        return;
+      }
+    }
+    if (user.includes('add an empty pool called Client') && state?.elements
+      && !state.pools?.some((pool) => pool.id === 'pool_client')) {
+      const ops = [];
+      // A lanes-only diagram is one implicit pool: make it explicit first.
+      if (!state.pools?.length) {
+        ops.push({ kind: 'create-pool', pool: { id: 'pool_main', name: state.process.name } });
+        for (const lane of state.lanes ?? []) {
+          ops.push({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } });
+        }
+      }
+      ops.push({ kind: 'create-pool', pool: { id: 'pool_client', name: 'Client' } });
+      send(res, JSON.stringify({ description: 'Added an empty Client pool.', ops }));
+      return;
+    }
+    if (user.includes('with drift') && state?.elements) {
+      const target = state.elements.find((element) => element.name === 'Review');
+      send(res, JSON.stringify({
+        needsFullGraph: true,
+        scope: { elements: target ? [target.id] : [], containers: false },
       }));
       return;
     }

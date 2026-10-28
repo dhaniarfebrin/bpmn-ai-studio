@@ -234,6 +234,17 @@ export function useChatLogic() {
 
       const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
+      if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
+        // The freeze guard kept drift out; say so on the reply just posted.
+        const note = t('chat.frozenNote', { count: outcome.frozen });
+        updateMessages((prev) =>
+          prev.map((message, index) =>
+            index === prev.length - 1 && message.role === 'assistant'
+              ? { ...message, display: `${message.display} ${note}` }
+              : message,
+          ),
+        );
+      }
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.
       const aborted =
