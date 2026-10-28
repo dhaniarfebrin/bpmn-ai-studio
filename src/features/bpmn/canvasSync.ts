@@ -11,7 +11,7 @@ import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
-import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
+import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
 
@@ -295,9 +295,12 @@ export async function renderToModeler(
     throw new Error(parseError);
   }
 
-  await m.importXML(xml);
-  layoutConnections(m);
-  fitCanvas(m);
-  setBpmnImportWarnings(combinedWarnings);
-  markProgrammaticCanvasXml(await readXml(m));
+  // layoutConnections' change events start draft saves before the XML is marked.
+  await runProgrammaticRender(async () => {
+    await m.importXML(xml);
+    layoutConnections(m);
+    fitCanvas(m);
+    setBpmnImportWarnings(combinedWarnings);
+    markProgrammaticCanvasXml(await readXml(m));
+  });
 }

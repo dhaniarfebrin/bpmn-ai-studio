@@ -12,6 +12,9 @@ type CanvasDraft = {
 // XML last written by the app. A canvas owner (bpmn-js) fires change events for
 // programmatic imports too; those must not become manual drafts.
 let lastProgrammaticXml: string | null = null;
+// Renders in flight. Their change events start draft saves before the rendered
+// XML can be marked, so saves that finish meanwhile must not write.
+let programmaticRenders = 0;
 const resetListeners = new Set<() => void>();
 
 function getStorage(): Storage | null {
@@ -26,6 +29,15 @@ export function markProgrammaticCanvasXml(xml: string | null): void {
   lastProgrammaticXml = xml;
 }
 
+export async function runProgrammaticRender<T>(render: () => Promise<T>): Promise<T> {
+  programmaticRenders++;
+  try {
+    return await render();
+  } finally {
+    programmaticRenders--;
+  }
+}
+
 /**
  * Persists the live canvas only when it differs from the last app-written XML.
  * Returns true when a draft was written. The canvas passes the diagram id it
@@ -36,7 +48,7 @@ export function saveCanvasDraftIfManual(
   baseUpdatedAt: string,
   diagramId: string = getPageDiagramId(),
 ): boolean {
-  if (!xml || xml === lastProgrammaticXml || isTabStale()) return false;
+  if (!xml || programmaticRenders > 0 || xml === lastProgrammaticXml || isTabStale()) return false;
   const storage = getStorage();
   if (!storage) return false;
 

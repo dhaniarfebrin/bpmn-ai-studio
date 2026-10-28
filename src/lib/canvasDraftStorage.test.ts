@@ -4,6 +4,7 @@ import {
   clearCanvasDraft,
   loadCanvasDraft,
   markProgrammaticCanvasXml,
+  runProgrammaticRender,
   saveCanvasDraftIfManual,
 } from './canvasDraftStorage';
 import { createDiagram, resetPageState, scopedKey, setActiveDiagramId } from './workspace';
@@ -25,6 +26,25 @@ describe('canvasDraftStorage', () => {
     markProgrammaticCanvasXml('<xml>programmatic</xml>');
     expect(saveCanvasDraftIfManual('<xml>programmatic</xml>', 'rev-1')).toBe(false);
     expect(loadCanvasDraft('rev-1')).toBeNull();
+  });
+
+  it('ignores saves that finish while a programmatic render runs, even before the XML is marked', async () => {
+    await runProgrammaticRender(async () => {
+      // The render's own change event started this save; the XML is not marked yet.
+      expect(saveCanvasDraftIfManual('<xml>render</xml>', 'rev-1')).toBe(false);
+      markProgrammaticCanvasXml('<xml>render</xml>');
+    });
+    expect(loadCanvasDraft('rev-1')).toBeNull();
+    expect(saveCanvasDraftIfManual('<xml>manual</xml>', 'rev-1')).toBe(true);
+  });
+
+  it('re-enables saves when the programmatic render throws', async () => {
+    await expect(
+      runProgrammaticRender(async () => {
+        throw new Error('render failed');
+      }),
+    ).rejects.toThrow('render failed');
+    expect(saveCanvasDraftIfManual('<xml>manual</xml>', 'rev-1')).toBe(true);
   });
 
   it('drops a draft that belongs to an older graph revision', () => {
