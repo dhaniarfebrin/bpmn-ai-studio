@@ -148,20 +148,20 @@ export function useChatLogic() {
     setCompletion,
   });
 
-  const onSubmit = async (onFocusInput?: () => void) => {
-    if ((!input.trim() && !attachment) || !isConfigured || isLoading) return;
-    if (attachment && !currentAdapter.supportsImages) {
+  // `text` sends a picked clarify option instead of the input box (no image).
+  const onSubmit = async (onFocusInput?: () => void, text?: string) => {
+    const image = text === undefined ? attachment : null;
+    const prompt = (text ?? input).trim();
+    if ((!prompt && !image) || !isConfigured || isLoading) return;
+    if (image && !currentAdapter.supportsImages) {
       setRenderError(t('errors.noImages'));
       return;
     }
 
-    const prompt = input.trim();
-    const image = attachment;
-
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = { role: 'user', display: shown, payload: shown };
     updateMessages((prev) => [...prev, userMessage]);
-    setInput('');
+    if (text === undefined) setInput('');
     setIsLoading(true);
     setError(null);
     setRenderError(null);
@@ -215,6 +215,14 @@ export function useChatLogic() {
         say(t('chat.imageDiscarded'));
         return;
       }
+      if (outcome.kind === 'clarify') {
+        const { question, options } = outcome;
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: question, payload: question, clarify: { prompt, options } },
+        ]);
+        return;
+      }
       if (outcome.kind === 'answer') {
         say(outcome.text);
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
@@ -263,6 +271,9 @@ export function useChatLogic() {
     }
   };
 
+  const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
+    onSubmit(onFocusInput, `${prompt} — ${option}`);
+
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.
     abortRef.current?.abort();
@@ -300,6 +311,7 @@ export function useChatLogic() {
       resolveConfirmation,
       handleRetry,
       onSubmit,
+      pickOption,
       cancel,
       restorePrevious,
       redoPrevious,

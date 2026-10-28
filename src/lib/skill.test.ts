@@ -40,3 +40,15 @@ describe('skill prompts', () => {
     }
   });
 });
+
+describe('ops prompt clarify rule', () => {
+  it('offers the clarify shape only for real ambiguity, never to confirm a clear request', () => {
+    const ops = byName('RICH_GRAPH_OPS_PROMPT');
+    expect(ops).toContain('{"clarify": {"question"');
+    expect(ops).toContain('Never ask to confirm a clear request');
+    expect(ops).toContain('only when a pool, lane or step the request names matches two or more items in this graph');
+    expect(ops).toContain('An open-ended request ("add error handling", "add an approval step") is NOT ambiguous');
+    expect(ops).not.toContain('could mean two or more different edits');
+    expect(ops).not.toContain('If the request is ambiguous or needs a structural change, return the full-graph fallback.');
+  });
+});

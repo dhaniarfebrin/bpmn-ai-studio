@@ -249,4 +249,38 @@ describe('runModel', () => {
       ),
     ).toBe(true);
   });
+  it('returns a clarifying question without editing or repairing anything', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      clarify: { question: 'Which pool should I rename?', options: ['Customer', 'Supplier'] },
+    });
+
+    const outcome = await runModel(context(), {
+      prompt: 'rename the pool to Partner',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome).toEqual({
+      kind: 'clarify',
+      question: 'Which pool should I rename?',
+      options: ['Customer', 'Supplier'],
+    });
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(repairRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('applies a clear ops plan without asking', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'update-element', id: 'task_review', patch: { name: 'Approve' } }],
+    });
+
+    const outcome = await runModel(context(), {
+      prompt: 'Rename the review task to Approve',
+      image: null,
+      baseGraph: graph(),
+    });
+
+    expect(outcome.kind).toBe('graph');
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
 });

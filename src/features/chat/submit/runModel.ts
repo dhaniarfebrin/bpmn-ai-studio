@@ -157,6 +157,10 @@ export async function runModel(
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
       });
+      if (plan.clarify) {
+        if (ctx.signal.aborted) return { kind: 'cancelled' };
+        return { kind: 'clarify', ...plan.clarify };
+      }
       if (plan.needsFullGraph) {
         // No scope, no freezing.
         const out = freezeOrSkip(baseGraph, await fullEdit(), plan.scope);

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
 import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
@@ -11,12 +11,23 @@ import { formatUsage } from '@/lib/usage';
 export function ChatWindow() {
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The prompt box is disabled until the loading state commits, so a focus
+  // call from the submit's finally block is a no-op; focus after the commit.
+  const focusPending = useRef(false);
+  const focusInput = () => {
+    focusPending.current = true;
+  };
+  useEffect(() => {
+    if (state.isLoading || !focusPending.current) return;
+    focusPending.current = false;
+    inputRef.current?.focus();
+  }, [state.isLoading]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    actions.onSubmit(() => inputRef.current?.focus());
+    actions.onSubmit(focusInput);
   };
 
   const handleDismissRenderError = () => {
@@ -45,6 +56,9 @@ export function ChatWindow() {
         messages={state.messages}
         isLoading={state.isLoading}
         progress={state.progress}
+        onPickOption={(prompt, option) =>
+          void actions.pickOption(prompt, option, focusInput)
+        }
       />
 
       <ConfirmDialog

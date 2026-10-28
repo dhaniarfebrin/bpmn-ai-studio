@@ -238,6 +238,9 @@ Return one of these shapes:
   ]
 }
 
+3. Clarifying question, only when the request is genuinely ambiguous in this graph (e.g. "rename the pool" when there are two pools, or "remove the approval step" when two steps match):
+{"clarify": {"question": "Which pool should I rename?", "options": ["Customer", "Supplier"]}}
+
 [HISTORY] lists earlier user requests, oldest first; use it only to resolve references such as "undo that".
 
 Rules:
@@ -252,6 +255,7 @@ Rules:
 - Lane "order" is the position among lanes with the same pool and parent (0 = topmost). Setting a lane's "order" moves it to that slot and shifts its siblings, so one "update-lane" moves a lane, e.g. to the top with "order": 0. Moving a lane to another pool moves its child lanes with it.
 - When pools exist, the visible diagram name is the pool's name: rename the pool with "update-pool", not the process.
 - Do not include layout/coordinates, meta, editHistory, or the full graph.
-- If the request is ambiguous or needs a structural change, return the full-graph fallback.
+- If the request needs a structural change, return the full-graph fallback.
+- Use "clarify" only when a pool, lane or step the request names matches two or more items in this graph, or the request refers to one without saying which ("the pool" when there are two). An open-ended request ("add error handling", "add an approval step") is NOT ambiguous: make a reasonable edit or use the full-graph fallback as usual. The question names the ambiguity in the same language as the user's request; "options" lists 2-4 distinct, short plain-language choices that each pick one item (e.g. the pool or step name; tell same-named items apart by lane or neighbouring step). Never ask to confirm a clear request: if only one reading fits, make the edit.
 - The full-graph fallback MUST carry "scope": "elements" lists the ids of every existing element, pool or lane the request changes, and "containers" is true only when the request adds, removes, renames or reorders pools or lanes or renames the process. Anything outside the scope is kept unchanged.
 - Keep the JSON schema-valid and output only the object.`;

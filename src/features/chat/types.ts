@@ -2,6 +2,8 @@ export type ChatMessage = {
   role: 'user' | 'assistant';
   display: string;
   payload: string;
+  // An assistant question about an ambiguous request; each option resends the prompt.
+  clarify?: { prompt: string; options: string[] };
 };
 
 
