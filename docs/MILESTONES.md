@@ -7,7 +7,7 @@ From prototype to something a non-technical person can try, then to an agent and
 | Milestone | Goal | Audience | Status |
 |---|---|---|---|
 | **M0 — Hardened prototype** | Finish the current robustness and usability round | Developer | Done (merged to `main` 2026-10-28) |
-| **M1 — Closed alpha (MVP)** | 5–10 invited non-technical testers create a real diagram without help | Invited testers | Next |
+| **M1 — Closed alpha (MVP)** | 5–10 invited non-technical testers create a real diagram without help | Invited testers | In progress (live at `bpmn-ai-studio.pages.dev`) |
 | **M2 — Open beta** | Anyone can try it safely; learn from usage at scale | Public | Planned |
 | **M3 — Agent v1** | Harness extracted; tools + bounded agent loop | Public | Planned |
 | **M4 — Brain v1** | Memory, skill registry, small RAG | Public | Planned |
@@ -45,29 +45,37 @@ The live provider check and `bun run eval:live` moved to the M1 release gate (se
 
 ### In scope
 
-1. **A URL testers can open.**
-   - Activate Cloudflare Pages and Cloudflare Access (email one-time PIN) as described in `DEPLOY.md`.
-   - Access limits the alpha to invited emails.
+Status as of 2026-10-28. The scope changed on 2026-10-28: testers bring their own API key, so the trial provider and the access gate are no longer part of M1 (see Decisions).
+
+1. **A URL testers can open.** ✅ Done.
+   - Cloudflare Pages builds the `release` branch and serves `https://bpmn-ai-studio.pages.dev`.
+   - `main` is development and is not deployed. A change reaches testers only when `release` is fast-forwarded to `main` (see `DEPLOY.md`).
+   - No Cloudflare Access: the URL is public, and each visitor pays only for their own key.
+   - Link previews for WhatsApp and Telegram (Open Graph tags and a preview image) are live.
    - Owner: product owner (Cloudflare account).
-2. **No API key needed to start: a trial provider.**
-   - A tiny Cloudflare Worker exposes an OpenAI-compatible endpoint at the same origin (`/api/llm/v1`) and forwards to DeepSeek with a server-held key.
-   - It accepts only requests that carry a valid Access identity.
-   - It enforces a per-tester daily token cap (KV counter) and returns a plain message when the cap is reached.
-   - The app gets a **Trial** provider preset: the existing Custom Router pointed at `/api/llm/v1`, model `deepseek-chat`, no key field. It is the default when the endpoint answers; BYOK stays available.
-   - This is the first server adapter for `ModelPort` (tier 1 in the architecture), not a fork.
-   - Owner of the key and budget: product owner.
-3. **A way to give feedback.**
-   - A **Send feedback** button opens a short form (Google Form or similar) with the diagnostics summary prefilled.
+2. **Testers use their own API key.** ✅ Already supported.
+   - Each tester enters a provider key in Settings; DeepSeek is the default and the cheapest tested path.
+   - The key stays in that browser; prompts go directly to the provider.
+   - The tester kit explains how to create a DeepSeek key and top up a small balance.
+3. **A way to give feedback.** Code done; form pending.
+   - A **Send feedback** button previews a plain-text report (message, recent diagnostics, locale, provider, browser; keys redacted), copies it and opens the form.
    - Diagram content is included only if the tester ticks a box.
-4. **Small-screen notice.** On narrow screens: "Best on a laptop or desktop", with a "Continue anyway" option. No mobile editing work.
-5. **Tester kit (Indonesian, one page).**
+   - The button appears once `VITE_FEEDBACK_URL` is set in Cloudflare (Production) and the deployment is retried. Owner: product owner (Google Form).
+4. **Small-screen notice.** ✅ Done. Below 768 px: "Best on a laptop or desktop", with **Continue anyway**, once per session. No mobile editing work.
+5. **Tester kit (Indonesian, one page).** To do.
    - What the app does.
+   - How to get a DeepSeek API key and add a small balance.
    - Five tasks to try (below).
    - How to send feedback.
-   - The privacy note (prompts go to the AI provider).
-6. **Release gate.**
+   - The privacy note (prompts go to the AI provider; the key stays in the browser).
+6. **Release gate.** To do.
    - `bun run eval:live` passes on DeepSeek for the four concrete prompts.
-   - A smoke test on the deployed URL in a private window passes: generate, edit, explain, restore, export PNG, image upload.
+   - A smoke test on the deployed URL in a private window passes: generate, edit, explain, undo/redo, export PNG, and no CSP errors in the console.
+   - Cloudflare preview deployments are off, so only `release` is public.
+
+Also delivered for M1 before inviting testers:
+- **Maintainability split** of the largest modules (behavior-preserving; `docs/superpowers/plans/2026-10-28-module-split.md`).
+- **Tester polish:** Import and Reset lock while the assistant works; creating a diagram on full storage shows a message; the model history keeps the image tag in English; Safari's "Load failed" shows the friendly network message.
 
 ### Tester tasks (the MVP's acceptance script)
 
@@ -77,7 +85,7 @@ The live provider check and `bun run eval:live` moved to the M1 release gate (se
 4. Undo the last AI change, then redo it.
 5. Export the diagram as PNG and paste it into a document or chat.
 
-Optional: 6. Upload a photo of a hand-drawn flow (with the Trial provider this needs a vision model; see Decisions).
+Optional: 6. Upload a photo of a hand-drawn flow. This needs a provider with image support (OpenAI, Claude or Gemini); DeepSeek chat is text-only, so the attach button is disabled for it.
 
 ### Out of scope for M1
 
@@ -90,17 +98,19 @@ Agent loop, long-term memory, RAG, connectors, sharing or collaboration, account
 - [ ] Median time to the first diagram ≤ 3 minutes.
 - [ ] No data-loss report (lost diagram, lost chat, wrong diagram after switching).
 - [ ] Feedback triaged into: bug, confusing copy, missing feature, quality of AI output.
-- [ ] Trial cost per tester per day stays under the chosen cap.
+- [ ] Testers report the cost of their own key as acceptable (typical session under the price of a coffee).
 
 ### Decisions for the product owner (M1)
 
-Decided 2026-10-28: the product owner accepted all defaults below.
+Updated 2026-10-28. The first set of defaults was replaced after the product owner chose a simpler alpha.
 
-| Decision | Decision (default) |
+| Decision | Decision |
 |---|---|
-| Fund a trial key (who pays, daily cap per tester) | DeepSeek key with a small daily token cap per tester |
-| Image upload during the alpha | Hidden for the Trial provider (DeepSeek chat is text-only); available with BYOK vision providers |
-| Feedback channel | Google Form |
+| API key for testers | **Testers bring their own key** (BYOK). No shared trial key, no server proxy, no usage caps. The trial provider moves to M2 as an option. |
+| Access to the URL | **Public**, no Cloudflare Access. Revisit if the link spreads beyond the testers. |
+| Hosting | **Cloudflare Pages from the `release` branch**; `main` stays undeployed. |
+| Image upload during the alpha | Available with providers that support images; disabled for DeepSeek chat |
+| Feedback channel | Google Form, linked through `VITE_FEEDBACK_URL` |
 | Tester language | Indonesian UI by default for `id` browsers |
 
 ---
@@ -110,7 +120,7 @@ Decided 2026-10-28: the product owner accepted all defaults below.
 **Goal:** remove the invitation wall safely and learn from more users.
 
 **In scope:**
-- **Public access** with abuse protection: a Turnstile check before the Trial provider, per-IP and per-browser daily caps, a global daily budget with a friendly "trial is busy, use your own key" fallback.
+- **Optional trial provider** (moved from M1): only if M1 shows that creating an API key is the main reason testers drop out. A small Cloudflare Worker at `/api/llm/v1` forwards to DeepSeek with a server-held key, behind a Turnstile check, per-IP and per-browser daily caps, and a global daily budget with a friendly "trial is busy, use your own key" fallback.
 - **Privacy page and terms**; an opt-in, anonymous usage counter (events only, never diagram content).
 - **Template gallery** (5–10 common processes) as an extra starting point next to the example chips.
 - **Clarifying questions decision**, using M1 feedback and the live eval's vague-prompt results.
@@ -118,7 +128,7 @@ Decided 2026-10-28: the product owner accepted all defaults below.
 
 **Exit criteria:**
 - [ ] 100+ distinct users.
-- [ ] Trial spend within budget.
+- [ ] Trial spend within budget (only if the trial provider ships).
 - [ ] Top 5 feedback issues fixed.
 - [ ] No open P1 defect.
 
@@ -186,5 +196,5 @@ Decided 2026-10-28: the product owner accepted all defaults below.
 ## Why this order
 
 - **M1 before M3.** Testing with real non-technical users tells us whether generation quality and the UX are good enough. Building an agent loop first risks perfecting the wrong thing.
-- **The trial provider is the smallest server we can add.** It removes the biggest barrier (no API key) and doubles as the first server adapter the architecture needs later.
+- **BYOK first, trial provider only if needed.** The alpha ships with no server at all. M1 measures whether creating an API key is really the barrier; only then is the trial provider (the first server adapter the architecture needs later) worth its cost and abuse risk.
 - **Self-hosted before SaaS.** It proves the server adapters without tenancy and billing.

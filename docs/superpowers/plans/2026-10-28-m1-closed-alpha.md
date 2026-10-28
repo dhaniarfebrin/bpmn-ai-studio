@@ -1,5 +1,7 @@
 # M1 Closed Alpha Implementation Plan
 
+> **Status (2026-10-28): partly superseded.** The product owner chose bring-your-own-key for the alpha. Task 1 (trial proxy) and Task 2 (Trial provider) are cancelled and move to M2 as an option; there is no Cloudflare Access. Task 3 (feedback dialog and small-screen notice) is done. Task 4 (tester kit) and Task 5 (release gate) remain, without the trial-provider steps. Current scope: `docs/MILESTONES.md`, M1.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let 5–10 invited non-technical testers open a URL, generate and edit a diagram without their own API key, report feedback, and finish the five tester tasks in under 10 minutes.
