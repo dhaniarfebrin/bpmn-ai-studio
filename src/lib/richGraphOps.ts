@@ -278,10 +278,13 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
     const message = error instanceof Error ? error.message : String(error);
     fail(`Edit plan produced an invalid graph: ${message}`);
   }
+  // Validate what will render, but return the plan's own result, like the
+  // full-edit path: the stored base is unnormalized, so a normalized result
+  // would show normalize's repairs as assistant changes.
   const normalized = normalizeRichGraph(parsed).graph;
   const errors = validateGraphSemantics(normalized).filter((issue) => issue.severity === 'error');
   if (errors.length > 0) {
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
-  return normalized;
+  return parsed;
 }

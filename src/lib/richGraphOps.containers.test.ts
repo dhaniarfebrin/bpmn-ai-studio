@@ -66,7 +66,8 @@ describe('container edit-plan ops', () => {
 
   it('moves a lane to the top and shifts its siblings', () => {
     const next = apply([{ kind: 'update-lane', id: 'lane_ops', patch: { order: 0 } }]);
-    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    // The lane array order is not meaningful: graphToXml sorts lanes by `order`.
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a').sort((a, b) => a.order - b.order);
     expect(shop.map((lane) => [lane.id, lane.order])).toEqual([
       ['lane_ops', 0],
       ['lane_sales', 1],
@@ -79,7 +80,8 @@ describe('container edit-plan ops', () => {
       { kind: 'create-lane', lane: { id: 'lane_zeta', name: 'Zeta', order: 2, poolId: 'pool_a' } },
       { kind: 'update-lane', id: 'lane_zeta', patch: { order: 0 } },
     ]);
-    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    // The lane array order is not meaningful: graphToXml sorts lanes by `order`.
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a').sort((a, b) => a.order - b.order);
     expect(shop.map((lane) => lane.id)).toEqual(['lane_zeta', 'lane_sales', 'lane_ops']);
   });
 
@@ -87,7 +89,8 @@ describe('container edit-plan ops', () => {
     const next = apply([
       { kind: 'create-lane', lane: { id: 'lane_zeta', name: 'Zeta', order: 0, poolId: 'pool_a' } },
     ]);
-    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a');
+    // The lane array order is not meaningful: graphToXml sorts lanes by `order`.
+    const shop = (next.lanes ?? []).filter((lane) => lane.poolId === 'pool_a').sort((a, b) => a.order - b.order);
     expect(shop.map((lane) => lane.id)).toEqual(['lane_zeta', 'lane_sales', 'lane_ops']);
   });
 
