@@ -40,7 +40,12 @@ export function resolveScopes(
     for (const participant of participants) {
       const processId = refId(participant, 'processRef');
       if (!processId) {
-        fail(`participant ${participant.id ?? '?'} has no processRef`);
+        // No process: a black-box pool (an empty pool, or a party whose steps are unknown).
+        pools.push({
+          id: participant.id ?? `Pool_${pools.length + 1}`,
+          name: text(participant, 'name') ?? '',
+          blackBox: true,
+        });
         continue;
       }
       const process = processById.get(processId);

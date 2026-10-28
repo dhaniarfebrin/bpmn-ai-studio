@@ -155,7 +155,7 @@ Fix direction: watch the fallback code frequencies in real diagnostics; extend t
 
 ### 3. Import skips BPMN types outside the RichGraph subset — P2
 
-The importer accepts the 25 supported types, including event subprocesses, transactions, call activities, nested boundary events, nested lanes, participant message-flow endpoints, the four extra task types, inclusive/complex gateways, timer details, loops and all supported event definitions. Unsupported elements and flows touching them are now skipped with a visible list; hard structural errors still block. Rare types and unknown event definitions remain outside the subset.
+The importer accepts the 25 supported types, including event subprocesses, transactions, call activities, nested boundary events, nested lanes, participant message-flow endpoints, black-box pools (a participant without `processRef` imports as a pool with `blackBox: true`, no lanes), the four extra task types, inclusive/complex gateways, timer details, loops and all supported event definitions. Unsupported elements and flows touching them are now skipped with a visible list; hard structural errors still block. Rare types and unknown event definitions remain outside the subset.
 
 Fix direction: add the remaining activity types only when a target needs them; each needs schema/emitter/importer/prompt coverage and a round-trip fixture.
 
@@ -193,7 +193,7 @@ Fix direction: add an image case to the live corpus when a vision provider is av
 
 ### 11. Remaining BPMN type coverage gaps — P3
 
-`NodeType` (`src/lib/graphSchema.ts`) now covers 25 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/complex/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Still absent: inline `bpmn:DataObject` and other rare types.
+`NodeType` (`src/lib/graphSchema.ts`) now covers 25 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/complex/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Black-box pools (an empty pool, or an external party with unknown steps) are a pool flag, `blackBox`, not a type: no process, lanes or elements, a full-width band, message flows by pool id (`src/lib/richGraphBlackBox.ts`, `src/lib/blackBoxLayout.ts`). Still absent: inline `bpmn:DataObject` and other rare types.
 
 Fix direction: add types only when a target prompt needs them, wiring schema, emitter, import, normalize and prompt together. Do not add a type without a fixture that round-trips it.
 

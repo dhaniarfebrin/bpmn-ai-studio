@@ -87,15 +87,16 @@ async function restore(xml: string): Promise<string | null> {
     shapes.set(id, pe);
   }
 
-  const bands: { id: string; box: Box; process: boolean }[] = [];
+  const bands: { id: string; box: Box }[] = [];
   for (const p of participants) {
     const shape = p.id ? shapes.get(p.id) : undefined;
     if (!p.id || !shape) return null;
-    bands.push({ id: p.id, box: boxOf(shape), process: !!p.processRef });
+    bands.push({ id: p.id, box: boxOf(shape) });
   }
-  // Same order rule as validateLayoutXml: top to bottom, ties by id, only participants with a process.
+  // Same order rule as validateLayoutXml (top to bottom, ties by id), and black-box pools (no
+  // process) are restacked too, although validateLayoutXml leaves them out.
   const byY = [...bands].sort((a, b) => a.box.y - b.box.y || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const ids = (items: typeof bands) => items.filter((b) => b.process).map((b) => b.id).join(',');
+  const ids = (items: typeof bands) => items.map((b) => b.id).join(',');
   if (ids(byY) === ids(bands)) return null;
   for (let i = 1; i < byY.length; i++) {
     if (byY[i].box.y < bottom(byY[i - 1].box) - TOLERANCE) return null;

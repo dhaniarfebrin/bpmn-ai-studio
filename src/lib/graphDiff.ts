@@ -124,8 +124,8 @@ export function diffGraphs(
   const changedElementCount =
     createdElements.length + removedElements.length + updatedElements.length;
   const structural =
-    canonical((prev.pools ?? []).map((pool) => pool.id)) !==
-      canonical((next.pools ?? []).map((pool) => pool.id)) ||
+    canonical((prev.pools ?? []).map((pool) => [pool.id, pool.blackBox === true])) !==
+      canonical((next.pools ?? []).map((pool) => [pool.id, pool.blackBox === true])) ||
     canonical(sortedLanes(prev).map((lane) => lane.id)) !==
       canonical(sortedLanes(next).map((lane) => lane.id)) ||
     prev.process.kind !== next.process.kind ||
@@ -158,7 +158,11 @@ function containerKey(graph: RichGraph, withNames: boolean): string {
   const name = (value: string) => (withNames ? value : undefined);
   const hasPools = (graph.pools ?? []).length > 0;
   return canonical({
-    pools: (graph.pools ?? []).map((pool) => ({ id: pool.id, name: name(pool.name) })),
+    pools: (graph.pools ?? []).map((pool) => ({
+      id: pool.id,
+      name: name(pool.name),
+      blackBox: pool.blackBox === true,
+    })),
     lanes: sortedLanes(graph).map((lane) => ({
       id: lane.id,
       name: name(lane.name),

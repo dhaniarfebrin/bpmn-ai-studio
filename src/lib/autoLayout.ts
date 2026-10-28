@@ -1,3 +1,4 @@
+import { fitBlackBoxPools } from './blackBoxLayout';
 import { restoreParticipantOrder } from './restoreParticipantOrder';
 
 export type AutoLayoutResult =
@@ -7,13 +8,15 @@ export type AutoLayoutResult =
 const DEFAULT_TIMEOUT_MS = 5000;
 
 // The library stacks pools by message-flow score; put them back in declared order here so that
-// everything downstream (validation, import) sees the order the graph declares.
+// everything downstream (validation, import) sees the order the graph declares. A black-box pool
+// (no process) is then widened to the width of the other pools.
 export async function autoLayoutXml(
   xml: string,
   opts: { timeoutMs?: number } = {},
 ): Promise<AutoLayoutResult> {
   const result = await layoutXml(xml, opts);
-  return result.ok ? { ...result, xml: await restoreParticipantOrder(result.xml) } : result;
+  if (!result.ok) return result;
+  return { ...result, xml: await fitBlackBoxPools(await restoreParticipantOrder(result.xml)) };
 }
 
 function layoutXml(xml: string, opts: { timeoutMs?: number }): Promise<AutoLayoutResult> {

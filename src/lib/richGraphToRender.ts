@@ -59,7 +59,17 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
 
   // Normalized lanes are already parent-first and grouped by pool. Use that
   // flattening as the row index so nested lanes do not collide with their parent.
-  const laneRowById = new Map(lanes.map((lane, index) => [lane.id, index] as const));
+  // A black-box pool owns one row of its own, so the lanes of later pools sit one row lower.
+  const laneRowById = new Map<string, number>();
+  const blackBoxBefore = new Map<string, number>();
+  let boxes = 0;
+  for (const pool of g.pools ?? []) {
+    if (pool.blackBox) boxes += 1;
+    else blackBoxBefore.set(pool.id, boxes);
+  }
+  lanes.forEach((lane, index) => {
+    laneRowById.set(lane.id, index + (lane.poolId === undefined ? 0 : (blackBoxBefore.get(lane.poolId) ?? 0)));
+  });
   const laneY = (laneId: string | undefined): number => {
     if (laneId === undefined) return LANE_Y_OFFSET;
     const row = laneRowById.get(laneId);
@@ -174,7 +184,7 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   return {
     processName: g.process.name,
     hasCollaboration,
-    pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name })),
+    pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name, ...(p.blackBox ? { blackBox: true } : {}) })),
     lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order, poolId: l.poolId, parentLaneId: l.parentLaneId })),
     nodes: g.elements.map(el => ({
       id: el.id,

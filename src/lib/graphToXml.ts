@@ -6,6 +6,7 @@ const POOL_HEADER = 30; // left vertical strip
 const SUBPROCESS_PAD = 20; // subprocess bounds padding around its cell plus children
 const BOUNDARY_SIZE = 36; // boundary event DI shape, anchored to the host's bottom-right corner
 const BOUNDARY_OVERHANG = 18;
+const BLACK_BOX_HEIGHT = 80; // a black-box pool is a thin band: its name, nothing inside
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
 // Public input type for the deterministic renderer.
@@ -13,7 +14,7 @@ const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn=
 export type RenderGraph = {
   processName: string;
   hasCollaboration: boolean;
-  pools: { id: string; name: string }[];
+  pools: { id: string; name: string; blackBox?: boolean }[];
   lanes: { id: string; name: string; order: number; poolId?: string; parentLaneId?: string }[];
   nodes: {
     id: string;
@@ -598,8 +599,10 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     const pool = other ? nodePool.get(other) : undefined;
     if (pool !== undefined) nodePool.set(n.id, pool);
   }
+  // Anything left (and lanes without a pool) belongs to the first pool that can hold a process.
+  const firstProcessIndex = graph.pools.findIndex((pool) => !pool.blackBox) + 1 || 1;
   for (const n of graph.nodes) {
-    if (!nodePool.has(n.id)) nodePool.set(n.id, 1);
+    if (!nodePool.has(n.id)) nodePool.set(n.id, firstProcessIndex);
   }
 
   const flowPool = (id: string): number | undefined =>
@@ -638,9 +641,25 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   let laneOffset = 0;
   graph.pools.forEach((pool, i) => {
     const index = i + 1;
+    if (pool.blackBox) {
+      // No process: a participant of its own, one row high, as wide as the other pools.
+      const participantId = `Participant_${index}`;
+      participantRef.set(pool.id, participantId);
+      participants.push(`    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" />`);
+      const bounds: Bounds = {
+        x: globalMinX - POOL_HEADER,
+        y: Math.round((laneOffset * 4 + 2) * CELL_SIZE - BLACK_BOX_HEIGHT / 2),
+        width: globalMaxX - globalMinX + POOL_HEADER,
+        height: BLACK_BOX_HEIGHT,
+      };
+      laneOffset += 1;
+      participantShapes.push(shapeEl(`Shape_${participantId}`, participantId, bounds, ' isHorizontal="true"'));
+      bmap.set(pool.id, bounds);
+      return;
+    }
     const processId = `Process_${index}`;
     const sortedLanes = graph.lanes
-      .filter(l => (l.poolId ? l.poolId === pool.id : index === 1))
+      .filter(l => (l.poolId ? l.poolId === pool.id : index === firstProcessIndex))
       .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const poolNodes = graph.nodes.filter(n => nodePool.get(n.id) === index);
     const laneNodeMap = new Map<string, string[]>();
