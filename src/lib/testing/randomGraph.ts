@@ -65,9 +65,10 @@ const FIXED_TIME = '2026-01-01T00:00:00.000Z';
 /**
  * Schema-valid, semantically valid graph: every process (the whole graph, or one per
  * pool) has one start and one end, every element is reachable, every gateway has
- * in and out degree of at least 1. Not generated: subprocesses, boundary events,
- * artifacts, link/timer events, and pools without lanes (import gives an empty pool
- * a synthetic lane by design, so its lane list would not round-trip).
+ * in and out degree of at least 1. Pools may have no lanes: a lone lane-less pool holds the
+ * whole process (normalize gives it one lane), a lane-less pool among others is a black box
+ * with no process, reached only by message flows to or from the pool itself. Not generated:
+ * subprocesses, boundary events, artifacts, link/timer events.
  */
 export function randomRichGraph(seed: number, opts: RandomGraphOptions = {}): RichGraph {
   const { maxElements = 14, pools: withPools = false, nestedLanes = false } = opts;
@@ -106,30 +107,30 @@ export function randomRichGraph(seed: number, opts: RandomGraphOptions = {}): Ri
     }
     return lanes;
   };
-
-  // Elements sit in leaf lanes only: a lane with child lanes normally holds no flow nodes of
-  // its own, and elements placed directly in such a parent lane make bpmn-auto-layout overlap
-  // shapes (checked by hand: the graph signature still round-trips, only the layout is rejected).
+  // Elements sit in leaf lanes only: put directly in a parent lane they make bpmn-auto-layout
+  // overlap shapes (checked by hand: the signature still round-trips, only the layout is rejected).
   const leafIds = (all: RichGraphLane[]): string[] =>
     all.filter((lane) => !all.some((child) => child.parentLaneId === lane.id)).map((lane) => lane.id);
-
   const pools: RichGraphPool[] = [];
   let lanes: RichGraphLane[] = [];
-  const lanesOfProcess: string[][] = [];
+  // Lanes per process; null marks a black-box pool (no process).
+  const lanesOfProcess: (string[] | null)[] = [];
   if (withPools) {
     const poolCount = 1 + rng.int(3);
     for (let i = 0; i < poolCount; i++) {
       const pool: RichGraphPool = { id: `Pool_${nextN()}`, name: containerName() };
       pools.push(pool);
-      const poolLanes = buildLanes(pool.id);
+      // The first pool of a collaboration (when there are several) always has lanes and a process.
+      const laneless = rng.chance(0.3) && (poolCount === 1 || i > 0);
+      const poolLanes = laneless ? [] : buildLanes(pool.id);
       lanes.push(...poolLanes);
-      lanesOfProcess.push(leafIds(poolLanes));
+      lanesOfProcess.push(laneless && poolCount > 1 ? null : leafIds(poolLanes));
     }
   } else {
     lanes = nestedLanes || rng.chance(0.75) ? buildLanes(undefined) : [];
     lanesOfProcess.push(leafIds(lanes));
   }
-  // Array order is not meaningful (normalize orders by `order`); shuffle to prove it.
+  // Lane array order is not meaningful (normalize sorts by `order`); shuffle to prove it.
   lanes = lanes
     .map((lane) => ({ lane, key: rng.next() }))
     .sort((a, b) => a.key - b.key)
@@ -146,9 +147,16 @@ export function randomRichGraph(seed: number, opts: RandomGraphOptions = {}): Ri
     flows.push({ id: `Flow_${nextN()}`, from, to, kind: 'sequence', ...extra });
   };
 
-  const perProcess = Math.max(4, Math.floor(maxElements / lanesOfProcess.length));
+  const perProcess = Math.max(
+    4,
+    Math.floor(maxElements / lanesOfProcess.filter((laneIds) => laneIds !== null).length),
+  );
   const tasksOfProcess: string[][] = [];
   for (const laneIds of lanesOfProcess) {
+    if (laneIds === null) {
+      tasksOfProcess.push([]);
+      continue;
+    }
     let last = laneIds.length > 0 ? rng.pick(laneIds) : undefined;
     const lane = () => {
       if (laneIds.length > 0 && rng.chance(0.4)) last = rng.pick(laneIds);
@@ -199,17 +207,27 @@ export function randomRichGraph(seed: number, opts: RandomGraphOptions = {}): Ri
     tasksOfProcess.push(tasks);
   }
 
-  // Message flows between different pools, sometimes ending at the pool itself.
+  // Message flows between different pools; an end may be the pool itself, and a black box
+  // only has that. Every black box is reached by at least one flow, as a partner pool is.
   if (pools.length >= 2) {
     const seen = new Set<string>();
-    for (let i = rng.int(3); i > 0; i--) {
-      const from = rng.int(pools.length);
-      const to = (from + 1 + rng.int(pools.length - 1)) % pools.length;
-      const source = rng.pick(tasksOfProcess[from]);
-      const target = rng.chance(0.25) ? pools[to].id : rng.pick(tasksOfProcess[to]);
-      if (seen.has(`${source}>${target}`)) continue;
+    const message = (from: number, to: number) => {
+      const source = tasksOfProcess[from].length > 0 ? rng.pick(tasksOfProcess[from]) : pools[from].id;
+      const target =
+        tasksOfProcess[to].length === 0 || rng.chance(0.25) ? pools[to].id : rng.pick(tasksOfProcess[to]);
+      if (seen.has(`${source}>${target}`)) return;
       seen.add(`${source}>${target}`);
       link(source, target, { kind: 'message', ...(rng.chance(0.5) ? { label: word() } : {}) });
+    };
+    lanesOfProcess.forEach((laneIds, index) => {
+      if (laneIds !== null) return;
+      const other = (index + 1 + rng.int(pools.length - 1)) % pools.length;
+      if (rng.chance(0.5)) message(other, index);
+      else message(index, other);
+    });
+    for (let i = rng.int(3); i > 0; i--) {
+      const from = rng.int(pools.length);
+      message(from, (from + 1 + rng.int(pools.length - 1)) % pools.length);
     }
   }
 
@@ -232,9 +250,12 @@ export function randomRichGraph(seed: number, opts: RandomGraphOptions = {}): Ri
 /**
  * Id-independent description of what the canvas shows: pools in order with their
  * lane trees, elements (type, drawn name, lane name) and flows (endpoint names, kind,
- * label). Expects a normalized graph. A process that has lanes but no pools is drawn
- * inside one pool named after the process, and import reads that pool back, so the
- * signature models it as that implicit pool.
+ * label). Expects a normalized graph. Two things import adds are modelled here so the
+ * signature of the input equals that of the re-import:
+ * - a process that has lanes but no pools is drawn inside one pool named after the
+ *   process, and import reads that pool back: it counts as that implicit pool;
+ * - a pool that still has no lane after normalize (a black box next to laned pools) comes
+ *   back with one synthetic lane named after the pool: it counts as having that lane.
  */
 export function graphSignature(graph: RichGraph): string {
   const pools = graph.pools ?? [];
@@ -249,7 +270,10 @@ export function graphSignature(graph: RichGraph): string {
 
   const poolLines =
     pools.length > 0
-      ? pools.map((pool) => `pool ${quote(pool.name)}: ${laneTree(pool.id, undefined)}`)
+      ? pools.map((pool) => {
+          const tree = laneTree(pool.id, undefined);
+          return `pool ${quote(pool.name)}: ${tree === '' ? `${quote(pool.name)}[]` : tree}`;
+        })
       : lanes.length > 0
         ? [`pool ${quote(graph.process.name)}: ${laneTree(undefined, undefined)}`]
         : [];
