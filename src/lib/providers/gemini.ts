@@ -6,5 +6,6 @@ export const geminiAdapter: ProviderAdapter = {
   keyUrl: 'https://aistudio.google.com/app/apikey',
   defaultModel: 'gemini-2.5-flash',
   maxOutputTokens: 8192,
+  jsonMode: 'gemini',
   supportsImages: true,
 };

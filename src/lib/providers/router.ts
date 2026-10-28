@@ -6,5 +6,6 @@ export const routerAdapter: ProviderAdapter = {
   keyUrl: '',
   defaultModel: '',
   maxOutputTokens: 16384,
+  jsonMode: 'openai',
   supportsImages: true,
 };
