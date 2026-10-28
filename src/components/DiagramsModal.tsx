@@ -19,6 +19,7 @@ import {
   renameDiagram,
   setActiveDiagramId,
 } from '@/lib/workspace';
+import { downloadBlob } from '@/lib/download';
 import { useT } from '@/i18n';
 
 interface DiagramsModalProps {
@@ -67,13 +68,10 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
   };
 
   const handleDownloadBackup = () => {
-    const url = URL.createObjectURL(new Blob([exportWorkspace()], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    // Revoke after the click has been handled; immediate revoke breaks Safari.
-    requestAnimationFrame(() => URL.revokeObjectURL(url));
+    downloadBlob(
+      new Blob([exportWorkspace()], { type: 'application/json' }),
+      `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
+    );
   };
 
   const handleRestore = async (event: ChangeEvent<HTMLInputElement>) => {
