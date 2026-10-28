@@ -29,7 +29,7 @@ export const en = {
   'onboarding.providerData':
     'Prompts and diagram content are sent to the AI provider you select (DeepSeek, OpenAI, Anthropic, Google, or a router you configure yourself).',
   'onboarding.apiKey':
-    "Your API key is stored in this browser's localStorage and is sent only to that provider.",
+    "Your API key is stored in this browser and is sent only to that provider.",
   'onboarding.noRevoke':
     'Because there is no backend, this app cannot revoke or delete your key. Use a key with a limited spend limit.',
   'onboarding.exports':
@@ -228,7 +228,7 @@ export const en = {
   'errors.storageFull':
     'Browser storage is full. The diagram is still open; export it and clear space.',
   'errors.imageType': 'Use a PNG, JPEG or WebP image.',
-  'errors.imageSize': 'Image is larger than 4 MB.',
+  'errors.imageSize': 'Image is larger than 20 MB.',
   'errors.imageRead': 'Could not read the image.',
   'errors.keyRejected': '{provider} rejected the API key. Check it in Settings.',
   'errors.insufficientBalance':
@@ -384,4 +384,16 @@ export const en = {
   'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
+  // S4: approximate session cost
+  'chat.cost': '{cost} this session',
+  'chat.costTitle': "Approximate. Your provider's billing page is the real number.",
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Remember key on this browser',
+  'settings.rememberKeyHelp':
+    'Using a shared computer? Turn this off, and clear the key when you are done.',
+  'errors.imageNotShrunk': 'This image could not be shrunk and is larger than 4 MB. Try a screenshot or a smaller photo.',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
+  'backup.open': 'Back up now',
 } as const;

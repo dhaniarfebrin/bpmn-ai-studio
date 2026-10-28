@@ -57,3 +57,49 @@ test('disables image attachment for a provider without image support', async ({ 
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Attach image' })).toBeDisabled();
 });
+
+test('downscales a large photo to a JPEG before sending', async ({ page }) => {
+  await openApp(page);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/chat/completions')) sent.push(request.postData() ?? '');
+  });
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3200;
+    canvas.height = 2400;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = '#000';
+    context.fillRect(200, 200, 400, 300);
+    const blob = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((b) => resolve(b!), 'image/png'),
+    );
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary);
+  });
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach image' }).click();
+  await (
+    await chooserPromise
+  ).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') });
+  await expect(page.getByText('photo.png')).toBeVisible();
+  await page.getByRole('button', { name: 'Send prompt' }).click();
+  await expect.poll(() => sent.some((body) => body.includes('data:image/'))).toBe(true);
+
+  const url = sent.join('').match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/)?.[0] ?? '';
+  expect(url.startsWith('data:image/jpeg')).toBe(true);
+  const size = await page.evaluate(
+    (src) =>
+      new Promise<number[]>((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
+        img.src = src;
+      }),
+    url,
+  );
+  expect(size).toEqual([1568, 1176]);
+});

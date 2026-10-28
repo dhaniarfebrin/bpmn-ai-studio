@@ -1,5 +1,14 @@
 import type { ProviderId } from './types';
 
+// DeepSeek V4 thinks by default (https://api-docs.deepseek.com/guides/thinking_mode). The AI SDK has no
+// pass-through for this body field, so the request is rewritten here. Both models run non-thinking: the JSON graph
+// task does not need it, thinking costs latency and output tokens, and reasoning could exhaust the 8192 cap.
+const withoutThinking: typeof fetch = (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  const body = JSON.stringify({ ...JSON.parse(init.body), thinking: { type: 'disabled' } });
+  return fetch(input, { ...init, body });
+};
+
 // Provider SDKs are loaded on demand so the initial bundle does not carry every
 // vendor client. The adapter metadata (default model, token cap) stays static.
 export async function buildModelInstance(
@@ -27,7 +36,11 @@ export async function buildModelInstance(
     const { createOpenAI } = await import('@ai-sdk/openai');
     if (provider === 'deepseek') {
       // Chat completions only; the default provider call would hit /v1/responses.
-      return createOpenAI({ apiKey, baseURL: 'https://api.deepseek.com/v1' }).chat(modelToUse);
+      return createOpenAI({
+        apiKey,
+        baseURL: 'https://api.deepseek.com/v1',
+        fetch: withoutThinking,
+      }).chat(modelToUse);
     }
     if (!routerBaseUrl)
       throw new Error('Base URL is required for Custom Router. Please configure it in Settings.');

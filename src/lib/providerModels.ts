@@ -114,10 +114,25 @@ async function fetchGeminiModels(apiKey: string): Promise<ModelOption[]> {
   }
 }
 
-export const deepseekModelPresets: ModelOption[] = [
-  { id: 'deepseek-chat', label: 'DeepSeek-V3 Chat', description: 'Fast general-purpose' },
-  { id: 'deepseek-reasoner', label: 'DeepSeek-Reasoner', description: 'Slower, deeper reasoning' },
-];
+// DeepSeek retired deepseek-chat and deepseek-reasoner on 2026-07-24 (https://api-docs.deepseek.com/updates).
+const deepseekFlash: ModelOption = { id: 'deepseek-flash', label: 'DeepSeek Flash', description: 'Fast, low cost' };
+const deepseekPro: ModelOption = { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', description: 'Slower, stronger' };
+export const deepseekModelPresets: ModelOption[] = [deepseekFlash, deepseekPro];
+
+const RETIRED_DEEPSEEK: Record<string, ModelOption> = {
+  'deepseek-chat': deepseekFlash,
+  'deepseek-reasoner': deepseekPro,
+};
+
+/** Swaps retired DeepSeek ids in a saved model list for their replacements, without duplicates. */
+export function migrateDeepseekModels(models: ModelOption[]): ModelOption[] {
+  const out: ModelOption[] = [];
+  for (const model of models) {
+    const next = Object.hasOwn(RETIRED_DEEPSEEK, model.id) ? RETIRED_DEEPSEEK[model.id] : model;
+    if (!out.some((m) => m.id === next.id)) out.push(next);
+  }
+  return out;
+}
 
 export async function fetchAvailableModels(
   provider: ProviderId,

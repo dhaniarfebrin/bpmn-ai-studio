@@ -124,6 +124,21 @@ test('imports participant message flows and lays them out', async ({ page }) => 
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });
 
+test('imports pools the layout library would reorder and keeps the declared order without a warning', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/participant-order-swapped.bpmn'));
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const first = await page.locator('[data-element-id="Participant_1"] .djs-visual rect').first().boundingBox();
+  const second = await page.locator('[data-element-id="Participant_2"] .djs-visual rect').first().boundingBox();
+  expect(first && second && first.y < second.y).toBe(true);
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});
+
 test('imports the supported part of a file and reports skipped elements', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/partial-unsupported.bpmn'));

@@ -238,7 +238,7 @@ Small findings accepted during the round. Pick them up only when a related file 
 - **Request-level limits.** `REQUEST_MAX_MS` (5 min) bounds one model call, not one user request, so a chained intent, ops, edit and repair run can take longer in total while `errors.maxTime` says the request took over 5 minutes.
 - **Stale-tab edges.** A tab that turns stale after a write was attempted can show a false "storage full" warning; the abort-on-stale wiring in `useChatLogic` has no unit test; the multitab E2E relies on the mock's 10 s slow delay and can miss (not falsely fail) on a stalled host; `loadCanvasDraft` still removes a mismatched draft without the stale gate.
 - **Workspace and backup.** A PNG export failure has no user-visible message; corrupt stored entries export as `null`; fresh empty diagrams are skipped on import (counted); the name cap applies before the " (imported)" suffix (up to 91 characters); the storage-full message uses a plural for N=1; `scopedKey` parses workspace JSON per call; a stale multi-tab dialog may stack with Settings or Onboarding dialogs; another tab's rename leaves the header name stale until reload.
-- **Image input.** The `as ModelMessage` cast loosens types; there are no unit tests for the `onSubmit` guards or E2E for the validation banner and replace confirm; an image replaces manual drawings without confirmation when `richGraph` is null; no unit test that a failed render leaves no snapshot; no client-side downscale.
+- **Image input.** The `as ModelMessage` cast loosens types; there are no unit tests for the `onSubmit` guards or E2E for the validation banner and replace confirm; an image replaces manual drawings without confirmation when `richGraph` is null; no unit test that a failed render leaves no snapshot; downscale landed later (`downscaleImage.ts`).
 - **Plain-language layer.** The thrown "Semantic validation failed" error and auto-layout warnings still carry raw ids; id-like English words (for example `end`) could be replaced by names; dangling-flow sentences omit flow names; link names containing ": " truncate.
 - **Localization.** `detectLocale` needs a global `navigator` on Node below 21; some tests use `spyOn` without restore; remaining English strings in the Indonesian UI: workspace restore/import errors, provider-model fetch errors (`API Key is required`, the `Skipped:` prefix), `bpmnImport` issue texts, `canvasSync` render errors, the usage `tok` unit, `Unknown error occurred`, unmapped semantic codes, and the bpmn-js properties panel; "router" and "boundary event" are unexplained in id copy.
 - **Onboarding and layout polish.** The empty-state card at `bottom-44` can be overlapped by a tall prompt card; no unit tests for `ChatWindow` hide conditions or the Settings copy; the sample flow F5 routing is cosmetic; an up-to-10 s silent wait for `importBpmnFile` callers (no spinner); no test for the already-registered fast path.
@@ -246,7 +246,7 @@ Small findings accepted during the round. Pick them up only when a related file 
 
 ## Parked after the trust and precision round
 
-Findings from the task reviews and the final review that were accepted and not fixed, one line each. The three product-visible limits (participant order after layout, pool name locks, no restore point on a hand-drawn canvas) are also in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) (#13–#15).
+Findings from the task reviews and the final review that were accepted and not fixed, one line each. The three product-visible limits (participant order after layout, since resolved; pool name locks; no restore point on a hand-drawn canvas) are also in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) (#13–#15).
 
 - **Typed ops, lone `create-pool`.** On a graph with neither lanes nor pools it wraps the whole process in the new pool, which may not be what the user meant.
 - **Typed ops, lane order.** Several lanes moved into a new pool in non-ascending emit order scramble their sibling order.
@@ -273,7 +273,7 @@ Findings from the task reviews and the final review that were accepted and not f
 
 ## Follow-up ideas
 
-- **Restore participant order after auto-layout instead of rejecting.** `bpmn-auto-layout` reorders pools by message-flow score, so about 12% of multi-pool graphs with message flows fail `validateLayoutXml` (`participant-order`) and fall back to base geometry with an amber warning (KNOWN-ISSUES #13). Instead of rejecting, reorder the laid-out participants back to the declared order in `src/lib/autoLayout.ts` and re-validate. Check it against `participant-order.bpmn` and the round-trip property test, which can then drop its `participant-order` allowance.
+None open. The participant-order restore that was listed here shipped (KNOWN-ISSUES #13).
 
 ## Definition of done for this round
 

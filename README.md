@@ -94,7 +94,7 @@ The rest of this README is for developers.
 - **English and Indonesian UI** — a small in-repo dictionary (`src/i18n/`, no library). The locale is detected from the browser, persisted, and switchable in Settings. Model prompts, diagnostics and ids stay English; model answers follow the language the user writes in
 - **Empty state with examples** — a new diagram offers example prompt chips; the properties panel starts collapsed and DeepSeek is the default provider with a short key walk-through (hidden for the custom router)
 - **Multiple diagrams** — a workspace keeps a diagram list with a per-diagram graph, chat, snapshots and canvas draft in `localStorage`; create, rename, delete and switch from the header
-- **Image input** — attach a photo, whiteboard or screenshot and the model extracts the process semantically (no coordinates); disabled for providers without vision, such as DeepSeek chat. A replace confirmation protects an existing diagram
+- **Image input** — attach a photo, whiteboard or screenshot and the model extracts the process semantically (no coordinates); disabled for providers without vision, such as DeepSeek. A replace confirmation protects an existing diagram
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the last five edit prompts are also sent to the model as `[HISTORY]` so follow-ups such as "undo that" have context
@@ -153,7 +153,7 @@ See [DEPLOY.md](DEPLOY.md) for the private-beta hosting and access checklist. Hi
 
 The main open risks are:
 
-- the API key is stored in `localStorage` (BYOK has no server-side scope/revocation), though Settings can clear it and the copy says it goes to the provider;
+- the API key is stored in `localStorage` by default (BYOK has no server-side scope/revocation); Settings can clear it, and turning off "Remember key on this browser" keeps it in `sessionStorage` only, gone when the tab closes;
 - rare BPMN types and unknown event definitions are still skipped above the supported subset;
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
 - `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
@@ -235,7 +235,8 @@ src/
     chat/
       ChatWindow.tsx               # floating prompt card + response panel
       chatHistoryStorage.ts        # last 50 messages per diagram
-      imageAttachment.ts           # image validation (png/jpeg/webp, 4 MB) and reading
+      downscaleImage.ts            # long side at most 1568 px, JPEG 0.85, falls back to the original
+      imageAttachment.ts           # image validation (png/jpeg/webp, 20 MB) and reading
       opsSummary.ts                # per-element change summary for the review dialog
       hooks/useChatLogic.ts        # chat state and the submit orchestration (calls submit/*)
       hooks/useSnapshots.ts        # Undo AI change / redo, snapshot save after render
@@ -337,7 +338,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 85 tests in 27 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 89 tests in 28 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -459,7 +460,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build`, `bun run lint`, `bun run test`, installs Chromium, and runs `bun run e2e`. The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 984 Vitest tests in 64 files, and `npx playwright test` lists 85 E2E tests in 27 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 1065 Vitest tests in 75 files, and `npx playwright test` lists 89 E2E tests in 28 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

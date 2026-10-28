@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, type PersistStorage } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
-import type { ModelOption } from '@/lib/providerModels';
+import { migrateDeepseekModels, type ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
@@ -17,6 +17,46 @@ function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: 
   return !!apiKey;
 }
 
+// With rememberKey off, the key never reaches localStorage: it lives in sessionStorage
+// (same tab, gone on close). Derived from state on every write, so toggling needs no extra code.
+const SESSION_KEY = 'bpmn-ai-session-key';
+
+function guard<T>(fn: () => T): T | null {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+}
+
+function keyAwareStorage<S extends { apiKey: string; rememberKey: boolean }>(): PersistStorage<S> {
+  return {
+    getItem: (name) => {
+      const raw = guard(() => localStorage.getItem(name));
+      const value = raw ? guard(() => JSON.parse(raw) as { state: S; version?: number }) : null;
+      if (!value) return null;
+      if (value.state.rememberKey === false) {
+        value.state.apiKey = guard(() => sessionStorage.getItem(SESSION_KEY)) ?? '';
+      }
+      return value;
+    },
+    setItem: (name, value) => {
+      const remember = value.state.rememberKey !== false;
+      const { apiKey } = value.state;
+      guard(() => {
+        if (!remember && apiKey) sessionStorage.setItem(SESSION_KEY, apiKey);
+        else sessionStorage.removeItem(SESSION_KEY);
+      });
+      const stored = remember ? value : { ...value, state: { ...value.state, apiKey: '' } };
+      guard(() => localStorage.setItem(name, JSON.stringify(stored)));
+    },
+    removeItem: (name) => {
+      guard(() => localStorage.removeItem(name));
+      guard(() => sessionStorage.removeItem(SESSION_KEY));
+    },
+  };
+}
+
 function normalizeRichGraph(g: RichGraph): RichGraph {
   return {
     ...g,
@@ -27,6 +67,8 @@ function normalizeRichGraph(g: RichGraph): RichGraph {
 interface AppState {
   provider: ProviderId;
   apiKey: string;
+  rememberKey: boolean;
+  setRememberKey: (remember: boolean) => void;
   isConfigured: boolean;
   hasAcknowledgedPrivacy: boolean;
   acknowledgePrivacy: () => void;
@@ -40,6 +82,8 @@ interface AppState {
   bpmnImportWarnings: string[];
   lastUsage: UsageTotals | null;
   sessionTokens: number;
+  sessionInput: number;
+  sessionOutput: number;
   assistantBusy: boolean;
   setAssistantBusy: (busy: boolean) => void;
   recordUsage: (usage: UsageTotals) => void;
@@ -59,6 +103,8 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       provider: 'deepseek',
       apiKey: '',
+      rememberKey: true,
+      setRememberKey: (remember: boolean) => set({ rememberKey: remember }),
       isConfigured: false,
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
@@ -89,12 +135,16 @@ export const useAppStore = create<AppState>()(
       bpmnImportWarnings: [],
       lastUsage: null,
       sessionTokens: 0,
+      sessionInput: 0,
+      sessionOutput: 0,
       assistantBusy: false,
       setAssistantBusy: (busy: boolean) => set({ assistantBusy: busy }),
       recordUsage: (usage: UsageTotals) =>
         set((state) => ({
           lastUsage: usage,
           sessionTokens: state.sessionTokens + usage.total,
+          sessionInput: state.sessionInput + usage.input,
+          sessionOutput: state.sessionOutput + usage.output,
         })),
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
       setRichGraph: (g: RichGraph) => {
@@ -123,6 +173,18 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'bpmn-ai-storage',
+      storage: keyAwareStorage(),
+      // A session-only key may be gone after a restart, so it cannot stay "configured".
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<AppState>) };
+        // DeepSeek retired deepseek-chat / deepseek-reasoner; a saved list must not keep sending them.
+        if (merged.provider === 'deepseek') merged.availableModels = migrateDeepseekModels(merged.availableModels);
+        // Another tab may have saved false while this tab still holds a session key.
+        const isConfigured =
+          !!merged.apiKey &&
+          (merged.isConfigured || computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl));
+        return { ...merged, isConfigured };
+      },
       partialize: (state) => {
         const {
           richGraph: _r,
@@ -132,17 +194,27 @@ export const useAppStore = create<AppState>()(
           setBpmnImportWarnings: _sw,
           lastUsage: _u,
           sessionTokens: _t,
+          sessionInput: _si,
+          sessionOutput: _so,
           recordUsage: _ru,
           assistantBusy: _ab,
           setAssistantBusy: _sab,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _ru; void _ab; void _sab;
+        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _si; void _so; void _ru; void _ab; void _sab;
         return rest;
       },
     }
   )
 );
+
+// Settings changed in another tab (e.g. "Remember key" turned off) are adopted here, so this tab's
+// next write cannot put the key back into localStorage.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'bpmn-ai-storage') void useAppStore.persist.rehydrate();
+  });
+}
 
 // One-way link to i18n: the translator follows the persisted locale.
 setCurrentLocale(useAppStore.getState().locale);

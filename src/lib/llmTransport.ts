@@ -110,7 +110,7 @@ export async function* streamLLMResponse(
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
           output: jsonMode ? jsonOutput : undefined,
-          // OpenAI-compatible providers (DeepSeek-Reasoner) stream reasoning_content that the SDK
+          // OpenAI-compatible providers (DeepSeek in thinking mode) stream reasoning_content that the SDK
           // drops; raw chunks still reach fullStream and keep the idle timer alive.
           includeRawChunks: true,
           onError: ({ error }) => {

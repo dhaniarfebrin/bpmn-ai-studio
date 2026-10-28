@@ -167,7 +167,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Provider adapters (OpenAI, Anthropic, Gemini, DeepSeek, router) | `src/lib/providers/*`, `providerModels.ts` | ✅ | — |
 | Transport: streaming, idle/max timeouts, 429/5xx retry, abort | `llmTransport.ts` (`streamLLMResponse`), `llmLimits.ts` | ✅ | — |
 | Error normalization to plain language | `providerErrors.ts` | 🟢 | Gemini answers 400 for a bad key; any 404 reads as "model not available" |
-| Multimodal input (images) | `llmTransport.ts` (`analyzeRichGraphFromImage`) | 🟢 | No client-side downscale; DeepSeek has no vision |
+| Multimodal input (images) | `llmTransport.ts` (`analyzeRichGraphFromImage`) | 🟢 | Downscaled to 1568 px JPEG before sending; DeepSeek has no vision in this app |
 | Structured output | `richGraphParse.ts`, schema/truncation retries | 🟡 | Prompt-JSON only; measure retries (diagnostics) before adopting provider JSON or tool mode |
 | Per-step model routing (cheap classifier, strong generator) | — | ⬜ | Every call uses the selected model |
 | Usage and cost accounting | `usage.ts`, store `lastUsage` / `sessionTokens` | 🟡 | Tokens only; no budget caps, no cost |

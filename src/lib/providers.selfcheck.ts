@@ -10,7 +10,7 @@ function pass(label: string) {
 const deepseek = getAdapter('deepseek');
 assert.equal(deepseek.id, 'deepseek', 'deepseek adapter id');
 assert.equal(deepseek.name, 'DeepSeek', 'deepseek adapter name');
-assert.equal(deepseek.defaultModel, 'deepseek-chat', 'deepseek default model');
+assert.equal(deepseek.defaultModel, 'deepseek-flash', 'deepseek default model');
 assert.equal(deepseek.maxOutputTokens, 8192, 'deepseek max output tokens');
 pass('deepseek adapter');
 
@@ -22,12 +22,12 @@ pass('provider list');
 
 assert.deepEqual(
   fallbackModels.deepseek.map(m => m.id),
-  ['deepseek-chat', 'deepseek-reasoner'],
+  ['deepseek-flash', 'deepseek-v4-pro'],
   'deepseek fallback models',
 );
 pass('deepseek fallback models');
 
-const deepseekModel = await buildModelInstance('deepseek', 'test-key', 'deepseek-chat');
+const deepseekModel = await buildModelInstance('deepseek', 'test-key', 'deepseek-flash');
 assert.ok(deepseekModel, 'deepseek model builds without a base URL');
 pass('deepseek model builds without a base URL');
 

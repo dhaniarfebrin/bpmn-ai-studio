@@ -145,7 +145,7 @@ Each item names the code that now handles it. These are code-path and fixture cl
 
 ### 1. API key in localStorage — P2
 
-BYOK is a deliberate design constraint ([docs/archive/github-issue-setup.md](docs/archive/github-issue-setup.md)), but the key is readable by any script on the origin via the persisted `bpmn-ai-storage` blob (`src/store/useAppStore.ts`). There is no backend, so a key cannot be scoped or revoked server-side. Settings now labels the provider-bound flow correctly and can clear the stored key.
+BYOK is a deliberate design constraint ([docs/archive/github-issue-setup.md](docs/archive/github-issue-setup.md)), but the key is readable by any script on the origin. There is no backend, so a key cannot be scoped or revoked server-side. Settings labels the provider-bound flow correctly and can clear the stored key. Settings also has "Remember key on this browser" (default on, no change for existing users). Turned off, the key is not written to `localStorage` but kept in `sessionStorage`, so it survives a reload in the same tab and is forgotten when the tab or browser closes; this suits shared computers. The option does not protect against XSS or a malicious browser extension, which can read either storage. A provider-side spending limit remains the real protection.
 
 ### 2. Full import remains for container changes and a few ops — P3
 
@@ -161,7 +161,7 @@ Fix direction: add the remaining activity types only when a target needs them; e
 
 ### 4. Workspace lives in one browser — P3
 
-Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics.
+Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics. The app asks the browser for persistent storage at start (the result is logged in diagnostics, and Safari may still clear storage after 7 days without a visit), and a dismissible reminder asks for a backup when none was downloaded in the last 7 days (3 days for a new workspace).
 
 ### 5. Single-pool lane tiling is content-derived — P3
 
@@ -185,11 +185,11 @@ The alpha lays out each pool's contents independently, so lane bands and pool ma
 
 There are no sticky notes, numbered badges, `+` markers, or any other non-BPMN overlay on the canvas. Notes are expressed as `bpmn:TextAnnotation` elements in the graph instead. This is a deliberate boundary, not a pending defect; the renderer must not grow an overlay layer without an explicit request.
 
-### 10. Image input has no client-side downscale — P3
+### 10. Image input quality on real sketches is unmeasured — P3
 
-Image input exists (png/jpeg/webp up to 4 MB, semantic extraction only, no coordinates), but a large photo is sent as is, and providers without vision (DeepSeek chat) cannot use it. Quality on real hand-drawn sketches is unmeasured; the live evaluation has no image case.
+Image input exists (png/jpeg/webp up to 20 MB, semantic extraction only, no coordinates). Since this round `src/features/chat/downscaleImage.ts` shrinks the long side to 1568 px and re-encodes as JPEG quality 0.85 before sending (transparent PNGs are painted on white; images already within 1568 px and 1 MB pass through; any decode or encode failure sends the original). Providers without vision (DeepSeek) still cannot use image input. Quality on real hand-drawn sketches after the downscale is unmeasured; the live evaluation has no image case.
 
-Fix direction: downscale before sending if live runs show cost or latency problems; add an image case to the live corpus when a vision provider is available.
+Fix direction: add an image case to the live corpus when a vision provider is available and check that 1568 px / 0.85 keeps thin pencil lines legible.
 
 ### 11. Remaining BPMN type coverage gaps — P3
 
@@ -203,11 +203,13 @@ Artifact coverage is four fixtures plus one live two-pool graph (README: Live ve
 
 Fix direction: store the prompt and the expected RichGraph for the target (no coordinates), then assert semantic equality plus layout invariants. Pixel diff only becomes meaningful if the overlay layer is ever built.
 
-### 13. Auto-layout rejects some multi-pool diagrams on participant order — P2
+### 13. Auto-layout rejected some multi-pool diagrams on participant order — resolved
 
-`bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so the laid-out XML can list participants in a different order than the collaboration declares. `validateLayoutXml` rejects that (`participant-order`), and the app falls back to the base geometry with the amber warning. The round-trip property test (`src/lib/roundTrip.property.test.ts`) allows this rejection only for graphs with message flows and measured it at about 12% of generated multi-pool graphs with message flows. The same fallback covers elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs; the generator keeps elements in leaf lanes to avoid it. The diagram is still correct and editable, only less tidy.
+`bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so its output could list participants in a different order than the collaboration declares. `validateLayoutXml` rejected that (`participant-order`) and the app fell back to the base geometry with the amber warning. In a seeded run of 3000 generated pooled graphs, 854 laid-out results had the wrong order.
 
-Fix direction: restore the declared participant order after layout instead of rejecting (recorded in [FUTURE.md](FUTURE.md)), or take an engine fix when a stable 2.x ships (see #6).
+`autoLayoutXml` now runs `restoreParticipantOrder` (`src/lib/restoreParticipantOrder.ts`, routing in `src/lib/messageRoute.ts`) on every library result. It restacks the pool bands in declared order with the gaps the library drew, moves each pool's shapes, labels and sequence flows with its band, and reroutes the message flows that cross pools (a straight line, one jog in the gap between pools, or the cheapest orthogonal detour; the label position of a rerouted message flow is dropped and bpmn-js places it). Validation then runs on the restored XML as before. Anything it does not fully understand (an element with no known pool, overlapping pool bands, no clear route) comes back unchanged, so the old rejection and fallback still apply. In the same seeded run all 854 wrong-order layouts were restored with no new validation issue, as were 922 more in runs that add data objects, annotations, subprocesses and boundary events. Evidence: `src/lib/restoreParticipantOrder.test.ts`, `src/lib/messageRoute.test.ts`, and `src/lib/roundTrip.property.test.ts`, which no longer allows `participant-order`.
+
+Still open, and not an order problem: elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs and can route an edge through a gateway (`edge-through-shape`). Those fall back to the base geometry with the amber warning; the generator keeps elements in leaf lanes to avoid the overlap.
 
 ### 14. Pool name locks do not work — P3
 
@@ -237,10 +239,22 @@ JSON mode is verified at the request-body level against the real AI SDK with a f
 
 Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
 
+### 19. Session cost uses the model selected now — P3
+
+`ChatWindow` prices all of the session's input and output tokens at the rate of the provider and model selected now (`src/lib/modelPricing.ts`). After switching model or provider mid-session, the figure is wrong in either direction. DeepSeek rows use peak cache-miss rates, so for DeepSeek the figure is an upper estimate.
+
+Fix direction: accumulate cost per call in `recordUsage` with the call's provider and model, if testers report a misleading figure.
+
+### 20. Participant-order restore runs on the main thread — P3
+
+`restoreParticipantOrder` runs after the layout worker returns, outside its 5 s timeout, and the message-flow detour search checks every shape. It stayed under 300 ms on 440 generated diagrams; a very large real diagram is unmeasured.
+
+Fix direction: move the restore into `layout.worker.ts`, or limit the detour check to shapes near the route, if diagnostics show slow renders.
+
 ## Suggested order
 
-1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2), participant order after layout (#13).
-2. **Authoring workflow** — on-demand import types (#3), image downscale (#10), live verification of JSON mode and the precision eval (#18).
+1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)
+2. **Authoring workflow** — on-demand import types (#3), measured sketch quality for image input (#10), live verification of JSON mode and the precision eval (#18).
 3. **Semantics** — on-demand node types (#11), reference corpus (#12).
 
 ## Document inventory

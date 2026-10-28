@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchAvailableModels, testProviderConnection } from './providerModels';
+import {
+  deepseekModelPresets,
+  fallbackModels,
+  fetchAvailableModels,
+  migrateDeepseekModels,
+  testProviderConnection,
+} from './providerModels';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -128,5 +134,32 @@ describe('testProviderConnection', () => {
       error: 'API Key is required',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('deepseekModelPresets', () => {
+  it('offers the two current models, Flash first', () => {
+    expect(deepseekModelPresets).toEqual([
+      { id: 'deepseek-flash', label: 'DeepSeek Flash', description: 'Fast, low cost' },
+      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', description: 'Slower, stronger' },
+    ]);
+    expect(fallbackModels.deepseek).toBe(deepseekModelPresets);
+  });
+});
+
+describe('migrateDeepseekModels', () => {
+  const ids = (list: Parameters<typeof migrateDeepseekModels>[0]) => migrateDeepseekModels(list).map((m) => m.id);
+
+  it('maps the retired ids to their replacements and drops duplicates', () => {
+    expect(ids([{ id: 'deepseek-reasoner', label: 'x' }, { id: 'deepseek-chat', label: 'y' }])).toEqual([
+      'deepseek-v4-pro',
+      'deepseek-flash',
+    ]);
+    expect(ids([{ id: 'deepseek-chat', label: 'y' }, { id: 'deepseek-flash', label: 'z' }])).toEqual(['deepseek-flash']);
+  });
+
+  it('keeps unrelated models untouched', () => {
+    const list = [{ id: 'other', label: 'Other' }];
+    expect(migrateDeepseekModels(list)).toEqual(list);
   });
 });

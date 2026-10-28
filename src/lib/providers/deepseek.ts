@@ -4,8 +4,10 @@ export const deepseekAdapter: ProviderAdapter = {
   id: 'deepseek',
   name: 'DeepSeek',
   keyUrl: 'https://platform.deepseek.com/api_keys',
-  defaultModel: 'deepseek-chat',
-  maxOutputTokens: 8192, // deepseek-chat rejects max_tokens above 8192
+  defaultModel: 'deepseek-flash',
+  // The API now accepts max_tokens up to 384K (https://api-docs.deepseek.com/api/create-chat-completion, 2026-10-29).
+  // Kept at 8192 on purpose: the old cap, and the API default for non-thinking mode.
+  maxOutputTokens: 8192,
   jsonMode: 'openai',
   supportsImages: false,
 };

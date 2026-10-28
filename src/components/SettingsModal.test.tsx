@@ -14,7 +14,8 @@ const templateButton = () => screen.queryByRole('button', { name: t('settings.st
 
 beforeEach(() => {
   localStorage.clear();
-  useAppStore.setState({ locale: 'en', isConfigured: false, richGraph: null });
+  sessionStorage.clear();
+  useAppStore.setState({ locale: 'en', isConfigured: false, richGraph: null, rememberKey: true, apiKey: '' });
 });
 afterEach(() => {
   cleanup();
@@ -48,5 +49,35 @@ describe('SettingsModal "Use a template"', () => {
     useAppStore.setState({ isConfigured: true });
     render(<SettingsModal open onOpenChange={() => {}} onExploreSample={() => {}} />);
     expect(templateButton()).toBeNull();
+  });
+});
+
+describe('SettingsModal "Remember key on this browser"', () => {
+  const checkbox = () => screen.getByRole('checkbox', { name: t('settings.rememberKey') }) as HTMLInputElement;
+
+  it('is checked by default and explains the shared-computer case', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    expect(checkbox().checked).toBe(true);
+    expect(screen.getByText(t('settings.rememberKeyHelp'))).toBeDefined();
+  });
+
+  it('applies immediately: unchecking moves the stored key to sessionStorage', () => {
+    useAppStore.getState().setApiKey('sk-secret');
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    fireEvent.click(checkbox());
+    expect(useAppStore.getState().rememberKey).toBe(false);
+    expect(checkbox().checked).toBe(false);
+    expect(localStorage.getItem('bpmn-ai-storage')).not.toContain('sk-secret');
+    expect(sessionStorage.getItem('bpmn-ai-session-key')).toBe('sk-secret');
+  });
+
+  it('"Clear stored key" empties both storages', () => {
+    useAppStore.getState().setRememberKey(false);
+    useAppStore.getState().setApiKey('sk-secret');
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: t('settings.clearKey') }));
+    expect(useAppStore.getState().apiKey).toBe('');
+    expect(sessionStorage.getItem('bpmn-ai-session-key')).toBeNull();
+    expect(localStorage.getItem('bpmn-ai-storage')).not.toContain('sk-secret');
   });
 });

@@ -24,6 +24,7 @@ interface FloatingPromptCardProps {
   snapshotCount: number;
   canRedo: boolean;
   usageLabel: string | null;
+  costLabel: string | null;
   onRestore: () => void;
   onRedo: () => void;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
@@ -55,6 +56,7 @@ export function FloatingPromptCard({
   snapshotCount,
   canRedo,
   usageLabel,
+  costLabel,
   onRestore,
   onRedo,
   onSubmit,
@@ -107,7 +109,7 @@ export function FloatingPromptCard({
         )}
 
         {/* Model selector / restore row */}
-        {(isConfigured || snapshotCount > 0 || canRedo || usageLabel) && (
+        {(isConfigured || snapshotCount > 0 || canRedo || usageLabel || costLabel) && (
           <div className="px-4 pt-3 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
               {isConfigured && (
@@ -139,6 +141,14 @@ export function FloatingPromptCard({
                   {usageLabel}
                 </span>
               )}
+              {costLabel && (
+                <span
+                  className={`${usageLabel ? '' : 'ml-auto '}shrink-0 text-[11px] tabular-nums text-slate-400`}
+                  title={t('chat.costTitle')}
+                >
+                  {costLabel}
+                </span>
+              )}
               {snapshotCount > 0 && (
                 <button
                   type="button"
@@ -146,7 +156,7 @@ export function FloatingPromptCard({
                   disabled={isLoading}
                   title={t('chat.undoTitle', { n: snapshotCount })}
                   aria-label={t('chat.undoAria', { n: snapshotCount })}
-                  className={`${isConfigured || usageLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
+                  className={`${isConfigured || usageLabel || costLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                   <span className="text-xs">{t('chat.undoLabel')}</span>

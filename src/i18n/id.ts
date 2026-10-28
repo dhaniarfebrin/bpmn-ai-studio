@@ -32,7 +32,7 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.providerData':
     'Perintah dan isi diagram dikirim ke penyedia AI yang Anda pilih (DeepSeek, OpenAI, Anthropic, Google, atau router yang Anda atur sendiri).',
   'onboarding.apiKey':
-    'API key Anda disimpan di localStorage browser ini dan hanya dikirim ke penyedia tersebut.',
+    'API key Anda disimpan di browser ini dan hanya dikirim ke penyedia tersebut.',
   'onboarding.noRevoke':
     'Karena tidak ada backend, aplikasi ini tidak bisa mencabut atau menghapus key Anda. Gunakan key dengan batas pengeluaran.',
   'onboarding.exports':
@@ -235,7 +235,7 @@ export const id: Record<keyof typeof en, string> = {
   'errors.storageFull':
     'Penyimpanan browser penuh. Diagram masih terbuka; ekspor dulu lalu kosongkan ruang.',
   'errors.imageType': 'Gunakan gambar PNG, JPEG, atau WebP.',
-  'errors.imageSize': 'Ukuran gambar lebih dari 4 MB.',
+  'errors.imageSize': 'Ukuran gambar lebih dari 20 MB.',
   'errors.imageRead': 'Gambar tidak bisa dibaca.',
   'errors.keyRejected': '{provider} menolak API key. Periksa di Pengaturan.',
   'errors.insufficientBalance':
@@ -399,4 +399,16 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
+  // S4: approximate session cost
+  'chat.cost': '{cost} sesi ini',
+  'chat.costTitle': 'Perkiraan saja. Angka sebenarnya ada di halaman tagihan penyedia AI Anda.',
+
+  // S2: remember key on this browser
+  'settings.rememberKey': 'Ingat key di browser ini',
+  'settings.rememberKeyHelp':
+    'Memakai komputer bersama? Matikan pilihan ini, lalu hapus key setelah selesai.',
+  'errors.imageNotShrunk': 'Gambar ini tidak bisa diperkecil dan ukurannya lebih dari 4 MB. Coba screenshot atau foto yang lebih kecil.',
+  // S1: data safety, backup reminder
+  'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
+  'backup.open': 'Cadangkan sekarang',
 };
