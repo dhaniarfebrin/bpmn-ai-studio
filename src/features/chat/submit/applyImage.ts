@@ -5,9 +5,10 @@ import type { ApplyOutcome, SubmitContext } from './types';
 
 // Puts a diagram generated from an image on the canvas, replacing the old one.
 // 'applied' already cleared the attachment and posted its chat message.
+// The edit history goes to the model, so its image tag stays English.
 export async function applyImage(
   ctx: Pick<SubmitContext, 'updateMessages' | 'notify'>,
-  { shown, imageName, generated }: { shown: string; imageName: string; generated: RichGraph },
+  { prompt, imageName, generated }: { prompt: string; imageName: string; generated: RichGraph },
   replaceDiagram: (graph: RichGraph, label: string) => Promise<void>,
   clearAttachment: () => void,
 ): Promise<Extract<ApplyOutcome, { kind: 'applied' } | { kind: 'failed' }>> {
@@ -15,7 +16,7 @@ export async function applyImage(
     { ...generated, meta: { ...generated.meta, editHistory: [] } },
     {
       timestamp: new Date().toISOString(),
-      prompt: shown,
+      prompt: `${prompt} [image: ${imageName}]`.trim(),
       summary: generated.description,
     },
   );

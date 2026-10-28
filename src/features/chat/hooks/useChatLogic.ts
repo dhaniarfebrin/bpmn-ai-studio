@@ -218,7 +218,7 @@ export function useChatLogic() {
       if (outcome.kind === 'image' && image) {
         const imageOutcome = await applyImage(
           ctx,
-          { shown, imageName: image.name, generated: outcome.graph },
+          { prompt, imageName: image.name, generated: outcome.graph },
           replaceDiagram,
           () => setAttachment(null),
         );
