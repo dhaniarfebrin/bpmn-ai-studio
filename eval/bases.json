@@ -1,0 +1,306 @@
+{
+  "en": {
+    "version": 1,
+    "description": "Employee leave request approved by a supervisor and recorded by human resources.",
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "originalPrompt": "Employee leave request approved by a supervisor and recorded by human resources.",
+      "editHistory": []
+    },
+    "process": {
+      "id": "process_leave",
+      "name": "Leave Request",
+      "kind": "collaboration"
+    },
+    "pools": [
+      {
+        "id": "pool_company",
+        "name": "Company"
+      }
+    ],
+    "lanes": [
+      {
+        "id": "lane_employee",
+        "name": "Employee",
+        "order": 0,
+        "poolId": "pool_company"
+      },
+      {
+        "id": "lane_supervisor",
+        "name": "Supervisor",
+        "order": 1,
+        "poolId": "pool_company"
+      },
+      {
+        "id": "lane_hr",
+        "name": "Human Resources",
+        "order": 2,
+        "poolId": "pool_company"
+      }
+    ],
+    "elements": [
+      {
+        "id": "start",
+        "type": "bpmn:StartEvent",
+        "name": "Leave Needed",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "task_submit",
+        "type": "bpmn:UserTask",
+        "name": "Submit Leave Form",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "task_review",
+        "type": "bpmn:UserTask",
+        "name": "Review Request",
+        "laneId": "lane_supervisor"
+      },
+      {
+        "id": "gw_decision",
+        "type": "bpmn:ExclusiveGateway",
+        "name": "Approval Check",
+        "laneId": "lane_supervisor"
+      },
+      {
+        "id": "task_reject",
+        "type": "bpmn:SendTask",
+        "name": "Notify Rejection",
+        "laneId": "lane_supervisor"
+      },
+      {
+        "id": "task_balance",
+        "type": "bpmn:ServiceTask",
+        "name": "Update Leave Balance",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "task_email",
+        "type": "bpmn:ServiceTask",
+        "name": "Send Confirmation Email",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "end_rejected",
+        "type": "bpmn:EndEvent",
+        "name": "Request Rejected",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "end_granted",
+        "type": "bpmn:EndEvent",
+        "name": "Leave Granted",
+        "laneId": "lane_employee"
+      }
+    ],
+    "flows": [
+      {
+        "id": "flow_1",
+        "from": "start",
+        "to": "task_submit",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_2",
+        "from": "task_submit",
+        "to": "task_review",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_3",
+        "from": "task_review",
+        "to": "gw_decision",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_4",
+        "from": "gw_decision",
+        "to": "task_reject",
+        "kind": "sequence",
+        "label": "Rejected",
+        "condition": "${approved == false}"
+      },
+      {
+        "id": "flow_5",
+        "from": "gw_decision",
+        "to": "task_balance",
+        "kind": "sequence",
+        "label": "Approved",
+        "condition": "${approved == true}",
+        "default": true
+      },
+      {
+        "id": "flow_6",
+        "from": "task_reject",
+        "to": "end_rejected",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_7",
+        "from": "task_balance",
+        "to": "task_email",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_8",
+        "from": "task_email",
+        "to": "end_granted",
+        "kind": "sequence"
+      }
+    ]
+  },
+  "id": {
+    "version": 1,
+    "description": "Pengajuan cuti karyawan disetujui atasan langsung dan dicatat oleh HRD.",
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "originalPrompt": "Pengajuan cuti karyawan disetujui atasan langsung dan dicatat oleh HRD.",
+      "editHistory": []
+    },
+    "process": {
+      "id": "process_leave",
+      "name": "Pengajuan Cuti",
+      "kind": "collaboration"
+    },
+    "pools": [
+      {
+        "id": "pool_company",
+        "name": "Perusahaan"
+      }
+    ],
+    "lanes": [
+      {
+        "id": "lane_karyawan",
+        "name": "Karyawan",
+        "order": 0,
+        "poolId": "pool_company"
+      },
+      {
+        "id": "lane_atasan",
+        "name": "Atasan Langsung",
+        "order": 1,
+        "poolId": "pool_company"
+      },
+      {
+        "id": "lane_hrd",
+        "name": "HRD",
+        "order": 2,
+        "poolId": "pool_company"
+      }
+    ],
+    "elements": [
+      {
+        "id": "start",
+        "type": "bpmn:StartEvent",
+        "name": "Butuh Cuti",
+        "laneId": "lane_karyawan"
+      },
+      {
+        "id": "task_isi",
+        "type": "bpmn:UserTask",
+        "name": "Isi Form Cuti",
+        "laneId": "lane_karyawan"
+      },
+      {
+        "id": "task_tinjau",
+        "type": "bpmn:UserTask",
+        "name": "Tinjau Pengajuan",
+        "laneId": "lane_atasan"
+      },
+      {
+        "id": "gw_keputusan",
+        "type": "bpmn:ExclusiveGateway",
+        "name": "Keputusan Atasan",
+        "laneId": "lane_atasan"
+      },
+      {
+        "id": "task_tolak",
+        "type": "bpmn:SendTask",
+        "name": "Beri Notifikasi Penolakan",
+        "laneId": "lane_atasan"
+      },
+      {
+        "id": "task_saldo",
+        "type": "bpmn:ServiceTask",
+        "name": "Potong Saldo Cuti",
+        "laneId": "lane_hrd"
+      },
+      {
+        "id": "task_email",
+        "type": "bpmn:ServiceTask",
+        "name": "Kirim Email Konfirmasi",
+        "laneId": "lane_hrd"
+      },
+      {
+        "id": "end_ditolak",
+        "type": "bpmn:EndEvent",
+        "name": "Pengajuan Ditolak",
+        "laneId": "lane_karyawan"
+      },
+      {
+        "id": "end_disetujui",
+        "type": "bpmn:EndEvent",
+        "name": "Cuti Disetujui",
+        "laneId": "lane_karyawan"
+      }
+    ],
+    "flows": [
+      {
+        "id": "flow_1",
+        "from": "start",
+        "to": "task_isi",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_2",
+        "from": "task_isi",
+        "to": "task_tinjau",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_3",
+        "from": "task_tinjau",
+        "to": "gw_keputusan",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_4",
+        "from": "gw_keputusan",
+        "to": "task_tolak",
+        "kind": "sequence",
+        "label": "Ditolak",
+        "condition": "${disetujui == false}"
+      },
+      {
+        "id": "flow_5",
+        "from": "gw_keputusan",
+        "to": "task_saldo",
+        "kind": "sequence",
+        "label": "Disetujui",
+        "condition": "${disetujui == true}",
+        "default": true
+      },
+      {
+        "id": "flow_6",
+        "from": "task_tolak",
+        "to": "end_ditolak",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_7",
+        "from": "task_saldo",
+        "to": "task_email",
+        "kind": "sequence"
+      },
+      {
+        "id": "flow_8",
+        "from": "task_email",
+        "to": "end_disetujui",
+        "kind": "sequence"
+      }
+    ]
+  }
+}

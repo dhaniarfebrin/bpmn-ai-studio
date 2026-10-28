@@ -1,5 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import corpus from './corpus.json';
+import basesJson from './bases.json';
+import scenariosJson from './scenarios.json';
+import { loadBases, renderResults, runScenario, validateScenarios } from './precision';
+import type { EditFn, ScenarioResult } from './precision';
+import { runModel } from '@/features/chat/submit/runModel';
+import type { SubmitContext } from '@/features/chat/submit/types';
 import { analyzeRichGraph } from '@/lib/llmTransport';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
@@ -8,6 +17,7 @@ import { graphToXml } from '@/lib/graphToXml';
 import { autoLayoutXml } from '@/lib/autoLayout';
 import { validateLayoutXml } from '@/lib/layoutValidate';
 import { useAppStore } from '@/store/useAppStore';
+import { getAdapter } from '@/lib/providers';
 import type { ProviderId } from '@/lib/providers';
 
 interface Entry {
@@ -29,6 +39,19 @@ const key = process.env.LIVE_EVAL_KEY;
 const provider = (process.env.LIVE_EVAL_PROVIDER || 'deepseek') as ProviderId;
 const model = process.env.LIVE_EVAL_MODEL || undefined;
 
+function configureStore() {
+  useAppStore.setState({
+    provider,
+    apiKey: key,
+    isConfigured: true,
+    availableModels: [],
+    routerBaseUrl: '',
+    routerModels: [],
+    sessionTokens: 0,
+    lastUsage: null,
+  });
+}
+
 // Crude: count common Indonesian vs English function words.
 function descriptionLanguage(text: string): 'id' | 'en' | 'unknown' {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
@@ -42,16 +65,7 @@ function descriptionLanguage(text: string): 'id' | 'en' | 'unknown' {
 describe.skipIf(!key)('live corpus', () => {
   it.each(corpus as Entry[])('$id', async ({ id, prompt, vague, expect: want }) => {
     vi.stubGlobal('Worker', undefined); // autoLayoutXml runs inline
-    useAppStore.setState({
-      provider,
-      apiKey: key,
-      isConfigured: true,
-      availableModels: [],
-      routerBaseUrl: '',
-      routerModels: [],
-      sessionTokens: 0,
-      lastUsage: null,
-    });
+    configureStore();
 
     const started = Date.now();
     const raw = await analyzeRichGraph(prompt, model);
@@ -94,5 +108,70 @@ describe.skipIf(!key)('live corpus', () => {
     }
     if (want.timerBoundary) expect(boundaries.some((e) => e.eventDefinition === 'timer')).toBe(true);
     if (want.errorBoundary) expect(boundaries.some((e) => e.eventDefinition === 'error')).toBe(true);
+  });
+});
+
+// ---- precision and compliance scenarios ------------------------------------
+
+// Fails at load on a malformed scenario, with or without a key.
+const bases = loadBases(basesJson);
+const scenarios = validateScenarios(scenariosJson, bases);
+
+// The same routing the app uses for an edit: question check, ops plan, full-graph fallback, repair.
+const liveEdit: EditFn = async (graph, prompt) => {
+  const ctx: SubmitContext = {
+    modeler: {} as BpmnModeler,
+    signal: new AbortController().signal,
+    model: model ?? getAdapter(provider).defaultModel,
+    onProgress: () => {},
+    holdStatus: () => {},
+    releaseStatus: () => {},
+    requestConfirmation: async () => true,
+    updateMessages: () => {},
+    notify: () => {},
+  };
+  const outcome = await runModel(ctx, { prompt, image: null, baseGraph: graph });
+  if (outcome.kind === 'answer') return { graph, via: 'answer' };
+  if (outcome.kind === 'graph') return { graph: normalizeRichGraph(outcome.graph).graph, via: 'graph' };
+  throw new Error(`unexpected model outcome: ${outcome.kind}`);
+};
+
+// Metric misses are reported in eval/results, not failed: this measures a model, it does not gate it.
+// Only a provider or transport error fails a scenario.
+describe.skipIf(!key)('live precision', () => {
+  const results: ScenarioResult[] = [];
+
+  afterAll(() => {
+    if (!results.length) return;
+    const date = new Date().toISOString().slice(0, 10);
+    const name = model ?? getAdapter(provider).defaultModel;
+    const dir = path.join(import.meta.dirname, 'results');
+    mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${date}-${name.replace(/[^\w.-]+/g, '-')}.md`);
+    writeFileSync(file, renderResults({ provider, model: name, date }, results));
+    console.log(`precision results: ${file}`);
+  });
+
+  it.each(scenarios)('$id', async (scenario) => {
+    configureStore();
+    const out = await runScenario(scenario, bases[scenario.locale], liveEdit);
+    results.push(out);
+    expect(out.error, 'provider or transport failure').toBeUndefined();
+  });
+});
+
+// No key: load every scenario, render its base and score it against an untouched graph.
+describe.skipIf(!!key)('precision scenarios (dry run, no key)', () => {
+  it.each(scenarios)('$id', async (scenario) => {
+    const base = bases[scenario.locale];
+    expect(() => graphToXml(richGraphToRenderGraph(base))).not.toThrow();
+    const out = await runScenario(scenario, base, async (graph) => ({
+      graph: structuredClone(graph),
+      via: 'graph',
+    }));
+    expect(out.error).toBeUndefined();
+    expect(out.steps).toHaveLength(scenario.steps.length);
+    for (const step of out.steps) expect(step.metrics?.precision.touched).toBe(0);
+    expect(renderResults({ provider, model: 'dry-run', date: 'dry' }, [out])).toContain(scenario.id);
   });
 });
