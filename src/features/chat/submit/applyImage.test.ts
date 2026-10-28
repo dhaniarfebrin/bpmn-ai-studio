@@ -1,0 +1,121 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RichGraph } from '@/lib/richGraphSchema';
+import { setCurrentLocale } from '@/i18n';
+import { applyImage } from './applyImage';
+import type { SubmitContext } from './types';
+import type { ChatMessage } from '../types';
+
+function generated(): RichGraph {
+  return {
+    version: 1,
+    description: 'Order process',
+    meta: {
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      originalPrompt: '',
+      editHistory: [],
+    },
+    process: { id: 'process_1', name: 'Process', kind: 'process' },
+    elements: [
+      { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+      { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+    ],
+    flows: [{ id: 'flow_1', from: 'start', to: 'end', kind: 'sequence' }],
+  };
+}
+
+function setup() {
+  const messages: ChatMessage[] = [];
+  const ctx = {
+    updateMessages: vi.fn((updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+      messages.splice(0, messages.length, ...updater(messages));
+    }),
+    notify: vi.fn(),
+  } satisfies Pick<SubmitContext, 'updateMessages' | 'notify'>;
+  const clearAttachment = vi.fn();
+  return { ctx, messages, clearAttachment };
+}
+
+afterEach(() => setCurrentLocale('en'));
+
+describe('applyImage', () => {
+  it('stores the English image tag in edit history under a non-English locale', async () => {
+    setCurrentLocale('id');
+    const { ctx, messages, clearAttachment } = setup();
+    const replaceDiagram = vi.fn().mockResolvedValue(undefined);
+
+    await applyImage(
+      ctx,
+      { prompt: 'Draw this', imageName: 'sketch.png', generated: generated() },
+      replaceDiagram,
+      clearAttachment,
+    );
+
+    const [graph, label] = replaceDiagram.mock.calls[0] as [RichGraph, string];
+    expect(graph.meta.editHistory.map((e) => e.prompt)).toEqual(['Draw this [image: sketch.png]']);
+    expect(label).toBe('Sebelum membuat dari sketch.png');
+    expect(messages).toEqual([
+      { role: 'assistant', display: 'Order process', payload: 'Order process' },
+    ]);
+  });
+
+  it('trims the history prompt when the user typed no text', async () => {
+    const { ctx, clearAttachment } = setup();
+    const replaceDiagram = vi.fn().mockResolvedValue(undefined);
+
+    await applyImage(
+      ctx,
+      { prompt: '', imageName: 'sketch.png', generated: generated() },
+      replaceDiagram,
+      clearAttachment,
+    );
+
+    const [graph] = replaceDiagram.mock.calls[0] as [RichGraph, string];
+    expect(graph.meta.editHistory[0].prompt).toBe('[image: sketch.png]');
+  });
+
+  it('returns the localized render error and leaves attachment, chat and notice alone', async () => {
+    setCurrentLocale('id');
+    const { ctx, clearAttachment } = setup();
+    const replaceDiagram = vi.fn().mockRejectedValue(new Error('bad xml'));
+
+    const outcome = await applyImage(
+      ctx,
+      { prompt: 'Draw this', imageName: 'sketch.png', generated: generated() },
+      replaceDiagram,
+      clearAttachment,
+    );
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      renderError: 'Gagal menampilkan diagram: bad xml',
+    });
+    expect(clearAttachment).not.toHaveBeenCalled();
+    expect(ctx.updateMessages).not.toHaveBeenCalled();
+    expect(ctx.notify).not.toHaveBeenCalled();
+  });
+
+  it('clears the attachment, posts one assistant message and notifies once on success', async () => {
+    const { ctx, messages, clearAttachment } = setup();
+    const replaceDiagram = vi.fn().mockResolvedValue(undefined);
+
+    const outcome = await applyImage(
+      ctx,
+      { prompt: 'Draw this', imageName: 'sketch.png', generated: generated() },
+      replaceDiagram,
+      clearAttachment,
+    );
+
+    expect(outcome).toEqual({ kind: 'applied' });
+    expect(clearAttachment).toHaveBeenCalledOnce();
+    expect(messages).toEqual([
+      { role: 'assistant', display: 'Order process', payload: 'Order process' },
+    ]);
+    expect(ctx.notify).toHaveBeenCalledOnce();
+    expect(ctx.notify).toHaveBeenCalledWith({
+      kind: 'diagram-generated',
+      title: 'BPMN diagram generated',
+      detail: 'Order process',
+    });
+  });
+});

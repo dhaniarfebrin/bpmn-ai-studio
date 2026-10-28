@@ -79,6 +79,16 @@ describe('useAppStore', () => {
     expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
   });
 
+  it('keeps the assistant-busy flag out of persisted state', () => {
+    useAppStore.getState().setAssistantBusy(true);
+    useAppStore.getState().togglePropertiesPanel();
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state).toBeDefined();
+    expect(stored.state).not.toHaveProperty('assistantBusy');
+    expect(stored.state).not.toHaveProperty('setAssistantBusy');
+    useAppStore.getState().setAssistantBusy(false);
+  });
+
   it('persists the chosen locale', () => {
     useAppStore.getState().setLocale('id');
     const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');

@@ -52,6 +52,16 @@ describe('friendlyProviderError', () => {
     );
   });
 
+  it("maps Safari's TypeError 'Load failed' without a status", () => {
+    expect(friendlyProviderError(new TypeError('Load failed'), P)).toBe(
+      t('errors.unreachable', { provider: P }),
+    );
+  });
+
+  it("keeps a non-TypeError 'Load failed' unchanged", () => {
+    expect(friendlyProviderError(new Error('Load failed'), P)).toBe('Load failed');
+  });
+
   it('keeps the original message otherwise', () => {
     expect(friendlyProviderError(withStatus(400), P)).toBe('raw');
     expect(friendlyProviderError(new Error('boom'), P)).toBe('boom');
