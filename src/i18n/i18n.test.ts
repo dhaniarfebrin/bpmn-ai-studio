@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { en } from './en';
+import { id } from './id';
+import { detectLocale, t } from './index';
+import { useAppStore } from '@/store/useAppStore';
+
+afterEach(() => useAppStore.setState({ locale: 'en' }));
+
+describe('dictionaries', () => {
+  it('have the same keys', () => {
+    expect(Object.keys(id).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('have no empty Indonesian value', () => {
+    for (const [key, value] of Object.entries(id)) {
+      expect(value.trim(), key).not.toBe('');
+    }
+  });
+
+  it('use the same placeholders in both languages', () => {
+    const vars = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      expect(vars(id[key]), key).toEqual(vars(en[key]));
+    }
+  });
+});
+
+describe('detectLocale', () => {
+  it('maps Indonesian languages to id and everything else to en', () => {
+    expect(detectLocale('id')).toBe('id');
+    expect(detectLocale('id-ID')).toBe('id');
+    expect(detectLocale('en-US')).toBe('en');
+    expect(detectLocale('fr')).toBe('en');
+  });
+});
+
+describe('t', () => {
+  it('interpolates placeholders', () => {
+    expect(t('ops.more', { n: 2 })).toBe('+2 more changes');
+  });
+
+  it('returns the Indonesian string when the locale is id', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(t('ops.more', { n: 2 })).toBe(id['ops.more'].replace('{n}', '2'));
+    expect(t('onboarding.accept')).toBe('Saya mengerti');
+  });
+
+  it('persists the chosen locale through the store', () => {
+    useAppStore.getState().setLocale('id');
+    expect(useAppStore.getState().locale).toBe('id');
+  });
+});

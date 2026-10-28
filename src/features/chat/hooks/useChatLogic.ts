@@ -35,7 +35,7 @@ import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpm
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
+import { friendlyIssue, friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
   loadCanvasDraft,
@@ -53,6 +53,7 @@ import type { ConfirmRequest } from '../components/ConfirmDialog';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { describeOps, summarizeOps } from '../opsSummary';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
+import { t } from '@/i18n';
 
 const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
@@ -283,7 +284,7 @@ export function useChatLogic() {
   const replaceDiagram = useCallback(
     async (graph: RichGraph, label: string) => {
       const modeler = getModeler();
-      if (!modeler) throw new Error('Canvas is not ready');
+      if (!modeler) throw new Error(t('errors.canvasNotReady'));
       const previousXml = await readXml(modeler);
       const previousGraph = appliedGraphRef.current;
       await renderToModeler(modeler, graph);
@@ -302,7 +303,7 @@ export function useChatLogic() {
   const importBpmn = useCallback(
     async (xml: string, fileName: string) => {
       const modeler = getModeler();
-      if (!modeler) throw new Error('Canvas is not ready');
+      if (!modeler) throw new Error(t('errors.canvasNotReady'));
 
       setError(null);
       setRenderError(null);
@@ -321,7 +322,7 @@ export function useChatLogic() {
               ? err.message
               : String(err);
         recordDiagnostic('error', `BPMN import failed: ${fileName}`, details);
-        setRenderError(`Import failed: ${details}`);
+        setRenderError(t('errors.importFailed', { details }));
         throw err;
       }
 
@@ -329,31 +330,36 @@ export function useChatLogic() {
       const previousXml = appliedXmlRef.current;
       if (previousXml && liveXml && liveXml !== previousXml) {
         const ok = await requestConfirmation({
-          title: 'Discard manual canvas edits?',
-          description: `Importing ${fileName} will replace the current diagram and any manual edits.`,
-          details: ['The file itself is not modified. This only replaces the canvas and stored graph.'],
-          confirmLabel: 'Discard and import',
-          cancelLabel: 'Keep current diagram',
+          title: t('dialog.discardEdits.title'),
+          description: t('dialog.discardEdits.importBody', { file: fileName }),
+          details: [t('dialog.discardEdits.importDetail')],
+          confirmLabel: t('dialog.discardEdits.importConfirm'),
+          cancelLabel: t('common.keepCurrentDiagram'),
           destructive: true,
         });
-        if (!ok) throw new Error('Import cancelled. Manual canvas edits were kept.');
+        if (!ok) throw new Error(t('errors.importCancelled'));
       }
 
       try {
-        await replaceDiagram(imported.graph, `Before importing ${fileName}`);
+        await replaceDiagram(imported.graph, t('snapshot.beforeImport', { file: fileName }));
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        setRenderError(`Failed to import ${fileName}: ${message}`);
+        setRenderError(t('errors.importFileFailed', { file: fileName, message }));
         throw err;
       }
 
       const skippedSummary = imported.skipped.length
-        ? `Skipped ${imported.skipped.length}: ${imported.skipped.slice(0, 3).join('; ')}${
-            imported.skipped.length > 3 ? '; …' : ''
-          }`
+        ? t('chat.skippedSummary', {
+            n: imported.skipped.length,
+            items: `${imported.skipped.slice(0, 3).join('; ')}${imported.skipped.length > 3 ? '; …' : ''}`,
+          })
         : '';
       const summary = [
-        `Imported ${fileName}: ${imported.graph.elements.length} elements, ${imported.graph.flows.length} flows.`,
+        t('chat.importedSummary', {
+          file: fileName,
+          elements: imported.graph.elements.length,
+          flows: imported.graph.flows.length,
+        }),
         ...imported.warnings,
         skippedSummary,
       ]
@@ -364,7 +370,9 @@ export function useChatLogic() {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...imported.skipped.map((entry) => `Skipped: ${withElementNames(entry, imported.graph)}`),
+          ...imported.skipped.map((entry) =>
+            t('chat.skippedEntry', { entry: withElementNames(entry, imported.graph) }),
+          ),
         ]);
       }
 
@@ -374,7 +382,8 @@ export function useChatLogic() {
       ]);
       notifyCompletion({
         kind: 'import',
-        title: imported.skipped.length > 0 ? 'BPMN imported with skipped items' : 'BPMN imported',
+        title:
+          imported.skipped.length > 0 ? t('chat.importedSkippedTitle') : t('chat.importedTitle'),
         detail: summary,
       });
     },
@@ -400,7 +409,7 @@ export function useChatLogic() {
     );
     if (semanticErrors.length === 0) return graph;
     elementCountRef.current = 0;
-    progressOverrideRef.current = 'fixing semantic errors...';
+    progressOverrideRef.current = t('chat.progressRepair');
     setProgress(progressOverrideRef.current);
     try {
       return await repairRichGraph(
@@ -422,14 +431,14 @@ export function useChatLogic() {
   const onSubmit = async (onFocusInput?: () => void) => {
     if ((!input.trim() && !attachment) || !isConfigured || isLoading) return;
     if (attachment && !currentAdapter.supportsImages) {
-      setRenderError('This provider does not accept images.');
+      setRenderError(t('errors.noImages'));
       return;
     }
 
     const prompt = input.trim();
     const image = attachment;
 
-    const shown = image ? `${prompt} [image: ${image.name}]`.trim() : prompt;
+    const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = { role: 'user', display: shown, payload: shown };
     updateMessages((prev) => [...prev, userMessage]);
     setInput('');
@@ -452,13 +461,13 @@ export function useChatLogic() {
       if (progressOverrideRef.current) return;
       const seconds = `${Math.floor((Date.now() - startedAt) / 1000)}s`;
       const count = elementCountRef.current;
-      setProgress(count > 0 ? `${seconds} · ${count} elements` : seconds);
+      setProgress(count > 0 ? t('chat.progressElements', { time: seconds, n: count }) : seconds);
     }, 1000);
 
     try {
       const modelToUse = effectiveSelectedModel.trim() || defaultModel;
       if (provider === 'router' && !modelToUse) {
-        setRenderError('Select a model in the dropdown or add one in Settings.');
+        setRenderError(t('errors.selectModel'));
         setIsLoading(false);
         return;
       }
@@ -466,7 +475,7 @@ export function useChatLogic() {
       const modeler = await waitForModelerOrAbort(getModeler, controller.signal);
       if (controller.signal.aborted) return;
       if (!modeler) {
-        setRenderError('Canvas is not ready. Reload the page and try again.');
+        setRenderError(t('errors.canvasNotReadyReload'));
         setLastFailedInput(prompt);
         return;
       }
@@ -475,17 +484,16 @@ export function useChatLogic() {
         // The image replaces the diagram, so it never goes through the edit path.
         if (richGraph) {
           const ok = await requestConfirmation({
-            title: 'Replace the current diagram with the image?',
-            description:
-              'The diagram generated from the image replaces the current diagram and any manual edits.',
-            details: ['A snapshot is saved first, so you can restore the previous diagram.'],
-            confirmLabel: 'Replace diagram',
-            cancelLabel: 'Keep current diagram',
+            title: t('dialog.image.title'),
+            description: t('dialog.image.body'),
+            details: [t('dialog.image.detail')],
+            confirmLabel: t('dialog.image.confirm'),
+            cancelLabel: t('common.keepCurrentDiagram'),
             destructive: true,
           });
           if (controller.signal.aborted) return;
           if (!ok) {
-            const note = 'Image discarded. The diagram was not modified.';
+            const note = t('chat.imageDiscarded');
             updateMessages((prev) => [...prev, { role: 'assistant', display: note, payload: note }]);
             return;
           }
@@ -505,10 +513,10 @@ export function useChatLogic() {
           },
         );
         try {
-          await replaceDiagram(graph, `Before generating from ${image.name}`);
+          await replaceDiagram(graph, t('snapshot.beforeImage', { file: image.name }));
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          setRenderError(`Failed to render diagram: ${msg}`);
+          setRenderError(t('errors.renderFailed', { message: msg }));
           setLastFailedInput(prompt);
           return;
         }
@@ -519,7 +527,7 @@ export function useChatLogic() {
         ]);
         notifyCompletion({
           kind: 'diagram-generated',
-          title: 'BPMN diagram generated',
+          title: t('chat.generated'),
           detail: graph.description,
         });
         return;
@@ -543,10 +551,12 @@ export function useChatLogic() {
               const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
               setBpmnImportWarnings([
                 ...bpmnImportWarnings,
-                `Manual canvas items outside the supported subset stay out of the AI context: ${live.skipped
-                  .slice(0, 3)
-                  .map((entry) => withElementNames(entry, live.graph))
-                  .join('; ')}`,
+                t('chat.manualItemsSkipped', {
+                  items: live.skipped
+                    .slice(0, 3)
+                    .map((entry) => withElementNames(entry, live.graph))
+                    .join('; '),
+                }),
               ]);
               recordDiagnostic(
                 'warn',
@@ -587,7 +597,7 @@ export function useChatLogic() {
           ...prev,
           { role: 'assistant', display: answer, payload: answer },
         ]);
-        notifyCompletion({ kind: 'answer', title: 'Answer ready', detail: answer });
+        notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: answer });
         return;
       }
 
@@ -639,7 +649,7 @@ export function useChatLogic() {
           .map((warning) => warning.text),
         ...finalIssues
           .filter((issue) => issue.severity === 'warning')
-          .map((issue) => withElementNames(issue.message, finalNormalized.graph)),
+          .map((issue) => friendlyIssue(issue, finalNormalized.graph)),
       ];
 
       // Local approval gate for structural changes. Property-only edits stay
@@ -649,11 +659,11 @@ export function useChatLogic() {
       if (previousGraph && diff) {
         if (diff.structural && diff.ops.length > 0) {
           const ok = await requestConfirmation({
-            title: 'Apply structural change?',
-            description: `This change adds, removes or reconnects diagram elements (${summarizeOps(diff.ops)}).`,
+            title: t('dialog.structural.title'),
+            description: t('dialog.structural.body', { summary: summarizeOps(diff.ops) }),
             details: describeOps(previousGraph, result, diff.ops),
-            confirmLabel: 'Apply change',
-            cancelLabel: 'Keep current diagram',
+            confirmLabel: t('dialog.structural.confirm'),
+            cancelLabel: t('common.keepCurrentDiagram'),
           });
           if (controller.signal.aborted) return;
           if (!ok) {
@@ -661,8 +671,8 @@ export function useChatLogic() {
               ...prev,
               {
                 role: 'assistant',
-                display: 'Structural change discarded. The diagram was not modified.',
-                payload: 'Structural change discarded. The diagram was not modified.',
+                display: t('chat.structuralDiscarded'),
+                payload: t('chat.structuralDiscarded'),
               },
             ]);
             return;
@@ -767,20 +777,20 @@ export function useChatLogic() {
         const preservePositions = prevGraph !== null && sameContainers(prevGraph, result);
         if (discardConfirm) {
           const ok = await requestConfirmation({
-            title: preservePositions ? 'Preserve manual positions?' : 'Discard manual canvas edits?',
-            description: preservePositions
-              ? 'The canvas contains manual edits. Rebuilding will keep manual element positions but may replace other manual changes.'
-              : 'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
+            title: preservePositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),
+            description: preservePositions ? t('dialog.preserve.body') : t('dialog.discard.body'),
             details: preservePositions
-              ? ['Positions of existing elements are kept. Manually added elements or property edits may be replaced.']
-              : ['Manual edits cannot be recovered after this point.'],
-            confirmLabel: preservePositions ? 'Apply and preserve positions' : 'Discard and apply',
-            cancelLabel: 'Keep manual edits',
+              ? [t('dialog.preserve.detail')]
+              : [t('dialog.discard.detail')],
+            confirmLabel: preservePositions
+              ? t('dialog.preserve.confirm')
+              : t('dialog.discard.confirm'),
+            cancelLabel: t('dialog.keepManual'),
             destructive: !preservePositions,
           });
           if (controller.signal.aborted) return;
           if (!ok) {
-            setRenderError('Manual canvas edits were kept. Re-run the prompt to overwrite them.');
+            setRenderError(t('errors.manualKept'));
             setLastFailedInput(prompt);
             return;
           }
@@ -796,7 +806,7 @@ export function useChatLogic() {
           canvasReplaced = true;
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          setRenderError(`Failed to render diagram: ${msg}`);
+          setRenderError(t('errors.renderFailed', { message: msg }));
           setLastFailedInput(prompt);
         }
       }
@@ -849,7 +859,7 @@ export function useChatLogic() {
         ]);
         notifyCompletion({
           kind: baseGraph ? 'diagram-updated' : 'diagram-generated',
-          title: baseGraph ? 'BPMN diagram updated' : 'BPMN diagram generated',
+          title: baseGraph ? t('chat.updated') : t('chat.generated'),
           detail: result.description,
         });
       }
@@ -903,25 +913,27 @@ export function useChatLogic() {
   const restorePrevious = useCallback(async () => {
     const snapshot = getLatestGraphSnapshot();
     if (!snapshot) {
-      setRenderError('No previous diagram to restore.');
+      setRenderError(t('errors.noPrevious'));
       return;
     }
     const modeler = getModeler();
     if (!modeler) {
-      setRenderError('Canvas is not ready.');
+      setRenderError(t('errors.canvasNotReadyDot'));
       return;
     }
 
     const ok = await requestConfirmation({
-      title: 'Restore previous diagram?',
-      description: 'This replaces the current diagram with the version before the last applied edit.',
+      title: t('dialog.restore.title'),
+      description: t('dialog.restore.body'),
       details: [
-        snapshot.label ? `Previous edit: ${snapshot.label}` : 'Previous diagram snapshot',
-        `Saved: ${new Date(snapshot.savedAt).toLocaleString()}`,
-        'The current diagram will be replaced.',
+        snapshot.label
+          ? t('dialog.restore.previousEdit', { label: snapshot.label })
+          : t('dialog.restore.previousSnapshot'),
+        t('dialog.restore.saved', { date: new Date(snapshot.savedAt).toLocaleString() }),
+        t('dialog.restore.replaced'),
       ],
-      confirmLabel: 'Restore diagram',
-      cancelLabel: 'Keep current diagram',
+      confirmLabel: t('dialog.restore.confirm'),
+      cancelLabel: t('common.keepCurrentDiagram'),
       destructive: true,
     });
     if (!ok) return;
@@ -941,21 +953,21 @@ export function useChatLogic() {
         {
           role: 'assistant',
           display: snapshot.label
-            ? `Restored the diagram from before: ${snapshot.label}`
-            : 'Restored the previous diagram.',
-          payload: 'Restored the previous diagram.',
+            ? t('chat.restoredFrom', { label: snapshot.label })
+            : t('chat.restoredPrevious'),
+          payload: t('chat.restoredPrevious'),
         },
       ]);
       notifyCompletion({
         kind: 'restore',
-        title: 'Previous diagram restored',
-        detail: snapshot.label ? `Restored before: ${snapshot.label}` : undefined,
+        title: t('chat.restoredTitle'),
+        detail: snapshot.label ? t('chat.restoredDetail', { label: snapshot.label }) : undefined,
       });
       setRenderError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       recordDiagnostic('error', 'Restore failed', message);
-      setRenderError(`Failed to restore previous diagram: ${message}`);
+      setRenderError(t('errors.restoreFailed', { message }));
     }
   }, [
     applyRestoredState,
@@ -971,7 +983,7 @@ export function useChatLogic() {
     if (!redo) return;
     const modeler = getModeler();
     if (!modeler) {
-      setRenderError('Canvas is not ready.');
+      setRenderError(t('errors.canvasNotReadyDot'));
       return;
     }
     const current = appliedGraphRef.current
@@ -986,16 +998,16 @@ export function useChatLogic() {
         ...prev,
         {
           role: 'assistant',
-          display: 'Re-applied the diagram from before the restore.',
-          payload: 'Re-applied the diagram from before the restore.',
+          display: t('chat.reapplied'),
+          payload: t('chat.reapplied'),
         },
       ]);
-      notifyCompletion({ kind: 'restore', title: 'Restore undone' });
+      notifyCompletion({ kind: 'restore', title: t('chat.restoreUndoneTitle') });
       setRenderError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       recordDiagnostic('error', 'Redo failed', message);
-      setRenderError(`Failed to redo: ${message}`);
+      setRenderError(t('errors.redoFailed', { message }));
     }
   }, [applyRestoredState, getModeler, notifyCompletion, updateMessages]);
 

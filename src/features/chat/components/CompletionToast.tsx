@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
 import type { CompletionNotice } from '../types';
+import { useT } from '@/i18n';
 
 interface CompletionToastProps {
   notice: CompletionNotice | null;
@@ -10,6 +11,7 @@ interface CompletionToastProps {
 const AUTO_DISMISS_MS = 8000;
 
 export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
+  const t = useT();
   useEffect(() => {
     if (!notice) return;
     let timer: number | null = null;
@@ -69,12 +71,12 @@ export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
               {notice.detail}
             </p>
           )}
-          <p className="mt-1 text-[11px] text-slate-400">Open the Assistant panel for details.</p>
+          <p className="mt-1 text-[11px] text-slate-400">{t('chat.toastHint')}</p>
         </div>
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Dismiss completion notification"
+          aria-label={t('chat.toastDismiss')}
           className="flex-shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
           <X className="h-4 w-4" />

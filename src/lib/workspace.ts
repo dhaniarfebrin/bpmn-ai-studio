@@ -1,4 +1,5 @@
 import { RichGraph } from './richGraphSchema';
+import { t } from '../i18n';
 
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
 export interface DiagramEntry {
@@ -16,7 +17,8 @@ export const SCOPED_BASE_KEYS = [
   'bpmn-studio.canvasDraft.v1',
 ];
 
-const DEFAULT_NAME = 'Untitled diagram';
+// Resolved when a name is created or shown, so the default follows the language then.
+const defaultName = () => t('workspace.defaultName');
 
 type Persisted = { version: 1; activeId: string; diagrams: DiagramEntry[] };
 
@@ -38,7 +40,7 @@ function read(): Persisted {
   const fallback: Persisted = {
     version: 1,
     activeId: DEFAULT_DIAGRAM_ID,
-    diagrams: [{ id: DEFAULT_DIAGRAM_ID, name: DEFAULT_NAME, updatedAt: new Date(0).toISOString() }],
+    diagrams: [{ id: DEFAULT_DIAGRAM_ID, name: defaultName(), updatedAt: new Date(0).toISOString() }],
   };
   try {
     const raw = getStorage()?.getItem(WORKSPACE_STORAGE_KEY);
@@ -78,7 +80,7 @@ export function getActiveDiagramId(): string {
 
 export function getActiveDiagramName(): string {
   const { activeId, diagrams } = read();
-  return diagrams.find((d) => d.id === activeId)?.name ?? DEFAULT_NAME;
+  return diagrams.find((d) => d.id === activeId)?.name ?? defaultName();
 }
 
 export function scopedKey(baseKey: string, id: string = getActiveDiagramId()): string {
@@ -93,7 +95,7 @@ export function setActiveDiagramId(id: string): void {
 function newEntry(name: string): DiagramEntry {
   return {
     id: `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim() || DEFAULT_NAME,
+    name: name.trim() || defaultName(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -115,7 +117,7 @@ export function renameDiagram(id: string, name: string): void {
 export function deleteDiagram(id: string): void {
   const state = read();
   if (!state.diagrams.some((d) => d.id === id)) return;
-  if (state.diagrams.length <= 1) throw new Error('Cannot delete the last diagram.');
+  if (state.diagrams.length <= 1) throw new Error(t('workspace.cannotDeleteLast'));
   const diagrams = state.diagrams.filter((d) => d.id !== id);
   for (const base of SCOPED_BASE_KEYS) getStorage()?.removeItem(scopedKey(base, id));
   write({ ...state, diagrams, activeId: state.activeId === id ? diagrams[0].id : state.activeId });
@@ -179,10 +181,10 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   try {
     data = JSON.parse(json);
   } catch {
-    throw new Error('Not a BPMN AI Studio backup.');
+    throw new Error(t('workspace.notBackup'));
   }
   if (!data || data.app !== BACKUP_APP || data.version !== 1 || !Array.isArray(data.diagrams)) {
-    throw new Error('Not a BPMN AI Studio backup.');
+    throw new Error(t('workspace.notBackup'));
   }
   const storage = getStorage();
   let imported = 0;
@@ -195,7 +197,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       skipped++;
       continue;
     }
-    const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || DEFAULT_NAME;
+    const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
     const entry = newEntry(`${baseName} (imported)`);
     const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id)];
     let ok = !!storage;
@@ -223,7 +225,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
           // Nothing more to clean up.
         }
       }
-      throw new Error(`Browser storage is full. Imported ${imported} diagrams before running out of space.`);
+      throw new Error(t('workspace.storageFullImport', { n: imported }));
     }
     imported++;
   }

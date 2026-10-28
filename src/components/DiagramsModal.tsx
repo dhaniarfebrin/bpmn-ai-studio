@@ -19,6 +19,7 @@ import {
   renameDiagram,
   setActiveDiagramId,
 } from '@/lib/workspace';
+import { useT } from '@/i18n';
 
 interface DiagramsModalProps {
   open: boolean;
@@ -28,6 +29,7 @@ interface DiagramsModalProps {
 }
 
 export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalProps) {
+  const t = useT();
   const [, setVersion] = useState(0);
   const refresh = () => {
     setVersion((v) => v + 1);
@@ -81,14 +83,16 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
     try {
       const { imported, skipped } = importWorkspace(await file.text());
       if (imported === 0 && skipped > 0) {
-        setBackupStatus({ text: 'No diagrams could be imported from this file.', error: true });
+        setBackupStatus({ text: t('workspace.nothingImported'), error: true });
         return;
       }
-      const text = `Imported ${imported} ${imported === 1 ? 'diagram' : 'diagrams'}${skipped > 0 ? `, skipped ${skipped}` : ''}`;
+      const text =
+        t(imported === 1 ? 'workspace.importedOne' : 'workspace.importedMany', { n: imported }) +
+        (skipped > 0 ? t('workspace.skippedSuffix', { n: skipped }) : '');
       setBackupStatus({ text, error: false });
       refresh();
     } catch (err) {
-      setBackupStatus({ text: err instanceof Error ? err.message : 'Restore failed.', error: true });
+      setBackupStatus({ text: err instanceof Error ? err.message : t('workspace.restoreFailed'), error: true });
       refresh();
     }
   };
@@ -109,10 +113,8 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Diagrams</DialogTitle>
-          <DialogDescription>
-            Each diagram keeps its own graph, chat and snapshots in this browser.
-          </DialogDescription>
+          <DialogTitle>{t('workspace.title')}</DialogTitle>
+          <DialogDescription>{t('workspace.description')}</DialogDescription>
         </DialogHeader>
 
         <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
@@ -130,10 +132,10 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
                     autoFocus
                     value={renameValue}
                     onChange={(e) => setRenameValue(e.target.value)}
-                    aria-label="Diagram name"
+                    aria-label={t('workspace.nameLabel')}
                   />
                   <Button type="submit" size="sm" disabled={!renameValue.trim()}>
-                    Save
+                    {t('common.save')}
                   </Button>
                 </form>
               ) : (
@@ -141,40 +143,45 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
                   <div className="flex-1 min-w-0">
                     <div className="truncate text-sm font-medium text-slate-800">{d.name}</div>
                     <div className="text-xs text-slate-500">
-                      {d.id === activeId ? 'Active' : `Updated ${new Date(d.updatedAt).toLocaleString()}`}
+                      {d.id === activeId
+                        ? t('workspace.active')
+                        : t('workspace.updated', { date: new Date(d.updatedAt).toLocaleString() })}
                     </div>
                   </div>
                   {d.id !== activeId && (
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`Open ${d.name}`}
+                      aria-label={t('workspace.openNamed', { name: d.name })}
                       onClick={() => openDiagram(d.id)}
                     >
-                      Open
+                      {t('common.open')}
                     </Button>
                   )}
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-label={`Rename ${d.name}`}
+                    aria-label={t('workspace.renameNamed', { name: d.name })}
                     onClick={() => {
                       setConfirmDeleteId(null);
                       setRenamingId(d.id);
                       setRenameValue(d.name);
                     }}
                   >
-                    Rename
+                    {t('common.rename')}
                   </Button>
                   {diagrams.length > 1 && (
                     <Button
                       variant="outline"
                       size="sm"
-                      aria-label={`${confirmDeleteId === d.id ? 'Confirm delete' : 'Delete'} ${d.name}`}
+                      aria-label={t(
+                        confirmDeleteId === d.id ? 'workspace.confirmDeleteNamed' : 'workspace.deleteNamed',
+                        { name: d.name },
+                      )}
                       className={confirmDeleteId === d.id ? 'text-red-600 border-red-300' : undefined}
                       onClick={() => handleDelete(d.id)}
                     >
-                      {confirmDeleteId === d.id ? 'Confirm delete' : 'Delete'}
+                      {confirmDeleteId === d.id ? t('workspace.confirmDelete') : t('common.delete')}
                     </Button>
                   )}
                 </>
@@ -193,18 +200,18 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
           <Input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="New diagram name"
-            aria-label="New diagram name"
+            placeholder={t('workspace.newNamePlaceholder')}
+            aria-label={t('workspace.newNamePlaceholder')}
           />
-          <Button type="submit">New diagram</Button>
+          <Button type="submit">{t('workspace.newDiagram')}</Button>
         </form>
 
         <div className="flex gap-2 border-t border-slate-100 pt-3">
           <Button variant="outline" size="sm" onClick={handleDownloadBackup}>
-            Download backup
+            {t('workspace.downloadBackup')}
           </Button>
           <Button variant="outline" size="sm" onClick={() => restoreInputRef.current?.click()}>
-            Restore from backup
+            {t('workspace.restoreBackup')}
           </Button>
           <input
             ref={restoreInputRef}
@@ -212,7 +219,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
             accept=".json,application/json"
             className="hidden"
             onChange={handleRestore}
-            aria-label="Backup file"
+            aria-label={t('workspace.backupFile')}
           />
         </div>
         {backupStatus && (

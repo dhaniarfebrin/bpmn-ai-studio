@@ -17,6 +17,7 @@ import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
 import { watchOtherTabs } from '@/lib/tabSync';
+import { useT } from '@/i18n';
 import './App.css';
 
 const BpmnCanvas = lazy(() =>
@@ -24,6 +25,8 @@ const BpmnCanvas = lazy(() =>
 );
 
 function App() {
+  const t = useT();
+  const locale = useAppStore((state) => state.locale);
   const isConfigured = useAppStore((state) => state.isConfigured);
   const hasAcknowledgedPrivacy = useAppStore((state) => state.hasAcknowledgedPrivacy);
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
@@ -35,12 +38,16 @@ function App() {
 
   useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
 
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   return (
     <div className="relative h-screen w-full overflow-hidden bg-slate-100">
       <BpmnModelerProvider>
         {/* Full-bleed canvas */}
         <div className="absolute inset-0">
-          <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label="Loading canvas" />}>
+          <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
             <BpmnCanvas />
           </Suspense>
         </div>
@@ -53,7 +60,7 @@ function App() {
           type="button"
           onClick={() => setSettingsOpen(true)}
           className="absolute top-4 right-4 z-10 w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-          aria-label="Open settings"
+          aria-label={t('app.openSettings')}
         >
           <Settings className="w-4 h-4" />
         </button>
@@ -63,7 +70,7 @@ function App() {
           type="button"
           onClick={() => setDiagramsOpen(true)}
           className="absolute top-4 right-16 z-10 h-9 max-w-48 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-          aria-label="Open diagrams"
+          aria-label={t('app.openDiagrams')}
         >
           <FolderOpen className="w-4 h-4 shrink-0" />
           <span className="truncate">{diagramName}</span>
@@ -99,13 +106,11 @@ function App() {
             onInteractOutside={(event) => event.preventDefault()}
           >
             <DialogHeader>
-              <DialogTitle>This diagram changed in another tab</DialogTitle>
-              <DialogDescription>
-                Reload this tab to continue without overwriting that work.
-              </DialogDescription>
+              <DialogTitle>{t('app.staleTab.title')}</DialogTitle>
+              <DialogDescription>{t('app.staleTab.body')}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button onClick={() => location.reload()}>Reload</Button>
+              <Button onClick={() => location.reload()}>{t('common.reload')}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

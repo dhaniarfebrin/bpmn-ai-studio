@@ -10,7 +10,7 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { friendlyNormalizeWarning, withElementNames } from '@/lib/friendlyMessages';
+import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import { markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
@@ -206,14 +206,14 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   const semanticIssues = validateGraphSemantics(normalized);
   const semanticWarnings = semanticIssues
     .filter((issue) => issue.severity === 'warning')
-    .map((issue) => withElementNames(issue.message, normalized));
+    .map((issue) => friendlyIssue(issue, normalized));
   const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
   const { setBpmnImportWarnings } = useAppStore.getState();
 
   if (semanticErrors.length > 0) {
     setBpmnImportWarnings([
       ...semanticWarnings,
-      ...semanticErrors.map((issue) => withElementNames(issue.message, normalized)),
+      ...semanticErrors.map((issue) => friendlyIssue(issue, normalized)),
     ]);
     throw new Error(
       `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,

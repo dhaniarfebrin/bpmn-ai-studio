@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { friendlyNormalizeWarning, kindLabel, withElementNames } from './friendlyMessages';
+import { afterEach, describe, expect, it } from 'vitest';
+import { t } from '@/i18n';
+import { useAppStore } from '@/store/useAppStore';
+import { friendlyIssue, friendlyNormalizeWarning, kindLabel, withElementNames } from './friendlyMessages';
 import type { RichGraph } from './richGraphSchema';
 
 const graph = {
@@ -48,17 +50,25 @@ describe('withElementNames', () => {
   });
 });
 
+afterEach(() => useAppStore.setState({ locale: 'en' }));
+
 describe('kindLabel', () => {
   it('maps types to plain words', () => {
-    expect(kindLabel('bpmn:UserTask')).toBe('step');
-    expect(kindLabel('bpmn:ExclusiveGateway')).toBe('decision');
-    expect(kindLabel('bpmn:StartEvent')).toBe('start');
-    expect(kindLabel('bpmn:EndEvent')).toBe('end');
-    expect(kindLabel('bpmn:IntermediateCatchEvent')).toBe('event');
-    expect(kindLabel('bpmn:CallActivity')).toBe('sub-process');
-    expect(kindLabel('bpmn:TextAnnotation')).toBe('note');
-    expect(kindLabel('bpmn:DataStoreReference')).toBe('data');
-    expect(kindLabel('bpmn:Group')).toBe('group');
+    expect(kindLabel('bpmn:UserTask')).toBe(t('kind.step'));
+    expect(kindLabel('bpmn:ExclusiveGateway')).toBe(t('kind.decision'));
+    expect(kindLabel('bpmn:StartEvent')).toBe(t('kind.start'));
+    expect(kindLabel('bpmn:EndEvent')).toBe(t('kind.end'));
+    expect(kindLabel('bpmn:IntermediateCatchEvent')).toBe(t('kind.event'));
+    expect(kindLabel('bpmn:CallActivity')).toBe(t('kind.subprocess'));
+    expect(kindLabel('bpmn:TextAnnotation')).toBe(t('kind.note'));
+    expect(kindLabel('bpmn:DataStoreReference')).toBe(t('kind.data'));
+    expect(kindLabel('bpmn:Group')).toBe(t('kind.group'));
+  });
+
+  it('speaks Indonesian when the locale is id', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(kindLabel('bpmn:UserTask')).toBe('langkah');
+    expect(kindLabel('bpmn:ExclusiveGateway')).toBe('keputusan');
   });
 });
 
@@ -70,12 +80,73 @@ describe('friendlyNormalizeWarning', () => {
   it('keeps content-affecting repairs visible in plain words', () => {
     expect(
       friendlyNormalizeWarning({ code: 'dangling-flow', message: 'flow f1: endpoint zz is not an element' }, graph),
-    ).toEqual({ text: 'A connection was removed because one of its ends is missing.', visible: true });
+    ).toEqual({ text: t('friendly.danglingFlow'), visible: true });
     expect(
       friendlyNormalizeWarning({ code: 'group-missing', message: 'element grp_1: group G has no matching frame' }, graph),
     ).toEqual({ text: '"Manual Step" refers to a group frame that does not exist.', visible: true });
     expect(
       friendlyNormalizeWarning({ code: 'link-unpaired', message: 'link DUP: only throw event' }, graph),
     ).toEqual({ text: 'Off-page link "DUP" has no matching partner.', visible: true });
+  });
+  it('uses a generic subject when the id is empty', () => {
+    const warning = { code: 'subprocess-unknown', message: 'element : not a sub-process' };
+    expect(friendlyNormalizeWarning(warning, graph).text).toBe(
+      'An element was moved out of something that is not a sub-process.',
+    );
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyNormalizeWarning(warning, graph).text).toMatch(/^Sebuah elemen /);
+    expect(friendlyNormalizeWarning(warning, graph).text).not.toContain('""');
+  });
+  it('names a boundary event or a lane when the id is known, and stays generic when it is not', () => {
+    expect(
+      friendlyNormalizeWarning({ code: 'boundary-unknown-host', message: 'element b1: host missing' }, graph).text,
+    ).toBe('Boundary event "Timeout" was detached because its host cannot carry one.');
+    expect(
+      friendlyNormalizeWarning({ code: 'boundary-unknown-host', message: 'element : host missing' }, graph).text,
+    ).toBe('A boundary event was detached because its host cannot carry one.');
+    expect(
+      friendlyNormalizeWarning({ code: 'lane-parent-cycle', message: 'lane : cycle' }, graph).text,
+    ).toBe('A lane was nested inside itself, so the nesting was removed.');
+  });
+});
+
+describe('friendlyIssue', () => {
+  const issues = [
+    { code: 'no-start', message: 'pool pool_1 has no start event' },
+    { code: 'multiple-start', message: 'process process_1 has 2 start events' },
+    { code: 'no-end', message: 'process process_1 has no end event' },
+    { code: 'timer-no-detail', message: 'b1 timer has no duration/date/cycle', elementId: 'b1' },
+    { code: 'boundary-no-trigger', message: 'b1 has no boundary trigger', elementId: 'b1' },
+    { code: 'degenerate-gateway', message: 'b10 gateway has one outgoing flow', elementId: 'b10' },
+    { code: 'gateway-no-in', message: 'b10 gateway has no incoming flow', elementId: 'b10' },
+    { code: 'conditional-no-condition', message: 'b1 conditional event has no condition', elementId: 'b1' },
+    { code: 'link-cross-pool', message: 'link DUP pairs events in different pools (a -> b)' },
+  ];
+
+  it('keeps the English text identical to the validator message with names resolved', () => {
+    expect(issues.map((issue) => friendlyIssue(issue, graph))).toEqual(
+      issues.map((issue) => withElementNames(issue.message, graph)),
+    );
+  });
+
+  it('translates known codes to Indonesian and falls back to the message for unknown ones', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyIssue(issues[0], graph)).toBe('pool "Sales" belum punya start event');
+    expect(friendlyIssue(issues[1], null)).toBe('proses process_1 punya 2 start event');
+    expect(friendlyIssue(issues[3], graph)).toBe('Timer "Timeout" belum punya durasi, tanggal, atau siklus');
+    expect(friendlyIssue(issues[5], graph)).toBe('Gateway "Other" hanya punya satu alur keluar');
+    expect(friendlyIssue(issues[8], graph)).toBe(
+      'Link DUP menghubungkan event di pool yang berbeda (a -> b)',
+    );
+    expect(friendlyIssue({ code: 'weird', message: 'b1 is odd' }, graph)).toBe('"Timeout" is odd');
+  });
+
+  it('frames an unknown normalize repair in Indonesian only', () => {
+    const warning = { code: 'something-new', message: 'b1 changed' };
+    expect(friendlyNormalizeWarning(warning, graph).text).toBe('"Timeout" changed');
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyNormalizeWarning(warning, graph).text).toBe(
+      'Ada bagian diagram yang diperbaiki otomatis: "Timeout" changed',
+    );
   });
 });

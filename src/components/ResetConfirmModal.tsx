@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 interface ResetConfirmModalProps {
   open: boolean;
@@ -15,18 +16,17 @@ interface ResetConfirmModalProps {
 }
 
 export function ResetConfirmModal({ open, onOpenChange, onConfirm }: ResetConfirmModalProps) {
+  const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-red-600">Reset Diagram</DialogTitle>
-          <DialogDescription>
-            Are you sure you want to reset the canvas? All unsaved progress will be permanently lost, and the diagram will return to its default empty state.
-          </DialogDescription>
+          <DialogTitle className="text-red-600">{t('dialog.reset.title')}</DialogTitle>
+          <DialogDescription>{t('dialog.reset.body')}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex gap-2 justify-end sm:justify-end mt-4">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             variant="destructive"
@@ -36,7 +36,7 @@ export function ResetConfirmModal({ open, onOpenChange, onConfirm }: ResetConfir
               onOpenChange(false);
             }}
           >
-            Reset Diagram
+            {t('dialog.reset.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

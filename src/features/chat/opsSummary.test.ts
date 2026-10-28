@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { t } from '@/i18n';
+import { useAppStore } from '@/store/useAppStore';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph, RichGraphElement } from '@/lib/richGraphSchema';
 import { describeOps, summarizeOps } from './opsSummary';
@@ -18,17 +20,19 @@ function graph(overrides: Partial<RichGraph> = {}): RichGraph {
 const task = (id: string): RichGraphElement => ({ id, type: 'bpmn:Task', name: id });
 const createOp = (id: string): GraphOp => ({ kind: 'create-element', element: task(id) });
 
+afterEach(() => useAppStore.setState({ locale: 'en' }));
+
 describe('summarizeOps', () => {
   it('counts elements and flows', () => {
     const ops: GraphOp[] = [
       createOp('task_a'),
       { kind: 'create-flow', flow: { id: 'flow_1', from: 'task_a', to: 'task_b', kind: 'sequence' } },
     ];
-    expect(summarizeOps(ops)).toBe('1 elements added, 1 flow changes');
+    expect(summarizeOps(ops)).toBe(`${t('ops.added', { n: 1 })}, ${t('ops.flowChanges', { n: 1 })}`);
   });
 
   it('reports metadata-only changes', () => {
-    expect(summarizeOps([])).toBe('metadata-only change');
+    expect(summarizeOps([])).toBe(t('ops.metadataOnly'));
   });
 });
 
@@ -36,7 +40,7 @@ describe('describeOps', () => {
   it('names a lane added outside GraphOp', () => {
     const prev = graph();
     const next = graph({ lanes: [{ id: 'lane_legal', name: 'Legal', order: 0 }] });
-    expect(describeOps(prev, next, [])).toContain('Added lane "Legal"');
+    expect(describeOps(prev, next, [])).toContain(t('ops.addedLane', { name: 'Legal' }));
   });
 
   it('uses plain kinds and names for elements and connections', () => {
@@ -50,7 +54,12 @@ describe('describeOps', () => {
         { kind: 'create-element', element: notify },
         { kind: 'create-flow', flow },
       ]),
-    ).toEqual(['Added step "Notify Legal"', 'Added connection from "Review" to "Notify Legal"']);
+    ).toEqual([
+      t('ops.addedItem', { what: `${t('kind.step')} "Notify Legal"` }),
+      t('ops.addedItem', {
+        what: t('ops.connection', { from: '"Review"', to: '"Notify Legal"' }),
+      }),
+    ]);
   });
 
   it('caps the list and counts the rest', () => {
@@ -58,6 +67,15 @@ describe('describeOps', () => {
     const next = graph({ elements: ids.map(task) });
     const details = describeOps(graph(), next, ids.map(createOp));
     expect(details).toHaveLength(9);
-    expect(details[8]).toBe('+2 more changes');
+    expect(details[8]).toBe(t('ops.more', { n: 2 }));
+  });
+});
+
+describe('Indonesian', () => {
+  it('describes a lane and a step in Indonesian', () => {
+    useAppStore.setState({ locale: 'id' });
+    const next = graph({ lanes: [{ id: 'lane_legal', name: 'Legal', order: 0 }] });
+    expect(describeOps(graph(), next, [])).toEqual(['Menambah lane "Legal"']);
+    expect(summarizeOps([])).toBe('hanya perubahan metadata');
   });
 });

@@ -13,10 +13,13 @@ import {
   scopedKey,
   setActiveDiagramId,
 } from './workspace';
+import { setCurrentLocale } from '../i18n';
 
 beforeEach(() => {
   localStorage.clear();
 });
+
+afterEach(() => setCurrentLocale('en'));
 
 describe('workspace', () => {
   it('starts with one default diagram', () => {
@@ -216,5 +219,21 @@ describe('workspace backup', () => {
     const json = exportWorkspace();
     expect(json).not.toContain('sk-secret');
     expect(json).not.toContain('bpmn-ai-storage');
+  });
+});
+
+describe('workspace default name', () => {
+  it('follows the locale when the name is created, and stays as stored afterwards', () => {
+    setCurrentLocale('id');
+    expect(listDiagrams()[0].name).toBe('Diagram tanpa judul');
+    const entry = createDiagram('');
+    expect(entry.name).toBe('Diagram tanpa judul');
+    setCurrentLocale('en');
+    expect(listDiagrams().find((d) => d.id === entry.id)?.name).toBe('Diagram tanpa judul');
+  });
+
+  it('localizes the backup error', () => {
+    setCurrentLocale('id');
+    expect(() => importWorkspace('nope')).toThrow('Ini bukan file cadangan BPMN AI Studio.');
   });
 });

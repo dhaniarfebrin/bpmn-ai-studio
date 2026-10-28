@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { copyDiagnostics } from '@/lib/diagnostics';
+import { useT } from '@/i18n';
 
 interface AlertBannersProps {
   error: Error | null;
@@ -17,6 +18,7 @@ export function AlertBanners({
   onRetry,
   onDismissRenderError,
 }: AlertBannersProps) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <>
@@ -25,7 +27,7 @@ export function AlertBanners({
         <div className="bg-red-50 border-b border-red-200 px-4 py-2 flex items-start gap-3">
           <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm text-red-900 font-medium">API Error</p>
+            <p className="text-sm text-red-900 font-medium">{t('chat.apiError')}</p>
             <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
           </div>
         </div>
@@ -37,7 +39,7 @@ export function AlertBanners({
           <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0 flex items-center justify-between">
             <div>
-              <p className="text-sm text-amber-900 font-medium">Diagram Render Warning</p>
+              <p className="text-sm text-amber-900 font-medium">{t('chat.renderWarning')}</p>
               <p className="text-xs text-amber-800 mt-0.5 break-words">{renderError}</p>
             </div>
             <div className="flex gap-2 ml-2">
@@ -47,7 +49,7 @@ export function AlertBanners({
                   onClick={onRetry}
                   className="text-amber-700 hover:text-amber-800 text-xs font-medium whitespace-nowrap px-2 py-1 border border-amber-300 rounded"
                 >
-                  Retry
+                  {t('common.retry')}
                 </button>
               )}
               <button
@@ -55,7 +57,7 @@ export function AlertBanners({
                 onClick={onDismissRenderError}
                 className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap"
               >
-                Dismiss
+                {t('common.dismiss')}
               </button>
             </div>
           </div>
@@ -70,7 +72,7 @@ export function AlertBanners({
             }}
             className="text-slate-500 hover:text-slate-800 text-xs font-medium"
           >
-            {copied ? 'Diagnostics copied' : 'Copy diagnostics'}
+            {copied ? t('chat.diagnosticsCopied') : t('chat.copyDiagnostics')}
           </button>
         </div>
       )}

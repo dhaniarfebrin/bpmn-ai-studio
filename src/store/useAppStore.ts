@@ -4,12 +4,13 @@ import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
+import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import {
   loadRichGraph,
   saveRichGraph,
   clearRichGraph as clearStoredRichGraph,
   capEditHistory,
-} from '@/lib/richGraphStorage';
+} from '../lib/richGraphStorage';
 
 function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: string): boolean {
   if (provider === 'router') return !!(apiKey && routerBaseUrl);
@@ -29,6 +30,8 @@ interface AppState {
   isConfigured: boolean;
   hasAcknowledgedPrivacy: boolean;
   acknowledgePrivacy: () => void;
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
   propertiesPanelCollapsed: boolean;
   availableModels: ModelOption[];
   routerBaseUrl: string;
@@ -57,6 +60,8 @@ export const useAppStore = create<AppState>()(
       isConfigured: false,
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
+      locale: detectLocale(),
+      setLocale: (locale: Locale) => set({ locale }),
       propertiesPanelCollapsed: true,
       availableModels: [],
       routerBaseUrl: '',
@@ -98,7 +103,7 @@ export const useAppStore = create<AppState>()(
             : {
                 bpmnImportWarnings: [
                   ...state.bpmnImportWarnings,
-                  'Browser storage is full. The diagram is still open; export it and clear space.',
+                  t('errors.storageFull'),
                 ],
               }),
         }));
@@ -132,3 +137,7 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// One-way link to i18n: the translator follows the persisted locale.
+setCurrentLocale(useAppStore.getState().locale);
+useAppStore.subscribe((state) => setCurrentLocale(state.locale));
