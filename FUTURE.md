@@ -4,7 +4,7 @@ Review snapshot: 2026-10-28. Based on a full local run, a deterministic mock ses
 
 The longer-term agent / self-hosted / SaaS architecture, its layer contracts and per-component status live in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md); the milestone plan (M0–M6, MVP = M1 closed alpha) is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
-**Status (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 168 Vitest tests in 27 files; Playwright lists 66 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+**Status (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 180 Vitest tests in 28 files; Playwright lists 67 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 **Goal of this round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
 
@@ -22,7 +22,7 @@ The longer-term agent / self-hosted / SaaS architecture, its layer contracts and
 |---|---|
 | `bun run build` | pass (main ≈805 KB, lazy canvas ≈1.56 MB) |
 | `bun run lint` | pass |
-| `bun run test` | 16 selfchecks + 39 Vitest tests pass |
+| `bun run test` | 16 selfchecks + 39 Vitest tests pass (at review time) |
 | `npx playwright test` | 31/31 pass |
 | Mock session (Explore sample, explain, ops edit) | works; see findings |
 | Live DeepSeek (`deepseek-chat`) | generate and edit work; see findings |
@@ -222,10 +222,14 @@ Ordered; each phase shipped working software. All ten phases are done.
 
 Small findings accepted during the round. Pick them up only when a related file is touched again or diagnostics show a real cost.
 
-- **In-flight request across a diagram switch.** A request that finishes after `setActiveDiagramId` but before unload could write graph, chat or draft into the newly active diagram, because keys resolve at call time. Hardening: snapshot the diagram id at submit time in `useChatLogic`. Also: `onSubmit` reuses `diff` after awaits even if `appliedGraphRef` changed mid-submit, and the snapshot gate may use a stale `previousGraph`/`diff`.
+- **Stale `onSubmit` state.** (The in-flight-request-across-a-diagram-switch hazard is fixed: the page diagram id is frozen and a stale tab stops writing and aborts its request.) `onSubmit` reuses `diff` after awaits even if `appliedGraphRef` changed mid-submit, and the snapshot gate may use a stale `previousGraph`/`diff`.
 - **Apply and verification.** The annotation comparison ignores `label` (false mismatch, safe fallback); nested event-definition refs (`messageRef`, `signalRef`) would point at target-model objects; a partial-failure throw is labelled `incremental-unsupported`; unknown `laneId` falls back to the root; the rollback skip and the build-failure diagnostic have no dedicated unit tests; `describeOp` and `describeOps` names are close; `group` patches and lane moves stay `incremental-unsupported`.
 - **Streaming and transport.** O(n²) regex rescan per delta for the element count; `cancel()` followed by a new submit can share refs during the old `finally`; "1 elements" plural; idle timer not re-armed at retry start; Safari "Load failed" not mapped; the 429-via-`onError` retry has no unit test; cancel during an open confirm dialog keeps loading until answered; the truncation diagnostic order is not pinned by call order and `[HISTORY]` is tested only for `editRichGraph`.
 - **Provider errors.** Any 404 maps to "model not available", which misleads for a wrong router base URL; Gemini answers 400 for an invalid key and shows the raw "Gemini API error: Bad Request".
+- **Request-level limits.** `REQUEST_MAX_MS` (5 min) bounds one model call, not one user request, so a chained intent, ops, edit and repair run can take longer in total while `errors.maxTime` says the request took over 5 minutes.
+- **Canvas toolbar during a prompt.** Import (.bpmn) and Reset stay enabled while a prompt runs; a late AI result then repaints the cleared canvas or diffs against the imported file.
+- **Workspace create on full storage.** `createDiagram` swallows a failed write, so creating a diagram on full storage silently reloads on the old one; use `tryWrite` and throw `errors.storageFull`.
+- **Localized image tag in history.** The image path stores the localized tag (for example `[gambar: x.png]`) in `editHistory[].prompt`, and `[HISTORY]` sends it to later model calls; write the English `[image: ...]` tag instead.
 - **Workspace and backup.** The download helper is duplicated from `BpmnCanvas.downloadBlob`; a PNG export failure has no user-visible message; corrupt stored entries export as `null`; fresh empty diagrams are skipped on import (counted); the name cap applies before the " (imported)" suffix (up to 91 characters); the storage-full message uses a plural for N=1; `scopedKey` parses workspace JSON per call; a stale multi-tab dialog may stack with Settings or Onboarding dialogs; another tab's rename leaves the header name stale until reload.
 - **Image input.** The `as ModelMessage` cast loosens types; there are no unit tests for the `onSubmit` guards or E2E for the validation banner and replace confirm; an image replaces manual drawings without confirmation when `richGraph` is null; no unit test that a failed render leaves no snapshot; no client-side downscale.
 - **Plain-language layer.** The thrown "Semantic validation failed" error and auto-layout warnings still carry raw ids; id-like English words (for example `end`) could be replaced by names; dangling-flow sentences omit flow names; link names containing ": " truncate.
