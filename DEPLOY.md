@@ -105,7 +105,7 @@ Each promotion of `release` is a version, recorded in [CHANGELOG.md](CHANGELOG.m
 ```bash
 git checkout release && git merge --ff-only main && git push origin release && git checkout main
 git tag -a vX.Y.Z -m "vX.Y.Z" release && git push origin vX.Y.Z
-gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <(awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
+gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <(awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[|^\[[0-9]/{f=0} f' CHANGELOG.md)
 ```
 
 The repository is private, so GitHub Releases are visible to the team only.
