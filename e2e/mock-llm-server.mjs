@@ -194,14 +194,15 @@ function editGraph(state, request) {
     state.description = 'Renamed the empty pool to Client.';
     return state;
   }
-  if (request.includes('add an empty pool called Client')) {
+  if (request.includes('add an empty pool called Client') || request.includes('add an empty pool named Client')) {
     if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
       // A lanes-only diagram is one implicit pool: make it explicit first.
       if (!state.pools?.length) {
         state.pools = [{ id: 'pool_main', name: state.process.name }];
         for (const lane of state.lanes ?? []) lane.poolId ??= 'pool_main';
       }
-      state.pools.push({ id: 'pool_client', name: 'Client' });
+      // "named" asks for a black-box pool (no process); "called" keeps the expanded one.
+      state.pools.push({ id: 'pool_client', name: 'Client', ...(request.includes('named Client') ? { blackBox: true } : {}) });
       state.process.kind = 'collaboration';
     }
     state.description = 'Added an empty Client pool.';
@@ -555,7 +556,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
-    if (user.includes('add an empty pool called Client') && state?.elements
+    if ((user.includes('add an empty pool called Client') || user.includes('add an empty pool named Client')) && state?.elements
       && !state.pools?.some((pool) => pool.id === 'pool_client')) {
       const ops = [];
       // A lanes-only diagram is one implicit pool: make it explicit first.
@@ -565,7 +566,10 @@ const server = http.createServer(async (req, res) => {
           ops.push({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } });
         }
       }
-      ops.push({ kind: 'create-pool', pool: { id: 'pool_client', name: 'Client' } });
+      ops.push({
+        kind: 'create-pool',
+        pool: { id: 'pool_client', name: 'Client', ...(user.includes('named Client') ? { blackBox: true } : {}) },
+      });
       send(res, JSON.stringify({ description: 'Added an empty Client pool.', ops }));
       return;
     }

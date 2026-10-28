@@ -69,7 +69,7 @@ const rich = await validateLayoutXml(await fixture('rich.bpmn'));
 assert(rich.ok, `rich fixture should pass: ${JSON.stringify(rich.issues)}`);
 
 // New artifact fixtures: auto-layout then validate the generated DI.
-for (const name of ['artifacts.bpmn', 'two-pool-detached.bpmn', 'link.bpmn', 'participant-order.bpmn', 'participant-order-swapped.bpmn']) {
+for (const name of ['artifacts.bpmn', 'two-pool-detached.bpmn', 'link.bpmn', 'participant-order.bpmn', 'participant-order-swapped.bpmn', 'black-box-pool.bpmn']) {
   const layout = await autoLayoutXml(await fixture(name));
   assert(layout.ok, `${name}: layout failed — ${layout.ok ? '' : layout.error}`);
   if (!layout.ok) throw new Error('unreachable');

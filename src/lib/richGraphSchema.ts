@@ -72,6 +72,8 @@ const Pool = z.object({
   name: z.string(),
   role: z.string().optional(),
   description: z.string().optional(),
+  // An empty pool or an external party with unknown inner steps: no lanes, no elements.
+  blackBox: z.boolean().optional(),
 });
 
 const Lane = z.object({

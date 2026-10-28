@@ -14,6 +14,7 @@ const fixtures = {
   artifacts: { file: 'artifacts.bpmn', quiet: true },
   twoPoolDetached: { file: 'two-pool-detached.bpmn', quiet: true },
   link: { file: 'link.bpmn', quiet: true },
+  blackBox: { file: 'black-box-pool.bpmn', quiet: true },
 };
 
 for (const [name, { file, quiet }] of Object.entries(fixtures)) {

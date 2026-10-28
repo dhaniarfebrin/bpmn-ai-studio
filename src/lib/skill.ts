@@ -9,7 +9,7 @@ Top-level fields (all required unless marked optional):
 - "description": string, 1-3 sentence user-facing summary of the process, in the same language as the user's request
 - "meta": { "createdAt": ISO string, "updatedAt": ISO string, "originalPrompt": string, "editHistory": [] }
 - "process": { "id": string, "name": string, "kind": "process" | "collaboration", "goal"?: string }
-- "pools"?: array of { "id", "name", "role"?, "description"? }
+- "pools"?: array of { "id", "name", "role"?, "description"?, "blackBox"?: boolean }
 - "lanes"?: array of { "id", "name", "order": integer, "poolId"?, "role"?, "responsibilities"?: string[] }
 - "elements": array of Element (see below)
 - "flows": array of Flow (see below)
@@ -91,6 +91,7 @@ Top-level fields (all required unless marked optional):
 - Each lane MUST include an integer "order" field: its position WITHIN its pool (0 = topmost lane of that pool). This is REQUIRED.
 - When "pools" is present, every lane MUST set "poolId" to the id of the pool it belongs to.
 - A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence". A message flow MAY target a pool id (participant) instead of an element, but only in a collaboration with at least two pools.
+- An empty or blank pool, or an external party whose inner steps are unknown (a customer, a bank), is a pool with "blackBox": true and no lanes or elements. Message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - On a bpmn:ExclusiveGateway, bpmn:InclusiveGateway or bpmn:ComplexGateway, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
 
 Example (2-lane fragment):
@@ -169,6 +170,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
 - Lane "order" is the position within its pool (0 = topmost). When pools exist, every lane MUST set "poolId" to its pool id.
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an Exclusive, Inclusive or Complex Gateway outgoing fallback MAY set "default": true.
+- An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements; message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
 - Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop". A compensation handler sets "isForCompensation": true.
@@ -248,7 +250,8 @@ Return one of these shapes:
 Rules:
 - Write the "description" in the same language as the user's request; ids and BPMN type names stay English.
 - Preserve existing ids. Generate unique short ids for new elements/flows/pools/lanes.
-- Only include changed fields in "patch". Pool and process patches may only set "name"; lane patches may only set "name", "order", "poolId" and "parentLaneId".
+- Only include changed fields in "patch". Process patches may only set "name"; pool patches may only set "name" and "blackBox"; lane patches may only set "name", "order", "poolId" and "parentLaneId".
+- An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements, e.g. {"kind":"create-pool","pool":{"id":"pool_client","name":"Client","blackBox":true}}. Message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - A new element must have id, type, name and laneId when the graph has lanes.
 - A new flow must reference existing or newly created element ids; remove attached flows when removing an element.
 - Pools, lanes and the process name are edited with the pool, lane and process ops above. Remove or move a pool's lanes before "remove-pool"; move or remove a lane's elements and child lanes before "remove-lane".
