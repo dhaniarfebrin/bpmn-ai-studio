@@ -73,7 +73,7 @@ function crossPool(flow: RichGraphFlow, graph: RichGraph): boolean {
 export function diffGraphs(
   prev: RichGraph,
   next: RichGraph,
-): { ops: GraphOp[]; structural: boolean } {
+): { ops: GraphOp[]; structural: boolean; containersChanged: boolean } {
   const prevElements = new Map(prev.elements.map((element) => [element.id, element]));
   const nextElements = new Map(next.elements.map((element) => [element.id, element]));
   const prevFlows = new Map(prev.flows.map((flow) => [flow.id, flow]));
@@ -134,17 +134,34 @@ export function diffGraphs(
     ...updatedFlows.map(({ id, patch }): GraphOp => ({ kind: 'update-flow', id, patch })),
   ];
 
-  return { ops, structural };
+  return { ops, structural, containersChanged: !sameContainers(prev, next) };
 }
 
 // Pools, lanes and process identity are outside GraphOp: a change to any of
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
+// Only fields the canvas renders count; descriptions and roles never re-render.
+// Without names the key is the container structure: renaming keeps every shape
+// where it is, so manual positions can be restored after the re-render.
+function containerKey(graph: RichGraph, withNames: boolean): string {
+  const name = (value: string) => (withNames ? value : undefined);
+  return canonical({
+    pools: (graph.pools ?? []).map((pool) => ({ id: pool.id, name: name(pool.name) })),
+    lanes: (graph.lanes ?? []).map((lane) => ({
+      id: lane.id,
+      name: name(lane.name),
+      order: lane.order,
+      poolId: lane.poolId,
+      parentLaneId: lane.parentLaneId,
+    })),
+    process: { id: graph.process.id, name: name(graph.process.name), kind: graph.process.kind },
+  });
+}
+
 export function sameContainers(prev: RichGraph, next: RichGraph): boolean {
-  return (
-    canonical(prev.pools ?? []) === canonical(next.pools ?? []) &&
-    canonical(prev.lanes ?? []) === canonical(next.lanes ?? []) &&
-    prev.process.id === next.process.id &&
-    prev.process.kind === next.process.kind
-  );
+  return containerKey(prev, true) === containerKey(next, true);
+}
+
+export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolean {
+  return containerKey(prev, false) === containerKey(next, false);
 }

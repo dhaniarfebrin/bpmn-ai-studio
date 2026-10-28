@@ -370,4 +370,7 @@ export const id: Record<keyof typeof en, string> = {
 
   // tester polish: lock canvas buttons while the assistant works
   'canvas.lockedWhileBusy': 'Tunggu asisten selesai, atau batalkan dulu',
+
+  // container edits: review summary when only pools, lanes or the process change
+  'ops.containersOnly': 'perubahan pool atau lane',
 };

@@ -355,4 +355,7 @@ export const en = {
 
   // tester polish: lock canvas buttons while the assistant works
   'canvas.lockedWhileBusy': 'Wait for the assistant to finish, or cancel it first',
+
+  // container edits: review summary when only pools, lanes or the process change
+  'ops.containersOnly': 'pool or lane changes',
 } as const;
