@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ARRANGED_STORAGE_KEY,
   clearArrangedByHand,
@@ -145,6 +145,74 @@ describe('arranged-by-hand flag: only a change of shape bounds sets it', () => {
     expect(shapeBoundsDiffer(app, '<bpmn:definitions')).toBe(true);
     expect(shapeBoundsDiffer('not xml', app)).toBe(true);
     expect(shapeBoundsDiffer(app, app)).toBe(false);
+  });
+});
+
+describe('arranged-by-hand flag: edits that move shapes without the user arranging anything', () => {
+  const NS =
+    'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"';
+  type Box = [id: string, x: number, y: number, width: number, height: number];
+  const diagram = (semantic: string, boxes: Box[]) =>
+    `<?xml version="1.0"?><bpmn:definitions ${NS} id="D"><bpmn:process id="P">${semantic}</bpmn:process>` +
+    `<bpmndi:BPMNDiagram id="BD"><bpmndi:BPMNPlane id="BP" bpmnElement="P">${boxes
+      .map(
+        ([id, x, y, width, height]) =>
+          `<bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}"><dc:Bounds x="${x}" y="${y}" width="${width}" height="${height}"/></bpmndi:BPMNShape>`,
+      )
+      .join('')}</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>`;
+  const note = '<bpmn:textAnnotation id="n"><bpmn:text>old</bpmn:text></bpmn:textAnnotation>';
+  const lanes = (ids: string[]) =>
+    `<bpmn:laneSet id="LS">${ids.map((id) => `<bpmn:lane id="${id}"/>`).join('')}</bpmn:laneSet>`;
+  const both = lanes(['L1', 'L2']) + '<bpmn:task id="a"/>' + note;
+  const shapes: Box[] = [['L1', 0, 0, 600, 150], ['L2', 0, 150, 600, 150], ['a', 100, 30, 100, 80], ['n', 300, 40, 100, 30]];
+  const app = diagram(both, shapes);
+  beforeEach(() => markProgrammaticCanvasXml(app));
+
+  const manual = (xml: string) => {
+    expect(saveCanvasDraftIfManual(xml, 'rev-1')).toBe(true);
+    return isArrangedByHand();
+  };
+
+  it('is not set by renaming a text annotation, which resizes it', () => {
+    expect(manual(diagram(both, [shapes[0], shapes[1], shapes[2], ['n', 300, 40, 100, 62]]))).toBe(false);
+  });
+
+  it('is not set by deleting a lane, whose neighbour grows into the room', () => {
+    const xml = diagram(lanes(['L1']) + '<bpmn:task id="a"/>' + note, [['L1', 0, 0, 600, 300], shapes[2], shapes[3]]);
+    expect(manual(xml)).toBe(false);
+  });
+
+  it('is set by resizing a lane when none was deleted', () => {
+    expect(manual(diagram(both, [['L1', 0, 0, 600, 200], ['L2', 0, 200, 600, 100], shapes[2], shapes[3]]))).toBe(true);
+  });
+
+  it('is not set by replacing the type of a shape: fresh id, same corner, size of the new type', () => {
+    const xml = diagram(
+      lanes(['L1', 'L2']) + '<bpmn:exclusiveGateway id="g"/>' + note,
+      [shapes[0], shapes[1], ['g', 100, 30, 50, 50], shapes[3]],
+    );
+    expect(manual(xml)).toBe(false);
+  });
+
+  it('is set by a replaced shape that also moved, and by a shape added elsewhere', () => {
+    const replaced = (x: number) =>
+      diagram(lanes(['L1', 'L2']) + '<bpmn:exclusiveGateway id="g"/>' + note, [shapes[0], shapes[1], ['g', x, 30, 50, 50], shapes[3]]);
+    expect(manual(replaced(160))).toBe(true);
+    clearArrangedByHand();
+    expect(manual(diagram(both + '<bpmn:task id="b"/>', [...shapes, ['b', 400, 30, 100, 80]]))).toBe(true);
+  });
+
+  it('parses the app-written XML once, however many changes follow', () => {
+    const baseline = diagram(both + '<bpmn:task id="unique"/>', [...shapes, ['unique', 400, 30, 100, 80]]);
+    markProgrammaticCanvasXml(baseline);
+    const parse = vi.spyOn(DOMParser.prototype, 'parseFromString');
+    try {
+      for (const name of ['a', 'b', 'c']) saveCanvasDraftIfManual(baseline.replace('old', name), 'rev-1');
+      // Three canvases, one baseline.
+      expect(parse).toHaveBeenCalledTimes(4);
+    } finally {
+      parse.mockRestore();
+    }
   });
 });
 

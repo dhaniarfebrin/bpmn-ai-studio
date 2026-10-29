@@ -27,6 +27,10 @@ export function restructuredIds(ops: GraphOp[]): string[] {
   });
 }
 
+// Canvas ids of the shapes an edit created.
+export const createdElementIds = (ops: GraphOp[]): string[] =>
+  ops.flatMap((op) => (op.kind === 'create-element' ? [op.element.id] : []));
+
 // A diagram the user never arranged has no positions worth keeping: lay it out again.
 export function needsFreshLayout(arrangedByHand: boolean, structural: boolean): boolean {
   return structural && !arrangedByHand;

@@ -134,7 +134,7 @@ export function createElement(
   // Boundary events sit on their host's edge; a collision nudge would detach them.
   let center = placementCenter(ctx, op.element.id, node);
   if (host === undefined) {
-    center = firstFreeCenter(center, shape, obstacleBoxes(ctx, parent));
+    center = firstFreeCenter(center, shape, obstacleBoxes(registry, parent, ctx.removedIds));
   }
   modeling.createShape(shape, center, parent, host === undefined ? undefined : { attach: true });
   touchedIds.add(op.element.id);
