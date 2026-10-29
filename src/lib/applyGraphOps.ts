@@ -24,6 +24,7 @@ import {
   updateElement,
   updateFlow,
 } from './applyGraphOps/mutations';
+import { reconnectBeforeRemoval } from './applyGraphOps/order';
 import { parseTarget, type TargetDiagram } from './applyGraphOps/target';
 import { rejectionReason } from './applyGraphOps/validateOps';
 
@@ -79,10 +80,15 @@ export async function applyGraphOps(
     targetDiagram: target,
   };
 
+  // Removals are known up front, so validation does not depend on where a removal falls in the
+  // list; a flow that leaves a removed element is reconnected before that element goes.
+  const ordered = reconnectBeforeRemoval(ops, registry);
+  for (const op of ordered) if (op.kind === 'remove-element') removedIds.add(op.id);
+
   // Validate every op before the first mutation. The reason is diagnostic-only:
   // callers still fall back to a full import.
   let rejection: string | null = null;
-  for (const op of ops) {
+  for (const op of ordered) {
     rejection = rejectionReason(op, ctx);
     if (rejection) break;
   }
@@ -104,7 +110,7 @@ export async function applyGraphOps(
   };
 
   try {
-    for (const op of ops) {
+    for (const op of ordered) {
       switch (op.kind) {
         case 'update-element':
           updateElement(mutation, op);

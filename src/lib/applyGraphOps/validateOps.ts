@@ -46,8 +46,13 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       ) {
         return `update-flow ${op.id}: unsupported patch`;
       }
-      // An earlier op removed one end: bpmn-js took the connection with it, so there is nothing to update.
-      const gone = [existing.source?.id, existing.target?.id].find((id) => id !== undefined && removedIds.has(id));
+      // An end that this edit removes and the patch does not replace: bpmn-js takes the connection
+      // with it, so there is nothing to update. A replaced end is reconnected before the removal.
+      const kept = [
+        op.patch.from === undefined ? existing.source?.id : undefined,
+        op.patch.to === undefined ? existing.target?.id : undefined,
+      ];
+      const gone = kept.find((id) => id !== undefined && removedIds.has(id));
       if (gone !== undefined) return `update-flow ${op.id}: connection removed with its endpoint ${gone}`;
       const ends = [op.patch.from, op.patch.to].filter((id): id is string => id !== undefined);
       if (ends.length > 0) {
@@ -67,7 +72,6 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       if (!registry.get(op.id) || !prevById.has(op.id)) {
         return `remove-element ${op.id}: missing shape`;
       }
-      removedIds.add(op.id);
       return null;
     }
     case 'create-element': {

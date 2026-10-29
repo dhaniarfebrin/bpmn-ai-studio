@@ -27,6 +27,7 @@ const builtIn: Scenario[] = ([
   { name: 'conditional event', fixture: FIXTURE, prompts: ['Add a Check stock event'] },
   { name: 'group', fixture: FIXTURE, prompts: ['Add a Review group'] },
   { name: 'message flow', fixture: PARTICIPANT_MESSAGE_FIXTURE, prompts: ['Add a message flow back to Customer'] },
+  { name: 'delete and reconnect', fixture: FIXTURE, prompts: ["Delete 'Send notice' and join 'Choose' to 'Wait'."] },
   { name: 'loop update', fixture: FIXTURE, prompts: ["Make 'Manual check' a loop"] },
   { name: 'boundary path', fixture: FIXTURE, prompts: ["Add a boundary with a path from 'Manual check'"] },
 ] as (Omit<Scenario, 'expectIncremental'> & { expectIncremental?: boolean })[]).map((scenario) => ({

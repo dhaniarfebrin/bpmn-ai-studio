@@ -2,9 +2,11 @@ import { useCallback, useEffect } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { LayoutTidier } from '@/features/bpmn/BpmnModelerContext';
+import { readXml } from '@/features/bpmn/canvasSync';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { t } from '@/i18n';
+import type { RequestConfirmation } from '../types';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, SubmitContext } from '../submit/types';
 
@@ -12,6 +14,7 @@ type TidyDeps = {
   getModeler: () => BpmnModeler | null;
   setLayoutTidier: (tidier: LayoutTidier | null) => void;
   applied: AppliedCanvas;
+  requestConfirmation: RequestConfirmation;
   replaceDiagram: (graph: RichGraph, label: string) => Promise<void>;
   updateMessages: SubmitContext['updateMessages'];
   notifyCompletion: SubmitContext['notify'];
@@ -25,6 +28,7 @@ export function useTidyLayout({
   getModeler,
   setLayoutTidier,
   applied,
+  requestConfirmation,
   replaceDiagram,
   updateMessages,
   notifyCompletion,
@@ -38,8 +42,23 @@ export function useTidyLayout({
     useAppStore.getState().setAssistantBusy(true);
     try {
       // Manual canvas edits exist only as XML: fold them in, so tidying keeps them.
+      const appliedXml = applied.xml();
+      const differs = appliedXml !== null && (await readXml(modeler)) !== appliedXml;
       const graph = await reconcileCanvas({ modeler }, richGraph, { applied });
       if (!graph) return;
+      // reconcileCanvas returns the stored graph itself when it could not read the canvas. Tidying
+      // would then replace edits that never reached the graph, so the user decides, as on apply.
+      if (differs && graph === richGraph) {
+        const ok = await requestConfirmation({
+          title: t('dialog.discardEdits.title'),
+          description: t('dialog.discard.body'),
+          details: [t('dialog.discard.detail')],
+          confirmLabel: t('dialog.discard.confirm'),
+          cancelLabel: t('dialog.keepManual'),
+          destructive: true,
+        });
+        if (!ok) return;
+      }
       await replaceDiagram(graph, t('snapshot.beforeTidy'));
       const text = t('chat.tidied');
       updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
@@ -51,7 +70,15 @@ export function useTidyLayout({
     } finally {
       useAppStore.getState().setAssistantBusy(false);
     }
-  }, [applied, getModeler, notifyCompletion, replaceDiagram, setRenderError, updateMessages]);
+  }, [
+    applied,
+    getModeler,
+    notifyCompletion,
+    replaceDiagram,
+    requestConfirmation,
+    setRenderError,
+    updateMessages,
+  ]);
 
   useEffect(() => {
     setLayoutTidier(tidyLayout);

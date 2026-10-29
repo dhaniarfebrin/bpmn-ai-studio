@@ -468,6 +468,25 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    // R2: a step deleted and its neighbours joined: the incoming flow moves to the step's successor.
+    const del = req.match(/^Delete '(.+)' and join '(.+)' to '(.+)'\.?$/);
+    if (del && state?.flows) {
+      const idOf = (name) => state.elements.find((element) => element.name === name)?.id;
+      const [step, before, after] = [idOf(del[1]), idOf(del[2]), idOf(del[3])];
+      const incoming = state.flows.find((item) => item.from === before && item.to === step);
+      const outgoing = state.flows.find((item) => item.from === step && item.to === after);
+      if (step && incoming && outgoing) {
+        send(res, JSON.stringify({
+          description: `Deleted ${del[1]}.`,
+          ops: [
+            { kind: 'remove-flow', id: outgoing.id },
+            { kind: 'remove-element', id: step },
+            { kind: 'update-flow', id: incoming.id, patch: { to: after } },
+          ],
+        }));
+        return;
+      }
+    }
     if (user.includes("Make 'Manual check' a loop") && state?.elements) {
       const task = state.elements.find((element) => element.name === 'Manual check');
       if (task) {
