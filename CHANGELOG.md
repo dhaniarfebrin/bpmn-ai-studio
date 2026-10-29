@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-10-29
+
 ### Added
 
 - **Tidy layout button.** One click lays the whole diagram out again, cleanly.
@@ -14,6 +16,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 - **Edits keep the diagram tidy.** A diagram you never arranged by hand is laid out afresh after each structural change, so new steps no longer land on top of others. A diagram you did arrange keeps your positions, unless the change would not fit; then it is tidied and the reply says so.
 - **Labels and branches read better.** Event and gateway labels sit clear of their shape, and the branches of a decision, and the flows that merge into one, run as separate lines instead of sharing one.
 - **Inserting a step between two others** is applied in place when you have arranged the diagram.
+- **Our own layout engine.** Automatic layout now runs on a maintained fork of `bpmn-auto-layout`. Pools line up on one edge and width and keep their order, message flows between pools run in clear channels instead of through other pools, task boxes grow with their text so it no longer covers the task icon, and diagrams have fewer crossing lines and bends. Every change is checked against about 250 sample diagrams.
 
 ### Fixed
 
@@ -62,6 +65,7 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/releases/tag/v0.1.0
