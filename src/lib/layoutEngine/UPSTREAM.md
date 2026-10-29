@@ -46,7 +46,8 @@ noting the upstream tag or commit they come from.
   A flow to (from) the same row uses the right (left) vertex, the others the top or bottom vertex
   by where the other end lies. When several want the same top or bottom vertex, the nearest flow
   out takes the free right vertex and the nearest flow in the free left one, the farthest keeps the
-  vertex, and the rest dock 12 px beside it on the slanted edge (routes nest without crossing).
+  vertex, and the next one docks 18 px beside it on the slanted edge (routes nest without crossing;
+  18 px so the two lines do not read as one double track, `doubleTracks` counts up to 12 px).
   Vertices upstream gives loop-backs (bottom) and other backward flows (left out, right in) stay
   theirs. Split and merge are counted from the scope's flows, because upstream's
   `element.outgoing`/`incoming` are empty when the XML has no `<bpmn:outgoing>`/`<bpmn:incoming>`

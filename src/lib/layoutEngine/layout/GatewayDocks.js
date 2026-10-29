@@ -6,16 +6,17 @@
 // forward flow of a split or merge gateway gets its own dock: a flow to (from) the same row uses
 // the right (left) vertex, the others the top or bottom vertex by where the other end lies. When
 // several want the same top or bottom vertex, the nearest flow out takes the right vertex and the
-// nearest flow in the left one if free, the farthest keeps the vertex, and the rest dock beside it
-// on the slanted edge, so the routes nest without crossing. The router tries simple orthogonal
-// routes between those docks first and falls back to its own search when none is clear.
+// nearest flow in the left one if free, the farthest keeps the vertex, and the next one docks
+// beside it on the slanted edge, so the routes nest without crossing. The router tries simple
+// orthogonal routes between those docks first and falls back to its own search when none is clear.
 
 import { is } from '../di/DiUtil.js';
 import { ROUTING_MARGIN } from './Constants.js';
 import { point, toSegments, collinearOverlap } from './LayoutUtil.js';
 
-// How far beside a vertex a flow docks when no vertex is free for it.
-const BESIDE = 12;
+// How far beside a vertex a flow docks when no vertex is free for it: more than 12 px from the
+// flow on the vertex, so the two do not read as one double line (layoutQuality `doubleTracks`).
+const BESIDE = 18;
 
 const counts = new WeakMap();
 const assignments = new WeakMap();
@@ -129,9 +130,13 @@ function assign(gateway, rects, policy) {
     }
 
     for (const out of [ true, false ]) {
-      group.slice(1).filter(end => end.out === out && !end.fixed).forEach((end, index) => {
-        end.off = (out ? 1 : -1) * Math.min(index + 1, 2) * BESIDE;
-      });
+      // One dock fits beside the vertex; any further flow keeps the vertex (the router then finds
+      // its route the upstream way).
+      const [ beside ] = group.slice(1).filter(end => end.out === out && !end.fixed);
+
+      if (beside) {
+        beside.off = (out ? 1 : -1) * BESIDE;
+      }
     }
   }
 
@@ -162,40 +167,38 @@ function sideOf(element, flow, rects, policy) {
 }
 
 // An orthogonal route from `a`, leaving in direction `da`, to `b`, arriving in direction `db`,
-// with at most two bends and legs of at least ROUTING_MARGIN; null when there is none.
-function orthogonal(a, da, b, db) {
+// with at most two bends and legs of at least ROUTING_MARGIN; null when there is none. A Z turns
+// in the gap next to the gateway end (`nearStart`: next to `a`), not halfway: halfway between two
+// columns (rows) is the centre of the column (row) between them, where other flows run.
+function orthogonal(a, da, b, db, nearStart) {
   const dx = Math.sign(b.x - a.x);
   const dy = Math.sign(b.y - a.y);
   const far = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y) >= ROUTING_MARGIN;
 
-  if (da.y === 0 && db.y === 0) {
-    if (da.x !== dx || db.x !== dx) {
+  if ((da.y === 0) === (db.y === 0)) {
+    const [ along, d ] = da.y === 0 ? [ 'x', dx ] : [ 'y', dy ];
+    const across = along === 'x' ? 'y' : 'x';
+
+    if (da[along] !== d || db[along] !== d) {
       return null;
     }
 
-    if (a.y === b.y) {
+    if (a[across] === b[across]) {
       return [ a, b ];
     }
 
-    const x = Math.round((a.x + b.x) / 2);
-    const route = [ a, point(x, a.y), point(x, b.y), b ];
+    const at = turn => along === 'x'
+      ? [ a, point(turn, a.y), point(turn, b.y), b ]
+      : [ a, point(a.x, turn), point(b.x, turn), b ];
+    const turns = [
+      nearStart ? a[along] + d * 2 * ROUTING_MARGIN : b[along] - d * 2 * ROUTING_MARGIN,
+      Math.round((a[along] + b[along]) / 2)
+    ];
 
-    return far(a, route[1]) && far(route[2], b) ? route : null;
-  }
-
-  if (da.x === 0 && db.x === 0) {
-    if (da.y !== dy || db.y !== dy) {
-      return null;
-    }
-
-    if (a.x === b.x) {
-      return [ a, b ];
-    }
-
-    const y = Math.round((a.y + b.y) / 2);
-    const route = [ a, point(a.x, y), point(b.x, y), b ];
-
-    return far(a, route[1]) && far(route[2], b) ? route : null;
+    return turns.map(at).find(route => {
+      return far(a, route[1]) && far(route[2], b) && Math.sign(route[1][along] - a[along]) === d &&
+        Math.sign(b[along] - route[2][along]) === d;
+    }) || null;
   }
 
   const corner = da.x === 0 ? point(a.x, b.y) : point(b.x, a.y);
@@ -239,7 +242,8 @@ export function gatewayRoutes(flow, source, target, shapes, policy) {
       dock(source, from.side, from.off),
       DIRECTION[from.side],
       dock(target, to.side, to.off),
-      arriving[to.side]
+      arriving[to.side],
+      !entry
     ))
     .filter(Boolean)
     .sort((a, b) => a.length - b.length);
