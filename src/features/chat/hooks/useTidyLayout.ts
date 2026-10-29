@@ -51,9 +51,9 @@ export function useTidyLayout({
       if (differs && graph === richGraph) {
         const ok = await requestConfirmation({
           title: t('dialog.discardEdits.title'),
-          description: t('dialog.discard.body'),
+          description: t('dialog.tidyDiscard.body'),
           details: [t('dialog.discard.detail')],
-          confirmLabel: t('dialog.discard.confirm'),
+          confirmLabel: t('dialog.tidyDiscard.confirm'),
           cancelLabel: t('dialog.keepManual'),
           destructive: true,
         });

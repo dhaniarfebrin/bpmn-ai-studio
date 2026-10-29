@@ -167,9 +167,9 @@ describe('useTidyLayout', () => {
       expect(deps.requestConfirmation).toHaveBeenCalledWith({
         title: 'Discard manual canvas edits?',
         description:
-          'The canvas contains edits that were not produced by the assistant. Rebuilding from the AI response will replace them.',
+          'Your latest canvas edits could not be read, so tidying would lay out the saved diagram without them.',
         details: ['Manual edits cannot be recovered after this point.'],
-        confirmLabel: 'Discard and apply',
+        confirmLabel: 'Discard and tidy',
         cancelLabel: 'Keep manual edits',
         destructive: true,
       });

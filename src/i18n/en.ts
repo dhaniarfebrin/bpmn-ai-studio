@@ -412,4 +412,8 @@ export const en = {
   'errors.noDiagram': 'The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.',
   'semantic.blackBoxLane': 'pool {pool} is a black box and cannot own lane {lane}',
   'semantic.blackBoxElement': 'element {id} is inside a black box pool',
+  // Tidy with unreadable canvas edits
+  'dialog.tidyDiscard.body':
+    'Your latest canvas edits could not be read, so tidying would lay out the saved diagram without them.',
+  'dialog.tidyDiscard.confirm': 'Discard and tidy',
 } as const;

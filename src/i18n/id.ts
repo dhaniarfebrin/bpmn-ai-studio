@@ -427,4 +427,8 @@ export const id: Record<keyof typeof en, string> = {
   'errors.noDiagram': 'AI tidak menjawab dengan diagram. Coba lagi, ubah kalimat permintaan, atau pilih model lain.',
   'semantic.blackBoxLane': 'Pool {pool} adalah pool kosong (black box), jadi tidak bisa punya lane {lane}',
   'semantic.blackBoxElement': 'Langkah {id} ada di dalam pool kosong (black box), yang tidak bisa berisi langkah',
+  // Tidy with unreadable canvas edits
+  'dialog.tidyDiscard.body':
+    'Edit terakhir di kanvas tidak bisa dibaca, jadi merapikan akan menata ulang diagram tersimpan tanpa edit itu.',
+  'dialog.tidyDiscard.confirm': 'Buang lalu rapikan',
 };
