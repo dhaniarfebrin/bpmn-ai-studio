@@ -76,7 +76,7 @@ export function BpmnCanvas() {
 
   const handleZoomFit = () => {
     if (modelerRef.current) {
-      fitCanvas(modelerRef.current);
+      fitCanvas(modelerRef.current, 0);
       updateZoomLevel();
     }
   };

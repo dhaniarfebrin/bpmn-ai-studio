@@ -431,4 +431,6 @@ export const id: Record<keyof typeof en, string> = {
   'dialog.tidyDiscard.body':
     'Edit terakhir di kanvas tidak bisa dibaca, jadi merapikan akan menata ulang diagram tersimpan tanpa edit itu.',
   'dialog.tidyDiscard.confirm': 'Buang lalu rapikan',
+  // B0: unnamed gateway in a warning
+  'semantic.unnamed': 'tanpa nama',
 };

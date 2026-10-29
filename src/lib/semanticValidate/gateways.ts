@@ -36,7 +36,8 @@ export function checkGateways(ctx: RuleContext): void {
       );
     } else if (
       outgoing === 1 &&
-      (element.type === 'bpmn:ExclusiveGateway' ||
+      // An exclusive gateway with several incoming flows is a merge: one way out is its job.
+      ((element.type === 'bpmn:ExclusiveGateway' && incoming < 2) ||
         element.type === 'bpmn:EventBasedGateway')
     ) {
       issues.push(

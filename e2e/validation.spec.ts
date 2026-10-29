@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import {
   PARTICIPANT_MESSAGE_FIXTURE,
   chatLength,
@@ -70,4 +70,65 @@ test('repairs a semantically invalid edit once', async ({ page }) => {
   expect(start.eventDefinition).toBeUndefined();
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
   await expect(page.locator('.djs-element').first()).toBeVisible();
+});
+
+const processXml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs">
+  <bpmn:process id="P" isExecutable="false">${body}</bpmn:process>
+</bpmn:definitions>`;
+
+async function importXml(page: Page, xml: string) {
+  await page.setInputFiles('input[type=file]', {
+    name: 'gateways.bpmn',
+    mimeType: 'text/xml',
+    buffer: Buffer.from(xml),
+  });
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+}
+
+test('a merge gateway with several incoming flows gets no one-outgoing-flow warning', async ({ page }) => {
+  await openApp(page);
+  await importXml(
+    page,
+    processXml(`
+    <bpmn:startEvent id="s" name="Start" />
+    <bpmn:task id="a" name="Check request" />
+    <bpmn:exclusiveGateway id="split_gw" name="Valid?" />
+    <bpmn:task id="fix" name="Fix request" />
+    <bpmn:task id="ship" name="Ship order" />
+    <bpmn:exclusiveGateway id="merge_gw" />
+    <bpmn:endEvent id="e" name="Done" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="a" />
+    <bpmn:sequenceFlow id="f2" sourceRef="a" targetRef="split_gw" />
+    <bpmn:sequenceFlow id="f3" sourceRef="split_gw" targetRef="fix" />
+    <bpmn:sequenceFlow id="f4" sourceRef="split_gw" targetRef="ship" />
+    <bpmn:sequenceFlow id="f5" sourceRef="fix" targetRef="merge_gw" />
+    <bpmn:sequenceFlow id="f6" sourceRef="ship" targetRef="merge_gw" />
+    <bpmn:sequenceFlow id="f7" sourceRef="merge_gw" targetRef="e" />`),
+  );
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/gateway has one outgoing flow/)).toHaveCount(0);
+  await expect(page.getByText('merge_gw')).toHaveCount(0);
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+});
+
+test('a real split that lost a branch still warns, naming the gateway and never its id', async ({ page }) => {
+  await openApp(page);
+  await importXml(
+    page,
+    processXml(`
+    <bpmn:startEvent id="s" name="Start" />
+    <bpmn:exclusiveGateway id="named_gw" name="Approved?" />
+    <bpmn:exclusiveGateway id="blank_gw" />
+    <bpmn:endEvent id="e" name="Done" />
+    <bpmn:sequenceFlow id="f1" sourceRef="s" targetRef="named_gw" />
+    <bpmn:sequenceFlow id="f2" sourceRef="named_gw" targetRef="blank_gw" />
+    <bpmn:sequenceFlow id="f3" sourceRef="blank_gw" targetRef="e" />`),
+  );
+  await expect(page.getByText('"Approved?" gateway has one outgoing flow')).toBeVisible();
+  await expect(page.getByText('An unnamed gateway has one outgoing flow')).toBeVisible();
+  await expect(page.getByText('blank_gw')).toHaveCount(0);
 });

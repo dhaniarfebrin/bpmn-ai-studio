@@ -416,4 +416,6 @@ export const en = {
   'dialog.tidyDiscard.body':
     'Your latest canvas edits could not be read, so tidying would lay out the saved diagram without them.',
   'dialog.tidyDiscard.confirm': 'Discard and tidy',
+  // B0: unnamed gateway in a warning
+  'semantic.unnamed': 'An unnamed',
 } as const;

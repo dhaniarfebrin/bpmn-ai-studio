@@ -44,3 +44,39 @@ describe('fitViewbox', () => {
     expect(fitViewbox({ x: 0, y: 0, width: 10, height: 0 }, outer, CANVAS_INSETS)).toBeNull();
   });
 });
+
+describe('fitViewbox readable floor', () => {
+  const free = { w: 1200 - 88 - 120, h: 1000 - 64 - 176 };
+  const scaleOf = (box: { width: number }) => outer.width / box.width;
+
+  it('shrinks to fit when the fit scale is above the floor', () => {
+    const inner = { x: 0, y: 0, width: 1500, height: 400 };
+    const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, 0.6)!;
+    expect(scaleOf(box)).toBeCloseTo(free.w / 1500, 5);
+  });
+
+  it('holds the floor and anchors the diagram start at the top-left when it cannot fit', () => {
+    const inner = { x: 200, y: 100, width: 4000, height: 3000 };
+    const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, 0.6)!;
+    const s = scaleOf(box);
+    expect(s).toBeCloseTo(0.6, 5);
+    expect((inner.x - box.x) * s).toBeCloseTo(CANVAS_INSETS.left, 5);
+    expect((inner.y - box.y) * s).toBeCloseTo(CANVAS_INSETS.top, 5);
+  });
+
+  it('anchors only the overflowing axis and centres the other', () => {
+    const inner = { x: 0, y: 0, width: 4000, height: 400 };
+    const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, 0.6)!;
+    const s = scaleOf(box);
+    expect(s).toBeCloseTo(0.6, 5);
+    expect((inner.x - box.x) * s).toBeCloseTo(CANVAS_INSETS.left, 5);
+    const cy = (inner.y + inner.height / 2 - box.y) * s;
+    expect(cy).toBeCloseTo(CANVAS_INSETS.top + free.h / 2, 5);
+  });
+
+  it('keeps fit-everything when no floor is given', () => {
+    const inner = { x: 0, y: 0, width: 4000, height: 3000 };
+    const box = fitViewbox(inner, outer, CANVAS_INSETS)!;
+    expect(scaleOf(box)).toBeLessThan(0.3);
+  });
+});

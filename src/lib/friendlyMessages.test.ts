@@ -153,6 +153,24 @@ describe('friendlyIssue', () => {
     );
   });
 
+  it('never shows the raw id of an unnamed gateway', () => {
+    const gateway = (code: string, message: string) => ({ code, message, elementId: 'x' });
+    const unnamed = [
+      gateway('degenerate-gateway', 'x gateway has one outgoing flow'),
+      gateway('gateway-no-in', 'x gateway has no incoming flow'),
+      gateway('gateway-no-out', 'x gateway has no outgoing flow'),
+    ];
+    expect(unnamed.map((issue) => friendlyIssue(issue, graph))).toEqual([
+      'An unnamed gateway has one outgoing flow',
+      'An unnamed gateway has no incoming flow',
+      'An unnamed gateway has no outgoing flow',
+    ]);
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyIssue(unnamed[0], graph)).toBe('Gateway tanpa nama hanya punya satu alur keluar');
+    // Without a graph the id is all there is.
+    expect(friendlyIssue(unnamed[0], null)).toBe('Gateway x hanya punya satu alur keluar');
+  });
+
   it('frames an unknown normalize repair in Indonesian only', () => {
     const warning = { code: 'something-new', message: 'b1 changed' };
     expect(friendlyNormalizeWarning(warning, graph).text).toBe('"Timeout" changed');
