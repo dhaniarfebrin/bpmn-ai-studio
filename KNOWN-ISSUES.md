@@ -197,7 +197,7 @@ Fix direction: add an image case to the live corpus when a vision provider is av
 
 ### 11. Remaining BPMN type coverage gaps — P3
 
-`NodeType` (`src/lib/graphSchema.ts`) now covers 25 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/complex/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Black-box pools (an empty pool, or an external party with unknown steps) are a pool flag, `blackBox`, not a type: no process, lanes or elements, a full-width band, message flows by pool id (`src/lib/richGraphBlackBox.ts`, `src/lib/blackBoxLayout.ts`). Still absent: inline `bpmn:DataObject` and other rare types.
+`NodeType` (`src/lib/graphSchema.ts`) now covers 25 types: 8 task types plus `bpmn:Transaction` and `bpmn:CallActivity`, exclusive/inclusive/complex/parallel/event-based gateways, all common event definitions, timer details and loop markers. Event subprocesses use `bpmn:SubProcess` with `triggeredByEvent`. Black-box pools (an empty pool, or an external party with unknown steps) are a pool flag, `blackBox`, not a type: no process, lanes or elements, a full-width band, message flows by pool id (`src/lib/richGraphBlackBox.ts`, `src/lib/layoutEngine/layout/ParticipantAlignment.js`). Still absent: inline `bpmn:DataObject` and other rare types.
 
 Fix direction: add types only when a target prompt needs them, wiring schema, emitter, import, normalize and prompt together. Do not add a type without a fixture that round-trips it.
 
