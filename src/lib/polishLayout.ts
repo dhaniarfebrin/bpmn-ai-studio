@@ -3,6 +3,7 @@ import { settleArtifacts } from './polishLayout/artifacts';
 import { untangleGateways } from './polishLayout/gateways';
 import { clashingLabels, placeEdgeLabels, placeShapeLabels } from './polishLayout/labels';
 import { readPlanes, writeBack, type Moddle } from './polishLayout/model';
+import { routeMessageFlows } from './polishLayout/messageFlows';
 import { clearGrazingEdges } from './polishLayout/nudge';
 import { validateLayoutXml } from './layoutValidate';
 
@@ -30,6 +31,7 @@ async function attempt(xml: string, branches: boolean, repairs: boolean): Promis
       clearGrazingEdges(plane);
     }
     if (branches) untangleGateways(plane);
+    if (repairs) routeMessageFlows(plane);
     placeEdgeLabels(plane);
     placeShapeLabels(plane);
   }

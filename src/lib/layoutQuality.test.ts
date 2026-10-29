@@ -19,7 +19,16 @@ describe('layoutQuality', () => {
   it('finds nothing wrong in a clean diagram', async () => {
     const q = await layoutQuality(taskDiagram([['a', 0, 100], ['b', 300, 100]], [['f', 'a', 'b', [[100, 140], [300, 140]]]]));
     expect(q.defects).toEqual([]);
-    expect(q.soft).toEqual({ labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 });
+    expect(q.soft).toEqual({
+      labelOverLabel: 0,
+      labelOverEdge: 0,
+      gatewaySharedLines: 0,
+      crossings: 0,
+      bends: 0,
+      sharedSegments: 0,
+      doubleTracks: 0,
+      arrowCrossings: 0,
+    });
     expect(q.area).toBe(400 * 80);
   });
 
@@ -88,6 +97,6 @@ describe('layoutQuality', () => {
     const q = await layoutQuality(xml);
     expect(q.soft.gatewaySharedLines).toBe(1);
     expect(q.soft.bends).toBe(4);
-    expect(q.notes).toEqual(['gatewaySharedLines g out']);
+    expect(q.notes).toEqual(['sharedSegments fa fb', 'gatewaySharedLines g out']);
   });
 });

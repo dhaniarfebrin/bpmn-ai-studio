@@ -1,5 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { validateLayoutXml } from './layoutValidate';
+import { measureEdges } from './layoutQuality/edges';
 import { bendsOf, contains, crossings, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
 import { list, readPlanes, type Edge, type El, type Plane, type Shape } from './polishLayout/model';
 
@@ -16,6 +17,7 @@ export interface LayoutQuality {
     labelOverShape: number;
     nodeOutsideLane: number;
     participantOrder: number;
+    messageThroughPool: number;
   };
   soft: {
     labelOverLabel: number;
@@ -23,6 +25,9 @@ export interface LayoutQuality {
     gatewaySharedLines: number;
     crossings: number;
     bends: number;
+    sharedSegments: number;
+    doubleTracks: number;
+    arrowCrossings: number;
   };
   area: number;
   // One line per hard defect: "<metric> <ids>".
@@ -173,6 +178,7 @@ function measurePlane(plane: Plane, owner: Map<string, string>, q: LayoutQuality
       q.notes.push(`labelOverEdge ${id} ${edge.id}`);
     }
   });
+  measureEdges(plane, owner, q);
   for (const id of sharedLines(plane)) {
     q.soft.gatewaySharedLines += 1;
     q.notes.push(`gatewaySharedLines ${id}`);
@@ -206,8 +212,18 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       labelOverShape: 0,
       nodeOutsideLane: 0,
       participantOrder: 0,
+      messageThroughPool: 0,
     },
-    soft: { labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 },
+    soft: {
+      labelOverLabel: 0,
+      labelOverEdge: 0,
+      gatewaySharedLines: 0,
+      crossings: 0,
+      bends: 0,
+      sharedSegments: 0,
+      doubleTracks: 0,
+      arrowCrossings: 0,
+    },
     area: 0,
     defects: [],
     notes: [],
