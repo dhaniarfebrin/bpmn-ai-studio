@@ -112,7 +112,10 @@ export function placeLabel(plane: Plane, id: string, pe: El, rect: Box): void {
   const next = { ...rect, x: Math.round(rect.x), y: Math.round(rect.y) };
   plane.labels.set(id, next);
   const now = (pe.label as El | undefined)?.bounds as Box | undefined;
-  if (now && now.x === next.x && now.y === next.y && now.width === next.width && now.height === next.height) return;
+  if (now && now.x === next.x && now.y === next.y && now.width === next.width && now.height === next.height) {
+    plane.movedLabels.delete(pe);
+    return;
+  }
   plane.movedLabels.set(pe, next);
 }
 
