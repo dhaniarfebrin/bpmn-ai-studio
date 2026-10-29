@@ -191,6 +191,16 @@ describe('black-box pools: a collaboration of black boxes only', () => {
     await expect(importBpmnXml(empty, 'x.bpmn')).rejects.toThrow(/no bpmn:process found/);
   });
 
+  it('an annotation in a black-box-only collaboration has no process to join and is reported as skipped', async () => {
+    const xml = onlyBoxes.replace(
+      '<bpmn:messageFlow',
+      '<bpmn:textAnnotation id="A1"><bpmn:text>note</bpmn:text></bpmn:textAnnotation>\n    <bpmn:messageFlow',
+    );
+    const { graph: imported, skipped } = await importBpmnXml(xml, 'boxes.bpmn');
+    expect(imported.elements).toEqual([]);
+    expect(skipped).toEqual(['bpmn:TextAnnotation A1 skipped: a diagram of black boxes has no process to hold it']);
+  });
+
   it('renders back as participants without a process, stacked in declared order, and round-trips', async () => {
     const { graph: imported } = await importBpmnXml(onlyBoxes, 'boxes.bpmn');
     const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(imported).graph));
