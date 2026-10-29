@@ -1,5 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { settleArtifacts } from './polishLayout/artifacts';
+import { fitContainers } from './polishLayout/containers';
 import { untangleGateways } from './polishLayout/gateways';
 import { clashingLabels, placeEdgeLabels, placeShapeLabels } from './polishLayout/labels';
 import { readPlanes, writeBack, type Moddle } from './polishLayout/model';
@@ -42,8 +43,8 @@ async function attempt(xml: string, branches: boolean, repairs: boolean): Promis
 
 export async function polishLayout(xml: string): Promise<string> {
   try {
-    return (
-      (await attempt(xml, true, true)) ?? (await attempt(xml, false, true)) ?? (await attempt(xml, false, false)) ?? xml
+    return fitContainers(
+      (await attempt(xml, true, true)) ?? (await attempt(xml, false, true)) ?? (await attempt(xml, false, false)) ?? xml,
     );
   } catch {
     return xml;

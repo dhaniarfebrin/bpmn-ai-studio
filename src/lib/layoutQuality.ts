@@ -1,6 +1,7 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { validateLayoutXml } from './layoutValidate';
 import { bendsOf, contains, crossings, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
+import { CLEAR, containerParents, HEADER, MIN_LANE } from './polishLayout/containers';
 import { list, readPlanes, type Edge, type El, type Plane, type Shape } from './polishLayout/model';
 
 // Metrics on a laid-out diagram, for the layout corpus test. Hard defects make a diagram wrong or
@@ -16,6 +17,9 @@ export interface LayoutQuality {
     labelOverShape: number;
     nodeOutsideLane: number;
     participantOrder: number;
+    headerOverlap: number;
+    poolMisaligned: number;
+    thinLane: number;
   };
   soft: {
     labelOverLabel: number;
@@ -120,13 +124,46 @@ const within = (inner: Box, outer: Box, tol: number) =>
   inner.x + inner.width <= outer.x + outer.width + tol &&
   inner.y + inner.height <= outer.y + outer.height + tol;
 
-function measurePlane(plane: Plane, owner: Map<string, string>, q: LayoutQuality): void {
+// Pools and lanes: a header strip with a child lane, a shape, a label or a flow bend on it (a lane
+// name printed on its child or a start label over the lane name), pools with different left edges
+// or widths, and a leaf lane squashed below MIN_LANE.
+function measureContainers(plane: Plane, parents: Map<string, string>, flag: (metric: keyof LayoutQuality['hard'], detail: string) => void): void {
+  const pools = plane.shapes.filter((s) => s.el.$type === 'bpmn:Participant');
+  const lanes = plane.shapes.filter((s) => s.el.$type === 'bpmn:Lane');
+  const parentIds = new Set(parents.values());
+  const strip = (s: Shape, clear: number): Box => ({ x: s.box.x, y: s.box.y, width: HEADER + clear, height: s.box.height });
+  const things: [string, Box][] = [
+    ...plane.shapes.filter((s) => !s.container).map((s): [string, Box] => [s.id, s.box]),
+    ...labelBoxes(plane),
+    ...plane.edges
+      .filter((e) => e.el.$type !== 'bpmn:MessageFlow')
+      .flatMap((e) => e.pts.map((p): [string, Box] => [e.id, { x: p.x, y: p.y, width: 0.5, height: 0.5 }])),
+  ];
+  for (const c of [...pools, ...lanes]) {
+    for (const lane of lanes) {
+      if (parents.get(lane.id) === c.id && overlaps(strip(c, 0), lane.box)) flag('headerOverlap', `${lane.id} on ${c.id}`);
+    }
+    const hits = new Set(things.filter(([, box]) => overlaps(strip(c, CLEAR), box) && overlaps(c.box, box)).map(([id]) => id));
+    for (const id of hits) flag('headerOverlap', `${id} on ${c.id}`);
+  }
+  for (const p of pools.slice(1)) {
+    if (Math.abs(p.box.x - pools[0].box.x) > 1 || Math.abs(p.box.width - pools[0].box.width) > 1) {
+      flag('poolMisaligned', `${p.id} ${pools[0].id}`);
+    }
+  }
+  for (const lane of lanes) {
+    if (!parentIds.has(lane.id) && lane.box.height < MIN_LANE - LANE_TOLERANCE) flag('thinLane', lane.id);
+  }
+}
+
+function measurePlane(plane: Plane, owner: Map<string, string>, parents: Map<string, string>, q: LayoutQuality): void {
   const flag = (metric: keyof LayoutQuality['hard'], detail: string) => {
     q.hard[metric] += 1;
     q.defects.push(`${metric} ${detail}`);
   };
   const shapes = nodes(plane);
   const byId = new Map(plane.shapes.map((s) => [s.id, s]));
+  measureContainers(plane, parents, flag);
 
   for (let i = 0; i < shapes.length; i++) {
     for (let j = i + 1; j < shapes.length; j++) {
@@ -206,6 +243,9 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       labelOverShape: 0,
       nodeOutsideLane: 0,
       participantOrder: 0,
+      headerOverlap: 0,
+      poolMisaligned: 0,
+      thinLane: 0,
     },
     soft: { labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 },
     area: 0,
@@ -214,7 +254,8 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
   };
   const { rootElement: defs } = await new BpmnModdle().fromXML(xml);
   const owner = poolOfNode(defs);
-  for (const plane of readPlanes(defs)) measurePlane(plane, owner, q);
+  const parents = containerParents(defs);
+  for (const plane of readPlanes(defs)) measurePlane(plane, owner, parents, q);
   for (const issue of (await validateLayoutXml(xml)).issues) {
     const metric = issue.code === 'node-outside-lane' ? 'nodeOutsideLane' : issue.code === 'participant-order' ? 'participantOrder' : undefined;
     if (!metric) continue;
