@@ -11,6 +11,8 @@ export type GraphSnapshot = {
   label: string;
   xml: string;
   graph: RichGraphType;
+  // Whether the user had arranged this canvas by hand; absent in snapshots saved before the flag.
+  arranged?: boolean;
 };
 
 type Persisted = {
@@ -91,6 +93,7 @@ export function pushGraphSnapshot(input: {
   graph: RichGraphType;
   xml: string;
   label?: string;
+  arranged?: boolean;
 }): number {
   const snapshots = readSnapshots();
   const latest = snapshots.at(-1);
@@ -111,6 +114,7 @@ export function pushGraphSnapshot(input: {
     label: input.label ?? '',
     xml: input.xml,
     graph: input.graph,
+    ...(input.arranged === undefined ? {} : { arranged: input.arranged }),
   };
 
   snapshots.push(snapshot);

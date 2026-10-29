@@ -1,7 +1,10 @@
 import { BpmnModdle } from 'bpmn-moddle';
+import { overlappingEdges } from './layoutValidate/edgeOverlap';
 
 export type LayoutIssue = { code: string; message: string; subject?: string };
 export type LayoutValidation = { ok: boolean; issues: LayoutIssue[] };
+// edgeOverlap is opt-in: auto-layout forks flows from one vertex, so it is no reason to reject a layout.
+export type LayoutOptions = { edgeOverlap?: boolean };
 
 type Bounds = { x: number; y: number; width: number; height: number };
 type Pt = { x: number; y: number };
@@ -61,7 +64,7 @@ function overlaps(a: Bounds, b: Bounds): boolean {
 }
 
 // Liang-Barsky clip; inclusive so a segment grazing a bbox counts.
-function segmentHitsRect(a: Pt, b: Pt, r: Bounds): boolean {
+export function segmentHitsRect(a: Pt, b: Pt, r: Bounds): boolean {
   let t0 = 0;
   let t1 = 1;
   const dx = b.x - a.x;
@@ -198,7 +201,7 @@ function collectDi(defs: Loose) {
   return { shapes, edges };
 }
 
-export async function validateLayoutXml(xml: string): Promise<LayoutValidation> {
+export async function validateLayoutXml(xml: string, options: LayoutOptions = {}): Promise<LayoutValidation> {
   let defs: Loose;
   try {
     const moddle = new BpmnModdle();
@@ -299,17 +302,12 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
         !isBoundary(sem.nodes.get(s.elId)) &&
         !ownContainer(s),
     );
-    let reported = false;
-    for (let i = 1; i < edge.waypoints.length && !reported; i++) {
-      const a = edge.waypoints[i - 1];
-      const b = edge.waypoints[i];
-      for (const shape of obstacles) {
-        if (segmentHitsRect(a, b, shape.bounds)) {
-          add('edge-through-shape', `edge crosses node ${shape.elId}`, edge.elId);
-          reported = true;
-          break;
-        }
-      }
+    // One issue per crossed node, so a second crossing is not hidden behind the first.
+    for (const shape of obstacles) {
+      const crossed = edge.waypoints.some(
+        (b, i) => i > 0 && segmentHitsRect(edge.waypoints[i - 1], b, shape.bounds),
+      );
+      if (crossed) add('edge-through-shape', `edge crosses node ${shape.elId}`, edge.elId);
     }
   }
 
@@ -354,8 +352,15 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
     const laneShape = shapes.find((s) => s.elId === laneId);
     if (!laneShape) continue;
     const nodeType = sem.nodes.get(nodeId);
-    // Artifacts are decorations; the library may place them inside or outside a lane.
-    if (!nodeType || nodeType.startsWith('bpmn:Data') || nodeType === 'bpmn:TextAnnotation' || nodeType === 'bpmn:Group') {
+    // Artifacts are decorations; the library may place them inside or outside a lane. A boundary
+    // event straddles its host's border, so a host at a lane edge puts it partly outside.
+    if (
+      !nodeType ||
+      nodeType.startsWith('bpmn:Data') ||
+      nodeType === 'bpmn:TextAnnotation' ||
+      nodeType === 'bpmn:Group' ||
+      nodeType === 'bpmn:BoundaryEvent'
+    ) {
       continue;
     }
     const nodeShape = shapes.find((s) => s.elId === nodeId && s.plane === laneShape.plane);
@@ -397,18 +402,27 @@ export async function validateLayoutXml(xml: string): Promise<LayoutValidation> 
     }
   }
 
-  // gateway-same-row
+  // gateway-same-row: forward branches only. A loop back to an earlier step (left of the gateway)
+  // may well sit on the row of a forward branch.
   for (const gateway of nodeShapes.filter((s) => sem.nodes.get(s.elId)?.endsWith('Gateway'))) {
     const targets = sem.flows.get(gateway.elId) ?? [];
+    const gatewayX = gateway.bounds.x + gateway.bounds.width / 2;
     const centers = targets
       .map((flow) => shapes.find((s) => s.elId === flow.target && s.plane === gateway.plane))
-      .filter((s): s is ShapeRec => !!s)
+      .filter((s): s is ShapeRec => !!s && s.bounds.x + s.bounds.width / 2 > gatewayX)
       .map((s) => s.bounds.y + s.bounds.height / 2);
     if (centers.length < 2) continue;
     const min = Math.min(...centers);
     const max = Math.max(...centers);
     if (max - min <= 1) {
       add('gateway-same-row', `gateway ${gateway.elId} has ${centers.length} outgoing targets on one row`, gateway.elId);
+    }
+  }
+
+  if (options.edgeOverlap) {
+    const gateways = new Set([...sem.nodes].filter(([, type]) => type.endsWith('Gateway')).map(([id]) => id));
+    for (const [first, second] of overlappingEdges(edges, gateways)) {
+      add('edge-overlap', `edges ${first} and ${second} share a segment`, first);
     }
   }
 

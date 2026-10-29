@@ -1,3 +1,4 @@
+import { markArrangedByHand, shapeBoundsDiffer } from './arrangedByHand';
 import { getPageDiagramId, isTabStale, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
@@ -49,6 +50,9 @@ export function saveCanvasDraftIfManual(
   diagramId: string = getPageDiagramId(),
 ): boolean {
   if (!xml || programmaticRenders > 0 || xml === lastProgrammaticXml || isTabStale()) return false;
+  // The canvas differs from what the app wrote. Its positions are the user's only when a shape moved,
+  // was resized or was added; a rename, a property edit or a delete leaves the arrangement the app's.
+  if (shapeBoundsDiffer(lastProgrammaticXml, xml)) markArrangedByHand(diagramId);
   const storage = getStorage();
   if (!storage) return false;
 

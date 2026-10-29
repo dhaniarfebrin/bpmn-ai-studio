@@ -15,6 +15,7 @@ export const SCOPED_BASE_KEYS = [
   'bpmn-studio.chat.v1',
   'bpmn-studio.graphSnapshots.v1',
   'bpmn-studio.canvasDraft.v1',
+  'bpmn-studio.arranged.v1',
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
@@ -177,6 +178,7 @@ const BACKUP_APP = 'bpmn-ai-studio';
 const GRAPH_KEY = SCOPED_BASE_KEYS[0];
 const CHAT_KEY = SCOPED_BASE_KEYS[1];
 const DRAFT_KEY = SCOPED_BASE_KEYS[3];
+const ARRANGED_KEY = SCOPED_BASE_KEYS[4];
 
 function readJson(key: string): unknown {
   try {
@@ -187,8 +189,9 @@ function readJson(key: string): unknown {
   }
 }
 
-// Backups carry graph, chat and the manual canvas draft (only when it belongs to the saved graph
-// revision, as at boot). Snapshots are per-session scratch.
+// Backups carry graph, chat, the manual canvas draft (only when it belongs to the saved graph
+// revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
+// exported on its own. Snapshots are per-session scratch.
 export function exportWorkspace(): string {
   const diagrams = listDiagrams().map((d) => {
     const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: { meta?: { updatedAt?: unknown } } } | null;
@@ -242,7 +245,12 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     }
     const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
     const entry = newEntry(`${baseName} (imported)`);
-    const keys = [scopedKey(GRAPH_KEY, entry.id), scopedKey(CHAT_KEY, entry.id), scopedKey(DRAFT_KEY, entry.id)];
+    const keys = [
+      scopedKey(GRAPH_KEY, entry.id),
+      scopedKey(CHAT_KEY, entry.id),
+      scopedKey(DRAFT_KEY, entry.id),
+      scopedKey(ARRANGED_KEY, entry.id),
+    ];
     let ok = !!storage;
     try {
       if (graph?.success) {
@@ -257,6 +265,9 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
         const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
         storage?.setItem(keys[2], JSON.stringify(draft));
       }
+      // The flag only means something next to the draft that holds the positions: boot draws a
+      // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
+      if (storage?.getItem(keys[2])) storage.setItem(keys[3], '1');
     } catch {
       ok = false;
     }

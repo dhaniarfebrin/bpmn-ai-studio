@@ -1,5 +1,49 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`importBpmnXml characterization > imports e2e fixture black-boxes-only.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported black-boxes-only.bpmn.",
+    "elements": [],
+    "flows": [
+      {
+        "from": "P2",
+        "id": "m1",
+        "kind": "message",
+        "label": "Order",
+        "to": "P1",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file black-boxes-only.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "pools": [
+      {
+        "blackBox": true,
+        "id": "P1",
+        "name": "Shop",
+      },
+      {
+        "blackBox": true,
+        "id": "P2",
+        "name": "Client",
+      },
+    ],
+    "process": {
+      "id": "Process_1",
+      "kind": "collaboration",
+      "name": "black-boxes-only",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpmn 1`] = `
 {
   "graph": {

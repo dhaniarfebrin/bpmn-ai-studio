@@ -32,6 +32,27 @@ test('generates a diagram from an attached image with no text', async ({ page })
   expect(start.eventDefinition).toBeUndefined();
 });
 
+test('an image of a process next to an external party is stored with the process pool', async ({ page }) => {
+  await openApp(page);
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach image' }).click();
+  await (await chooserPromise).setFiles(SKETCH);
+  await expect(page.getByText('sketch.png')).toBeVisible();
+  await page.locator('textarea[placeholder^="Describe"]').fill('mock-black-box');
+  await page.getByRole('button', { name: 'Send prompt' }).click();
+
+  await expect(page.locator('g.djs-shape[data-element-id^="Participant"]')).toHaveCount(2, { timeout: 20_000 });
+  const stored = await page.evaluate(() => {
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    return {
+      pools: graph.pools.map((pool: { id: string; blackBox?: boolean }) => [pool.id, !!pool.blackBox]),
+      lanePools: graph.lanes.map((lane: { poolId?: string }) => lane.poolId),
+    };
+  });
+  expect(stored.pools).toEqual([['Pool_Process_mock', false], ['pool_client', true]]);
+  expect(stored.lanePools).toEqual(['Pool_Process_mock']);
+});
+
 test('disables image attachment for a provider without image support', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(

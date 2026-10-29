@@ -215,6 +215,7 @@ export const en = {
   'errors.noImages': 'This provider does not accept images.',
   'errors.selectModel': 'Select a model in the dropdown or add one in Settings.',
   'errors.renderFailed': 'Failed to render diagram: {message}',
+  'errors.tidyFailed': 'Tidy layout could not lay this diagram out, so your arrangement is unchanged.',
   'errors.manualKept': 'Manual canvas edits were kept. Re-run the prompt to overwrite them.',
   'errors.noPrevious': 'No previous diagram to restore.',
   'errors.restoreFailed': 'Failed to restore previous diagram: {message}',
@@ -398,4 +399,24 @@ export const en = {
   'backup.open': 'Back up now',
   // C2: session cost across models
   'chat.costPartial': '{cost} this session, models without a price not counted',
+  // L2: model output that does not fit the diagram format
+  'errors.badFormat':
+    "The AI's answer did not fit the diagram format. Try asking for one change at a time.",
+  'chat.formatError': "Could not use the AI's answer",
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Layout was tidied because the change did not fit the current arrangement.',
+  'canvas.tidy': 'Tidy layout',
+  'snapshot.beforeTidy': 'Before tidying the layout',
+  'chat.tidied': 'Tidied the layout. The process itself is unchanged.',
+  'chat.tidiedTitle': 'Layout tidied',
+  // L5: review fixes
+  'errors.noDiagram': 'The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.',
+  'semantic.blackBoxLane': 'pool {pool} is a black box and cannot own lane {lane}',
+  'semantic.blackBoxElement': 'element {id} is inside a black box pool',
+  // Tidy with unreadable canvas edits
+  'dialog.tidyDiscard.body':
+    'Your latest canvas edits could not be read, so tidying would lay out the saved diagram without them.',
+  'dialog.tidyDiscard.confirm': 'Discard and tidy',
+  // B0: unnamed gateway in a warning
+  'semantic.unnamed': 'An unnamed',
 } as const;

@@ -1,5 +1,6 @@
 import type { RichGraph, RichGraphLane } from './richGraphSchema';
 import { ARTIFACT_TYPES } from './graphSchema';
+import { addPoolForBlackBoxes } from './richGraphBlackBox';
 
 export interface NormalizeWarning {
   code: string;
@@ -22,9 +23,13 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   // (name lost), and the canvas re-import gives its elements a lane the stored graph lacks.
   // Runs first so elements without a laneId (rule 3) land in the new lane. With several pools
   // and no lanes an element cannot be tied to a pool, so those graphs are left as they are.
-  const soleLanelessPool = (graph.pools ?? []).length === 1 && (graph.lanes ?? []).length === 0;
+  // A black box never gets a lane; the one remaining pool of a lane-less graph does.
+  const added = addPoolForBlackBoxes(graph);
+  if (added) warnings.push({ code: 'missing-pool', message: added });
+  const processPools = (graph.pools ?? []).filter((pool) => !pool.blackBox);
+  const soleLanelessPool = processPools.length === 1 && (graph.lanes ?? []).length === 0;
   if (soleLanelessPool) {
-    const pool = graph.pools![0];
+    const pool = processPools[0];
     const used = new Set([
       ...graph.elements.map((element) => element.id),
       ...graph.flows.map((flow) => flow.id),
@@ -210,7 +215,8 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   if (pools.length > 0) {
     const lanes = graph.lanes ?? [];
     const poolIds = new Set(pools.map((pool) => pool.id));
-    const defaultPoolId = pools[0].id;
+    // Loose lanes join the first pool that can hold a process, never a black box.
+    const defaultPoolId = (pools.find((pool) => !pool.blackBox) ?? pools[0]).id;
 
     for (const lane of lanes) {
       if (lane.poolId === undefined) {

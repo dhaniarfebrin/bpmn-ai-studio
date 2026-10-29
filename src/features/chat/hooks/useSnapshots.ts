@@ -9,6 +9,7 @@ import {
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { clearCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
+import { clearArrangedByHand, isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import {
   countGraphSnapshots,
   getLatestGraphSnapshot,
@@ -30,6 +31,8 @@ type SnapshotDeps = {
   setRenderError: (error: string | null) => void;
 };
 
+type RestorePoint = { graph: RichGraph; xml: string | null; label: string; arranged?: boolean };
+
 // Restore points before each applied edit, plus one redo slot to undo a restore.
 export function useSnapshots({
   getModeler,
@@ -43,12 +46,16 @@ export function useSnapshots({
   const [snapshotCount, setSnapshotCount] = useState(() => countGraphSnapshots());
   const [canRedo, setCanRedo] = useState(false);
   // One restored-from state is enough to undo a restore.
-  const redoRef = useRef<{ graph: RichGraph; xml: string | null; label: string } | null>(null);
+  const redoRef = useRef<RestorePoint | null>(null);
 
-  const saveSnapshot = useCallback((xml: string | null, graph: RichGraph | null, label: string) => {
-    if (!xml || !graph) return;
-    setSnapshotCount(pushGraphSnapshot({ graph, xml, label }));
-  }, []);
+  // `arranged` is the flag of the canvas being saved; callers that already changed it pass the old value.
+  const saveSnapshot = useCallback(
+    (xml: string | null, graph: RichGraph | null, label: string, arranged = isArrangedByHand()) => {
+      if (!xml || !graph) return;
+      setSnapshotCount(pushGraphSnapshot({ graph, xml, label, arranged }));
+    },
+    [],
+  );
 
   const clearRedo = useCallback(() => {
     redoRef.current = null;
@@ -56,11 +63,13 @@ export function useSnapshots({
   }, []);
 
   const applyRestoredState = useCallback(
-    async (modeler: unknown, state: { graph: RichGraph; xml: string | null }, reason: string) => {
+    async (modeler: unknown, state: Omit<RestorePoint, 'label'>, reason: string) => {
       const m = modeler as ModelerLike;
+      let restoredXml = false;
       if (state.xml) {
         try {
           await m.importXML(state.xml);
+          restoredXml = true;
         } catch {
           await renderToModeler(modeler, state.graph);
         }
@@ -71,6 +80,11 @@ export function useSnapshots({
       const xml = await readXml(modeler);
       markProgrammaticCanvasXml(xml);
       clearCanvasDraft();
+      // The flag travels with the state: a diagram nobody arranged stays that way. A snapshot from
+      // before the flag existed has no value; its positions may come from the old patched layouts,
+      // so it counts as not arranged and the next structural edit lays it out afresh.
+      if (state.arranged && restoredXml) markArrangedByHand();
+      else clearArrangedByHand();
       applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
       await healIfDiverged(modeler, state.graph, applied, reason);
@@ -108,7 +122,7 @@ export function useSnapshots({
 
     const appliedGraph = applied.graph();
     const previous = appliedGraph
-      ? { graph: appliedGraph, xml: applied.xml(), label: snapshot.label }
+      ? { graph: appliedGraph, xml: applied.xml(), label: snapshot.label, arranged: isArrangedByHand() }
       : null;
 
     try {
@@ -159,7 +173,7 @@ export function useSnapshots({
     }
     const appliedGraph = applied.graph();
     const current = appliedGraph
-      ? { graph: appliedGraph, xml: applied.xml(), label: '' }
+      ? { graph: appliedGraph, xml: applied.xml(), label: '', arranged: isArrangedByHand() }
       : null;
 
     try {

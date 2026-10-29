@@ -21,6 +21,7 @@ vi.mock('@/features/bpmn/canvasSync', () => ({
 vi.mock('@/lib/canvasDraftStorage', () => ({
   clearCanvasDraft: vi.fn(),
   markProgrammaticCanvasXml: vi.fn(),
+  runProgrammaticRender: async (render: () => Promise<unknown>) => render(),
   saveCanvasDraftIfManual: vi.fn(),
 }));
 

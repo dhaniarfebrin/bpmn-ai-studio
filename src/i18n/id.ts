@@ -221,6 +221,7 @@ export const id: Record<keyof typeof en, string> = {
   'errors.noImages': 'Penyedia ini tidak menerima gambar.',
   'errors.selectModel': 'Pilih model di daftar atau tambahkan satu di Pengaturan.',
   'errors.renderFailed': 'Gagal menampilkan diagram: {message}',
+  'errors.tidyFailed': 'Rapikan tata letak gagal menata diagram ini, jadi susunan Anda tidak diubah.',
   'errors.manualKept':
     'Edit manual di kanvas dipertahankan. Kirim ulang perintah untuk menimpanya.',
   'errors.noPrevious': 'Tidak ada diagram sebelumnya untuk dipulihkan.',
@@ -413,4 +414,24 @@ export const id: Record<keyof typeof en, string> = {
   'backup.open': 'Cadangkan sekarang',
   // C2: session cost across models
   'chat.costPartial': '{cost} sesi ini, model tanpa harga tidak dihitung',
+  // L2: model output that does not fit the diagram format
+  'errors.badFormat':
+    'Jawaban AI tidak sesuai format diagram. Coba minta satu perubahan dalam satu waktu.',
+  'chat.formatError': 'Jawaban AI tidak bisa dipakai',
+  // L1: layout policy and Tidy layout
+  'chat.layoutTidied': 'Tata letak dirapikan karena perubahan ini tidak muat di susunan yang sekarang.',
+  'canvas.tidy': 'Rapikan tata letak',
+  'snapshot.beforeTidy': 'Sebelum tata letak dirapikan',
+  'chat.tidied': 'Tata letak sudah dirapikan. Isi prosesnya tidak berubah.',
+  'chat.tidiedTitle': 'Tata letak dirapikan',
+  // L5: review fixes
+  'errors.noDiagram': 'AI tidak menjawab dengan diagram. Coba lagi, ubah kalimat permintaan, atau pilih model lain.',
+  'semantic.blackBoxLane': 'Pool {pool} adalah pool kosong (black box), jadi tidak bisa punya lane {lane}',
+  'semantic.blackBoxElement': 'Langkah {id} ada di dalam pool kosong (black box), yang tidak bisa berisi langkah',
+  // Tidy with unreadable canvas edits
+  'dialog.tidyDiscard.body':
+    'Edit terakhir di kanvas tidak bisa dibaca, jadi merapikan akan menata ulang diagram tersimpan tanpa edit itu.',
+  'dialog.tidyDiscard.confirm': 'Buang lalu rapikan',
+  // B0: unnamed gateway in a warning
+  'semantic.unnamed': 'tanpa nama',
 };

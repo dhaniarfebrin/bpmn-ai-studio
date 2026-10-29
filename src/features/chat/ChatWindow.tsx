@@ -16,15 +16,17 @@ export function ChatWindow() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // The prompt box is disabled until the loading state commits, so a focus
   // call from the submit's finally block is a no-op; focus after the commit.
+  // assistantBusy follows isLoading one render later and also disables the box.
+  const assistantBusy = useAppStore((store) => store.assistantBusy);
   const focusPending = useRef(false);
   const focusInput = () => {
     focusPending.current = true;
   };
   useEffect(() => {
-    if (state.isLoading || !focusPending.current) return;
+    if (state.isLoading || assistantBusy || !focusPending.current) return;
     focusPending.current = false;
     inputRef.current?.focus();
-  }, [state.isLoading]);
+  }, [state.isLoading, assistantBusy]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
   const sessionCost = useAppStore((store) => store.sessionCost);

@@ -2,6 +2,30 @@
 
 What changed in each release of BPMN AI Studio. A release is what the `release` branch deploys to https://bpmn-ai-studio.pages.dev. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) (0.x while the app is in testing). How to cut a release: [DEPLOY.md](DEPLOY.md#releasing-a-version).
 
+## [Unreleased]
+
+## [0.3.0] — 2026-10-29
+
+### Added
+
+- **Tidy layout button.** One click lays the whole diagram out again, cleanly.
+- **Empty pools.** "Add an empty pool" (or an outside party whose steps are unknown) now makes a proper blank pool, as wide as the diagram and without lanes. A blank pool drawn by hand from the palette now works too.
+
+### Changed
+
+- **Edits keep the diagram tidy.** A diagram you never arranged by hand is laid out afresh after each structural change, so new steps no longer land on top of others. A diagram you did arrange keeps your positions, unless the change would not fit; then it is tidied and the reply says so.
+- **Labels and branches read better.** Event and gateway labels sit clear of their shape, and the branches of a decision, and the flows that merge into one, run as separate lines instead of sharing one.
+- **Inserting a step between two others** is applied in place when you have arranged the diagram.
+- **Our own layout engine.** Automatic layout now runs on a maintained fork of `bpmn-auto-layout`. Pools line up on one edge and width and keep their order, message flows between pools run in clear channels instead of through other pools, task boxes grow with their text so it no longer covers the task icon, and diagrams have fewer crossing lines and bends. Every change is checked against about 250 sample diagrams.
+
+### Fixed
+
+- A large request could fail with raw technical output ("API Error" and JSON). Small mistakes in the AI's answer are now repaired, the AI is told exactly what to fix, and a failure shows a plain message with a next step.
+- Undo and Redo no longer change how later edits are laid out.
+- Deleting a step and connecting its neighbours is applied in place, and a diagram made only of empty pools now imports.
+- Tidy layout asks before it would drop canvas edits it could not read.
+- Shapes you arranged by hand in an earlier version keep their places after the update, "Apply and preserve positions" now keeps them even when the new step needs room, and Tidy layout leaves your arrangement alone when it cannot lay the diagram out.
+
 ## [0.2.0] — 2026-10-29
 
 ### Added
@@ -42,5 +66,7 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/releases/tag/v0.1.0

@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
-import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
+import { arrangedFlagKnown, clearArrangedByHand, markArrangedByHand, shapeBoundsDiffer } from '@/lib/arrangedByHand';
+import { clearCanvasDraft, loadCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas } from '../submit/types';
 
@@ -32,6 +33,7 @@ export function useBootRender(
         if (!modeler || cancelled) return;
         try {
           const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
+          const flagKnown = arrangedFlagKnown();
           await renderToModeler(modeler, richGraph);
           let baselineXml = await readXml(modeler);
           let draftRestored = false;
@@ -43,6 +45,8 @@ export function useBootRender(
             try {
               await modeler.importXML(draftXml);
               fitCanvas(modeler);
+              // What the user left is the baseline for "did they arrange something", not the canonical render.
+              markProgrammaticCanvasXml(draftXml);
               draftRestored = true;
             } catch {
               clearCanvasDraft();
@@ -50,6 +54,11 @@ export function useBootRender(
               baselineXml = await readXml(modeler);
             }
           }
+
+          // Hand-made positions live only in the draft. Without one the canvas is the app's layout.
+          // A draft saved before the flag existed has none, so its positions decide.
+          if (!draftRestored) clearArrangedByHand();
+          else if (!flagKnown && draftXml && shapeBoundsDiffer(baselineXml, draftXml)) markArrangedByHand();
 
           applied.commitApplied(richGraph, baselineXml);
           // A restored manual draft legitimately differs from the stored graph.

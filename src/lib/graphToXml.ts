@@ -6,6 +6,8 @@ const POOL_HEADER = 30; // left vertical strip
 const SUBPROCESS_PAD = 20; // subprocess bounds padding around its cell plus children
 const BOUNDARY_SIZE = 36; // boundary event DI shape, anchored to the host's bottom-right corner
 const BOUNDARY_OVERHANG = 18;
+const BLACK_BOX_HEIGHT = 80; // a black-box pool is a thin band: its name, nothing inside
+const EMPTY_SPAN = { min: 150, max: 750 };
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
 // Public input type for the deterministic renderer.
@@ -13,7 +15,7 @@ const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn=
 export type RenderGraph = {
   processName: string;
   hasCollaboration: boolean;
-  pools: { id: string; name: string }[];
+  pools: { id: string; name: string; blackBox?: boolean }[];
   lanes: { id: string; name: string; order: number; poolId?: string; parentLaneId?: string }[];
   nodes: {
     id: string;
@@ -188,6 +190,16 @@ function appendChild(el: string, child: string): string {
   return `${tail.slice(0, close).trimEnd()}\n      ${child}\n${tail.slice(close)}`;
 }
 
+// Children that must come first (incoming/outgoing refs): right after the element's opening tag.
+function prependChildren(el: string, children: string[]): string {
+  if (!children.length) return el;
+  const end = el.indexOf('>');
+  const inner = children.map(child => `\n      ${child}`).join('');
+  if (el[end - 1] !== '/') return `${el.slice(0, end + 1)}${inner}${el.slice(end + 1)}`;
+  const tag = /^\s*<([^\s/>]+)/.exec(el)?.[1] ?? '';
+  return `${el.slice(0, end - 1).trimEnd()}>${inner}\n    </${tag}>${el.slice(end + 1)}`;
+}
+
 function eventDefinitionXml(n: RenderGraph['nodes'][number]): string {
   if (!n.eventDefinition) return '';
   if (n.eventDefinition === 'link') {
@@ -322,6 +334,12 @@ function emitSemantics(
     const ca = containerId(a);
     return ca === containerId(b) ? ca : null;
   };
+  // Every flow node lists its sequence flows, as bpmn-js writes them: the layout engine reads
+  // `incoming`/`outgoing` to tell splits and joins apart.
+  const flowRefs = new Map<string, string[]>();
+  const addRef = (id: string, ref: string) => flowRefs.set(id, [...(flowRefs.get(id) ?? []), ref]);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.targetId, `<bpmn:incoming>${e.id}</bpmn:incoming>`);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.sourceId, `<bpmn:outgoing>${e.id}</bpmn:outgoing>`);
   const emitted = new Set<string>();
   const groupRefs = groupCategoryValues(nodes);
   // Artifacts and root elements are not FlowElements, so they cannot carry the ref.
@@ -345,6 +363,7 @@ function emitSemantics(
         xml = appendChild(xml, loopXml(n.loop));
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
+      xml = prependChildren(xml, flowRefs.get(n.id) ?? []);
       out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
     }
     for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));
@@ -431,7 +450,28 @@ function assertLaneMembership(graph: RenderGraph): void {
   }
 }
 
-export function graphToXml(graph: RenderGraph): string {
+// A subprocess child is drawn inside its subprocess, so it belongs to the lane (and pool) of the
+// outermost subprocess around it, whatever lane the graph names for it.
+function withSubprocessLanes(graph: RenderGraph): RenderGraph {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const outermost = (n: RenderGraph['nodes'][number]) => {
+    const seen = new Set<string>();
+    let current = n;
+    while (current.subprocessId && byId.has(current.subprocessId) && !seen.has(current.id)) {
+      seen.add(current.id);
+      current = byId.get(current.subprocessId)!;
+    }
+    return current;
+  };
+  const nodes = graph.nodes.map((n) => {
+    const laneId = n.subprocessId ? outermost(n).laneId : n.laneId;
+    return laneId === n.laneId ? n : { ...n, laneId };
+  });
+  return { ...graph, nodes };
+}
+
+export function graphToXml(input: RenderGraph): string {
+  const graph = withSubprocessLanes(input);
   assertLaneMembership(graph);
   const edges = flowsToEdges(graph);
   const bmap = new Map<string, Bounds>();
@@ -439,7 +479,8 @@ export function graphToXml(graph: RenderGraph): string {
   applyContainerBounds(graph.nodes, bmap);
   const rootExtras = rootExtrasXml(graph.nodes);
 
-  if (graph.pools.length >= 2) return buildMultiPool(graph, edges, bmap, rootExtras);
+  // A lone black box is a collaboration too: without it the pool and its name would be lost.
+  if (graph.pools.length >= 2 || graph.pools[0]?.blackBox) return buildMultiPool(graph, edges, bmap, rootExtras);
 
   const hasLanes = graph.lanes.length > 0;
 
@@ -598,8 +639,10 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     const pool = other ? nodePool.get(other) : undefined;
     if (pool !== undefined) nodePool.set(n.id, pool);
   }
+  // Anything left (and lanes without a pool) belongs to the first pool that can hold a process.
+  const firstProcessIndex = graph.pools.findIndex((pool) => !pool.blackBox) + 1 || 1;
   for (const n of graph.nodes) {
-    if (!nodePool.has(n.id)) nodePool.set(n.id, 1);
+    if (!nodePool.has(n.id)) nodePool.set(n.id, firstProcessIndex);
   }
 
   const flowPool = (id: string): number | undefined =>
@@ -630,17 +673,34 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   // Horizontal extent is shared so participants line up; vertical extent comes from
   // the lane bands, so a pool covers its own rows and never leaves a gap to the next.
   const allBes = graph.nodes.map(n => bmap.get(n.id)).filter((b): b is Bounds => !!b);
-  const globalMinX = Math.min(...allBes.map(b => b.x)) - PAD;
-  const globalMaxX = Math.max(...allBes.map(b => b.x + b.width)) + PAD;
+  // Black boxes only: no shape to span, so the bands get a default width.
+  const globalMinX = (allBes.length > 0 ? Math.min(...allBes.map(b => b.x)) : EMPTY_SPAN.min) - PAD;
+  const globalMaxX = (allBes.length > 0 ? Math.max(...allBes.map(b => b.x + b.width)) : EMPTY_SPAN.max) + PAD;
   const LANE_BAND_PX = 4 * CELL_SIZE;
   const BAND_HALF_PX = LANE_BAND_PX / 2;
 
   let laneOffset = 0;
   graph.pools.forEach((pool, i) => {
     const index = i + 1;
+    if (pool.blackBox) {
+      // No process: a participant of its own, one row high, as wide as the other pools.
+      const participantId = `Participant_${index}`;
+      participantRef.set(pool.id, participantId);
+      participants.push(`    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" />`);
+      const bounds: Bounds = {
+        x: globalMinX - POOL_HEADER,
+        y: Math.round((laneOffset * 4 + 2) * CELL_SIZE - BLACK_BOX_HEIGHT / 2),
+        width: globalMaxX - globalMinX + POOL_HEADER,
+        height: BLACK_BOX_HEIGHT,
+      };
+      laneOffset += 1;
+      participantShapes.push(shapeEl(`Shape_${participantId}`, participantId, bounds, ' isHorizontal="true"'));
+      bmap.set(pool.id, bounds);
+      return;
+    }
     const processId = `Process_${index}`;
     const sortedLanes = graph.lanes
-      .filter(l => (l.poolId ? l.poolId === pool.id : index === 1))
+      .filter(l => (l.poolId ? l.poolId === pool.id : index === firstProcessIndex))
       .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const poolNodes = graph.nodes.filter(n => nodePool.get(n.id) === index);
     const laneNodeMap = new Map<string, string[]>();

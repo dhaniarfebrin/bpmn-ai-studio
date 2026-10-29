@@ -48,9 +48,14 @@ export async function importBpmnXml(
   const { issues, warnings, skipped, scopes, pools, lanes, elements, flows } = ctx;
   if (issues.length > 0) throw new BpmnImportError(issues);
 
-  const primaryProcess = scopes[0].process;
-  const poolName = scopes[0].pool?.name;
-  const processId = primaryProcess.id ?? 'Process_1';
+  // Black boxes only: no process in the file, so the graph's process is a placeholder.
+  const primaryProcess = scopes[0]?.process;
+  const poolName = scopes[0]?.pool?.name;
+  let processId = primaryProcess?.id ?? 'Process_1';
+  if (!primaryProcess) {
+    const taken = new Set([...pools.map((pool) => pool.id), ...flows.map((flow) => flow.id)]);
+    for (let n = 2; taken.has(processId); n += 1) processId = `Process_${n}`;
+  }
   const graph: RichGraphType = {
     version: 1,
     description: `Imported ${basename(fileName)}.`,
@@ -62,7 +67,10 @@ export async function importBpmnXml(
     },
     process: {
       id: processId,
-      name: text(primaryProcess, 'name') || poolName || basename(fileName).replace(/\.bpmn$/i, ''),
+      name:
+        (primaryProcess && text(primaryProcess, 'name')) ||
+        poolName ||
+        basename(fileName).replace(/\.bpmn$/i, ''),
       kind: pools.length > 0 ? 'collaboration' : 'process',
     },
     ...(pools.length > 0 ? { pools } : {}),

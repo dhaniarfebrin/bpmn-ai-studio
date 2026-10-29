@@ -1,3 +1,4 @@
+import { checkBlackBoxes } from './semanticValidate/blackBox';
 import { checkBoundaries } from './semanticValidate/boundaries';
 import { checkCompensation } from './semanticValidate/compensation';
 import { createContext, type SemanticRule } from './semanticValidate/context';
@@ -24,7 +25,7 @@ export interface SemanticIssue {
 // independent of Zod so the validator can run on plain fixtures.
 export interface SemanticGraph {
   process: { id: string; kind: 'process' | 'collaboration' };
-  pools?: { id: string; name: string }[];
+  pools?: { id: string; name: string; blackBox?: boolean }[];
   lanes?: { id: string; poolId?: string }[];
   elements: {
     id: string;
@@ -49,6 +50,7 @@ export interface SemanticGraph {
 const RULES: SemanticRule[] = [
   checkIds,
   checkEndpoints,
+  checkBlackBoxes,
   checkCoverage,
   checkEventSubprocesses,
   checkEventDefinitions,

@@ -97,6 +97,22 @@ describe('runModel', () => {
     expect(editRichGraph).toHaveBeenCalledTimes(1);
   });
 
+  it('stores the process pool when a full edit adds black boxes next to a pool-less process', async () => {
+    const edited: RichGraph = {
+      ...graph(),
+      process: { id: 'process_1', name: 'Process', kind: 'collaboration' },
+      pools: [{ id: 'pool_client', name: 'Client', blackBox: true }],
+    };
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+
+    const outcome = await runModel(context(), { prompt: 'add an empty pool named Client', image: null, baseGraph: graph() });
+
+    expect(outcome.kind === 'graph' && outcome.graph.pools).toEqual([
+      { id: 'Pool_process_1', name: 'Process' },
+      { id: 'pool_client', name: 'Client', blackBox: true },
+    ]);
+  });
+
   it('returns cancelled when the abort lands before the model resolves', async () => {
     const controller = new AbortController();
     vi.mocked(editRichGraph).mockImplementation(

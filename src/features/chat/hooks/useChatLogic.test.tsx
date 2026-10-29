@@ -5,6 +5,7 @@ vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
   useBpmnModeler: () => ({
     getModeler: () => null,
     setBpmnImporter: vi.fn(),
+    setLayoutTidier: vi.fn(),
   }),
 }));
 

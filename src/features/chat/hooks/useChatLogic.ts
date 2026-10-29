@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
+import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -19,6 +20,7 @@ import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
 import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
+import { useTidyLayout } from './useTidyLayout';
 import { useElapsedProgress } from './useElapsedProgress';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
@@ -75,7 +77,7 @@ export function useChatLogic() {
   // A stale tab must not apply an AI result over what another tab saved.
   useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
-  const { getModeler, setBpmnImporter } = useBpmnModeler();
+  const { getModeler, setBpmnImporter, setLayoutTidier } = useBpmnModeler();
   const applied = useAppliedCanvas();
 
   const isConfigured = useAppStore((state) => state.isConfigured);
@@ -156,12 +158,23 @@ export function useChatLogic() {
     setLastFailedInput,
     setCompletion,
   });
+  useTidyLayout({
+    getModeler,
+    setLayoutTidier,
+    applied,
+    requestConfirmation,
+    replaceDiagram,
+    updateMessages,
+    notifyCompletion,
+    setRenderError,
+  });
 
   // `text` sends a picked clarify option instead of the input box (no image).
   const onSubmit = async (onFocusInput?: () => void, text?: string) => {
     const image = text === undefined ? attachment : null;
     const prompt = (text ?? input).trim();
-    if ((!prompt && !image) || !isConfigured || isLoading) return;
+    // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
+    if ((!prompt && !image) || !isConfigured || isLoading || useAppStore.getState().assistantBusy) return;
     if (image && !currentAdapter.supportsImages) {
       setRenderError(t('errors.noImages'));
       return;
@@ -256,7 +269,13 @@ export function useChatLogic() {
         return;
       }
 
-      const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
+      // reconcileCanvas returns a new graph only when it read manual canvas edits into it.
+      const manualEditsSynced = baseGraph !== richGraph;
+      const applyOutcome = await applyResult(
+        ctx,
+        { prompt, baseGraph, result: outcome.graph, manualEditsSynced },
+        sync,
+      );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
       // Replies already posted get their extra lines appended in place. An
       // empty reply (the model gave no description) gets no leading separator.
@@ -286,7 +305,9 @@ export function useChatLogic() {
       if (!aborted) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
         recordDiagnostic('error', 'Prompt failed', errorMessage);
-        setError(new Error(friendlyProviderError(err, getProviderDisplayName(provider))));
+        const friendly = friendlyProviderError(err, getProviderDisplayName(provider));
+        // The banner titles a format failure differently from a provider error.
+        setError(err instanceof ModelFormatError ? new ModelFormatError(friendly, { cause: err }) : new Error(friendly));
         setLastFailedInput(prompt);
       }
     } finally {

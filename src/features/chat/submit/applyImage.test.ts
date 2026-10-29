@@ -59,6 +59,27 @@ describe('applyImage', () => {
     ]);
   });
 
+  it('stores the process pool next to black boxes, like any other model reply', async () => {
+    const { ctx, clearAttachment } = setup();
+    const replaceDiagram = vi.fn().mockResolvedValue(undefined);
+    const drafted: RichGraph = {
+      ...generated(),
+      pools: [{ id: 'pool_client', name: 'Client', blackBox: true }],
+      lanes: [{ id: 'lane_a', name: 'Team', order: 0 }],
+    };
+
+    await applyImage(
+      ctx,
+      { prompt: 'Draw this', imageName: 'sketch.png', generated: drafted },
+      replaceDiagram,
+      clearAttachment,
+    );
+
+    const [graph] = replaceDiagram.mock.calls[0] as [RichGraph, string];
+    expect(graph.pools?.map((pool) => pool.id)).toEqual(['Pool_process_1', 'pool_client']);
+    expect(graph.lanes?.map((lane) => lane.poolId)).toEqual(['Pool_process_1']);
+  });
+
   it('trims the history prompt when the user typed no text', async () => {
     const { ctx, clearAttachment } = setup();
     const replaceDiagram = vi.fn().mockResolvedValue(undefined);

@@ -23,6 +23,9 @@ export type ApplyContext = {
   prevById: Map<string, RichGraphElement>;
   // Filled by the validation pass: ids of elements the op list creates.
   createdIds: Set<string>;
+  // Filled by the validation pass: ids of elements the op list removes. bpmn-js drops the
+  // connections attached to a removed shape, so later ops cannot use them or reconnect to it.
+  removedIds: Set<string>;
   definitions: ModdleEl | null;
   targetDiagram: TargetDiagram;
 };

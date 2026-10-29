@@ -3,12 +3,16 @@ import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 
 export type BpmnImporter = (xml: string, fileName: string) => Promise<void>;
+export type LayoutTidier = () => Promise<void>;
 
 interface BpmnModelerContextType {
   getModeler: () => BpmnModeler | null;
   setModeler: (modeler: BpmnModeler | null) => void;
   setBpmnImporter: (importer: BpmnImporter | null) => void;
   importBpmnFile: (xml: string, fileName: string) => Promise<void>;
+  setLayoutTidier: (tidier: LayoutTidier | null) => void;
+  // Registered by the chat logic, which owns the snapshots; a no-op until then.
+  tidyLayout: LayoutTidier;
 }
 
 const IMPORT_POLL_MS = 50;
@@ -19,6 +23,7 @@ const BpmnModelerContext = createContext<BpmnModelerContextType | null>(null);
 export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const modelerRef = useRef<BpmnModeler | null>(null);
   const importerRef = useRef<BpmnImporter | null>(null);
+  const tidierRef = useRef<LayoutTidier | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
   
@@ -28,6 +33,14 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
 
   const setBpmnImporter = useCallback((importer: BpmnImporter | null) => {
     importerRef.current = importer;
+  }, []);
+
+  const setLayoutTidier = useCallback((tidier: LayoutTidier | null) => {
+    tidierRef.current = tidier;
+  }, []);
+
+  const tidyLayout = useCallback(async () => {
+    await tidierRef.current?.();
   }, []);
 
   const importBpmnFile = useCallback(async (xml: string, fileName: string) => {
@@ -40,8 +53,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const value = useMemo(
-    () => ({ getModeler, setModeler, setBpmnImporter, importBpmnFile }),
-    [getModeler, setModeler, setBpmnImporter, importBpmnFile],
+    () => ({ getModeler, setModeler, setBpmnImporter, importBpmnFile, setLayoutTidier, tidyLayout }),
+    [getModeler, setModeler, setBpmnImporter, importBpmnFile, setLayoutTidier, tidyLayout],
   );
 
   return (

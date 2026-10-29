@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
 import { errorStatus, friendlyProviderError } from './providerErrors';
+import { ModelFormatError } from './richGraphParse';
 
 const P = 'Acme';
 const withStatus = (statusCode: number) => Object.assign(new Error('raw'), { statusCode });
@@ -67,5 +68,22 @@ describe('friendlyProviderError', () => {
     expect(friendlyProviderError(new Error('boom'), P)).toBe('boom');
     expect(friendlyProviderError(new TypeError('bad thing'), P)).toBe('bad thing');
     expect(friendlyProviderError('plain', P)).toBe('plain');
+  });
+
+  it('maps a model format failure to a plain message without the raw details', () => {
+    const raw = '[{"code":"invalid_type","path":["elements",8,"timer"]}]';
+    const text = friendlyProviderError(new ModelFormatError(raw), P);
+    expect(text).toBe(t('errors.badFormat'));
+    expect(text).toBe(
+      "The AI's answer did not fit the diagram format. Try asking for one change at a time.",
+    );
+    expect(text).not.toContain('invalid_type');
+  });
+
+  it('does not tell the user to ask for one change at a time when the AI answered with no diagram', () => {
+    const text = friendlyProviderError(new ModelFormatError('Model returned no JSON.', { noJson: true }), P);
+    expect(text).toBe(t('errors.noDiagram'));
+    expect(text).toBe("The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.");
+    expect(text).not.toContain('one change at a time');
   });
 });

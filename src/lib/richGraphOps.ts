@@ -4,6 +4,7 @@ import {
   type RichGraphLane,
   type RichGraphPool,
 } from './richGraphSchema';
+import { blackBoxBlocker, withProcessPool } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
@@ -13,7 +14,7 @@ import type { EditScope } from './editScope';
 // Model-facing container ops. GraphOp (graphDiff) stays element/flow only.
 export type ContainerOp =
   | { kind: 'create-pool'; pool: RichGraphPool }
-  | { kind: 'update-pool'; id: string; patch: { name?: string } }
+  | { kind: 'update-pool'; id: string; patch: { name?: string; blackBox?: boolean } }
   | { kind: 'remove-pool'; id: string }
   | { kind: 'create-lane'; lane: RichGraphLane }
   | {
@@ -190,8 +191,13 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         break;
       }
       case 'update-pool': {
-        checkPatch(op.kind, op.patch, ['name']);
-        Object.assign(findPool(op.kind, op.id), op.patch);
+        checkPatch(op.kind, op.patch, ['name', 'blackBox']);
+        const pool = findPool(op.kind, op.id);
+        if (op.patch.blackBox === true && !pool.blackBox) {
+          const blocker = blackBoxBlocker(next, pool);
+          if (blocker) fail(`${op.kind}: ${blocker}`);
+        }
+        Object.assign(pool, op.patch);
         break;
       }
       case 'remove-pool': {
@@ -249,8 +255,9 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   }
 
   // Normalize would put every lane without a pool into the first pool, so a
-  // lanes-only graph that gains pools must place each lane explicitly.
-  if (!current.pools?.length && pools.length > 0) {
+  // lanes-only graph that gains pools must place each lane explicitly. Black boxes alone are
+  // no home for a lane: normalize gives the process its own pool next to them.
+  if (!current.pools?.length && pools.some((pool) => !pool.blackBox)) {
     const loose = lanes.find((lane) => lane.poolId === undefined);
     if (loose) fail(`create-pool: lane ${loose.id} needs a poolId once the graph has pools`);
   }
@@ -286,5 +293,6 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   if (errors.length > 0) {
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
-  return parsed;
+  // Black boxes next to a process with no pool of its own: store that pool, not only render it.
+  return withProcessPool(parsed);
 }

@@ -7,6 +7,7 @@ import {
   proposeGraphOps,
   repairRichGraph,
 } from '@/lib/llmTransport';
+import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
@@ -227,6 +228,9 @@ export async function runModel(
   } else {
     result = repaired;
   }
+  // Black boxes next to a process with no pool of its own: store that pool, as the ops path does,
+  // so the canvas and the stored graph agree on it.
+  result = withProcessPool(result);
   // The model never sees the canvas name locks (stripForEdit clears meta), so
   // carry them over from the base graph; applyResult stores result.meta.
   const lockedNames = baseGraph?.meta.lockedNames;

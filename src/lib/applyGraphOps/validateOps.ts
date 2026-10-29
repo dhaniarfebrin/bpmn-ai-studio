@@ -2,11 +2,21 @@ import type { GraphOp } from '../graphDiff';
 import { isConnection, resolveEndpoint } from './modeler';
 import { PATCH_MODDLE_PROPERTIES, type ApplyContext } from './context';
 
+// An endpoint may be a shape on the canvas, a pool, or an element this op list creates.
+function endpointMissing(ctx: ApplyContext, id: string): boolean {
+  if (ctx.removedIds.has(id)) return true;
+  const endpoint = resolveEndpoint(ctx.registry, ctx.prev.pools, id) ?? (ctx.createdIds.has(id) ? {} : undefined);
+  return !endpoint || isConnection(endpoint);
+}
+
+// Only these flows can be reconnected in place; others stay on the full import.
+const RECONNECTABLE = ['bpmn:SequenceFlow', 'bpmn:MessageFlow'];
+
 // Reason an op cannot be applied incrementally, or null when it can. The reason is
 // diagnostic-only: callers still fall back to a full import. A passing create-element
 // records its id in ctx.createdIds so later create-flow ops may use it as an endpoint.
 export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
-  const { registry, prev, prevById, nodeById, createdIds, definitions, targetDiagram } = ctx;
+  const { registry, prevById, nodeById, createdIds, removedIds, definitions, targetDiagram } = ctx;
   switch (op.kind) {
     case 'update-element': {
       const existing = registry.get(op.id);
@@ -30,10 +40,26 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       if (!targetDiagram.byId.has(op.id)) return `update-flow ${op.id}: not in target`;
       if (
         Object.keys(op.patch).some(
-          (key) => key !== 'label' && key !== 'condition' && key !== 'default'
+          (key) =>
+            key !== 'label' && key !== 'condition' && key !== 'default' && key !== 'from' && key !== 'to'
         )
       ) {
         return `update-flow ${op.id}: unsupported patch`;
+      }
+      // An end that this edit removes and the patch does not replace: bpmn-js takes the connection
+      // with it, so there is nothing to update. A replaced end is reconnected before the removal.
+      const kept = [
+        op.patch.from === undefined ? existing.source?.id : undefined,
+        op.patch.to === undefined ? existing.target?.id : undefined,
+      ];
+      const gone = kept.find((id) => id !== undefined && removedIds.has(id));
+      if (gone !== undefined) return `update-flow ${op.id}: connection removed with its endpoint ${gone}`;
+      const ends = [op.patch.from, op.patch.to].filter((id): id is string => id !== undefined);
+      if (ends.length > 0) {
+        const type = existing.businessObject?.$type ?? '';
+        if (!RECONNECTABLE.includes(type)) return `update-flow ${op.id}: cannot reconnect ${type}`;
+        const missing = ends.find((id) => endpointMissing(ctx, id));
+        if (missing !== undefined) return `update-flow ${op.id}: endpoint ${missing} missing`;
       }
       return null;
     }
@@ -75,11 +101,7 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       }
       if (!targetDiagram.byId.has(op.flow.id)) return `create-flow ${op.flow.id}: not in target`;
       for (const id of [op.flow.from, op.flow.to]) {
-        const endpoint =
-          resolveEndpoint(registry, prev.pools, id) ?? (createdIds.has(id) ? {} : undefined);
-        if (!endpoint || isConnection(endpoint)) {
-          return `create-flow ${op.flow.id}: endpoint ${id} missing`;
-        }
+        if (endpointMissing(ctx, id)) return `create-flow ${op.flow.id}: endpoint ${id} missing`;
       }
       return null;
     }

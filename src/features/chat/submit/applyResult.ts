@@ -8,8 +8,7 @@ import {
   type DiagramTarget,
   type ShapePosition,
 } from '@/features/bpmn/canvasSync';
-import { applyGraphOps } from '@/lib/applyGraphOps';
-import { FALLBACK, describeOp, incrementalApplyEnabled, semanticMismatches } from '@/lib/applyVerify';
+import { incrementalApplyEnabled } from '@/lib/applyVerify';
 import { changedShapeIds } from '@/features/bpmn/highlightChanges';
 import { diffGraphs, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
@@ -18,19 +17,48 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
-import { clearCanvasDraft, markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
+import {
+  clearCanvasDraft,
+  markProgrammaticCanvasXml,
+  runProgrammaticRender,
+  saveCanvasDraftIfManual,
+} from '@/lib/canvasDraftStorage';
+import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
+import {
+  createdElementIds,
+  isStructuralEdit,
+  layoutRegressions,
+  needsFreshLayout,
+  restructuredIds,
+} from '@/lib/layoutPolicy';
+import { nudgeNewShapes } from '@/lib/applyGraphOps/nudgeShapes';
 import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
 import { healIfDiverged } from './healIfDiverged';
+import { replayOps } from './replayOps';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
 
 // Puts a model result on the canvas: structural review gate, incremental
 // apply with verification and rollback, else a full render. A snapshot of the
 // pre-edit diagram is saved only once the edit is applied.
+// Layout policy: a structural edit on a diagram the user never arranged by hand
+// gets a fresh auto-layout. On an arranged one the positions are kept, unless the
+// edit would add an overlap or an edge through a shape; then it is laid out afresh too.
 export async function applyResult(
   ctx: SubmitContext,
-  { prompt, baseGraph, result }: { prompt: string; baseGraph: RichGraph | null; result: RichGraph },
+  {
+    prompt,
+    baseGraph,
+    result,
+    manualEditsSynced = false,
+  }: {
+    prompt: string;
+    baseGraph: RichGraph | null;
+    result: RichGraph;
+    // True when the live canvas's manual edits were read into baseGraph before the model call.
+    manualEditsSynced?: boolean;
+  },
   { applied, saveSnapshot, setRichGraph, clearRedo }: CanvasSync,
 ): Promise<ApplyOutcome> {
   const { modeler, signal } = ctx;
@@ -97,6 +125,16 @@ export async function applyResult(
   let synced = false;
   let canvasReplaced = false;
   let incrementalApplied = false;
+  const arranged = isArrangedByHand();
+  let structural = false;
+  // Positions are not kept: the edit needs a fresh layout.
+  let fresh = false;
+  // The kept positions did not fit the edit, so the layout was redone.
+  let tidied = false;
+  // The fresh layout on offer is only the simple fallback grid: the kept positions stay, whatever they look like.
+  let gridOnly = false;
+  // Whether the canvas now has an issue that the pre-edit canvas lacked.
+  const regressed = async () => (await layoutRegressions(preEditXml, await readXml(modeler))).length > 0;
   let target: DiagramTarget | undefined;
   // What this edit changed against the graph on the canvas, for highlighting.
   let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
@@ -106,6 +144,9 @@ export async function applyResult(
     const { ops, containersChanged } =
       prevGraph === previousGraph && diff ? diff : diffGraphs(prevGraph, result);
     edit = { base: prevGraph, ops, containersChanged };
+    // A pool or lane rename moves nothing, so only changed container structure counts.
+    structural = isStructuralEdit(ops, !sameContainerStructure(prevGraph, result));
+    fresh = needsFreshLayout(arranged, structural);
     // Pools, lanes and the process name are outside ops: only a diff with
     // neither is already on the canvas.
     if (ops.length === 0 && !containersChanged) {
@@ -124,10 +165,16 @@ export async function applyResult(
         );
       }
       if (signal.aborted) return { kind: 'cancelled' };
+      // A fresh layout that is only the simple fallback grid is worse than the positions on the canvas.
+      if (target && !target.laidOut) {
+        fresh = false;
+        gridOnly = true;
+      }
       if (
         incrementalApplyEnabled() &&
         target !== undefined &&
-        !containersChanged
+        !containersChanged &&
+        !fresh
       ) {
         // Replay supported element/flow ops in place. Pool/lane changes are
         // excluded, and applyGraphOps still returns false for unsupported
@@ -135,42 +182,8 @@ export async function applyResult(
         // the target graph, and any failure restores the pre-apply canvas.
         const preApplyXml = await readXml(modeler);
         if (signal.aborted) return { kind: 'cancelled' };
-        const opList = ops.map(describeOp).join(', ');
-        let failure: { code: string; detail: string } | null = null;
-        try {
-          if (!(await applyGraphOps(modeler, prevGraph, result, ops, target.xml))) {
-            failure = { code: FALLBACK.unsupported, detail: `ops: ${opList}` };
-          } else {
-            const liveXml = await readXml(modeler);
-            // An unreadable canvas cannot be verified, so it counts as a mismatch.
-            const mismatches =
-              liveXml === null
-                ? ['live canvas unreadable']
-                : await semanticMismatches(liveXml, result);
-            if (mismatches.length > 0) {
-              failure = {
-                code: FALLBACK.mismatch,
-                detail: `ops: ${opList}; differences: ${mismatches.join(', ')}`,
-              };
-            }
-          }
-        } catch (err) {
-          failure = {
-            code: FALLBACK.threw,
-            detail: `ops: ${opList}; ${err instanceof Error ? err.message : String(err)}`,
-          };
-        }
+        const failure = await replayOps(modeler, prevGraph, result, ops, target.xml, preApplyXml);
         if (failure) {
-          // applyGraphOps may have mutated the canvas before failing.
-          // Skip the re-import when nothing changed, so the command stack and
-          // viewport survive.
-          if (preApplyXml !== null && (await readXml(modeler)) !== preApplyXml) {
-            try {
-              await modeler.importXML(preApplyXml);
-            } catch {
-              // The full path below rebuilds the canvas anyway.
-            }
-          }
           recordDiagnostic(
             'warn',
             'Incremental apply fallback',
@@ -179,8 +192,14 @@ export async function applyResult(
         } else {
           synced = true;
           incrementalApplied = true;
-          markProgrammaticCanvasXml(await readXml(modeler));
           canvasReplaced = true;
+          // Kept positions that no longer fit: lay the diagram out afresh below (the grid is no fix).
+          if (structural && !gridOnly && (await regressed())) {
+            synced = false;
+            incrementalApplied = false;
+            tidied = true;
+            fresh = true;
+          }
         }
       }
     }
@@ -188,32 +207,56 @@ export async function applyResult(
   if (!synced) {
     const liveXml = await readXml(modeler);
     const prevXml = applied.xml();
-    const discardConfirm = prevXml !== null && liveXml !== null && liveXml !== prevXml;
+    // After a tidy the incremental edit changed the canvas; those changes are not manual edits.
+    // Manual edits already read into the graph lose nothing on a diagram nobody arranged:
+    // only hand-made positions (arranged) or edits that never synced need the warning.
+    const discardConfirm =
+      !tidied &&
+      prevXml !== null &&
+      liveXml !== null &&
+      liveXml !== prevXml &&
+      (arranged || !manualEditsSynced);
     // Renames re-render but move nothing, so positions survive them.
-    const preservePositions = prevGraph !== null && sameContainerStructure(prevGraph, result);
+    const keepPositions = !fresh && prevGraph !== null && sameContainerStructure(prevGraph, result);
+    // The user chose to keep positions: a misfit then moves only the new shapes, never re-lays out.
+    const preserveChosen = discardConfirm && keepPositions;
     if (discardConfirm) {
       const ok = await ctx.requestConfirmation({
-        title: preservePositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),
-        description: preservePositions ? t('dialog.preserve.body') : t('dialog.discard.body'),
-        details: preservePositions
+        title: keepPositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),
+        description: keepPositions ? t('dialog.preserve.body') : t('dialog.discard.body'),
+        details: keepPositions
           ? [t('dialog.preserve.detail')]
           : [t('dialog.discard.detail')],
-        confirmLabel: preservePositions
+        confirmLabel: keepPositions
           ? t('dialog.preserve.confirm')
           : t('dialog.discard.confirm'),
         cancelLabel: t('dialog.keepManual'),
-        destructive: !preservePositions,
+        destructive: !keepPositions,
       });
       if (signal.aborted) return { kind: 'cancelled' };
       if (!ok) return { kind: 'failed', renderError: t('errors.manualKept') };
     }
     if (signal.aborted) return { kind: 'cancelled' };
-    const savedPositions = preservePositions
+    const savedPositions = keepPositions
       ? captureCanvasPositions(modeler)
       : new Map<string, ShapePosition>();
     try {
-      await renderToModeler(modeler, result, target);
-      restoreCanvasPositions(modeler, savedPositions);
+      // The position restore moves shapes; it must not become a manual draft.
+      await runProgrammaticRender(async () => {
+        await renderToModeler(modeler, result, target);
+        restoreCanvasPositions(modeler, savedPositions, new Set(restructuredIds(edit?.ops ?? [])));
+        // The grid put the new shapes without regard to the kept ones; a fresh grid is no fix, so move them.
+        if ((gridOnly || preserveChosen) && keepPositions && structural && (await regressed())) {
+          nudgeNewShapes(modeler, createdElementIds(edit?.ops ?? []));
+        }
+        markProgrammaticCanvasXml(await readXml(modeler));
+      });
+      if (!gridOnly && !preserveChosen && keepPositions && structural && (await regressed())) {
+        await renderToModeler(modeler, result, target);
+        tidied = true;
+      }
+      // Without kept positions the layout is the app's again.
+      if (!keepPositions || tidied) clearArrangedByHand();
       canvasReplaced = true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -222,7 +265,8 @@ export async function applyResult(
   }
 
   if (previousGraph && changed) {
-    saveSnapshot(preEditXml, previousGraph, prompt);
+    // The edit may have laid the diagram out afresh; the snapshot keeps the flag the canvas had before.
+    saveSnapshot(preEditXml, previousGraph, prompt, arranged);
   }
   if (canvasReplaced) {
     applied.commitGraph(result);
@@ -272,7 +316,7 @@ export async function applyResult(
     ...prev,
     {
       role: 'assistant',
-      display: result.description,
+      display: tidied ? `${result.description}\n${t('chat.layoutTidied')}`.trim() : result.description,
       payload: appliedPayload(summary, result.description),
     },
   ]);

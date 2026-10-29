@@ -127,6 +127,9 @@ export function friendlyIssue(
       name: match?.[2] ?? '',
     });
   };
+  // An unnamed element would show its raw id: say "unnamed" instead.
+  const unnamed = graph?.elements.some((element) => element.id === id && !element.name?.trim());
+  const gatewayId = unnamed ? t('semantic.unnamed') : id;
   let text: string | null = null;
   switch (issue.code) {
     case 'no-start':
@@ -151,14 +154,20 @@ export function friendlyIssue(
       if (id) text = t('semantic.boundaryNoTrigger', { id });
       break;
     case 'degenerate-gateway':
-      if (id) text = t('semantic.degenerateGateway', { id });
+      if (id) text = t('semantic.degenerateGateway', { id: gatewayId });
       break;
     case 'gateway-no-in':
-      if (id) text = t('semantic.gatewayNoIn', { id });
+      if (id) text = t('semantic.gatewayNoIn', { id: gatewayId });
       break;
     case 'gateway-no-out':
-      if (id) text = t('semantic.gatewayNoOut', { id });
+      if (id) text = t('semantic.gatewayNoOut', { id: gatewayId });
       break;
+    case 'black-box-content': {
+      const lane = /^pool (.+) is a black box and cannot own lane (.+)$/.exec(issue.message);
+      if (lane) text = t('semantic.blackBoxLane', { pool: lane[1], lane: lane[2] });
+      else if (id) text = t('semantic.blackBoxElement', { id });
+      break;
+    }
     case 'link-cross-pool': {
       const match = /^link (.+) pairs events in different pools \((.*) -> (.*)\)$/.exec(issue.message);
       if (match) text = t('semantic.linkCrossPool', { name: match[1], from: match[2], to: match[3] });

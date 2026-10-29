@@ -7,6 +7,7 @@ import {
   copyableNames,
   isConnection,
   type ConnectionElement,
+  type ElementRegistryLike,
   type ModdleEl,
   type ModdleRecord,
   type ShapeLike,
@@ -119,8 +120,13 @@ export function placementCenter(
   return { x: ownCenter.x + offset.x, y: ownCenter.y + offset.y };
 }
 
-export function obstacleBoxes(ctx: MutationContext, parent: unknown): Box[] {
-  const { registry } = ctx;
+// Boxes a new shape inside `parent` must not land on. `ignored` ids are no obstacles: shapes the same
+// edit removes (their slot is free for the shape that replaces them), or the shape being placed.
+export function obstacleBoxes(
+  registry: ElementRegistryLike,
+  parent: unknown,
+  ignored: ReadonlySet<string>
+): Box[] {
   const ancestors = new Set<unknown>();
   for (let cursor = parent as ShapeLike | undefined; cursor; cursor = cursor.parent) {
     ancestors.add(cursor);
@@ -133,6 +139,7 @@ export function obstacleBoxes(ctx: MutationContext, parent: unknown): Box[] {
         typeof (element as ShapeLike).width === 'number' &&
         !(element as ShapeLike).labelTarget &&
         !ancestors.has(element) &&
+        !ignored.has((element as ShapeLike).id) &&
         // Groups and annotations legitimately overlap flow nodes.
         !['bpmn:Group', 'bpmn:TextAnnotation'].includes(
           (element as ShapeLike).businessObject?.$type ?? ''

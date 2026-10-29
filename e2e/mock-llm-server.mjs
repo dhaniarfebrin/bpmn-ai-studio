@@ -194,14 +194,17 @@ function editGraph(state, request) {
     state.description = 'Renamed the empty pool to Client.';
     return state;
   }
-  if (request.includes('add an empty pool called Client')) {
+  if (request.includes('add an empty pool called Client') || request.includes('add an empty pool named Client')) {
     if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
-      // A lanes-only diagram is one implicit pool: make it explicit first.
-      if (!state.pools?.length) {
+      // A lanes-only diagram is one implicit pool: make it explicit first, unless a black box alone
+      // is asked for: that reply leaves the process pool to the app.
+      if (!state.pools?.length && !request.includes('named Client')) {
         state.pools = [{ id: 'pool_main', name: state.process.name }];
         for (const lane of state.lanes ?? []) lane.poolId ??= 'pool_main';
       }
-      state.pools.push({ id: 'pool_client', name: 'Client' });
+      state.pools ??= [];
+      // "named" asks for a black-box pool (no process); "called" keeps the expanded one.
+      state.pools.push({ id: 'pool_client', name: 'Client', ...(request.includes('named Client') ? { blackBox: true } : {}) });
       state.process.kind = 'collaboration';
     }
     state.description = 'Added an empty Client pool.';
@@ -289,7 +292,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('BPMN 2.0 process analyst')) {
-    send(res, JSON.stringify({
+    const generated = {
       version: 1,
       description: 'Mock generated process.',
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), originalPrompt: 'mock', editHistory: [] },
@@ -304,7 +307,31 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_1', from: 'start', to: 'task', kind: 'sequence' },
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
-    }));
+    };
+    // Q2: an image that shows only an external party: a black-box pool and lanes with no pool.
+    if (user.includes('mock-black-box')) {
+      generated.pools = [{ id: 'pool_client', name: 'Client', blackBox: true }];
+      generated.lanes = [{ id: 'lane_team', name: 'Team', order: 0 }];
+      for (const element of generated.elements) element.laneId = 'lane_team';
+    }
+    // L2: a timer the model wrote as free text, which no repair can place. The
+    // retry gets a fixed answer only after its hint names the failing path;
+    // "mock-bad-timer-always" never fixes it.
+    if (user.includes('mock-bad-timer')) {
+      const fixed = !user.includes('mock-bad-timer-always') && user.includes('elements[2].timer');
+      generated.elements.splice(2, 0, {
+        id: 'wait',
+        type: 'bpmn:IntermediateCatchEvent',
+        name: 'Wait',
+        eventDefinition: 'timer',
+        timer: fixed ? { type: 'duration', value: 'PT1H' } : 'sometime tomorrow',
+      });
+      generated.flows.splice(1, 1,
+        { id: 'flow_2', from: 'task', to: 'wait', kind: 'sequence' },
+        { id: 'flow_3', from: 'wait', to: 'end', kind: 'sequence' },
+      );
+    }
+    send(res, JSON.stringify(generated));
     return;
   }
   if (system.includes('small JSON edit plan')) {
@@ -427,6 +454,42 @@ const server = http.createServer(async (req, res) => {
                 ...(task.laneId ? { laneId: task.laneId } : {}),
               },
             },
+          ],
+        }));
+        return;
+      }
+    }
+    // L1: a step inserted into a flow retargets the flow and adds one that continues to the old end.
+    const insert = req.match(/^Insert Check Quota between '(.+)' and '(.+)'\.?$/);
+    if (insert && state?.flows && !state.elements.some((element) => element.id === 'task_quota')) {
+      const idOf = (name) => state.elements.find((element) => element.name === name)?.id;
+      const flow = state.flows.find((item) => item.from === idOf(insert[1]) && item.to === idOf(insert[2]));
+      if (flow) {
+        send(res, JSON.stringify({
+          description: 'Inserted Check Quota.',
+          ops: [
+            { kind: 'create-element', element: { id: 'task_quota', type: 'bpmn:UserTask', name: 'Check Quota' } },
+            { kind: 'create-flow', flow: { id: 'flow_quota', from: 'task_quota', to: flow.to, kind: 'sequence' } },
+            { kind: 'update-flow', id: flow.id, patch: { to: 'task_quota' } },
+          ],
+        }));
+        return;
+      }
+    }
+    // R2: a step deleted and its neighbours joined: the incoming flow moves to the step's successor.
+    const del = req.match(/^Delete '(.+)' and join '(.+)' to '(.+)'\.?$/);
+    if (del && state?.flows) {
+      const idOf = (name) => state.elements.find((element) => element.name === name)?.id;
+      const [step, before, after] = [idOf(del[1]), idOf(del[2]), idOf(del[3])];
+      const incoming = state.flows.find((item) => item.from === before && item.to === step);
+      const outgoing = state.flows.find((item) => item.from === step && item.to === after);
+      if (step && incoming && outgoing) {
+        send(res, JSON.stringify({
+          description: `Deleted ${del[1]}.`,
+          ops: [
+            { kind: 'remove-flow', id: outgoing.id },
+            { kind: 'remove-element', id: step },
+            { kind: 'update-flow', id: incoming.id, patch: { to: after } },
           ],
         }));
         return;
@@ -555,17 +618,21 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
-    if (user.includes('add an empty pool called Client') && state?.elements
+    if ((user.includes('add an empty pool called Client') || user.includes('add an empty pool named Client')) && state?.elements
       && !state.pools?.some((pool) => pool.id === 'pool_client')) {
       const ops = [];
-      // A lanes-only diagram is one implicit pool: make it explicit first.
-      if (!state.pools?.length) {
+      // A lanes-only diagram is one implicit pool: make it explicit first, unless a black box alone
+      // is asked for: that reply leaves the process pool to the app.
+      if (!state.pools?.length && !user.includes('named Client')) {
         ops.push({ kind: 'create-pool', pool: { id: 'pool_main', name: state.process.name } });
         for (const lane of state.lanes ?? []) {
           ops.push({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } });
         }
       }
-      ops.push({ kind: 'create-pool', pool: { id: 'pool_client', name: 'Client' } });
+      ops.push({
+        kind: 'create-pool',
+        pool: { id: 'pool_client', name: 'Client', ...(user.includes('named Client') ? { blackBox: true } : {}) },
+      });
       send(res, JSON.stringify({ description: 'Added an empty Client pool.', ops }));
       return;
     }
