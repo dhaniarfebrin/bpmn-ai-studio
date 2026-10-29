@@ -62,37 +62,26 @@ export function routeConnection(flow, source, target, shapes, routedConnections,
   const sourceTop = sourceBoundary && sourceDefinition.some(definition => is(definition, 'bpmn:EscalationEventDefinition'));
   const boundaryRejoin = sourceBoundary && [ ...(policy.spine || []) ]
     .some(edge => edge.targetRef === flow.targetRef);
-  const splitBranch = !isBack && !policy.straightEdges?.has(flow) &&
-    (flow.sourceRef.outgoing || []).length > 1 &&
-    sourceCenterY !== targetCenterY;
-  const gatewayBranch = splitBranch && is(flow.sourceRef, 'bpmn:Gateway');
-  const boundaryBranch = splitBranch && sourceBoundary;
-  const implicitBranch = splitBranch && !gatewayBranch && !boundaryBranch;
+  // Fork (F5): upstream's split-branch routes (a branch out of the top or bottom vertex of a split
+  // gateway, out of a boundary event or a task with several outgoing flows) are gone. Gateway
+  // branches get their own docks first (GatewayDocks.js); as a fallback after those, the split
+  // routes gave worse results on the app's corpus (more crossings and bends) than the plain
+  // routes below.
   const crossBand = !isBack && !sourceBoundary &&
     !horizontalTargetDock &&
     sourceCenterY !== targetCenterY;
-  const verticalTarget = crossBand && !splitBranch;
+  const verticalTarget = crossBand;
   const alignedCrossBand = crossBand && sourceCenterX === targetCenterX;
-  const gatewayCrossBand = !isBack &&
-    is(flow.sourceRef, 'bpmn:Gateway') &&
-    (flow.sourceRef.outgoing || []).length > 1 &&
-    sourceCenterY !== targetCenterY;
-  const gatewayTargetAbove = gatewayCrossBand && targetCenterY < sourceCenterY;
   const targetFromAbove = crossBand && sourceCenterY < targetCenterY;
   const start = sourceBoundary
     ? point(source.x + source.width / 2, sourceTop ? source.y : source.y + source.height)
     : alignedCrossBand
       ? point(sourceCenterX, targetCenterY < sourceCenterY ? source.y : source.y + source.height)
-      : gatewayCrossBand
-        ? point(
-          source.x + source.width / 2,
-          gatewayTargetAbove ? source.y : source.y + source.height
-        )
-        : feedback || longForward
-          ? point(source.x + source.width / 2, source.y + source.height)
-          : isBack
-            ? point(source.x, source.y + source.height / 2)
-            : point(source.x + source.width, source.y + source.height / 2);
+      : feedback || longForward
+        ? point(source.x + source.width / 2, source.y + source.height)
+        : isBack
+          ? point(source.x, source.y + source.height / 2)
+          : point(source.x + source.width, source.y + source.height / 2);
   let end = feedback || longForward
     ? point(target.x + target.width / 2, target.y + target.height)
     : boundaryRejoin
@@ -115,28 +104,6 @@ export function routeConnection(flow, source, target, shapes, routedConnections,
 
   if (!isBack && start.y === end.y && segmentIsClear(start, end, shapes, flow.sourceRef, flow.targetRef, routedConnections)) {
     return [ start, end ];
-  }
-
-  if (gatewayBranch || boundaryBranch) {
-    const branchRoute = cleanPoints([ start, point(start.x, end.y), end ]);
-
-    if (pathIsClear(branchRoute, shapes, flow.sourceRef, flow.targetRef, routedConnections)) {
-      return branchRoute;
-    }
-  }
-
-  if (implicitBranch) {
-    const channelX = Math.round((start.x + end.x) / 2);
-    const branchRoute = cleanPoints([
-      start,
-      point(channelX, start.y),
-      point(channelX, end.y),
-      end
-    ]);
-
-    if (pathIsClear(branchRoute, shapes, flow.sourceRef, flow.targetRef, routedConnections)) {
-      return branchRoute;
-    }
   }
 
   if (crossBand) {

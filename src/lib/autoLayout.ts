@@ -1,5 +1,4 @@
 import { BpmnModdle, type ModdleElement } from 'bpmn-moddle';
-import { fitBlackBoxPools } from './blackBoxLayout';
 import { polishLayout } from './polishLayout';
 
 export type AutoLayoutResult =
@@ -12,8 +11,8 @@ const LIFT_ID = 'AutoLayout_Lift_';
 const LIFT_TAG = new RegExp(`\\s*<bpmn:escalationEventDefinition id="${LIFT_ID}\\d+"\\s*/>`, 'g');
 const MAX_LIFTS = 3;
 
-// The engine stacks the pools in declared order. The labels and gateway branches are then polished,
-// and a black-box pool (no process) is widened to the width of the other pools.
+// The engine stacks the pools in declared order and gives them all (black boxes included) one left
+// edge and one width. The labels and gateway branches are then polished.
 export async function autoLayoutXml(
   xml: string,
   opts: { timeoutMs?: number } = {},
@@ -35,7 +34,7 @@ export async function autoLayoutXml(
     if (result.ok) result = { ...result, xml: result.xml.replace(LIFT_TAG, '') };
   }
   if (!result.ok) return result;
-  return { ...result, xml: await fitBlackBoxPools(await polishLayout(result.xml)) };
+  return { ...result, xml: await polishLayout(result.xml) };
 }
 
 type Moddle = BpmnModdle & {

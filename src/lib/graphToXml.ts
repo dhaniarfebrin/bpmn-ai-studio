@@ -190,6 +190,16 @@ function appendChild(el: string, child: string): string {
   return `${tail.slice(0, close).trimEnd()}\n      ${child}\n${tail.slice(close)}`;
 }
 
+// Children that must come first (incoming/outgoing refs): right after the element's opening tag.
+function prependChildren(el: string, children: string[]): string {
+  if (!children.length) return el;
+  const end = el.indexOf('>');
+  const inner = children.map(child => `\n      ${child}`).join('');
+  if (el[end - 1] !== '/') return `${el.slice(0, end + 1)}${inner}${el.slice(end + 1)}`;
+  const tag = /^\s*<([^\s/>]+)/.exec(el)?.[1] ?? '';
+  return `${el.slice(0, end - 1).trimEnd()}>${inner}\n    </${tag}>${el.slice(end + 1)}`;
+}
+
 function eventDefinitionXml(n: RenderGraph['nodes'][number]): string {
   if (!n.eventDefinition) return '';
   if (n.eventDefinition === 'link') {
@@ -324,6 +334,12 @@ function emitSemantics(
     const ca = containerId(a);
     return ca === containerId(b) ? ca : null;
   };
+  // Every flow node lists its sequence flows, as bpmn-js writes them: the layout engine reads
+  // `incoming`/`outgoing` to tell splits and joins apart.
+  const flowRefs = new Map<string, string[]>();
+  const addRef = (id: string, ref: string) => flowRefs.set(id, [...(flowRefs.get(id) ?? []), ref]);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.targetId, `<bpmn:incoming>${e.id}</bpmn:incoming>`);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.sourceId, `<bpmn:outgoing>${e.id}</bpmn:outgoing>`);
   const emitted = new Set<string>();
   const groupRefs = groupCategoryValues(nodes);
   // Artifacts and root elements are not FlowElements, so they cannot carry the ref.
@@ -347,6 +363,7 @@ function emitSemantics(
         xml = appendChild(xml, loopXml(n.loop));
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
+      xml = prependChildren(xml, flowRefs.get(n.id) ?? []);
       out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
     }
     for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));

@@ -17,7 +17,10 @@ import { labelledShape, placeLabel, type Edge, type Plane, type Shape } from './
 
 const MIN_LEG = 20;
 const CLEARANCE = 4;
-const DOCK = 12;
+// A dock beside a vertex sits 18 px from it, like the engine's (GatewayDocks.js), so the two lines
+// do not read as one double track; 12 px only where the 18 px spot is taken (by the engine's dock).
+const DOCKS = [18, 12];
+const MIN_GAP = 8;
 
 // The auto-layout leaves a split gateway by one vertex for every branch, so the branches share a
 // stretch of line and look merged. All but the straightest branch leave by the top or bottom
@@ -77,10 +80,12 @@ function besideRoute(g: Shape, pts: Pt[], off: number): Pt[] | null {
 
 // The vertices, or the docks beside them (on the side of the other shape first).
 function candidates(g: Shape, other: Shape, docks: boolean): Pt[][] {
-  const sx = midX(other.box) > midX(g.box) ? DOCK : -DOCK;
-  const sy = midY(other.box) > midY(g.box) ? DOCK : -DOCK;
   const routes = docks
-    ? [lRoute(g, other, sx), lRoute(g, other, -sx), zRoute(g, other, sy), zRoute(g, other, -sy)]
+    ? DOCKS.flatMap((dock) => {
+        const sx = midX(other.box) > midX(g.box) ? dock : -dock;
+        const sy = midY(other.box) > midY(g.box) ? dock : -dock;
+        return [lRoute(g, other, sx), lRoute(g, other, -sx), zRoute(g, other, sy), zRoute(g, other, -sy)];
+      })
     : [lRoute(g, other), zRoute(g, other)];
   return routes.filter((route): route is Pt[] => !!route);
 }
@@ -109,7 +114,7 @@ function reroute(plane: Plane, edge: Edge, fromGateway: Pt[], leaving: boolean):
   // Where it meets the gateway it keeps its distance from every other flow that does.
   const gateway = leaving ? source : target;
   const meets = others.flatMap((e) => (e.source === gateway ? [e.pts[0]] : e.target === gateway ? [e.pts[e.pts.length - 1]] : []));
-  if (meets.some((p) => Math.hypot(p.x - fromGateway[0].x, p.y - fromGateway[0].y) < DOCK - 4)) return false;
+  if (meets.some((p) => Math.hypot(p.x - fromGateway[0].x, p.y - fromGateway[0].y) < MIN_GAP)) return false;
   const crossed = (pts: Pt[]) => others.reduce((sum, e) => sum + crossings(pts, e.pts), 0);
   if (crossed(route) > crossed(edge.pts)) return false;
   // The labels of its two ends are placed again later; every other label must stay clear.
@@ -149,7 +154,7 @@ function spread(plane: Plane, gateway: Shape, group: Edge[], keep: Edge, leaving
     const routes = other && other !== gateway ? candidates(gateway, other, docks) : [];
     if (docks) {
       const pts = atGateway(edge, leaving);
-      routes.push(...[DOCK, -DOCK].map((off) => besideRoute(gateway, pts, off)).filter((r): r is Pt[] => !!r));
+      routes.push(...DOCKS.flatMap((dock) => [dock, -dock]).map((off) => besideRoute(gateway, pts, off)).filter((r): r is Pt[] => !!r));
     }
     if (edge !== keep && routes.some((route) => reroute(plane, edge, route, leaving))) moved += 1;
   }

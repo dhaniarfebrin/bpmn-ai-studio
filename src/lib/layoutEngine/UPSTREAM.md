@@ -80,5 +80,20 @@ noting the upstream tag or commit they come from.
   beside a gateway vertex instead of moving it back to the centre of the box side.
 - Not changed: the placement and policy modules still read `element.outgoing`/`incoming`
   (`ShapePlacement.js`, `SemanticPolicy.js`), so their split/join logic stays inactive for the
-  app's XML, as before.
+  app's XML, as before (until F5, below).
 
+
+### F5 — upstream split/join placement active (2026-10-29)
+
+- The app's XML now carries `<bpmn:incoming>`/`<bpmn:outgoing>` on every flow node
+  (`src/lib/graphToXml.ts`), so upstream's reads of `element.incoming`/`outgoing` see the real
+  flows: join ranking (`SemanticPolicy.js`), boundary bays before a join, straight-continuation
+  rows (`ShapePlacement.js` `linearContinuation`), boundary handler sides and cross-band branch
+  priority now run as upstream intended. No change to those files.
+- `layout/SequenceFlowRouter.js` (`routeConnection`): upstream's split-branch routes are removed
+  (`splitBranch`, `gatewayBranch`, `boundaryBranch`, `implicitBranch`, `gatewayCrossBand` and the
+  two route blocks they guarded). They were inactive before (no refs); once active they ran as the
+  fallback after F2's gateway docks and, measured on the corpus, gave 5 cases more crossings or
+  bends (e.g. invoice-approval `g_final`: both branches out of the top vertex, one joining another
+  flow into "Schedule payment"). Without them the router behaves exactly as before F5, and the
+  placement rules above give 19 cases fewer crossings/bends and none worse.

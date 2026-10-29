@@ -86,8 +86,8 @@ describe('gateway branches that already share a top or bottom vertex', () => {
     const wall = shape('w', { x: 500, y: 350, width: 50, height: 60 });
     const xml = diagram(FAN_OUT.process + task('w'), FAN_OUT.di(wall));
     const after = await routes(await polishLayout(xml));
-    expect(after.get('fb')).toEqual([{ x: 413, y: 412 }, { x: 413, y: 140 }, { x: 600, y: 140 }]);
-    // fa no longer runs 12 px beside fb (separate.ts): it leaves by the right vertex, under the wall.
+    expect(after.get('fb')).toEqual([{ x: 407, y: 418 }, { x: 407, y: 140 }, { x: 600, y: 140 }]);
+    // fa no longer runs beside fb (separate.ts): it leaves by the right vertex, under the wall.
     expect(after.get('fa')).toEqual([{ x: 450, y: 425 }, { x: 575, y: 425 }, { x: 575, y: 340 }, { x: 600, y: 340 }]);
   });
 
@@ -147,7 +147,7 @@ describe('gateway branches when no vertex is left', () => {
     const g = { x: 400, y: 200, width: 50, height: 50 };
     expect(after.get('f1')).toEqual(before.get('f1'));
     expect(after.get('fr')).toEqual(before.get('fr'));
-    expect(after.get('f2')).toEqual([{ x: 413, y: 238 }, { x: 413, y: 540 }, { x: 600, y: 540 }]);
+    expect(after.get('f2')).toEqual([{ x: 407, y: 232 }, { x: 407, y: 540 }, { x: 600, y: 540 }]);
     expect(onDiamond(after.get('f2')![0], g)).toBe(true);
     expect((await validateLayoutXml(polished)).issues).toEqual([]);
     expect(await polishLayout(polished)).toBe(polished);
@@ -159,7 +159,7 @@ describe('gateway branches when no vertex is left', () => {
     const [before, after] = [await routes(xml), await routes(polished)];
     const g = { x: 400, y: 400, width: 50, height: 50 };
     expect(after.get('fa')).toEqual(before.get('fa'));
-    expect(after.get('fb')).toEqual([{ x: 200, y: 140 }, { x: 437, y: 140 }, { x: 437, y: 412 }]);
+    expect(after.get('fb')).toEqual([{ x: 200, y: 140 }, { x: 443, y: 140 }, { x: 443, y: 418 }]);
     expect(onDiamond(after.get('fb')!.at(-1)!, g)).toBe(true);
     expect((await validateLayoutXml(polished)).issues).toEqual([]);
     expect(await polishLayout(polished)).toBe(polished);
@@ -190,9 +190,9 @@ describe('gateway branches with no free route to the target', () => {
     const xml = diagram(NO_NEW_ROUTE.process, NO_NEW_ROUTE.di());
     const polished = await polishLayout(xml);
     const after = await routes(polished);
-    expect(after.get('fb')).toEqual([{ x: 438, y: 437 }, { x: 680, y: 437 }, { x: 680, y: 140 }, { x: 630, y: 140 }, { x: 630, y: 120 }]);
-    // fa no longer runs 12 px beside fb (separate.ts): it leaves by the free top vertex.
-    expect(after.get('fa')).toEqual([{ x: 425, y: 400 }, { x: 425, y: 305 }, { x: 600, y: 305 }, { x: 600, y: 280 }]);
+    expect(after.get('fb')).toEqual([{ x: 432, y: 443 }, { x: 680, y: 443 }, { x: 680, y: 140 }, { x: 630, y: 140 }, { x: 630, y: 120 }]);
+    // fb runs 18 px below fa, so fa keeps its route by the right vertex (no double track to undo).
+    expect(after.get('fa')).toEqual([{ x: 450, y: 425 }, { x: 600, y: 425 }, { x: 600, y: 280 }]);
     expect(onDiamond(after.get('fb')![0], { x: 400, y: 400, width: 50, height: 50 })).toBe(true);
     expect((await validateLayoutXml(polished)).issues).toEqual([]);
     expect(await polishLayout(polished)).toBe(polished);

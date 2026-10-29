@@ -282,7 +282,7 @@ const extendedGraph: RenderGraph = {
 const extXml = graphToXml(extendedGraph);
 assert(extXml.includes('<bpmn:eventBasedGateway id="EG"'), '8: eventBasedGateway tag missing');
 assert(
-  /<bpmn:intermediateThrowEvent id="IT"[^>]*>\s*<bpmn:messageEventDefinition[^>]*\/>/.test(extXml),
+  /<bpmn:intermediateThrowEvent id="IT"[^>]*>(?:\s*<bpmn:(?:incoming|outgoing)>[^<]*<\/bpmn:(?:incoming|outgoing)>)*\s*<bpmn:messageEventDefinition[^>]*\/>/.test(extXml),
   '8: messageEventDefinition missing',
 );
 assert(

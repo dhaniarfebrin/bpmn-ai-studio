@@ -23,7 +23,7 @@ const assignments = new WeakMap();
 
 // The scope's flows out of and into each node. Upstream reads `element.outgoing` / `incoming`
 // instead, which are empty when the XML has no <bpmn:outgoing>/<bpmn:incoming> references (the
-// app's generated XML has none).
+// app's XML has them since F5; XML from elsewhere may not).
 function flowCounts(policy) {
   let entry = counts.get(policy);
 
