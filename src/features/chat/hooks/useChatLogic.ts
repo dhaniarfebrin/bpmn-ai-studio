@@ -269,7 +269,13 @@ export function useChatLogic() {
         return;
       }
 
-      const applyOutcome = await applyResult(ctx, { prompt, baseGraph, result: outcome.graph }, sync);
+      // reconcileCanvas returns a new graph only when it read manual canvas edits into it.
+      const manualEditsSynced = baseGraph !== richGraph;
+      const applyOutcome = await applyResult(
+        ctx,
+        { prompt, baseGraph, result: outcome.graph, manualEditsSynced },
+        sync,
+      );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
       // Replies already posted get their extra lines appended in place. An
       // empty reply (the model gave no description) gets no leading separator.

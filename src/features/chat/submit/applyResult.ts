@@ -40,7 +40,18 @@ import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
 // edit would add an overlap or an edge through a shape; then it is laid out afresh too.
 export async function applyResult(
   ctx: SubmitContext,
-  { prompt, baseGraph, result }: { prompt: string; baseGraph: RichGraph | null; result: RichGraph },
+  {
+    prompt,
+    baseGraph,
+    result,
+    manualEditsSynced = false,
+  }: {
+    prompt: string;
+    baseGraph: RichGraph | null;
+    result: RichGraph;
+    // True when the live canvas's manual edits were read into baseGraph before the model call.
+    manualEditsSynced?: boolean;
+  },
   { applied, saveSnapshot, setRichGraph, clearRedo }: CanvasSync,
 ): Promise<ApplyOutcome> {
   const { modeler, signal } = ctx;
@@ -191,7 +202,14 @@ export async function applyResult(
     const liveXml = await readXml(modeler);
     const prevXml = applied.xml();
     // After a tidy the incremental edit changed the canvas; those changes are not manual edits.
-    const discardConfirm = !tidied && prevXml !== null && liveXml !== null && liveXml !== prevXml;
+    // Manual edits already read into the graph lose nothing on a diagram nobody arranged:
+    // only hand-made positions (arranged) or edits that never synced need the warning.
+    const discardConfirm =
+      !tidied &&
+      prevXml !== null &&
+      liveXml !== null &&
+      liveXml !== prevXml &&
+      (arranged || !manualEditsSynced);
     // Renames re-render but move nothing, so positions survive them.
     const keepPositions = !fresh && prevGraph !== null && sameContainerStructure(prevGraph, result);
     if (discardConfirm) {

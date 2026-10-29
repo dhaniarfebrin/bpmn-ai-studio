@@ -109,8 +109,8 @@ function setup({ manualEdits = false } = {}) {
     setRichGraph: vi.fn(),
     clearRedo: vi.fn(),
   };
-  const run = (result: RichGraph) =>
-    applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+  const run = (result: RichGraph, manualEditsSynced?: boolean) =>
+    applyResult(ctx, { prompt: 'edit', baseGraph: previous, result, manualEditsSynced }, sync);
   const shown = () => {
     const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
     return updater([])[0].display;
@@ -171,6 +171,15 @@ describe('layout policy: diagram never arranged by hand', () => {
 
     expect(captureCanvasPositions).toHaveBeenCalledOnce();
     expect(vi.mocked(restoreCanvasPositions).mock.calls[0][2]).toEqual(new Set());
+    expect(renderToModeler).toHaveBeenCalledOnce();
+  });
+
+  it('does not ask to discard manual edits that were already synced into the graph', async () => {
+    const { run, dialogs } = setup({ manualEdits: true });
+
+    await run(insertion(), true);
+
+    expect(dialogs()).toEqual(['Apply structural change?']);
     expect(renderToModeler).toHaveBeenCalledOnce();
   });
 
