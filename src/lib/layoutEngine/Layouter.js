@@ -52,13 +52,11 @@ import {
 } from './layout/ArtifactLayouter.js';
 import {
   sizeAndPositionParticipantsFromMessageAnchors,
-  includeResizableParticipantMessageDocks,
   assignMessageFlowChannelOffsets,
   orderParticipantsByMessageFlow,
   alignParticipantsHorizontally,
   alignParticipantComponentsLeft,
-  getMessageObstacles,
-  routeMessageFlows
+  getMessageObstacles
 } from './layout/CollaborationLayouter.js';
 import {
   layoutExternalLabels,
@@ -66,6 +64,8 @@ import {
 } from './layout/LabelLayouter.js';
 import { layoutGroups } from './layout/GroupLayouter.js';
 import { emitLayout, orientPlaneDockings } from './di/LayoutEmitter.js';
+import { alignParticipantBounds } from './layout/ParticipantAlignment.js';
+import { routeMessageFlowsInChannels } from './layout/MessageFlowRouter.js';
 
 /**
  * Orchestrates greenfield BPMN layout across semantic analysis, placement,
@@ -299,6 +299,8 @@ export class Layouter {
       }
     }
 
+    // Fork (F3): one left edge and width for all pools before the rows are stacked.
+    alignParticipantBounds(participantOrder, layout.shapes, participantLayouts);
     compactParticipantRows(
       participantOrder,
       layout.shapes,
@@ -310,28 +312,18 @@ export class Layouter {
       ...getExpandedChildShapes(layout)
     ]);
     const messageObstacles = getMessageObstacles(collaborationShapes);
-    let participantBoundsChanged;
+    // Fork (F3): the pools already span every dock, so there is nothing to widen after routing.
+    const routes = routeMessageFlowsInChannels(
+      collaboration,
+      layout,
+      collaborationShapes,
+      messageObstacles,
+      messageFlowChannelOffsets
+    );
 
-    do {
-      const routes = routeMessageFlows(
-        collaboration,
-        layout.shapes,
-        collaborationShapes,
-        messageObstacles,
-        messageFlowChannelOffsets
-      );
-
-      for (const [ messageFlow, points ] of routes) {
-        layout.edges.set(messageFlow, points);
-      }
-
-      participantBoundsChanged = includeResizableParticipantMessageDocks(
-        collaboration,
-        layout.shapes,
-        layout.edges,
-        expandableParticipants
-      );
-    } while (participantBoundsChanged);
+    for (const [ messageFlow, points ] of routes) {
+      layout.edges.set(messageFlow, points);
+    }
 
     const artifacts = collaboration.artifacts || [];
     const groups = artifacts.filter(element => is(element, 'bpmn:Group'));

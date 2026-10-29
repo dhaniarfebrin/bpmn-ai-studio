@@ -1,16 +1,14 @@
 import { detour, stepCost, type Avoid } from '../messageRoute';
-import { bendsOf, bottom, contains, inflate, lengthOf, midX, overlaps, right, routeHits, type Box, type Pt } from './geometry';
-import { besideSegment, isFree } from './labels';
-import { placeLabel, type Edge, type Plane, type Shape } from './model';
+import { bendsOf, bottom, contains, inflate, lengthOf, midX, right, routeHits, type Box, type Pt } from './geometry';
+import type { Edge, Shape } from './model';
 
-// Message flows as the library (or the pool restacking) leaves them can run through a pool that is
-// neither their source's nor their target's, on top of a sequence flow or another message flow,
-// right beside one, along a pool or lane border, or across a flow near one of its ends. Only such a
-// flow gets a new route: the cheapest orthogonal one that clears every shape and every other pool,
-// out of its pool, along the gap between pools (or round the side of the pools in between), and
-// in, at least 20 px from every other flow. Its name then sits beside the new route, clear of lines
-// and of pool and lane borders; when no spot is free, the flow keeps its old route. A name that sits
-// on a line or a border, or that the library left out, moves the same way.
+// The message-flow router of the layout engine (layoutEngine/layout/MessageFlowRouter.js), which
+// runs it on every message flow once the pools share one left edge and one width. A route that
+// runs through a pool that is neither its source's nor its target's, on top of a sequence flow or
+// another message flow, right beside one, along a pool or lane border, or across a flow near one of
+// its ends, is replaced by the cheapest orthogonal one that clears every shape and every other
+// pool: out of its pool, along the gap between pools (or round the side of the pools in between),
+// and in, at least 20 px from every other flow.
 
 const BEND = 40;
 // Distance kept from shapes that are not an end (the router adds 4 px to every block).
@@ -20,15 +18,6 @@ const LANE_STEP = 20;
 const CHANNEL = 14;
 
 const isPool = (s: Shape) => s.el.$type === 'bpmn:Participant';
-
-// Every pool is widened later (fitContainers) to one left edge and one width, the span of all
-// pools; routes, docks and names are chosen on that final box already. When fitContainers moves
-// the left edge further out, it moves the routes round the left of the pools with it.
-function bandOf(pool: Shape, pools: Shape[]): Box {
-  const x = Math.min(...pools.map((p) => p.box.x));
-  const r = Math.max(...pools.map((p) => right(p.box)));
-  return { ...pool.box, x, width: r - x };
-}
 
 // Where a flow may dock on the top or bottom of an end: the middle of an event or gateway; along a
 // task or pool, first towards the other end (pool) or the middle (task), then every 20 px aside.
@@ -56,27 +45,23 @@ function routeCost(pts: Pt[], blocks: Box[], avoid: Avoid): number {
   return cost;
 }
 
-const crossesBorder = (rect: Box, boxes: Box[]) => boxes.some((b) => overlaps(rect, b) && !contains(b, rect));
-
-// Beside the segments of the route, in the gaps between pools first.
-function labelSpot(plane: Plane, edge: Edge, containers: Box[], pools: Box[]): Box | undefined {
-  const spots = edge.pts
-    .slice(1)
-    .flatMap((p, i) => besideSegment(edge.pts[i], p, edge.name))
-    .filter((rect) => !crossesBorder(rect, containers) && isFree(plane, rect, edge.id));
-  return spots.find((rect) => !pools.some((b) => overlaps(rect, b))) ?? spots[0];
-}
-
-function route(plane: Plane, edge: Edge, pools: Shape[], others: Edge[]): Pt[] | null {
+// A new route for a message flow, or null when its route is fine as it is (or none is found).
+// `others` are the flows to keep clear of.
+export function messageFlowRoute(
+  plane: { shapes: Shape[] },
+  edge: Pick<Edge, 'pts' | 'source' | 'target'>,
+  pools: Shape[],
+  others: Pick<Edge, 'pts'>[],
+): Pt[] | null {
   const { source: s, target: t } = edge;
   if (!s || !t) return null;
   const poolOf = (shape: Shape) =>
     isPool(shape) ? shape : pools.filter((p) => contains(p.box, shape.box)).sort((a, b) => a.box.height - b.box.height)[0];
   const [sp, tp] = [poolOf(s), poolOf(t)];
   if (!sp || !tp || sp === tp) return null;
-  const sb = isPool(s) ? bandOf(s, pools) : s.box;
-  const tb = isPool(t) ? bandOf(t, pools) : t.box;
-  const bands = pools.map((p) => bandOf(p, pools)).sort((a, b) => a.y - b.y);
+  const sb = s.box;
+  const tb = t.box;
+  const bands = pools.map((p) => p.box).sort((a, b) => a.y - b.y);
   const gaps = bands.slice(1).map((b, i) => (bottom(bands[i]) + b.y) / 2);
   const channels = bands.slice(1).flatMap((b, i) => {
     const [top, low] = [bottom(bands[i]), b.y];
@@ -87,8 +72,7 @@ function route(plane: Plane, edge: Edge, pools: Shape[], others: Edge[]): Pt[] |
   const far = Math.max(...bands.map(right));
   const margins = [0, 1, 2, 3].flatMap((k) => [left - MARGIN - k * LANE_STEP, far + MARGIN + k * LANE_STEP]);
   const containers = plane.shapes.filter((c) => c.container && c.el.$type !== 'bpmn:Group');
-  const rails = containers.flatMap((c): [Pt, Pt][] => {
-    const b = isPool(c) ? bandOf(c, pools) : c.box;
+  const rails = containers.flatMap(({ box: b }): [Pt, Pt][] => {
     const [tl, tr, bl, br] = [{ x: b.x, y: b.y }, { x: right(b), y: b.y }, { x: b.x, y: bottom(b) }, { x: right(b), y: bottom(b) }];
     return [[tl, tr], [bl, br], [tl, bl], [tr, br]];
   });
@@ -98,13 +82,12 @@ function route(plane: Plane, edge: Edge, pools: Shape[], others: Edge[]): Pt[] |
   const skip = (shape: Shape) =>
     shape === s || shape === t || (shape.expanded && (contains(shape.box, s.box) || contains(shape.box, t.box)));
   const shapes = plane.shapes.filter((x) => !x.container && !skip(x)).map((x) => x.box);
-  // Pools in the way are passed round the outside of all pools, as wide as they may become.
-  const inWay = pools.filter((p) => p !== sp && p !== tp);
-  const foreign = inWay.map((p) => ({ ...p.box, x: left, width: far - left }));
+  // Pools in the way are passed round the outside of all pools.
+  const foreign = pools.filter((p) => p !== sp && p !== tp).map((p) => p.box);
   const old = edge.pts;
   // A route 13 px or more from every other flow keeps its place; a new one keeps 20 px from every
   // other flow, and from every other shape when it can.
-  if (routeCost(old, [...shapes, ...inWay.map((p) => bandOf(p, pools))], { ...avoid, apart: 13 }) < Infinity) return null;
+  if (routeCost(old, [...shapes, ...foreign], { ...avoid, apart: 13 }) < Infinity) return null;
   const sxs = docks(s, sb, midX(tb), isPool(s) ? undefined : old[0].x);
   const txs = docks(t, tb, midX(sb), isPool(t) ? undefined : old[old.length - 1].x);
   const blocks = [...shapes, ...foreign];
@@ -116,31 +99,4 @@ function route(plane: Plane, edge: Edge, pools: Shape[], others: Edge[]): Pt[] |
     detour(sxs, txs, sb, tb, blocks, gaps, false, avoid) ??
     detour(sxs, txs, sb, tb, blocks, gaps, true, avoid);
   return cost(found) < Infinity ? found : null;
-}
-
-export function routeMessageFlows(plane: Plane): void {
-  const pools = plane.shapes.filter(isPool);
-  const flows = plane.edges.filter((e) => e.el.$type === 'bpmn:MessageFlow');
-  if (pools.length < 2 || flows.length === 0) return;
-  const containers = plane.shapes.filter((c) => c.container && c.el.$type !== 'bpmn:Group').map((c) => (isPool(c) ? bandOf(c, pools) : c.box));
-  const poolBoxes = pools.map((p) => bandOf(p, pools));
-  const done = new Set<Edge>();
-  // Each flow keeps clear of every other flow except the message flows still to come, so a second
-  // run over the result finds the same routes.
-  for (const edge of flows) {
-    const others = plane.edges.filter((e) => e !== edge && (e.el.$type !== 'bpmn:MessageFlow' || done.has(e)));
-    done.add(edge);
-    const next = route(plane, edge, pools, others);
-    const room = plane.labels.get(edge.id);
-    const old = edge.pts;
-    if (next) edge.pts = next;
-    const needsSpot = !!edge.name && (!!next || !room || crossesBorder(room, containers) || !isFree(plane, room, edge.id));
-    const spot = needsSpot ? labelSpot(plane, edge, containers, poolBoxes) : undefined;
-    if (needsSpot && !spot) {
-      edge.pts = old;
-      continue;
-    }
-    if (next) plane.movedEdges.add(edge);
-    if (spot) placeLabel(plane, edge.id, edge.pe, spot);
-  }
 }

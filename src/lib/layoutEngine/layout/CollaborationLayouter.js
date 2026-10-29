@@ -871,47 +871,6 @@ export function sizeAndPositionParticipantsFromMessageAnchors(
   }
 }
 
-export function includeResizableParticipantMessageDocks(
-    collaboration,
-    participantShapes,
-    edges,
-    expandableParticipants) {
-  let changed = false;
-
-  for (const messageFlow of collaboration.messageFlows || []) {
-    const points = edges.get(messageFlow);
-
-    if (!points?.length) {
-      continue;
-    }
-
-    for (const [ endpoint, dock ] of [
-      [ messageFlow.sourceRef, points[0] ],
-      [ messageFlow.targetRef, points.at(-1) ]
-    ]) {
-      if (!is(endpoint, 'bpmn:Participant') || !expandableParticipants.has(endpoint)) {
-        continue;
-      }
-
-      const participantBounds = participantShapes.get(endpoint);
-      const previousX = participantBounds.x;
-      const previousWidth = participantBounds.width;
-
-      includeHorizontalRange(
-        participantBounds,
-        dock.x - PARTICIPANT_HEADER_WIDTH,
-        dock.x + PARTICIPANT_HEADER_WIDTH
-      );
-
-      changed = changed ||
-        participantBounds.x !== previousX ||
-        participantBounds.width !== previousWidth;
-    }
-  }
-
-  return changed;
-}
-
 function constrainParticipantDockX(x, participantBounds) {
   return Math.max(
     participantBounds.x + PARTICIPANT_HEADER_WIDTH,
