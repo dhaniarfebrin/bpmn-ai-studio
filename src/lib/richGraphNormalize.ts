@@ -24,7 +24,7 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   // Runs first so elements without a laneId (rule 3) land in the new lane. With several pools
   // and no lanes an element cannot be tied to a pool, so those graphs are left as they are.
   // A black box never gets a lane; the one remaining pool of a lane-less graph does.
-  const added = addPoolForBlackBoxes(graph, nextFreeId);
+  const added = addPoolForBlackBoxes(graph);
   if (added) warnings.push({ code: 'missing-pool', message: added });
   const processPools = (graph.pools ?? []).filter((pool) => !pool.blackBox);
   const soleLanelessPool = processPools.length === 1 && (graph.lanes ?? []).length === 0;

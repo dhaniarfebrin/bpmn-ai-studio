@@ -16,6 +16,9 @@ export async function autoLayoutXml(
   xml: string,
   opts: { timeoutMs?: number } = {},
 ): Promise<AutoLayoutResult> {
+  // bpmn-auto-layout rejects a collaboration without a process. Black boxes only is valid, and the
+  // renderer already stacks those bands in declared order, so there is nothing to lay out.
+  if (!/<bpmn:process[\s>]/.test(xml)) return { ok: true, xml, warnings: [] };
   const result = await layoutXml(xml, opts);
   if (!result.ok) return result;
   const ordered = await restoreParticipantOrder(result.xml);

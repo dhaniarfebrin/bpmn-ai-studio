@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { autoLayoutXml } from './autoLayout';
 import { importBpmnXml } from './bpmnImport';
 import fixture from './fixtures/black-box-pool.bpmn?raw';
+import onlyBoxes from './fixtures/black-box-only.bpmn?raw';
 import { graphToXml } from './graphToXml';
 import { validateLayoutXml } from './layoutValidate';
 import { normalizeRichGraph } from './richGraphNormalize';
+import { validateGraphSemantics } from './semanticValidate';
 import { richGraphToRenderGraph } from './richGraphToRender';
 import { blackBoxGraph as graph, participantShapes } from './testing/blackBoxGraph';
 
@@ -157,5 +159,73 @@ describe('black-box pools: layout', () => {
     expect(layout.ok).toBe(true);
     if (!layout.ok) return;
     expect(await validateLayoutXml(layout.xml)).toEqual({ ok: true, issues: [] });
+  });
+});
+
+describe('black-box pools: a collaboration of black boxes only', () => {
+  const errors = (g: Parameters<typeof normalizeRichGraph>[0]) =>
+    validateGraphSemantics(normalizeRichGraph(g).graph).filter((i) => i.severity === 'error');
+
+  it('imports as a graph with no elements, only black-box pools and their message flows', async () => {
+    const { graph: imported } = await importBpmnXml(onlyBoxes, 'boxes.bpmn');
+    expect(imported.pools).toEqual([
+      { id: 'P1', name: 'Shop', blackBox: true },
+      { id: 'P2', name: 'Client', blackBox: true },
+    ]);
+    expect(imported.elements).toEqual([]);
+    expect(imported.lanes).toBeUndefined();
+    expect(imported.flows).toEqual([{ id: 'm1', from: 'P2', to: 'P1', kind: 'message', label: 'Order' }]);
+    // No process in the file: the graph's own process is a placeholder named after the file.
+    expect(imported.process).toEqual({ id: 'Process_1', name: 'boxes', kind: 'collaboration' });
+    expect(errors(imported)).toEqual([]);
+  });
+
+  it('a single black box imports too; a file with no process and no participants still fails', async () => {
+    const single = onlyBoxes
+      .replace(/ *<bpmn:participant id="P2"[^>]*\/>\n/, '')
+      .replace(/ *<bpmn:messageFlow[^>]*\/>\n/, '');
+    const { graph: imported } = await importBpmnXml(single, 'one.bpmn');
+    expect(imported.pools).toEqual([{ id: 'P1', name: 'Shop', blackBox: true }]);
+    const empty =
+      '<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"/>';
+    await expect(importBpmnXml(empty, 'x.bpmn')).rejects.toThrow(/no bpmn:process found/);
+  });
+
+  it('an annotation in a black-box-only collaboration has no process to join and is reported as skipped', async () => {
+    const xml = onlyBoxes.replace(
+      '<bpmn:messageFlow',
+      '<bpmn:textAnnotation id="A1"><bpmn:text>note</bpmn:text></bpmn:textAnnotation>\n    <bpmn:messageFlow',
+    );
+    const { graph: imported, skipped } = await importBpmnXml(xml, 'boxes.bpmn');
+    expect(imported.elements).toEqual([]);
+    expect(skipped).toEqual(['bpmn:TextAnnotation A1 skipped: a diagram of black boxes has no process to hold it']);
+  });
+
+  it('renders back as participants without a process, stacked in declared order, and round-trips', async () => {
+    const { graph: imported } = await importBpmnXml(onlyBoxes, 'boxes.bpmn');
+    const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(imported).graph));
+    expect(xml).not.toMatch(/NaN|Infinity/);
+    expect(xml).not.toContain('<bpmn:process ');
+    const { participants, shapes } = await participantShapes(xml);
+    expect(participants.map((p) => [p.name, !!p.processRef])).toEqual([['Shop', false], ['Client', false]]);
+    const [shop, client] = participants.map((p) => shapes.get(p.id)!);
+    expect(client.y).toBeGreaterThanOrEqual(shop.y + shop.height);
+    expect(client.width).toBe(shop.width);
+    const again = (await importBpmnXml(xml, 'canvas.bpmn')).graph;
+    expect(again.pools?.map((pool) => [pool.name, !!pool.blackBox])).toEqual([['Shop', true], ['Client', true]]);
+    expect(again.flows.map((flow) => [flow.from, flow.to])).toEqual([[again.pools![1].id, again.pools![0].id]]);
+  });
+
+  it('a lone black box renders as a collaboration, and auto-layout accepts the rendered bands as they are', async () => {
+    const { graph: imported } = await importBpmnXml(onlyBoxes, 'boxes.bpmn');
+    const lone = { ...imported, pools: [imported.pools![0]], flows: [] };
+    const loneXml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(lone).graph));
+    expect((await participantShapes(loneXml)).participants.map((p) => p.name)).toEqual(['Shop']);
+    for (const graph of [imported, lone]) {
+      const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph).graph));
+      const layout = await autoLayoutXml(xml);
+      expect(layout).toEqual({ ok: true, xml, warnings: [] });
+      expect(await validateLayoutXml(xml)).toEqual({ ok: true, issues: [] });
+    }
   });
 });

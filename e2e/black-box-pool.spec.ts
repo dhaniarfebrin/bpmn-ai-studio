@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { NESTED_LANES_FIXTURE, chatLength, openApp, send, waitAssistant } from './helpers';
 
@@ -7,6 +8,12 @@ const storedPools = (page: Page) =>
   page.evaluate(() => {
     const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
     return (graph.pools ?? []) as { id: string; name: string; blackBox?: boolean }[];
+  });
+
+const storedLanePools = (page: Page) =>
+  page.evaluate(() => {
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    return [...new Set((graph.lanes ?? []).map((lane: { poolId?: string }) => lane.poolId))];
   });
 
 const diagnostics = (page: Page) =>
@@ -34,6 +41,9 @@ test('an empty pool added by chat is a black box: a full-width band with no lane
 
   const pools = await storedPools(page);
   expect(pools.find((pool) => pool.name === 'Client')?.blackBox).toBe(true);
+  // The reply held only the black box: the app stores the process pool next to it, lanes inside.
+  expect(pools.map((pool) => [pool.id, !!pool.blackBox])).toEqual([['Pool_nested_lanes', false], ['pool_client', true]]);
+  expect(await storedLanePools(page)).toEqual(['Pool_nested_lanes']);
 
   const client = await participants(page).filter({ hasText: 'Client' }).boundingBox();
   const main = await participants(page).filter({ hasNotText: 'Client' }).first().boundingBox();
@@ -97,4 +107,63 @@ test('an empty pool drawn on the canvas syncs and stays a black box through a ch
   const log = await diagnostics(page);
   expect(log).not.toContain('has no processRef');
   expect(log).not.toContain('Manual canvas sync failed');
+});
+
+// The pool for the process used to exist only in render and compare. The first manual edit then
+// found a pool the stored graph lacked and reconciled it in as "Participant_1".
+test('a manual edit after adding a black box keeps the stored process pool', async ({ page }) => {
+  await importNestedLanes(page);
+  const before = await chatLength(page);
+  await send(page, 'add an empty pool named Client');
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply change' }).click();
+  await waitAssistant(page, before);
+  await expect(participants(page)).toHaveCount(2);
+
+  const task = page.locator('g.djs-shape[data-element-id="review"]').first();
+  const box = await task.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) return;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
+    .toBe(true);
+
+  const next = await chatLength(page);
+  await send(page, 'rename the pool Client to Customer');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Preserve manual positions?');
+  await dialog.getByRole('button', { name: 'Apply and preserve positions' }).click();
+  await waitAssistant(page, next);
+
+  const pools = await storedPools(page);
+  expect(pools.map((pool) => [pool.id, pool.name])).toEqual([
+    ['Pool_nested_lanes', 'nested-lanes'],
+    ['pool_client', 'Customer'],
+  ]);
+  expect(await storedLanePools(page)).toEqual(['Pool_nested_lanes']);
+});
+
+// A file whose participants are all black boxes has no process. It used to fail with
+// "no bpmn:process found"; now it imports as two bands and a message flow between them.
+test('a file of black boxes only imports and renders as stacked bands without a warning', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/black-boxes-only.bpmn'));
+  await expect(participants(page)).toHaveCount(2);
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .toBe(true);
+
+  const pools = await storedPools(page);
+  expect(pools.map((pool) => [pool.name, !!pool.blackBox])).toEqual([['Shop', true], ['Client', true]]);
+  const first = await participants(page).nth(0).boundingBox();
+  const second = await participants(page).nth(1).boundingBox();
+  expect(first && second && first.y + first.height <= second.y + 1).toBe(true);
+  if (first && second) expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(2);
+  await expect(page.locator('g.djs-connection[data-element-id="m1"]')).toHaveCount(1);
+  await expect(page.locator('.bg-amber-50')).toHaveCount(0);
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+  expect(await diagnostics(page)).not.toContain('no bpmn:process');
 });

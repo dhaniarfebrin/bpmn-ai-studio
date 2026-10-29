@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="Collab">
+    <bpmn:participant id="P1" name="Shop" />
+    <bpmn:participant id="P2" name="Client" />
+    <bpmn:messageFlow id="m1" name="Order" sourceRef="P2" targetRef="P1" />
+  </bpmn:collaboration>
+</bpmn:definitions>
