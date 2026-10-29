@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelSize } from './labelText';
+import { labelBreaksWord, labelSize, labelSizes } from './labelText';
 
 // Sizes measured in Chromium with bpmn-js 18 (label element bounds and drawn lines).
 describe('labelSize', () => {
@@ -45,6 +45,47 @@ describe('labelSize', () => {
       const { width, height } = labelSize(text);
       expect(width).toBeGreaterThan(0);
       expect(height).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('labelSizes', () => {
+  it('gives "Application received" one line instead of the "Applicatio" / "n received" bpmn-js draws at 90 px', () => {
+    // Wrapped at 90 px the box is 54 px wide (the width of "Application"); drawn again in that box,
+    // bpmn-js finds no space within its character budget and cuts the word.
+    expect(labelSize('Application received')).toEqual({ width: 54, height: 27 });
+    expect(labelBreaksWord('Application received', 54)).toBe(true);
+    expect(labelSizes('Application received')).toEqual([{ width: 99, height: 14 }]);
+    expect(labelBreaksWord('Application received', 99)).toBe(false);
+  });
+
+  it('prefers one wide line over three narrow ones, and keeps the narrow box as a fallback', () => {
+    expect(labelSizes('Kuota Tidak Cukup')).toEqual([
+      { width: 94, height: 14 },
+      { width: 59, height: 40 },
+    ]);
+    expect(labelSizes('Approved by manager?')[0]).toEqual({ width: 115, height: 14 });
+  });
+
+  it('keeps the usual two-line label at 90 px first', () => {
+    expect(labelSizes('Amount over the limit?')[0]).toEqual(labelSize('Amount over the limit?'));
+    expect(labelSizes('Mulai')).toEqual([labelSize('Mulai')]);
+  });
+
+  it('gives a word wider than every box a box of its own width', () => {
+    const word = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
+    expect(labelBreaksWord(word, 90)).toBe(true);
+    const [size] = labelSizes(word);
+    expect(size.height).toBe(14);
+    expect(labelBreaksWord(word, size.width)).toBe(false);
+  });
+
+  it('only offers boxes bpmn-js keeps as they are when it reads them back', () => {
+    for (const text of ['Waiting on customer', 'Kirim Notifikasi Kuota Tidak Cukup Kepada Karyawan', 'Job offer accepted', 'a\nb']) {
+      for (const size of labelSizes(text)) {
+        expect(labelSize(text, size.width), text).toEqual(size);
+        expect(labelBreaksWord(text, size.width), text).toBe(false);
+      }
     }
   });
 });

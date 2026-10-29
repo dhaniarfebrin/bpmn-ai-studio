@@ -1,6 +1,6 @@
 import { bottom, contains, inflate, midX, midY, overlaps, right, routeHits, type Box, type Pt } from './geometry';
-import { labelSize } from './labelText';
-import { labelledShape, placeLabel, type Plane, type Shape } from './model';
+import { labelSizes, type LabelSize } from './labelText';
+import { labelledShape, placeLabel, type Edge, type Plane, type Shape } from './model';
 
 const GAP = 7;
 const SIDE = 5;
@@ -16,10 +16,10 @@ export function isFree(plane: Plane, rect: Box, ownId: string): boolean {
   );
 }
 
-// Smallest lane, pool or open subprocess around the shape: its label should stay inside.
-function homeOf(plane: Plane, shape: Shape): Box | undefined {
+// Smallest lane, pool or open subprocess around a box: a label there should stay inside.
+function homeOf(plane: Plane, box: Box): Box | undefined {
   const homes = plane.shapes.filter(
-    (s) => ((s.container && s.el.$type !== 'bpmn:Group') || s.expanded) && contains(s.box, shape.box),
+    (s) => ((s.container && s.el.$type !== 'bpmn:Group') || s.expanded) && contains(s.box, box),
   );
   return homes.sort((a, b) => a.box.width * a.box.height - b.box.width * b.box.height)[0]?.box;
 }
@@ -27,8 +27,7 @@ function homeOf(plane: Plane, shape: Shape): Box | undefined {
 // Below the shape, else above, else to the right, else to the left, and last beside the line that
 // leaves the middle of the top or bottom. bpmn-js keeps the middle and the top of a label box, so
 // below never depends on how many lines the text takes.
-function aroundShape(b: Box, text: string): Box[] {
-  const { width, height } = labelSize(text);
+function aroundShape(b: Box, { width, height }: LabelSize): Box[] {
   const across = midX(b) - width / 2;
   const beside = (y: number) => [
     { x: midX(b) + SIDE, y, width, height },
@@ -44,10 +43,26 @@ function aroundShape(b: Box, text: string): Box[] {
   ];
 }
 
-// Beside the first segment of a route: right then left of a vertical one, above then below a
-// horizontal one.
+// Every spot in turn, each in every size of one or two lines the text can take (best size first);
+// only then the narrow sizes of three lines or more, so a wide one-line label beside a shape beats
+// a tall narrow one below it.
+const TWO_LINES = 27;
+const inSizes = (text: string, spots: (size: LabelSize) => Box[]): Box[] => {
+  const sizes = labelSizes(text);
+  const tiers = [sizes.filter((s) => s.height <= TWO_LINES), sizes.filter((s) => s.height > TWO_LINES)];
+  return tiers.flatMap((tier) => {
+    const all = tier.map(spots);
+    return all.length > 0 ? all[0].flatMap((_, i) => all.map((options) => options[i])) : [];
+  });
+};
+
+// Beside a segment of a route: right then left of a vertical one, above then below a horizontal
+// one.
 export function besideSegment(a: Pt, b: Pt, text: string): Box[] {
-  const { width, height } = labelSize(text);
+  return inSizes(text, (size) => besideSegmentIn(a, b, size));
+}
+
+function besideSegmentIn(a: Pt, b: Pt, { width, height }: LabelSize): Box[] {
   if (Math.abs(a.x - b.x) < 0.5) {
     const y = (a.y + b.y) / 2 - height / 2;
     return [
@@ -64,16 +79,24 @@ export function besideSegment(a: Pt, b: Pt, text: string): Box[] {
 
 // The first free spot for the label of `shape`, inside its lane or pool when one allows it.
 export function labelSpot(plane: Plane, shape: Shape): Box | undefined {
-  const spots = aroundShape(shape.box, shape.el.name ?? '');
-  const home = homeOf(plane, shape);
+  const spots = inSizes(shape.el.name ?? '', (size) => aroundShape(shape.box, size));
+  const home = homeOf(plane, shape.box);
   const free = spots.filter((spot) => isFree(plane, spot, shape.id));
   return free.find((s) => !home || contains(home, s)) ?? free[0];
 }
 
+export const isBranch = (edge: Edge) =>
+  edge.el.$type === 'bpmn:SequenceFlow' && !!edge.name && !!edge.source?.el.$type.endsWith('Gateway');
+
 // A flow name on a shape, a line or another name moves beside its route: the first free spot
-// along the segments, from the start of the flow.
+// along the segments, from the start of the flow. Branch names of gateways come off the plane;
+// placeBranchLabels puts them back once the other labels are placed.
 export function placeEdgeLabels(plane: Plane): void {
   for (const edge of plane.edges) {
+    if (isBranch(edge)) {
+      plane.labels.delete(edge.id);
+      continue;
+    }
     const room = plane.labels.get(edge.id);
     if (!edge.name || !room || isFree(plane, room, edge.id)) continue;
     const spot = edge.pts

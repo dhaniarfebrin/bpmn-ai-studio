@@ -1,5 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { settleArtifacts } from './polishLayout/artifacts';
+import { placeBranchLabels } from './polishLayout/branchLabels';
 import { untangleGateways } from './polishLayout/gateways';
 import { clashingLabels, placeEdgeLabels, placeShapeLabels } from './polishLayout/labels';
 import { readPlanes, writeBack, type Moddle } from './polishLayout/model';
@@ -32,6 +33,7 @@ async function attempt(xml: string, branches: boolean, repairs: boolean): Promis
     if (branches) untangleGateways(plane);
     placeEdgeLabels(plane);
     placeShapeLabels(plane);
+    placeBranchLabels(plane);
   }
   if (planes.some((plane, i) => [...clashingLabels(plane)].some((id) => !clashed[i].has(id)))) return null;
   if (!writeBack(planes, moddle)) return null;

@@ -58,9 +58,10 @@ export function hasExternalLabel(type: string): boolean {
 export const labelledShape = (shape: Shape) =>
   !shape.container && hasExternalLabel(shape.el.$type) && (shape.el.name ?? '').trim() !== '';
 
-// bpmn-js keeps the middle of a label box and its top edge, then sizes it from the text.
+// bpmn-js keeps the middle of a label box and its top edge, then sizes it from the text, which it
+// wraps at the box's width (at least 90 px).
 export function drawnLabel(bounds: Box, text: string): Box {
-  const size = labelSize(text);
+  const size = labelSize(text, bounds.width);
   return { x: Math.round(midX(bounds) - size.width / 2), y: bounds.y, ...size };
 }
 

@@ -42,7 +42,7 @@ async function inspect(xml: string) {
       const info = names.get(id);
       const label = (pe.label as Loose | undefined)?.bounds as Box | undefined;
       if (label && info?.name) {
-        const size = labelSize(info.name);
+        const size = labelSize(info.name, label.width);
         labels.push({ id, room: { x: label.x + label.width / 2 - size.width / 2, y: label.y, ...size } });
       }
       if (pe.$type === 'bpmndi:BPMNShape' && info && !/Participant|Lane|SubProcess/.test(info.type)) {

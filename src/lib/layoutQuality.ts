@@ -1,7 +1,10 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { validateLayoutXml } from './layoutValidate';
-import { bendsOf, contains, crossings, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
-import { list, readPlanes, type Edge, type El, type Plane, type Shape } from './polishLayout/model';
+import { bendsOf, contains, crossings, inflate, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
+import { branchSegment } from './polishLayout/branchLabels';
+import { labelBreaksWord } from './polishLayout/labelText';
+import { isBranch } from './polishLayout/labels';
+import { labelledShape, list, readPlanes, type Edge, type El, type Plane, type Shape } from './polishLayout/model';
 
 // Metrics on a laid-out diagram, for the layout corpus test. Hard defects make a diagram wrong or
 // hard to read and should never happen; soft metrics are things to keep low. Labels are measured
@@ -16,6 +19,7 @@ export interface LayoutQuality {
     labelOverShape: number;
     nodeOutsideLane: number;
     participantOrder: number;
+    labelBreaksWord: number;
   };
   soft: {
     labelOverLabel: number;
@@ -23,6 +27,9 @@ export interface LayoutQuality {
     gatewaySharedLines: number;
     crossings: number;
     bends: number;
+    branchLabelFar: number;
+    labelOnBorder: number;
+    labelTall: number;
   };
   area: number;
   // One line per hard defect: "<metric> <ids>".
@@ -120,6 +127,42 @@ const within = (inner: Box, outer: Box, tol: number) =>
   inner.x + inner.width <= outer.x + outer.width + tol &&
   inner.y + inner.height <= outer.y + outer.height + tol;
 
+const BRANCH_LABEL_REACH = 30;
+const BORDER_BAND = 5;
+const TWO_LINES = 27;
+
+// Branch names more than 30 px from where their branch starts, labels on (or within 5 px of) a lane
+// or pool border, labels of three lines or more, and (hard) labels that bpmn-js draws with a word
+// cut in two.
+function measureLabels(plane: Plane, q: LayoutQuality): void {
+  const note = (metric: 'branchLabelFar' | 'labelOnBorder' | 'labelTall', id: string) => {
+    q.soft[metric] += 1;
+    q.notes.push(`${metric} ${id}`);
+  };
+  for (const edge of plane.edges.filter(isBranch)) {
+    const box = plane.labels.get(edge.id);
+    if (!box) continue;
+    const [a] = branchSegment(plane, edge);
+    const dx = Math.max(box.x - a.x, 0, a.x - box.x - box.width);
+    const dy = Math.max(box.y - a.y, 0, a.y - box.y - box.height);
+    if (Math.hypot(dx, dy) > BRANCH_LABEL_REACH) note('branchLabelFar', edge.id);
+  }
+  const borders = plane.shapes.filter((s) => s.el.$type === 'bpmn:Participant' || s.el.$type === 'bpmn:Lane');
+  for (const [id, box] of labelBoxes(plane)) {
+    const band = inflate(box, BORDER_BAND);
+    if (borders.some((c) => overlaps(band, c.box) && !contains(c.box, band))) note('labelOnBorder', id);
+    if (box.height > TWO_LINES) note('labelTall', id);
+  }
+  const named = [...plane.shapes.filter(labelledShape), ...plane.edges.filter((e) => e.name)];
+  for (const { id, el, pe } of named) {
+    const bounds = (pe.label as El | undefined)?.bounds as Box | undefined;
+    if (bounds && labelBreaksWord(el.name as string, bounds.width)) {
+      q.hard.labelBreaksWord += 1;
+      q.defects.push(`labelBreaksWord ${id}`);
+    }
+  }
+}
+
 function measurePlane(plane: Plane, owner: Map<string, string>, q: LayoutQuality): void {
   const flag = (metric: keyof LayoutQuality['hard'], detail: string) => {
     q.hard[metric] += 1;
@@ -178,6 +221,8 @@ function measurePlane(plane: Plane, owner: Map<string, string>, q: LayoutQuality
     q.notes.push(`gatewaySharedLines ${id}`);
   }
 
+  measureLabels(plane, q);
+
   // Lanes are checked by validateLayoutXml; here every node of a pool's process must sit in the pool.
   for (const s of shapes) {
     const pool = byId.get(owner.get(s.id) ?? '');
@@ -206,8 +251,18 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       labelOverShape: 0,
       nodeOutsideLane: 0,
       participantOrder: 0,
+      labelBreaksWord: 0,
     },
-    soft: { labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 },
+    soft: {
+      labelOverLabel: 0,
+      labelOverEdge: 0,
+      gatewaySharedLines: 0,
+      crossings: 0,
+      bends: 0,
+      branchLabelFar: 0,
+      labelOnBorder: 0,
+      labelTall: 0,
+    },
     area: 0,
     defects: [],
     notes: [],
