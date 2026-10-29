@@ -216,6 +216,68 @@ export function routeMessageFlow(
   ]);
 }
 
+// Fork (F6, not upstream): a pool that has to sit further right to straighten a message flow is
+// stretched instead of moved. Upstream translated the whole pool, which put its start event in the
+// middle of the pool; now everything left of the aligned endpoint stays and everything from it on
+// moves right, so a process still starts at the left edge. A stretch is { threshold, dx }: shapes
+// whose centre is right of `threshold` (a gap between two columns) and route points right of it
+// move by `dx`, and the pool widens by `dx`. Moving a pool left is still a plain translation.
+export function stretchShift(stretch, x) {
+  return x >= stretch.threshold ? stretch.dx : 0;
+}
+
+export function stretchParticipantLayout(participantBounds, layout, stretch, top = true) {
+  if (top) {
+    participantBounds.width += stretch.dx;
+  }
+
+  for (const [ element, rect ] of layout.shapes) {
+    if (top && is(element, 'bpmn:Lane')) {
+      rect.width += stretch.dx;
+    } else {
+      rect.x += stretchShift(stretch, rect.x + rect.width / 2);
+    }
+  }
+
+  for (const points of layout.edges.values()) {
+    for (const routePoint of points) {
+      routePoint.x += stretchShift(stretch, routePoint.x);
+    }
+  }
+
+  for (const child of layout.children) {
+    if (child.emitInParent) {
+      stretchParticipantLayout(participantBounds, child, stretch, false);
+    }
+  }
+}
+
+// The gap between the shapes of `participant` left of `centerX` and those from it on, or null when
+// nothing lies left of it or a shape (a wide subprocess, a boundary event off its host's centre)
+// spans the cut.
+function findStretchThreshold(participant, centerX, collaboration, endpointShapes) {
+  let leftEnd = -Infinity;
+  let rightStart = Infinity;
+
+  for (const [ element, rect ] of endpointShapes) {
+    if (
+      is(element, 'bpmn:Participant') ||
+      is(element, 'bpmn:Lane') ||
+      findEndpointParticipant(element, collaboration) !== participant
+    ) {
+      continue;
+    }
+
+    if (rect.x + rect.width / 2 < centerX) {
+      leftEnd = Math.max(leftEnd, rect.x + rect.width);
+    } else {
+      rightStart = Math.min(rightStart, rect.x);
+    }
+  }
+
+  return leftEnd === -Infinity || leftEnd >= rightStart ? null : (leftEnd + rightStart) / 2;
+}
+
 export function alignParticipantsHorizontally(
     collaboration,
     participantShapes,
@@ -245,15 +307,23 @@ export function alignParticipantsHorizontally(
     return [ participant, participantShapes.get(participant).x ];
   }));
   const positions = new Map(initialPositions);
+  const stretches = new Map();
   const scoreCache = new Map();
-  const scorePositions = candidatePositions => {
+  const scorePositions = (candidatePositions, candidateStretches) => {
     const key = participants
-      .map(participant => candidatePositions.get(participant))
+      .map(participant => {
+        const stretch = candidateStretches.get(participant);
+
+        return stretch
+          ? `${candidatePositions.get(participant)}s${stretch.threshold}s${stretch.dx}`
+          : candidatePositions.get(participant);
+      })
       .join(':');
 
     if (!scoreCache.has(key)) {
       scoreCache.set(key, horizontalAlignmentScore(
         candidatePositions,
+        candidateStretches,
         initialPositions,
         collaboration,
         participantShapes,
@@ -293,7 +363,7 @@ export function alignParticipantsHorizontally(
   });
 
   if (!endpointRecords.length) {
-    return positions;
+    return { positions, stretches };
   }
 
   const localIntervals = new Map();
@@ -319,68 +389,154 @@ export function alignParticipantsHorizontally(
     );
   }
 
-  let currentScore = scorePositions(positions);
+  // Where an endpoint's centre is now: `offset` right of its pool's initial left edge, moved by the
+  // pool's translation or, from the stretch's threshold on, its stretch.
+  const centerNow = (participant, element, offset) => {
+    const stretch = stretches.get(participant);
+    const initialCenter = initialPositions.get(participant) + offset;
+
+    if (!stretch || is(element, 'bpmn:Participant')) {
+      return positions.get(participant) + offset;
+    }
+
+    return initialCenter + stretchShift(stretch, initialCenter);
+  };
+
+  let currentScore = scorePositions(positions, stretches);
   let changed;
 
   do {
     changed = false;
 
     for (const participant of movableParticipants) {
-      const candidates = [ positions.get(participant) ];
+      const candidates = [];
+      // Aligns `ownElement` (of `participant`) with `otherElement`: `participant` is stretched at it
+      // when that moves it right, else the other pool is stretched at its endpoint. A pool is only
+      // moved as a whole where it cannot be stretched (the endpoint is its first column, or a
+      // shape spans the cut), as upstream did.
+      const addCandidate = (ownElement, ownOffset, otherParticipant, otherElement, otherOffset) => {
+        const ownInitial = initialPositions.get(participant) + ownOffset;
+        const otherInitial = initialPositions.get(otherParticipant) + otherOffset;
+        const dx = Math.round(centerNow(otherParticipant, otherElement, otherOffset) - ownInitial);
+        const otherDx = Math.round(centerNow(participant, ownElement, ownOffset) - otherInitial);
+        const stretchThreshold = (candidateParticipant, element, initialCenter, amount) => {
+          if (!candidateParticipant.processRef || amount <= 0 || is(element, 'bpmn:Participant')) {
+            return null;
+          }
+
+          return findStretchThreshold(candidateParticipant, initialCenter, collaboration, endpointShapes);
+        };
+        const ownThreshold = stretchThreshold(participant, ownElement, ownInitial, dx);
+
+        if (ownThreshold !== null) {
+          candidates.push({
+            who: participant,
+            x: initialPositions.get(participant),
+            stretch: { threshold: ownThreshold, dx }
+          });
+          return;
+        }
+
+        const otherThreshold = dx <= 0
+          ? stretchThreshold(otherParticipant, otherElement, otherInitial, otherDx)
+          : null;
+
+        if (otherThreshold !== null) {
+          candidates.push({
+            who: otherParticipant,
+            x: initialPositions.get(otherParticipant),
+            stretch: { threshold: otherThreshold, dx: otherDx }
+          });
+          return;
+        }
+
+        candidates.push({
+          who: participant,
+          x: initialPositions.get(participant) + dx,
+          stretch: undefined
+        });
+      };
 
       for (const record of endpointRecords) {
         if (record.sourceParticipant === participant) {
           for (const sourceOffset of localIntervals.get(record.source)) {
             for (const targetOffset of localIntervals.get(record.target)) {
-              candidates.push(Math.round(
-                positions.get(record.targetParticipant) +
-                targetOffset -
-                sourceOffset
-              ));
+              addCandidate(
+                record.source,
+                sourceOffset,
+                record.targetParticipant,
+                record.target,
+                targetOffset
+              );
             }
           }
         } else if (record.targetParticipant === participant) {
           for (const sourceOffset of localIntervals.get(record.source)) {
             for (const targetOffset of localIntervals.get(record.target)) {
-              candidates.push(Math.round(
-                positions.get(record.sourceParticipant) +
-                sourceOffset -
-                targetOffset
-              ));
+              addCandidate(
+                record.target,
+                targetOffset,
+                record.sourceParticipant,
+                record.source,
+                sourceOffset
+              );
             }
           }
         }
       }
 
-      let bestPosition = positions.get(participant);
-      let bestScore = currentScore;
+      const sameState = (who, candidate) => {
+        const stretch = stretches.get(who);
 
-      for (const candidate of [ ...new Set(candidates) ]) {
-        if (candidate === positions.get(participant)) {
+        return candidate.x === positions.get(who) &&
+          candidate.stretch?.threshold === stretch?.threshold &&
+          candidate.stretch?.dx === stretch?.dx;
+      };
+      let best = null;
+      let bestScore = currentScore;
+      const tried = new Set();
+
+      for (const candidate of candidates) {
+        const key = `${candidate.who.id}:${candidate.x}:${candidate.stretch?.threshold}:${candidate.stretch?.dx}`;
+
+        if (tried.has(key) || sameState(candidate.who, candidate)) {
           continue;
         }
 
+        tried.add(key);
+
         const candidatePositions = new Map(positions);
+        const candidateStretches = new Map(stretches);
 
-        candidatePositions.set(participant, candidate);
+        candidatePositions.set(candidate.who, candidate.x);
+        if (candidate.stretch) {
+          candidateStretches.set(candidate.who, candidate.stretch);
+        } else {
+          candidateStretches.delete(candidate.who);
+        }
 
-        const candidateScore = scorePositions(candidatePositions);
+        const candidateScore = scorePositions(candidatePositions, candidateStretches);
 
         if (compareScores(candidateScore, bestScore) < 0) {
-          bestPosition = candidate;
+          best = candidate;
           bestScore = candidateScore;
         }
       }
 
-      if (bestPosition !== positions.get(participant)) {
-        positions.set(participant, bestPosition);
+      if (best) {
+        positions.set(best.who, best.x);
+        if (best.stretch) {
+          stretches.set(best.who, best.stretch);
+        } else {
+          stretches.delete(best.who);
+        }
         currentScore = bestScore;
         changed = true;
       }
     }
   } while (changed);
 
-  return positions;
+  return { positions, stretches };
 }
 
 export function alignParticipantComponentsLeft(collaboration, participantShapes) {
@@ -467,6 +623,7 @@ function getLocalHorizontalInterval(
 
 function horizontalAlignmentScore(
     positions,
+    stretches,
     initialPositions,
     collaboration,
     participantShapes,
@@ -477,6 +634,17 @@ function horizontalAlignmentScore(
     expandableParticipants) {
   const translatedShapes = new Map([ ...endpointShapes ].map(([ element, rect ]) => {
     const participant = findEndpointParticipant(element, collaboration);
+    const stretch = stretches.get(participant);
+
+    if (stretch) {
+      return [
+        element,
+        is(element, 'bpmn:Participant') || is(element, 'bpmn:Lane')
+          ? bounds(rect.x, rect.y, rect.width + stretch.dx, rect.height)
+          : bounds(rect.x + stretchShift(stretch, rect.x + rect.width / 2), rect.y, rect.width, rect.height)
+      ];
+    }
+
     const dx = positions.has(participant)
       ? positions.get(participant) - initialPositions.get(participant)
       : 0;
@@ -517,6 +685,12 @@ function horizontalAlignmentScore(
   const routingCost = routeCosts.reduce((total, cost) => total + cost, 0);
   const translatedConnections = connectionRoutes.map(([ element, points ]) => {
     const participant = findEndpointParticipant(element, collaboration);
+    const stretch = stretches.get(participant);
+
+    if (stretch) {
+      return points.map(routePoint => point(routePoint.x + stretchShift(stretch, routePoint.x), routePoint.y));
+    }
+
     const dx = positions.has(participant)
       ? positions.get(participant) - initialPositions.get(participant)
       : 0;
@@ -528,7 +702,7 @@ function horizontalAlignmentScore(
     ...routes.values()
   ]);
   const displacement = [ ...positions ].reduce((total, [ participant, x ]) => {
-    return total + Math.abs(x - initialPositions.get(participant));
+    return total + Math.abs(stretches.get(participant)?.dx ?? x - initialPositions.get(participant));
   }, 0);
 
   const routeQuality = (collaboration.participants || []).length >

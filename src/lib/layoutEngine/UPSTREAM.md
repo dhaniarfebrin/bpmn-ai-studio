@@ -97,3 +97,21 @@ noting the upstream tag or commit they come from.
   bends (e.g. invoice-approval `g_final`: both branches out of the top vertex, one joining another
   flow into "Schedule payment"). Without them the router behaves exactly as before F5, and the
   placement rules above give 19 cases fewer crossings/bends and none worse.
+
+### F6 — pools stretch, they do not move (2026-10-29)
+
+- `layout/CollaborationLayouter.js` (`alignParticipantsHorizontally`, `horizontalAlignmentScore`,
+  new `stretchShift`, `stretchParticipantLayout`, `findStretchThreshold`) and `Layouter.js`
+  (applies the result): a pool that has to sit further right to straighten a message flow is
+  stretched at the endpoint of that flow instead of moved. Shapes and route points from the
+  endpoint's column on move right, the pool and its lanes widen, everything left of it stays. When
+  the flow needs the pool to move left, the other pool is stretched at its endpoint instead. Why:
+  upstream translated the whole pool, which put a process's start event in the middle of its pool
+  (the shop/customer example started at x 650 in a pool whose left edge was at 98; a built-in
+  purchase-order template at 996). A process starts at the left; the slack belongs between the
+  steps. The candidate score is unchanged (crossings, bends, route cost, displacement), so the
+  routes are as good as before; on the corpus no soft metric moved and 36 cases changed geometry.
+- Falls back to the old whole-pool translation where stretching cannot work: the endpoint is the
+  first column of its pool (a message start event or first receive task waits for its sender, so it
+  sits below it), or a shape spans the cut (a wide expanded subprocess, a boundary event off its
+  host's centre).
