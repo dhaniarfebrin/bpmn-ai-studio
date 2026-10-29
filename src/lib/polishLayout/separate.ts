@@ -1,6 +1,6 @@
 import { stepCost, type Avoid } from '../messageRoute';
 import { bendsOf, bottom, contains, crossings, inflate, lengthOf, midX, midY, right, routeHits, type Box, type Pt } from './geometry';
-import { besideSegment, isFree, labelSpot } from './labels';
+import { besideSegment, isBranch, isFree, labelSpot } from './labels';
 import { labelledShape, placeLabel, type Edge, type Plane, type Shape } from './model';
 
 // Two sequence flows that run on one line or a few pixels apart (a merge with a long shared trunk,
@@ -121,7 +121,9 @@ function separate(plane: Plane, edge: Edge, flows: Edge[]): boolean {
   const clearances = CLEARANCES.filter((c) => severe || c >= 10);
 
   const crossed = (pts: Pt[]) => others.reduce((sum, e) => sum + crossings(pts, e.pts), 0);
-  const ends = new Set([edge.id, source.id, target.id]);
+  // Branch names are placed again afterwards from the routes alone (placeBranchLabels), so where
+  // they sit now must not decide the route: a second polish would see them elsewhere.
+  const ends = new Set([edge.id, source.id, target.id, ...plane.edges.filter(isBranch).map((e) => e.id)]);
   const labels = [...plane.pending, ...plane.labels].filter(([id]) => !ends.has(id)).map(([, box]) => inflate(box, 1));
   // Where another flow already meets a shape, this one does not.
   const taken = others.flatMap((e) => [e.pts[0], e.pts[e.pts.length - 1]]);

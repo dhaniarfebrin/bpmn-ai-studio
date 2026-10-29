@@ -3,6 +3,7 @@ import { ROUTING_MARGIN } from '../layout/Constants.js';
 import { isArtifact } from '../layout/BpmnUtil.js';
 import { point, integerBounds, cleanPoints, toSegments, segmentsProperlyCross, getExpandedChildShapes } from '../layout/LayoutUtil.js';
 import { visibilityRoute, pathIsClear } from '../layout/SequenceFlowRouter.js';
+import { besideVertex } from '../layout/GatewayDocks.js';
 
 export function emitLayout(factory, layout, planeElements) {
   for (const [ element, rect ] of layout.shapes) {
@@ -251,6 +252,12 @@ function centerOrthogonalElbow(
   }
 
   const [ start, elbow, end ] = points;
+
+  // Fork (F2): a dock beside a gateway vertex is deliberate; keep it.
+  if (besideVertex(start, sourceBounds) || besideVertex(end, targetBounds)) {
+    return points;
+  }
+
   const sourceVertical = start.x === elbow.x && start.y !== elbow.y;
   const sourceHorizontal = start.y === elbow.y && start.x !== elbow.x;
   const targetVertical = end.x === elbow.x && end.y !== elbow.y;
@@ -548,6 +555,12 @@ function orientPlaneEdgeDocking(
     const adjacentIndex = source ? 1 : points.length - 2;
     const endpoint = points[endpointIndex];
     const adjacent = points[adjacentIndex];
+
+    // Fork (F2): a dock beside a gateway vertex is deliberate; keep it.
+    if (besideVertex(endpoint, rect)) {
+      return;
+    }
+
     let dock = orientDockingPoint(endpoint, adjacent, rect, requireOrthogonal);
 
     if (centerSides) {

@@ -127,9 +127,9 @@ describe('polishLayout over seeded random graphs', () => {
       expect(await polishLayout(polished), `seed ${seed} is stable`).toBe(polished);
     }
     expect(changed).toBeGreaterThan(100);
-    // The library leaves 59 shared lines over these seeds; two remain (seeds 11 and 93), where every
-    // dock beside the vertex is taken or would cross another flow.
-    expect(sharedBefore).toBeGreaterThan(50);
-    expect(sharedAfter).toBeLessThanOrEqual(3);
+    // Upstream left 59 shared lines over these seeds (2 after the polish); the forked engine gives
+    // each branch its own dock (F2) and leaves none.
+    expect(sharedBefore).toBe(0);
+    expect(sharedAfter).toBe(0);
   }, 180_000);
 });
