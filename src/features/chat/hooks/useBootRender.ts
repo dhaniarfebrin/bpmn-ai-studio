@@ -3,7 +3,7 @@ import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
-import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearCanvasDraft, loadCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas } from '../submit/types';
 
@@ -44,6 +44,8 @@ export function useBootRender(
             try {
               await modeler.importXML(draftXml);
               fitCanvas(modeler);
+              // What the user left is the baseline for "did they arrange something", not the canonical render.
+              markProgrammaticCanvasXml(draftXml);
               draftRestored = true;
             } catch {
               clearCanvasDraft();

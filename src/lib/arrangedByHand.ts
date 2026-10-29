@@ -15,31 +15,56 @@ function getStorage(): Storage | null {
 const DI_NS = 'http://www.omg.org/spec/BPMN/20100524/DI';
 const DC_NS = 'http://www.omg.org/spec/DD/20100524/DC';
 
-// x, y, width and height of every shape by element id. Waypoints and label boxes are left out: the
-// user did not place them. Null when the XML cannot be read here.
-function shapeBounds(xml: string): Map<string, string> | null {
+type Placed = { kind: string; x: number; y: number; box: string };
+
+// Position and size of every shape by element id, with the kind of element it shows. Waypoints and label
+// boxes are left out: the user did not place them. A text annotation is left out too: renaming it resizes
+// it. Null when the XML cannot be read here.
+function arrangement(xml: string): Map<string, Placed> | null {
   if (typeof DOMParser === 'undefined') return null;
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length > 0) return null;
-  const bounds = new Map<string, string>();
+  const kinds = new Map<string, string>();
+  for (const el of Array.from(doc.getElementsByTagName('*'))) {
+    const id = el.getAttribute('id');
+    if (id) kinds.set(id, el.localName);
+  }
+  const placed = new Map<string, Placed>();
   for (const shape of Array.from(doc.getElementsByTagNameNS(DI_NS, 'BPMNShape'))) {
     const id = shape.getAttribute('bpmnElement');
-    const box = Array.from(shape.children).find((el) => el.namespaceURI === DC_NS && el.localName === 'Bounds');
-    if (id && box) {
-      bounds.set(id, ['x', 'y', 'width', 'height'].map((name) => Number(box.getAttribute(name))).join(','));
-    }
+    const bounds = Array.from(shape.children).find((el) => el.namespaceURI === DC_NS && el.localName === 'Bounds');
+    const kind = (id && kinds.get(id)) || '';
+    if (!id || !bounds || kind === 'textAnnotation') continue;
+    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map((name) => Number(bounds.getAttribute(name)));
+    placed.set(id, { kind, x, y, box: `${x},${y},${width},${height}` });
   }
-  return bounds;
+  return placed;
 }
 
-// Whether a canvas holds a shape whose bounds are not those of the same shape in the XML the app last
-// wrote: moved, resized or added. A rename, a property edit or a delete leaves the arrangement alone.
+// Every change event compares against the same app-written XML, so its parse is kept.
+let baseline: { xml: string; placed: Map<string, Placed> | null } | null = null;
+function baselineArrangement(xml: string): Map<string, Placed> | null {
+  if (baseline?.xml !== xml) baseline = { xml, placed: arrangement(xml) };
+  return baseline.placed;
+}
+
+// Whether a canvas holds a shape the user placed: moved, resized or added, against the XML the app last
+// wrote. A rename, a property edit or a delete leaves the arrangement alone, and so do the two edits that
+// resize shapes without the user choosing a size: deleting a lane grows its neighbours into the room, and
+// replacing a shape's type gives it a fresh id at the old corner with the size of the new type.
 // When either XML cannot be read it assumes the user arranged it.
 export function shapeBoundsDiffer(appXml: string | null, canvasXml: string): boolean {
-  const app = appXml === null ? null : shapeBounds(appXml);
-  const canvas = app && shapeBounds(canvasXml);
+  const app = appXml === null ? null : baselineArrangement(appXml);
+  const canvas = app && arrangement(canvasXml);
   if (!app || !canvas) return true;
-  return [...canvas].some(([id, box]) => app.get(id) !== box);
+  const gone = [...app].filter(([id]) => !canvas.has(id));
+  const laneDeleted = gone.some(([, shape]) => shape.kind === 'lane');
+  const freedCorners = new Set(gone.map(([, shape]) => `${shape.x},${shape.y}`));
+  return [...canvas].some(([id, shape]) => {
+    const was = app.get(id);
+    if (!was) return !freedCorners.has(`${shape.x},${shape.y}`);
+    return was.box !== shape.box && !(shape.kind === 'lane' && laneDeleted);
+  });
 }
 
 export function isArrangedByHand(diagramId: string = getPageDiagramId()): boolean {

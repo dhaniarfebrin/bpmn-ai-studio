@@ -1,9 +1,10 @@
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
-import { isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
+import { clearArrangedByHand, isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import { markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { taskDiagram } from '@/lib/testing/layoutXml';
 import { useBootRender } from './useBootRender';
 
 vi.mock('@/features/bpmn/canvasSync', () => ({
@@ -73,5 +74,35 @@ describe('boot render and the arranged flag', () => {
 
     expect(importXML).not.toHaveBeenCalled();
     expect(isArrangedByHand()).toBe(false);
+  });
+});
+
+// The draft is what the user left. A canvas restored from it is the baseline for "did the user arrange
+// something", not the canonical render: a draft made on a canvas laid out differently (the simple grid)
+// would otherwise look arranged on its next rename.
+describe('boot render and the baseline of the arranged flag', () => {
+  const tasks: [string, number, number][] = [['a', 0, 100], ['b', 500, 340]];
+  const draft = taskDiagram(tasks);
+
+  it('compares later edits with the restored draft', async () => {
+    saveCanvasDraftIfManual(draft, 'rev-1');
+    clearArrangedByHand();
+
+    const { applied } = boot();
+    await waitFor(() => expect(applied.commitApplied).toHaveBeenCalled());
+    saveCanvasDraftIfManual(draft.replace('<bpmn:task id="a"/>', '<bpmn:task id="a" name="Check"/>'), 'rev-1');
+
+    expect(isArrangedByHand()).toBe(false);
+  });
+
+  it('still sees a shape the user moves after the boot', async () => {
+    saveCanvasDraftIfManual(draft, 'rev-1');
+    clearArrangedByHand();
+
+    const { applied } = boot();
+    await waitFor(() => expect(applied.commitApplied).toHaveBeenCalled());
+    saveCanvasDraftIfManual(taskDiagram([tasks[0], ['b', 500, 400]]), 'rev-1');
+
+    expect(isArrangedByHand()).toBe(true);
   });
 });

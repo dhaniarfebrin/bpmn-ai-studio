@@ -119,8 +119,9 @@ export function placementCenter(
   return { x: ownCenter.x + offset.x, y: ownCenter.y + offset.y };
 }
 
+// Shapes the same edit removes are not obstacles: their slot is free for the shape that replaces them.
 export function obstacleBoxes(ctx: MutationContext, parent: unknown): Box[] {
-  const { registry } = ctx;
+  const { registry, removedIds } = ctx;
   const ancestors = new Set<unknown>();
   for (let cursor = parent as ShapeLike | undefined; cursor; cursor = cursor.parent) {
     ancestors.add(cursor);
@@ -133,6 +134,7 @@ export function obstacleBoxes(ctx: MutationContext, parent: unknown): Box[] {
         typeof (element as ShapeLike).width === 'number' &&
         !(element as ShapeLike).labelTarget &&
         !ancestors.has(element) &&
+        !removedIds.has((element as ShapeLike).id) &&
         // Groups and annotations legitimately overlap flow nodes.
         !['bpmn:Group', 'bpmn:TextAnnotation'].includes(
           (element as ShapeLike).businessObject?.$type ?? ''
