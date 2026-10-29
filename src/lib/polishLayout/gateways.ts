@@ -20,7 +20,8 @@ const CLEARANCE = 4;
 
 // The auto-layout leaves a split gateway by one vertex for every branch, so the branches share a
 // stretch of line and look merged. All but the straightest branch leave by the top or bottom
-// vertex instead, with one bend, and a merge gateway gets the same on its incoming side.
+// vertex instead, with one bend, or by a free left or right vertex over a Z, and a merge gateway
+// gets the same on its incoming side.
 
 // From the top or bottom vertex of `g` to the facing side of `other`, which sits to the side of
 // the vertex and well above or below it.
@@ -33,6 +34,19 @@ function lRoute(g: Shape, other: Shape): Pt[] | null {
   if (other.box.x >= x + MIN_LEG) return [from, { x, y }, { x: other.box.x, y }];
   if (right(other.box) <= x - MIN_LEG) return [from, { x, y }, { x: right(other.box), y }];
   return null;
+}
+
+// From the left or right vertex of `g` to the facing side of `other`, which sits well to that side
+// of the gateway and on another row: along the row, over in the gap between them, then in.
+function zRoute(g: Shape, other: Shape): Pt[] | null {
+  const gy = midY(g.box);
+  const y = midY(other.box);
+  const east = other.box.x >= right(g.box) + 2 * MIN_LEG;
+  if (Math.abs(y - gy) < MIN_LEG || !(east || right(other.box) <= g.box.x - 2 * MIN_LEG)) return null;
+  const from = { x: east ? right(g.box) : g.box.x, y: gy };
+  const to = { x: east ? other.box.x : right(other.box), y };
+  const x = Math.round((from.x + to.x) / 2);
+  return [from, { x, y: gy }, { x, y }, to];
 }
 
 const heading = (a: Pt, b: Pt) => `${Math.sign(b.x - a.x)},${Math.sign(b.y - a.y)}`;
@@ -90,8 +104,8 @@ function spread(plane: Plane, gateway: Shape, group: Edge[], keep: Edge, leaving
   let moved = 0;
   for (const edge of group) {
     const other = leaving ? edge.target : edge.source;
-    const route = other && other !== gateway ? lRoute(gateway, other) : null;
-    if (edge !== keep && route && reroute(plane, edge, route, leaving)) moved += 1;
+    const routes = other && other !== gateway ? [lRoute(gateway, other), zRoute(gateway, other)] : [];
+    if (edge !== keep && routes.some((route) => route && reroute(plane, edge, route, leaving))) moved += 1;
   }
   return moved;
 }
