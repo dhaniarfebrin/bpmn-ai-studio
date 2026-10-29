@@ -162,6 +162,7 @@ export function useChatLogic() {
     getModeler,
     setLayoutTidier,
     applied,
+    requestConfirmation,
     replaceDiagram,
     updateMessages,
     notifyCompletion,
