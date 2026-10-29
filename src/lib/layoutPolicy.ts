@@ -6,18 +6,25 @@ import { validateLayoutXml, type LayoutIssue } from './layoutValidate';
 // parent counts too: its old position lies in the wrong container.
 const REPARENT_FIELDS = ['laneId', 'subprocessId', 'attachedTo'];
 
+const isStructuralOp = (op: GraphOp): boolean =>
+  // Every op that is not an update creates or removes an element or a flow.
+  op.kind === 'update-flow'
+    ? 'from' in op.patch || 'to' in op.patch
+    : op.kind === 'update-element'
+      ? REPARENT_FIELDS.some((field) => field in op.patch)
+      : true;
+
 export function isStructuralEdit(ops: GraphOp[], containersChanged: boolean): boolean {
-  return (
-    containersChanged ||
-    // Every other op creates or removes an element or a flow.
-    ops.some((op) =>
-      op.kind === 'update-flow'
-        ? 'from' in op.patch || 'to' in op.patch
-        : op.kind === 'update-element'
-          ? REPARENT_FIELDS.some((field) => field in op.patch)
-          : true,
-    )
-  );
+  return containersChanged || ops.some(isStructuralOp);
+}
+
+// Canvas ids of the shapes and connections an edit created, reconnected or moved to another container:
+// the only ones whose routes need computing again when the positions on the canvas are kept.
+export function restructuredIds(ops: GraphOp[]): string[] {
+  return ops.flatMap((op) => {
+    if (!isStructuralOp(op) || op.kind === 'remove-element' || op.kind === 'remove-flow') return [];
+    return op.kind === 'create-element' ? [op.element.id] : op.kind === 'create-flow' ? [op.flow.id] : [op.id];
+  });
 }
 
 // A diagram the user never arranged has no positions worth keeping: lay it out again.
@@ -25,14 +32,23 @@ export function needsFreshLayout(arrangedByHand: boolean, structural: boolean): 
   return structural && !arrangedByHand;
 }
 
-const WATCHED = new Set(['node-overlap', 'edge-through-shape']);
+// Problems an edit can cause by dropping new content into a kept arrangement. An edge-through-shape issue
+// names one crossed node and an edge-overlap one pair of flows, so each element counts on its own.
+const WITH_OVERLAPS = { edgeOverlap: true };
+const WATCHED = new Set([
+  'node-overlap',
+  'edge-through-shape',
+  'node-outside-lane',
+  'subprocess-child-overlap',
+  'edge-overlap',
+]);
 
 // Words sorted, so "nodes a and b overlap" equals "nodes b and a overlap". An overlap names
 // both nodes in the message; an edge-through-shape message names only the node, the edge is the subject.
 const issueKey = (issue: LayoutIssue) =>
   `${issue.code}|${issue.code === 'edge-through-shape' ? issue.subject : ''}|${issue.message.split(' ').sort().join(' ')}`;
 
-// Overlap and edge-through-shape issues the edit added. A problem the canvas already had
+// Watched issues the edit added. A problem the canvas already had
 // is not the edit's doing. Fails open: an unreadable canvas reports nothing.
 export async function layoutRegressions(
   beforeXml: string | null,
@@ -40,7 +56,7 @@ export async function layoutRegressions(
 ): Promise<LayoutIssue[]> {
   if (!beforeXml || !afterXml) return [];
   try {
-    const [before, after] = await Promise.all([validateLayoutXml(beforeXml), validateLayoutXml(afterXml)]);
+    const [before, after] = await Promise.all([validateLayoutXml(beforeXml, WITH_OVERLAPS), validateLayoutXml(afterXml, WITH_OVERLAPS)]);
     const known = new Set(before.issues.map(issueKey));
     return after.issues.filter((issue) => WATCHED.has(issue.code) && !known.has(issueKey(issue)));
   } catch {

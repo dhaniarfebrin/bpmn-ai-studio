@@ -170,6 +170,7 @@ describe('layout policy: diagram never arranged by hand', () => {
     await run(poolRename());
 
     expect(captureCanvasPositions).toHaveBeenCalledOnce();
+    expect(vi.mocked(restoreCanvasPositions).mock.calls[0][2]).toEqual(new Set());
     expect(renderToModeler).toHaveBeenCalledOnce();
   });
 
@@ -223,7 +224,8 @@ describe('layout policy: diagram arranged by hand', () => {
     await run(insertion());
 
     expect(captureCanvasPositions).toHaveBeenCalledOnce();
-    expect(restoreCanvasPositions).toHaveBeenCalledOnce();
+    // Only what the edit created or reconnected is routed again besides the shapes that moved.
+    expect(vi.mocked(restoreCanvasPositions).mock.calls[0][2]).toEqual(new Set(['a', 'flow_a', 'flow_1']));
     expect(layoutRegressions).toHaveBeenCalledOnce();
     expect(renderToModeler).toHaveBeenCalledOnce();
     expect(isArrangedByHand()).toBe(true);
@@ -263,6 +265,39 @@ describe('layout policy: diagram arranged by hand', () => {
     // Manual edits still need the user's word.
     expect(dialogs()).toEqual(['Apply structural change?', 'Discard manual canvas edits?']);
     expect(isArrangedByHand()).toBe(false);
+  });
+});
+
+describe('layout policy: arranged diagram, and auto-layout fell back to the simple grid', () => {
+  beforeEach(() => {
+    markArrangedByHand();
+    // The only fresh layout on offer is the fallback grid, worse than the kept positions.
+    vi.mocked(buildDiagramXml).mockResolvedValue({ ...target, laidOut: false });
+    vi.mocked(layoutRegressions).mockResolvedValue([overlap]);
+  });
+
+  it('keeps the replayed positions although they do not fit, and says nothing about a tidy', async () => {
+    const { run, shown } = setup();
+
+    const outcome = await run(insertion());
+
+    expect(outcome.kind).toBe('applied');
+    expect(applyGraphOps).toHaveBeenCalledOnce();
+    expect(renderToModeler).not.toHaveBeenCalled();
+    expect(isArrangedByHand()).toBe(true);
+    expect(shown()).toBe('Order process');
+  });
+
+  it('keeps the restored positions in the full render and does not render the grid again', async () => {
+    const { run, shown } = setup();
+    vi.mocked(applyGraphOps).mockResolvedValue(false);
+
+    await run(insertion());
+
+    expect(restoreCanvasPositions).toHaveBeenCalledOnce();
+    expect(renderToModeler).toHaveBeenCalledOnce();
+    expect(isArrangedByHand()).toBe(true);
+    expect(shown()).toBe('Order process');
   });
 });
 

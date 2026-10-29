@@ -24,7 +24,7 @@ import {
   saveCanvasDraftIfManual,
 } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
-import { isStructuralEdit, layoutRegressions, needsFreshLayout } from '@/lib/layoutPolicy';
+import { isStructuralEdit, layoutRegressions, needsFreshLayout, restructuredIds } from '@/lib/layoutPolicy';
 import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
@@ -113,9 +113,11 @@ export async function applyResult(
   let fresh = false;
   // The kept positions did not fit the edit, so the layout was redone.
   let tidied = false;
-  // Whether the canvas now has an overlap or an edge through a shape that the pre-edit canvas lacked.
+  // The fresh layout on offer is only the simple fallback grid: the kept positions stay, whatever they look like.
+  let gridOnly = false;
+  // Whether the canvas now has an issue that the pre-edit canvas lacked, and a fresh layout could fix it.
   const regressed = async () =>
-    (await layoutRegressions(preEditXml, await readXml(modeler))).length > 0;
+    !gridOnly && (await layoutRegressions(preEditXml, await readXml(modeler))).length > 0;
   let target: DiagramTarget | undefined;
   // What this edit changed against the graph on the canvas, for highlighting.
   let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
@@ -147,7 +149,10 @@ export async function applyResult(
       }
       if (signal.aborted) return { kind: 'cancelled' };
       // A fresh layout that is only the simple fallback grid is worse than the positions on the canvas.
-      if (target && !target.laidOut) fresh = false;
+      if (target && !target.laidOut) {
+        fresh = false;
+        gridOnly = true;
+      }
       if (
         incrementalApplyEnabled() &&
         target !== undefined &&
@@ -213,7 +218,7 @@ export async function applyResult(
       // The position restore moves shapes; it must not become a manual draft.
       await runProgrammaticRender(async () => {
         await renderToModeler(modeler, result, target);
-        restoreCanvasPositions(modeler, savedPositions);
+        restoreCanvasPositions(modeler, savedPositions, new Set(restructuredIds(edit?.ops ?? [])));
         markProgrammaticCanvasXml(await readXml(modeler));
       });
       if (keepPositions && structural && (await regressed())) {
