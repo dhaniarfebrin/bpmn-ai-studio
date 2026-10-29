@@ -28,6 +28,12 @@ describe('layout quality corpus', () => {
       branchLabelFar: 0,
       labelOnBorder: 0,
       labelTall: 0,
+      sharedSegments: 0,
+      doubleTracks: 0,
+      arrowCrossings: 0,
+      shapeHugs: 0,
+      sameSideFlows: 0,
+      detours: 0,
     };
     const perCase: Record<string, Soft> = {};
     const report: unknown[] = [];

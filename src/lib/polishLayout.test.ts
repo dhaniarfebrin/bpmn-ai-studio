@@ -8,7 +8,6 @@ import { labelSize } from './polishLayout/labelText';
 import { normalizeRichGraph } from './richGraphNormalize';
 import type { RichGraph } from './richGraphSchema';
 import { richGraphToRenderGraph } from './richGraphToRender';
-import { restoreParticipantOrder } from './restoreParticipantOrder';
 
 type Box = { x: number; y: number; width: number; height: number };
 type Pt = { x: number; y: number };
@@ -100,11 +99,11 @@ const LEAVE: RichGraph = {
   ],
 };
 
-// The library's own layout, with the participant order restored: what polishLayout receives.
+// The engine's own layout: what polishLayout receives.
 async function libraryLayout(graph: RichGraph): Promise<string> {
   const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph).graph));
   const { layoutProcess } = await import('./layoutEngine/index.js');
-  return restoreParticipantOrder((await layoutProcess(xml)).xml);
+  return (await layoutProcess(xml)).xml;
 }
 
 const issueKeys = async (xml: string) =>
@@ -143,9 +142,10 @@ describe('polishLayout on the leave-request regression', () => {
     const di = await readDi(await polishLayout(await libraryLayout(LEAVE)));
     const shape = di.boxes.get('end_q')!;
     const label = di.labels.get('end_q')!;
-    // Below, the incoming flow climbs right beside the event; above has room for the wide label.
+    // The incoming flow no longer climbs right beside the event (separateFlows keeps it 20 px
+    // from the gateway), so the wide label takes the usual place below it.
     expect(label).toMatchObject({ width: 94, height: 14 });
-    expect(label.y + label.height).toBe(shape.y - 7);
+    expect(label.y).toBe(shape.y + shape.height + 7);
     expect(Math.abs(label.x + label.width / 2 - (shape.x + shape.width / 2))).toBeLessThanOrEqual(0.5);
   });
 
@@ -194,7 +194,10 @@ describe('polishLayout on the leave-request regression', () => {
     for (const key of await issueKeys(polished)) expect(before).toContain(key);
     const [a, b] = [await readDi(raw), await readDi(polished)];
     for (const [id, box] of a.boxes) expect(b.boxes.get(id), id).toEqual(box);
-    for (const id of a.edges.keys()) if (id !== 'fq2') expect(b.edges.get(id), id).toEqual(a.edges.get(id));
+    // fq2 gets its own first segment; fq3 no longer climbs right beside gw across f3's arrowhead.
+    for (const id of a.edges.keys()) if (id !== 'fq2' && id !== 'fq3') expect(b.edges.get(id), id).toEqual(a.edges.get(id));
+    const gw = b.boxes.get('gw')!;
+    expect(Math.min(...b.edges.get('fq3')!.slice(1, -1).map((p) => gw.x - p.x))).toBeGreaterThanOrEqual(20);
     expect(await polishLayout(polished)).toBe(polished);
   });
 });

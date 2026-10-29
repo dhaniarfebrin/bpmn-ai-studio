@@ -102,7 +102,9 @@ function reroute(plane: Plane, edge: Edge, fromGateway: Pt[], leaving: boolean):
       !(s.expanded && contains(s.box, source.box) && contains(s.box, target.box)),
   );
   if (blocks.some((b) => routeHits(route, inflate(b.box, CLEARANCE)))) return false;
-  const others = plane.edges.filter((e) => e !== edge);
+  // Message flows are routed afterwards (messageFlows.ts) around whatever the branches do.
+  const messages = new Set(plane.edges.filter((e) => e.el.$type === 'bpmn:MessageFlow').map((e) => e.id));
+  const others = plane.edges.filter((e) => e !== edge && !messages.has(e.id));
   if (others.some((e) => routesOverlap(route, e.pts))) return false;
   // Where it meets the gateway it keeps its distance from every other flow that does.
   const gateway = leaving ? source : target;
@@ -112,7 +114,7 @@ function reroute(plane: Plane, edge: Edge, fromGateway: Pt[], leaving: boolean):
   if (crossed(route) > crossed(edge.pts)) return false;
   // The labels of its two ends are placed again later; every other label must stay clear.
   const ends = new Set([edge.id, source.id, target.id]);
-  const labels = [...plane.pending, ...plane.labels];
+  const labels = [...plane.pending, ...plane.labels].filter(([id]) => !messages.has(id));
   if (labels.some(([id, rect]) => !ends.has(id) && routeHits(route, inflate(rect, 1)))) return false;
 
   const undo = {

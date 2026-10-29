@@ -15,13 +15,13 @@ const LINE_PX = FONT_PX * 1.2;
 const WRAP_PX = 90;
 const MAX_STEPS = 500;
 
-function measure(text: string): number {
+function measure(text: string, fontPx = FONT_PX): number {
   let units = 0;
   for (const ch of text.replace(/\s+$/, '')) {
     const code = ch.codePointAt(0) ?? 0;
     units += code >= 32 && code <= 126 ? ARIAL[code - 32] : code >= 0x2e80 ? 1000 : 556;
   }
-  return (units * FONT_PX) / 1000;
+  return (units * fontPx) / 1000;
 }
 
 // diagram-js cuts a too-long line at a character count that is scaled by the width ratio, then
@@ -50,7 +50,7 @@ interface Layout {
   cut: boolean;
 }
 
-function layout(text: string, maxWidth: number): Layout {
+function layout(text: string, maxWidth: number, fontPx = FONT_PX): Layout {
   const queue = text.split(/­?\r?\n/);
   let lines = 0;
   let width = 0;
@@ -58,12 +58,12 @@ function layout(text: string, maxWidth: number): Layout {
   for (let steps = 0; queue.length > 0 && steps < MAX_STEPS; steps++) {
     const original = queue.shift() ?? '';
     let fit = original;
-    let size = fit ? measure(fit) : 0;
+    let size = fit ? measure(fit, fontPx) : 0;
     while (!(fit === ' ' || fit === '' || size < Math.round(maxWidth) || fit.length < 2) && steps++ < MAX_STEPS) {
       const next = shorten(fit, size, maxWidth);
       fit = next.text;
       cut ||= next.cut;
-      size = fit ? measure(fit) : 0;
+      size = fit ? measure(fit, fontPx) : 0;
     }
     if (fit.length < original.length) queue.unshift(original.slice(fit.length).trim());
     lines += 1;
@@ -115,7 +115,7 @@ function settled(text: string, wrap: number): ReturnType<typeof drawn> {
 // draw no word cut in two make the list: one or two lines (at the narrowest width) first, then
 // fewer lines, then narrower. A word wider than every box gets a box of its own width. Never empty.
 export function labelSizes(text: string): LabelSize[] {
-  const longest = Math.max(0, ...text.split(/\s+/).map(measure));
+  const longest = Math.max(0, ...text.split(/\s+/).map((word) => measure(word)));
   const wraps = [WRAP_PX, ...WIDER, Math.ceil(longest) + 2];
   const options = wraps
     .map((wrap) => settled(text, wrap))
@@ -126,3 +126,35 @@ export function labelSizes(text: string): LabelSize[] {
 }
 
 const sameDrawn = (a: LabelSize, b: LabelSize) => a.width === b.width && a.height === b.height;
+
+// A task's name is drawn inside the task (bpmn-js renderEmbeddedLabel): 12 px, line height 1.2,
+// 7 px padding left and right, centred vertically. The type icon of a user, service, send ...
+// task takes the top left corner down to about y = 26, and the first line's glyphs start about
+// 2 px below its line box, so text clears the icon when it starts at or below that.
+const TASK_FONT_PX = 12;
+const TASK_LINE_PX = TASK_FONT_PX * 1.2;
+const TASK_PADDING = 7;
+const ICON_BOTTOM = 26;
+const GLYPH_TOP = 2.2;
+const ICON_TASKS = new Set([
+  'bpmn:UserTask',
+  'bpmn:ServiceTask',
+  'bpmn:SendTask',
+  'bpmn:ReceiveTask',
+  'bpmn:ManualTask',
+  'bpmn:BusinessRuleTask',
+  'bpmn:ScriptTask',
+]);
+
+export function taskTextLines(text: string, width: number): { lines: number; cut: boolean } {
+  const { lines, cut } = layout(text, width - 2 * TASK_PADDING, TASK_FONT_PX);
+  return { lines, cut };
+}
+
+// True when bpmn-js draws `text` in a task of this type and size with no word cut in two, inside
+// the task, and below the type icon.
+export function taskTextFits(type: string, text: string, width: number, height: number): boolean {
+  const { lines, cut } = taskTextLines(text, width);
+  const top = (height - lines * TASK_LINE_PX) / 2;
+  return !cut && top >= 0 && (!ICON_TASKS.has(type) || top + GLYPH_TOP >= ICON_BOTTOM);
+}
