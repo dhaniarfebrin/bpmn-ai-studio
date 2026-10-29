@@ -24,6 +24,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 - Undo and Redo no longer change how later edits are laid out.
 - Deleting a step and connecting its neighbours is applied in place, and a diagram made only of empty pools now imports.
 - Tidy layout asks before it would drop canvas edits it could not read.
+- Shapes you arranged by hand in an earlier version keep their places after the update, "Apply and preserve positions" now keeps them even when the new step needs room, and Tidy layout leaves your arrangement alone when it cannot lay the diagram out.
 
 ## [0.2.0] — 2026-10-29
 
