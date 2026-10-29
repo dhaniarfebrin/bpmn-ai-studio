@@ -4,10 +4,7 @@ import type { RichGraph, RichGraphPool } from './richGraphSchema';
 // graph has a process to draw, the process gets a pool of its own, named after it (as the parser
 // does for lanes without pools). Otherwise the process would render under the name "Client".
 // Mutates `graph`; returns the repair message, or undefined when nothing changed.
-export function addPoolForBlackBoxes(
-  graph: RichGraph,
-  nextFreeId: (base: string, used: Set<string>) => string,
-): string | undefined {
+export function addPoolForBlackBoxes(graph: RichGraph): string | undefined {
   const pools = graph.pools ?? [];
   if (pools.length === 0 || !pools.every((pool) => pool.blackBox)) return undefined;
   if (graph.elements.length === 0 && (graph.lanes ?? []).length === 0) return undefined;
@@ -19,9 +16,23 @@ export function addPoolForBlackBoxes(
     ...pools.map((pool) => pool.id),
   ]);
   const base = `Pool_${graph.process.id}`;
-  const id = taken.has(base) ? nextFreeId(base, taken) : base;
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}_${n}`;
   graph.pools = [{ id, name: graph.process.name }, ...pools];
   return `pool ${id}: added for process ${graph.process.id}`;
+}
+
+// The same rule for the graph the app stores. Normalize only repairs what is rendered and
+// compared, so without this the stored graph keeps black boxes alone, and the first manual edit
+// on the canvas finds a pool (and lanes in it) the stored graph lacks: a container change.
+// Lanes without a pool join the new one, as normalize would put them. Returns `graph` itself
+// when nothing is added.
+export function withProcessPool(graph: RichGraph): RichGraph {
+  const next = structuredClone(graph);
+  if (!addPoolForBlackBoxes(next)) return graph;
+  const [{ id }] = next.pools ?? [];
+  for (const lane of next.lanes ?? []) lane.poolId ??= id;
+  return next;
 }
 
 // Why `pool` cannot become a black box, or undefined when it can. A black box owns no lane or

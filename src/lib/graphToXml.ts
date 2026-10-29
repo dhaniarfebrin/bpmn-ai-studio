@@ -7,6 +7,7 @@ const SUBPROCESS_PAD = 20; // subprocess bounds padding around its cell plus chi
 const BOUNDARY_SIZE = 36; // boundary event DI shape, anchored to the host's bottom-right corner
 const BOUNDARY_OVERHANG = 18;
 const BLACK_BOX_HEIGHT = 80; // a black-box pool is a thin band: its name, nothing inside
+const EMPTY_SPAN = { min: 150, max: 750 };
 const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://bpmn.io/schema/bpmn"`;
 
 // Public input type for the deterministic renderer.
@@ -440,7 +441,8 @@ export function graphToXml(graph: RenderGraph): string {
   applyContainerBounds(graph.nodes, bmap);
   const rootExtras = rootExtrasXml(graph.nodes);
 
-  if (graph.pools.length >= 2) return buildMultiPool(graph, edges, bmap, rootExtras);
+  // A lone black box is a collaboration too: without it the pool and its name would be lost.
+  if (graph.pools.length >= 2 || graph.pools[0]?.blackBox) return buildMultiPool(graph, edges, bmap, rootExtras);
 
   const hasLanes = graph.lanes.length > 0;
 
@@ -633,8 +635,9 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
   // Horizontal extent is shared so participants line up; vertical extent comes from
   // the lane bands, so a pool covers its own rows and never leaves a gap to the next.
   const allBes = graph.nodes.map(n => bmap.get(n.id)).filter((b): b is Bounds => !!b);
-  const globalMinX = Math.min(...allBes.map(b => b.x)) - PAD;
-  const globalMaxX = Math.max(...allBes.map(b => b.x + b.width)) + PAD;
+  // Black boxes only: no shape to span, so the bands get a default width.
+  const globalMinX = (allBes.length > 0 ? Math.min(...allBes.map(b => b.x)) : EMPTY_SPAN.min) - PAD;
+  const globalMaxX = (allBes.length > 0 ? Math.max(...allBes.map(b => b.x + b.width)) : EMPTY_SPAN.max) + PAD;
   const LANE_BAND_PX = 4 * CELL_SIZE;
   const BAND_HALF_PX = LANE_BAND_PX / 2;
 

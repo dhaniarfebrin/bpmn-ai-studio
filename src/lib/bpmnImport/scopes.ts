@@ -16,15 +16,21 @@ export function resolveScopes(
   const processes = rootElements.filter((element) => element.$type === 'bpmn:Process');
   const collaborations = rootElements.filter((element) => element.$type === 'bpmn:Collaboration');
 
-  if (processes.length === 0) {
-    throw new BpmnImportError(['no bpmn:process found']);
-  }
   if (collaborations.length > 1) {
     fail(`multiple collaborations are not supported (${collaborations.length})`);
   }
 
   const collaboration = collaborations[0];
   const participants = collaboration ? list(collaboration, 'participants') : [];
+  // No process at all is fine for a collaboration of black boxes only (nothing but participants
+  // without processRef): the graph then has pools and message flows, no elements.
+  const blackBoxesOnly =
+    processes.length === 0 &&
+    participants.length > 0 &&
+    participants.every((participant) => !refId(participant, 'processRef'));
+  if (processes.length === 0 && !blackBoxesOnly) {
+    throw new BpmnImportError(['no bpmn:process found']);
+  }
   const processById = new Map(processes.map((process) => [process.id, process] as const));
 
   if (participants.length === 0 && processes.length > 1) {
@@ -75,7 +81,7 @@ export function resolveScopes(
     scopes.push({ process, pool: undefined, poolId: undefined, firstLaneId: undefined });
   }
 
-  if (scopes.length === 0) {
+  if (scopes.length === 0 && !blackBoxesOnly) {
     throw new BpmnImportError(issues.length > 0 ? issues : ['no process could be resolved']);
   }
   return collaboration;
@@ -90,7 +96,14 @@ export function parseScopes(ctx: ImportContext, collaboration: ModdleElement | u
   }
 
   if (collaboration) {
-    parseArtifacts(ctx, collaboration, scopes[0], undefined);
+    if (scopes[0]) {
+      parseArtifacts(ctx, collaboration, scopes[0], undefined);
+    } else {
+      // Black boxes only: no process to hold an annotation, a group or a data object.
+      for (const raw of list(collaboration, 'artifacts')) {
+        ctx.skip(raw, 'a diagram of black boxes has no process to hold it', ctx.skippedIds);
+      }
+    }
     for (const raw of list(collaboration, 'messageFlows')) {
       parseFlow(ctx, raw, 'message');
     }

@@ -4,7 +4,7 @@ import {
   type RichGraphLane,
   type RichGraphPool,
 } from './richGraphSchema';
-import { blackBoxBlocker } from './richGraphBlackBox';
+import { blackBoxBlocker, withProcessPool } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
@@ -293,5 +293,6 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   if (errors.length > 0) {
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
-  return parsed;
+  // Black boxes next to a process with no pool of its own: store that pool, not only render it.
+  return withProcessPool(parsed);
 }

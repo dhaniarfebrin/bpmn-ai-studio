@@ -196,11 +196,13 @@ function editGraph(state, request) {
   }
   if (request.includes('add an empty pool called Client') || request.includes('add an empty pool named Client')) {
     if (!state.pools?.some((pool) => pool.id === 'pool_client')) {
-      // A lanes-only diagram is one implicit pool: make it explicit first.
-      if (!state.pools?.length) {
+      // A lanes-only diagram is one implicit pool: make it explicit first, unless a black box alone
+      // is asked for: that reply leaves the process pool to the app.
+      if (!state.pools?.length && !request.includes('named Client')) {
         state.pools = [{ id: 'pool_main', name: state.process.name }];
         for (const lane of state.lanes ?? []) lane.poolId ??= 'pool_main';
       }
+      state.pools ??= [];
       // "named" asks for a black-box pool (no process); "called" keeps the expanded one.
       state.pools.push({ id: 'pool_client', name: 'Client', ...(request.includes('named Client') ? { blackBox: true } : {}) });
       state.process.kind = 'collaboration';
@@ -594,8 +596,9 @@ const server = http.createServer(async (req, res) => {
     if ((user.includes('add an empty pool called Client') || user.includes('add an empty pool named Client')) && state?.elements
       && !state.pools?.some((pool) => pool.id === 'pool_client')) {
       const ops = [];
-      // A lanes-only diagram is one implicit pool: make it explicit first.
-      if (!state.pools?.length) {
+      // A lanes-only diagram is one implicit pool: make it explicit first, unless a black box alone
+      // is asked for: that reply leaves the process pool to the app.
+      if (!state.pools?.length && !user.includes('named Client')) {
         ops.push({ kind: 'create-pool', pool: { id: 'pool_main', name: state.process.name } });
         for (const lane of state.lanes ?? []) {
           ops.push({ kind: 'update-lane', id: lane.id, patch: { poolId: 'pool_main' } });

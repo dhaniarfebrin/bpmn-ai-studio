@@ -1,9 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { importBpmnXml } from './bpmnImport';
+import { alignContainerIds } from './containerIds';
 import { diffGraphs, sameContainers } from './graphDiff';
+import { graphToXml } from './graphToXml';
+import { withProcessPool } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { applyGraphEditPlan } from './richGraphOps';
 import type { RichGraph } from './richGraphSchema';
+import { richGraphToRenderGraph } from './richGraphToRender';
 import * as skill from './skill';
 import { validateGraphSemantics } from './semanticValidate';
 import { blackBoxGraph as graph } from './testing/blackBoxGraph';
@@ -161,6 +166,74 @@ describe('black-box pools: diff and ops', () => {
     const normalized = normalizeRichGraph(next).graph;
     expect(normalized.pools?.map((pool) => pool.name)).toEqual(['Shop process', 'Client']);
     expect(normalized.lanes?.[0].poolId).toBe(normalized.pools?.[0].id);
+  });
+});
+
+// What a manual canvas edit would find: the stored graph, rendered, re-imported and aligned.
+async function liveFrom(stored: RichGraph): Promise<RichGraph> {
+  const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(stored).graph));
+  return alignContainerIds((await importBpmnXml(xml, 'canvas.bpmn')).graph, stored);
+}
+
+describe('black-box pools: the pool for the process is stored, not only rendered', () => {
+  const lanesOnly = () =>
+    graph({
+      pools: undefined,
+      lanes: [{ id: 'lane_sales', name: 'Sales', order: 0 }],
+      process: { id: 'P', name: 'Shop process', kind: 'process' },
+      flows: graph().flows.slice(0, 2),
+    });
+  const addClient = { kind: 'create-pool' as const, pool: { id: 'pool_client', name: 'Client', blackBox: true } };
+
+  it('create-pool with blackBox on a lanes-only graph stores the process pool and puts the lanes in it', () => {
+    const next = applyGraphEditPlan(lanesOnly(), { ops: [addClient] });
+    expect(next.pools).toEqual([{ id: 'Pool_P', name: 'Shop process' }, { id: 'pool_client', name: 'Client', blackBox: true }]);
+    expect(next.lanes?.map((lane) => lane.poolId)).toEqual(['Pool_P']);
+    // Stored unnormalized otherwise: nothing else was repaired into the result.
+    expect(next.process.kind).toBe('collaboration');
+    expect(normalizeRichGraph(next).warnings.map((w) => w.code)).not.toContain('missing-pool');
+  });
+
+  it('the first manual canvas edit after that finds the same containers, so nothing reconciles as a container change', async () => {
+    const stored = applyGraphEditPlan(lanesOnly(), { ops: [addClient] });
+    const live = await liveFrom(stored);
+    expect(sameContainers(stored, live)).toBe(true);
+    expect(diffGraphs(stored, live).containersChanged).toBe(false);
+  });
+
+  it('a graph without any lane gets the same pool, and the canvas shows exactly the stored pools', async () => {
+    const bare = graph({
+      pools: undefined,
+      lanes: undefined,
+      process: { id: 'P', name: 'Shop process', kind: 'process' },
+      elements: graph().elements.map((element) => ({ ...element, laneId: undefined })),
+      flows: graph().flows.slice(0, 2),
+    });
+    const stored = applyGraphEditPlan(bare, { ops: [addClient] });
+    expect(stored.pools?.map((pool) => pool.name)).toEqual(['Shop process', 'Client']);
+    // The unnamed lane normalize adds for any lane-less pool stays render-only, as for a plain pool.
+    expect((await liveFrom(stored)).pools).toEqual(stored.pools);
+  });
+
+  it('a pool id that is taken gets a free one, and a graph that already has a process pool is left alone', () => {
+    const taken = lanesOnly();
+    taken.elements.push({ id: 'Pool_P', type: 'bpmn:Task', name: 'Odd', laneId: 'lane_sales' });
+    expect(applyGraphEditPlan(taken, { ops: [addClient] }).pools?.[0].id).toBe('Pool_P_2');
+
+    const withShop = applyGraphEditPlan(graph(), {
+      ops: [{ kind: 'create-pool', pool: { id: 'pool_bank', name: 'Bank', blackBox: true } }],
+    });
+    expect(withShop.pools?.map((pool) => pool.id)).toEqual(['pool_shop', 'pool_client', 'pool_bank']);
+  });
+
+  it('a full edit that returns that shape is stored with the pool too', () => {
+    const full = graph({ pools: [{ id: 'pool_client', name: 'Client', blackBox: true }], lanes: [{ id: 'lane_sales', name: 'Sales', order: 0 }] });
+    const stored = withProcessPool(full);
+    expect(stored.pools?.map((pool) => pool.name)).toEqual(['Shop process', 'Client']);
+    expect(stored.lanes?.[0].poolId).toBe('Pool_P');
+    expect(full.pools).toHaveLength(1);
+    expect(withProcessPool(stored)).toBe(stored);
+    expect(withProcessPool(graph({ pools: [{ id: 'pool_client', name: 'Client', blackBox: true }], lanes: [], elements: [], flows: [] }))).toMatchObject({ pools: [{ id: 'pool_client' }] });
   });
 });
 
