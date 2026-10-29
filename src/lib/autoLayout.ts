@@ -126,9 +126,8 @@ function layoutXml(xml: string, opts: { timeoutMs?: number }): Promise<AutoLayou
 
 async function layoutInline(xml: string): Promise<AutoLayoutResult> {
   try {
-    // Dynamic import keeps bpmn-auto-layout out of the main bundle; only worker/Node paths need it.
-    // @ts-expect-error - bpmn-auto-layout 2.0 ships no type declarations
-    const { layoutProcess } = await import('bpmn-auto-layout');
+    // Dynamic import keeps the layout engine out of the main bundle; only worker/Node paths need it.
+    const { layoutProcess } = await import('./layoutEngine/index.js');
     const result = await layoutProcess(xml);
     const warnings = (result.warnings ?? []).map((w: { message?: string } | string) =>
       typeof w === 'string' ? w : (w.message ?? String(w)),

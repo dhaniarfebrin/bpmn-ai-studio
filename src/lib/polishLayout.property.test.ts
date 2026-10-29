@@ -98,8 +98,7 @@ function sharedLines(d: Awaited<ReturnType<typeof inspect>>): number {
 
 describe('polishLayout over seeded random graphs', () => {
   it('adds no issue and no label clash, and leaves almost no gateway with a shared line', async () => {
-    // @ts-expect-error - bpmn-auto-layout 2.0 ships no type declarations
-    const { layoutProcess } = await import('bpmn-auto-layout');
+    const { layoutProcess } = await import('./layoutEngine/index.js');
     let changed = 0;
     let sharedBefore = 0;
     let sharedAfter = 0;
