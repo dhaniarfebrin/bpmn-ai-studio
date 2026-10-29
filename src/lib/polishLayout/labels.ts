@@ -70,6 +70,20 @@ export function labelSpot(plane: Plane, shape: Shape): Box | undefined {
   return free.find((s) => !home || contains(home, s)) ?? free[0];
 }
 
+// A flow name on a shape, a line or another name moves beside its route: the first free spot
+// along the segments, from the start of the flow.
+export function placeEdgeLabels(plane: Plane): void {
+  for (const edge of plane.edges) {
+    const room = plane.labels.get(edge.id);
+    if (!edge.name || !room || isFree(plane, room, edge.id)) continue;
+    const spot = edge.pts
+      .slice(1)
+      .flatMap((p, i) => besideSegment(edge.pts[i], p, edge.name))
+      .find((rect) => isFree(plane, rect, edge.id));
+    if (spot) placeLabel(plane, edge.id, edge.pe, spot);
+  }
+}
+
 export function placeShapeLabels(plane: Plane): void {
   for (const shape of plane.shapes.filter(labelledShape)) {
     const library = plane.pending.get(shape.id);

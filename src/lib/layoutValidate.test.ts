@@ -88,3 +88,21 @@ describe('edge-overlap', () => {
     expect(codes(issues)).not.toContain('edge-overlap');
   });
 });
+
+describe('gateway-same-row', () => {
+  // Gateway g at x 300 with a step w to its left and n, k to its right, all on one row.
+  const tasks: Task[] = [['w', 0, 100], ['g', 300, 100], ['n', 600, 100], ['k', 900, 100]];
+  const toW: [string, string, string, Array<[number, number]>] = ['fw', 'g', 'w', [[350, 180], [350, 220], [50, 220], [50, 180]]];
+  const toN: [string, string, string, Array<[number, number]>] = ['fn', 'g', 'n', [[400, 140], [600, 140]]];
+  const toK: [string, string, string, Array<[number, number]>] = ['fk', 'g', 'k', [[350, 100], [350, 60], [950, 60], [950, 100]]];
+
+  it('ignores a loop back to a step on the row of the forward branch', async () => {
+    const xml = gateway(diagram(tasks, [toW, toN]), 'g');
+    expect(codes((await validateLayoutXml(xml)).issues)).not.toContain('gateway-same-row');
+  });
+
+  it('still reports two forward branches on one row', async () => {
+    const xml = gateway(diagram(tasks, [toW, toN, toK]), 'g');
+    expect(codes((await validateLayoutXml(xml)).issues)).toContain('gateway-same-row');
+  });
+});

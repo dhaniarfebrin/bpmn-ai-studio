@@ -1,0 +1,3060 @@
+{
+ "step2": {
+  "version": 1,
+  "description": "Pengajuan cuti",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "cuti",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_cuti",
+   "name": "Pengajuan Cuti Karyawan",
+   "kind": "process"
+  },
+  "pools": [
+   {
+    "id": "pool_main",
+    "name": "Pengajuan Cuti Karyawan"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "lane_k",
+    "name": "Karyawan",
+    "order": 0,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_a",
+    "name": "Atasan",
+    "order": 1,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_h",
+    "name": "HR",
+    "order": 2,
+    "poolId": "pool_main"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Mulai",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "form",
+    "type": "bpmn:UserTask",
+    "name": "Mengisi Form Cuti",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "quota",
+    "type": "bpmn:UserTask",
+    "name": "Cek Sisa Kuota Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "review",
+    "type": "bpmn:UserTask",
+    "name": "Meninjau Pengajuan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Disetujui?",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "reject",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Penolakan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "end_rej",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Ditolak",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "record",
+    "type": "bpmn:ServiceTask",
+    "name": "Mencatat Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "notify",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Persetujuan",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "end_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Disetujui",
+    "laneId": "lane_k"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "start",
+    "to": "form",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "form",
+    "to": "quota",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2b",
+    "from": "quota",
+    "to": "review",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "review",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "gw",
+    "to": "reject",
+    "kind": "sequence",
+    "label": "Tidak"
+   },
+   {
+    "id": "f5",
+    "from": "reject",
+    "to": "end_rej",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "gw",
+    "to": "record",
+    "kind": "sequence",
+    "label": "Ya"
+   },
+   {
+    "id": "f7",
+    "from": "record",
+    "to": "notify",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "notify",
+    "to": "end_ok",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "step3": {
+  "version": 1,
+  "description": "Pengajuan cuti",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "cuti",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_cuti",
+   "name": "Pengajuan Cuti Karyawan",
+   "kind": "process"
+  },
+  "pools": [
+   {
+    "id": "pool_main",
+    "name": "Pengajuan Cuti Karyawan"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "lane_k",
+    "name": "Karyawan",
+    "order": 0,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_a",
+    "name": "Atasan",
+    "order": 1,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_h",
+    "name": "HR",
+    "order": 2,
+    "poolId": "pool_main"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Mulai",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "form",
+    "type": "bpmn:UserTask",
+    "name": "Mengisi Form Cuti",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "quota",
+    "type": "bpmn:UserTask",
+    "name": "Cek Sisa Kuota Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "review",
+    "type": "bpmn:UserTask",
+    "name": "Meninjau Pengajuan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Disetujui?",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "reject",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Penolakan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "end_rej",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Ditolak",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "record",
+    "type": "bpmn:ServiceTask",
+    "name": "Mencatat Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "notify",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Persetujuan",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "end_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Disetujui",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "gq",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Kuota Cukup?",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "nq",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Kuota Tidak Cukup",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "end_q",
+    "type": "bpmn:EndEvent",
+    "name": "Kuota Tidak Cukup",
+    "laneId": "lane_k"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "start",
+    "to": "form",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "form",
+    "to": "quota",
+    "kind": "sequence"
+   },
+   {
+    "id": "fq",
+    "from": "quota",
+    "to": "gq",
+    "kind": "sequence"
+   },
+   {
+    "id": "fq1",
+    "from": "gq",
+    "to": "review",
+    "kind": "sequence",
+    "label": "Ya"
+   },
+   {
+    "id": "fq2",
+    "from": "gq",
+    "to": "nq",
+    "kind": "sequence",
+    "label": "Tidak"
+   },
+   {
+    "id": "fq3",
+    "from": "nq",
+    "to": "end_q",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "review",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "gw",
+    "to": "reject",
+    "kind": "sequence",
+    "label": "Tidak"
+   },
+   {
+    "id": "f5",
+    "from": "reject",
+    "to": "end_rej",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "gw",
+    "to": "record",
+    "kind": "sequence",
+    "label": "Ya"
+   },
+   {
+    "id": "f7",
+    "from": "record",
+    "to": "notify",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "notify",
+    "to": "end_ok",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "step5": {
+  "version": 1,
+  "description": "Pengajuan cuti",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "cuti",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_cuti",
+   "name": "Pengajuan Cuti Karyawan",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "pool_main",
+    "name": "Pengajuan Cuti Karyawan"
+   },
+   {
+    "id": "pool_client",
+    "name": "Client",
+    "blackBox": true
+   }
+  ],
+  "lanes": [
+   {
+    "id": "lane_k",
+    "name": "Karyawan",
+    "order": 0,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_a",
+    "name": "Atasan",
+    "order": 1,
+    "poolId": "pool_main"
+   },
+   {
+    "id": "lane_h",
+    "name": "HR",
+    "order": 2,
+    "poolId": "pool_main"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Mulai",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "form",
+    "type": "bpmn:UserTask",
+    "name": "Mengisi Form Cuti",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "quota",
+    "type": "bpmn:UserTask",
+    "name": "Cek Sisa Kuota Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "review",
+    "type": "bpmn:UserTask",
+    "name": "Meninjau Pengajuan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Disetujui?",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "reject",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Penolakan",
+    "laneId": "lane_a"
+   },
+   {
+    "id": "end_rej",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Ditolak",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "record",
+    "type": "bpmn:ServiceTask",
+    "name": "Mencatat Cuti",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "notify",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Persetujuan",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "end_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Cuti Disetujui",
+    "laneId": "lane_k"
+   },
+   {
+    "id": "gq",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Kuota Cukup?",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "nq",
+    "type": "bpmn:SendTask",
+    "name": "Kirim Notifikasi Kuota Tidak Cukup",
+    "laneId": "lane_h"
+   },
+   {
+    "id": "end_q",
+    "type": "bpmn:EndEvent",
+    "name": "Kuota Tidak Cukup",
+    "laneId": "lane_k"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "start",
+    "to": "form",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "form",
+    "to": "quota",
+    "kind": "sequence"
+   },
+   {
+    "id": "fq",
+    "from": "quota",
+    "to": "gq",
+    "kind": "sequence"
+   },
+   {
+    "id": "fq1",
+    "from": "gq",
+    "to": "review",
+    "kind": "sequence",
+    "label": "Ya"
+   },
+   {
+    "id": "fq2",
+    "from": "gq",
+    "to": "nq",
+    "kind": "sequence",
+    "label": "Tidak"
+   },
+   {
+    "id": "fq3",
+    "from": "nq",
+    "to": "end_q",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "review",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "gw",
+    "to": "reject",
+    "kind": "sequence",
+    "label": "Tidak"
+   },
+   {
+    "id": "f5",
+    "from": "reject",
+    "to": "end_rej",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "gw",
+    "to": "record",
+    "kind": "sequence",
+    "label": "Ya"
+   },
+   {
+    "id": "f7",
+    "from": "record",
+    "to": "notify",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "notify",
+    "to": "end_ok",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "mp1-shop-courier": {
+  "version": 1,
+  "description": "Online order",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Online order",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p_cust",
+    "name": "Customer"
+   },
+   {
+    "id": "p_shop",
+    "name": "Shop"
+   },
+   {
+    "id": "p_cour",
+    "name": "Courier"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_cust",
+    "name": "Customer",
+    "order": 0,
+    "poolId": "p_cust"
+   },
+   {
+    "id": "l_sales",
+    "name": "Sales",
+    "order": 0,
+    "poolId": "p_shop"
+   },
+   {
+    "id": "l_wh",
+    "name": "Warehouse",
+    "order": 1,
+    "poolId": "p_shop"
+   },
+   {
+    "id": "l_cour",
+    "name": "Driver",
+    "order": 0,
+    "poolId": "p_cour"
+   }
+  ],
+  "elements": [
+   {
+    "id": "c_s",
+    "type": "bpmn:StartEvent",
+    "name": "Need product",
+    "laneId": "l_cust"
+   },
+   {
+    "id": "c_order",
+    "type": "bpmn:SendTask",
+    "name": "Place order",
+    "laneId": "l_cust"
+   },
+   {
+    "id": "c_wait",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive parcel",
+    "laneId": "l_cust"
+   },
+   {
+    "id": "c_e",
+    "type": "bpmn:EndEvent",
+    "name": "Product received",
+    "laneId": "l_cust"
+   },
+   {
+    "id": "s_s",
+    "type": "bpmn:StartEvent",
+    "name": "Order received",
+    "laneId": "l_sales",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "s_check",
+    "type": "bpmn:UserTask",
+    "name": "Check stock",
+    "laneId": "l_sales"
+   },
+   {
+    "id": "s_gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "In stock?",
+    "laneId": "l_sales"
+   },
+   {
+    "id": "s_cancel",
+    "type": "bpmn:SendTask",
+    "name": "Send cancellation",
+    "laneId": "l_sales"
+   },
+   {
+    "id": "s_e1",
+    "type": "bpmn:EndEvent",
+    "name": "Order cancelled",
+    "laneId": "l_sales"
+   },
+   {
+    "id": "w_pick",
+    "type": "bpmn:ManualTask",
+    "name": "Pick and pack",
+    "laneId": "l_wh"
+   },
+   {
+    "id": "w_call",
+    "type": "bpmn:SendTask",
+    "name": "Book courier",
+    "laneId": "l_wh"
+   },
+   {
+    "id": "w_e",
+    "type": "bpmn:EndEvent",
+    "name": "Handed over",
+    "laneId": "l_wh"
+   },
+   {
+    "id": "d_s",
+    "type": "bpmn:StartEvent",
+    "name": "Pickup booked",
+    "laneId": "l_cour",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "d_drive",
+    "type": "bpmn:Task",
+    "name": "Deliver parcel",
+    "laneId": "l_cour"
+   },
+   {
+    "id": "d_e",
+    "type": "bpmn:EndEvent",
+    "name": "Delivered",
+    "laneId": "l_cour"
+   }
+  ],
+  "flows": [
+   {
+    "id": "a1",
+    "from": "c_s",
+    "to": "c_order",
+    "kind": "sequence"
+   },
+   {
+    "id": "a2",
+    "from": "c_order",
+    "to": "c_wait",
+    "kind": "sequence"
+   },
+   {
+    "id": "a3",
+    "from": "c_wait",
+    "to": "c_e",
+    "kind": "sequence"
+   },
+   {
+    "id": "b1",
+    "from": "s_s",
+    "to": "s_check",
+    "kind": "sequence"
+   },
+   {
+    "id": "b2",
+    "from": "s_check",
+    "to": "s_gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "b3",
+    "from": "s_gw",
+    "to": "w_pick",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "b4",
+    "from": "s_gw",
+    "to": "s_cancel",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "b5",
+    "from": "s_cancel",
+    "to": "s_e1",
+    "kind": "sequence"
+   },
+   {
+    "id": "b6",
+    "from": "w_pick",
+    "to": "w_call",
+    "kind": "sequence"
+   },
+   {
+    "id": "b7",
+    "from": "w_call",
+    "to": "w_e",
+    "kind": "sequence"
+   },
+   {
+    "id": "d1",
+    "from": "d_s",
+    "to": "d_drive",
+    "kind": "sequence"
+   },
+   {
+    "id": "d2",
+    "from": "d_drive",
+    "to": "d_e",
+    "kind": "sequence"
+   },
+   {
+    "id": "m1",
+    "from": "c_order",
+    "to": "s_s",
+    "kind": "message",
+    "label": "Order"
+   },
+   {
+    "id": "m2",
+    "from": "s_cancel",
+    "to": "c_wait",
+    "kind": "message",
+    "label": "Cancellation"
+   },
+   {
+    "id": "m3",
+    "from": "w_call",
+    "to": "d_s",
+    "kind": "message",
+    "label": "Pickup request"
+   },
+   {
+    "id": "m4",
+    "from": "d_drive",
+    "to": "c_wait",
+    "kind": "message",
+    "label": "Parcel"
+   }
+  ]
+ },
+ "mp2-loan-pingpong": {
+  "version": 1,
+  "description": "Loan application",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Loan application",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p_app",
+    "name": "Applicant"
+   },
+   {
+    "id": "p_bank",
+    "name": "Bank"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_app",
+    "name": "Applicant",
+    "order": 0,
+    "poolId": "p_app"
+   },
+   {
+    "id": "l_off",
+    "name": "Loan officer",
+    "order": 0,
+    "poolId": "p_bank"
+   },
+   {
+    "id": "l_risk",
+    "name": "Risk team",
+    "order": 1,
+    "poolId": "p_bank"
+   }
+  ],
+  "elements": [
+   {
+    "id": "a_s",
+    "type": "bpmn:StartEvent",
+    "name": "Needs a loan",
+    "laneId": "l_app"
+   },
+   {
+    "id": "a_send",
+    "type": "bpmn:SendTask",
+    "name": "Submit application",
+    "laneId": "l_app"
+   },
+   {
+    "id": "a_docs",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive document request",
+    "laneId": "l_app"
+   },
+   {
+    "id": "a_upload",
+    "type": "bpmn:SendTask",
+    "name": "Upload documents",
+    "laneId": "l_app"
+   },
+   {
+    "id": "a_dec",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive decision",
+    "laneId": "l_app"
+   },
+   {
+    "id": "a_e",
+    "type": "bpmn:EndEvent",
+    "name": "Done",
+    "laneId": "l_app"
+   },
+   {
+    "id": "b_s",
+    "type": "bpmn:StartEvent",
+    "name": "Application received",
+    "laneId": "l_off",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "b_req",
+    "type": "bpmn:SendTask",
+    "name": "Request documents",
+    "laneId": "l_off"
+   },
+   {
+    "id": "b_get",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive documents",
+    "laneId": "l_off"
+   },
+   {
+    "id": "b_score",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "Score credit risk",
+    "laneId": "l_risk"
+   },
+   {
+    "id": "b_gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Risk acceptable?",
+    "laneId": "l_risk"
+   },
+   {
+    "id": "b_ok",
+    "type": "bpmn:SendTask",
+    "name": "Send approval",
+    "laneId": "l_off"
+   },
+   {
+    "id": "b_no",
+    "type": "bpmn:SendTask",
+    "name": "Send rejection",
+    "laneId": "l_off"
+   },
+   {
+    "id": "b_e1",
+    "type": "bpmn:EndEvent",
+    "name": "Approved",
+    "laneId": "l_off"
+   },
+   {
+    "id": "b_e2",
+    "type": "bpmn:EndEvent",
+    "name": "Rejected",
+    "laneId": "l_off"
+   }
+  ],
+  "flows": [
+   {
+    "id": "x1",
+    "from": "a_s",
+    "to": "a_send",
+    "kind": "sequence"
+   },
+   {
+    "id": "x2",
+    "from": "a_send",
+    "to": "a_docs",
+    "kind": "sequence"
+   },
+   {
+    "id": "x3",
+    "from": "a_docs",
+    "to": "a_upload",
+    "kind": "sequence"
+   },
+   {
+    "id": "x4",
+    "from": "a_upload",
+    "to": "a_dec",
+    "kind": "sequence"
+   },
+   {
+    "id": "x5",
+    "from": "a_dec",
+    "to": "a_e",
+    "kind": "sequence"
+   },
+   {
+    "id": "y1",
+    "from": "b_s",
+    "to": "b_req",
+    "kind": "sequence"
+   },
+   {
+    "id": "y2",
+    "from": "b_req",
+    "to": "b_get",
+    "kind": "sequence"
+   },
+   {
+    "id": "y3",
+    "from": "b_get",
+    "to": "b_score",
+    "kind": "sequence"
+   },
+   {
+    "id": "y4",
+    "from": "b_score",
+    "to": "b_gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "y5",
+    "from": "b_gw",
+    "to": "b_ok",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "y6",
+    "from": "b_gw",
+    "to": "b_no",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "y7",
+    "from": "b_ok",
+    "to": "b_e1",
+    "kind": "sequence"
+   },
+   {
+    "id": "y8",
+    "from": "b_no",
+    "to": "b_e2",
+    "kind": "sequence"
+   },
+   {
+    "id": "n1",
+    "from": "a_send",
+    "to": "b_s",
+    "kind": "message",
+    "label": "Application"
+   },
+   {
+    "id": "n2",
+    "from": "b_req",
+    "to": "a_docs",
+    "kind": "message",
+    "label": "Document list"
+   },
+   {
+    "id": "n3",
+    "from": "a_upload",
+    "to": "b_get",
+    "kind": "message",
+    "label": "Documents"
+   },
+   {
+    "id": "n4",
+    "from": "b_ok",
+    "to": "a_dec",
+    "kind": "message",
+    "label": "Approval"
+   },
+   {
+    "id": "n5",
+    "from": "b_no",
+    "to": "a_dec",
+    "kind": "message",
+    "label": "Rejection"
+   }
+  ]
+ },
+ "mp3-two-blackboxes": {
+  "version": 1,
+  "description": "Insurance claim",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Insurance claim",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p_ins",
+    "name": "Insurer"
+   },
+   {
+    "id": "p_cust",
+    "name": "Policy holder",
+    "blackBox": true
+   },
+   {
+    "id": "p_garage",
+    "name": "Partner garage",
+    "blackBox": true
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_claims",
+    "name": "Claims desk",
+    "order": 0,
+    "poolId": "p_ins"
+   },
+   {
+    "id": "l_adj",
+    "name": "Adjuster",
+    "order": 1,
+    "poolId": "p_ins"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Claim received",
+    "laneId": "l_claims",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "reg",
+    "type": "bpmn:UserTask",
+    "name": "Register claim",
+    "laneId": "l_claims"
+   },
+   {
+    "id": "ins",
+    "type": "bpmn:UserTask",
+    "name": "Inspect damage",
+    "laneId": "l_adj"
+   },
+   {
+    "id": "quote",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive repair quote",
+    "laneId": "l_adj"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Covered?",
+    "laneId": "l_adj"
+   },
+   {
+    "id": "pay",
+    "type": "bpmn:ServiceTask",
+    "name": "Pay garage",
+    "laneId": "l_claims"
+   },
+   {
+    "id": "deny",
+    "type": "bpmn:SendTask",
+    "name": "Send denial letter",
+    "laneId": "l_claims"
+   },
+   {
+    "id": "e1",
+    "type": "bpmn:EndEvent",
+    "name": "Claim paid",
+    "laneId": "l_claims"
+   },
+   {
+    "id": "e2",
+    "type": "bpmn:EndEvent",
+    "name": "Claim denied",
+    "laneId": "l_claims"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "reg",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "reg",
+    "to": "ins",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "ins",
+    "to": "quote",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "quote",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "gw",
+    "to": "pay",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f6",
+    "from": "gw",
+    "to": "deny",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "f7",
+    "from": "pay",
+    "to": "e1",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "deny",
+    "to": "e2",
+    "kind": "sequence"
+   },
+   {
+    "id": "m1",
+    "from": "p_cust",
+    "to": "s",
+    "kind": "message",
+    "label": "Claim form"
+   },
+   {
+    "id": "m2",
+    "from": "p_garage",
+    "to": "quote",
+    "kind": "message",
+    "label": "Repair quote"
+   },
+   {
+    "id": "m3",
+    "from": "pay",
+    "to": "p_garage",
+    "kind": "message",
+    "label": "Payment"
+   },
+   {
+    "id": "m4",
+    "from": "deny",
+    "to": "p_cust",
+    "kind": "message",
+    "label": "Denial letter"
+   }
+  ]
+ },
+ "blackbox-only": {
+  "version": 1,
+  "description": "Partners",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Partners",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p_a",
+    "name": "Customer",
+    "blackBox": true
+   },
+   {
+    "id": "p_b",
+    "name": "Supplier",
+    "blackBox": true
+   },
+   {
+    "id": "p_c",
+    "name": "Bank",
+    "blackBox": true
+   }
+  ],
+  "lanes": [],
+  "elements": [],
+  "flows": [
+   {
+    "id": "m1",
+    "from": "p_a",
+    "to": "p_b",
+    "kind": "message",
+    "label": "Order"
+   },
+   {
+    "id": "m2",
+    "from": "p_b",
+    "to": "p_c",
+    "kind": "message",
+    "label": "Payment request"
+   },
+   {
+    "id": "m3",
+    "from": "p_c",
+    "to": "p_a",
+    "kind": "message",
+    "label": "Statement"
+   }
+  ]
+ },
+ "boundary-events": {
+  "version": 1,
+  "description": "Ticket handling",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Ticket handling",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Support",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Engineering",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Ticket opened",
+    "laneId": "l1"
+   },
+   {
+    "id": "triage",
+    "type": "bpmn:UserTask",
+    "name": "Triage ticket",
+    "laneId": "l1"
+   },
+   {
+    "id": "fix",
+    "type": "bpmn:UserTask",
+    "name": "Fix the bug",
+    "laneId": "l2"
+   },
+   {
+    "id": "b_timer",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Takes over 2 days",
+    "laneId": "l2",
+    "attachedTo": "fix",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "duration",
+     "value": "P2D"
+    },
+    "cancelActivity": false
+   },
+   {
+    "id": "b_err",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Cannot reproduce",
+    "laneId": "l2",
+    "attachedTo": "fix",
+    "eventDefinition": "error"
+   },
+   {
+    "id": "esc",
+    "type": "bpmn:SendTask",
+    "name": "Escalate to lead",
+    "laneId": "l2"
+   },
+   {
+    "id": "e_esc",
+    "type": "bpmn:EndEvent",
+    "name": "Escalated",
+    "laneId": "l2"
+   },
+   {
+    "id": "ask",
+    "type": "bpmn:UserTask",
+    "name": "Ask customer for details",
+    "laneId": "l1"
+   },
+   {
+    "id": "e_ask",
+    "type": "bpmn:EndEvent",
+    "name": "Waiting on customer",
+    "laneId": "l1"
+   },
+   {
+    "id": "deploy",
+    "type": "bpmn:ServiceTask",
+    "name": "Deploy fix",
+    "laneId": "l2"
+   },
+   {
+    "id": "b_t2",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Deploy failed",
+    "laneId": "l2",
+    "attachedTo": "deploy",
+    "eventDefinition": "error"
+   },
+   {
+    "id": "rollback",
+    "type": "bpmn:ServiceTask",
+    "name": "Roll back",
+    "laneId": "l2"
+   },
+   {
+    "id": "e_rb",
+    "type": "bpmn:EndEvent",
+    "name": "Rolled back",
+    "laneId": "l2"
+   },
+   {
+    "id": "close",
+    "type": "bpmn:UserTask",
+    "name": "Close ticket",
+    "laneId": "l1"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Ticket closed",
+    "laneId": "l1"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "triage",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "triage",
+    "to": "fix",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "fix",
+    "to": "deploy",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "deploy",
+    "to": "close",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "close",
+    "to": "e",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "b_timer",
+    "to": "esc",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "esc",
+    "to": "e_esc",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "b_err",
+    "to": "ask",
+    "kind": "sequence"
+   },
+   {
+    "id": "f9",
+    "from": "ask",
+    "to": "e_ask",
+    "kind": "sequence"
+   },
+   {
+    "id": "f10",
+    "from": "b_t2",
+    "to": "rollback",
+    "kind": "sequence"
+   },
+   {
+    "id": "f11",
+    "from": "rollback",
+    "to": "e_rb",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "subprocess": {
+  "version": 1,
+  "description": "Order fulfilment",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Order fulfilment",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Sales",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Fulfilment",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Order placed",
+    "laneId": "l1"
+   },
+   {
+    "id": "val",
+    "type": "bpmn:UserTask",
+    "name": "Validate order",
+    "laneId": "l1"
+   },
+   {
+    "id": "sp",
+    "type": "bpmn:SubProcess",
+    "name": "Prepare shipment",
+    "laneId": "l2"
+   },
+   {
+    "id": "sp_s",
+    "type": "bpmn:StartEvent",
+    "name": "Start",
+    "subprocessId": "sp"
+   },
+   {
+    "id": "sp_pick",
+    "type": "bpmn:ManualTask",
+    "name": "Pick items",
+    "subprocessId": "sp"
+   },
+   {
+    "id": "sp_pack",
+    "type": "bpmn:ManualTask",
+    "name": "Pack box",
+    "subprocessId": "sp"
+   },
+   {
+    "id": "sp_label",
+    "type": "bpmn:ServiceTask",
+    "name": "Print label",
+    "subprocessId": "sp"
+   },
+   {
+    "id": "sp_e",
+    "type": "bpmn:EndEvent",
+    "name": "Ready",
+    "subprocessId": "sp"
+   },
+   {
+    "id": "b_sp",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Item missing",
+    "laneId": "l2",
+    "attachedTo": "sp",
+    "eventDefinition": "error"
+   },
+   {
+    "id": "refund",
+    "type": "bpmn:ServiceTask",
+    "name": "Refund customer",
+    "laneId": "l1"
+   },
+   {
+    "id": "e_r",
+    "type": "bpmn:EndEvent",
+    "name": "Refunded",
+    "laneId": "l1"
+   },
+   {
+    "id": "call",
+    "type": "bpmn:CallActivity",
+    "name": "Invoice customer",
+    "laneId": "l1",
+    "calledElement": "invoicing"
+   },
+   {
+    "id": "ship",
+    "type": "bpmn:SendTask",
+    "name": "Ship order",
+    "laneId": "l2"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Shipped",
+    "laneId": "l2"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "val",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "val",
+    "to": "sp",
+    "kind": "sequence"
+   },
+   {
+    "id": "s1",
+    "from": "sp_s",
+    "to": "sp_pick",
+    "kind": "sequence"
+   },
+   {
+    "id": "s2",
+    "from": "sp_pick",
+    "to": "sp_pack",
+    "kind": "sequence"
+   },
+   {
+    "id": "s3",
+    "from": "sp_pack",
+    "to": "sp_label",
+    "kind": "sequence"
+   },
+   {
+    "id": "s4",
+    "from": "sp_label",
+    "to": "sp_e",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "sp",
+    "to": "call",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "call",
+    "to": "ship",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "ship",
+    "to": "e",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "b_sp",
+    "to": "refund",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "refund",
+    "to": "e_r",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "data-artifacts": {
+  "version": 1,
+  "description": "Expense claim",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Expense claim",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Clerk",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Accounting",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Receipt collected",
+    "laneId": "l1"
+   },
+   {
+    "id": "scan",
+    "type": "bpmn:UserTask",
+    "name": "Scan receipt",
+    "laneId": "l1"
+   },
+   {
+    "id": "enter",
+    "type": "bpmn:UserTask",
+    "name": "Enter expense",
+    "laneId": "l1"
+   },
+   {
+    "id": "check",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "Check policy",
+    "laneId": "l2"
+   },
+   {
+    "id": "book",
+    "type": "bpmn:ServiceTask",
+    "name": "Book expense",
+    "laneId": "l2"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Expense booked",
+    "laneId": "l2"
+   },
+   {
+    "id": "d_receipt",
+    "type": "bpmn:DataObjectReference",
+    "name": "Receipt image"
+   },
+   {
+    "id": "d_form",
+    "type": "bpmn:DataObjectReference",
+    "name": "Expense form"
+   },
+   {
+    "id": "d_policy",
+    "type": "bpmn:DataStoreReference",
+    "name": "Policy database"
+   },
+   {
+    "id": "d_ledger",
+    "type": "bpmn:DataStoreReference",
+    "name": "General ledger"
+   },
+   {
+    "id": "note",
+    "type": "bpmn:TextAnnotation",
+    "name": "Receipts over 500 EUR need a second approver",
+    "text": "Receipts over 500 EUR need a second approver"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "scan",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "scan",
+    "to": "enter",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "enter",
+    "to": "check",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "check",
+    "to": "book",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "book",
+    "to": "e",
+    "kind": "sequence"
+   },
+   {
+    "id": "a1",
+    "from": "scan",
+    "to": "d_receipt",
+    "kind": "association"
+   },
+   {
+    "id": "a2",
+    "from": "enter",
+    "to": "d_form",
+    "kind": "association"
+   },
+   {
+    "id": "a3",
+    "from": "check",
+    "to": "d_policy",
+    "kind": "association"
+   },
+   {
+    "id": "a4",
+    "from": "book",
+    "to": "d_ledger",
+    "kind": "association"
+   },
+   {
+    "id": "a5",
+    "from": "check",
+    "to": "note",
+    "kind": "association"
+   }
+  ]
+ },
+ "annotations": {
+  "version": 1,
+  "description": "Article publishing",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Article publishing",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Editor",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Legal",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Draft ready",
+    "laneId": "l1"
+   },
+   {
+    "id": "edit",
+    "type": "bpmn:UserTask",
+    "name": "Edit article",
+    "laneId": "l1"
+   },
+   {
+    "id": "legal",
+    "type": "bpmn:UserTask",
+    "name": "Legal review",
+    "laneId": "l2"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Cleared?",
+    "laneId": "l2"
+   },
+   {
+    "id": "fix",
+    "type": "bpmn:UserTask",
+    "name": "Remove risky claims",
+    "laneId": "l1"
+   },
+   {
+    "id": "pub",
+    "type": "bpmn:ServiceTask",
+    "name": "Publish article",
+    "laneId": "l1"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Published",
+    "laneId": "l1"
+   },
+   {
+    "id": "n1",
+    "type": "bpmn:TextAnnotation",
+    "name": "Style guide v4 applies",
+    "text": "Style guide v4 applies"
+   },
+   {
+    "id": "n2",
+    "type": "bpmn:TextAnnotation",
+    "name": "Required for health and finance topics; target 24 hours",
+    "text": "Required for health and finance topics; target 24 hours"
+   },
+   {
+    "id": "n3",
+    "type": "bpmn:TextAnnotation",
+    "name": "Goes live at 06:00 local time",
+    "text": "Goes live at 06:00 local time"
+   },
+   {
+    "id": "n4",
+    "type": "bpmn:TextAnnotation",
+    "name": "Max two rounds",
+    "text": "Max two rounds"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "edit",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "edit",
+    "to": "legal",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "legal",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "gw",
+    "to": "pub",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f5",
+    "from": "gw",
+    "to": "fix",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "f6",
+    "from": "fix",
+    "to": "legal",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "pub",
+    "to": "e",
+    "kind": "sequence"
+   },
+   {
+    "id": "a1",
+    "from": "edit",
+    "to": "n1",
+    "kind": "association"
+   },
+   {
+    "id": "a2",
+    "from": "legal",
+    "to": "n2",
+    "kind": "association"
+   },
+   {
+    "id": "a3",
+    "from": "pub",
+    "to": "n3",
+    "kind": "association"
+   },
+   {
+    "id": "a4",
+    "from": "fix",
+    "to": "n4",
+    "kind": "association"
+   }
+  ]
+ },
+ "nested-lanes": {
+  "version": 1,
+  "description": "Hiring",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Hiring",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_hr",
+    "name": "HR",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l_rec",
+    "name": "Recruiter",
+    "order": 0,
+    "poolId": "p1",
+    "parentLaneId": "l_hr"
+   },
+   {
+    "id": "l_pay",
+    "name": "Payroll",
+    "order": 1,
+    "poolId": "p1",
+    "parentLaneId": "l_hr"
+   },
+   {
+    "id": "l_dept",
+    "name": "Department",
+    "order": 1,
+    "poolId": "p1"
+   },
+   {
+    "id": "l_mgr",
+    "name": "Manager",
+    "order": 0,
+    "poolId": "p1",
+    "parentLaneId": "l_dept"
+   },
+   {
+    "id": "l_team",
+    "name": "Team",
+    "order": 1,
+    "poolId": "p1",
+    "parentLaneId": "l_dept"
+   },
+   {
+    "id": "l_it",
+    "name": "IT",
+    "order": 2,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Vacancy approved",
+    "laneId": "l_mgr"
+   },
+   {
+    "id": "post",
+    "type": "bpmn:UserTask",
+    "name": "Post job ad",
+    "laneId": "l_rec"
+   },
+   {
+    "id": "screen",
+    "type": "bpmn:UserTask",
+    "name": "Screen candidates",
+    "laneId": "l_rec"
+   },
+   {
+    "id": "int",
+    "type": "bpmn:UserTask",
+    "name": "Interview",
+    "laneId": "l_team"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Hire?",
+    "laneId": "l_mgr"
+   },
+   {
+    "id": "offer",
+    "type": "bpmn:SendTask",
+    "name": "Send offer",
+    "laneId": "l_rec"
+   },
+   {
+    "id": "setup",
+    "type": "bpmn:ServiceTask",
+    "name": "Add to payroll",
+    "laneId": "l_pay"
+   },
+   {
+    "id": "laptop",
+    "type": "bpmn:ManualTask",
+    "name": "Prepare laptop",
+    "laneId": "l_it"
+   },
+   {
+    "id": "pj",
+    "type": "bpmn:ParallelGateway",
+    "name": "",
+    "laneId": "l_mgr"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Hired",
+    "laneId": "l_mgr"
+   },
+   {
+    "id": "e2",
+    "type": "bpmn:EndEvent",
+    "name": "Not hired",
+    "laneId": "l_mgr"
+   },
+   {
+    "id": "ps",
+    "type": "bpmn:ParallelGateway",
+    "name": "",
+    "laneId": "l_rec"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "post",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "post",
+    "to": "screen",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "screen",
+    "to": "int",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "int",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "gw",
+    "to": "offer",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f6",
+    "from": "gw",
+    "to": "e2",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "f7",
+    "from": "offer",
+    "to": "ps",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "ps",
+    "to": "setup",
+    "kind": "sequence"
+   },
+   {
+    "id": "f9",
+    "from": "ps",
+    "to": "laptop",
+    "kind": "sequence"
+   },
+   {
+    "id": "f10",
+    "from": "setup",
+    "to": "pj",
+    "kind": "sequence"
+   },
+   {
+    "id": "f11",
+    "from": "laptop",
+    "to": "pj",
+    "kind": "sequence"
+   },
+   {
+    "id": "f12",
+    "from": "pj",
+    "to": "e",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "long-linear-18": {
+  "version": 1,
+  "description": "Feature delivery",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Feature delivery",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Product",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Engineering",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Start",
+    "laneId": "l1"
+   },
+   {
+    "id": "t0",
+    "type": "bpmn:Task",
+    "name": "Receive request",
+    "laneId": "l1"
+   },
+   {
+    "id": "t1",
+    "type": "bpmn:Task",
+    "name": "Log request",
+    "laneId": "l1"
+   },
+   {
+    "id": "t2",
+    "type": "bpmn:Task",
+    "name": "Assign owner",
+    "laneId": "l1"
+   },
+   {
+    "id": "t3",
+    "type": "bpmn:Task",
+    "name": "Gather requirements",
+    "laneId": "l1"
+   },
+   {
+    "id": "t4",
+    "type": "bpmn:Task",
+    "name": "Estimate effort",
+    "laneId": "l1"
+   },
+   {
+    "id": "t5",
+    "type": "bpmn:Task",
+    "name": "Plan sprint",
+    "laneId": "l1"
+   },
+   {
+    "id": "t6",
+    "type": "bpmn:Task",
+    "name": "Design solution",
+    "laneId": "l2"
+   },
+   {
+    "id": "t7",
+    "type": "bpmn:Task",
+    "name": "Build feature",
+    "laneId": "l2"
+   },
+   {
+    "id": "t8",
+    "type": "bpmn:Task",
+    "name": "Write tests",
+    "laneId": "l2"
+   },
+   {
+    "id": "t9",
+    "type": "bpmn:Task",
+    "name": "Code review",
+    "laneId": "l2"
+   },
+   {
+    "id": "t10",
+    "type": "bpmn:Task",
+    "name": "Merge to main",
+    "laneId": "l2"
+   },
+   {
+    "id": "t11",
+    "type": "bpmn:Task",
+    "name": "Deploy to staging",
+    "laneId": "l2"
+   },
+   {
+    "id": "t12",
+    "type": "bpmn:Task",
+    "name": "Run acceptance tests",
+    "laneId": "l2"
+   },
+   {
+    "id": "t13",
+    "type": "bpmn:Task",
+    "name": "Deploy to production",
+    "laneId": "l2"
+   },
+   {
+    "id": "t14",
+    "type": "bpmn:Task",
+    "name": "Notify requester",
+    "laneId": "l1"
+   },
+   {
+    "id": "t15",
+    "type": "bpmn:Task",
+    "name": "Update docs",
+    "laneId": "l1"
+   },
+   {
+    "id": "t16",
+    "type": "bpmn:Task",
+    "name": "Close request",
+    "laneId": "l1"
+   },
+   {
+    "id": "t17",
+    "type": "bpmn:Task",
+    "name": "Archive record",
+    "laneId": "l1"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Done",
+    "laneId": "l1"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f0",
+    "from": "s",
+    "to": "t0",
+    "kind": "sequence"
+   },
+   {
+    "id": "f1",
+    "from": "t0",
+    "to": "t1",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "t1",
+    "to": "t2",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "t2",
+    "to": "t3",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "t3",
+    "to": "t4",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "t4",
+    "to": "t5",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "t5",
+    "to": "t6",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "t6",
+    "to": "t7",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "t7",
+    "to": "t8",
+    "kind": "sequence"
+   },
+   {
+    "id": "f9",
+    "from": "t8",
+    "to": "t9",
+    "kind": "sequence"
+   },
+   {
+    "id": "f10",
+    "from": "t9",
+    "to": "t10",
+    "kind": "sequence"
+   },
+   {
+    "id": "f11",
+    "from": "t10",
+    "to": "t11",
+    "kind": "sequence"
+   },
+   {
+    "id": "f12",
+    "from": "t11",
+    "to": "t12",
+    "kind": "sequence"
+   },
+   {
+    "id": "f13",
+    "from": "t12",
+    "to": "t13",
+    "kind": "sequence"
+   },
+   {
+    "id": "f14",
+    "from": "t13",
+    "to": "t14",
+    "kind": "sequence"
+   },
+   {
+    "id": "f15",
+    "from": "t14",
+    "to": "t15",
+    "kind": "sequence"
+   },
+   {
+    "id": "f16",
+    "from": "t15",
+    "to": "t16",
+    "kind": "sequence"
+   },
+   {
+    "id": "f17",
+    "from": "t16",
+    "to": "t17",
+    "kind": "sequence"
+   },
+   {
+    "id": "f18",
+    "from": "t17",
+    "to": "e",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "wide-decision-5": {
+  "version": 1,
+  "description": "Request routing",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Request routing",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Dispatcher",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Specialists",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Request in",
+    "laneId": "l1"
+   },
+   {
+    "id": "cls",
+    "type": "bpmn:UserTask",
+    "name": "Classify request",
+    "laneId": "l1"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Request type?",
+    "laneId": "l1"
+   },
+   {
+    "id": "b0",
+    "type": "bpmn:UserTask",
+    "name": "Fix invoice",
+    "laneId": "l1"
+   },
+   {
+    "id": "b1",
+    "type": "bpmn:UserTask",
+    "name": "Run diagnostics",
+    "laneId": "l2"
+   },
+   {
+    "id": "b2",
+    "type": "bpmn:UserTask",
+    "name": "Track parcel",
+    "laneId": "l1"
+   },
+   {
+    "id": "b3",
+    "type": "bpmn:UserTask",
+    "name": "Reset password",
+    "laneId": "l2"
+   },
+   {
+    "id": "b4",
+    "type": "bpmn:UserTask",
+    "name": "Forward to manager",
+    "laneId": "l1"
+   },
+   {
+    "id": "mg",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "",
+    "laneId": "l1"
+   },
+   {
+    "id": "reply",
+    "type": "bpmn:SendTask",
+    "name": "Reply to customer",
+    "laneId": "l1"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Answered",
+    "laneId": "l1"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "cls",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "cls",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "g0",
+    "from": "gw",
+    "to": "b0",
+    "kind": "sequence",
+    "label": "Billing"
+   },
+   {
+    "id": "g1",
+    "from": "gw",
+    "to": "b1",
+    "kind": "sequence",
+    "label": "Technical"
+   },
+   {
+    "id": "g2",
+    "from": "gw",
+    "to": "b2",
+    "kind": "sequence",
+    "label": "Delivery"
+   },
+   {
+    "id": "g3",
+    "from": "gw",
+    "to": "b3",
+    "kind": "sequence",
+    "label": "Account"
+   },
+   {
+    "id": "g4",
+    "from": "gw",
+    "to": "b4",
+    "kind": "sequence",
+    "label": "Other"
+   },
+   {
+    "id": "h0",
+    "from": "b0",
+    "to": "mg",
+    "kind": "sequence"
+   },
+   {
+    "id": "h1",
+    "from": "b1",
+    "to": "mg",
+    "kind": "sequence"
+   },
+   {
+    "id": "h2",
+    "from": "b2",
+    "to": "mg",
+    "kind": "sequence"
+   },
+   {
+    "id": "h3",
+    "from": "b3",
+    "to": "mg",
+    "kind": "sequence"
+   },
+   {
+    "id": "h4",
+    "from": "b4",
+    "to": "mg",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "mg",
+    "to": "reply",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "reply",
+    "to": "e",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "loops": {
+  "version": 1,
+  "description": "Document review",
+  "meta": {
+   "createdAt": "2026-10-29T00:00:00Z",
+   "updatedAt": "2026-10-29T00:00:00Z",
+   "originalPrompt": "audit",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "Document review",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "p1",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l1",
+    "name": "Author",
+    "order": 0,
+    "poolId": "p1"
+   },
+   {
+    "id": "l2",
+    "name": "Reviewer",
+    "order": 1,
+    "poolId": "p1"
+   }
+  ],
+  "elements": [
+   {
+    "id": "s",
+    "type": "bpmn:StartEvent",
+    "name": "Start",
+    "laneId": "l1"
+   },
+   {
+    "id": "write",
+    "type": "bpmn:UserTask",
+    "name": "Write draft",
+    "laneId": "l1"
+   },
+   {
+    "id": "rev",
+    "type": "bpmn:UserTask",
+    "name": "Review draft",
+    "laneId": "l2"
+   },
+   {
+    "id": "gw1",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Changes needed?",
+    "laneId": "l2"
+   },
+   {
+    "id": "fmt",
+    "type": "bpmn:UserTask",
+    "name": "Format document",
+    "laneId": "l1"
+   },
+   {
+    "id": "chk",
+    "type": "bpmn:ServiceTask",
+    "name": "Run spell check",
+    "laneId": "l1"
+   },
+   {
+    "id": "gw2",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Errors found?",
+    "laneId": "l1"
+   },
+   {
+    "id": "sign",
+    "type": "bpmn:UserTask",
+    "name": "Sign off",
+    "laneId": "l2"
+   },
+   {
+    "id": "gw3",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Signed?",
+    "laneId": "l2"
+   },
+   {
+    "id": "e",
+    "type": "bpmn:EndEvent",
+    "name": "Approved",
+    "laneId": "l2"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "s",
+    "to": "write",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "write",
+    "to": "rev",
+    "kind": "sequence"
+   },
+   {
+    "id": "f3",
+    "from": "rev",
+    "to": "gw1",
+    "kind": "sequence"
+   },
+   {
+    "id": "f4",
+    "from": "gw1",
+    "to": "write",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f5",
+    "from": "gw1",
+    "to": "fmt",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "f6",
+    "from": "fmt",
+    "to": "chk",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "chk",
+    "to": "gw2",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "gw2",
+    "to": "fmt",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f9",
+    "from": "gw2",
+    "to": "sign",
+    "kind": "sequence",
+    "label": "No"
+   },
+   {
+    "id": "f10",
+    "from": "sign",
+    "to": "gw3",
+    "kind": "sequence"
+   },
+   {
+    "id": "f11",
+    "from": "gw3",
+    "to": "e",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f12",
+    "from": "gw3",
+    "to": "write",
+    "kind": "sequence",
+    "label": "No"
+   }
+  ]
+ },
+ "evalbase-en": {
+  "version": 1,
+  "description": "Employee leave request approved by a supervisor and recorded by human resources.",
+  "meta": {
+   "createdAt": "2026-01-01T00:00:00.000Z",
+   "updatedAt": "2026-01-01T00:00:00.000Z",
+   "originalPrompt": "Employee leave request approved by a supervisor and recorded by human resources.",
+   "editHistory": []
+  },
+  "process": {
+   "id": "process_leave",
+   "name": "Leave Request",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "pool_company",
+    "name": "Company"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "lane_employee",
+    "name": "Employee",
+    "order": 0,
+    "poolId": "pool_company"
+   },
+   {
+    "id": "lane_supervisor",
+    "name": "Supervisor",
+    "order": 1,
+    "poolId": "pool_company"
+   },
+   {
+    "id": "lane_hr",
+    "name": "Human Resources",
+    "order": 2,
+    "poolId": "pool_company"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Leave Needed",
+    "laneId": "lane_employee"
+   },
+   {
+    "id": "task_submit",
+    "type": "bpmn:UserTask",
+    "name": "Submit Leave Form",
+    "laneId": "lane_employee"
+   },
+   {
+    "id": "task_review",
+    "type": "bpmn:UserTask",
+    "name": "Review Request",
+    "laneId": "lane_supervisor"
+   },
+   {
+    "id": "gw_decision",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Approval Check",
+    "laneId": "lane_supervisor"
+   },
+   {
+    "id": "task_reject",
+    "type": "bpmn:SendTask",
+    "name": "Notify Rejection",
+    "laneId": "lane_supervisor"
+   },
+   {
+    "id": "task_balance",
+    "type": "bpmn:ServiceTask",
+    "name": "Update Leave Balance",
+    "laneId": "lane_hr"
+   },
+   {
+    "id": "task_email",
+    "type": "bpmn:ServiceTask",
+    "name": "Send Confirmation Email",
+    "laneId": "lane_hr"
+   },
+   {
+    "id": "end_rejected",
+    "type": "bpmn:EndEvent",
+    "name": "Request Rejected",
+    "laneId": "lane_employee"
+   },
+   {
+    "id": "end_granted",
+    "type": "bpmn:EndEvent",
+    "name": "Leave Granted",
+    "laneId": "lane_employee"
+   }
+  ],
+  "flows": [
+   {
+    "id": "flow_1",
+    "from": "start",
+    "to": "task_submit",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow_2",
+    "from": "task_submit",
+    "to": "task_review",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow_3",
+    "from": "task_review",
+    "to": "gw_decision",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow_4",
+    "from": "gw_decision",
+    "to": "task_reject",
+    "kind": "sequence",
+    "label": "Rejected",
+    "condition": "${approved == false}"
+   },
+   {
+    "id": "flow_5",
+    "from": "gw_decision",
+    "to": "task_balance",
+    "kind": "sequence",
+    "label": "Approved",
+    "condition": "${approved == true}",
+    "default": true
+   },
+   {
+    "id": "flow_6",
+    "from": "task_reject",
+    "to": "end_rejected",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow_7",
+    "from": "task_balance",
+    "to": "task_email",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow_8",
+    "from": "task_email",
+    "to": "end_granted",
+    "kind": "sequence"
+   }
+  ]
+ }
+}

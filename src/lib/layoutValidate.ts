@@ -402,12 +402,14 @@ export async function validateLayoutXml(xml: string, options: LayoutOptions = {}
     }
   }
 
-  // gateway-same-row
+  // gateway-same-row: forward branches only. A loop back to an earlier step (left of the gateway)
+  // may well sit on the row of a forward branch.
   for (const gateway of nodeShapes.filter((s) => sem.nodes.get(s.elId)?.endsWith('Gateway'))) {
     const targets = sem.flows.get(gateway.elId) ?? [];
+    const gatewayX = gateway.bounds.x + gateway.bounds.width / 2;
     const centers = targets
       .map((flow) => shapes.find((s) => s.elId === flow.target && s.plane === gateway.plane))
-      .filter((s): s is ShapeRec => !!s)
+      .filter((s): s is ShapeRec => !!s && s.bounds.x + s.bounds.width / 2 > gatewayX)
       .map((s) => s.bounds.y + s.bounds.height / 2);
     if (centers.length < 2) continue;
     const min = Math.min(...centers);

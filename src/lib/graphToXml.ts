@@ -433,7 +433,28 @@ function assertLaneMembership(graph: RenderGraph): void {
   }
 }
 
-export function graphToXml(graph: RenderGraph): string {
+// A subprocess child is drawn inside its subprocess, so it belongs to the lane (and pool) of the
+// outermost subprocess around it, whatever lane the graph names for it.
+function withSubprocessLanes(graph: RenderGraph): RenderGraph {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+  const outermost = (n: RenderGraph['nodes'][number]) => {
+    const seen = new Set<string>();
+    let current = n;
+    while (current.subprocessId && byId.has(current.subprocessId) && !seen.has(current.id)) {
+      seen.add(current.id);
+      current = byId.get(current.subprocessId)!;
+    }
+    return current;
+  };
+  const nodes = graph.nodes.map((n) => {
+    const laneId = n.subprocessId ? outermost(n).laneId : n.laneId;
+    return laneId === n.laneId ? n : { ...n, laneId };
+  });
+  return { ...graph, nodes };
+}
+
+export function graphToXml(input: RenderGraph): string {
+  const graph = withSubprocessLanes(input);
   assertLaneMembership(graph);
   const edges = flowsToEdges(graph);
   const bmap = new Map<string, Bounds>();

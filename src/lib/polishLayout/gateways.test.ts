@@ -164,3 +164,35 @@ describe('gateway branches when no vertex is left', () => {
     expect(await polishLayout(polished)).toBe(polished);
   });
 });
+
+// Like the invoice template's last decision: both targets sit above and right of the gateway and
+// every L or Z into their left side would run on a flow that already arrives there.
+const NO_NEW_ROUTE = {
+  process:
+    task('in') + task('x') + task('ta') + task('tb') + '<bpmn:exclusiveGateway id="g" />' +
+    flow('fi', 'in', 'g') + flow('fa', 'g', 'ta') + flow('fb', 'g', 'tb') + flow('fx1', 'x', 'ta') + flow('fx2', 'x', 'tb'),
+  di: () =>
+    shape('in', { x: 150, y: 385, width: 100, height: 80 }) +
+    shape('x', { x: 150, y: 180, width: 100, height: 80 }) +
+    shape('g', { x: 400, y: 400, width: 50, height: 50 }) +
+    shape('ta', { x: 550, y: 200, width: 100, height: 80 }) +
+    shape('tb', { x: 550, y: 40, width: 100, height: 80 }) +
+    edge('fi', [{ x: 250, y: 425 }, { x: 400, y: 425 }]) +
+    edge('fa', [{ x: 450, y: 425 }, { x: 600, y: 425 }, { x: 600, y: 280 }]) +
+    edge('fb', [{ x: 450, y: 425 }, { x: 680, y: 425 }, { x: 680, y: 140 }, { x: 630, y: 140 }, { x: 630, y: 120 }]) +
+    edge('fx1', [{ x: 250, y: 240 }, { x: 550, y: 240 }]) +
+    edge('fx2', [{ x: 200, y: 180 }, { x: 200, y: 80 }, { x: 550, y: 80 }]),
+};
+
+describe('gateway branches with no free route to the target', () => {
+  it('keeps the farther branch on its route and moves only its first segment beside the other', async () => {
+    const xml = diagram(NO_NEW_ROUTE.process, NO_NEW_ROUTE.di());
+    const polished = await polishLayout(xml);
+    const [before, after] = [await routes(xml), await routes(polished)];
+    expect(after.get('fa')).toEqual(before.get('fa'));
+    expect(after.get('fb')).toEqual([{ x: 438, y: 437 }, { x: 680, y: 437 }, { x: 680, y: 140 }, { x: 630, y: 140 }, { x: 630, y: 120 }]);
+    expect(onDiamond(after.get('fb')![0], { x: 400, y: 400, width: 50, height: 50 })).toBe(true);
+    expect((await validateLayoutXml(polished)).issues).toEqual([]);
+    expect(await polishLayout(polished)).toBe(polished);
+  });
+});
