@@ -1,7 +1,1740 @@
 {
+ "total": {
   "labelOverLabel": 0,
   "labelOverEdge": 0,
   "gatewaySharedLines": 6,
   "crossings": 135,
   "bends": 1670
+ },
+ "cases": {
+  "template leave-request en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "template purchase-order en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 10
+  },
+  "template customer-complaint en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 7
+  },
+  "template employee-onboarding en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "template invoice-approval en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 8
+  },
+  "template it-incident en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "template leave-request id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "template purchase-order id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 10
+  },
+  "template customer-complaint id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 7
+  },
+  "template employee-onboarding id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "template invoice-approval id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 8
+  },
+  "template it-incident id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "fixture artifacts.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture black-box-only.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture black-box-pool.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture contract-laid-out.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 6,
+   "bends": 26
+  },
+  "fixture link.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture participant-order-swapped.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "fixture participant-order.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture rich-laid-out.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "fixture rich.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "fixture sample.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 5
+  },
+  "fixture two-pool-detached.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "fixture twoPool.bpmn": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "hand step2": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "hand step3": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 8
+  },
+  "hand step5": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 8
+  },
+  "hand mp1-shop-courier": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 3,
+   "bends": 6
+  },
+  "hand mp2-loan-pingpong": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "hand mp3-two-blackboxes": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 5
+  },
+  "hand blackbox-only": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "hand boundary-events": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "hand subprocess": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 12
+  },
+  "hand data-artifacts": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "hand annotations": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "hand nested-lanes": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "hand long-linear-18": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "hand wide-decision-5": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "hand loops": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "hand evalbase-en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "base en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "base id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 1": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 2": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 3": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 4": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 5
+  },
+  "seed 5": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 6": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 5
+  },
+  "seed 7": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 12
+  },
+  "seed 8": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 9": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 10": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 14
+  },
+  "seed 11": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 10
+  },
+  "seed 12": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 13": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 6,
+   "bends": 19
+  },
+  "seed 14": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 15": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 18
+  },
+  "seed 16": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 15
+  },
+  "seed 17": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 5
+  },
+  "seed 18": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 13
+  },
+  "seed 19": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 20": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 4
+  },
+  "seed 21": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 22": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 12
+  },
+  "seed 23": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 7
+  },
+  "seed 24": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 25": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 26": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 27": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 28": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 29": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "seed 30": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "seed 31": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "seed 32": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 16
+  },
+  "seed 33": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 17
+  },
+  "seed 34": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 35": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 36": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 37": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 38": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 3
+  },
+  "seed 39": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 40": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 41": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 42": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 43": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 44": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 45": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 11
+  },
+  "seed 46": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 47": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 0,
+   "bends": 18
+  },
+  "seed 48": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 49": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 3,
+   "bends": 17
+  },
+  "seed 50": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 9
+  },
+  "seed 51": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 52": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 53": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 54": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 55": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 56": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 7
+  },
+  "seed 57": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 58": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 14
+  },
+  "seed 59": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 60": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 61": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 62": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 63": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 7
+  },
+  "seed 64": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 65": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 19
+  },
+  "seed 66": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 67": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 3,
+   "bends": 8
+  },
+  "seed 68": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 69": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 70": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 71": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 10
+  },
+  "seed 72": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 73": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 3
+  },
+  "seed 74": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 75": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 76": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 77": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 78": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 79": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 80": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 81": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 82": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 4,
+   "bends": 14
+  },
+  "seed 83": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 1,
+   "bends": 6
+  },
+  "seed 84": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 0,
+   "bends": 17
+  },
+  "seed 85": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 86": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 87": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 88": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 89": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 90": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 91": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 6
+  },
+  "seed 92": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 93": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 94": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 11
+  },
+  "seed 95": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 96": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 97": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 98": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 99": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 17
+  },
+  "seed 100": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 101": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 20
+  },
+  "seed 102": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 103": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 104": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 2
+  },
+  "seed 105": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 106": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 107": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 108": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 109": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 3
+  },
+  "seed 110": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 111": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 112": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 5,
+   "bends": 11
+  },
+  "seed 113": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 4,
+   "bends": 22
+  },
+  "seed 114": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 16
+  },
+  "seed 115": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 116": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 11
+  },
+  "seed 117": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 15
+  },
+  "seed 118": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 9
+  },
+  "seed 119": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 120": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 121": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 122": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 5
+  },
+  "seed 123": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 124": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 125": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 126": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 7
+  },
+  "seed 127": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "seed 128": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 129": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 130": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 131": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 132": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 133": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 134": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 135": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 3,
+   "bends": 21
+  },
+  "seed 136": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 7
+  },
+  "seed 137": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 4
+  },
+  "seed 138": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 139": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 5,
+   "bends": 10
+  },
+  "seed 140": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 141": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 142": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 143": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 12
+  },
+  "seed 144": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 145": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 146": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "seed 147": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 148": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 149": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 17
+  },
+  "seed 150": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 11
+  },
+  "seed 151": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 21
+  },
+  "seed 152": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 6,
+   "bends": 19
+  },
+  "seed 153": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 154": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 3
+  },
+  "seed 155": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 156": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 157": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 9
+  },
+  "seed 158": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 159": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 160": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 161": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 0,
+   "bends": 13
+  },
+  "seed 162": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 163": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 164": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 165": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 13
+  },
+  "seed 166": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 5
+  },
+  "seed 167": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 168": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 20
+  },
+  "seed 169": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6
+  },
+  "seed 170": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 4
+  },
+  "seed 171": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 3
+  },
+  "seed 172": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 173": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 174": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 175": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 176": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 177": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 7
+  },
+  "seed 178": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 179": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 180": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 181": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 2
+  },
+  "seed 182": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 1,
+   "crossings": 2,
+   "bends": 15
+  },
+  "seed 183": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 11
+  },
+  "seed 184": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 185": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 186": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 10
+  },
+  "seed 187": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 4
+  },
+  "seed 188": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 189": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 1
+  },
+  "seed 190": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 4
+  },
+  "seed 191": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 5
+  },
+  "seed 192": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 4
+  },
+  "seed 193": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 194": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 0
+  },
+  "seed 195": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 11
+  },
+  "seed 196": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 6
+  },
+  "seed 197": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 9
+  },
+  "seed 198": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 8
+  },
+  "seed 199": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 11
+  },
+  "seed 200": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 4
+  },
+  "seed 320": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 12
+  },
+  "seed 897": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 3,
+   "bends": 32
+  },
+  "seed 1076": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 7
+  },
+  "seed 1133": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 13
+  },
+  "seed 1235": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 8
+  }
+ }
 }

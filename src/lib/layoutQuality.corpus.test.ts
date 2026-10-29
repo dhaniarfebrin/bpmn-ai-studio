@@ -7,7 +7,8 @@ import { polishLayout } from './polishLayout';
 import { corpusCases, renderCase } from './testing/layoutCorpusCases';
 
 // The auto-layout pipeline over the whole corpus. Hard defects must stay at zero; soft metrics
-// must not get worse than the recorded baseline. To record a new baseline after an improvement:
+// must not get worse than the recorded baseline, per case, so a gain in one diagram cannot hide
+// a regression in another. To record a new baseline after an improvement:
 // LAYOUT_BASELINE=update bunx vitest run src/lib/layoutQuality.corpus.test.ts
 // LAYOUT_REPORT=<file> writes every case's numbers and defects to that file.
 
@@ -19,6 +20,7 @@ describe('layout quality corpus', () => {
     const cases = await corpusCases(process.cwd());
     const failures: string[] = [];
     const soft: Soft = { labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 };
+    const perCase: Record<string, Soft> = {};
     const report: unknown[] = [];
     const times: number[] = [];
     for (const c of cases) {
@@ -29,16 +31,25 @@ describe('layout quality corpus', () => {
       const q = await layoutQuality(rendered.xml);
       failures.push(...q.defects.map((d) => `${c.name}: ${d}`));
       for (const key of Object.keys(soft) as (keyof Soft)[]) soft[key] += q.soft[key];
+      perCase[c.name] = q.soft;
       if ((await renderCase(c.graph)).xml !== rendered.xml) failures.push(`${c.name}: not deterministic`);
       if (rendered.laidOut && (await polishLayout(rendered.xml)) !== rendered.xml) failures.push(`${c.name}: polish not stable`);
       report.push({ name: c.name, ms: Math.round(times[times.length - 1]), laidOut: rendered.laidOut, ...q });
     }
     if (process.env.LAYOUT_REPORT) writeFileSync(process.env.LAYOUT_REPORT, JSON.stringify({ soft, report }, null, 1));
-    if (process.env.LAYOUT_BASELINE === 'update') writeFileSync(BASELINE, `${JSON.stringify(soft, null, 2)}\n`);
+    if (process.env.LAYOUT_BASELINE === 'update') writeFileSync(BASELINE, `${JSON.stringify({ total: soft, cases: perCase }, null, 1)}\n`);
 
     expect(cases.length).toBeGreaterThan(230);
     expect(failures).toEqual([]);
-    const baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as Soft;
-    for (const key of Object.keys(soft) as (keyof Soft)[]) expect(soft[key], key).toBeLessThanOrEqual(baseline[key]);
+    const baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as { total: Soft; cases: Record<string, Soft> };
+    const regressions: string[] = [];
+    for (const [name, now] of Object.entries(perCase)) {
+      const before = baseline.cases[name];
+      if (!before) continue; // a new case: recorded on the next baseline update
+      for (const key of Object.keys(now) as (keyof Soft)[]) {
+        if (now[key] > before[key]) regressions.push(`${name}: ${key} ${before[key]} -> ${now[key]}`);
+      }
+    }
+    expect(regressions).toEqual([]);
   }, 600_000);
 });
