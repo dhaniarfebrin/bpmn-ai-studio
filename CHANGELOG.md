@@ -2,6 +2,24 @@
 
 What changed in each release of BPMN AI Studio. A release is what the `release` branch deploys to https://bpmn-ai-studio.pages.dev. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) (0.x while the app is in testing). How to cut a release: [DEPLOY.md](DEPLOY.md#releasing-a-version).
 
+## [Unreleased]
+
+### Added
+
+- **Tidy layout button.** One click lays the whole diagram out again, cleanly.
+- **Empty pools.** "Add an empty pool" (or an outside party whose steps are unknown) now makes a proper blank pool, as wide as the diagram and without lanes. A blank pool drawn by hand from the palette now works too.
+
+### Changed
+
+- **Edits keep the diagram tidy.** A diagram you never arranged by hand is laid out afresh after each structural change, so new steps no longer land on top of others. A diagram you did arrange keeps your positions, unless the change would not fit; then it is tidied and the reply says so.
+- **Labels and branches read better.** Event and gateway labels sit clear of their shape, and the branches of a decision leave it from different sides instead of sharing one line.
+- **Inserting a step between two others** is applied in place when you have arranged the diagram.
+
+### Fixed
+
+- A large request could fail with raw technical output ("API Error" and JSON). Small mistakes in the AI's answer are now repaired, the AI is told exactly what to fix, and a failure shows a plain message with a next step.
+- Undo and Redo no longer change how later edits are laid out.
+
 ## [0.2.0] — 2026-10-29
 
 ### Added
@@ -42,5 +60,6 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/releases/tag/v0.1.0
