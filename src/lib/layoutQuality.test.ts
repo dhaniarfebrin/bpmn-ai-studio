@@ -19,7 +19,16 @@ describe('layoutQuality', () => {
   it('finds nothing wrong in a clean diagram', async () => {
     const q = await layoutQuality(taskDiagram([['a', 0, 100], ['b', 300, 100]], [['f', 'a', 'b', [[100, 140], [300, 140]]]]));
     expect(q.defects).toEqual([]);
-    expect(q.soft).toEqual({ labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 });
+    expect(q.soft).toEqual({
+      labelOverLabel: 0,
+      labelOverEdge: 0,
+      gatewaySharedLines: 0,
+      crossings: 0,
+      bends: 0,
+      branchLabelFar: 0,
+      labelOnBorder: 0,
+      labelTall: 0,
+    });
     expect(q.area).toBe(400 * 80);
   });
 
@@ -89,5 +98,29 @@ describe('layoutQuality', () => {
     expect(q.soft.gatewaySharedLines).toBe(1);
     expect(q.soft.bends).toBe(4);
     expect(q.notes).toEqual(['gatewaySharedLines g out']);
+  });
+
+  it('counts a branch name far from where its branch starts, a label on a lane line, tall labels and cut words', async () => {
+    const semantics =
+      '<bpmn:laneSet id="LS"><bpmn:lane id="L1"><bpmn:flowNodeRef>g</bpmn:flowNodeRef><bpmn:flowNodeRef>a</bpmn:flowNodeRef><bpmn:flowNodeRef>s</bpmn:flowNodeRef><bpmn:flowNodeRef>e</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="L2"/></bpmn:laneSet>' +
+      '<bpmn:startEvent id="s" name="Application received"/><bpmn:endEvent id="e" name="Kuota Tidak Cukup"/><bpmn:exclusiveGateway id="g"/><bpmn:task id="a"/>' +
+      '<bpmn:sequenceFlow id="fa" name="Yes" sourceRef="g" targetRef="a"/>';
+    const label = (b: string) => `<bpmndi:BPMNLabel>${b}</bpmndi:BPMNLabel>`;
+    const xml = processDiagram(
+      semantics,
+      shape('L1', bounds(0, 0, 800, 300)) +
+        shape('L2', bounds(0, 300, 800, 300)) +
+        shape('g', bounds(100, 115, 50, 50)) +
+        shape('a', bounds(500, 100, 100, 80)) +
+        // Drawn as "Applicatio" / "n received" in a 54 px box; three lines in a 59 px box.
+        shape('s', bounds(100, 200, 36, 36), bounds(91, 240, 54, 27)) +
+        shape('e', bounds(300, 230, 36, 36), bounds(288, 270, 59, 40)) +
+        `<bpmndi:BPMNEdge id="fa_di" bpmnElement="fa"><di:waypoint x="150" y="140"/><di:waypoint x="500" y="140"/>${label(bounds(310, 120, 19, 14))}</bpmndi:BPMNEdge>`,
+    );
+    const q = await layoutQuality(xml);
+    expect(q.soft).toMatchObject({ branchLabelFar: 1, labelOnBorder: 1, labelTall: 1 });
+    expect(q.notes).toEqual(['branchLabelFar fa', 'labelOnBorder e', 'labelTall e']);
+    expect(q.hard.labelBreaksWord).toBe(1);
+    expect(q.defects).toEqual(['labelBreaksWord s']);
   });
 });

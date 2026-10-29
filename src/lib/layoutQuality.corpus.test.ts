@@ -19,7 +19,16 @@ describe('layout quality corpus', () => {
   it('has no hard defect, no grid fallback, no soft regression, and is deterministic and stable', async () => {
     const cases = await corpusCases(process.cwd());
     const failures: string[] = [];
-    const soft: Soft = { labelOverLabel: 0, labelOverEdge: 0, gatewaySharedLines: 0, crossings: 0, bends: 0 };
+    const soft: Soft = {
+      labelOverLabel: 0,
+      labelOverEdge: 0,
+      gatewaySharedLines: 0,
+      crossings: 0,
+      bends: 0,
+      branchLabelFar: 0,
+      labelOnBorder: 0,
+      labelTall: 0,
+    };
     const perCase: Record<string, Soft> = {};
     const report: unknown[] = [];
     const times: number[] = [];

@@ -39,9 +39,10 @@ async function readDi(xml: string) {
   return { boxes, labels, edges, names };
 }
 
-// The room bpmn-js gives a label: its middle and top stay, the size follows the text.
+// The room bpmn-js gives a label: its middle and top stay, the size follows the text, wrapped at
+// the box's width (at least 90 px).
 function drawn(bounds: Box, text: string): Box {
-  const size = labelSize(text);
+  const size = labelSize(text, bounds.width);
   return { x: bounds.x + bounds.width / 2 - size.width / 2, y: bounds.y, ...size };
 }
 const touches = (a: Box, b: Box) =>
@@ -118,8 +119,9 @@ describe('polishLayout on the leave-request regression', () => {
     const labelled = ['start', 'gw', 'end_rej', 'end_ok', 'gq', 'end_q'];
     for (const id of labelled) {
       const room = drawn(di.labels.get(id)!, di.names.get(id)!);
-      expect(di.labels.get(id)!.width, id).toBe(labelSize(di.names.get(id)!).width);
-      expect(di.labels.get(id)!.height, id).toBe(labelSize(di.names.get(id)!).height);
+      // A box bpmn-js keeps as it is: wrapping the text at its width gives the same box.
+      const { width, height } = di.labels.get(id)!;
+      expect(labelSize(di.names.get(id)!, width), id).toEqual({ width, height });
       for (const [other, box] of di.boxes) {
         if (!di.names.has(other) || other.startsWith('lane_') || other.startsWith('Participant')) continue;
         expect(touches(room, box), `${id} label over ${other}`).toBe(false);
@@ -138,12 +140,13 @@ describe('polishLayout on the leave-request regression', () => {
     }
   });
 
-  it('puts the label of "Kuota Tidak Cukup" below the end event with room for its three lines', async () => {
+  it('writes "Kuota Tidak Cukup" on one line next to the end event, not as three narrow lines', async () => {
     const di = await readDi(await polishLayout(await libraryLayout(LEAVE)));
     const shape = di.boxes.get('end_q')!;
     const label = di.labels.get('end_q')!;
-    expect(label.y).toBe(shape.y + shape.height + 7);
-    expect(label.height).toBe(40);
+    // Below, the incoming flow climbs right beside the event; above has room for the wide label.
+    expect(label).toMatchObject({ width: 94, height: 14 });
+    expect(label.y + label.height).toBe(shape.y - 7);
     expect(Math.abs(label.x + label.width / 2 - (shape.x + shape.width / 2))).toBeLessThanOrEqual(0.5);
   });
 
