@@ -1,7 +1,6 @@
 import { BpmnModdle, type ModdleElement } from 'bpmn-moddle';
 import { fitBlackBoxPools } from './blackBoxLayout';
 import { polishLayout } from './polishLayout';
-import { restoreParticipantOrder } from './restoreParticipantOrder';
 
 export type AutoLayoutResult =
   | { ok: true; xml: string; warnings: string[] }
@@ -13,10 +12,8 @@ const LIFT_ID = 'AutoLayout_Lift_';
 const LIFT_TAG = new RegExp(`\\s*<bpmn:escalationEventDefinition id="${LIFT_ID}\\d+"\\s*/>`, 'g');
 const MAX_LIFTS = 3;
 
-// The library stacks pools by message-flow score; put them back in declared order here so that
-// everything downstream (validation, import) sees the order the graph declares. The labels and
-// gateway branches are then polished, and a black-box pool (no process) is widened to the width of
-// the other pools.
+// The engine stacks the pools in declared order. The labels and gateway branches are then polished,
+// and a black-box pool (no process) is widened to the width of the other pools.
 export async function autoLayoutXml(
   xml: string,
   opts: { timeoutMs?: number } = {},
@@ -38,8 +35,7 @@ export async function autoLayoutXml(
     if (result.ok) result = { ...result, xml: result.xml.replace(LIFT_TAG, '') };
   }
   if (!result.ok) return result;
-  const ordered = await restoreParticipantOrder(result.xml);
-  return { ...result, xml: await fitBlackBoxPools(await polishLayout(ordered)) };
+  return { ...result, xml: await fitBlackBoxPools(await polishLayout(result.xml)) };
 }
 
 type Moddle = BpmnModdle & {

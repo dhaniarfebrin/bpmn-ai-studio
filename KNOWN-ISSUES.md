@@ -211,7 +211,7 @@ Fix direction: store the prompt and the expected RichGraph for the target (no co
 
 `bpmn-auto-layout@2.0.0-alpha.2` reorders pools by message-flow score, so its output could list participants in a different order than the collaboration declares. `validateLayoutXml` rejected that (`participant-order`) and the app fell back to the base geometry with the amber warning. In a seeded run of 3000 generated pooled graphs, 854 laid-out results had the wrong order.
 
-`autoLayoutXml` now runs `restoreParticipantOrder` (`src/lib/restoreParticipantOrder.ts`, routing in `src/lib/messageRoute.ts`) on every library result. It restacks the pool bands in declared order with the gaps the library drew, moves each pool's shapes, labels and sequence flows with its band, and reroutes the message flows that cross pools (a straight line, one jog in the gap between pools, or the cheapest orthogonal detour; the label position of a rerouted message flow is dropped and bpmn-js places it). Validation then runs on the restored XML as before. Anything it does not fully understand (an element with no known pool, overlapping pool bands, no clear route) comes back unchanged, so the old rejection and fallback still apply. In the same seeded run all 854 wrong-order layouts were restored with no new validation issue, as were 922 more in runs that add data objects, annotations, subprocesses and boundary events. Evidence: `src/lib/restoreParticipantOrder.test.ts`, `src/lib/messageRoute.test.ts`, and `src/lib/roundTrip.property.test.ts`, which no longer allows `participant-order`.
+The vendored layout engine (`src/lib/layoutEngine/`, see its `UPSTREAM.md`) now stacks the pools in the order the collaboration declares them, black boxes included, and routes the message flows for that order, so no post-layout restack is needed (the earlier `restoreParticipantOrder` step was removed once it no longer changed any of the 247 layout-corpus diagrams). Evidence: `src/lib/participantOrder.test.ts` (the swapped fixture, 60 seeded multi-pool graphs and every multi-pool corpus case keep declared order), `src/lib/layoutQuality.corpus.test.ts`, and `src/lib/roundTrip.property.test.ts`, which does not allow `participant-order`.
 
 Still open, and not an order problem: elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs and can route an edge through a gateway (`edge-through-shape`). Those fall back to the base geometry with the amber warning; the generator keeps elements in leaf lanes to avoid the overlap.
 
@@ -251,11 +251,9 @@ Cached input is priced at a cache-read rate verified on the official pricing pag
 
 Still open: the DeepSeek cache-hit count is read from `prompt_tokens_details.cached_tokens` (the AI SDK drops `prompt_cache_hit_tokens`), which DeepSeek's API reference documents as equal; no live DeepSeek response has confirmed it yet. If it is missing, the cost stays an upper estimate and the diagnostics line shows a 0% hit ratio.
 
-### 20. Participant-order restore runs on the main thread — P3
+### 20. Participant-order restore runs on the main thread — resolved
 
-`restoreParticipantOrder` runs after the layout worker returns, outside its 5 s timeout, and the message-flow detour search checks every shape. It stayed under 300 ms on 440 generated diagrams; a very large real diagram is unmeasured.
-
-Fix direction: move the restore into `layout.worker.ts`, or limit the detour check to shapes near the route, if diagnostics show slow renders.
+The restore step is gone: the layout engine stacks the pools in declared order inside the worker (see #13).
 
 ### 21. Layout policy: known limits (review of the layout round) — P3
 

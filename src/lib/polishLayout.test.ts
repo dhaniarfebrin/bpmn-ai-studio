@@ -8,7 +8,6 @@ import { labelSize } from './polishLayout/labelText';
 import { normalizeRichGraph } from './richGraphNormalize';
 import type { RichGraph } from './richGraphSchema';
 import { richGraphToRenderGraph } from './richGraphToRender';
-import { restoreParticipantOrder } from './restoreParticipantOrder';
 
 type Box = { x: number; y: number; width: number; height: number };
 type Pt = { x: number; y: number };
@@ -100,11 +99,11 @@ const LEAVE: RichGraph = {
   ],
 };
 
-// The library's own layout, with the participant order restored: what polishLayout receives.
+// The engine's own layout: what polishLayout receives.
 async function libraryLayout(graph: RichGraph): Promise<string> {
   const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph).graph));
   const { layoutProcess } = await import('./layoutEngine/index.js');
-  return restoreParticipantOrder((await layoutProcess(xml)).xml);
+  return (await layoutProcess(xml)).xml;
 }
 
 const issueKeys = async (xml: string) =>
