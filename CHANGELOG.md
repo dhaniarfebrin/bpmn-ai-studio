@@ -12,13 +12,15 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 ### Changed
 
 - **Edits keep the diagram tidy.** A diagram you never arranged by hand is laid out afresh after each structural change, so new steps no longer land on top of others. A diagram you did arrange keeps your positions, unless the change would not fit; then it is tidied and the reply says so.
-- **Labels and branches read better.** Event and gateway labels sit clear of their shape, and the branches of a decision leave it from different sides instead of sharing one line.
+- **Labels and branches read better.** Event and gateway labels sit clear of their shape, and the branches of a decision, and the flows that merge into one, run as separate lines instead of sharing one.
 - **Inserting a step between two others** is applied in place when you have arranged the diagram.
 
 ### Fixed
 
 - A large request could fail with raw technical output ("API Error" and JSON). Small mistakes in the AI's answer are now repaired, the AI is told exactly what to fix, and a failure shows a plain message with a next step.
 - Undo and Redo no longer change how later edits are laid out.
+- Deleting a step and connecting its neighbours is applied in place, and a diagram made only of empty pools now imports.
+- Tidy layout asks before it would drop canvas edits it could not read.
 
 ## [0.2.0] — 2026-10-29
 
