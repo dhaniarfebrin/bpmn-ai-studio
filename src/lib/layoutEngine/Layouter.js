@@ -56,6 +56,7 @@ import {
   orderParticipantsByMessageFlow,
   alignParticipantsHorizontally,
   alignParticipantComponentsLeft,
+  stretchParticipantLayout,
   getMessageObstacles
 } from './layout/CollaborationLayouter.js';
 import {
@@ -250,7 +251,7 @@ export class Layouter {
       ...layout.shapes,
       ...getExpandedChildShapes(layout)
     ]);
-    const participantPositions = alignParticipantsHorizontally(
+    const { positions: participantPositions, stretches } = alignParticipantsHorizontally(
       collaboration,
       layout.shapes,
       collaborationShapes,
@@ -270,6 +271,15 @@ export class Layouter {
       if (processLayout) {
         translateLayout(processLayout, dx, 0);
       }
+    }
+
+    // Fork (F6): a pool aligned to the right is stretched, not moved; its first columns stay put.
+    for (const [ participant, stretch ] of stretches) {
+      stretchParticipantLayout(
+        layout.shapes.get(participant),
+        participantLayouts.get(participant),
+        stretch
+      );
     }
 
     collaborationShapes = new Map([
