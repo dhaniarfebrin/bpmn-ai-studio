@@ -8,10 +8,13 @@ type SchemaIssue = ZodError['issues'][number];
 /** The model's answer was not JSON or did not fit the schema. `message` keeps the raw details. */
 export class ModelFormatError extends Error {
   issues: SchemaIssue[];
-  constructor(message: string, options?: { cause?: unknown; issues?: SchemaIssue[] }) {
+  /** The answer held no JSON object at all: empty, or prose such as a refusal. */
+  noJson: boolean;
+  constructor(message: string, options?: { cause?: unknown; issues?: SchemaIssue[]; noJson?: boolean }) {
     super(message, { cause: options?.cause });
     this.name = 'ModelFormatError';
     this.issues = options?.issues ?? [];
+    this.noJson = options?.noJson ?? false;
   }
 }
 
@@ -138,6 +141,7 @@ export function parseRichGraph(text: string, onRepair?: (repairs: string[]) => v
   } catch (error) {
     throw new ModelFormatError('Model returned malformed JSON. Please retry or rephrase the prompt.', {
       cause: error,
+      noJson: !json.includes('{'),
     });
   }
   const { value, repairs } = repairRichGraphJson(raw);

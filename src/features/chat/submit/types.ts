@@ -31,7 +31,7 @@ export type AppliedCanvas = {
 // Hook state the submit steps read and write.
 export type CanvasSync = {
   applied: AppliedCanvas;
-  saveSnapshot: (xml: string | null, graph: RichGraph | null, label: string) => void;
+  saveSnapshot: (xml: string | null, graph: RichGraph | null, label: string, arranged?: boolean) => void;
   setRichGraph: (graph: RichGraph) => void;
   clearRedo: () => void;
 };

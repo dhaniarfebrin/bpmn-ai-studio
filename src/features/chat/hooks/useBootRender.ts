@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { fitCanvas, readXml, renderToModeler } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { clearCanvasDraft, loadCanvasDraft } from '@/lib/canvasDraftStorage';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas } from '../submit/types';
@@ -50,6 +51,9 @@ export function useBootRender(
               baselineXml = await readXml(modeler);
             }
           }
+
+          // Hand-made positions live only in the draft. Without one the canvas is the app's layout.
+          if (!draftRestored) clearArrangedByHand();
 
           applied.commitApplied(richGraph, baselineXml);
           // A restored manual draft legitimately differs from the stored graph.

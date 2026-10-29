@@ -79,4 +79,11 @@ describe('friendlyProviderError', () => {
     );
     expect(text).not.toContain('invalid_type');
   });
+
+  it('does not tell the user to ask for one change at a time when the AI answered with no diagram', () => {
+    const text = friendlyProviderError(new ModelFormatError('Model returned no JSON.', { noJson: true }), P);
+    expect(text).toBe(t('errors.noDiagram'));
+    expect(text).toBe("The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.");
+    expect(text).not.toContain('one change at a time');
+  });
 });

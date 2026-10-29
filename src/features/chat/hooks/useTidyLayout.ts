@@ -34,6 +34,8 @@ export function useTidyLayout({
     const modeler = getModeler();
     const { richGraph, assistantBusy } = useAppStore.getState();
     if (!modeler || !richGraph || assistantBusy) return;
+    // Tidy re-renders the canvas like an assistant action: chat, undo, import and reset wait for it.
+    useAppStore.getState().setAssistantBusy(true);
     try {
       // Manual canvas edits exist only as XML: fold them in, so tidying keeps them.
       const graph = await reconcileCanvas({ modeler }, richGraph, { applied });
@@ -46,6 +48,8 @@ export function useTidyLayout({
       const message = err instanceof Error ? err.message : String(err);
       recordDiagnostic('error', 'Tidy layout failed', message);
       setRenderError(t('errors.renderFailed', { message }));
+    } finally {
+      useAppStore.getState().setAssistantBusy(false);
     }
   }, [applied, getModeler, notifyCompletion, replaceDiagram, setRenderError, updateMessages]);
 

@@ -190,7 +190,8 @@ function readJson(key: string): unknown {
 }
 
 // Backups carry graph, chat, the manual canvas draft (only when it belongs to the saved graph
-// revision, as at boot) and whether the diagram was arranged by hand. Snapshots are per-session scratch.
+// revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
+// exported on its own. Snapshots are per-session scratch.
 export function exportWorkspace(): string {
   const diagrams = listDiagrams().map((d) => {
     const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: { meta?: { updatedAt?: unknown } } } | null;
@@ -200,8 +201,7 @@ export function exportWorkspace(): string {
       typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === saved?.graph?.meta?.updatedAt
         ? draft.xml
         : undefined;
-    const arranged = readJson(scopedKey(ARRANGED_KEY, d.id)) === 1;
-    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml, arranged };
+    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml };
   });
   return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
 }
@@ -236,7 +236,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat, canvasXml, arranged } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const { name, richGraph, chat, canvasXml } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const graph = richGraph == null ? null : RichGraph.safeParse(richGraph);
     const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
     if ((graph && !graph.success) || (!graph && messages.length === 0)) {
@@ -265,8 +265,9 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
         const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
         storage?.setItem(keys[2], JSON.stringify(draft));
       }
-      // A kept manual draft means the positions are the user's, even in an older backup.
-      if (arranged === true || storage?.getItem(keys[2])) storage?.setItem(keys[3], '1');
+      // The flag only means something next to the draft that holds the positions: boot draws a
+      // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
+      if (storage?.getItem(keys[2])) storage.setItem(keys[3], '1');
     } catch {
       ok = false;
     }

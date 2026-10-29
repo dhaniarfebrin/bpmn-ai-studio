@@ -18,7 +18,8 @@ function isFetchFailure(error: unknown, depth = 0): boolean {
 
 /** Plain-language text for common provider failures; any other error keeps its own message. */
 export function friendlyProviderError(error: unknown, providerName: string): string {
-  if (error instanceof ModelFormatError) return t('errors.badFormat');
+  // An empty answer or a refusal is not a format problem; "one change at a time" would mislead.
+  if (error instanceof ModelFormatError) return t(error.noJson ? 'errors.noDiagram' : 'errors.badFormat');
   const status = errorStatus(error);
   if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });

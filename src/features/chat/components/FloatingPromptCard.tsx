@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
 import type { ImageAttachment } from '../imageAttachment';
+import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
 const MAX_PROMPT_HEIGHT = 128;
@@ -72,6 +73,9 @@ export function FloatingPromptCard({
   onDismissRenderError,
 }: FloatingPromptCardProps) {
   const t = useT();
+  // A request, or the canvas toolbar's Tidy layout, holds the assistant: input, undo and redo wait.
+  const assistantBusy = useAppStore((state) => state.assistantBusy);
+  const locked = isLoading || assistantBusy;
   useEffect(() => {
     const textarea = inputRef.current;
     if (!textarea) return;
@@ -121,7 +125,7 @@ export function FloatingPromptCard({
                     id="model-float"
                     value={selectedModel}
                     onChange={(e) => setSelectedModel(e.target.value)}
-                    disabled={isLoading}
+                    disabled={locked}
                     className="flex-1 px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                   >
                     <option value="">{t('chat.defaultModel', { model: defaultModel })}</option>
@@ -153,7 +157,7 @@ export function FloatingPromptCard({
                 <button
                   type="button"
                   onClick={onRestore}
-                  disabled={isLoading}
+                  disabled={locked}
                   title={t('chat.undoTitle', { n: snapshotCount })}
                   aria-label={t('chat.undoAria', { n: snapshotCount })}
                   className={`${isConfigured || usageLabel || costLabel ? '' : 'ml-auto '}flex-shrink-0 flex items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40`}
@@ -167,7 +171,7 @@ export function FloatingPromptCard({
                 <button
                   type="button"
                   onClick={onRedo}
-                  disabled={isLoading}
+                  disabled={locked}
                   title={t('chat.redo')}
                   aria-label={t('chat.redo')}
                   className="flex-shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
@@ -192,7 +196,7 @@ export function FloatingPromptCard({
               <button
                 type="button"
                 onClick={onRemoveAttachment}
-                disabled={isLoading}
+                disabled={locked}
                 aria-label={t('chat.removeImage')}
                 className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-40"
               >
@@ -207,7 +211,7 @@ export function FloatingPromptCard({
           <button
             type="button"
             onClick={pickImage}
-            disabled={!isConfigured || isLoading || !supportsImages}
+            disabled={!isConfigured || locked || !supportsImages}
             title={supportsImages ? t('chat.attachTitle') : t('chat.attachDisabled')}
             aria-label={t('chat.attachAria')}
             className="flex-shrink-0 self-center rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
@@ -229,14 +233,14 @@ export function FloatingPromptCard({
             placeholder={
               isConfigured ? t('chat.placeholder') : t('chat.placeholderUnconfigured')
             }
-            disabled={!isConfigured || isLoading}
+            disabled={!isConfigured || locked}
             className="flex-1 min-h-10 max-h-32 resize-none overflow-y-auto bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
           />
           <Button
             type="submit"
             aria-label={t('chat.send')}
             size="sm"
-            disabled={!isConfigured || (!input.trim() && !attachment) || isLoading}
+            disabled={!isConfigured || (!input.trim() && !attachment) || locked}
             className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 flex items-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg"
           >
             <Send className="w-4 h-4" />

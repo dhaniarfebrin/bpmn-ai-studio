@@ -96,7 +96,7 @@ describe('applyResult container-only changes', () => {
     expect(renderToModeler).toHaveBeenCalledOnce();
     expect(sync.applied.commitGraph).toHaveBeenCalledWith(result);
     expect(sync.applied.commitXml).toHaveBeenCalledWith('<rendered/>');
-    expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', previous, 'edit');
+    expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', previous, 'edit', false);
     expect(clearCanvasDraft).toHaveBeenCalledOnce();
     expect(saveCanvasDraftIfManual).not.toHaveBeenCalled();
     // The invariant guard checks the stored graph right after the render.

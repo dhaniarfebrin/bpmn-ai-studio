@@ -129,6 +129,23 @@ describe('assistantBusy', () => {
     expect(busy()).toBe(false);
   });
 
+  it('holds a prompt while something else, such as Tidy layout, has the assistant', async () => {
+    vi.mocked(determineIntent).mockClear();
+    const hook = renderHook(() => useChatLogic());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    act(() => hook.result.current.actions.setInput('Who approves?'));
+    act(() => useAppStore.getState().setAssistantBusy(true));
+
+    await act(() => hook.result.current.actions.onSubmit());
+
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(hook.result.current.state.messages).toEqual([]);
+    expect(hook.result.current.state.input).toBe('Who approves?');
+    act(() => useAppStore.getState().setAssistantBusy(false));
+  });
+
   it('is false after the chat unmounts mid-request', async () => {
     const { hook } = await start(() => new Promise(() => {}));
     expect(busy()).toBe(true);

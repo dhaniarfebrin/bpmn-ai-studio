@@ -172,7 +172,8 @@ export function useChatLogic() {
   const onSubmit = async (onFocusInput?: () => void, text?: string) => {
     const image = text === undefined ? attachment : null;
     const prompt = (text ?? input).trim();
-    if ((!prompt && !image) || !isConfigured || isLoading) return;
+    // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
+    if ((!prompt && !image) || !isConfigured || isLoading || useAppStore.getState().assistantBusy) return;
     if (image && !currentAdapter.supportsImages) {
       setRenderError(t('errors.noImages'));
       return;

@@ -47,6 +47,7 @@ export async function applyGraphOps(
   const nodeById = new Map(render.nodes.map((node) => [node.id, node] as const));
   const prevById = new Map(prev.elements.map((element) => [element.id, element] as const));
   const createdIds = new Set<string>();
+  const removedIds = new Set<string>();
   const definitions = rootDefinitions(modeler);
 
   let target: TargetDiagram | null;
@@ -73,6 +74,7 @@ export async function applyGraphOps(
     nodeById,
     prevById,
     createdIds,
+    removedIds,
     definitions,
     targetDiagram: target,
   };

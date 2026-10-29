@@ -423,4 +423,8 @@ export const id: Record<keyof typeof en, string> = {
   'snapshot.beforeTidy': 'Sebelum tata letak dirapikan',
   'chat.tidied': 'Tata letak sudah dirapikan. Isi prosesnya tidak berubah.',
   'chat.tidiedTitle': 'Tata letak dirapikan',
+  // L5: review fixes
+  'errors.noDiagram': 'AI tidak menjawab dengan diagram. Coba lagi, ubah kalimat permintaan, atau pilih model lain.',
+  'semantic.blackBoxLane': 'Pool {pool} adalah pool kosong (black box), jadi tidak bisa punya lane {lane}',
+  'semantic.blackBoxElement': 'Langkah {id} ada di dalam pool kosong (black box), yang tidak bisa berisi langkah',
 };

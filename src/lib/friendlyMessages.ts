@@ -159,6 +159,12 @@ export function friendlyIssue(
     case 'gateway-no-out':
       if (id) text = t('semantic.gatewayNoOut', { id });
       break;
+    case 'black-box-content': {
+      const lane = /^pool (.+) is a black box and cannot own lane (.+)$/.exec(issue.message);
+      if (lane) text = t('semantic.blackBoxLane', { pool: lane[1], lane: lane[2] });
+      else if (id) text = t('semantic.blackBoxElement', { id });
+      break;
+    }
     case 'link-cross-pool': {
       const match = /^link (.+) pairs events in different pools \((.*) -> (.*)\)$/.exec(issue.message);
       if (match) text = t('semantic.linkCrossPool', { name: match[1], from: match[2], to: match[3] });

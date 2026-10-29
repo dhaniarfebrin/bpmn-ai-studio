@@ -230,7 +230,8 @@ export async function applyResult(
   }
 
   if (previousGraph && changed) {
-    saveSnapshot(preEditXml, previousGraph, prompt);
+    // The edit may have laid the diagram out afresh; the snapshot keeps the flag the canvas had before.
+    saveSnapshot(preEditXml, previousGraph, prompt, arranged);
   }
   if (canvasReplaced) {
     applied.commitGraph(result);

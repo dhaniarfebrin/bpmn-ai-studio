@@ -408,4 +408,8 @@ export const en = {
   'snapshot.beforeTidy': 'Before tidying the layout',
   'chat.tidied': 'Tidied the layout. The process itself is unchanged.',
   'chat.tidiedTitle': 'Layout tidied',
+  // L5: review fixes
+  'errors.noDiagram': 'The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.',
+  'semantic.blackBoxLane': 'pool {pool} is a black box and cannot own lane {lane}',
+  'semantic.blackBoxElement': 'element {id} is inside a black box pool',
 } as const;

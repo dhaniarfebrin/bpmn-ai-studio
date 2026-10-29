@@ -4,6 +4,7 @@ import {
   type RichGraphLane,
   type RichGraphPool,
 } from './richGraphSchema';
+import { blackBoxBlocker } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
@@ -191,7 +192,12 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
       }
       case 'update-pool': {
         checkPatch(op.kind, op.patch, ['name', 'blackBox']);
-        Object.assign(findPool(op.kind, op.id), op.patch);
+        const pool = findPool(op.kind, op.id);
+        if (op.patch.blackBox === true && !pool.blackBox) {
+          const blocker = blackBoxBlocker(next, pool);
+          if (blocker) fail(`${op.kind}: ${blocker}`);
+        }
+        Object.assign(pool, op.patch);
         break;
       }
       case 'remove-pool': {

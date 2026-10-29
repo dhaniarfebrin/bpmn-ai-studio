@@ -4,6 +4,7 @@ import { PATCH_MODDLE_PROPERTIES, type ApplyContext } from './context';
 
 // An endpoint may be a shape on the canvas, a pool, or an element this op list creates.
 function endpointMissing(ctx: ApplyContext, id: string): boolean {
+  if (ctx.removedIds.has(id)) return true;
   const endpoint = resolveEndpoint(ctx.registry, ctx.prev.pools, id) ?? (ctx.createdIds.has(id) ? {} : undefined);
   return !endpoint || isConnection(endpoint);
 }
@@ -15,7 +16,7 @@ const RECONNECTABLE = ['bpmn:SequenceFlow', 'bpmn:MessageFlow'];
 // diagnostic-only: callers still fall back to a full import. A passing create-element
 // records its id in ctx.createdIds so later create-flow ops may use it as an endpoint.
 export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
-  const { registry, prevById, nodeById, createdIds, definitions, targetDiagram } = ctx;
+  const { registry, prevById, nodeById, createdIds, removedIds, definitions, targetDiagram } = ctx;
   switch (op.kind) {
     case 'update-element': {
       const existing = registry.get(op.id);
@@ -45,6 +46,9 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       ) {
         return `update-flow ${op.id}: unsupported patch`;
       }
+      // An earlier op removed one end: bpmn-js took the connection with it, so there is nothing to update.
+      const gone = [existing.source?.id, existing.target?.id].find((id) => id !== undefined && removedIds.has(id));
+      if (gone !== undefined) return `update-flow ${op.id}: connection removed with its endpoint ${gone}`;
       const ends = [op.patch.from, op.patch.to].filter((id): id is string => id !== undefined);
       if (ends.length > 0) {
         const type = existing.businessObject?.$type ?? '';
@@ -63,6 +67,7 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       if (!registry.get(op.id) || !prevById.has(op.id)) {
         return `remove-element ${op.id}: missing shape`;
       }
+      removedIds.add(op.id);
       return null;
     }
     case 'create-element': {
