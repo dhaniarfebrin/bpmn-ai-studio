@@ -212,7 +212,8 @@ describe('layout policy: diagram arranged by hand', () => {
     expect(dialogs()).toEqual(['Apply structural change?']);
     expect(isArrangedByHand()).toBe(false);
     expect(shown()).toBe(`Order process\n${NOTE}`);
-    expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', expect.anything(), 'edit');
+    // The edit tidied the layout, but the snapshot is of the arranged canvas it replaced.
+    expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', expect.anything(), 'edit', true);
   });
 
   it('keeps positions in the full render when the edit fits', async () => {

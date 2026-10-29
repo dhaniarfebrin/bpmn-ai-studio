@@ -47,6 +47,19 @@ describe('parseRichGraph', () => {
     expect(failure('not json at all')).toBeInstanceOf(ModelFormatError);
   });
 
+  it.each([['an empty answer', ''], ['a refusal in prose', "I'm sorry, I can't help with that."], ['an empty fence', '```\n\n```']])(
+    'marks %s as having no JSON at all',
+    (_label, text) => {
+      const error = failure(text);
+      expect(error.noJson).toBe(true);
+    },
+  );
+
+  it('does not mark broken JSON or a schema mismatch as having no JSON', () => {
+    expect(failure('{"version": 1, ').noJson).toBe(false);
+    expect(failure(graphJson([timerEvent('sometime tomorrow')])).noJson).toBe(false);
+  });
+
   it('throws a ModelFormatError that keeps the schema details', () => {
     const error = failure(graphJson([timerEvent('sometime tomorrow')]));
     expect(error.message).toContain('invalid_type');

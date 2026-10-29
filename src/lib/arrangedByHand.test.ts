@@ -104,14 +104,26 @@ describe('arranged-by-hand flag and the workspace', () => {
     expect(isArrangedByHand(other.id)).toBe(false);
   });
 
-  it('travels through a backup', () => {
+  it('travels through a backup together with the manual draft that holds the positions', () => {
+    storeGraph();
+    saveCanvasDraftIfManual('<xml>manual</xml>', 'x');
+    expect(isArrangedByHand()).toBe(true);
+
+    importWorkspace(exportWorkspace());
+
+    expect(isArrangedByHand(importedId())).toBe(true);
+  });
+
+  it('is not kept by a backup that carries the flag but no draft: the positions are gone', () => {
     storeGraph();
     markArrangedByHand();
-    const backup = exportWorkspace();
-    expect(JSON.parse(backup).diagrams[0].arranged).toBe(true);
+    const backup = JSON.parse(exportWorkspace());
+    backup.diagrams[0].arranged = true;
 
-    importWorkspace(backup);
-    expect(isArrangedByHand(importedId())).toBe(true);
+    importWorkspace(JSON.stringify(backup));
+
+    expect(importedId()).toBeDefined();
+    expect(isArrangedByHand(importedId())).toBe(false);
   });
 
   it('is not set by importing a diagram that was never arranged', () => {

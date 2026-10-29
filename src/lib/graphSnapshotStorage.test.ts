@@ -54,6 +54,15 @@ describe('graphSnapshotStorage', () => {
     expect(getLatestGraphSnapshot()?.label).toBe('one');
   });
 
+  it('keeps whether the canvas was arranged by hand, and nothing when the caller does not say', () => {
+    pushGraphSnapshot({ graph: graph(), xml: '<xml>a</xml>', arranged: false });
+    expect(getLatestGraphSnapshot()?.arranged).toBe(false);
+    pushGraphSnapshot({ graph: graph('2026-01-02T00:00:00.000Z'), xml: '<xml>b</xml>', arranged: true });
+    expect(getLatestGraphSnapshot()?.arranged).toBe(true);
+    pushGraphSnapshot({ graph: graph('2026-01-03T00:00:00.000Z'), xml: '<xml>c</xml>' });
+    expect(getLatestGraphSnapshot()?.arranged).toBeUndefined();
+  });
+
   it('ignores malformed or schema-invalid snapshots', () => {
     localStorage.setItem(GRAPH_SNAPSHOT_STORAGE_KEY, '{not json');
     expect(countGraphSnapshots()).toBe(0);

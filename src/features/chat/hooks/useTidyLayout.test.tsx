@@ -89,6 +89,43 @@ describe('useTidyLayout', () => {
     expect(deps.updateMessages).not.toHaveBeenCalled();
   });
 
+  it('locks the assistant for the whole tidy and frees it afterwards', async () => {
+    const { deps, tidy } = setup();
+    let busyDuring: boolean | undefined;
+    deps.replaceDiagram.mockImplementationOnce(async () => {
+      busyDuring = useAppStore.getState().assistantBusy;
+    });
+
+    await tidy()();
+
+    expect(busyDuring).toBe(true);
+    expect(useAppStore.getState().assistantBusy).toBe(false);
+  });
+
+  it('frees the assistant when the tidy fails', async () => {
+    const { deps, tidy } = setup();
+    deps.replaceDiagram.mockRejectedValueOnce(new Error('layout broke'));
+
+    await tidy()();
+
+    expect(useAppStore.getState().assistantBusy).toBe(false);
+  });
+
+  it('ignores a second click while the first tidy is running', async () => {
+    const { deps, tidy } = setup();
+    let finish = () => {};
+    deps.replaceDiagram.mockImplementationOnce(
+      () => new Promise<undefined>((resolve) => (finish = () => resolve(undefined))),
+    );
+
+    const first = tidy()();
+    await tidy()();
+    finish();
+    await first;
+
+    expect(deps.replaceDiagram).toHaveBeenCalledOnce();
+  });
+
   it('shows a render error and posts no message when the layout fails', async () => {
     const { deps, tidy } = setup();
     deps.replaceDiagram.mockRejectedValueOnce(new Error('layout broke'));

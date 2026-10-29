@@ -121,6 +121,8 @@ describe('friendlyIssue', () => {
     { code: 'gateway-no-in', message: 'b10 gateway has no incoming flow', elementId: 'b10' },
     { code: 'conditional-no-condition', message: 'b1 conditional event has no condition', elementId: 'b1' },
     { code: 'link-cross-pool', message: 'link DUP pairs events in different pools (a -> b)' },
+    { code: 'black-box-content', message: 'pool pool_1 is a black box and cannot own lane lane_1' },
+    { code: 'black-box-content', message: 'element b10 is inside a black box pool', elementId: 'b10' },
   ];
 
   it('keeps the English text identical to the validator message with names resolved', () => {
@@ -139,6 +141,16 @@ describe('friendlyIssue', () => {
       'Link DUP menghubungkan event di pool yang berbeda (a -> b)',
     );
     expect(friendlyIssue({ code: 'weird', message: 'b1 is odd' }, graph)).toBe('"Timeout" is odd');
+  });
+
+  it('translates the black-box content issues, naming the pool, lane and step', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyIssue(issues[9], graph)).toBe(
+      'Pool "Sales" adalah pool kosong (black box), jadi tidak bisa punya lane "Legal"',
+    );
+    expect(friendlyIssue(issues[10], graph)).toBe(
+      'Langkah "Other" ada di dalam pool kosong (black box), yang tidak bisa berisi langkah',
+    );
   });
 
   it('frames an unknown normalize repair in Indonesian only', () => {

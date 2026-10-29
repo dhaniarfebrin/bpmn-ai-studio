@@ -111,6 +111,43 @@ describe('black-box pools: diff and ops', () => {
     ).toThrow(/black box/i);
   });
 
+  it('update-pool names the lanes in the way, so the model can repair the plan', () => {
+    expect(() =>
+      applyGraphEditPlan(graph(), {
+        ops: [{ kind: 'update-pool', id: 'pool_shop', patch: { blackBox: true } }],
+      }),
+    ).toThrow(/update-pool: pool pool_shop cannot become a black box: it has lanes/);
+  });
+
+  it('update-pool cannot hollow out the only process pool, which holds the steps without a lane', () => {
+    // Stored without lanes: normalize would add a pool for the steps and the edit would silently move them.
+    const single = graph({
+      process: { id: 'P', name: 'Shop process', kind: 'collaboration' },
+      pools: [{ id: 'pool_shop', name: 'Shop' }],
+      lanes: undefined,
+      elements: graph().elements.map((element) => ({ ...element, laneId: undefined })),
+      flows: graph().flows.slice(0, 2),
+    });
+    const plan = { ops: [{ kind: 'update-pool' as const, id: 'pool_shop', patch: { blackBox: true } }] };
+
+    expect(() => applyGraphEditPlan(single, plan)).toThrow(
+      /update-pool: pool pool_shop cannot become a black box: it holds the process steps/,
+    );
+  });
+
+  it('update-pool can turn an empty pool into a black box while another pool holds the steps', () => {
+    const base = graph({
+      pools: [
+        { id: 'pool_shop', name: 'Shop' },
+        { id: 'pool_client', name: 'Client' },
+      ],
+    });
+    const next = applyGraphEditPlan(base, {
+      ops: [{ kind: 'update-pool', id: 'pool_client', patch: { blackBox: true } }],
+    });
+    expect(next.pools?.[1].blackBox).toBe(true);
+  });
+
   it('a lanes-only graph can gain a lone black-box pool; the process keeps its own pool', () => {
     const base = graph({
       pools: undefined,
