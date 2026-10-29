@@ -36,6 +36,25 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
     to change wherever the engine's first spot is free.
   - `layout/Constants.js`: `EXTERNAL_LABEL_GAP` added; `EXTERNAL_LABEL_WIDTH`,
     `EXTERNAL_LABEL_LINE_HEIGHT` and `EXTERNAL_LABEL_HORIZONTAL_PADDING` removed (no use left).
+- F3, pools and message flows:
+  - `layout/ParticipantAlignment.js` (new): `alignParticipantBounds` gives every participant (black
+    boxes included) one left edge and one width, the span of all participants; lanes keep their
+    header offset and stretch to the new right edge. `Layouter.js` calls it before
+    `compactParticipantRows`, so black boxes no longer share a row. Upstream sized each pool to its
+    own content; the app's container polish then widened them, which put pools across message flows.
+  - `layout/MessageFlowRouter.js` (new): `routeMessageFlowsInChannels` takes upstream's routes and
+    checks each with the app's message-flow router (`src/lib/polishLayout/messageFlows.ts`
+    `messageFlowRoute`); a route through a pool in between, along a pool or lane border or within
+    13 px of another flow is replaced by the cheapest orthogonal route through the gaps between
+    pools (or round their side), 20 px from every other flow. Annotations and data objects are not
+    obstacles (as upstream; the app moves them off flows). `Layouter.js` routes message flows once
+    with it; the upstream loop that widened black boxes to every dock is gone (the aligned pools
+    already span every dock), and `includeResizableParticipantMessageDocks` was deleted from
+    `CollaborationLayouter.js` as dead code. The app's post-layout message-flow polish step was
+    removed (it no longer changed any corpus case).
+  - `layout/LabelLayouter.js`: `inPoolGaps` orders a message flow's name candidates so spots in a
+    gap between pools come first, and drops spots within `EXTERNAL_LABEL_CLEARANCE` of a pool or
+    lane border (all candidates when none qualifies).
 
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
 noting the upstream tag or commit they come from.

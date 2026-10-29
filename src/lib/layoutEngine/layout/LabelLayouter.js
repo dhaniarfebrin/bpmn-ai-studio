@@ -60,7 +60,9 @@ export function layoutExternalLabels(factory, planeElements) {
   ].filter(Boolean);
   const occupied = [];
   const preferredByLabel = new Map(labels.map(label => {
-    return [ label, preferredCandidates(label, shapeByElement, edges) ];
+    const candidates = preferredCandidates(label, shapeByElement, edges);
+
+    return [ label, is(label.element, 'bpmn:MessageFlow') ? inPoolGaps(candidates, shapes) : candidates ];
   }));
   const staticCandidateCountByLabel = new Map(labels.map(label => {
     const count = preferredByLabel.get(label)
@@ -231,6 +233,20 @@ function preferredCandidates(label, shapeByElement, edges) {
   return is(label.element, 'bpmn:Group')
     ? [ candidates[1], candidates[0], candidates[2], candidates[3] ]
     : candidates;
+}
+
+// Fork (F3): a message flow's name sits in a gap between pools when it can, and never on (or
+// within EXTERNAL_LABEL_CLEARANCE of) a pool or lane border. All candidates when none qualifies.
+function inPoolGaps(candidates, shapes) {
+  const borders = shapes.filter(shape => is(shape.element, 'bpmn:Participant') || is(shape.element, 'bpmn:Lane'));
+  const pools = borders.filter(shape => is(shape.element, 'bpmn:Participant'));
+  const offBorder = candidates.filter(candidate => {
+    return !borders.some(shape => straddles(expand(candidate, EXTERNAL_LABEL_CLEARANCE), shape.rect));
+  });
+  const inGap = candidate => !pools.some(shape => rectanglesOverlap(expand(candidate, EXTERNAL_LABEL_CLEARANCE), shape.rect));
+  const ordered = [ ...offBorder.filter(inGap), ...offBorder.filter(candidate => !inGap(candidate)) ];
+
+  return ordered.length ? ordered : candidates;
 }
 
 function shapeLabelCandidates(owner, size) {

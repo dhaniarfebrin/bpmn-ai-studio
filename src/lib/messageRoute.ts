@@ -31,23 +31,6 @@ const cuts = (a: Pt, b: Pt, r: Box) =>
   Math.max(a.y, b.y) > r.y &&
   Math.min(a.y, b.y) < bottom(r);
 
-// Candidate x positions on one end: the library's own dock first, then the other end's x for wide
-// shapes, then centre and quarters. Narrow shapes (events, gateways) only dock at their centre
-// or where the library did.
-function docks(r: Box, hint: number | undefined, other: Box): number[] {
-  const center = r.x + r.width / 2;
-  const wide = r.width >= 80;
-  const inset = Math.min(40, r.width / 4);
-  const clamp = (x: number) => Math.min(r.x + r.width - inset, Math.max(r.x + inset, x));
-  const xs = [
-    hint !== undefined && hint >= r.x && hint <= r.x + r.width ? hint : undefined,
-    wide ? clamp(other.x + other.width / 2) : undefined,
-    center,
-    ...(wide ? [r.x + r.width / 4, r.x + (r.width * 3) / 4] : []),
-  ];
-  return [...new Set(xs.filter((x): x is number => x !== undefined))];
-}
-
 const dropCollinear = (pts: Pt[]) =>
   pts.filter(
     (p, i) =>
@@ -262,33 +245,4 @@ export function detour(
     }
   }
   return null;
-}
-
-// Straight vertical line, else one horizontal jog inside a gap between pools, else the cheapest
-// detour. `gaps` are the y of the middle of each gap between pools.
-export function routeMessageFlow(
-  s: Box,
-  t: Box,
-  hint: { s?: number; t?: number },
-  blocks: Box[],
-  gaps: number[],
-): Pt[] | null {
-  const down = t.y + t.height / 2 > s.y + s.height / 2;
-  const sy = down ? bottom(s) : s.y;
-  const ty = down ? t.y : bottom(t);
-  const mid = (sy + ty) / 2;
-  const channels = gaps
-    .filter((y) => y > Math.min(sy, ty) && y < Math.max(sy, ty))
-    .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
-  const sxs = docks(s, hint.s, t);
-  const txs = docks(t, hint.t, s);
-  const pairs = sxs.flatMap((sx) => txs.map((tx): [number, number] => [sx, tx]));
-  const routes: Pt[][] = [];
-  for (const [sx, tx] of pairs) if (sx === tx) routes.push([{ x: sx, y: sy }, { x: tx, y: ty }]);
-  for (const [sx, tx] of pairs) {
-    if (sx === tx) continue;
-    for (const y of channels) routes.push([{ x: sx, y: sy }, { x: sx, y }, { x: tx, y }, { x: tx, y: ty }]);
-  }
-  const found = routes.find((route) => route.every((p, i) => i === 0 || !blocks.some((r) => hits(route[i - 1], p, r))));
-  return found ?? detour(sxs, txs, s, t, blocks, gaps, false) ?? detour(sxs, txs, s, t, blocks, gaps, true);
 }

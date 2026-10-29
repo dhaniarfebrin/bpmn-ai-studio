@@ -5,7 +5,6 @@ import { fitContainers } from './polishLayout/containers';
 import { untangleGateways } from './polishLayout/gateways';
 import { clashingLabels, placeEdgeLabels, placeShapeLabels } from './polishLayout/labels';
 import { readPlanes, writeBack, type Moddle } from './polishLayout/model';
-import { routeMessageFlows } from './polishLayout/messageFlows';
 import { clearGrazingEdges } from './polishLayout/nudge';
 import { separateFlows } from './polishLayout/separate';
 import { validateLayoutXml } from './layoutValidate';
@@ -35,7 +34,6 @@ async function attempt(xml: string, branches: boolean, repairs: boolean): Promis
     }
     if (branches) untangleGateways(plane);
     if (branches) separateFlows(plane);
-    if (repairs) routeMessageFlows(plane);
     placeEdgeLabels(plane);
     placeShapeLabels(plane);
     placeBranchLabels(plane);

@@ -2,13 +2,13 @@ import { BpmnModdle } from 'bpmn-moddle';
 import { bottom, midX, midY, type Box } from './geometry';
 import { list, type El, type Moddle } from './model';
 
-// Pools and lanes after bpmn-auto-layout. The library draws a child lane at the left edge of its
+// Pools and lanes after the layout engine. The engine draws a child lane at the left edge of its
 // parent, so the parent has no header strip of its own and lane names print on top of each other;
-// it draws an empty lane 60 px high; it sizes every pool to its own content, so pools stagger; and
-// it puts the first column 40 px into the lane, so a wide start label runs into the lane header.
+// it draws an empty lane 60 px high; and it puts the first column 40 px into the lane, so a wide
+// start label runs into the lane header. (It gives all pools one left edge and one width.)
 // Here every leaf lane gets at least MIN_LANE of height (the space is inserted, everything below
 // moves down), every pool grows to the left until each child lane sits one header strip inside its
-// parent and no shape, label or line touches a header strip, and then all pools share one left
+// parent and no shape, label or line touches a header strip, and all pools keep sharing one left
 // edge and one width. Shapes, labels and flows never move sideways.
 
 export const HEADER = 30;
