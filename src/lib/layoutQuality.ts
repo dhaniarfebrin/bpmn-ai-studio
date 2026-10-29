@@ -1,5 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { validateLayoutXml } from './layoutValidate';
+import { measureEdges } from './layoutQuality/edges';
 import { bendsOf, contains, crossings, inflate, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
 import { branchSegment } from './polishLayout/branchLabels';
 import { CLEAR, containerParents, HEADER, MIN_LANE } from './polishLayout/containers';
@@ -24,6 +25,7 @@ export interface LayoutQuality {
     poolMisaligned: number;
     thinLane: number;
     labelBreaksWord: number;
+    messageThroughPool: number;
   };
   soft: {
     labelOverLabel: number;
@@ -34,6 +36,12 @@ export interface LayoutQuality {
     branchLabelFar: number;
     labelOnBorder: number;
     labelTall: number;
+    sharedSegments: number;
+    doubleTracks: number;
+    arrowCrossings: number;
+    shapeHugs: number;
+    sameSideFlows: number;
+    detours: number;
   };
   area: number;
   // One line per hard defect: "<metric> <ids>".
@@ -253,6 +261,7 @@ function measurePlane(plane: Plane, owner: Map<string, string>, parents: Map<str
       q.notes.push(`labelOverEdge ${id} ${edge.id}`);
     }
   });
+  measureEdges(plane, owner, q);
   for (const id of sharedLines(plane)) {
     q.soft.gatewaySharedLines += 1;
     q.notes.push(`gatewaySharedLines ${id}`);
@@ -292,6 +301,7 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       poolMisaligned: 0,
       thinLane: 0,
       labelBreaksWord: 0,
+      messageThroughPool: 0,
     },
     soft: {
       labelOverLabel: 0,
@@ -302,6 +312,12 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       branchLabelFar: 0,
       labelOnBorder: 0,
       labelTall: 0,
+      sharedSegments: 0,
+      doubleTracks: 0,
+      arrowCrossings: 0,
+      shapeHugs: 0,
+      sameSideFlows: 0,
+      detours: 0,
     },
     area: 0,
     defects: [],

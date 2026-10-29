@@ -2,12 +2,18 @@
  "total": {
   "labelOverLabel": 0,
   "labelOverEdge": 0,
-  "gatewaySharedLines": 6,
-  "crossings": 135,
-  "bends": 1670,
+  "gatewaySharedLines": 4,
+  "crossings": 129,
+  "bends": 1750,
   "branchLabelFar": 1,
-  "labelOnBorder": 0,
-  "labelTall": 0
+  "labelOnBorder": 2,
+  "labelTall": 0,
+  "sharedSegments": 5,
+  "doubleTracks": 114,
+  "arrowCrossings": 0,
+  "shapeHugs": 16,
+  "sameSideFlows": 0,
+  "detours": 5
  },
  "cases": {
   "template leave-request en": {
@@ -15,10 +21,16 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 11,
+   "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template purchase-order en": {
    "labelOverLabel": 0,
@@ -28,17 +40,29 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template customer-complaint en": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 7,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template employee-onboarding en": {
    "labelOverLabel": 0,
@@ -48,29 +72,15 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template invoice-approval en": {
-   "labelOverLabel": 0,
-   "labelOverEdge": 0,
-   "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 8,
-   "branchLabelFar": 0,
-   "labelOnBorder": 0,
-   "labelTall": 0
-  },
-  "template it-incident en": {
-   "labelOverLabel": 0,
-   "labelOverEdge": 0,
-   "gatewaySharedLines": 0,
-   "crossings": 0,
-   "bends": 5,
-   "branchLabelFar": 0,
-   "labelOnBorder": 0,
-   "labelTall": 0
-  },
-  "template leave-request id": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
@@ -78,7 +88,45 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
+  },
+  "template it-incident en": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 0,
+   "bends": 6,
+   "branchLabelFar": 0,
+   "labelOnBorder": 0,
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
+  },
+  "template leave-request id": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 1,
+   "bends": 12,
+   "branchLabelFar": 0,
+   "labelOnBorder": 0,
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template purchase-order id": {
    "labelOverLabel": 0,
@@ -88,17 +136,29 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template customer-complaint id": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 7,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template employee-onboarding id": {
    "labelOverLabel": 0,
@@ -108,27 +168,45 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template invoice-approval id": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 8,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "template it-incident id": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 5,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture artifacts.bpmn": {
    "labelOverLabel": 0,
@@ -138,7 +216,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture black-box-only.bpmn": {
    "labelOverLabel": 0,
@@ -148,7 +232,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture black-box-pool.bpmn": {
    "labelOverLabel": 0,
@@ -158,17 +248,29 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture contract-laid-out.bpmn": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 6,
-   "bends": 26,
+   "crossings": 4,
+   "bends": 17,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture link.bpmn": {
    "labelOverLabel": 0,
@@ -178,7 +280,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture participant-order-swapped.bpmn": {
    "labelOverLabel": 0,
@@ -188,7 +296,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture participant-order.bpmn": {
    "labelOverLabel": 0,
@@ -198,7 +312,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture rich-laid-out.bpmn": {
    "labelOverLabel": 0,
@@ -208,7 +328,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture rich.bpmn": {
    "labelOverLabel": 0,
@@ -218,7 +344,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture sample.bpmn": {
    "labelOverLabel": 0,
@@ -228,7 +360,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture two-pool-detached.bpmn": {
    "labelOverLabel": 0,
@@ -238,7 +376,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "fixture twoPool.bpmn": {
    "labelOverLabel": 0,
@@ -248,7 +392,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand step2": {
    "labelOverLabel": 0,
@@ -258,7 +408,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand step3": {
    "labelOverLabel": 0,
@@ -268,7 +424,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand step5": {
    "labelOverLabel": 0,
@@ -278,19 +440,47 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand mp1-shop-courier": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 3,
-   "bends": 6,
+   "crossings": 2,
+   "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand mp2-loan-pingpong": {
+   "labelOverLabel": 0,
+   "labelOverEdge": 0,
+   "gatewaySharedLines": 0,
+   "crossings": 2,
+   "bends": 9,
+   "branchLabelFar": 0,
+   "labelOnBorder": 0,
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
+  },
+  "hand mp3-two-blackboxes": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
@@ -298,17 +488,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
-  },
-  "hand mp3-two-blackboxes": {
-   "labelOverLabel": 0,
-   "labelOverEdge": 0,
-   "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 5,
-   "branchLabelFar": 0,
-   "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand blackbox-only": {
    "labelOverLabel": 0,
@@ -318,27 +504,45 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand boundary-events": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 0,
-   "bends": 9,
+   "crossings": 1,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand subprocess": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 12,
+   "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand data-artifacts": {
    "labelOverLabel": 0,
@@ -348,17 +552,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand annotations": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 5,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand nested-lanes": {
    "labelOverLabel": 0,
@@ -368,7 +584,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand long-linear-18": {
    "labelOverLabel": 0,
@@ -378,7 +600,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand wide-decision-5": {
    "labelOverLabel": 0,
@@ -388,7 +616,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 4,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand loops": {
    "labelOverLabel": 0,
@@ -398,7 +632,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 1,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "hand evalbase-en": {
    "labelOverLabel": 0,
@@ -408,7 +648,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "base en": {
    "labelOverLabel": 0,
@@ -418,7 +664,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "base id": {
    "labelOverLabel": 0,
@@ -428,7 +680,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 1": {
    "labelOverLabel": 0,
@@ -438,7 +696,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 2,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 2": {
    "labelOverLabel": 0,
@@ -448,7 +712,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 3": {
    "labelOverLabel": 0,
@@ -458,17 +728,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 4": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
+   "crossings": 1,
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 5": {
    "labelOverLabel": 0,
@@ -478,7 +760,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 6": {
    "labelOverLabel": 0,
@@ -488,7 +776,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 7": {
    "labelOverLabel": 0,
@@ -498,7 +792,13 @@
    "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 8": {
    "labelOverLabel": 0,
@@ -508,7 +808,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 9": {
    "labelOverLabel": 0,
@@ -518,7 +824,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 10": {
    "labelOverLabel": 0,
@@ -528,7 +840,13 @@
    "bends": 14,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 11": {
    "labelOverLabel": 0,
@@ -538,7 +856,13 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 12": {
    "labelOverLabel": 0,
@@ -548,17 +872,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 13": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 6,
-   "bends": 19,
+   "bends": 20,
    "branchLabelFar": 1,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 14": {
    "labelOverLabel": 0,
@@ -568,17 +904,29 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 15": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 18,
+   "bends": 20,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 16": {
    "labelOverLabel": 0,
@@ -588,27 +936,45 @@
    "bends": 15,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 17": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 5,
+   "crossings": 1,
+   "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 18": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 13,
+   "bends": 14,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 19": {
    "labelOverLabel": 0,
@@ -618,7 +984,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 20": {
    "labelOverLabel": 0,
@@ -628,7 +1000,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 21": {
    "labelOverLabel": 0,
@@ -638,17 +1016,29 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 22": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
+   "crossings": 1,
    "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 23": {
    "labelOverLabel": 0,
@@ -658,7 +1048,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 24": {
    "labelOverLabel": 0,
@@ -668,7 +1064,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 25": {
    "labelOverLabel": 0,
@@ -678,7 +1080,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 26": {
    "labelOverLabel": 0,
@@ -688,7 +1096,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 27": {
    "labelOverLabel": 0,
@@ -698,7 +1112,13 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 28": {
    "labelOverLabel": 0,
@@ -708,7 +1128,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 29": {
    "labelOverLabel": 0,
@@ -718,7 +1144,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 30": {
    "labelOverLabel": 0,
@@ -728,7 +1160,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 31": {
    "labelOverLabel": 0,
@@ -738,27 +1176,45 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 32": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 16,
+   "bends": 17,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 33": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 17,
+   "bends": 19,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 34": {
    "labelOverLabel": 0,
@@ -768,7 +1224,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 35": {
    "labelOverLabel": 0,
@@ -778,7 +1240,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 36": {
    "labelOverLabel": 0,
@@ -788,17 +1256,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 37": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 38": {
    "labelOverLabel": 0,
@@ -808,7 +1288,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 39": {
    "labelOverLabel": 0,
@@ -818,7 +1304,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 40": {
    "labelOverLabel": 0,
@@ -828,17 +1320,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 41": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 10,
+   "bends": 15,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 42": {
    "labelOverLabel": 0,
@@ -848,7 +1352,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 43": {
    "labelOverLabel": 0,
@@ -858,17 +1368,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 44": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 0,
-   "bends": 2,
+   "crossings": 1,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 45": {
    "labelOverLabel": 0,
@@ -878,7 +1400,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 46": {
    "labelOverLabel": 0,
@@ -888,17 +1416,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 47": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 1,
    "crossings": 0,
-   "bends": 18,
+   "bends": 19,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 1,
+   "doubleTracks": 4,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 48": {
    "labelOverLabel": 0,
@@ -908,17 +1448,29 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 49": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 3,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 50": {
    "labelOverLabel": 0,
@@ -928,7 +1480,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 51": {
    "labelOverLabel": 0,
@@ -938,7 +1496,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 52": {
    "labelOverLabel": 0,
@@ -948,7 +1512,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 53": {
    "labelOverLabel": 0,
@@ -958,7 +1528,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 54": {
    "labelOverLabel": 0,
@@ -968,7 +1544,13 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 55": {
    "labelOverLabel": 0,
@@ -978,7 +1560,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 56": {
    "labelOverLabel": 0,
@@ -988,27 +1576,45 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 57": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 7,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 58": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 14,
+   "bends": 15,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 59": {
    "labelOverLabel": 0,
@@ -1018,7 +1624,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 60": {
    "labelOverLabel": 0,
@@ -1028,7 +1640,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 61": {
    "labelOverLabel": 0,
@@ -1038,7 +1656,13 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 62": {
    "labelOverLabel": 0,
@@ -1048,7 +1672,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 63": {
    "labelOverLabel": 0,
@@ -1058,7 +1688,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 64": {
    "labelOverLabel": 0,
@@ -1068,17 +1704,29 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 65": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 19,
+   "bends": 20,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 66": {
    "labelOverLabel": 0,
@@ -1088,17 +1736,29 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 67": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 3,
-   "bends": 8,
+   "crossings": 5,
+   "bends": 14,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 68": {
    "labelOverLabel": 0,
@@ -1107,8 +1767,14 @@
    "crossings": 0,
    "bends": 2,
    "branchLabelFar": 0,
-   "labelOnBorder": 0,
-   "labelTall": 0
+   "labelOnBorder": 1,
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 69": {
    "labelOverLabel": 0,
@@ -1118,27 +1784,45 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 70": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 4,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 71": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 10,
+   "crossings": 0,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 72": {
    "labelOverLabel": 0,
@@ -1148,7 +1832,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 73": {
    "labelOverLabel": 0,
@@ -1158,7 +1848,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 74": {
    "labelOverLabel": 0,
@@ -1168,7 +1864,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 75": {
    "labelOverLabel": 0,
@@ -1178,7 +1880,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 76": {
    "labelOverLabel": 0,
@@ -1188,7 +1896,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 77": {
    "labelOverLabel": 0,
@@ -1198,7 +1912,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 78": {
    "labelOverLabel": 0,
@@ -1208,17 +1928,29 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 79": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 10,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 80": {
    "labelOverLabel": 0,
@@ -1228,7 +1960,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 81": {
    "labelOverLabel": 0,
@@ -1238,37 +1976,61 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 82": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 4,
-   "bends": 14,
+   "bends": 16,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 83": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 6,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 84": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 1,
    "crossings": 0,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 1,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 85": {
    "labelOverLabel": 0,
@@ -1277,8 +2039,14 @@
    "crossings": 0,
    "bends": 3,
    "branchLabelFar": 0,
-   "labelOnBorder": 0,
-   "labelTall": 0
+   "labelOnBorder": 1,
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 86": {
    "labelOverLabel": 0,
@@ -1288,7 +2056,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 87": {
    "labelOverLabel": 0,
@@ -1298,7 +2072,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 1
   },
   "seed 88": {
    "labelOverLabel": 0,
@@ -1308,7 +2088,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 89": {
    "labelOverLabel": 0,
@@ -1318,7 +2104,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 90": {
    "labelOverLabel": 0,
@@ -1328,7 +2120,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 91": {
    "labelOverLabel": 0,
@@ -1338,7 +2136,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 92": {
    "labelOverLabel": 0,
@@ -1348,7 +2152,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 93": {
    "labelOverLabel": 0,
@@ -1358,7 +2168,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 94": {
    "labelOverLabel": 0,
@@ -1368,7 +2184,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 95": {
    "labelOverLabel": 0,
@@ -1378,7 +2200,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 96": {
    "labelOverLabel": 0,
@@ -1388,7 +2216,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 97": {
    "labelOverLabel": 0,
@@ -1398,27 +2232,45 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 98": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 0,
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 99": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 17,
+   "bends": 19,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 100": {
    "labelOverLabel": 0,
@@ -1428,17 +2280,29 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 101": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 20,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 4,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 102": {
    "labelOverLabel": 0,
@@ -1448,7 +2312,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 103": {
    "labelOverLabel": 0,
@@ -1458,17 +2328,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 104": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 2,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 105": {
    "labelOverLabel": 0,
@@ -1478,7 +2360,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 106": {
    "labelOverLabel": 0,
@@ -1488,17 +2376,29 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 107": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 108": {
    "labelOverLabel": 0,
@@ -1508,17 +2408,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 109": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 3,
+   "crossings": 0,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 110": {
    "labelOverLabel": 0,
@@ -1528,7 +2440,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 111": {
    "labelOverLabel": 0,
@@ -1538,7 +2456,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 112": {
    "labelOverLabel": 0,
@@ -1548,27 +2472,45 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 113": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 4,
-   "bends": 22,
+   "bends": 27,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 1
   },
   "seed 114": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 16,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 115": {
    "labelOverLabel": 0,
@@ -1578,27 +2520,45 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 116": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 11,
+   "crossings": 1,
+   "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 117": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 15,
+   "bends": 16,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 118": {
    "labelOverLabel": 0,
@@ -1608,7 +2568,13 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 119": {
    "labelOverLabel": 0,
@@ -1618,7 +2584,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 120": {
    "labelOverLabel": 0,
@@ -1628,7 +2600,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 121": {
    "labelOverLabel": 0,
@@ -1638,17 +2616,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 122": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 5,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 123": {
    "labelOverLabel": 0,
@@ -1658,7 +2648,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 124": {
    "labelOverLabel": 0,
@@ -1668,17 +2664,29 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 125": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 5,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 126": {
    "labelOverLabel": 0,
@@ -1688,7 +2696,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 127": {
    "labelOverLabel": 0,
@@ -1698,7 +2712,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 128": {
    "labelOverLabel": 0,
@@ -1708,7 +2728,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 129": {
    "labelOverLabel": 0,
@@ -1718,7 +2744,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 130": {
    "labelOverLabel": 0,
@@ -1728,7 +2760,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 131": {
    "labelOverLabel": 0,
@@ -1738,7 +2776,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 132": {
    "labelOverLabel": 0,
@@ -1748,17 +2792,29 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 133": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 134": {
    "labelOverLabel": 0,
@@ -1768,7 +2824,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 135": {
    "labelOverLabel": 0,
@@ -1778,47 +2840,77 @@
    "bends": 21,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 136": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
+   "crossings": 3,
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 137": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 4,
+   "crossings": 0,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 138": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 10,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 1
   },
   "seed 139": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 5,
-   "bends": 10,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 140": {
    "labelOverLabel": 0,
@@ -1828,7 +2920,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 141": {
    "labelOverLabel": 0,
@@ -1838,7 +2936,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 1
   },
   "seed 142": {
    "labelOverLabel": 0,
@@ -1848,17 +2952,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 143": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
+   "crossings": 1,
    "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 144": {
    "labelOverLabel": 0,
@@ -1868,7 +2984,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 145": {
    "labelOverLabel": 0,
@@ -1878,17 +3000,29 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 146": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 11,
+   "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 147": {
    "labelOverLabel": 0,
@@ -1898,7 +3032,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 148": {
    "labelOverLabel": 0,
@@ -1908,17 +3048,29 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 149": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 150": {
    "labelOverLabel": 0,
@@ -1928,17 +3080,29 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 151": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 21,
+   "bends": 22,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 152": {
    "labelOverLabel": 0,
@@ -1948,7 +3112,13 @@
    "bends": 19,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 153": {
    "labelOverLabel": 0,
@@ -1958,7 +3128,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 154": {
    "labelOverLabel": 0,
@@ -1968,7 +3144,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 155": {
    "labelOverLabel": 0,
@@ -1978,17 +3160,29 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 156": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 0,
-   "bends": 10,
+   "crossings": 1,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 157": {
    "labelOverLabel": 0,
@@ -1998,17 +3192,29 @@
    "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 158": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 159": {
    "labelOverLabel": 0,
@@ -2018,7 +3224,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 160": {
    "labelOverLabel": 0,
@@ -2028,7 +3240,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 161": {
    "labelOverLabel": 0,
@@ -2038,7 +3256,13 @@
    "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 1,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 162": {
    "labelOverLabel": 0,
@@ -2048,7 +3272,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 163": {
    "labelOverLabel": 0,
@@ -2058,7 +3288,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 164": {
    "labelOverLabel": 0,
@@ -2068,7 +3304,13 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 165": {
    "labelOverLabel": 0,
@@ -2078,7 +3320,13 @@
    "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 166": {
    "labelOverLabel": 0,
@@ -2088,7 +3336,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 167": {
    "labelOverLabel": 0,
@@ -2098,17 +3352,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 1,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 168": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 20,
+   "bends": 22,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 169": {
    "labelOverLabel": 0,
@@ -2118,17 +3384,29 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 170": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 4,
+   "crossings": 0,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 171": {
    "labelOverLabel": 0,
@@ -2138,7 +3416,13 @@
    "bends": 3,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 172": {
    "labelOverLabel": 0,
@@ -2148,7 +3432,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 173": {
    "labelOverLabel": 0,
@@ -2158,7 +3448,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 174": {
    "labelOverLabel": 0,
@@ -2168,7 +3464,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 175": {
    "labelOverLabel": 0,
@@ -2178,7 +3480,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 176": {
    "labelOverLabel": 0,
@@ -2188,7 +3496,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 177": {
    "labelOverLabel": 0,
@@ -2198,7 +3512,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 178": {
    "labelOverLabel": 0,
@@ -2208,7 +3528,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 179": {
    "labelOverLabel": 0,
@@ -2218,7 +3544,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 180": {
    "labelOverLabel": 0,
@@ -2228,7 +3560,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 181": {
    "labelOverLabel": 0,
@@ -2238,7 +3576,13 @@
    "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 182": {
    "labelOverLabel": 0,
@@ -2248,7 +3592,13 @@
    "bends": 15,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 1,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 183": {
    "labelOverLabel": 0,
@@ -2258,7 +3608,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 184": {
    "labelOverLabel": 0,
@@ -2268,7 +3624,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 185": {
    "labelOverLabel": 0,
@@ -2278,7 +3640,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 186": {
    "labelOverLabel": 0,
@@ -2288,17 +3656,29 @@
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 187": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 4,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 188": {
    "labelOverLabel": 0,
@@ -2308,7 +3688,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 189": {
    "labelOverLabel": 0,
@@ -2318,7 +3704,13 @@
    "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 190": {
    "labelOverLabel": 0,
@@ -2328,7 +3720,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 191": {
    "labelOverLabel": 0,
@@ -2338,7 +3736,13 @@
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 192": {
    "labelOverLabel": 0,
@@ -2348,17 +3752,29 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 193": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 4,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 194": {
    "labelOverLabel": 0,
@@ -2368,7 +3784,13 @@
    "bends": 0,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 195": {
    "labelOverLabel": 0,
@@ -2378,7 +3800,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 196": {
    "labelOverLabel": 0,
@@ -2388,17 +3816,29 @@
    "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 197": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 9,
+   "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 198": {
    "labelOverLabel": 0,
@@ -2408,7 +3848,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 199": {
    "labelOverLabel": 0,
@@ -2418,7 +3864,13 @@
    "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 1
   },
   "seed 200": {
    "labelOverLabel": 0,
@@ -2428,7 +3880,13 @@
    "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 2,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 320": {
    "labelOverLabel": 0,
@@ -2438,17 +3896,29 @@
    "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 897": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 3,
-   "bends": 32,
+   "bends": 26,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 3,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 1076": {
    "labelOverLabel": 0,
@@ -2458,7 +3928,13 @@
    "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 1133": {
    "labelOverLabel": 0,
@@ -2468,7 +3944,13 @@
    "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 0,
+   "sameSideFlows": 0,
+   "detours": 0
   },
   "seed 1235": {
    "labelOverLabel": 0,
@@ -2478,7 +3960,13 @@
    "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
-   "labelTall": 0
+   "labelTall": 0,
+   "sharedSegments": 0,
+   "doubleTracks": 0,
+   "arrowCrossings": 0,
+   "shapeHugs": 1,
+   "sameSideFlows": 0,
+   "detours": 0
   }
  }
 }

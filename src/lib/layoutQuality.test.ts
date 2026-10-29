@@ -28,6 +28,12 @@ describe('layoutQuality', () => {
       branchLabelFar: 0,
       labelOnBorder: 0,
       labelTall: 0,
+      sharedSegments: 0,
+      doubleTracks: 0,
+      arrowCrossings: 0,
+      shapeHugs: 0,
+      sameSideFlows: 0,
+      detours: 0,
     });
     expect(q.area).toBe(400 * 80);
   });
@@ -97,7 +103,7 @@ describe('layoutQuality', () => {
     const q = await layoutQuality(xml);
     expect(q.soft.gatewaySharedLines).toBe(1);
     expect(q.soft.bends).toBe(4);
-    expect(q.notes).toEqual(['gatewaySharedLines g out']);
+    expect(q.notes).toEqual(['sharedSegments fa fb', 'gatewaySharedLines g out']);
   });
 
   it('counts a branch name far from where its branch starts, a label on a lane line, tall labels and cut words', async () => {

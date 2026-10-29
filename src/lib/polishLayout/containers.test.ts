@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it } from 'vitest';
 import { layoutQuality } from '../layoutQuality';
+import { polishLayout } from '../polishLayout';
 import { RichGraph } from '../richGraphSchema';
 import { corpusGraph } from '../testing/layoutCorpus';
 import { renderCase } from '../testing/layoutCorpusCases';
@@ -42,6 +43,15 @@ describe('fitContainers (through the auto-layout pipeline)', () => {
     const pools = ['Participant_1', 'Participant_2', 'Participant_3'].map((id) => b.get(id)!);
     expect(new Set(pools.map((p) => `${p.x}/${p.width}`)).size).toBe(1);
     expect(await containerDefects(xml)).toEqual([]);
+  });
+
+  it('keeps message flows out of pools that it widens, and is stable', async () => {
+    for (const graph of [RichGraph.parse(hand['mp1-shop-courier']), corpusGraph(44), corpusGraph(109)]) {
+      const { xml } = await renderCase(graph);
+      const defects = (await layoutQuality(xml)).defects.filter((d) => /^(headerOverlap|messageThroughPool)/.test(d));
+      expect(defects).toEqual([]);
+      expect(await polishLayout(xml)).toBe(xml);
+    }
   });
 
   it('gives an empty lane room instead of a 60 px sliver', async () => {

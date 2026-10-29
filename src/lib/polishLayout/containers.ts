@@ -108,6 +108,17 @@ function fitPlane(plane: El, parents: Map<string, string>): boolean {
 
   const x = Math.min(...left.values());
   const r = Math.max(...pools.map((pe) => box(pe).x + box(pe).width));
+  // A message flow routed round the left of all pools keeps its distance from the new left edge.
+  const shift = Math.min(...pools.map((pe) => box(pe).x)) - x;
+  if (shift > 0) {
+    const outside = x + shift;
+    for (const pe of planeElements) {
+      if ((pe.bpmnElement as El | undefined)?.$type !== 'bpmn:MessageFlow') continue;
+      for (const w of list(pe, 'waypoint')) if ((w.x as number) < outside) w.x = (w.x as number) - shift;
+      const label = labelBox(pe);
+      if (label && midX(label) < outside) label.x -= shift;
+    }
+  }
   for (const pe of pools) {
     if (box(pe).x === x && box(pe).width === r - x) continue;
     Object.assign(box(pe), { x, width: r - x });

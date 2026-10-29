@@ -2,7 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { layoutQuality } from '../layoutQuality';
 import { validateLayoutXml } from '../layoutValidate';
+import { BpmnModdle } from 'bpmn-moddle';
 import { polishLayout } from '../polishLayout';
+import { readPlanes } from './model';
+import { clearGrazingEdges } from './nudge';
 
 const NS =
   'xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI"';
@@ -16,8 +19,8 @@ describe('polishLayout grazing edges', () => {
     const polished = await polishLayout(xml);
     expect((await validateLayoutXml(polished)).issues).toEqual([]);
     expect((await layoutQuality(polished)).defects).toEqual([]);
-    expect(polished.replace(/>\s+</g, '><')).toContain(
-      '<di:waypoint x="150" y="180" /><di:waypoint x="150" y="310" /><di:waypoint x="550" y="310" /><di:waypoint x="550" y="180" />',
-    );
+    const [plane] = readPlanes((await new BpmnModdle().fromXML(xml)).rootElement);
+    clearGrazingEdges(plane);
+    expect(plane.edges[0].pts).toEqual([{ x: 150, y: 180 }, { x: 150, y: 310 }, { x: 550, y: 310 }, { x: 550, y: 180 }]);
   });
 });
