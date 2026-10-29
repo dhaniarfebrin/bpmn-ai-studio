@@ -13,6 +13,7 @@ const APART = 20;
 const RAIL = 6;
 const CROSS = 60;
 const NEAR_END = 15;
+const TOUCH = 6;
 
 export const bottom = (b: Box) => b.y + b.height;
 
@@ -91,6 +92,13 @@ const alongside = (a: Pt, b: Pt, c: Pt, d: Pt, gap: number) => {
   return Math.abs(a[across] - c[across]) < gap && high - low > 1;
 };
 
+// Whether q lies within d of the axis-aligned segment a-b, away from a (where the step starts).
+const nearSegment = (q: Pt, a: Pt, b: Pt, d: number) => {
+  const x = Math.min(Math.max(q.x, Math.min(a.x, b.x)), Math.max(a.x, b.x));
+  const y = Math.min(Math.max(q.y, Math.min(a.y, b.y)), Math.max(a.y, b.y));
+  return Math.hypot(q.x - x, q.y - y) < d && Math.hypot(q.x - a.x, q.y - a.y) >= d;
+};
+
 // Extra cost of the axis-aligned step a -> b among the flows to avoid; Infinity when it may not
 // be taken. A crossing counts on the step that reaches it, not on the one that leaves it.
 export function stepCost(a: Pt, b: Pt, avoid: Avoid | undefined, end?: Pt): number {
@@ -99,6 +107,8 @@ export function stepCost(a: Pt, b: Pt, avoid: Avoid | undefined, end?: Pt): numb
   let cost = 0;
   for (const route of avoid.routes) {
     const ends = [route[0], route[route.length - 1], ...(end ? [end] : [])];
+    // Never through the point where another flow starts or ends.
+    if ([route[0], route[route.length - 1]].some((q) => nearSegment(q, a, b, TOUCH))) return Infinity;
     for (let i = 1; i < route.length; i++) {
       const [c, d] = [route[i - 1], route[i]];
       if (alongside(a, b, c, d, avoid.apart ?? APART)) return Infinity;

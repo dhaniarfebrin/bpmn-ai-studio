@@ -28,6 +28,9 @@ export interface LayoutQuality {
     sharedSegments: number;
     doubleTracks: number;
     arrowCrossings: number;
+    shapeHugs: number;
+    sameSideFlows: number;
+    detours: number;
   };
   area: number;
   // One line per hard defect: "<metric> <ids>".
@@ -223,6 +226,9 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       sharedSegments: 0,
       doubleTracks: 0,
       arrowCrossings: 0,
+      shapeHugs: 0,
+      sameSideFlows: 0,
+      detours: 0,
     },
     area: 0,
     defects: [],

@@ -28,6 +28,9 @@ describe('layoutQuality', () => {
       sharedSegments: 0,
       doubleTracks: 0,
       arrowCrossings: 0,
+      shapeHugs: 0,
+      sameSideFlows: 0,
+      detours: 0,
     });
     expect(q.area).toBe(400 * 80);
   });

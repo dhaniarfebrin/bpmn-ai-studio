@@ -190,7 +190,10 @@ describe('polishLayout on the leave-request regression', () => {
     for (const key of await issueKeys(polished)) expect(before).toContain(key);
     const [a, b] = [await readDi(raw), await readDi(polished)];
     for (const [id, box] of a.boxes) expect(b.boxes.get(id), id).toEqual(box);
-    for (const id of a.edges.keys()) if (id !== 'fq2') expect(b.edges.get(id), id).toEqual(a.edges.get(id));
+    // fq2 gets its own first segment; fq3 no longer climbs right beside gw across f3's arrowhead.
+    for (const id of a.edges.keys()) if (id !== 'fq2' && id !== 'fq3') expect(b.edges.get(id), id).toEqual(a.edges.get(id));
+    const gw = b.boxes.get('gw')!;
+    expect(Math.min(...b.edges.get('fq3')!.slice(1, -1).map((p) => gw.x - p.x))).toBeGreaterThanOrEqual(20);
     expect(await polishLayout(polished)).toBe(polished);
   });
 });

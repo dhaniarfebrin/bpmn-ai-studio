@@ -85,9 +85,10 @@ describe('gateway branches that already share a top or bottom vertex', () => {
   it('docks the farther branch beside the top vertex instead when the Z would cross a shape', async () => {
     const wall = shape('w', { x: 500, y: 350, width: 50, height: 60 });
     const xml = diagram(FAN_OUT.process + task('w'), FAN_OUT.di(wall));
-    const [before, after] = [await routes(xml), await routes(await polishLayout(xml))];
-    expect(after.get('fa')).toEqual(before.get('fa'));
+    const after = await routes(await polishLayout(xml));
     expect(after.get('fb')).toEqual([{ x: 413, y: 412 }, { x: 413, y: 140 }, { x: 600, y: 140 }]);
+    // fa no longer runs 12 px beside fb (separate.ts): it leaves by the right vertex, under the wall.
+    expect(after.get('fa')).toEqual([{ x: 450, y: 425 }, { x: 575, y: 425 }, { x: 575, y: 340 }, { x: 600, y: 340 }]);
   });
 
   it('docks beside the top vertex when the right vertex is taken, and leaves that third branch alone', async () => {
@@ -188,9 +189,10 @@ describe('gateway branches with no free route to the target', () => {
   it('keeps the farther branch on its route and moves only its first segment beside the other', async () => {
     const xml = diagram(NO_NEW_ROUTE.process, NO_NEW_ROUTE.di());
     const polished = await polishLayout(xml);
-    const [before, after] = [await routes(xml), await routes(polished)];
-    expect(after.get('fa')).toEqual(before.get('fa'));
+    const after = await routes(polished);
     expect(after.get('fb')).toEqual([{ x: 438, y: 437 }, { x: 680, y: 437 }, { x: 680, y: 140 }, { x: 630, y: 140 }, { x: 630, y: 120 }]);
+    // fa no longer runs 12 px beside fb (separate.ts): it leaves by the free top vertex.
+    expect(after.get('fa')).toEqual([{ x: 425, y: 400 }, { x: 425, y: 305 }, { x: 600, y: 305 }, { x: 600, y: 280 }]);
     expect(onDiamond(after.get('fb')![0], { x: 400, y: 400, width: 50, height: 50 })).toBe(true);
     expect((await validateLayoutXml(polished)).issues).toEqual([]);
     expect(await polishLayout(polished)).toBe(polished);
