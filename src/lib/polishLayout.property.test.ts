@@ -75,6 +75,10 @@ function clashes(d: Awaited<ReturnType<typeof inspect>>): Set<string> {
   return bad;
 }
 
+// A point on the outline of a diamond gateway.
+const onDiamond = (p: Pt, g: Box) =>
+  Math.abs(Math.abs(p.x - (g.x + g.width / 2)) / (g.width / 2) + Math.abs(p.y - (g.y + g.height / 2)) / (g.height / 2) - 1) < 0.02;
+
 // Gateways with two flows that leave (or arrive) by the same point in the same direction.
 function sharedLines(d: Awaited<ReturnType<typeof inspect>>): number {
   let shared = 0;
@@ -93,7 +97,7 @@ function sharedLines(d: Awaited<ReturnType<typeof inspect>>): number {
 }
 
 describe('polishLayout over seeded random graphs', () => {
-  it('adds no issue and no label clash, and leaves fewer gateways with a shared line', async () => {
+  it('adds no issue and no label clash, and leaves almost no gateway with a shared line', async () => {
     // @ts-expect-error - bpmn-auto-layout 2.0 ships no type declarations
     const { layoutProcess } = await import('bpmn-auto-layout');
     let changed = 0;
@@ -114,11 +118,20 @@ describe('polishLayout over seeded random graphs', () => {
       const wasClashing = clashes(before);
       for (const id of clashes(after)) expect(wasClashing.has(id), `seed ${seed}: label of ${id} clashes`).toBe(true);
       expect(sharedLines(after), `seed ${seed}`).toBeLessThanOrEqual(sharedLines(before));
+      for (const f of after.flows) {
+        for (const [id, end] of [[f.source, f.pts[0]], [f.target, f.pts[f.pts.length - 1]]] as const) {
+          const gateway = id ? after.gateways.get(id) : undefined;
+          if (gateway) expect(onDiamond(end, gateway), `seed ${seed}: flow end off the gateway outline`).toBe(true);
+        }
+      }
       sharedBefore += sharedLines(before);
       sharedAfter += sharedLines(after);
       expect(await polishLayout(polished), `seed ${seed} is stable`).toBe(polished);
     }
     expect(changed).toBeGreaterThan(100);
-    expect(sharedAfter).toBeLessThan(sharedBefore);
+    // The library leaves 59 shared lines over these seeds; two remain (seeds 11 and 93), where every
+    // dock beside the vertex is taken or would cross another flow.
+    expect(sharedBefore).toBeGreaterThan(50);
+    expect(sharedAfter).toBeLessThanOrEqual(3);
   }, 180_000);
 });

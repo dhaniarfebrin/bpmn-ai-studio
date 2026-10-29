@@ -17,36 +17,54 @@ import { labelledShape, placeLabel, type Edge, type Plane, type Shape } from './
 
 const MIN_LEG = 20;
 const CLEARANCE = 4;
+const DOCK = 12;
 
 // The auto-layout leaves a split gateway by one vertex for every branch, so the branches share a
 // stretch of line and look merged. All but the straightest branch leave by the top or bottom
 // vertex instead, with one bend, or by a free left or right vertex over a Z, and a merge gateway
-// gets the same on its incoming side.
+// gets the same on its incoming side. When no vertex is free, the branch docks on the slanted
+// edge beside a vertex, so it runs next to the other one instead of on it.
 
-// From the top or bottom vertex of `g` to the facing side of `other`, which sits to the side of
-// the vertex and well above or below it.
-function lRoute(g: Shape, other: Shape): Pt[] | null {
-  const x = midX(g.box);
+// `off` slides the dock along the slanted edge: the point on the outline of the diamond at
+// that distance from the vertex line.
+const inset = (half: number, otherHalf: number, off: number) => Math.round(half * (1 - Math.abs(off) / otherHalf));
+
+// From the top or bottom of `g` to the facing side of `other`, which sits to the side of the
+// gateway and well above or below it.
+function lRoute(g: Shape, other: Shape, off = 0): Pt[] | null {
+  const x = midX(g.box) + off;
   const y = midY(other.box);
   const up = y <= g.box.y - MIN_LEG;
   if (!up && y < bottom(g.box) + MIN_LEG) return null;
-  const from = { x, y: up ? g.box.y : bottom(g.box) };
+  const dy = inset(g.box.height / 2, g.box.width / 2, off);
+  const from = { x, y: midY(g.box) + (up ? -dy : dy) };
   if (other.box.x >= x + MIN_LEG) return [from, { x, y }, { x: other.box.x, y }];
   if (right(other.box) <= x - MIN_LEG) return [from, { x, y }, { x: right(other.box), y }];
   return null;
 }
 
-// From the left or right vertex of `g` to the facing side of `other`, which sits well to that side
+// From the left or right side of `g` to the facing side of `other`, which sits well to that side
 // of the gateway and on another row: along the row, over in the gap between them, then in.
-function zRoute(g: Shape, other: Shape): Pt[] | null {
-  const gy = midY(g.box);
+function zRoute(g: Shape, other: Shape, off = 0): Pt[] | null {
+  const gy = midY(g.box) + off;
   const y = midY(other.box);
   const east = other.box.x >= right(g.box) + 2 * MIN_LEG;
   if (Math.abs(y - gy) < MIN_LEG || !(east || right(other.box) <= g.box.x - 2 * MIN_LEG)) return null;
-  const from = { x: east ? right(g.box) : g.box.x, y: gy };
+  const dx = inset(g.box.width / 2, g.box.height / 2, off);
+  const from = { x: midX(g.box) + (east ? dx : -dx), y: gy };
   const to = { x: east ? other.box.x : right(other.box), y };
   const x = Math.round((from.x + to.x) / 2);
   return [from, { x, y: gy }, { x, y }, to];
+}
+
+// The vertices, or the docks beside them (on the side of the other shape first).
+function candidates(g: Shape, other: Shape, docks: boolean): Pt[][] {
+  const sx = midX(other.box) > midX(g.box) ? DOCK : -DOCK;
+  const sy = midY(other.box) > midY(g.box) ? DOCK : -DOCK;
+  const routes = docks
+    ? [lRoute(g, other, sx), lRoute(g, other, -sx), zRoute(g, other, sy), zRoute(g, other, -sy)]
+    : [lRoute(g, other), zRoute(g, other)];
+  return routes.filter((route): route is Pt[] => !!route);
 }
 
 const heading = (a: Pt, b: Pt) => `${Math.sign(b.x - a.x)},${Math.sign(b.y - a.y)}`;
@@ -68,6 +86,10 @@ function reroute(plane: Plane, edge: Edge, fromGateway: Pt[], leaving: boolean):
   if (blocks.some((b) => routeHits(route, inflate(b.box, CLEARANCE)))) return false;
   const others = plane.edges.filter((e) => e !== edge);
   if (others.some((e) => routesOverlap(route, e.pts))) return false;
+  // Where it meets the gateway it keeps its distance from every other flow that does.
+  const gateway = leaving ? source : target;
+  const meets = others.flatMap((e) => (e.source === gateway ? [e.pts[0]] : e.target === gateway ? [e.pts[e.pts.length - 1]] : []));
+  if (meets.some((p) => Math.hypot(p.x - fromGateway[0].x, p.y - fromGateway[0].y) < DOCK - 4)) return false;
   const crossed = (pts: Pt[]) => others.reduce((sum, e) => sum + crossings(pts, e.pts), 0);
   if (crossed(route) > crossed(edge.pts)) return false;
   // The labels of its two ends are placed again later; every other label must stay clear.
@@ -100,46 +122,54 @@ function reroute(plane: Plane, edge: Edge, fromGateway: Pt[], leaving: boolean):
 }
 
 // Re-routes every branch of the group except `keep`; returns how many moved.
-function spread(plane: Plane, gateway: Shape, group: Edge[], keep: Edge, leaving: boolean): number {
+function spread(plane: Plane, gateway: Shape, group: Edge[], keep: Edge, leaving: boolean, docks: boolean): number {
   let moved = 0;
   for (const edge of group) {
     const other = leaving ? edge.target : edge.source;
-    const routes = other && other !== gateway ? [lRoute(gateway, other), zRoute(gateway, other)] : [];
-    if (edge !== keep && routes.some((route) => route && reroute(plane, edge, route, leaving))) moved += 1;
+    const routes = other && other !== gateway ? candidates(gateway, other, docks) : [];
+    if (edge !== keep && routes.some((route) => reroute(plane, edge, route, leaving))) moved += 1;
   }
   return moved;
 }
 
 // Which branch stays is open: the straightest first, but when its siblings then cannot all leave
 // (a vertex they need is taken) another branch may stay instead. Ties keep the diagram's order.
-function untangleGroup(plane: Plane, gateway: Shape, group: Edge[], leaving: boolean): void {
+function untangleGroup(plane: Plane, gateway: Shape, group: Edge[], leaving: boolean, docks: boolean): number {
   const ranked = [...group].sort((a, b) => bendsOf(a.pts) - bendsOf(b.pts) || lengthOf(a.pts) - lengthOf(b.pts));
   let best: { keep: Edge; moved: number } | undefined;
   for (const keep of ranked) {
     const saved = { pts: group.map((e) => e.pts), labels: new Map(plane.labels), edges: new Set(plane.movedEdges), moved: new Map(plane.movedLabels) };
-    const moved = spread(plane, gateway, group, keep, leaving);
-    if (moved === group.length - 1) return;
+    const moved = spread(plane, gateway, group, keep, leaving, docks);
+    if (moved === group.length - 1) return moved;
     if (!best || moved > best.moved) best = { keep, moved };
     group.forEach((e, i) => (e.pts = saved.pts[i]));
     Object.assign(plane, { labels: saved.labels, movedEdges: saved.edges, movedLabels: saved.moved });
   }
-  if (best && best.moved > 0) spread(plane, gateway, group, best.keep, leaving);
+  return best && best.moved > 0 ? spread(plane, gateway, group, best.keep, leaving, docks) : 0;
 }
 
-function untangle(plane: Plane, gateway: Shape, flows: Edge[], leaving: boolean): void {
+// Returns how many branches moved; a group that lost only some of its siblings is judged again.
+function untangle(plane: Plane, gateway: Shape, flows: Edge[], leaving: boolean, docks: boolean): number {
   const groups = new Map<string, Edge[]>();
   for (const edge of flows) {
     const pts = atGateway(edge, leaving);
     const key = `${pts[0].x},${pts[0].y},${heading(pts[0], pts[1])}`;
     groups.set(key, [...(groups.get(key) ?? []), edge]);
   }
-  for (const group of groups.values()) if (group.length > 1) untangleGroup(plane, gateway, group, leaving);
+  let moved = 0;
+  for (const group of groups.values()) if (group.length > 1) moved += untangleGroup(plane, gateway, group, leaving, docks);
+  return moved;
 }
 
+// Free vertices are used up before any branch docks beside one.
 export function untangleGateways(plane: Plane): void {
   const flows = plane.edges.filter((e) => e.el.$type === 'bpmn:SequenceFlow');
-  for (const gateway of plane.shapes.filter((s) => s.el.$type.endsWith('Gateway'))) {
-    untangle(plane, gateway, flows.filter((e) => e.source === gateway), true);
-    untangle(plane, gateway, flows.filter((e) => e.target === gateway), false);
+  for (const docks of [false, true]) {
+    for (const gateway of plane.shapes.filter((s) => s.el.$type.endsWith('Gateway'))) {
+      for (const leaving of [true, false]) {
+        const mine = flows.filter((e) => (leaving ? e.source : e.target) === gateway);
+        while (untangle(plane, gateway, mine, leaving, docks) > 0);
+      }
+    }
   }
 }

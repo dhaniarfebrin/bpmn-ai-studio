@@ -252,15 +252,15 @@ describe('polishLayout on a merge gateway', () => {
     expect((await validateLayoutXml(await polishLayout(xml))).issues).toEqual([]);
   });
 
-  it('keeps both flows as they were when the L would cross a shape', async () => {
+  it('docks one flow beside the left vertex when the L would cross a shape', async () => {
     const wall =
       shape('wall1', { x: 380, y: 100, width: 100, height: 40 }) + shape('wall2', { x: 380, y: 310, width: 100, height: 40 });
     const process = JOIN.process + task('wall1') + task('wall2');
-    const xml = diagram(process, JOIN.shapes(wall) + JOIN.edges());
-    const polished = await readDi(await polishLayout(xml));
-    const original = await readDi(xml);
-    expect(polished.edges.get('fu')).toEqual(original.edges.get('fu'));
-    expect(polished.edges.get('fd')).toEqual(original.edges.get('fd'));
+    const out = await polishLayout(diagram(process, JOIN.shapes(wall) + JOIN.edges()));
+    const { edges } = await readDi(out);
+    const [fu, fd] = [edges.get('fu')!, edges.get('fd')!];
+    expect(fu[fu.length - 1]).not.toEqual(fd[fd.length - 1]);
+    expect((await validateLayoutXml(out)).issues).toEqual([]);
   });
 });
 

@@ -82,21 +82,85 @@ describe('gateway branches that already share a top or bottom vertex', () => {
     expect(await polishLayout(polished)).toBe(polished);
   });
 
-  it('keeps both flows as they were when the Z would cross a shape', async () => {
+  it('docks the farther branch beside the top vertex instead when the Z would cross a shape', async () => {
     const wall = shape('w', { x: 500, y: 350, width: 50, height: 60 });
     const xml = diagram(FAN_OUT.process + task('w'), FAN_OUT.di(wall));
     const [before, after] = [await routes(xml), await routes(await polishLayout(xml))];
     expect(after.get('fa')).toEqual(before.get('fa'));
-    expect(after.get('fb')).toEqual(before.get('fb'));
+    expect(after.get('fb')).toEqual([{ x: 413, y: 412 }, { x: 413, y: 140 }, { x: 600, y: 140 }]);
   });
 
-  it('keeps both flows as they were when the free vertex is already taken', async () => {
+  it('docks beside the top vertex when the right vertex is taken, and leaves that third branch alone', async () => {
     // A third branch already leaves by the right vertex, so the Z would run along it.
     const third = task('tc') + flow('fc', 'g', 'tc');
     const di = FAN_OUT.di(shape('tc', { x: 600, y: 385, width: 100, height: 80 }) + edge('fc', [{ x: 450, y: 425 }, { x: 600, y: 425 }]));
     const xml = diagram(FAN_OUT.process + third, di);
     const [before, after] = [await routes(xml), await routes(await polishLayout(xml))];
+    expect(after.get('fc')).toEqual(before.get('fc'));
     expect(after.get('fa')).toEqual(before.get('fa'));
-    expect(after.get('fb')).toEqual(before.get('fb'));
+    expect(after.get('fb')![0]).not.toEqual(after.get('fa')![0]);
+  });
+});
+
+// Every side of the gateway is taken, so the second branch docks beside the vertex, on the slanted edge.
+const onDiamond = (p: Pt, g: Box) =>
+  Math.abs(Math.abs(p.x - (g.x + g.width / 2)) / (g.width / 2) + Math.abs(p.y - (g.y + g.height / 2)) / (g.height / 2) - 1) < 0.02;
+
+const FULL_OUT = {
+  process:
+    task('in') + task('tr') + task('t1') + task('t2') + '<bpmn:exclusiveGateway id="g" />' +
+    flow('fi', 'in', 'g') + flow('fr', 'g', 'tr') + flow('f1', 'g', 't1') + flow('f2', 'g', 't2'),
+  di: () =>
+    shape('in', { x: 200, y: 185, width: 100, height: 80 }) +
+    shape('g', { x: 400, y: 200, width: 50, height: 50 }) +
+    shape('tr', { x: 600, y: 185, width: 100, height: 80 }) +
+    shape('t1', { x: 600, y: 340, width: 100, height: 80 }) +
+    shape('t2', { x: 600, y: 500, width: 100, height: 80 }) +
+    edge('fi', [{ x: 300, y: 225 }, { x: 400, y: 225 }]) +
+    edge('fr', [{ x: 450, y: 225 }, { x: 600, y: 225 }]) +
+    edge('f1', [{ x: 425, y: 250 }, { x: 425, y: 380 }, { x: 600, y: 380 }]) +
+    edge('f2', [{ x: 425, y: 250 }, { x: 425, y: 540 }, { x: 600, y: 540 }]),
+};
+
+const FULL_IN = {
+  process:
+    task('c') + task('a') + task('b') + task('d') + '<bpmn:exclusiveGateway id="g" />' +
+    flow('fc', 'c', 'g') + flow('fa', 'a', 'g') + flow('fb', 'b', 'g') + flow('fd', 'g', 'd'),
+  di: () =>
+    shape('c', { x: 100, y: 385, width: 100, height: 80 }) +
+    shape('a', { x: 100, y: 300, width: 100, height: 80 }) +
+    shape('b', { x: 100, y: 100, width: 100, height: 80 }) +
+    shape('g', { x: 400, y: 400, width: 50, height: 50 }) +
+    shape('d', { x: 600, y: 385, width: 100, height: 80 }) +
+    edge('fc', [{ x: 200, y: 425 }, { x: 400, y: 425 }]) +
+    edge('fa', [{ x: 200, y: 340 }, { x: 425, y: 340 }, { x: 425, y: 400 }]) +
+    edge('fb', [{ x: 200, y: 140 }, { x: 425, y: 140 }, { x: 425, y: 400 }]) +
+    edge('fd', [{ x: 450, y: 425 }, { x: 600, y: 425 }]),
+};
+
+describe('gateway branches when no vertex is left', () => {
+  it('docks the farther outgoing branch beside the bottom vertex, clear of the nearer one', async () => {
+    const xml = diagram(FULL_OUT.process, FULL_OUT.di());
+    const polished = await polishLayout(xml);
+    const [before, after] = [await routes(xml), await routes(polished)];
+    const g = { x: 400, y: 200, width: 50, height: 50 };
+    expect(after.get('f1')).toEqual(before.get('f1'));
+    expect(after.get('fr')).toEqual(before.get('fr'));
+    expect(after.get('f2')).toEqual([{ x: 413, y: 238 }, { x: 413, y: 540 }, { x: 600, y: 540 }]);
+    expect(onDiamond(after.get('f2')![0], g)).toBe(true);
+    expect((await validateLayoutXml(polished)).issues).toEqual([]);
+    expect(await polishLayout(polished)).toBe(polished);
+  });
+
+  it('docks the farther incoming branch beside the top vertex', async () => {
+    const xml = diagram(FULL_IN.process, FULL_IN.di());
+    const polished = await polishLayout(xml);
+    const [before, after] = [await routes(xml), await routes(polished)];
+    const g = { x: 400, y: 400, width: 50, height: 50 };
+    expect(after.get('fa')).toEqual(before.get('fa'));
+    expect(after.get('fb')).toEqual([{ x: 200, y: 140 }, { x: 437, y: 140 }, { x: 437, y: 412 }]);
+    expect(onDiamond(after.get('fb')!.at(-1)!, g)).toBe(true);
+    expect((await validateLayoutXml(polished)).issues).toEqual([]);
+    expect(await polishLayout(polished)).toBe(polished);
   });
 });
