@@ -12,7 +12,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
-import { CANVAS_INSETS, fitViewbox } from '@/lib/fitViewport';
+import { CANVAS_INSETS, READABLE_MIN_SCALE, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
@@ -162,7 +162,8 @@ export function restoreCanvasPositions(
   }
 }
 
-export function fitCanvas(modeler: unknown): void {
+// After a render the diagram never shrinks below a readable zoom; the Fit button passes 0 to see everything.
+export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void {
   const canvas = service<{
     viewbox: {
       (): { inner: Box; outer: { width: number; height: number } };
@@ -170,7 +171,7 @@ export function fitCanvas(modeler: unknown): void {
     };
   }>(modeler as ModelerLike, 'canvas');
   const { inner, outer } = canvas.viewbox();
-  const box = fitViewbox(inner, outer, CANVAS_INSETS);
+  const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, minScale);
   if (box) canvas.viewbox(box);
 }
 
