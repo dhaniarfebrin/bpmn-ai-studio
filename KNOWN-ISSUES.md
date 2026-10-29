@@ -179,6 +179,8 @@ Fix direction: when a stable 2.x ships, diff its output on all fixtures in `src/
 
 The alpha lays out each pool's contents independently, so lane bands and pool margins do not always share a left edge. `layoutValidate` checks containment (`node-outside-lane`, `lane-outside-participant`) but not alignment, so this passes validation. Cosmetic.
 
+After the library and the participant-order restore, `polishLayout` (`src/lib/polishLayout.ts`) places the labels of events, gateways and data objects below their shape (else above, right, left or beside the gateway line) with room for the wrapped text, and gives all but the straightest branch of a gateway that leaves by the right vertex its own L from the top or bottom vertex. It is deliberately conservative: a branch whose vertex is taken (an incoming flow, or a second branch on the same side) keeps the library's shared line, so some forks still overlap; the label size is an Arial 11 px estimate of what bpmn-js draws (CJK and emoji are approximate); and a result that adds a label clash or a `validateLayoutXml` issue is dropped, first the re-routes, then everything.
+
 ### 8. Old renderer still present as the fallback path — P3
 
 `richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for `VITE_AUTO_LAYOUT=false` and every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.

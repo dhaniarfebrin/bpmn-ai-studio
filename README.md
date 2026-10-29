@@ -110,7 +110,7 @@ The rest of this README is for developers.
 - **Black-box pools** — an empty or blank pool, or an external party whose inner steps are unknown, is a pool with `blackBox: true`: no lanes or elements, drawn as a full-width band with no process behind it, reachable by message flows. A participant without `processRef` (bpmn-js "Empty pool/participant", or an imported file) round-trips as one; the editor, generator and ops prompts and `create-pool`/`update-pool` accept `blackBox`
 - **Artifacts and off-page links** — text annotations, data stores and groups; paired `link` events as off-page connectors; a detached lower box becomes a second pool, never a lane-less subprocess
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
-- **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
+- **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes, then a polish step (`polishLayout`) gives event and gateway labels room below their shape and separates the branches of a gateway that share a line. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
 - **Model-emitted ops** — local edits return a compact operation plan (update/create/remove element or flow) that is applied deterministically; structural requests fall back to the full-graph edit. Set `VITE_OPS_EDIT=false` to disable the ops path.
@@ -303,6 +303,7 @@ src/
     richGraphToRender.ts           # RichGraph -> RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph -> BPMN 2.0 XML
     autoLayout.ts                  # worker-backed bpmn-auto-layout call, 5 s timeout
+    polishLayout.ts                # label placement and gateway branch separation after the layout
     layout.worker.ts               # module worker running bpmn-auto-layout off the main thread
     layoutValidate.ts              # geometry invariants on laid-out XML
     fixtures/                      # layout: twoPool.bpmn, rich.bpmn, rich-laid-out.bpmn,

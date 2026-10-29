@@ -61,7 +61,7 @@ function overlaps(a: Bounds, b: Bounds): boolean {
 }
 
 // Liang-Barsky clip; inclusive so a segment grazing a bbox counts.
-function segmentHitsRect(a: Pt, b: Pt, r: Bounds): boolean {
+export function segmentHitsRect(a: Pt, b: Pt, r: Bounds): boolean {
   let t0 = 0;
   let t1 = 1;
   const dx = b.x - a.x;
