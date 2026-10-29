@@ -1,4 +1,5 @@
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { t } from '@/i18n';
 import type { ApplyOutcome, SubmitContext } from './types';
@@ -12,8 +13,9 @@ export async function applyImage(
   replaceDiagram: (graph: RichGraph, label: string) => Promise<void>,
   clearAttachment: () => void,
 ): Promise<Extract<ApplyOutcome, { kind: 'applied' } | { kind: 'failed' }>> {
+  // Black boxes next to a process with no pool of its own: store that pool, as for other replies.
   const graph = appendEditEntry(
-    { ...generated, meta: { ...generated.meta, editHistory: [] } },
+    { ...withProcessPool(generated), meta: { ...generated.meta, editHistory: [] } },
     {
       timestamp: new Date().toISOString(),
       prompt: `${prompt} [image: ${imageName}]`.trim(),

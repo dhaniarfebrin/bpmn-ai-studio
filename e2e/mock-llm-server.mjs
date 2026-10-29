@@ -308,6 +308,12 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
     };
+    // Q2: an image that shows only an external party: a black-box pool and lanes with no pool.
+    if (user.includes('mock-black-box')) {
+      generated.pools = [{ id: 'pool_client', name: 'Client', blackBox: true }];
+      generated.lanes = [{ id: 'lane_team', name: 'Team', order: 0 }];
+      for (const element of generated.elements) element.laneId = 'lane_team';
+    }
     // L2: a timer the model wrote as free text, which no repair can place. The
     // retry gets a fixed answer only after its hint names the failing path;
     // "mock-bad-timer-always" never fixes it.
