@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-10-29
+
+### Fixed
+
+- **Start events no longer end up in the middle of a pool.** When a message flow reached a pool further right, auto-layout moved the whole pool, which left its start event far from the pool's left edge. The pool is now stretched at the message flow's endpoint, so start events stay at the left and end events at the right.
+
 ## [0.3.0] — 2026-10-29
 
 ### Added
@@ -66,7 +72,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/releases/tag/v0.1.0
