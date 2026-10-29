@@ -5,7 +5,6 @@ import { graphToXml } from './graphToXml';
 import { validateLayoutXml } from './layoutValidate';
 import { polishLayout } from './polishLayout';
 import { labelSize } from './polishLayout/labelText';
-import { restoreParticipantOrder } from './restoreParticipantOrder';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { richGraphToRenderGraph } from './richGraphToRender';
 import { randomRichGraph } from './testing/randomGraph';
@@ -105,7 +104,7 @@ describe('polishLayout over seeded random graphs', () => {
     for (let seed = 1; seed <= 120; seed++) {
       const input = randomRichGraph(seed, { pools: (seed & 1) === 0, nestedLanes: (seed & 2) !== 0, maxElements: 6 + (seed % 13) });
       const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(input).graph));
-      const raw = await restoreParticipantOrder((await layoutProcess(xml)).xml);
+      const raw = (await layoutProcess(xml)).xml;
       const polished = await polishLayout(raw);
       if (polished !== raw) changed += 1;
 

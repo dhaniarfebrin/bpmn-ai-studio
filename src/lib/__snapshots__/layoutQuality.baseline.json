@@ -3,10 +3,10 @@
   "labelOverLabel": 0,
   "labelOverEdge": 0,
   "gatewaySharedLines": 6,
-  "crossings": 135,
-  "bends": 1670,
-  "branchLabelFar": 1,
-  "labelOnBorder": 0,
+  "crossings": 115,
+  "bends": 1676,
+  "branchLabelFar": 0,
+  "labelOnBorder": 4,
   "labelTall": 0
  },
  "cases": {
@@ -284,8 +284,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 3,
-   "bends": 6,
+   "crossings": 0,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -307,7 +307,7 @@
    "crossings": 1,
    "bends": 5,
    "branchLabelFar": 0,
-   "labelOnBorder": 0,
+   "labelOnBorder": 1,
    "labelTall": 0
   },
   "hand blackbox-only": {
@@ -435,9 +435,9 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 1,
    "branchLabelFar": 0,
-   "labelOnBorder": 0,
+   "labelOnBorder": 1,
    "labelTall": 0
   },
   "seed 2": {
@@ -464,7 +464,7 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
+   "crossings": 0,
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
@@ -556,7 +556,7 @@
    "gatewaySharedLines": 0,
    "crossings": 6,
    "bends": 19,
-   "branchLabelFar": 1,
+   "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
   },
@@ -594,7 +594,7 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
+   "crossings": 1,
    "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
@@ -625,7 +625,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 4,
+   "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -644,8 +644,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 12,
+   "crossings": 1,
+   "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -795,7 +795,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -805,7 +805,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 3,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -975,7 +975,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 8,
+   "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1107,7 +1107,7 @@
    "crossings": 0,
    "bends": 2,
    "branchLabelFar": 0,
-   "labelOnBorder": 0,
+   "labelOnBorder": 2,
    "labelTall": 0
   },
   "seed 69": {
@@ -1125,7 +1125,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 4,
+   "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1154,8 +1154,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 3,
+   "crossings": 0,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1244,8 +1244,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 4,
-   "bends": 14,
+   "crossings": 2,
+   "bends": 16,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1315,7 +1315,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 6,
+   "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1464,8 +1464,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 2,
+   "crossings": 0,
+   "bends": 4,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1495,7 +1495,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1514,8 +1514,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 3,
+   "crossings": 0,
+   "bends": 5,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1544,8 +1544,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 5,
-   "bends": 11,
+   "crossings": 3,
+   "bends": 13,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1554,7 +1554,7 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 4,
+   "crossings": 3,
    "bends": 22,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
@@ -1585,7 +1585,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 11,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1665,7 +1665,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1794,8 +1794,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 4,
+   "crossings": 1,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1814,7 +1814,7 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 5,
+   "crossings": 4,
    "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
@@ -1854,8 +1854,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 12,
+   "crossings": 1,
+   "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1964,8 +1964,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 3,
+   "crossings": 0,
+   "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2085,7 +2085,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 5,
+   "bends": 7,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2294,8 +2294,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 1,
-   "bends": 4,
+   "crossings": 0,
+   "bends": 6,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2355,7 +2355,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 4,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2465,7 +2465,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 13,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0

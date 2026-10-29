@@ -10,8 +10,17 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
 
 ## Changes from upstream
 
-- None to the source: every `.js` file is byte-identical to `lib/` at the tag. Import paths needed
-  no change (relative paths plus `bpmn-moddle` and `min-dash`, both direct dependencies of the app).
+- F0 (vendoring): none to the source; every `.js` file was byte-identical to `lib/` at the tag.
+  Import paths needed no change (relative paths plus `bpmn-moddle` and `min-dash`, both direct
+  dependencies of the app).
+- F1, `layout/CollaborationLayouter.js`: `orderParticipantsByMessageFlow` returns the participants
+  in the order the collaboration declares them (black boxes included) instead of searching for the
+  order with the best message-flow score. The app needs the declared order (validation rejects any
+  other), and the engine then routes message flows and aligns pools for the final order, so the
+  app's post-layout restack (`restoreParticipantOrder`) was removed. The score search helpers it
+  used (`createMessageFlowOrderScorer`, `createMessageFlowOrderContext`, `messageFlowOrderScore`,
+  `getOrderedEndpointCenterY`, `getOrderedEndpointDockY`, `orderedMessageFlowNeedsBend`,
+  `findEndpointParticipantCached`) were deleted as dead code.
 - Added `index.d.ts` (types for what the app imports), `LICENSE` and this file.
 
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
