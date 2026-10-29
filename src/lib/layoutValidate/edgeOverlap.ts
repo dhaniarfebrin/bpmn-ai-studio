@@ -1,5 +1,5 @@
 type Pt = { x: number; y: number };
-type Edge = { elId: string; target?: string; waypoints: Pt[]; plane: number };
+type Edge = { elId: string; source?: string; target?: string; waypoints: Pt[]; plane: number };
 
 const TOLERANCE = 0.5;
 const MIN_SHARED = 1;
@@ -16,15 +16,18 @@ function sharedLength(a1: Pt, a2: Pt, b1: Pt, b2: Pt): number {
   return 0;
 }
 
-// Pairs of flows that run on the same stretch of a line, so they read as one. Flows into one
-// target are left out: their arrowheads meet there and merging is how a join is drawn.
-export function overlappingEdges(edges: Edge[]): [string, string][] {
+// Pairs of flows that run on the same stretch of a line, so they read as one. Left out: flows into
+// one target (their arrowheads meet there; that is how a join is drawn) and flows out of one task or
+// event (bpmn.io draws a second flow beside the first the same way). Branches of one gateway count:
+// they must read as separate choices.
+export function overlappingEdges(edges: Edge[], gateways: ReadonlySet<string>): [string, string][] {
   const pairs: [string, string][] = [];
   for (let i = 0; i < edges.length; i++) {
     for (let j = i + 1; j < edges.length; j++) {
       const a = edges[i];
       const b = edges[j];
       if (a.plane !== b.plane || (a.target !== undefined && a.target === b.target)) continue;
+      if (a.source !== undefined && a.source === b.source && !gateways.has(a.source)) continue;
       const hit = a.waypoints.slice(1).some((p, s) =>
         b.waypoints.slice(1).some((q, t) => sharedLength(a.waypoints[s], p, b.waypoints[t], q) > MIN_SHARED),
       );

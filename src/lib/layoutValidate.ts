@@ -411,7 +411,8 @@ export async function validateLayoutXml(xml: string, options: LayoutOptions = {}
   }
 
   if (options.edgeOverlap) {
-    for (const [first, second] of overlappingEdges(edges)) {
+    const gateways = new Set([...sem.nodes].filter(([, type]) => type.endsWith('Gateway')).map(([id]) => id));
+    for (const [first, second] of overlappingEdges(edges, gateways)) {
       add('edge-overlap', `edges ${first} and ${second} share a segment`, first);
     }
   }

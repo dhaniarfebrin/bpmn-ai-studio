@@ -171,15 +171,23 @@ describe('layoutRegressions: every element counts', () => {
   describe('two flows on one stretch', () => {
     const [a, b, c] = [['a', 0, 100], ['b', 300, 0], ['c', 300, 200]] as [string, number, number][];
     const first: [string, string, string, [number, number][]] = ['f1', 'a', 'b', [[100, 140], [200, 140], [200, 40], [300, 40]]];
-    const fork = (route: [number, number][]) =>
+    const taskFork = (route: [number, number][]) =>
       taskDiagram([a, b, c], [first, ['f2', 'a', 'c', route]]);
+    // `a` is a gateway: its branches must not read as one flow.
+    const fork = (route: [number, number][]) =>
+      taskFork(route).replace('<bpmn:task id="a"/>', '<bpmn:exclusiveGateway id="a"/>');
     const merged = fork([[100, 140], [250, 140], [250, 240], [300, 240]]);
     const apart = fork([[50, 180], [50, 240], [300, 240]]);
 
-    it('reports a branch that now runs on top of another', async () => {
+    it('reports a gateway branch that now runs on top of another', async () => {
       const found = await layoutRegressions(apart, merged);
 
       expect(found.map((issue) => [issue.code, issue.message])).toEqual([['edge-overlap', 'edges f1 and f2 share a segment']]);
+    });
+
+    it('lets a task start a second flow beside its first: that is how a new step is connected', async () => {
+      const task = (route: [number, number][]) => taskFork(route);
+      expect(await layoutRegressions(task([[50, 180], [50, 240], [300, 240]]), task([[100, 140], [250, 140], [250, 240], [300, 240]]))).toEqual([]);
     });
 
     it('does not report an overlap the canvas already had', async () => {
