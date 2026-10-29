@@ -157,21 +157,23 @@ describe('polishLayout on the leave-request regression', () => {
   });
 
   it('gives the two branches of the quota gateway their own first segment', async () => {
+    // The engine already docks the two branches apart (fork F2); the polish keeps that.
     const raw = await readDi(await libraryLayout(LEAVE));
-    expect(raw.edges.get('fq1')![0]).toEqual(raw.edges.get('fq2')![0]);
+    expect(raw.edges.get('fq1')![0]).not.toEqual(raw.edges.get('fq2')![0]);
 
     const di = await readDi(await polishLayout(await libraryLayout(LEAVE)));
     const gq = di.boxes.get('gq')!;
     const [a, b] = [di.edges.get('fq1')!, di.edges.get('fq2')!];
     expect(a[0]).not.toEqual(b[0]);
-    // The straighter branch keeps the right vertex, the other leaves by the bottom vertex.
-    expect(a[0]).toEqual({ x: gq.x + gq.width, y: gq.y + gq.height / 2 });
+    // `review` lies above the gateway and `nq` below it: one branch leaves by the top vertex, the
+    // other by the bottom vertex, each with one bend into the left side of its target.
+    expect(a[0]).toEqual({ x: gq.x + gq.width / 2, y: gq.y });
     expect(b[0]).toEqual({ x: gq.x + gq.width / 2, y: gq.y + gq.height });
-    // One bend, orthogonal, ending on the left side of the target.
-    const nq = di.boxes.get('nq')!;
-    expect(b).toHaveLength(3);
-    expect(b[1]).toEqual({ x: b[0].x, y: nq.y + nq.height / 2 });
-    expect(b[2]).toEqual({ x: nq.x, y: nq.y + nq.height / 2 });
+    for (const [route, target] of [[a, di.boxes.get('review')!], [b, di.boxes.get('nq')!]] as const) {
+      expect(route).toHaveLength(3);
+      expect(route[1]).toEqual({ x: route[0].x, y: target.y + target.height / 2 });
+      expect(route[2]).toEqual({ x: target.x, y: target.y + target.height / 2 });
+    }
   });
 
   it('moves the "Tidak" label next to the new first segment', async () => {

@@ -14,6 +14,7 @@ import {
   routeLength,
   manhattan
 } from './LayoutUtil.js';
+import { gatewayRoutes, overlapsRouted } from './GatewayDocks.js';
 
 // Preferred fractional x-offsets (in that order) when searching for a clear
 // vertical rejoin dock along a target's width.
@@ -27,6 +28,14 @@ export function routeConnection(flow, source, target, shapes, routedConnections,
   if (is(flow.sourceRef, 'bpmn:BoundaryEvent') &&
       flow.sourceRef.attachedToRef === flow.targetRef) {
     return routeSelfLoop(flow, source, target, shapes);
+  }
+
+  // Fork (F2): a flow of a split or merge gateway first tries its own dock (GatewayDocks.js).
+  for (const route of gatewayRoutes(flow, source, target, shapes, policy)) {
+    if (pathIsClear(route, shapes, flow.sourceRef, flow.targetRef, routedConnections) &&
+        !overlapsRouted(flow, route, routedConnections)) {
+      return route;
+    }
   }
 
   const feedback = policy.backEdges?.has(flow);

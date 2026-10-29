@@ -2,9 +2,9 @@
  "total": {
   "labelOverLabel": 0,
   "labelOverEdge": 0,
-  "gatewaySharedLines": 6,
-  "crossings": 135,
-  "bends": 1670,
+  "gatewaySharedLines": 2,
+  "crossings": 129,
+  "bends": 1688,
   "branchLabelFar": 1,
   "labelOnBorder": 0,
   "labelTall": 0
@@ -34,8 +34,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 7,
+   "crossings": 0,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -55,7 +55,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -94,8 +94,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 2,
-   "bends": 7,
+   "crossings": 0,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -115,7 +115,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -205,7 +205,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -215,7 +215,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 3,
+   "bends": 2,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -245,7 +245,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 2,
+   "bends": 1,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -365,7 +365,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 9,
+   "bends": 10,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -555,7 +555,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 6,
-   "bends": 19,
+   "bends": 20,
    "branchLabelFar": 1,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -745,7 +745,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 2,
-   "bends": 16,
+   "bends": 17,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -835,7 +835,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 10,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -893,7 +893,7 @@
   "seed 47": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 0,
    "bends": 18,
    "branchLabelFar": 0,
@@ -915,7 +915,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 3,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -995,7 +995,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 7,
+   "bends": 8,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1005,7 +1005,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 14,
+   "bends": 15,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1075,7 +1075,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 19,
+   "bends": 20,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1215,7 +1215,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 10,
+   "bends": 11,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1263,7 +1263,7 @@
   "seed 84": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 0,
    "bends": 17,
    "branchLabelFar": 0,
@@ -1403,7 +1403,7 @@
   "seed 98": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 0,
    "bends": 10,
    "branchLabelFar": 0,
@@ -1415,7 +1415,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1555,7 +1555,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 4,
-   "bends": 22,
+   "bends": 23,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1595,7 +1595,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 15,
+   "bends": 16,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1755,7 +1755,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1774,8 +1774,8 @@
    "labelOverLabel": 0,
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
-   "crossings": 3,
-   "bends": 21,
+   "crossings": 2,
+   "bends": 22,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1885,7 +1885,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 11,
+   "bends": 12,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1915,7 +1915,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 17,
+   "bends": 18,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -1935,7 +1935,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 1,
-   "bends": 21,
+   "bends": 23,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2005,7 +2005,7 @@
    "labelOverEdge": 0,
    "gatewaySharedLines": 0,
    "crossings": 0,
-   "bends": 8,
+   "bends": 9,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
@@ -2033,7 +2033,7 @@
   "seed 161": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 0,
    "bends": 13,
    "branchLabelFar": 0,
@@ -2243,7 +2243,7 @@
   "seed 182": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 1,
+   "gatewaySharedLines": 0,
    "crossings": 2,
    "bends": 15,
    "branchLabelFar": 0,
@@ -2443,9 +2443,9 @@
   "seed 897": {
    "labelOverLabel": 0,
    "labelOverEdge": 0,
-   "gatewaySharedLines": 0,
-   "crossings": 3,
-   "bends": 32,
+   "gatewaySharedLines": 1,
+   "crossings": 2,
+   "bends": 30,
    "branchLabelFar": 0,
    "labelOnBorder": 0,
    "labelTall": 0
