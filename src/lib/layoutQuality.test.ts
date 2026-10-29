@@ -123,4 +123,22 @@ describe('layoutQuality', () => {
     expect(q.hard.labelBreaksWord).toBe(1);
     expect(q.defects).toEqual(['labelBreaksWord s']);
   });
+
+  it('counts task text that bpmn-js draws over the type icon or with a word cut in two', async () => {
+    const semantics =
+      '<bpmn:userTask id="u" name="Check the leave quota balance"/><bpmn:userTask id="ok" name="Check the leave quota balance"/>' +
+      '<bpmn:task id="plain" name="Check the leave quota balance"/><bpmn:task id="w" name="Pneumonoultramicroscopicsilicovolcanoconiosis"/>' +
+      '<bpmn:subProcess id="sp" name="Check the leave quota balance"/>';
+    const xml = processDiagram(
+      semantics,
+      shape('u', bounds(0, 0, 100, 80)) +
+        shape('ok', bounds(200, 0, 100, 100)) +
+        shape('plain', bounds(400, 0, 100, 80)) +
+        shape('w', bounds(600, 0, 100, 80)) +
+        shape('sp', bounds(0, 200, 300, 200)).replace('bpmnElement="sp"', 'bpmnElement="sp" isExpanded="true"'),
+    );
+    const q = await layoutQuality(xml);
+    expect(q.hard.taskTextOverIcon).toBe(2);
+    expect(q.defects).toEqual(['taskTextOverIcon u', 'taskTextOverIcon w']);
+  });
 });

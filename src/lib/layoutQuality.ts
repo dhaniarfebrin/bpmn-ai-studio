@@ -3,7 +3,7 @@ import { validateLayoutXml } from './layoutValidate';
 import { bendsOf, contains, crossings, inflate, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
 import { branchSegment } from './polishLayout/branchLabels';
 import { CLEAR, containerParents, HEADER, MIN_LANE } from './polishLayout/containers';
-import { labelBreaksWord } from './polishLayout/labelText';
+import { labelBreaksWord, taskTextFits } from './polishLayout/labelText';
 import { isBranch } from './polishLayout/labels';
 import { labelledShape, list, readPlanes, type Edge, type El, type Plane, type Shape } from './polishLayout/model';
 
@@ -24,6 +24,7 @@ export interface LayoutQuality {
     poolMisaligned: number;
     thinLane: number;
     labelBreaksWord: number;
+    taskTextOverIcon: number;
   };
   soft: {
     labelOverLabel: number;
@@ -166,6 +167,7 @@ function measureContainers(plane: Plane, parents: Map<string, string>, flag: (me
 const BRANCH_LABEL_REACH = 30;
 const BORDER_BAND = 5;
 const TWO_LINES = 27;
+const ACTIVITY = /Task$|^bpmn:(CallActivity|SubProcess|Transaction|AdHocSubProcess)$/;
 
 // Branch names more than 30 px from where their branch starts, labels on (or within 5 px of) a lane
 // or pool border, labels of three lines or more, and (hard) labels that bpmn-js draws with a word
@@ -196,6 +198,13 @@ function measureLabels(plane: Plane, q: LayoutQuality): void {
       q.hard.labelBreaksWord += 1;
       q.defects.push(`labelBreaksWord ${id}`);
     }
+  }
+  // (hard) Task names drawn over the type icon, out of the task, or with a word cut in two.
+  for (const s of plane.shapes.filter((s) => !s.container && !s.expanded && ACTIVITY.test(s.el.$type))) {
+    const name = (s.el.name ?? '').trim();
+    if (!name || taskTextFits(s.el.$type, name, s.box.width, s.box.height)) continue;
+    q.hard.taskTextOverIcon += 1;
+    q.defects.push(`taskTextOverIcon ${s.id}`);
   }
 }
 
@@ -292,6 +301,7 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       poolMisaligned: 0,
       thinLane: 0,
       labelBreaksWord: 0,
+      taskTextOverIcon: 0,
     },
     soft: {
       labelOverLabel: 0,

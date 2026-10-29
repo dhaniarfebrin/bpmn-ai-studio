@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelBreaksWord, labelSize, labelSizes } from './labelText';
+import { labelBreaksWord, labelSize, labelSizes, taskTextFits, taskTextLines } from './labelText';
 
 // Sizes measured in Chromium with bpmn-js 18 (label element bounds and drawn lines).
 describe('labelSize', () => {
@@ -87,5 +87,30 @@ describe('labelSizes', () => {
         expect(labelBreaksWord(text, size.width), text).toBe(false);
       }
     }
+  });
+});
+
+describe('task text', () => {
+  it('wraps a task name at the task width less 7 px padding on each side, at 12 px', () => {
+    expect(taskTextLines('Review', 100)).toEqual({ lines: 1, cut: false });
+    expect(taskTextLines('Kirim Notifikasi Kuota Tidak Cukup Kepada Karyawan', 100).lines).toBeGreaterThan(2);
+    expect(taskTextLines('Pneumonoultramicroscopicsilicovolcanoconiosis', 100).cut).toBe(true);
+  });
+
+  it('keeps the text of a task with a type icon to two lines at the default height', () => {
+    const name = 'Kirim Notifikasi Kuota Tidak Cukup Kepada Karyawan';
+    expect(taskTextFits('bpmn:UserTask', 'Review request', 100, 80)).toBe(true);
+    expect(taskTextFits('bpmn:UserTask', name, 100, 80)).toBe(false);
+    // Three lines clear the icon once the task is taller.
+    expect(taskTextLines('Check the leave quota balance', 100).lines).toBe(3);
+    expect(taskTextFits('bpmn:UserTask', 'Check the leave quota balance', 100, 80)).toBe(false);
+    expect(taskTextFits('bpmn:UserTask', 'Check the leave quota balance', 100, 100)).toBe(true);
+    expect(taskTextFits('bpmn:UserTask', 'Check the leave quota balance', 120, 80)).toBe(true);
+  });
+
+  it('lets a task without an icon fill its height, but never cut a word', () => {
+    const name = 'Kirim Notifikasi Kuota Tidak Cukup Kepada Karyawan';
+    expect(taskTextFits('bpmn:Task', name, 100, 80)).toBe(true);
+    expect(taskTextFits('bpmn:Task', 'Pneumonoultramicroscopicsilicovolcanoconiosis', 100, 80)).toBe(false);
   });
 });
