@@ -79,9 +79,10 @@ export function useSnapshots({
       markProgrammaticCanvasXml(xml);
       clearCanvasDraft();
       // The flag travels with the state: a diagram nobody arranged stays that way. A snapshot from
-      // before the flag existed has no value; there the restored layout is kept, as it always was.
-      if (state.arranged === false) clearArrangedByHand();
-      else markArrangedByHand();
+      // before the flag existed has no value; its positions may come from the old patched layouts,
+      // so it counts as not arranged and the next structural edit lays it out afresh.
+      if (state.arranged) markArrangedByHand();
+      else clearArrangedByHand();
       applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
       await healIfDiverged(modeler, state.graph, applied, reason);

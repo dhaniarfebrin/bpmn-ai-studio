@@ -98,12 +98,13 @@ describe('Undo AI change and the arranged flag', () => {
     expect(isArrangedByHand()).toBe(false);
   });
 
-  it('treats a snapshot saved before the flag existed like today: the restored layout is kept', async () => {
+  it('treats a snapshot saved before the flag existed as not arranged, so the next edit lays it out afresh', async () => {
+    markArrangedByHand();
     pushGraphSnapshot({ graph, xml: '<old/>', label: 'old' });
     const { hook } = setup();
 
     await act(() => hook.result.current.restorePrevious());
 
-    expect(isArrangedByHand()).toBe(true);
+    expect(isArrangedByHand()).toBe(false);
   });
 });
