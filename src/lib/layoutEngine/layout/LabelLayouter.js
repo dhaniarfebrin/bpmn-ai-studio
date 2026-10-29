@@ -3,12 +3,10 @@ import { LayoutError } from '../LayoutError.js';
 import {
   EXTERNAL_LABEL_CHARACTER_WIDTH,
   EXTERNAL_LABEL_CLEARANCE,
-  EXTERNAL_LABEL_HORIZONTAL_PADDING,
-  EXTERNAL_LABEL_LINE_HEIGHT,
+  EXTERNAL_LABEL_GAP,
   EXTERNAL_LABEL_SPACE_WIDTH,
   EXTERNAL_LABEL_UPPERCASE_WIDTH,
   EXTERNAL_LABEL_WIDE_CHARACTER_WIDTH,
-  EXTERNAL_LABEL_WIDTH,
   EXPANDED_SUBPROCESS_LABEL_HEIGHT,
   EXPANDED_SUBPROCESS_LABEL_PADDING,
   FLOW_LABEL_INDENT,
@@ -29,6 +27,7 @@ import {
   rectanglesOverlap,
   segmentEntersRect
 } from './LayoutUtil.js';
+import { externalLabelTextSize } from './TextSize.js';
 
 export function layoutExternalLabels(factory, planeElements) {
   const shapes = planeElements
@@ -199,75 +198,7 @@ function labelRecord(owner, index) {
 }
 
 export function externalLabelSize(text) {
-  const availableWidth = EXTERNAL_LABEL_WIDTH -
-    2 * EXTERNAL_LABEL_HORIZONTAL_PADDING;
-  let lineCount = 0;
-  let maxLineWidth = 0;
-
-  for (const paragraph of text.trim().split(/\n/)) {
-    const words = paragraph.trim().split(/\s+/).filter(Boolean);
-    let lineWidth = 0;
-    let paragraphLines = 1;
-
-    for (const word of words) {
-      const chunks = wordChunks(word);
-
-      for (let index = 0; index < chunks.length; index++) {
-        const chunkWidth = chunks[index];
-        const separator = lineWidth && index === 0
-          ? EXTERNAL_LABEL_SPACE_WIDTH
-          : 0;
-
-        if (!lineWidth) {
-          lineWidth = chunkWidth;
-        } else if (index === 0 &&
-            lineWidth + separator + chunkWidth <= availableWidth) {
-          lineWidth += separator + chunkWidth;
-        } else {
-          maxLineWidth = Math.max(maxLineWidth, lineWidth);
-          paragraphLines++;
-          lineWidth = chunkWidth;
-        }
-      }
-    }
-
-    lineCount += paragraphLines;
-    maxLineWidth = Math.max(maxLineWidth, lineWidth);
-  }
-
-  return {
-    width: Math.min(
-      EXTERNAL_LABEL_WIDTH,
-      maxLineWidth + 2 * EXTERNAL_LABEL_HORIZONTAL_PADDING
-    ),
-    height: Math.max(
-      EXTERNAL_LABEL_LINE_HEIGHT,
-      lineCount * EXTERNAL_LABEL_LINE_HEIGHT
-    )
-  };
-}
-
-function wordChunks(word) {
-  const chunks = [];
-  let width = 0;
-
-  for (const character of word) {
-    const characterWidth = externalCharacterWidth(character);
-
-    if (width && width + characterWidth >
-      EXTERNAL_LABEL_WIDTH - 2 * EXTERNAL_LABEL_HORIZONTAL_PADDING) {
-      chunks.push(width);
-      width = characterWidth;
-    } else {
-      width += characterWidth;
-    }
-  }
-
-  if (width) {
-    chunks.push(width);
-  }
-
-  return chunks;
+  return externalLabelTextSize(text);
 }
 
 function externalCharacterWidth(character) {
@@ -309,24 +240,25 @@ function shapeLabelCandidates(owner, size) {
   return [
     bounds(
       centerX - size.width / 2,
-      owner.y + owner.height + EXTERNAL_LABEL_CLEARANCE,
+      owner.y + owner.height + EXTERNAL_LABEL_GAP,
       size.width,
       size.height
     ),
     bounds(
       centerX - size.width / 2,
-      owner.y - EXTERNAL_LABEL_CLEARANCE - size.height,
+      owner.y - EXTERNAL_LABEL_GAP - size.height,
       size.width,
       size.height
     ),
+    // Fork: right before left, as the app's label polish tries them.
     bounds(
-      owner.x - EXTERNAL_LABEL_CLEARANCE - size.width,
+      owner.x + owner.width + EXTERNAL_LABEL_GAP,
       centerY - size.height / 2,
       size.width,
       size.height
     ),
     bounds(
-      owner.x + owner.width + EXTERNAL_LABEL_CLEARANCE,
+      owner.x - EXTERNAL_LABEL_GAP - size.width,
       centerY - size.height / 2,
       size.width,
       size.height

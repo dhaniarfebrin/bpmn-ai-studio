@@ -22,6 +22,20 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
   `getOrderedEndpointCenterY`, `getOrderedEndpointDockY`, `orderedMessageFlowNeedsBend`,
   `findEndpointParticipantCached`) were deleted as dead code.
 - Added `index.d.ts` (types for what the app imports), `LICENSE` and this file.
+- F4, sizes from text (measured with the app's bpmn-js text model, `src/lib/polishLayout/labelText.ts`):
+  - `layout/TextSize.js` (new): `activityTextSize` gives an activity whose name bpmn-js would draw
+    over the type icon, out of the shape or with a word cut in two a bigger size (taller first, up
+    to 100 x 120, so the column keeps its width; then wider; then both). `externalLabelTextSize`
+    gives the label box bpmn-js keeps for a text (`labelSizes(text)[0]`, no word cut), cached per text.
+  - `Layouter.js` `createRecord`: an activity's size is `activityTextSize(...)` when it has one,
+    instead of the fixed 100 x 80, so ranks, rows and lanes make room for it.
+  - `layout/LabelLayouter.js`: `externalLabelSize` returns `externalLabelTextSize` (the upstream
+    7/9/11 px character estimate at 90 px, which cut long words, is removed); a shape's label
+    candidates sit `EXTERNAL_LABEL_GAP` (7) from the shape instead of `EXTERNAL_LABEL_CLEARANCE`
+    (5), and right is tried before left. Both match the app's label polish, which then has nothing
+    to change wherever the engine's first spot is free.
+  - `layout/Constants.js`: `EXTERNAL_LABEL_GAP` added; `EXTERNAL_LABEL_WIDTH`,
+    `EXTERNAL_LABEL_LINE_HEIGHT` and `EXTERNAL_LABEL_HORIZONTAL_PADDING` removed (no use left).
 
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
 noting the upstream tag or commit they come from.

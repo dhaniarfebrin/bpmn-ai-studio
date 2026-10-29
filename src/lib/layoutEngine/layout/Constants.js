@@ -13,14 +13,13 @@ export const ANNOTATION_CHARACTER_WIDTH = 7;
 export const ANNOTATION_LINE_HEIGHT = 14;
 export const ANNOTATION_PADDING = 10;
 export const GROUP_PADDING = 40;
-export const EXTERNAL_LABEL_WIDTH = 90;
-export const EXTERNAL_LABEL_LINE_HEIGHT = 14;
-export const EXTERNAL_LABEL_HORIZONTAL_PADDING = 2;
 export const EXTERNAL_LABEL_CHARACTER_WIDTH = 7;
 export const EXTERNAL_LABEL_UPPERCASE_WIDTH = 9;
 export const EXTERNAL_LABEL_WIDE_CHARACTER_WIDTH = 11;
 export const EXTERNAL_LABEL_SPACE_WIDTH = 4;
 export const EXTERNAL_LABEL_CLEARANCE = 5;
+// Fork: gap between a shape and its label, as the app's label polish leaves it (upstream used the clearance, 5).
+export const EXTERNAL_LABEL_GAP = 7;
 export const FLOW_LABEL_INDENT = 15;
 
 // Participant, sub-process, and lane sizing policy.

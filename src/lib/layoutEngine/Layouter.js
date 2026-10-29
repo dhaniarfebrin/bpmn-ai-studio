@@ -2,6 +2,7 @@ import { BpmnModdle } from 'bpmn-moddle';
 
 import { DiFactory } from './di/DiFactory.js';
 import { getDefaultSize, is } from './di/DiUtil.js';
+import { activityTextSize } from './layout/TextSize.js';
 import { LayoutError } from './LayoutError.js';
 import { LayoutWarning } from './LayoutWarning.js';
 import { HORIZONTAL_GAP, VERTICAL_GAP, SUB_PROCESS_PADDING, PARTICIPANT_HEADER_WIDTH, MIN_PARTICIPANT_WIDTH, MIN_PARTICIPANT_HEIGHT, MIN_SUB_PROCESS_WIDTH, MIN_SUB_PROCESS_HEIGHT, EXPANDED_SUBPROCESS_ANNOTATION_CLEARANCE, EXPANDED_SUBPROCESS_LABEL_HEIGHT, MAX_ARTIFACT_SEARCH_OFFSET } from './layout/Constants.js';
@@ -477,7 +478,8 @@ export class Layouter {
   }
 
   createRecord(element, index) {
-    const size = getDefaultSize(element);
+    const defaultSize = getDefaultSize(element);
+    const size = defaultSize && (activityTextSize(element, defaultSize) || defaultSize);
 
     if (!size || !isSupportedVisualElement(element)) {
       throw new LayoutError(
