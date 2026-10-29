@@ -180,8 +180,8 @@ describe('update-flow retarget', () => {
     expect(calls).toEqual([]);
   });
 
-  // "Delete B and join A to E": the flow that left B is retargeted, but B's removal drops it.
-  it('rejects a reconnect of a flow that an earlier op removes with its endpoint, before touching the canvas', async () => {
+  // "Delete B and join A to E": the flow that left B is retargeted, so it is reconnected before B goes.
+  it('reconnects a flow before the removal of the endpoint it leaves', async () => {
     const { calls, modeler } = setup();
     const next = graph([
       { id: 'f1', from: 'S', to: 'A', kind: 'sequence' },
@@ -195,14 +195,9 @@ describe('update-flow retarget', () => {
     expect(ops.map((op) => op.kind)).toEqual(['remove-flow', 'remove-element', 'update-flow']);
     const applied = await applyGraphOps(modeler, before, next, ops, xml);
 
-    expect(applied).toBe(false);
-    expect(recordDiagnostic).toHaveBeenCalledTimes(1);
-    expect(recordDiagnostic).toHaveBeenCalledWith(
-      'warn',
-      'Incremental apply skipped',
-      'update-flow f3: connection removed with its endpoint B',
-    );
-    expect(calls).toEqual([]);
+    expect(applied).toBe(true);
+    const names = calls.map(([name]) => name);
+    expect(names.indexOf('reconnect')).toBeLessThan(names.lastIndexOf('removeElements'));
   });
 
   it('rejects a reconnect to an element that an earlier op removes', async () => {
