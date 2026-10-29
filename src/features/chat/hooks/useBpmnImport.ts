@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter } from '@/features/bpmn/BpmnModelerContext';
-import { readXml, renderToModeler } from '@/features/bpmn/canvasSync';
+import { readXml, renderToModeler, type DiagramTarget } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -63,14 +63,14 @@ export function useBpmnImport({
 }: BpmnImportDeps) {
   // Replace the whole diagram: render, snapshot the old one, then re-sync the refs and store.
   const replaceDiagram = useCallback(
-    async (graph: RichGraph, label: string) => {
+    async (graph: RichGraph, label: string, target?: DiagramTarget) => {
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
       const previousXml = await readXml(modeler);
       // Manual canvas edits exist only in previousXml: reconcile them into the
       // snapshot graph so a later undo restores them and the guard keeps them.
       const previousGraph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
-      await renderToModeler(modeler, graph);
+      await renderToModeler(modeler, graph, target);
       // Only a successful render leaves a restore point.
       saveSnapshot(previousXml, previousGraph, label);
       applied.commitGraph(graph);

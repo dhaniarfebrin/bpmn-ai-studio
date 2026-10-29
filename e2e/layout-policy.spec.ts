@@ -19,7 +19,8 @@ const readGraph = (page: Page) =>
   ) as Promise<Graph>;
 const flowTarget = async (page: Page, id: string) =>
   (await readGraph(page)).flows.find((flow) => flow.id === id)?.to;
-const arranged = (page: Page) => page.evaluate((key) => localStorage.getItem(key), ARRANGED_KEY);
+// '1' arranged by hand; '0' (or no key yet) the app's layout.
+const arranged = (page: Page) => page.evaluate((key) => localStorage.getItem(key) === '1', ARRANGED_KEY);
 const box = (page: Page, id: string) =>
   page.locator(`g.djs-shape[data-element-id="${id}"]`).first().boundingBox();
 const diagnostics = (page: Page) =>
@@ -66,7 +67,7 @@ async function expectNoOverlap(page: Page, graph: Graph) {
 test('a diagram never arranged by hand is laid out afresh when a step is inserted', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
-  expect(await arranged(page)).toBeNull();
+  expect(await arranged(page)).toBe(false);
 
   await submit(page, INSERT_TIGHT);
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -80,7 +81,7 @@ test('a diagram never arranged by hand is laid out afresh when a step is inserte
   expect(inserted).not.toBeNull();
   expect(upstream).not.toBeNull();
   if (inserted && upstream) expect(inserted.x).toBeGreaterThan(upstream.x);
-  expect(await arranged(page)).toBeNull();
+  expect(await arranged(page)).toBe(false);
   // A fresh layout is not an incremental replay, so nothing fell back; and nothing to explain.
   expect(await diagnostics(page)).not.toContain('Incremental apply');
   expect(await lastReply(page)).not.toContain(NOTE);
@@ -91,7 +92,7 @@ test('a diagram arranged by hand keeps its arrangement when the inserted step fi
   await importCoverage(page);
 
   await drag(page, 'end', 300, 0);
-  await expect.poll(() => arranged(page)).toBe('1');
+  await expect.poll(() => arranged(page)).toBe(true);
   const moved = await box(page, 'end');
   expect(moved).not.toBeNull();
   if (!moved) return;
@@ -109,7 +110,7 @@ test('a diagram arranged by hand keeps its arrangement when the inserted step fi
   expect(await diagnostics(page)).not.toContain('Incremental apply');
   expect(await lastReply(page)).not.toContain(NOTE);
   // The arrangement is still the user's.
-  expect(await arranged(page)).toBe('1');
+  expect(await arranged(page)).toBe(true);
 });
 
 test('a diagram arranged by hand is laid out afresh, and says so, when the step does not fit', async ({
@@ -119,7 +120,7 @@ test('a diagram arranged by hand is laid out afresh, and says so, when the step 
   await importCoverage(page);
 
   await drag(page, 'manual', 60, 70);
-  await expect.poll(() => arranged(page)).toBe('1');
+  await expect.poll(() => arranged(page)).toBe(true);
 
   await submit(page, INSERT_TIGHT);
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -128,7 +129,7 @@ test('a diagram arranged by hand is laid out afresh, and says so, when the step 
   await expect.poll(() => lastReply(page)).toContain(NOTE);
   await expectNoOverlap(page, await readGraph(page));
   // The layout is the app's again.
-  expect(await arranged(page)).toBeNull();
+  expect(await arranged(page)).toBe(false);
 });
 
 test('Tidy layout re-lays out the diagram, and Undo brings the arrangement back', async ({ page }) => {
@@ -136,11 +137,11 @@ test('Tidy layout re-lays out the diagram, and Undo brings the arrangement back'
   await importCoverage(page);
 
   const before = await drag(page, 'manual', 60, 70);
-  await expect.poll(() => arranged(page)).toBe('1');
+  await expect.poll(() => arranged(page)).toBe(true);
 
   await page.getByRole('button', { name: 'Tidy layout' }).click();
 
-  await expect.poll(() => arranged(page)).toBeNull();
+  await expect.poll(() => arranged(page)).toBe(false);
   await expect(page.getByText('Tidied the layout. The process itself is unchanged.')).toBeVisible();
   await expect
     .poll(async () => (await box(page, 'manual'))?.y ?? 999)
@@ -148,7 +149,7 @@ test('Tidy layout re-lays out the diagram, and Undo brings the arrangement back'
   expect((await readGraph(page)).elements.length).toBe(8);
   // A programmatic render never counts as the user's arrangement.
   await page.waitForTimeout(600);
-  expect(await arranged(page)).toBeNull();
+  expect(await arranged(page)).toBe(false);
 
   await page.getByRole('button', { name: /^Undo last AI change/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restore diagram' }).click();

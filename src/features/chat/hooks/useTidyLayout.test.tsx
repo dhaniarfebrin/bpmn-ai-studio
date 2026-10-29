@@ -2,11 +2,14 @@ import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
-import { readXml } from '@/features/bpmn/canvasSync';
+import { buildDiagramXml, readXml } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useTidyLayout } from './useTidyLayout';
 
-vi.mock('@/features/bpmn/canvasSync', () => ({ readXml: vi.fn(async () => '<live/>') }));
+vi.mock('@/features/bpmn/canvasSync', () => ({
+  readXml: vi.fn(async () => '<live/>'),
+  buildDiagramXml: vi.fn(async () => ({ baseXml: '<base/>', xml: '<laid-out/>', laidOut: true, warnings: [] })),
+}));
 
 // A canvas the importer can read: the stored graph plus a manual task.
 const READABLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -78,6 +81,19 @@ describe('useTidyLayout', () => {
     expect(deps.setLayoutTidier).toHaveBeenLastCalledWith(null);
   });
 
+  it('keeps the arrangement when auto-layout falls back to the simple grid', async () => {
+    vi.mocked(buildDiagramXml).mockResolvedValueOnce({ baseXml: '<base/>', xml: '<base/>', laidOut: false, warnings: [] });
+    const { deps, tidy } = setup();
+
+    await tidy()();
+
+    expect(deps.replaceDiagram).not.toHaveBeenCalled();
+    expect(deps.setRenderError).toHaveBeenCalledWith(
+      'Tidy layout could not lay this diagram out, so your arrangement is unchanged.',
+    );
+    expect(useAppStore.getState().assistantBusy).toBe(false);
+  });
+
   it('re-renders the stored graph through the replace path, so it is snapshotted and not a manual draft', async () => {
     const { deps, tidy } = setup();
 
@@ -133,6 +149,7 @@ describe('useTidyLayout', () => {
     );
 
     const first = tidy()();
+    await vi.waitFor(() => expect(deps.replaceDiagram).toHaveBeenCalled());
     await tidy()();
     finish();
     await first;

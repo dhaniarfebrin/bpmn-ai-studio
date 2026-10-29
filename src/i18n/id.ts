@@ -221,6 +221,7 @@ export const id: Record<keyof typeof en, string> = {
   'errors.noImages': 'Penyedia ini tidak menerima gambar.',
   'errors.selectModel': 'Pilih model di daftar atau tambahkan satu di Pengaturan.',
   'errors.renderFailed': 'Gagal menampilkan diagram: {message}',
+  'errors.tidyFailed': 'Rapikan tata letak gagal menata diagram ini, jadi susunan Anda tidak diubah.',
   'errors.manualKept':
     'Edit manual di kanvas dipertahankan. Kirim ulang perintah untuk menimpanya.',
   'errors.noPrevious': 'Tidak ada diagram sebelumnya untuk dipulihkan.',

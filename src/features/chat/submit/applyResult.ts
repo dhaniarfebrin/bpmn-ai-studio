@@ -218,6 +218,8 @@ export async function applyResult(
       (arranged || !manualEditsSynced);
     // Renames re-render but move nothing, so positions survive them.
     const keepPositions = !fresh && prevGraph !== null && sameContainerStructure(prevGraph, result);
+    // The user chose to keep positions: a misfit then moves only the new shapes, never re-lays out.
+    const preserveChosen = discardConfirm && keepPositions;
     if (discardConfirm) {
       const ok = await ctx.requestConfirmation({
         title: keepPositions ? t('dialog.preserve.title') : t('dialog.discardEdits.title'),
@@ -244,12 +246,12 @@ export async function applyResult(
         await renderToModeler(modeler, result, target);
         restoreCanvasPositions(modeler, savedPositions, new Set(restructuredIds(edit?.ops ?? [])));
         // The grid put the new shapes without regard to the kept ones; a fresh grid is no fix, so move them.
-        if (gridOnly && keepPositions && structural && (await regressed())) {
+        if ((gridOnly || preserveChosen) && keepPositions && structural && (await regressed())) {
           nudgeNewShapes(modeler, createdElementIds(edit?.ops ?? []));
         }
         markProgrammaticCanvasXml(await readXml(modeler));
       });
-      if (!gridOnly && keepPositions && structural && (await regressed())) {
+      if (!gridOnly && !preserveChosen && keepPositions && structural && (await regressed())) {
         await renderToModeler(modeler, result, target);
         tidied = true;
       }

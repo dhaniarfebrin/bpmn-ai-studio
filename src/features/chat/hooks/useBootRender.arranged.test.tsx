@@ -66,6 +66,20 @@ describe('boot render and the arranged flag', () => {
     expect(isArrangedByHand()).toBe(true);
   });
 
+  it('sets the flag for a draft saved before the flag existed when its shapes sit elsewhere', async () => {
+    const { renderToModeler, readXml } = await import('@/features/bpmn/canvasSync');
+    vi.mocked(readXml).mockResolvedValueOnce(taskDiagram([['a', 0, 100]]));
+    saveCanvasDraftIfManual(taskDiagram([['a', 200, 100]]), 'rev-1');
+    // No flag at all, as before it existed (a cleared flag reads "not arranged").
+    for (const key of Object.keys(localStorage)) if (key.includes('arranged')) localStorage.removeItem(key);
+
+    const { applied } = boot();
+    await waitFor(() => expect(applied.commitApplied).toHaveBeenCalled());
+
+    expect(renderToModeler).toHaveBeenCalled();
+    expect(isArrangedByHand()).toBe(true);
+  });
+
   it('clears the flag when the draft belongs to an older revision of the graph', async () => {
     saveCanvasDraftIfManual('<manual/>', 'rev-0');
 

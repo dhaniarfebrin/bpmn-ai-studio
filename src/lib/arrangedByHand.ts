@@ -84,10 +84,20 @@ export function markArrangedByHand(diagramId: string = getPageDiagramId()): void
   }
 }
 
+// Whether the flag was ever written for this diagram. A draft saved before the flag existed has none.
+export function arrangedFlagKnown(diagramId: string = getPageDiagramId()): boolean {
+  try {
+    return getStorage()?.getItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId)) != null;
+  } catch {
+    return true;
+  }
+}
+
+// Writes "not arranged" rather than removing the key, so arrangedFlagKnown can tell it from no flag.
 export function clearArrangedByHand(diagramId: string = getPageDiagramId()): void {
   if (isTabStale()) return;
   try {
-    getStorage()?.removeItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId));
+    getStorage()?.setItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId), '0');
   } catch {
     // Same as above.
   }

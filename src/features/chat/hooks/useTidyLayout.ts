@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { LayoutTidier } from '@/features/bpmn/BpmnModelerContext';
-import { readXml } from '@/features/bpmn/canvasSync';
+import { buildDiagramXml, readXml, type DiagramTarget } from '@/features/bpmn/canvasSync';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { t } from '@/i18n';
@@ -15,7 +15,7 @@ type TidyDeps = {
   setLayoutTidier: (tidier: LayoutTidier | null) => void;
   applied: AppliedCanvas;
   requestConfirmation: RequestConfirmation;
-  replaceDiagram: (graph: RichGraph, label: string) => Promise<void>;
+  replaceDiagram: (graph: RichGraph, label: string, target?: DiagramTarget) => Promise<void>;
   updateMessages: SubmitContext['updateMessages'];
   notifyCompletion: SubmitContext['notify'];
   setRenderError: (error: string | null) => void;
@@ -59,7 +59,13 @@ export function useTidyLayout({
         });
         if (!ok) return;
       }
-      await replaceDiagram(graph, t('snapshot.beforeTidy'));
+      // The fallback grid is no tidy layout: keep the arrangement and say so.
+      const target = await buildDiagramXml(graph);
+      if (!target.laidOut) {
+        setRenderError(t('errors.tidyFailed'));
+        return;
+      }
+      await replaceDiagram(graph, t('snapshot.beforeTidy'), target);
       const text = t('chat.tidied');
       updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
       notifyCompletion({ kind: 'diagram-updated', title: t('chat.tidiedTitle') });

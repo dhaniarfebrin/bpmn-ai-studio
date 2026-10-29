@@ -228,6 +228,19 @@ describe('layout policy: diagram arranged by hand', () => {
     expect(sync.saveSnapshot).toHaveBeenCalledWith('<applied/>', expect.anything(), 'edit', true);
   });
 
+  it('keeps the positions the user chose to preserve and moves only the new shapes off them', async () => {
+    vi.mocked(layoutRegressions).mockResolvedValue([overlap]);
+    const { ctx, run, dialogs } = setup({ manualEdits: true });
+    vi.mocked(applyGraphOps).mockResolvedValue(false);
+
+    await run(insertion(), false);
+
+    expect(dialogs()).toEqual(['Apply structural change?', 'Preserve manual positions?']);
+    expect(nudgeNewShapes).toHaveBeenCalledWith(ctx.modeler, ['a']);
+    expect(renderToModeler).toHaveBeenCalledOnce();
+    expect(isArrangedByHand()).toBe(true);
+  });
+
   it('keeps positions in the full render when the edit fits', async () => {
     const { run, shown } = setup();
     vi.mocked(applyGraphOps).mockResolvedValue(false);

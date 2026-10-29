@@ -65,9 +65,11 @@ export function useSnapshots({
   const applyRestoredState = useCallback(
     async (modeler: unknown, state: Omit<RestorePoint, 'label'>, reason: string) => {
       const m = modeler as ModelerLike;
+      let restoredXml = false;
       if (state.xml) {
         try {
           await m.importXML(state.xml);
+          restoredXml = true;
         } catch {
           await renderToModeler(modeler, state.graph);
         }
@@ -81,7 +83,7 @@ export function useSnapshots({
       // The flag travels with the state: a diagram nobody arranged stays that way. A snapshot from
       // before the flag existed has no value; its positions may come from the old patched layouts,
       // so it counts as not arranged and the next structural edit lays it out afresh.
-      if (state.arranged) markArrangedByHand();
+      if (state.arranged && restoredXml) markArrangedByHand();
       else clearArrangedByHand();
       applied.commitApplied(state.graph, xml);
       setRichGraph(state.graph);
