@@ -25,13 +25,16 @@ export function addPoolForBlackBoxes(graph: RichGraph): string | undefined {
 // The same rule for the graph the app stores. Normalize only repairs what is rendered and
 // compared, so without this the stored graph keeps black boxes alone, and the first manual edit
 // on the canvas finds a pool (and lanes in it) the stored graph lacks: a container change.
-// Lanes without a pool join the new one, as normalize would put them. Returns `graph` itself
-// when nothing is added.
+// Lanes without a pool, or naming one that does not exist, join the new one, as normalize would
+// put them. Returns `graph` itself when nothing is added.
 export function withProcessPool(graph: RichGraph): RichGraph {
   const next = structuredClone(graph);
   if (!addPoolForBlackBoxes(next)) return graph;
-  const [{ id }] = next.pools ?? [];
-  for (const lane of next.lanes ?? []) lane.poolId ??= id;
+  const pools = next.pools ?? [];
+  const known = new Set(pools.map((pool) => pool.id));
+  for (const lane of next.lanes ?? []) {
+    if (lane.poolId === undefined || !known.has(lane.poolId)) lane.poolId = pools[0].id;
+  }
   return next;
 }
 

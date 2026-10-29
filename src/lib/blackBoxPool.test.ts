@@ -235,6 +235,21 @@ describe('black-box pools: the pool for the process is stored, not only rendered
     expect(withProcessPool(stored)).toBe(stored);
     expect(withProcessPool(graph({ pools: [{ id: 'pool_client', name: 'Client', blackBox: true }], lanes: [], elements: [], flows: [] }))).toMatchObject({ pools: [{ id: 'pool_client' }] });
   });
+
+  it('a lane whose pool does not exist joins the added process pool, never keeps the dangling id', () => {
+    const full = graph({
+      pools: [{ id: 'pool_client', name: 'Client', blackBox: true }],
+      lanes: [
+        { id: 'lane_sales', name: 'Sales', order: 0, poolId: 'pool_gone' },
+        { id: 'lane_ops', name: 'Ops', order: 1 },
+      ],
+    });
+    const stored = withProcessPool(full);
+    const poolIds = new Set(stored.pools?.map((pool) => pool.id));
+    expect(stored.lanes?.map((lane) => lane.poolId)).toEqual(['Pool_P', 'Pool_P']);
+    expect(stored.lanes?.every((lane) => lane.poolId !== undefined && poolIds.has(lane.poolId))).toBe(true);
+    expect(full.lanes?.[0].poolId).toBe('pool_gone');
+  });
 });
 
 describe('black-box pools: prompts', () => {
