@@ -352,8 +352,15 @@ export async function validateLayoutXml(xml: string, options: LayoutOptions = {}
     const laneShape = shapes.find((s) => s.elId === laneId);
     if (!laneShape) continue;
     const nodeType = sem.nodes.get(nodeId);
-    // Artifacts are decorations; the library may place them inside or outside a lane.
-    if (!nodeType || nodeType.startsWith('bpmn:Data') || nodeType === 'bpmn:TextAnnotation' || nodeType === 'bpmn:Group') {
+    // Artifacts are decorations; the library may place them inside or outside a lane. A boundary
+    // event straddles its host's border, so a host at a lane edge puts it partly outside.
+    if (
+      !nodeType ||
+      nodeType.startsWith('bpmn:Data') ||
+      nodeType === 'bpmn:TextAnnotation' ||
+      nodeType === 'bpmn:Group' ||
+      nodeType === 'bpmn:BoundaryEvent'
+    ) {
       continue;
     }
     const nodeShape = shapes.find((s) => s.elId === nodeId && s.plane === laneShape.plane);

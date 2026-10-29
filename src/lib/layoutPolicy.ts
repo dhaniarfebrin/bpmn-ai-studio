@@ -33,14 +33,14 @@ export function needsFreshLayout(arrangedByHand: boolean, structural: boolean): 
 }
 
 // Problems an edit can cause by dropping new content into a kept arrangement. An edge-through-shape issue
-// names one crossed node and an edge-overlap one pair of flows, so each element counts on its own.
-const WITH_OVERLAPS = { edgeOverlap: true };
+// names one crossed node, so each crossed node counts on its own. Two branches sharing a line
+// (`edge-overlap`) is cosmetic: bpmn-js routes a new gateway branch beside the existing one, and
+// tidying a hand-arranged canvas for that would throw the arrangement away.
 const WATCHED = new Set([
   'node-overlap',
   'edge-through-shape',
   'node-outside-lane',
   'subprocess-child-overlap',
-  'edge-overlap',
 ]);
 
 // Words sorted, so "nodes a and b overlap" equals "nodes b and a overlap". An overlap names
@@ -56,7 +56,7 @@ export async function layoutRegressions(
 ): Promise<LayoutIssue[]> {
   if (!beforeXml || !afterXml) return [];
   try {
-    const [before, after] = await Promise.all([validateLayoutXml(beforeXml, WITH_OVERLAPS), validateLayoutXml(afterXml, WITH_OVERLAPS)]);
+    const [before, after] = await Promise.all([validateLayoutXml(beforeXml), validateLayoutXml(afterXml)]);
     const known = new Set(before.issues.map(issueKey));
     return after.issues.filter((issue) => WATCHED.has(issue.code) && !known.has(issueKey(issue)));
   } catch {

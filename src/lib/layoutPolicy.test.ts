@@ -179,10 +179,8 @@ describe('layoutRegressions: every element counts', () => {
     const merged = fork([[100, 140], [250, 140], [250, 240], [300, 240]]);
     const apart = fork([[50, 180], [50, 240], [300, 240]]);
 
-    it('reports a gateway branch that now runs on top of another', async () => {
-      const found = await layoutRegressions(apart, merged);
-
-      expect(found.map((issue) => [issue.code, issue.message])).toEqual([['edge-overlap', 'edges f1 and f2 share a segment']]);
+    it('does not tidy an arranged canvas because a new gateway branch shares a line', async () => {
+      expect(await layoutRegressions(apart, merged)).toEqual([]);
     });
 
     it('lets a task start a second flow beside its first: that is how a new step is connected', async () => {
