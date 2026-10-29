@@ -4,7 +4,9 @@ import {
   clearArrangedByHand,
   isArrangedByHand,
   markArrangedByHand,
+  shapeBoundsDiffer,
 } from './arrangedByHand';
+import { taskDiagram } from './testing/layoutXml';
 import {
   markProgrammaticCanvasXml,
   runProgrammaticRender,
@@ -92,6 +94,57 @@ describe('arranged-by-hand flag', () => {
     markTabStale();
     markArrangedByHand();
     expect(isArrangedByHand()).toBe(false);
+  });
+});
+
+describe('arranged-by-hand flag: only a change of shape bounds sets it', () => {
+  const tasks: [string, number, number][] = [['a', 0, 100], ['b', 200, 100]];
+  const route = (points: Array<[number, number]>): [string, string, string, Array<[number, number]>] => ['f', 'a', 'b', points];
+  const app = taskDiagram(tasks, [route([[100, 140], [200, 140]])]);
+  beforeEach(() => markProgrammaticCanvasXml(app));
+
+  // The user's change as the draft save sees it: still a manual draft, whatever it did to the layout.
+  const manual = (xml: string) => {
+    expect(saveCanvasDraftIfManual(xml, 'rev-1')).toBe(true);
+    return isArrangedByHand();
+  };
+
+  it('is not set by a rename or a property edit', () => {
+    expect(manual(app.replace('<bpmn:task id="a"/>', '<bpmn:task id="a" name="Check"/>'))).toBe(false);
+  });
+
+  it('is not set by a delete', () => {
+    expect(manual(taskDiagram([tasks[0]]))).toBe(false);
+  });
+
+  it('is not set by a moved label or a new route', () => {
+    const label = '<bpmndi:BPMNLabel><dc:Bounds x="5" y="5" width="30" height="14"/></bpmndi:BPMNLabel>';
+    expect(manual(app.replace('</bpmndi:BPMNShape>', `${label}</bpmndi:BPMNShape>`))).toBe(false);
+    expect(manual(taskDiagram(tasks, [route([[100, 140], [150, 140], [150, 120], [200, 120]])]))).toBe(false);
+  });
+
+  it('is set by moving a shape', () => {
+    expect(manual(taskDiagram([tasks[0], ['b', 200, 160]]))).toBe(true);
+  });
+
+  it('is set by resizing a shape', () => {
+    expect(manual(app.replace('width="100"', 'width="140"'))).toBe(true);
+  });
+
+  it('is set by a shape the user added', () => {
+    expect(manual(taskDiagram([...tasks, ['c', 400, 100]]))).toBe(true);
+  });
+
+  it('stays set once it is set', () => {
+    markArrangedByHand();
+    expect(manual(app.replace('<bpmn:task id="a"/>', '<bpmn:task id="a" name="Check"/>'))).toBe(true);
+  });
+
+  it('assumes an arrangement when it cannot tell', () => {
+    expect(shapeBoundsDiffer(null, app)).toBe(true);
+    expect(shapeBoundsDiffer(app, '<bpmn:definitions')).toBe(true);
+    expect(shapeBoundsDiffer('not xml', app)).toBe(true);
+    expect(shapeBoundsDiffer(app, app)).toBe(false);
   });
 });
 

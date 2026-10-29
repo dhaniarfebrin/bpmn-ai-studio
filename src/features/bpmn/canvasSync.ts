@@ -21,10 +21,14 @@ const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
 const LAYOUT_FALLBACK_WARNING = 'Automatic layout failed, so a simpler layout is shown.';
 const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 
+// A boundary event reports the task it sits on as its host.
+type Endpoint = { id?: string; host?: { id?: string } };
 type ConnectionElement = {
   id: string;
   waypoints: unknown[];
   di?: { waypoint?: unknown };
+  source?: Endpoint;
+  target?: Endpoint;
 };
 type ElementRegistryLike = { getAll: () => unknown[] };
 type ModelingLike = { layoutConnection: (connection: ConnectionElement) => void };
@@ -109,7 +113,14 @@ export function captureCanvasPositions(modeler: unknown): Map<string, ShapePosit
   return positions;
 }
 
-export function restoreCanvasPositions(modeler: unknown, positions: Map<string, ShapePosition>): void {
+// Puts shapes back where they were. Connections are routed again only when they are stale: a shape
+// they touch went back to another place, or `changedIds` (what the edit created or reconnected) names
+// them or a shape they touch. Any other connection keeps the route it was drawn with.
+export function restoreCanvasPositions(
+  modeler: unknown,
+  positions: Map<string, ShapePosition>,
+  changedIds: ReadonlySet<string> = new Set(),
+): void {
   if (positions.size === 0) return;
   try {
     const m = modeler as {
@@ -123,6 +134,7 @@ export function restoreCanvasPositions(modeler: unknown, positions: Map<string, 
       moveElements: (elements: unknown[], delta: { x: number; y: number }) => void;
       layoutConnection: (connection: unknown) => void;
     };
+    const moved = new Set<string>();
     for (const [id, saved] of positions) {
       const shape = registry.get(id);
       if (!shape || typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
@@ -130,9 +142,14 @@ export function restoreCanvasPositions(modeler: unknown, positions: Map<string, 
       const dy = saved.y - shape.y;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       modeling.moveElements([shape], { x: dx, y: dy });
+      moved.add(id);
     }
+    const touched = (id?: string) => id !== undefined && (moved.has(id) || changedIds.has(id));
+    const stale = (connection: ConnectionElement) =>
+      touched(connection.id) ||
+      [connection.source, connection.target].some((end) => touched(end?.id) || touched(end?.host?.id));
     for (const raw of registry.getAll()) {
-      if (!isConnection(raw)) continue;
+      if (!isConnection(raw) || !stale(raw)) continue;
       try {
         modeling.layoutConnection(raw);
       } catch {

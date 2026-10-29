@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphOp } from './graphDiff';
-import { isStructuralEdit, layoutRegressions, needsFreshLayout } from './layoutPolicy';
+import { isStructuralEdit, layoutRegressions, needsFreshLayout, restructuredIds } from './layoutPolicy';
+import { laneDiagram, subprocessDiagram, taskDiagram } from './testing/layoutXml';
 
 const element = { id: 'n', type: 'bpmn:Task' as const, name: 'N' };
 const flow = { id: 'f', from: 'a', to: 'b', kind: 'sequence' as const };
@@ -30,6 +31,28 @@ describe('isStructuralEdit', () => {
   ];
   it.each(cosmetic)('does not count %s', (_name, ops) => {
     expect(isStructuralEdit(ops, false)).toBe(false);
+  });
+});
+
+describe('restructuredIds', () => {
+  it('names what the edit created, reconnected or moved to another container', () => {
+    const ops: GraphOp[] = [
+      { kind: 'create-element', element },
+      { kind: 'create-flow', flow },
+      { kind: 'update-flow', id: 'g', patch: { to: 'c' } },
+      { kind: 'update-element', id: 'm', patch: { laneId: 'L2' } },
+    ];
+    expect(restructuredIds(ops)).toEqual(['n', 'f', 'g', 'm']);
+  });
+
+  it('leaves out renames, label edits and removals', () => {
+    const ops: GraphOp[] = [
+      { kind: 'update-element', id: 'n', patch: { name: 'X' } },
+      { kind: 'update-flow', id: 'f', patch: { label: 'Yes' } },
+      { kind: 'remove-element', id: 'e' },
+      { kind: 'remove-flow', id: 'h' },
+    ];
+    expect(restructuredIds(ops)).toEqual([]);
   });
 });
 
@@ -92,7 +115,7 @@ describe('layoutRegressions', () => {
     expect(await layoutRegressions(messy, after)).toEqual([]);
   });
 
-  it('only watches overlap and edge-through-shape', async () => {
+  it('does not react to a layout problem it does not watch', async () => {
     // A diagonal edge is a layout problem too, but not one this check reacts to.
     const after = diagram([['a', 100, 100], ['b', 300, 100], ['c', 500, 100]], [[200, 140], [300, 160]]);
     expect(await layoutRegressions(clean, after)).toEqual([]);
@@ -102,5 +125,77 @@ describe('layoutRegressions', () => {
     expect(await layoutRegressions(null, clean)).toEqual([]);
     expect(await layoutRegressions(clean, null)).toEqual([]);
     expect(await layoutRegressions(clean, '<not xml')).toEqual([]);
+  });
+});
+
+const codes = (issues: { code: string }[]) => issues.map((issue) => issue.code);
+
+describe('layoutRegressions: every element counts', () => {
+  const tasks = (m2: [string, number, number]): [string, number, number][] => [
+    ['a', 0, 100],
+    ['m1', 200, 100],
+    m2,
+    ['b', 600, 100],
+  ];
+  const through = (m2: [string, number, number]) =>
+    taskDiagram(tasks(m2), [['f', 'a', 'b', [[100, 140], [600, 140]]]]);
+
+  it('reports a second node an edge crosses, although it already crossed the first', async () => {
+    // Before: f crosses m1 only (m2 is out of the way). After: m2 sits on f as well.
+    const found = await layoutRegressions(through(['m2', 400, 300]), through(['m2', 400, 100]));
+
+    expect(found.map((issue) => [issue.code, issue.message])).toEqual([['edge-through-shape', 'edge crosses node m2']]);
+  });
+
+  it('does not report the node it already crossed', async () => {
+    expect(await layoutRegressions(through(['m2', 400, 100]), through(['m2', 400, 100]))).toEqual([]);
+  });
+
+  it('reports a node pushed out of its lane', async () => {
+    const inside = laneDiagram([['a', 100, 100]]);
+    const outside = laneDiagram([['a', 560, 100]]);
+
+    expect(codes(await layoutRegressions(inside, outside))).toEqual(['node-outside-lane']);
+    expect(await layoutRegressions(outside, outside)).toEqual([]);
+  });
+
+  it('reports children of a subprocess that now overlap', async () => {
+    const apart = subprocessDiagram([['a', 50, 50], ['b', 300, 50]]);
+    const stacked = subprocessDiagram([['a', 50, 50], ['b', 90, 70]]);
+
+    // The same pair is a node-overlap too; the subprocess code is watched on its own.
+    expect(codes(await layoutRegressions(apart, stacked))).toContain('subprocess-child-overlap');
+    expect(await layoutRegressions(stacked, stacked)).toEqual([]);
+  });
+
+  describe('two flows on one stretch', () => {
+    const [a, b, c] = [['a', 0, 100], ['b', 300, 0], ['c', 300, 200]] as [string, number, number][];
+    const first: [string, string, string, [number, number][]] = ['f1', 'a', 'b', [[100, 140], [200, 140], [200, 40], [300, 40]]];
+    const fork = (route: [number, number][]) =>
+      taskDiagram([a, b, c], [first, ['f2', 'a', 'c', route]]);
+    const merged = fork([[100, 140], [250, 140], [250, 240], [300, 240]]);
+    const apart = fork([[50, 180], [50, 240], [300, 240]]);
+
+    it('reports a branch that now runs on top of another', async () => {
+      const found = await layoutRegressions(apart, merged);
+
+      expect(found.map((issue) => [issue.code, issue.message])).toEqual([['edge-overlap', 'edges f1 and f2 share a segment']]);
+    });
+
+    it('does not report an overlap the canvas already had', async () => {
+      expect(await layoutRegressions(merged, merged)).toEqual([]);
+    });
+
+    it('does not report flows that merge into one target', async () => {
+      const join = (route: [number, number][]) =>
+        taskDiagram([b, c, ['d', 600, 100]], [
+          ['f1', 'b', 'd', [[400, 40], [500, 40], [500, 140], [600, 140]]],
+          ['f2', 'c', 'd', route],
+        ]);
+      const meet = join([[400, 240], [500, 240], [500, 140], [600, 140]]);
+      const wide = join([[400, 240], [550, 240], [550, 140], [600, 140]]);
+
+      expect(await layoutRegressions(wide, meet)).toEqual([]);
+    });
   });
 });
