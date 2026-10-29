@@ -110,7 +110,7 @@ The rest of this README is for developers.
 - **Black-box pools** — an empty or blank pool, or an external party whose inner steps are unknown, is a pool with `blackBox: true`: no lanes or elements, drawn as a full-width band with no process behind it, reachable by message flows. A participant without `processRef` (bpmn-js "Empty pool/participant", or an imported file) round-trips as one; the editor, generator and ops prompts and `create-pool`/`update-pool` accept `blackBox`
 - **Artifacts and off-page links** — text annotations, data stores and groups; paired `link` events as off-page connectors; a detached lower box becomes a second pool, never a lane-less subprocess
 - **Deterministic placement for new types** — artifacts skip lane assignment, and in a multi-pool diagram each artifact joins the pool of its association partner (a group joins a member's pool)
-- **Automatic layout** — generated XML is laid out by `bpmn-auto-layout` (pinned 2.0.0-alpha.2): 80 px pool gaps, gateway branches spread across rows, orthogonal edges routed around shapes, then a polish step (`polishLayout`) gives event and gateway labels room below their shape and separates the branches of a gateway that share a line. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
+- **Automatic layout** — generated XML is laid out by our fork of `bpmn-auto-layout` 2.0.0-alpha.2 (`src/lib/layoutEngine/`, MIT; changes listed in its `UPSTREAM.md`): pools in declared order, one dock per gateway branch, tasks and labels sized from their text, orthogonal edges routed around shapes. A polish step (`polishLayout`) then aligns pools, indents nested lanes, routes message flows between pools, separates flows that share a line and places labels clear of shapes and borders. A corpus of about 250 diagrams (`src/lib/layoutQuality.corpus.test.ts`) keeps hard layout defects at zero and soft metrics from regressing per diagram. Layout runs in a Web Worker with a 5 s timeout; if layout or its validator fails, the base XML renders with an amber warning
 - **Semantic validation before render** — duplicate ids, dangling references, invalid event definitions, boundary hosts/triggers, unpaired links and gateway degree errors block the import; warnings (no start, multiple starts, missing end, degenerate gateways) render with an amber banner
 - **Explain mode and semantic repair** — question-shaped prompts are routed to a read-only explanation instead of an edit; a failed semantic check triggers one bounded repair pass before the render is blocked
 - **Model-emitted ops** — local edits return a compact operation plan (update/create/remove element or flow) that is applied deterministically; structural requests fall back to the full-graph edit. Set `VITE_OPS_EDIT=false` to disable the ops path.
@@ -158,7 +158,7 @@ The main open risks are:
 - the API key is stored in `localStorage` by default (BYOK has no server-side scope/revocation); Settings can clear it, and turning off "Remember key on this browser" keeps it in `sessionStorage` only, gone when the tab closes;
 - rare BPMN types and unknown event definitions are still skipped above the supported subset;
 - a pool/lane/process change cannot preserve manual positions safely, so it keeps the explicit discard dialog;
-- `bpmn-auto-layout` is a pinned pre-release, and participant left edges can be ragged;
+- the layout engine is a fork of a pre-release (`bpmn-auto-layout` 2.0.0-alpha.2), maintained here;
 - storage is `localStorage` only; there is no sync between devices (use workspace backup);
 - the lazy canvas chunk is ≈1.56 MB, though the initial main chunk is ≈917 KB.
 
@@ -175,7 +175,7 @@ Canvas overlays — sticky notes, numbered badges, `+` markers — are out of sc
 | UI | React 19, Tailwind CSS, Radix UI |
 | State | Zustand |
 | BPMN rendering | bpmn-js 18 |
-| Auto-layout | `bpmn-auto-layout` 2.0.0-alpha.2 (MIT, pinned) in a Web Worker |
+| Auto-layout | fork of `bpmn-auto-layout` 2.0.0-alpha.2 (MIT) in `src/lib/layoutEngine/`, run in a Web Worker |
 | LLM transport | Vercel AI SDK v6 (`ai`, `@ai-sdk/*`) |
 | Schema validation | Zod v4 |
 | Build | Vite 8, TypeScript 6 |
@@ -302,9 +302,9 @@ src/
     richGraphStrip.ts              # edit-ready graph: strips layout/description/custom
     richGraphToRender.ts           # RichGraph -> RenderGraph (topological auto-layout)
     graphToXml.ts                  # RenderGraph -> BPMN 2.0 XML
-    autoLayout.ts                  # worker-backed bpmn-auto-layout call, 5 s timeout
+    autoLayout.ts                  # worker-backed layout engine call, 5 s timeout
     polishLayout.ts                # label placement and gateway branch separation after the layout
-    layout.worker.ts               # module worker running bpmn-auto-layout off the main thread
+    layout.worker.ts               # module worker running the layout engine off the main thread
     layoutValidate.ts              # geometry invariants on laid-out XML
     fixtures/                      # layout: twoPool.bpmn, rich.bpmn, rich-laid-out.bpmn,
                                    # contract-laid-out.bpmn, artifacts.bpmn,
@@ -400,7 +400,7 @@ Single semantic path — user prompt → LLM returns a full RichGraph JSON → n
 - Semantic stage: `validateGraphSemantics` runs on the normalized graph before any XML is emitted. Errors (duplicate ids, dangling endpoints, invalid event definition for the event type, bad boundary host, unpaired link, gateway with no in/out flow) set the amber warning list and abort the import; warnings (no start, multiple starts, missing end, boundary without trigger, one-out exclusive/event-based gateway) continue to render. BPMN permits a process with no Start Event, so that case is a warning, not a blocker. The validator is a pure module and is covered by `semanticValidate.selfcheck.ts`.
 - Render stage: `richGraphToRenderGraph` runs `normalizeRichGraph` first, then assigns coordinates for missing layout; `graphToXml` emits BPMN semantics + DI. Artifacts (`bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group`) take no lane; they sit on the base grid and the layout stage places them with their host. In a collaboration, an artifact's process comes from its `association` partner and a group's from one of its members; only leftovers fall back to the first process.
 - Link events: a pair of intermediate events with `eventDefinition: 'link'` and the same `linkName` is emitted as `bpmn:linkEventDefinition`; the pair is never joined by a sequence flow. A missing or unmatched `linkName` raises a `link-unpaired` normalize warning and a semantic error, which blocks the import. Groups emit a `bpmn:Group` plus a `bpmn:CategoryValue`, and members reference it through `categoryValueRef`.
-- Layout stage: `autoLayoutXml` sends that XML to `layout.worker.ts`, which runs `bpmn-auto-layout` 2.0.0-alpha.2. The call is disabled with `VITE_AUTO_LAYOUT=false` and times out after 5 s. In Node (selfchecks) the same call runs inline instead of in a worker.
+- Layout stage: `autoLayoutXml` sends that XML to `layout.worker.ts`, which runs the forked engine in `src/lib/layoutEngine/` (from `bpmn-auto-layout` 2.0.0-alpha.2). The call is disabled with `VITE_AUTO_LAYOUT=false` and times out after 5 s. In Node (selfchecks) the same call runs inline instead of in a worker.
 - Layout validation: `validateLayoutXml` (bpmn-moddle + geometry) rejects output with `pool-gap`, `participant-order`, `edge-diagonal`, `edge-through-shape`, `node-outside-lane`, `lane-outside-participant`, `node-overlap`, `subprocess-child-outside`, `subprocess-child-overlap`, `gateway-same-row`, or `parse-error`.
 - Fallback rule: a layout failure, validator rejection, or unparsable laid-out XML renders the base XML and adds a warning to the amber banner. A parse error in the base XML still aborts the import.
 - XML validation: `bpmnValidate` parses the final XML with bpmn-moddle before import. Parse errors abort the import; advisory warnings reach the amber banner.
@@ -444,7 +444,7 @@ bun run build
 # Lint
 bun run lint
 
-# Selfchecks + unit tests (Node 22.20+ — required by jsdom→undici 8 and bpmn-auto-layout 2.0)
+# Selfchecks + unit tests (Node 22.20+ — required by jsdom→undici 8 and the layout engine)
 bun run test
 
 # Unit tests only
@@ -518,7 +518,7 @@ The same live setup was used to exercise the agent loop:
 
 ## Layout notes
 
-- `bpmn-auto-layout` 2.0.0-alpha.2 is pinned; it is MIT and pre-release, so upgrades are deliberate.
+- The layout engine is vendored from `bpmn-auto-layout` 2.0.0-alpha.2 (MIT, Camunda Services GmbH) into `src/lib/layoutEngine/`; upstream changes are taken by hand and every engine change is recorded in its `UPSTREAM.md`.
 - Layout is rule-based (alpha's own algorithm), not model-driven: the LLM never emits coordinates for this stage.
 - Participant left edges can be ragged — the alpha lays out pools independently, so lane bands may not share a common left edge. Cosmetic.
 - Nested lanes are emitted as recursive `childLaneSet`; the base emitter expands a parent lane over its child lanes, and the auto-layout stage refines the final DI.

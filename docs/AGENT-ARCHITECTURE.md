@@ -194,7 +194,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Component | Code | Status | Gap / next step |
 |---|---|---|---|
 | Domain model (RichGraph schema + normalize) | `richGraphSchema.ts`, `richGraphNormalize.ts`, `graphSchema.ts` | ✅ | — |
-| Deterministic compiler and layout | `richGraphToRender.ts`, `graphToXml.ts`, `autoLayout.ts`, `layout.worker.ts`, `layoutValidate.ts` | ✅ | Pinned pre-release `bpmn-auto-layout` |
+| Deterministic compiler and layout | `richGraphToRender.ts`, `graphToXml.ts`, `autoLayout.ts`, `layout.worker.ts`, `layoutValidate.ts` | ✅ | Forked engine in `src/lib/layoutEngine/`, gated by the layout quality corpus |
 | Canvas actuator (hybrid incremental apply + verification) | `applyGraphOps.ts`, `incrementalPlacement.ts`, `canvasSync.ts` | ✅ | Differential suite guards both paths |
 | Import / export (.bpmn, SVG, PNG, workspace backup) | `bpmnImport.ts`, `BpmnCanvas.tsx`, `exportPng.ts`, `workspace.ts` | 🟢 | Imported DI is recomputed; no PDF |
 | Analysis tools (semantic checks, explain) | `semanticValidate.ts`, explain skill | 🟡 | No best-practice lint, no path or KPI analysis |

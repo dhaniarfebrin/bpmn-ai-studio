@@ -169,17 +169,17 @@ Multiple diagrams are supported (`workspace.ts`), but they live in this browser'
 
 Multi-pool collaborations split each pool's height equally across lanes (`buildMultiPool` in `src/lib/graphToXml.ts`). The single-pool emitter (`buildWithLanes`) still places boundaries at content midpoints (`computeLaneBoundaries`), so a lane with two rows can render taller than its neighbours. Cosmetic. With auto-layout on, `bpmn-auto-layout` rewrites lane bounds, so this only shows when layout is disabled or falls back.
 
-### 6. Auto-layout depends on a pre-release — P2
+### 6. The layout engine is a maintained fork of a pre-release — P3
 
-`bpmn-auto-layout@2.0.0-alpha.2` is the only layout engine and it is an alpha (MIT, pinned). Its output is gated by `validateLayoutXml`, but an algorithm regression would degrade every diagram to the base geometry with only an amber warning. No upgrade path has been tested beyond this version, and `rich-laid-out.bpmn` is a checked-in snapshot of its current output.
+The engine is vendored from `bpmn-auto-layout@2.0.0-alpha.2` (MIT) into `src/lib/layoutEngine/` and changed here (pool order, gateway docks, sizes from text; see its `UPSTREAM.md`). Upstream fixes no longer arrive automatically. Every engine change is gated by the layout quality corpus (`src/lib/layoutQuality.corpus.test.ts`: hard defects and grid fallbacks at zero, soft metrics per diagram not worse).
 
-Fix direction: when a stable 2.x ships, diff its output on all fixtures in `src/lib/fixtures/` before bumping the pin.
+Fix direction: when upstream ships changes, take them by hand into `src/lib/layoutEngine/` and run the corpus before merging.
 
-### 7. Participant left edges can be ragged — P3
+### 7. Participant left edges can be ragged — resolved
 
-The alpha lays out each pool's contents independently, so lane bands and pool margins do not always share a left edge. `layoutValidate` checks containment (`node-outside-lane`, `lane-outside-participant`) but not alignment, so this passes validation. Cosmetic.
+Resolved: the polish step `polishLayout/containers.ts` gives all pools one left edge and one width and indents nested lanes by a header strip; the corpus metric `poolMisaligned` keeps it at zero.
 
-After the library and the participant-order restore, `polishLayout` (`src/lib/polishLayout.ts`) places the labels of events, gateways and data objects below their shape (else above, right, left or beside the gateway line) with room for the wrapped text, and gives all but the straightest branch of a gateway its own route: an L from the top or bottom vertex, a Z through a free left or right vertex, or, when every vertex is used, a dock 12 px beside the vertex on the slanted edge (fan-in merges likewise). On 150 seeded random graphs 2 of 68 shared gateway lines remain, where no route avoids crossing a sibling branch; the label size is an Arial 11 px estimate of what bpmn-js draws (CJK and emoji are approximate); and a result that adds a label clash or a `validateLayoutXml` issue is dropped, first the re-routes, then everything.
+After the engine (which now stacks pools in declared order), `polishLayout` (`src/lib/polishLayout.ts`) places the labels of events, gateways and data objects below their shape (else above, right, left or beside the gateway line) with room for the wrapped text, and gives all but the straightest branch of a gateway its own route: an L from the top or bottom vertex, a Z through a free left or right vertex, or, when every vertex is used, a dock 12 px beside the vertex on the slanted edge (fan-in merges likewise). On 150 seeded random graphs 2 of 68 shared gateway lines remain, where no route avoids crossing a sibling branch; the label size is an Arial 11 px estimate of what bpmn-js draws (CJK and emoji are approximate); and a result that adds a label clash or a `validateLayoutXml` issue is dropped, first the re-routes, then everything.
 
 ### 8. Old renderer still present as the fallback path — P3
 
