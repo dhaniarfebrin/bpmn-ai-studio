@@ -9,6 +9,7 @@ import { drawnLabel, placeLabel, type El, type Edge, type Plane } from './model'
 // segment instead, up to 350 px away, sometimes on a lane line or next to a sibling branch.
 
 const ALONG = [4, 14, 24];
+const STEP = 10;
 const SIDE = 5;
 const BORDER = 8;
 
@@ -38,8 +39,23 @@ export function branchSegment(plane: Plane, edge: Edge): [Pt, Pt] {
 // Beside the segment, ALONG px from its start: above then below a horizontal one, right then left
 // of a vertical one. A default flow starts with its slash marker (6–10 px along, 6 px to each side),
 // so its name starts past it.
-function nearStart(a: Pt, b: Pt, { width, height }: LabelSize, skip: number): Box[] {
-  const offsets = ALONG.slice(skip);
+function nearStart(a: Pt, b: Pt, size: LabelSize, skip: number): Box[] {
+  return besideAt(a, b, size, ALONG.slice(skip));
+}
+
+// Further along the line, every 10 px, nearest to the start first: when nothing next to its start
+// is free (a sibling 18 px beside it, the gateway's own label), the name still sits close by
+// instead of in the middle of the next segment.
+function furtherAlong(pts: Pt[], from: number, size: LabelSize): Box[] {
+  return pts.slice(from + 1).flatMap((b, i) => {
+    const a = pts[from + i];
+    const offsets: number[] = [];
+    for (let o = ALONG[0]; o + STEP <= Math.hypot(b.x - a.x, b.y - a.y); o += STEP) offsets.push(o);
+    return besideAt(a, b, size, offsets);
+  });
+}
+
+function besideAt(a: Pt, b: Pt, { width, height }: LabelSize, offsets: number[]): Box[] {
   if (Math.abs(a.x - b.x) < 0.5) {
     const y = (o: number) => (b.y > a.y ? a.y + o : a.y - o - height);
     return offsets.flatMap((o) => [
@@ -65,11 +81,13 @@ function offBorders(plane: Plane, rect: Box): boolean {
 function place(plane: Plane, edge: Edge, before: Box | undefined): void {
   const [a, b] = branchSegment(plane, edge);
   const marker = a === edge.pts[0] && (edge.source?.el.default as El | undefined) === edge.el ? 1 : 0;
-  const near = labelSizes(edge.name).flatMap((size) => nearStart(a, b, size, marker));
+  const sizes = labelSizes(edge.name);
+  const near = sizes.flatMap((size) => nearStart(a, b, size, marker));
   const start = edge.pts.findIndex((p) => p === a);
+  const further = sizes.flatMap((size) => furtherAlong(edge.pts, start, size));
   const along = edge.pts.slice(start + 1).flatMap((p, i) => besideSegment(edge.pts[start + i], p, edge.name));
   const clear = (rect: Box) => offBorders(plane, rect) && isFree(plane, rect, edge.id);
-  const spot = near.find(clear) ?? along.find(clear) ?? along.find((rect) => isFree(plane, rect, edge.id));
+  const spot = near.find(clear) ?? further.find(clear) ?? along.find(clear) ?? along.find((rect) => isFree(plane, rect, edge.id));
   if (spot) placeLabel(plane, edge.id, edge.pe, spot);
   else if (before) plane.labels.set(edge.id, before);
 }

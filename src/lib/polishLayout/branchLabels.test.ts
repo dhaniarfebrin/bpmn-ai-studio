@@ -78,6 +78,16 @@ describe('placeBranchLabels', () => {
     expect(await polishLayout(polished)).toBe(polished);
   });
 
+  it('keeps a name close along its line when both sides of its start are taken', async () => {
+    // Tasks w1 and w2 flank the start of f2's line (x 225, y 165..250); the middle of that line is
+    // the lane border, so the name used to land halfway along the next segment, 200 px away.
+    const placed = await labels(await polishLayout(diagram(YES_NO, [...TASKS, ['w1', 235, 170], ['w2', 110, 170]])));
+    const f2 = placed.get('f2')!;
+    expect(f2.x).toBe(230);
+    expect(f2.y).toBeGreaterThanOrEqual(250);
+    expect(f2.y + f2.height).toBeLessThanOrEqual(292);
+  });
+
   it('starts the name of a default flow past its slash marker', async () => {
     const xml = diagram(YES_NO, TASKS, ' default="f1"');
     const placed = await labels(await polishLayout(xml));
@@ -100,9 +110,10 @@ describe('placeBranchLabels', () => {
     ];
     const polished = await polishLayout(diagram(flows, tasks));
     const placed = await labels(polished);
-    expect(placed.get('f2')).toMatchObject({ x: 229, y: 240 - 5 - 14 });
-    // The polish moves f3's trunk 12 px aside (a double track); its name still waits for its stub.
-    expect(placed.get('f3')).toMatchObject({ x: 213 + 4, y: 440 - 5 - 14 });
+    // The polish moves f3's trunk 18 px aside (x 207), so each branch has a line of its own from
+    // the gateway and its name sits at its start: f2 right of its line, f3 left of its own.
+    expect(placed.get('f2')).toMatchObject({ x: 225 + 5, y: 165 + 4 });
+    expect(placed.get('f3')).toMatchObject({ x: 207 - 5 - 28, y: 147 + 24 });
     expect((await layoutQuality(polished)).soft.branchLabelFar).toBe(0);
   });
 });
