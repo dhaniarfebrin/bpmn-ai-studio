@@ -103,8 +103,7 @@ const LEAVE: RichGraph = {
 // The library's own layout, with the participant order restored: what polishLayout receives.
 async function libraryLayout(graph: RichGraph): Promise<string> {
   const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph).graph));
-  // @ts-expect-error - bpmn-auto-layout 2.0 ships no type declarations
-  const { layoutProcess } = await import('bpmn-auto-layout');
+  const { layoutProcess } = await import('./layoutEngine/index.js');
   return restoreParticipantOrder((await layoutProcess(xml)).xml);
 }
 

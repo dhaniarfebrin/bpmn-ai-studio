@@ -16,8 +16,7 @@ type Loose = Record<string, unknown>;
 
 // The library's own layout, before any restore: it stacks the pools in the wrong order.
 async function rawLayout(xml: string): Promise<string> {
-  // @ts-expect-error - bpmn-auto-layout 2.0 ships no type declarations
-  const { layoutProcess } = await import('bpmn-auto-layout');
+  const { layoutProcess } = await import('./layoutEngine/index.js');
   return (await layoutProcess(xml)).xml;
 }
 

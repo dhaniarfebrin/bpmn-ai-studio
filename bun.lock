@@ -12,11 +12,11 @@
         "@radix-ui/react-dialog": "^1.1.15",
         "@radix-ui/react-slot": "^1.2.4",
         "ai": "^6.0.175",
-        "bpmn-auto-layout": "2.0.0-alpha.2",
         "bpmn-js": "^18.16.1",
         "bpmn-js-properties-panel": "^5.54.0",
         "bpmn-moddle": "^10.0.0",
         "lucide-react": "^1.14.0",
+        "min-dash": "^5.0.0",
         "react": "^19.2.5",
         "react-dom": "^19.2.5",
         "zod": "^4.4.3",
@@ -436,8 +436,6 @@
     "bidi-js": ["bidi-js@1.1.0", "", { "dependencies": { "require-from-string": "^2.0.2" } }, "sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg=="],
 
     "binary-extensions": ["binary-extensions@2.3.0", "", {}, "sha512-Ceh+7ox5qe7LJuLHoY0feh3pHuUDHAcRUeyL2VYghZwfpkNIy/+8Ocg0a3UuSoYzavmylwuLWQOf3hl0jjMMIw=="],
-
-    "bpmn-auto-layout": ["bpmn-auto-layout@2.0.0-alpha.2", "", { "dependencies": { "bpmn-moddle": "^10.0.0", "min-dash": "^5.0.0" }, "bin": { "bpmn-auto-layout": "bin/bpmn-auto-layout.js" } }, "sha512-Xg8BoRMijfECgWljIlE44hbGDAuF0BkjJuLfd5o3oOx1ileL06EJQhlgO040xFIegfjxq91dVFAoxCL17wo53A=="],
 
     "bpmn-js": ["bpmn-js@18.16.1", "", { "dependencies": { "bpmn-moddle": "^10.0.0", "diagram-js": "^15.14.0", "diagram-js-direct-editing": "^3.3.0", "ids": "^3.0.2", "inherits-browser": "^0.1.0", "min-dash": "^5.0.0", "min-dom": "^5.3.0", "tiny-svg": "^4.1.4" } }, "sha512-qdJp/1JbKY3JtqB2L7LF4VEJtVlbl9AGkvyUjzJlBJ8jURNNTx+22OdrZMVNPxaGOjW+nuHK38ObFCmMCp/Kcg=="],
 
