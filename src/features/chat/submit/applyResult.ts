@@ -24,7 +24,14 @@ import {
   saveCanvasDraftIfManual,
 } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
-import { isStructuralEdit, layoutRegressions, needsFreshLayout, restructuredIds } from '@/lib/layoutPolicy';
+import {
+  createdElementIds,
+  isStructuralEdit,
+  layoutRegressions,
+  needsFreshLayout,
+  restructuredIds,
+} from '@/lib/layoutPolicy';
+import { nudgeNewShapes } from '@/lib/applyGraphOps/nudgeShapes';
 import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
 import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
@@ -126,9 +133,8 @@ export async function applyResult(
   let tidied = false;
   // The fresh layout on offer is only the simple fallback grid: the kept positions stay, whatever they look like.
   let gridOnly = false;
-  // Whether the canvas now has an issue that the pre-edit canvas lacked, and a fresh layout could fix it.
-  const regressed = async () =>
-    !gridOnly && (await layoutRegressions(preEditXml, await readXml(modeler))).length > 0;
+  // Whether the canvas now has an issue that the pre-edit canvas lacked.
+  const regressed = async () => (await layoutRegressions(preEditXml, await readXml(modeler))).length > 0;
   let target: DiagramTarget | undefined;
   // What this edit changed against the graph on the canvas, for highlighting.
   let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
@@ -187,8 +193,8 @@ export async function applyResult(
           synced = true;
           incrementalApplied = true;
           canvasReplaced = true;
-          // Kept positions that no longer fit: lay the diagram out afresh below.
-          if (structural && (await regressed())) {
+          // Kept positions that no longer fit: lay the diagram out afresh below (the grid is no fix).
+          if (structural && !gridOnly && (await regressed())) {
             synced = false;
             incrementalApplied = false;
             tidied = true;
@@ -237,9 +243,13 @@ export async function applyResult(
       await runProgrammaticRender(async () => {
         await renderToModeler(modeler, result, target);
         restoreCanvasPositions(modeler, savedPositions, new Set(restructuredIds(edit?.ops ?? [])));
+        // The grid put the new shapes without regard to the kept ones; a fresh grid is no fix, so move them.
+        if (gridOnly && keepPositions && structural && (await regressed())) {
+          nudgeNewShapes(modeler, createdElementIds(edit?.ops ?? []));
+        }
         markProgrammaticCanvasXml(await readXml(modeler));
       });
-      if (keepPositions && structural && (await regressed())) {
+      if (!gridOnly && keepPositions && structural && (await regressed())) {
         await renderToModeler(modeler, result, target);
         tidied = true;
       }

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GraphOp } from './graphDiff';
-import { isStructuralEdit, layoutRegressions, needsFreshLayout, restructuredIds } from './layoutPolicy';
+import {
+  createdElementIds,
+  isStructuralEdit,
+  layoutRegressions,
+  needsFreshLayout,
+  restructuredIds,
+} from './layoutPolicy';
 import { laneDiagram, subprocessDiagram, taskDiagram } from './testing/layoutXml';
 
 const element = { id: 'n', type: 'bpmn:Task' as const, name: 'N' };
@@ -53,6 +59,18 @@ describe('restructuredIds', () => {
       { kind: 'remove-flow', id: 'h' },
     ];
     expect(restructuredIds(ops)).toEqual([]);
+  });
+});
+
+describe('createdElementIds', () => {
+  it('names the shapes the edit created, not its flows or other changes', () => {
+    const ops: GraphOp[] = [
+      { kind: 'create-element', element },
+      { kind: 'create-flow', flow },
+      { kind: 'update-flow', id: 'g', patch: { to: 'c' } },
+      { kind: 'remove-element', id: 'e' },
+    ];
+    expect(createdElementIds(ops)).toEqual(['n']);
   });
 });
 

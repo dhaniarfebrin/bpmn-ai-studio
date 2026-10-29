@@ -9,6 +9,7 @@ import {
   restoreCanvasPositions,
 } from '@/features/bpmn/canvasSync';
 import { applyGraphOps } from '@/lib/applyGraphOps';
+import { nudgeNewShapes } from '@/lib/applyGraphOps/nudgeShapes';
 import { semanticMismatches } from '@/lib/applyVerify';
 import { isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import { markProgrammaticCanvasXml, saveCanvasDraftIfManual } from '@/lib/canvasDraftStorage';
@@ -25,6 +26,7 @@ vi.mock('@/features/bpmn/canvasSync', () => ({
   restoreCanvasPositions: vi.fn(),
 }));
 vi.mock('@/lib/applyGraphOps', () => ({ applyGraphOps: vi.fn() }));
+vi.mock('@/lib/applyGraphOps/nudgeShapes', () => ({ nudgeNewShapes: vi.fn() }));
 vi.mock('@/lib/applyVerify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/applyVerify')>()),
   semanticMismatches: vi.fn(),
@@ -307,6 +309,39 @@ describe('layout policy: arranged diagram, and auto-layout fell back to the simp
     expect(renderToModeler).toHaveBeenCalledOnce();
     expect(isArrangedByHand()).toBe(true);
     expect(shown()).toBe('Order process');
+  });
+
+  it('checks the full render and moves the new shapes off the kept ones instead of leaving the overlap', async () => {
+    const { ctx, run } = setup();
+    vi.mocked(applyGraphOps).mockResolvedValue(false);
+
+    await run(insertion());
+
+    expect(layoutRegressions).toHaveBeenCalledOnce();
+    expect(nudgeNewShapes).toHaveBeenCalledWith(ctx.modeler, ['a']);
+    // The nudge is a placement, not a tidy: positions stay, no second render, no banner.
+    expect(renderToModeler).toHaveBeenCalledOnce();
+    expect(isArrangedByHand()).toBe(true);
+  });
+
+  it('leaves the new shapes alone when the full render has no new overlap', async () => {
+    vi.mocked(layoutRegressions).mockResolvedValue([]);
+    const { run } = setup();
+    vi.mocked(applyGraphOps).mockResolvedValue(false);
+
+    await run(insertion());
+
+    expect(layoutRegressions).toHaveBeenCalledOnce();
+    expect(nudgeNewShapes).not.toHaveBeenCalled();
+  });
+
+  it('does not tidy the incremental replay into the grid either', async () => {
+    const { run } = setup();
+
+    await run(insertion());
+
+    expect(renderToModeler).not.toHaveBeenCalled();
+    expect(nudgeNewShapes).not.toHaveBeenCalled();
   });
 });
 
