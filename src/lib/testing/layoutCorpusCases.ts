@@ -17,6 +17,8 @@ export interface CorpusCase {
 }
 
 export const RANDOM_SEEDS = 200;
+// Seeds past RANDOM_SEEDS that once showed a hard defect in a 1500-seed sweep.
+const PINNED_SEEDS = [320, 897, 1076, 1133, 1235];
 
 // Every graph the layout corpus covers: templates (EN and ID), fixtures that import, the
 // hand-built audit diagrams (loops, subprocesses, pools with message flows, ...), the eval bases
@@ -40,6 +42,7 @@ export async function corpusCases(root: string, seeds = RANDOM_SEEDS): Promise<C
   const bases = JSON.parse(readFileSync(join(root, 'eval/bases.json'), 'utf8')) as Record<string, unknown>;
   for (const [key, graph] of Object.entries(bases)) cases.push({ name: `base ${key}`, graph: RichGraph.parse(graph) });
   for (let seed = 1; seed <= seeds; seed++) cases.push({ name: `seed ${seed}`, graph: corpusGraph(seed) });
+  for (const seed of PINNED_SEEDS.filter((s) => s > seeds)) cases.push({ name: `seed ${seed}`, graph: corpusGraph(seed) });
   return cases;
 }
 

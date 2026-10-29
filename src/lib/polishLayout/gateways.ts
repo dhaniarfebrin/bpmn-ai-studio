@@ -23,7 +23,8 @@ const DOCK = 12;
 // stretch of line and look merged. All but the straightest branch leave by the top or bottom
 // vertex instead, with one bend, or by a free left or right vertex over a Z, and a merge gateway
 // gets the same on its incoming side. When no vertex is free, the branch docks on the slanted
-// edge beside a vertex, so it runs next to the other one instead of on it.
+// edge beside a vertex, so it runs next to the other one instead of on it: as an L or Z of its
+// own, or else on its old route with only the shared first segment moved beside the sibling's.
 
 // `off` slides the dock along the slanted edge: the point on the outline of the diamond at
 // that distance from the vertex line.
@@ -55,6 +56,23 @@ function zRoute(g: Shape, other: Shape, off = 0): Pt[] | null {
   const to = { x: east ? other.box.x : right(other.box), y };
   const x = Math.round((from.x + to.x) / 2);
   return [from, { x, y: gy }, { x, y }, to];
+}
+
+// The same route with its first segment moved to a dock beside the vertex it leaves, parallel to
+// the sibling it shared that segment with; the rest of the route stays.
+function besideRoute(g: Shape, pts: Pt[], off: number): Pt[] | null {
+  if (pts.length < 3) return null;
+  const [p0, p1, p2] = pts;
+  const flat = Math.abs(p0.y - p1.y) < 0.5;
+  if (flat === Math.abs(p1.y - p2.y) < 0.5) return null;
+  if (flat) {
+    const dx = inset(g.box.width / 2, g.box.height / 2, off);
+    const from = { x: midX(g.box) + (p0.x > midX(g.box) ? dx : -dx), y: midY(g.box) + off };
+    return [from, { x: p1.x, y: from.y }, ...pts.slice(2)];
+  }
+  const dy = inset(g.box.height / 2, g.box.width / 2, off);
+  const from = { x: midX(g.box) + off, y: midY(g.box) + (p0.y > midY(g.box) ? dy : -dy) };
+  return [from, { x: from.x, y: p1.y }, ...pts.slice(2)];
 }
 
 // The vertices, or the docks beside them (on the side of the other shape first).
@@ -127,6 +145,10 @@ function spread(plane: Plane, gateway: Shape, group: Edge[], keep: Edge, leaving
   for (const edge of group) {
     const other = leaving ? edge.target : edge.source;
     const routes = other && other !== gateway ? candidates(gateway, other, docks) : [];
+    if (docks) {
+      const pts = atGateway(edge, leaving);
+      routes.push(...[DOCK, -DOCK].map((off) => besideRoute(gateway, pts, off)).filter((r): r is Pt[] => !!r));
+    }
     if (edge !== keep && routes.some((route) => reroute(plane, edge, route, leaving))) moved += 1;
   }
   return moved;

@@ -1,7 +1,7 @@
 {
   "labelOverLabel": 0,
-  "labelOverEdge": 3,
-  "gatewaySharedLines": 15,
-  "crossings": 127,
-  "bends": 1598
+  "labelOverEdge": 0,
+  "gatewaySharedLines": 6,
+  "crossings": 135,
+  "bends": 1670
 }

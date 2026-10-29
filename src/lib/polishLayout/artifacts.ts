@@ -1,12 +1,14 @@
 import { bottom, contains, inflate, midX, midY, overlaps, right, routeHits, routesOverlap, type Box, type Pt } from './geometry';
-import { placeLabel, type Edge, type Plane, type Shape } from './model';
+import { labelSpot } from './labels';
+import { labelledShape, placeLabel, type Edge, type Plane, type Shape } from './model';
 
 // bpmn-auto-layout places data objects, data stores and text annotations once the flows are
 // routed, a fixed gap above or below their step, and draws the association from middle to middle.
-// A flow that leaves that side of the step can then run through the artifact, and an artifact set
-// off to the side gets a slanted association. Such an artifact first keeps its place with a
-// straight association, else moves to the first free spot beside its step (below, above, right,
-// left, a little further out each round) with a straight association. No free spot: it stays.
+// A flow that leaves that side of the step can then run through the artifact, an artifact set off
+// to the side gets a slanted association, and its name may find no free spot. Such an artifact
+// first keeps its place with a straight association, else moves to the first free spot beside its
+// step (below, above, right, left, a little further out each round) with a straight association.
+// No free spot: it stays.
 
 const ARTIFACTS = ['bpmn:DataObjectReference', 'bpmn:DataStoreReference', 'bpmn:TextAnnotation'];
 const GAPS = [20, 40, 60, 80];
@@ -85,12 +87,14 @@ function fits(plane: Plane, art: Shape, link: Edge, owner: Shape, box: Box, line
   );
 }
 
-// The artifact is in the way of a flow, on a shape, or hangs on a slanted or blocked association.
+// The artifact is in the way of a flow, on a shape, hangs on a slanted or blocked association, or
+// has no room for its name.
 function misplaced(plane: Plane, art: Shape, link: Edge, owner: Shape): boolean {
   return (
     diagonal(link.pts) ||
     blocks(plane, art, art.box).some((s) => overlaps(art.box, s.box) || (s !== owner && routeHits(link.pts, s.box))) ||
-    plane.edges.some((e) => e !== link && routeHits(e.pts, art.box))
+    plane.edges.some((e) => e !== link && routeHits(e.pts, art.box)) ||
+    (labelledShape(art) && !labelSpot(plane, art))
   );
 }
 
@@ -101,8 +105,14 @@ function settle(plane: Plane, art: Shape, link: Edge, owner: Shape): void {
     const line = straightLink(box, owner);
     if (!line || !fits(plane, art, link, owner, box, line)) continue;
     const [dx, dy] = [box.x - art.box.x, box.y - art.box.y];
-    art.box.x = box.x;
-    art.box.y = box.y;
+    art.box.x += dx;
+    art.box.y += dy;
+    // A named artifact also needs room for its name there.
+    if (labelledShape(art) && !labelSpot(plane, art)) {
+      art.box.x -= dx;
+      art.box.y -= dy;
+      continue;
+    }
     // Its label moves along; placing the labels later may find it a better spot.
     const label = plane.pending.get(art.id);
     if (label) {

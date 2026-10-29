@@ -1,18 +1,18 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { settleArtifacts } from './polishLayout/artifacts';
 import { untangleGateways } from './polishLayout/gateways';
-import { clashingLabels, placeShapeLabels } from './polishLayout/labels';
+import { clashingLabels, placeEdgeLabels, placeShapeLabels } from './polishLayout/labels';
 import { readPlanes, writeBack, type Moddle } from './polishLayout/model';
 import { clearGrazingEdges } from './polishLayout/nudge';
 import { validateLayoutXml } from './layoutValidate';
 
 // Finishing touches for bpmn-auto-layout output, after the pools are back in order: labels of
-// events, gateways and data objects get room that matches their text, and the branches of a
-// gateway no longer share a line; data objects and annotations get out of the way of flows, and a
-// flow that grazes a shape moves off it. A result with a label on a shape, edge or label that was
-// clear before, or that validateLayoutXml likes less than the input, is dropped (first the
-// re-routed branches, then those repairs, then everything), and input it cannot read comes back
-// unchanged.
+// events, gateways and data objects get room that matches their text, a flow name on a line or
+// shape moves beside its flow, and the branches of a gateway no longer share a line; data
+// objects and annotations get out of the way of flows, and a flow that grazes a shape moves off
+// it. A result with a label on a shape, edge or label that was clear before, or that
+// validateLayoutXml likes less than the input, is dropped (first the re-routed branches, then
+// those repairs, then everything), and input it cannot read comes back unchanged.
 
 async function issueKeys(xml: string): Promise<Set<string>> {
   const { issues } = await validateLayoutXml(xml);
@@ -30,6 +30,7 @@ async function attempt(xml: string, branches: boolean, repairs: boolean): Promis
       clearGrazingEdges(plane);
     }
     if (branches) untangleGateways(plane);
+    placeEdgeLabels(plane);
     placeShapeLabels(plane);
   }
   if (planes.some((plane, i) => [...clashingLabels(plane)].some((id) => !clashed[i].has(id)))) return null;
