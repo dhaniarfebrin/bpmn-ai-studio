@@ -59,11 +59,7 @@ export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
   const neutral = notice.kind === 'no-change';
 
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="absolute top-20 left-1/2 z-30 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2"
-    >
+    <div role="status" aria-live="polite" className="w-full" data-testid="completion-toast">
       <div
         className={`flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-lg ${neutral ? 'border-slate-200' : 'border-emerald-200'}`}
       >

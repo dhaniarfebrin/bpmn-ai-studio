@@ -41,9 +41,12 @@ export function FloatingResponsePanel({ messages, isLoading, progress, onPickOpt
   if (messages.length === 0 && !isLoading) return null;
 
   return (
-    <div className="absolute bottom-4 left-4 z-10 w-80 max-w-[calc(100vw-2rem)]">
+    <div
+      className={`chat-panel pointer-events-auto flex min-h-0 flex-col items-start ${expanded ? 'chat-panel-open' : ''}`}
+      data-testid="assistant-panel"
+    >
       {expanded ? (
-        <div className="bg-white border border-slate-200 rounded-xl shadow-lg flex flex-col max-h-[65vh]">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-lg chat-panel-body flex flex-col min-h-0 w-full">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200 flex-shrink-0">
             <div className="flex items-center gap-2">

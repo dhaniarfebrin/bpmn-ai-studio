@@ -12,8 +12,8 @@ interface EmptyStateProps {
 export function EmptyState({ onPick, onTemplate }: EmptyStateProps) {
   const t = useT();
   return (
-    <div className="pointer-events-none absolute bottom-44 left-1/2 z-10 -translate-x-1/2 w-[min(640px,calc(100vw-2rem))]">
-      <div className="pointer-events-auto max-h-[calc(100vh-14rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
+    <div className="pointer-events-none mx-auto mb-6 flex min-h-0 w-full max-w-[640px] flex-col">
+      <div className="pointer-events-auto min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
         <h2 className="text-base font-semibold text-slate-900">{t('empty.heading')}</h2>
         <div className="mt-3 space-y-2">
           {EXAMPLES.map((key) => {

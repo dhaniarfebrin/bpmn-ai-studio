@@ -5,6 +5,7 @@ import { FloatingPromptCard } from './components/FloatingPromptCard';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CompletionToast } from './components/CompletionToast';
 import { EmptyState } from './components/EmptyState';
+import { Notice } from '@/components/notices';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
 import { formatCost } from '@/lib/modelPricing';
@@ -48,67 +49,77 @@ export function ChatWindow() {
 
   return (
     <>
-      <CompletionToast
-        notice={state.completion}
-        onDismiss={actions.dismissCompletion}
-      />
-
-      {!hasGraph && !state.isLoading && (
-        <EmptyState
-          onPick={(text) => {
-            actions.setInput(text);
-            inputRef.current?.focus();
-          }}
-          onTemplate={(id) => void actions.loadTemplate(id)}
-        />
+      {state.completion && (
+        <Notice order={2}>
+          <CompletionToast
+            notice={state.completion}
+            onDismiss={actions.dismissCompletion}
+          />
+        </Notice>
       )}
-
-      <FloatingResponsePanel
-        messages={state.messages}
-        isLoading={state.isLoading}
-        progress={state.progress}
-        onPickOption={(prompt, option) =>
-          void actions.pickOption(prompt, option, focusInput)
-        }
-      />
 
       <ConfirmDialog
         request={state.confirmRequest}
         onResolve={actions.resolveConfirmation}
       />
 
-      <FloatingPromptCard
-        input={state.input}
-        setInput={actions.setInput}
-        selectedModel={state.selectedModel}
-        setSelectedModel={actions.setSelectedModel}
-        isLoading={state.isLoading}
-        progress={state.progress}
-        onCancel={actions.cancel}
-        isConfigured={state.isConfigured}
-        defaultModel={state.defaultModel}
-        availableModels={state.availableModels}
-        modelListFallback={state.modelsFromFallback}
-        snapshotCount={state.snapshotCount}
-        canRedo={state.canRedo}
-        usageLabel={usageLabel}
-        costLabel={costLabel}
-        onRestore={() => void actions.restorePrevious()}
-        onRedo={() => void actions.redoPrevious()}
-        onSubmit={handleSubmit}
-        inputRef={inputRef}
-        attachment={state.attachment}
-        vision={state.vision}
-        onAttach={actions.attachImage}
-        onRemoveAttachment={actions.removeAttachment}
-        error={state.error}
-        renderError={state.renderError}
-        blockedMessage={state.blockedMessage}
-        lastFailedInput={state.lastFailedInput}
-        onRetry={actions.handleRetry}
-        onDismissRenderError={handleDismissRenderError}
-        onDismissBlocked={() => actions.setBlockedMessage(null)}
-      />
+      {/* Bottom of the canvas overlay: examples above, then the assistant panel beside (wide canvas) or above (narrow) the prompt card, so none covers another. */}
+      <div className="pointer-events-none flex min-h-0 w-full flex-1 flex-col justify-end gap-2">
+        {!hasGraph && !state.isLoading && (
+          <EmptyState
+            onPick={(text) => {
+              actions.setInput(text);
+              inputRef.current?.focus();
+            }}
+            onTemplate={(id) => void actions.loadTemplate(id)}
+          />
+        )}
+
+        <div className="chat-row">
+          <FloatingResponsePanel
+            messages={state.messages}
+            isLoading={state.isLoading}
+            progress={state.progress}
+            onPickOption={(prompt, option) =>
+              void actions.pickOption(prompt, option, focusInput)
+            }
+          />
+
+          <FloatingPromptCard
+            input={state.input}
+            setInput={actions.setInput}
+            selectedModel={state.selectedModel}
+            setSelectedModel={actions.setSelectedModel}
+            isLoading={state.isLoading}
+            progress={state.progress}
+            onCancel={actions.cancel}
+            isConfigured={state.isConfigured}
+            defaultModel={state.defaultModel}
+            availableModels={state.availableModels}
+            modelListFallback={state.modelsFromFallback}
+            snapshotCount={state.snapshotCount}
+            canRedo={state.canRedo}
+            usageLabel={usageLabel}
+            costLabel={costLabel}
+            onRestore={() => void actions.restorePrevious()}
+            onRedo={() => void actions.redoPrevious()}
+            onSubmit={handleSubmit}
+            inputRef={inputRef}
+            attachment={state.attachment}
+            vision={state.vision}
+            onAttach={actions.attachImage}
+            onRemoveAttachment={actions.removeAttachment}
+            error={state.error}
+            renderError={state.renderError}
+            blockedMessage={state.blockedMessage}
+            lastFailedInput={state.lastFailedInput}
+            onRetry={actions.handleRetry}
+            onDismissError={() => actions.setError(null)}
+            onDismissRenderError={handleDismissRenderError}
+            onDismissBlocked={() => actions.setBlockedMessage(null)}
+          />
+        </div>
+      </div>
     </>
   );
 }

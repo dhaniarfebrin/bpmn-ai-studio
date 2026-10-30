@@ -37,6 +37,7 @@ function renderCard(vision: Vision, availableModels: ModelOption[] = [], blocked
       blockedMessage={blockedMessage}
       lastFailedInput={null}
       onRetry={vi.fn()}
+      onDismissError={vi.fn()}
       onDismissRenderError={vi.fn()}
       onDismissBlocked={vi.fn()}
     />,

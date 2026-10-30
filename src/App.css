@@ -1,1 +1,51 @@
 /* App styles */
+
+/* The floating layer over the canvas is a size container: the chat sizes itself to the canvas area,
+   which shrinks when the properties panel is open, not to the viewport. */
+.canvas-overlay {
+  container: canvas-overlay / inline-size;
+}
+
+/* Narrow canvas: the assistant panel stacks above the prompt card, short so the diagram stays visible. */
+.chat-row {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.chat-panel,
+.chat-card {
+  width: 100%;
+  max-width: 45rem;
+  margin-inline: auto;
+}
+.chat-panel-body {
+  max-height: min(16rem, 35vh);
+}
+
+/* Wide canvas: the panel sits left of the prompt card, so neither covers the other and the middle
+   of the canvas stays clear. */
+@container canvas-overlay (min-width: 45rem) {
+  .chat-row {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .chat-panel {
+    width: auto;
+    margin-inline: 0;
+    flex: none;
+  }
+  .chat-panel-open {
+    width: 20rem;
+  }
+  .chat-panel-body {
+    max-height: min(28rem, 40vh);
+  }
+  .chat-card {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-inline: 0;
+  }
+}

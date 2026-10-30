@@ -498,4 +498,6 @@ export const en = {
   'placeholder.kind.signal': 'signal',
   'placeholder.kind.condition': 'branch condition',
   'placeholder.kind.default': 'default branch',
+  // fix/ux-layout
+  'target.blocked.dismiss': 'Dismiss engine message',
 } as const;

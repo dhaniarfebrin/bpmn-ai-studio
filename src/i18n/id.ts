@@ -513,4 +513,6 @@ export const id: Record<keyof typeof en, string> = {
   'placeholder.kind.signal': 'sinyal',
   'placeholder.kind.condition': 'kondisi cabang',
   'placeholder.kind.default': 'cabang default',
+  // fix/ux-layout
+  'target.blocked.dismiss': 'Tutup pesan mesin',
 };
