@@ -8,15 +8,16 @@ import { normalizeRichGraph } from './richGraphNormalize';
 import type { RichGraph } from './richGraphSchema';
 import { richGraphToRenderGraph } from './richGraphToRender';
 
-// Containers the canvas is missing: pools by name (the renderer rewrites pool
-// ids), lanes by id. Extra containers are not reported: the renderer adds
+// Containers the canvas is missing: pools by id or name (a canvas drawn before the renderer kept
+// pool ids has them under other ids), lanes by id. Extra containers are not reported: the renderer adds
 // its own (a default lane for an empty pool, a pool around a lone process).
 function missingContainers(live: RichGraph, expected: RichGraph): string[] {
   const liveNames = (live.pools ?? []).map((pool) => pool.name);
+  const livePools = new Set((live.pools ?? []).map((pool) => pool.id));
   const liveLanes = new Set((live.lanes ?? []).map((lane) => lane.id));
   return [
     ...(expected.pools ?? [])
-      .filter((pool) => !liveNames.includes(pool.name))
+      .filter((pool) => !livePools.has(pool.id) && !liveNames.includes(pool.name))
       .map((pool) => `canvas: pool "${pool.name}" missing`),
     ...(expected.lanes ?? [])
       .filter((lane) => !liveLanes.has(lane.id))

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
 
-const participants = (page: Page) => page.locator('g.djs-shape[data-element-id^="Participant"]');
+const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 // The pool's own label, not the text of the lanes and tasks nested inside it.
 const participantLabel = (page: Page, name: string) =>

@@ -207,4 +207,17 @@ describe('freezeOutOfScope', () => {
     freezeOutOfScope(base(), result, { elements: [], containers: false }, []);
     expect(result).toEqual(snapshot);
   });
+
+  it('does not count engine data merged back into the result as a change the model made', () => {
+    const stored = base();
+    stored.process.processId = 'loan_process';
+    stored.pools![0].processId = 'shop_process';
+    stored.pools![0].ext = { attrs: { 'x:note': 'kept' } };
+    stored.pools![0].processExt = { attrs: { 'x:proc': 'kept' } };
+    // The model saw the graph without those slots; the merge puts them back before the freeze.
+    const result = structuredClone(stored);
+    const outcome = freezeOutOfScope(stored, result, { elements: ['review'], containers: false }, []);
+    expect(outcome.frozen).toEqual([]);
+    expect(outcome.graph.process.processId).toBe('loan_process');
+  });
 });

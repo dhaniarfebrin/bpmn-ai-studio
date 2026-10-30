@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { openApp } from './helpers';
+import { PARTICIPANT_SELECTOR, openApp } from './helpers';
 
 const SKETCH = path.resolve('e2e/fixtures/sketch.png');
 
@@ -41,7 +41,7 @@ test('an image of a process next to an external party is stored with the process
   await page.locator('textarea[placeholder^="Describe"]').fill('mock-black-box');
   await page.getByRole('button', { name: 'Send prompt' }).click();
 
-  await expect(page.locator('g.djs-shape[data-element-id^="Participant"]')).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(PARTICIPANT_SELECTOR)).toHaveCount(2, { timeout: 20_000 });
   const stored = await page.evaluate(() => {
     const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
     return {

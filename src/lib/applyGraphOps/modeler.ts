@@ -89,8 +89,8 @@ export function businessObjectOf(element: unknown): unknown {
     : undefined;
 }
 
-// The renderer names participant shapes Participant_N, so a RichGraph pool id
-// must fall back to the participant with the matching name.
+// The renderer gives a participant its pool's id; a canvas drawn before that (ids Participant_N)
+// is still found through the participant with the matching name.
 export function resolveEndpoint(
   registry: ElementRegistryLike,
   pools: RichGraph['pools'],

@@ -132,8 +132,8 @@ test('imports pools the layout library would reorder and keeps the declared orde
     .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
     .toBe(true);
 
-  const first = await page.locator('[data-element-id="Participant_1"] .djs-visual rect').first().boundingBox();
-  const second = await page.locator('[data-element-id="Participant_2"] .djs-visual rect').first().boundingBox();
+  const first = await page.locator('[data-element-id="P1"] .djs-visual rect').first().boundingBox();
+  const second = await page.locator('[data-element-id="P2"] .djs-visual rect').first().boundingBox();
   expect(first && second && first.y < second.y).toBe(true);
   await expect(page.locator('.bg-amber-50')).toHaveCount(0);
   await expect(page.locator('.bg-red-50')).toHaveCount(0);

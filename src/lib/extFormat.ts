@@ -162,7 +162,9 @@ const SCOPE = ['flowElements', 'artifacts'];
  * `graphToXml.ts`), per moddle type. Residual = everything else, so
  * residual and owned never overlap. `documentation` and `extensionElements` are
  * deliberately absent: they stay in `ext` until first-class fields take them.
- * `incoming`/`outgoing` are listed because the exporter regenerates them.
+ * `incoming`/`outgoing` are listed because the exporter regenerates them. The `name` of a
+ * Process and of a DataObject is not: the exporter writes neither (the process name RichGraph
+ * has is the diagram's title, the data object's name is its reference's), so each stays in `ext`.
  * Keys are moddle types, so nested children (event definitions, loops,
  * expressions) have entries too.
  */
@@ -198,10 +200,10 @@ export const OWNED: Readonly<Record<string, readonly string[] | undefined>> = {
   'bpmn:Lane': ['id', 'name', 'flowNodeRef', 'childLaneSet'],
   'bpmn:LaneSet': ['id', 'lanes'],
   'bpmn:Collaboration': ['id', 'name', 'participants', 'messageFlows', 'artifacts'],
-  'bpmn:DataObject': ['id', 'name'],
+  'bpmn:DataObject': ['id'],
   'bpmn:DataStore': ['id', 'name'],
   'bpmn:Participant': ['id', 'name', 'processRef'],
-  'bpmn:Process': ['id', 'name', ...SCOPE, 'laneSets'],
+  'bpmn:Process': ['id', ...SCOPE, 'laneSets'],
   // Nested children RichGraph owns.
   'bpmn:MessageEventDefinition': ['id'],
   'bpmn:SignalEventDefinition': ['id'],

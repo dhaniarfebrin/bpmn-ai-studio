@@ -1,3 +1,4 @@
+import { reservedIds } from './containerIds';
 import { placeProcessExt } from './extMerge';
 import type { RichGraph, RichGraphPool } from './richGraphSchema';
 
@@ -15,6 +16,7 @@ export function addPoolForBlackBoxes(graph: RichGraph): string | undefined {
     ...graph.flows.map((flow) => flow.id),
     ...(graph.lanes ?? []).map((lane) => lane.id),
     ...pools.map((pool) => pool.id),
+    ...reservedIds(graph),
   ]);
   const base = `Pool_${graph.process.id}`;
   let id = base;

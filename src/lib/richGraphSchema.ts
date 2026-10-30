@@ -115,6 +115,9 @@ const Process = z.object({
   name: z.string(),
   kind: z.enum(['process', 'collaboration']),
   goal: z.string().optional(),
+  // Id of the bpmn:process itself (the key an engine deploys it under), while the graph has no
+  // pool. Once it has one the process belongs to a pool and the id is that pool's `processId`.
+  processId: z.string().optional(),
   // Data of the bpmn:process itself, while the graph has no pool. Once it has one the
   // process belongs to a pool and its data moves to that pool's `processExt`.
   ext: Ext.optional(),

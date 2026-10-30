@@ -226,3 +226,24 @@ describe('importBpmnXml reports what it skipped', () => {
     expect(graph.collaborationExt).toBeUndefined();
   });
 });
+
+describe('importBpmnXml process id', () => {
+  const wrap = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D" targetNamespace="http://bpmn.io/schema/bpmn">${body}</bpmn:definitions>`;
+
+  it('a process without pool keeps its id in process.processId, with its name in ext', async () => {
+    const { graph } = await importBpmnXml(wrap('<bpmn:process id="loan_process" name="Granting Loans"><bpmn:task id="T" /></bpmn:process>'), 'a.bpmn');
+    expect(graph.process).toMatchObject({ id: 'loan_process', processId: 'loan_process', name: 'Granting Loans' });
+    expect(graph.process.ext).toEqual({ props: { name: 'Granting Loans' } });
+  });
+
+  it('with pools the id is on the pool and the process has none', async () => {
+    const { graph } = await importBpmnXml(
+      wrap('<bpmn:collaboration id="C"><bpmn:participant id="Pa" name="A" processRef="loan_process" /></bpmn:collaboration><bpmn:process id="loan_process"><bpmn:task id="T" /></bpmn:process>'),
+      'b.bpmn',
+    );
+    expect(graph.process.processId).toBeUndefined();
+    expect(graph.pools?.[0]).toMatchObject({ id: 'Pa', processId: 'loan_process' });
+  });
+});
+

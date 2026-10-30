@@ -34,12 +34,12 @@ describe('black-box pools: import and emit', () => {
     const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph()).graph));
     const { participants, shapes } = await participantShapes(xml);
     expect(participants.map((p) => [p.id, p.name, !!p.processRef])).toEqual([
-      ['Participant_1', 'Shop', true],
-      ['Participant_2', 'Client', false],
+      ['pool_shop', 'Shop', true],
+      ['pool_client', 'Client', false],
     ]);
     expect(xml.match(/<bpmn:process /g)).toHaveLength(1);
-    const shop = shapes.get('Participant_1')!;
-    const box = shapes.get('Participant_2')!;
+    const shop = shapes.get('pool_shop')!;
+    const box = shapes.get('pool_client')!;
     expect(box.x).toBe(shop.x);
     expect(box.width).toBe(shop.width);
     expect(box.height).toBe(80);
@@ -64,12 +64,12 @@ describe('black-box pools: import and emit', () => {
     });
     const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(input).graph));
     const { ids, shapes } = await participantShapes(xml);
-    expect(ids).toEqual(['Participant_1', 'Participant_2', 'Participant_3']);
+    expect(ids).toEqual(['pool_client', 'pool_shop', 'pool_bank']);
     const ys = ids.map((id) => shapes.get(id)!.y);
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     const bottom = (id: string) => shapes.get(id)!.y + shapes.get(id)!.height;
-    expect(bottom('Participant_1')).toBeLessThanOrEqual(shapes.get('Participant_2')!.y);
-    expect(bottom('Participant_2')).toBeLessThanOrEqual(shapes.get('Participant_3')!.y);
+    expect(bottom('pool_client')).toBeLessThanOrEqual(shapes.get('pool_shop')!.y);
+    expect(bottom('pool_shop')).toBeLessThanOrEqual(shapes.get('pool_bank')!.y);
     const imported = (await importBpmnXml(xml, 'canvas.bpmn')).graph;
     expect(imported.pools?.map((pool) => [pool.name, !!pool.blackBox])).toEqual([
       ['Client', true],

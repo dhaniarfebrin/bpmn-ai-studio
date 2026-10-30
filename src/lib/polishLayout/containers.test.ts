@@ -40,7 +40,7 @@ describe('fitContainers (through the auto-layout pipeline)', () => {
   it('gives all pools one left edge and one width, and keeps start labels off the lane header', async () => {
     const { xml } = await renderCase(RichGraph.parse(hand['mp1-shop-courier']));
     const b = await boxes(xml);
-    const pools = ['Participant_1', 'Participant_2', 'Participant_3'].map((id) => b.get(id)!);
+    const pools = ['p_cust', 'p_shop', 'p_cour'].map((id) => b.get(id)!);
     expect(new Set(pools.map((p) => `${p.x}/${p.width}`)).size).toBe(1);
     expect(await containerDefects(xml)).toEqual([]);
   });

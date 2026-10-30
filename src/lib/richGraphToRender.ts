@@ -1,5 +1,6 @@
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 import type { RenderGraph } from './graphToXml';
+import { resolveContainerIds } from './containerIds';
 import { normalizeRichGraph } from './richGraphNormalize';
 
 const X_START = 2;
@@ -180,11 +181,19 @@ export function richGraphToRenderGraph(rich: RichGraph): RenderGraph {
   }));
 
   const hasCollaboration = g.process.kind === 'collaboration' || (g.pools?.length ?? 0) > 0;
+  const containerIds = resolveContainerIds(g);
 
   return {
     processName: g.process.name,
     hasCollaboration,
-    pools: (g.pools ?? []).map(p => ({ id: p.id, name: p.name, ...(p.blackBox ? { blackBox: true } : {}) })),
+    processId: containerIds.process,
+    pools: (g.pools ?? []).map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      ...(p.blackBox ? { blackBox: true } : {}),
+      participantId: containerIds.participants[i],
+      ...(containerIds.processes[i] === undefined ? {} : { processId: containerIds.processes[i] }),
+    })),
     lanes: (g.lanes ?? []).map(l => ({ id: l.id, name: l.name, order: l.order, poolId: l.poolId, parentLaneId: l.parentLaneId })),
     nodes: g.elements.map(el => ({
       id: el.id,

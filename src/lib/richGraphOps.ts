@@ -9,6 +9,7 @@ import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
 import { dropOpaqueFromOp } from './richGraphStrip';
+import { reservedIds } from './containerIds';
 import { mergeOpaque } from './extMerge';
 import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
@@ -134,8 +135,10 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   const flows = next.flows;
   const pools = (next.pools ??= []);
   const lanes = (next.lanes ??= []);
+  // Process ids and root element ids (messages, signals...) are ids too; the model never sees them.
+  const reserved = reservedIds(current);
   const takenId = (id: string) =>
-    [elements, flows, lanes, pools].some((list) => list.some((item) => item.id === id));
+    reserved.has(id) || [elements, flows, lanes, pools].some((list) => list.some((item) => item.id === id));
   const findPool = (kind: string, id: string) =>
     pools.find((pool) => pool.id === id) ?? fail(`${kind}: missing pool ${id}`);
   const findLane = (kind: string, id: string) =>
@@ -154,7 +157,7 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         break;
       }
       case 'create-element': {
-        if (elements.some((item) => item.id === op.element.id)) {
+        if (elements.some((item) => item.id === op.element.id) || reserved.has(op.element.id)) {
           fail(`create-element: duplicate element ${op.element.id}`);
         }
         elements.push(structuredClone(op.element));
@@ -167,7 +170,7 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         break;
       }
       case 'create-flow': {
-        if (flows.some((item) => item.id === op.flow.id)) {
+        if (flows.some((item) => item.id === op.flow.id) || reserved.has(op.flow.id)) {
           fail(`create-flow: duplicate flow ${op.flow.id}`);
         }
         flows.push(structuredClone(op.flow));

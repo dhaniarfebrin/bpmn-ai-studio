@@ -33,7 +33,9 @@ describe('importBpmnXml unnamed participant', () => {
     expect(validateGraphSemantics(normalized).filter((i) => i.severity === 'error')).toEqual([]);
     const xml = graphToXml(richGraphToRenderGraph(normalized));
     expect(xml.match(/<bpmn:participant /g)).toHaveLength(2);
-    expect(xml).not.toContain('Process_manual');
+    // The process keeps its id, and the id does not leak into a name.
+    expect(xml).toContain('processRef="Process_manual"');
+    expect(xml).not.toContain('name="Process_manual"');
   });
 
   it('keeps pool and lane names empty through render and re-import', async () => {

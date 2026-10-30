@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_LANES_FIXTURE, chatLength, importCoverage, openApp, send, submit, waitAssistant } from './helpers';
+import { NESTED_LANES_FIXTURE, PARTICIPANT_SELECTOR, chatLength, importCoverage, openApp, send, submit, waitAssistant } from './helpers';
 
 const shape = (page: Page, id: string) => page.locator(`.djs-element[data-element-id="${id}"]`).first();
 const marked = (page: Page) => page.locator('.djs-container .djs-element.ai-changed');
@@ -70,17 +70,17 @@ test('a pool added and then renamed is marked, and restore shows no marks', asyn
   await send(page, 'add an empty pool called Client');
   await page.getByRole('dialog').getByRole('button', { name: 'Apply change' }).click();
   await waitAssistant(page, before);
-  await expect(shape(page, 'Participant_2')).toHaveClass(/ai-changed/);
+  await expect(shape(page, 'pool_client')).toHaveClass(/ai-changed/);
   expect(await lastReply(page)).toMatch(/\nChanged: .*Added pool "Client"/);
 
   await submit(page, 'rename the pool Client to Customer');
-  await expect(shape(page, 'Participant_2')).toHaveClass(/ai-changed/);
-  await expect(shape(page, 'Participant_1')).not.toHaveClass(/ai-changed/);
+  await expect(shape(page, 'pool_client')).toHaveClass(/ai-changed/);
+  await expect(shape(page, 'pool_main')).not.toHaveClass(/ai-changed/);
 
   await page.getByRole('button', { name: /^Undo last AI change/ }).click();
   const restore = page.getByRole('dialog');
   await restore.getByRole('button', { name: 'Restore diagram' }).click();
   await expect(restore).toBeHidden();
-  await expect(page.locator('g.djs-shape[data-element-id^="Participant"]').filter({ hasText: 'Client' })).toHaveCount(1);
+  await expect(page.locator(PARTICIPANT_SELECTOR).filter({ hasText: 'Client' })).toHaveCount(1);
   await expect(marked(page)).toHaveCount(0);
 });

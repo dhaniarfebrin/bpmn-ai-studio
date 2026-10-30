@@ -1,5 +1,6 @@
 import type { ModdleElement } from 'bpmn-moddle';
 import { createModdle } from './bpmnModdle';
+import { resolveContainerIds } from './containerIds';
 import { invalidKeyOf, isNCName, isQName, xmlFragmentError, type Ext } from './extFormat';
 import { placeProcessExt } from './extMerge';
 import type { RichGraph } from './richGraphSchema';
@@ -15,10 +16,10 @@ import type { RichGraph } from './richGraphSchema';
  * the diagram is still rendered. A graph without any of these slots comes back
  * as the same string, untouched.
  *
- * Elements are found by id, pools by position: the renderer writes participants
- * and processes as `Participant_N` / `Process_N` in pool order. `$ref` values are
- * resolved against every element of the document, `pool.id` and `pool.processId`
- * included.
+ * Elements are found by id. A pool's participant and process are found by the ids the renderer
+ * wrote for them (`resolveContainerIds`: `pool.id` and `pool.processId`, unless one had to be
+ * written under another name). `$ref` values are resolved against every element of the
+ * document; a ref to a pool or process id that was written under another name follows it.
  *
  * Meaning of the slots:
  * - `collaborationExt`: the collaboration, whatever the process holds.
@@ -329,11 +330,14 @@ function spliceRoots(xml: string, roots: string[]): string {
  * `graphToXml` (before or after layout; DI is carried through untouched).
  */
 export async function decorate(xml: string, graph: RichGraph): Promise<DecorateResult> {
-  if (!hasSlots(graph)) return { xml, lossy: [] };
+  // Ids the renderer had to write under another name are reported whatever else the graph holds.
+  const { notes } = resolveContainerIds(graph);
+  if (!hasSlots(graph)) return { xml, lossy: notes };
   try {
-    return await decorateXml(xml, graph);
+    const decorated = await decorateXml(xml, graph);
+    return { xml: decorated.xml, lossy: [...notes, ...decorated.lossy] };
   } catch (error) {
-    return { xml, lossy: [`ext data not written: ${message(error)}`] };
+    return { xml, lossy: [...notes, `ext data not written: ${message(error)}`] };
   }
 }
 
@@ -346,11 +350,14 @@ async function decorateXml(xml: string, source: RichGraph): Promise<DecorateResu
   const participants = (collaboration?.get('participants') as El[] | undefined) ?? [];
   const processes = rootElements.filter((root) => root.$type === 'bpmn:Process');
 
-  // RichGraph pool ids and process ids differ from the rendered ones; refs may use either.
+  // The renderer keeps pool and process ids; one it had to rename is still reachable by the graph's id.
   const aliases = new Map<string, El>();
   const pools = graph.pools ?? [];
+  const containerIds = resolveContainerIds(graph);
+  const participantOf = (i: number): El | undefined =>
+    participants.find((participant) => participant.id === containerIds.participants[i]);
   pools.forEach((pool, i) => {
-    const participant = participants[i];
+    const participant = participantOf(i);
     if (!participant) return;
     aliases.set(pool.id, participant);
     const process = participant.get('processRef') as El | undefined;
@@ -409,7 +416,7 @@ async function decorateXml(xml: string, source: RichGraph): Promise<DecorateResu
     lossy.push(`process ${graph.process.id}: ext not written, no pool holds the process`);
   }
   for (const [i, pool] of pools.entries()) {
-    const participant = participants[i];
+    const participant = participantOf(i);
     const process = participant?.get('processRef') as El | undefined;
     await apply(participant, pool.ext, `pool ${pool.id}`, 'no participant in the rendered XML');
     // A single pool without lanes renders as a bare process.

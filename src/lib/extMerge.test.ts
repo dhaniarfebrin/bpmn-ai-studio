@@ -307,3 +307,45 @@ describe('the process keeps its data when pools appear (T1)', () => {
     expect(placeProcessExt(graph)).toBe(graph);
   });
 });
+
+describe('the process id travels with the process', () => {
+  const lone = () =>
+    RichGraph.parse({
+      ...parts(),
+      pools: undefined,
+      lanes: [],
+      collaborationExt: undefined,
+      process: { id: 'P', name: 'P', kind: 'process', processId: 'loan_process' },
+      elements: [{ id: 'S', type: 'bpmn:StartEvent', name: 'Start' }],
+      flows: [],
+    });
+
+  it('a model result that echoes the graph gets processId back, and one that invents it loses it', () => {
+    const base = lone();
+    const echoed = mergeOpaque(base, { ...stripForEdit(base), process: { ...base.process, processId: 'invented' } }).graph;
+    expect(echoed.process.processId).toBe('loan_process');
+  });
+
+  it('moves to the first process pool when the graph gains pools, and stays on a pool the model kept', () => {
+    const base = lone();
+    const grown = RichGraph.parse({
+      ...stripForEdit(base),
+      process: { id: 'P', name: 'P', kind: 'collaboration' },
+      pools: [{ id: 'pool_box', name: 'Box', blackBox: true }, { id: 'pool_a', name: 'A' }],
+    });
+    const merged = mergeOpaque(base, grown).graph;
+    expect(merged.pools?.map((pool) => pool.processId)).toEqual([undefined, 'loan_process']);
+    expect(merged.process.processId).toBeUndefined();
+    // The stored graph, then edited again: the pool carries it.
+    const again = mergeOpaque(merged, stripForEdit(merged)).graph;
+    expect(again.pools?.[1].processId).toBe('loan_process');
+  });
+
+  it('placeProcessExt moves processId along with ext, and leaves a pool that has its own', () => {
+    const grown = RichGraph.parse({ ...lone(), process: { id: 'P', name: 'P', kind: 'collaboration', processId: 'loan_process' }, pools: [{ id: 'pool_a', name: 'A' }] });
+    expect(placeProcessExt(grown).pools?.[0].processId).toBe('loan_process');
+    const own = RichGraph.parse({ ...grown, pools: [{ id: 'pool_a', name: 'A', processId: 'own' }] });
+    expect(placeProcessExt(own)).toBe(own);
+  });
+});
+

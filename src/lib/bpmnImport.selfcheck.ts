@@ -238,14 +238,14 @@ const participantFlows = participantFlow.graph.flows.filter((flow) => flow.kind 
 assert.equal(participantFlows.length, 2, 'participant message flows imported');
 assert(participantFlow.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'p1' && flow.to === 't2'), 'participant source kept');
 const participantXmlOut = graphToXml(richGraphToRenderGraph(participantFlow.graph));
-assert(participantXmlOut.includes('<bpmn:messageFlow id="m1" sourceRef="Participant_1" targetRef="t2" />'), 'participant message flow emitted');
+assert(participantXmlOut.includes('<bpmn:messageFlow id="m1" sourceRef="p1" targetRef="t2" />'), 'participant message flow emitted');
 const participantRoundTrip = await importBpmnXml(participantXmlOut, 'participant-flow-roundtrip.bpmn');
 assert.equal(
   participantRoundTrip.graph.flows.filter((flow) => flow.kind === 'message').length,
   2,
   'participant message flows survive round-trip',
 );
-assert(participantRoundTrip.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'Participant_1'), 'participant endpoint survives round-trip');
+assert(participantRoundTrip.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'p1'), 'participant endpoint survives round-trip');
 
 const partialXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="ps"/><bpmn:task id="pt"/><bpmn:adHocSubProcess id="adhoc"/><bpmn:sequenceFlow id="pf1" sourceRef="ps" targetRef="pt"/><bpmn:sequenceFlow id="pf2" sourceRef="pt" targetRef="adhoc"/></bpmn:process></bpmn:definitions>`;
 const partial = await importBpmnXml(partialXml, 'partial.bpmn');

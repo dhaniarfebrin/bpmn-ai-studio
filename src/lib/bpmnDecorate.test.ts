@@ -320,11 +320,13 @@ describe('decorate', () => {
     expect(warnings).toEqual([]);
     const collaboration = (defs.get('rootElements') as Found[]).find((r) => r.$type === 'bpmn:Collaboration')!;
     expect(attrs(collaboration)['x:note']).toBe('collab');
-    expect(attrs(byId.get('Participant_1')!)['x:note']).toBe('participant');
-    const processA = byId.get('Process_1')!;
+    // The renderer keeps the ids of the graph: participant = pool id, process = processId.
+    expect(attrs(byId.get('Pool_A')!)['x:note']).toBe('participant');
+    expect(byId.get('Pool_A')!.get('processRef')).toBe(byId.get('Process_A'));
+    const processA = byId.get('Process_A')!;
     expect(processA.get('isExecutable')).toBe(true);
     expect(values(processA)[0].$type).toBe('camunda:Properties');
-    expect(byId.get('Process_2')!.get('historyTimeToLive')).toBe('180');
+    expect(byId.get('Process_B')!.get('historyTimeToLive')).toBe('180');
     expect(attrs(byId.get('LaneA')!)['x:note']).toBe('lane');
     expect(attrs(byId.get('m1')!)['x:note']).toBe('message');
   });
@@ -360,7 +362,36 @@ describe('decorate', () => {
     expect(lossy).toEqual([]);
     const { warnings, byId } = await reparse(xml, 'none');
     expect(warnings).toEqual([]);
-    expect((byId.get('Participant_1')!.get('participantMultiplicity') as Found).get('maximum')).toBe(3);
+    expect((byId.get('Pool_A')!.get('participantMultiplicity') as Found).get('maximum')).toBe(3);
+    expect(byId.get('MED')!.get('messageRef')).toBe(byId.get('Msg'));
+  });
+
+  it('follows a pool or process id the renderer had to write under another name', async () => {
+    // `Msg` is a root element: the pool cannot take its id, and the participant is written as `Msg_2`.
+    const graph = makeGraph({
+      pools: [{ id: 'Msg', name: 'A', processId: 'Process_Orig' }, { id: 'Pool_B', name: 'B' }],
+      lanes: [
+        { id: 'LaneA', name: 'A', order: 0, poolId: 'Msg' },
+        { id: 'LaneB', name: 'B', order: 0, poolId: 'Pool_B' },
+      ],
+      elements: [
+        { id: 'a1', type: 'bpmn:StartEvent', name: 'A1', laneId: 'LaneA' },
+        { id: 'a2', type: 'bpmn:EndEvent', name: 'A2', laneId: 'LaneA' },
+      ],
+      flows: [{ id: 'fa', from: 'a1', to: 'a2' }],
+      definitions: { roots: [{ $type: 'bpmn:Message', id: 'Msg', name: 'm' }] },
+      docAttrs: { namespaces: { x: 'urn:x' } },
+    });
+    graph.pools![0].ext = { attrs: { 'x:note': 'moved' } };
+    graph.elements[0].ext = {
+      props: { eventDefinitions: [{ $type: 'bpmn:MessageEventDefinition', id: 'MED', messageRef: { $ref: 'Msg' } }] },
+    };
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(lossy).toEqual(['pool Msg: id is already used by another element, participant written as "Msg_2"']);
+    const { byId } = await reparse(xml, 'none');
+    expect(byId.get('Msg_2')!.$type).toBe('bpmn:Participant');
+    expect(attrs(byId.get('Msg_2')!)['x:note']).toBe('moved');
+    // The ref names the message, which is where the root `Msg` is.
     expect(byId.get('MED')!.get('messageRef')).toBe(byId.get('Msg'));
   });
 
@@ -555,7 +586,9 @@ describe('decorate and layout', () => {
 
     const { warnings, byId } = await reparse(decoratedLayout.xml, 'c7');
     expect(warnings).toEqual([]);
-    expect(byId.get('Process_1')!.get('isExecutable')).toBe(true);
+    // Pool_A has no process id yet: it gets one derived from its participant, not its position.
+    expect(byId.get('Process_Pool_A')!.get('isExecutable')).toBe(true);
+    expect(byId.get('Pool_A')!.get('processRef')).toBe(byId.get('Process_Pool_A'));
     expect(byId.get('a2')!.get('asyncBefore')).toBe(true);
     expect(values(byId.get('a2')!)).toHaveLength(3);
   });

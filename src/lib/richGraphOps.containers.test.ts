@@ -213,3 +213,29 @@ describe('parseGraphEditPlan scope', () => {
     expect(parseGraphEditPlan('{"needsFullGraph":true}')).toEqual({ needsFullGraph: true });
   });
 });
+
+describe('ids the model cannot see', () => {
+  const withProcessIds = (): RichGraph => ({
+    ...graph(),
+    pools: [
+      { id: 'pool_a', name: 'Shop', processId: 'loan_process' },
+      { id: 'pool_b', name: 'Bank' },
+    ],
+    definitions: { roots: [{ $type: 'bpmn:Message', id: 'Msg_1', name: 'm' }] },
+  });
+
+  it('refuses a pool, lane, element or flow whose id is a process id or a root element id', () => {
+    for (const id of ['loan_process', 'Msg_1']) {
+      expect(() => apply([{ kind: 'create-pool', pool: { id, name: 'X', blackBox: true } }], withProcessIds())).toThrow(/duplicate id/);
+      expect(() => apply([{ kind: 'create-lane', lane: { id, name: 'X', order: 5, poolId: 'pool_a' } }], withProcessIds())).toThrow(/duplicate id/);
+      expect(() => apply([{ kind: 'create-element', element: { id, type: 'bpmn:Task', name: 'X', laneId: 'lane_sales' } }], withProcessIds())).toThrow(/duplicate element/);
+      expect(() => apply([{ kind: 'create-flow', flow: { id, from: 'start', to: 'task', kind: 'sequence' } }], withProcessIds())).toThrow(/duplicate flow/);
+    }
+  });
+
+  it('keeps the process id of a pool the model did not touch', () => {
+    const next = apply([{ kind: 'update-pool', id: 'pool_a', patch: { name: 'Store' } }], withProcessIds());
+    expect(next.pools?.[0]).toMatchObject({ name: 'Store', processId: 'loan_process' });
+  });
+});
+

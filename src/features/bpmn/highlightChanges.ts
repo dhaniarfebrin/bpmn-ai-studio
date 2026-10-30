@@ -1,3 +1,4 @@
+import { resolveContainerIds } from '@/lib/containerIds';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 
@@ -72,11 +73,11 @@ export function highlightChanges(
   }
 }
 
-// Participant ids on the canvas are positional (graphToXml): Participant_<n>,
-// n counted from 1 in `graph.pools` order. Lane ids are kept as they are.
+// A participant on the canvas has its pool's id (graphToXml), unless the renderer had to give it
+// another one (see resolveContainerIds). Lane ids are kept as they are.
 function participantId(graph: RichGraph, poolId: string | undefined): string[] {
   const index = (graph.pools ?? []).findIndex((pool) => pool.id === poolId);
-  return index < 0 ? [] : [`Participant_${index + 1}`];
+  return index < 0 ? [] : [resolveContainerIds(graph).participants[index]];
 }
 
 // Canvas ids of what an edit created or updated, for highlighting. Removed

@@ -80,20 +80,29 @@ function carry(moddle: Moddle, prev: Item, item: Item, label: string, lossy: str
 const byId = <T extends { id: string }>(items: T[] | undefined) => new Map((items ?? []).map((item) => [item.id, item]));
 
 /**
- * Where the data of the graph's process lives: `process.ext` while there is no pool, else
- * the `processExt` of the first pool that holds a process (a black box has none). Moves it
- * there when the graph has just gained pools; without such a pool it stays on the process.
+ * Where the data of the graph's process lives: `process.ext` and `process.processId` while there
+ * is no pool, else the `processExt` and `processId` of the first pool that holds a process (a
+ * black box has none). Moves them there when the graph has just gained pools; without such a
+ * pool they stay on the process, and one the pool already has stays where it is.
  * Returns `graph` itself when nothing moves.
  */
 export function placeProcessExt(graph: RichGraph): RichGraph {
-  if (!graph.process.ext) return graph;
   const home = graph.pools?.find((pool) => !pool.blackBox);
-  if (!home || home.processExt) return graph;
+  if (!home) return graph;
+  const moveExt = graph.process.ext !== undefined && !home.processExt;
+  const moveId = graph.process.processId !== undefined && !home.processId;
+  if (!moveExt && !moveId) return graph;
   const next = structuredClone(graph);
   const target = next.pools?.find((pool) => pool.id === home.id);
   if (!target) return graph;
-  target.processExt = next.process.ext;
-  delete next.process.ext;
+  if (moveExt) {
+    target.processExt = next.process.ext;
+    delete next.process.ext;
+  }
+  if (moveId) {
+    target.processId = next.process.processId;
+    delete next.process.processId;
+  }
   return next;
 }
 
@@ -148,11 +157,20 @@ export function mergeOpaque(base: RichGraph, result: RichGraph): { graph: RichGr
   // The process follows its pool; when that pool is gone the data goes to the process's new home.
   const baseHome = base.pools?.find((pool) => !pool.blackBox);
   const processExt = baseHome ? baseHome.processExt : base.process.ext;
-  if (processExt && (!baseHome || !graph.pools?.some((pool) => pool.id === baseHome.id))) {
+  const homeMoved = !baseHome || !graph.pools?.some((pool) => pool.id === baseHome.id);
+  if (processExt && homeMoved) {
     const home = graph.pools?.find((pool) => !pool.blackBox);
     if (home && !home.processExt) home.processExt = structuredClone(processExt);
     else if (home) lossy.push(`process ${graph.process.id}: engine data dropped, its pool ${home.id} has its own`);
     else graph.process.ext = structuredClone(processExt);
+  }
+  // The process id (what an engine deploys it under) travels the same way.
+  const processId = baseHome ? baseHome.processId : base.process.processId;
+  if (processId && homeMoved) {
+    const home = graph.pools?.find((pool) => !pool.blackBox);
+    if (home && !home.processId) home.processId = processId;
+    else if (home) lossy.push(`process ${graph.process.id}: id ${processId} not kept, its pool ${home.id} has its own`);
+    else graph.process.processId = processId;
   }
   if (base.collaborationExt) graph.collaborationExt = structuredClone(base.collaborationExt);
   if (base.definitions) graph.definitions = structuredClone(base.definitions);

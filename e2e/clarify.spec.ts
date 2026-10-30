@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, submit, waitAssistant } from './helpers';
+import { PARTICIPANT_SELECTOR, PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, submit, waitAssistant } from './helpers';
 
-const participants = (page: Page) => page.locator('g.djs-shape[data-element-id^="Participant"]');
+const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 // The pool's own label, not the text of the elements nested inside it.
 const participantLabel = (page: Page, name: string) =>

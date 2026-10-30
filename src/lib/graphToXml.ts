@@ -15,7 +15,10 @@ const XMLNS = `xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn=
 export type RenderGraph = {
   processName: string;
   hasCollaboration: boolean;
-  pools: { id: string; name: string; blackBox?: boolean }[];
+  // Id of the process written when the diagram has one (no pool, or a single pool); `Process_1` when absent.
+  processId?: string;
+  // `participantId` / `processId`: what is written for the pool; `Participant_N` / `Process_N` (N = position) when absent.
+  pools: { id: string; name: string; blackBox?: boolean; participantId?: string; processId?: string }[];
   lanes: { id: string; name: string; order: number; poolId?: string; parentLaneId?: string }[];
   nodes: {
     id: string;
@@ -489,7 +492,7 @@ export function graphToXml(input: RenderGraph): string {
 }
 
 function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>, rootExtras: string): string {
-  const processId = 'Process_1';
+  const processId = graph.processId ?? graph.pools[0]?.processId ?? 'Process_1';
   const defaults = defaultFlowIds(graph);
   const semantics = emitSemantics(graph.nodes, edges, defaults);
   const shapes = graph.nodes.map(n => nodeShapeEl(n, bmap)).filter(Boolean).join('\n');
@@ -533,9 +536,9 @@ function computeLaneBoundaries(
 }
 
 function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds>, rootExtras: string): string {
-  const processId = 'Process_1';
+  const processId = graph.processId ?? graph.pools[0]?.processId ?? 'Process_1';
   const collabId = 'Collaboration_1';
-  const participantId = 'Participant_1';
+  const participantId = graph.pools[0]?.participantId ?? 'Participant_1';
   const poolName = graph.pools[0]?.name ?? graph.processName ?? 'Process';
 
   const sortedLanes = [...graph.lanes].sort((a, b) => a.order - b.order);
@@ -684,7 +687,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     const index = i + 1;
     if (pool.blackBox) {
       // No process: a participant of its own, one row high, as wide as the other pools.
-      const participantId = `Participant_${index}`;
+      const participantId = pool.participantId ?? `Participant_${index}`;
       participantRef.set(pool.id, participantId);
       participants.push(`    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" />`);
       const bounds: Bounds = {
@@ -698,7 +701,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
       bmap.set(pool.id, bounds);
       return;
     }
-    const processId = `Process_${index}`;
+    const processId = pool.processId ?? `Process_${index}`;
     const sortedLanes = graph.lanes
       .filter(l => (l.poolId ? l.poolId === pool.id : index === firstProcessIndex))
       .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -718,7 +721,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     ].join('\n');
     processBlocks.push(processXml(processId, semantics, ''));
 
-    const participantId = `Participant_${index}`;
+    const participantId = pool.participantId ?? `Participant_${index}`;
     participantRef.set(pool.id, participantId);
     participants.push(
       `    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" processRef="${processId}" />`,
