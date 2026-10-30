@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { normalizeRichGraph } from '../src/lib/richGraphNormalize';
 import { RichGraph } from '../src/lib/richGraphSchema';
 import { validateGraphSemantics } from '../src/lib/semanticValidate';
+import { OPS_FALLBACK_CLASSES, parseOpsFallback, type OpsFallbackClass } from '../src/lib/opsFallback';
 
 // Pure scoring for the live precision eval. No provider, no I/O: the unit test
 // (src/lib/evalPrecision.test.ts) runs without a key.
@@ -205,6 +206,62 @@ export function validateScenarios(data: unknown, bases: Record<Locale, RichGraph
 
 // ---- running ---------------------------------------------------------------
 
+/** How the app handled one edit prompt, read from the transport calls and diagnostics of that step. */
+export interface StepStats {
+  route: 'ops' | 'full' | 'answer' | 'clarify';
+  /**
+   * Set when an edit went through the ops route and still ended in a full-graph edit: the class
+   * of the failure, or 'needs-full' when the model asked for the full graph itself.
+   */
+  fallback?: OpsFallbackClass | 'needs-full';
+  /** Model calls that returned usage: every attempt of every retry counts. */
+  calls: number;
+  input: number;
+  output: number;
+  cached: number;
+  /** A repair pass ran after the edit. */
+  repaired: boolean;
+  /** Transport functions in the order the app called them. */
+  sequence: string[];
+}
+
+/** The transport functions that mark a route; the live harness records them in call order. */
+export const ROUTE_CALLS = [
+  'determineIntent',
+  'explainRichGraph',
+  'proposeGraphOps',
+  'editRichGraph',
+  'repairRichGraph',
+] as const;
+
+export function deriveStats(step: {
+  /** `ROUTE_CALLS` names in the order the app called them. */
+  sequence: string[];
+  outcome: 'answer' | 'clarify' | 'graph';
+  /** One entry per model call that reported usage. */
+  usages: { input: number; output: number; cachedInput?: number }[];
+  diagnostics: { message: string; detail?: string }[];
+}): StepStats {
+  const { sequence, outcome, usages, diagnostics } = step;
+  const route: StepStats['route'] =
+    outcome === 'graph' ? (sequence.includes('editRichGraph') ? 'full' : 'ops') : outcome;
+  let fallback: StepStats['fallback'];
+  if (route === 'full' && sequence.includes('proposeGraphOps')) {
+    const logged = diagnostics.find((entry) => entry.message === 'Ops fallback');
+    fallback = parseOpsFallback(logged?.detail) ?? 'needs-full';
+  }
+  return {
+    route,
+    ...(fallback ? { fallback } : {}),
+    calls: usages.length,
+    input: sum(usages.map((usage) => usage.input)),
+    output: sum(usages.map((usage) => usage.output)),
+    cached: sum(usages.map((usage) => usage.cachedInput ?? 0)),
+    repaired: sequence.includes('repairRichGraph'),
+    sequence,
+  };
+}
+
 export interface EditResult {
   graph: RichGraph;
   /**
@@ -212,6 +269,7 @@ export interface EditResult {
    * the user a question back; both leave the graph alone.
    */
   via: 'answer' | 'clarify' | 'graph';
+  stats?: StepStats;
 }
 export type EditFn = (graph: RichGraph, prompt: string) => Promise<EditResult>;
 
@@ -220,6 +278,7 @@ export interface StepResult {
   via?: EditResult['via'];
   ms: number;
   metrics?: StepMetrics;
+  stats?: StepStats;
 }
 
 export interface ScenarioResult {
@@ -242,6 +301,7 @@ export async function runScenario(scenario: Scenario, base: RichGraph, edit: Edi
         via: out.via,
         ms: Date.now() - started,
         metrics: scoreStep(graph, out.graph, step.expect),
+        ...(out.stats ? { stats: out.stats } : {}),
       });
       graph = out.graph;
     } catch (error) {
@@ -257,6 +317,126 @@ export async function runScenario(scenario: Scenario, base: RichGraph, edit: Edi
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 const ratio = (n: number, d: number) => `${n}/${d}`;
+const percent = (n: number, d: number) => (d === 0 ? '-' : `${((n / d) * 100).toFixed(1)}%`);
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+// Ops failures a correction pass could address: the plan was unusable or invalid.
+const OPS_INVALID: OpsFallbackClass[] = [
+  'format',
+  'apply-unsupported',
+  'apply-semantic-new',
+  'apply-semantic-preexisting',
+];
+
+export interface RunSummary {
+  steps: number;
+  /** Steps run without stats: a dry run, or an error before any were read. */
+  unmeasured: number;
+  /** Steps that returned a graph by the ops route or the full route. */
+  edits: number;
+  routes: Record<StepStats['route'], number>;
+  /** Edits that asked the model for an ops plan first. */
+  opsAttempts: number;
+  fallbacks: Record<OpsFallbackClass | 'needs-full', number>;
+  /** format + apply-* failures, with and without those the base graph already had. */
+  opsInvalid: { count: number; withoutPreexisting: number };
+  calls: { total: number; perEdit: number };
+  tokens: { input: number; output: number; cached: number };
+  ms: { mean: number; median: number; max: number };
+}
+
+export function summarize(results: ScenarioResult[]): RunSummary {
+  const steps = results.flatMap((scenario) => scenario.steps);
+  const measured = steps.flatMap((step) => (step.stats ? [step.stats] : []));
+  const routes = { ops: 0, full: 0, answer: 0, clarify: 0 };
+  const fallbacks = Object.fromEntries(
+    [...OPS_FALLBACK_CLASSES, 'needs-full'].map((key) => [key, 0]),
+  ) as RunSummary['fallbacks'];
+  for (const stats of measured) {
+    routes[stats.route]++;
+    if (stats.fallback) fallbacks[stats.fallback]++;
+  }
+  const edits = measured.filter((stats) => stats.route === 'ops' || stats.route === 'full');
+  const invalid = sum(OPS_INVALID.map((key) => fallbacks[key]));
+  const times = steps.map((step) => step.ms).sort((a, b) => a - b);
+  return {
+    steps: steps.length,
+    unmeasured: steps.length - measured.length,
+    edits: edits.length,
+    routes,
+    opsAttempts: edits.filter((stats) => stats.route === 'ops' || stats.fallback).length,
+    fallbacks,
+    opsInvalid: { count: invalid, withoutPreexisting: invalid - fallbacks['apply-semantic-preexisting'] },
+    calls: {
+      total: sum(measured.map((stats) => stats.calls)),
+      perEdit: edits.length ? sum(edits.map((stats) => stats.calls)) / edits.length : 0,
+    },
+    tokens: {
+      input: sum(measured.map((stats) => stats.input)),
+      output: sum(measured.map((stats) => stats.output)),
+      cached: sum(measured.map((stats) => stats.cached)),
+    },
+    ms: {
+      mean: times.length ? sum(times) / times.length : 0,
+      median: times.length ? times[Math.floor((times.length - 1) / 2)] : 0,
+      max: times.length ? times[times.length - 1] : 0,
+    },
+  };
+}
+
+function renderSummary(summary: RunSummary): string[] {
+  const { routes, fallbacks, opsInvalid, calls, tokens, ms, edits } = summary;
+  const fellBack = sum([...OPS_FALLBACK_CLASSES, 'needs-full' as const].map((key) => fallbacks[key]));
+  return [
+    '## Summary',
+    '',
+    `- steps: ${summary.steps} (measured ${summary.steps - summary.unmeasured}); edits: ${edits}`,
+    `- routes: ops ${routes.ops}, full ${routes.full}, answer ${routes.answer}, clarify ${routes.clarify}`,
+    `- ops attempts: ${summary.opsAttempts}; ended in a full-graph edit: ${fellBack}`,
+    `- ops-invalid (format + apply-*): ${opsInvalid.count}/${edits} edits = ${percent(opsInvalid.count, edits)}; without failures the base graph already had: ${opsInvalid.withoutPreexisting}/${edits} = ${percent(opsInvalid.withoutPreexisting, edits)}`,
+    `- LLM calls: ${calls.total} total, ${calls.perEdit.toFixed(2)} per edit`,
+    `- tokens: input ${tokens.input} (cached ${tokens.cached}), output ${tokens.output}`,
+    `- latency per step: mean ${Math.round(ms.mean)} ms, median ${ms.median} ms, max ${ms.max} ms`,
+    '',
+    '| fallback class | steps |',
+    '| --- | --- |',
+    ...[...OPS_FALLBACK_CLASSES, 'needs-full' as const].map((key) => `| ${key} | ${fallbacks[key]} |`),
+    '',
+  ];
+}
+
+export interface CorpusRow {
+  id: string;
+  ms: number;
+  calls: number;
+  input: number;
+  cached: number;
+  output: number;
+  elements: number;
+  lanes: number;
+  pools: number;
+  /** Semantic errors after normalize, and layout issues (-1 when layout failed). */
+  semanticErrors: number;
+  layoutIssues: number;
+}
+
+export function renderCorpus(head: { provider: string; model: string; date: string }, rows: CorpusRow[]): string {
+  const clean = rows.filter((row) => row.semanticErrors === 0 && row.layoutIssues === 0).length;
+  return [
+    `# Corpus eval: ${head.provider} / ${head.model} (${head.date})`,
+    '',
+    '| prompt | ms | calls | tokens in/cached/out | elements | lanes | pools | semantic errors | layout issues |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...rows.map(
+      (row) =>
+        `| ${row.id} | ${row.ms} | ${row.calls} | ${row.input}/${row.cached}/${row.output} | ${row.elements} | ${row.lanes} | ${row.pools} | ${row.semanticErrors} | ${row.layoutIssues} |`,
+    ),
+    '',
+    `${clean}/${rows.length} prompts with no semantic or layout issue`,
+    `calls ${sum(rows.map((row) => row.calls))}, tokens in ${sum(rows.map((row) => row.input))} (cached ${sum(rows.map((row) => row.cached))}), out ${sum(rows.map((row) => row.output))}, mean ${rows.length ? Math.round(sum(rows.map((row) => row.ms)) / rows.length) : 0} ms`,
+    '',
+  ].join('\n');
+}
 
 export function renderResults(
   head: { provider: string; model: string; date: string },
@@ -275,21 +455,26 @@ export function renderResults(
             .filter(Boolean)
             .join('; ')
         : `error: ${scenario.error ?? ''}`;
+      const st = step.stats;
+      const stat = st
+        ? `${st.route} | ${st.fallback ?? '-'} | ${st.calls} | ${st.input}/${st.cached}/${st.output}`
+        : '- | - | - | -';
       rows.push(
         `| ${scenario.id} | ${scenario.locale} | ${index + 1} | ${cell(step.prompt.slice(0, 120))} | ${step.via ?? '-'} | ${
           m ? ratio(m.compliance.met, m.compliance.expected) : '-'
-        } | ${m ? ratio(m.precision.clean, m.precision.touched) : '-'} | ${m ? (m.ok ? 'yes' : 'no') : 'error'} | ${step.ms} | ${cell(notes)} |`,
+        } | ${m ? ratio(m.precision.clean, m.precision.touched) : '-'} | ${m ? (m.ok ? 'yes' : 'no') : 'error'} | ${step.ms} | ${stat} | ${cell(notes)} |`,
       );
     });
   }
   return [
     `# Precision eval: ${head.provider} / ${head.model} (${head.date})`,
     '',
-    '| scenario | locale | step | prompt | via | compliance | precision | ok | ms | notes |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| scenario | locale | step | prompt | via | compliance | precision | ok | ms | route | fallback | calls | tokens in/cached/out | notes |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
     `${ok}/${total} steps ok`,
     '',
+    ...renderSummary(summarize(results)),
   ].join('\n');
 }
