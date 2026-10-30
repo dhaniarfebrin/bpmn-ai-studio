@@ -1,0 +1,21 @@
+{
+  "_note": "docs-derived 2026-10-30: GET https://api.deepseek.com/models shape (id, object, owned_by, optional input_modalities / output_modalities) per api-docs.deepseek.com/api/list-models. Not a live capture; no secrets.",
+  "object": "list",
+  "data": [
+    {
+      "id": "deepseek-flash",
+      "object": "model",
+      "owned_by": "deepseek",
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"]
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "object": "model",
+      "owned_by": "deepseek",
+      "input_modalities": ["text"],
+      "output_modalities": ["text"]
+    },
+    { "id": "deepseek-future-x", "object": "model", "owned_by": "deepseek" }
+  ]
+}

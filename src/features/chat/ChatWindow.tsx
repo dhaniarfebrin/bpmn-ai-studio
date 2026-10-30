@@ -98,14 +98,16 @@ export function ChatWindow() {
         onSubmit={handleSubmit}
         inputRef={inputRef}
         attachment={state.attachment}
-        supportsImages={state.supportsImages}
+        vision={state.vision}
         onAttach={actions.attachImage}
         onRemoveAttachment={actions.removeAttachment}
         error={state.error}
         renderError={state.renderError}
+        blockedMessage={state.blockedMessage}
         lastFailedInput={state.lastFailedInput}
         onRetry={actions.handleRetry}
         onDismissRenderError={handleDismissRenderError}
+        onDismissBlocked={() => actions.setBlockedMessage(null)}
       />
     </>
   );

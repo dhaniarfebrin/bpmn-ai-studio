@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { openApp } from './helpers';
 
 const SKETCH = path.resolve('e2e/fixtures/sketch.png');
@@ -53,7 +53,7 @@ test('an image of a process next to an external party is stored with the process
   expect(stored.lanePools).toEqual(['Pool_Process_mock']);
 });
 
-test('disables image attachment for a provider without image support', async ({ page }) => {
+async function openOnDeepseekPresets(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
       'bpmn-ai-storage',
@@ -76,7 +76,34 @@ test('disables image attachment for a provider without image support', async ({ 
   });
   await page.goto('/');
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+}
+
+test('disables image attachment for a model without image support', async ({ page }) => {
+  await openOnDeepseekPresets(page);
+  // The default model, deepseek-flash, takes images; deepseek-v4-pro does not.
+  await expect(page.getByRole('button', { name: 'Attach image' })).toBeEnabled();
+  await page.selectOption('#model-float', 'deepseek-v4-pro');
   await expect(page.getByRole('button', { name: 'Attach image' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Attach image' })).toHaveAttribute(
+    'title',
+    'This model does not accept images. Choose another model.',
+  );
+});
+
+test('blocks sending an attached image after switching to a model without image support', async ({ page }) => {
+  await openOnDeepseekPresets(page);
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Attach image' }).click();
+  await (await chooserPromise).setFiles(SKETCH);
+  await expect(page.getByText('sketch.png')).toBeVisible();
+
+  await page.selectOption('#model-float', 'deepseek-v4-pro');
+  await page.getByRole('button', { name: 'Send prompt' }).click();
+
+  await expect(page.getByText('The selected model (deepseek-v4-pro) does not accept images.')).toBeVisible();
+  await expect(page.getByText("Can't send")).toBeVisible();
+  await expect(page.getByText('Diagram Render Warning')).toHaveCount(0);
+  await expect(page.getByText('sketch.png')).toBeVisible();
 });
 
 test('downscales a large photo to a JPEG before sending', async ({ page }) => {

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter, type ProviderId } from '@/lib/providers';
 import { fallbackModels } from '@/lib/providerModels';
+import { classifyModel, pickDefaultModel } from '@/lib/modelCatalog';
 
 // Model list and default for the active provider, plus the selection to send.
 export function useModelSelection(provider: ProviderId, selectedModel: string) {
@@ -20,11 +21,12 @@ export function useModelSelection(provider: ProviderId, selectedModel: string) {
     storedModels.length === 0 &&
     (provider === 'openai' || provider === 'anthropic' || provider === 'gemini');
 
-  // Prefer the provider's freshly fetched list over a hardcoded model id that
-  // may already be retired.
+  // The list's order says nothing about which model suits (it used to be the first entry, which could be an audio
+  // model). pickDefaultModel takes the provider's mid-tier model among those with a verified price; the adapter's
+  // own default covers a list that has none.
   const defaultModel = useMemo(
-    () => availableModels[0]?.id ?? currentAdapter.defaultModel,
-    [availableModels, currentAdapter],
+    () => pickDefaultModel(provider, availableModels) ?? currentAdapter.defaultModel,
+    [provider, availableModels, currentAdapter],
   );
 
   // Do not keep a model id from another provider in the prompt; fall back to
@@ -33,5 +35,11 @@ export function useModelSelection(provider: ProviderId, selectedModel: string) {
     ? selectedModel
     : '';
 
-  return { currentAdapter, availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel };
+  // Image input of the model a send would use: the list's own word, else what its id says.
+  const modelInUse = effectiveSelectedModel || defaultModel;
+  const vision =
+    availableModels.find((model) => model.id === modelInUse)?.vision ??
+    classifyModel(provider, { id: modelInUse }).vision;
+
+  return { currentAdapter, availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel, vision };
 }

@@ -1,0 +1,26 @@
+{
+  "_note": "docs-derived 2026-10-30: GET https://api.openai.com/v1/models shape (id, object, created, owned_by, shutdown_date) with ids from developers.openai.com/api/docs/models. Not a live capture; no secrets.",
+  "object": "list",
+  "data": [
+    { "id": "gpt-transcribe", "object": "model", "created": 1790000500, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-realtime-mini", "object": "model", "created": 1790000400, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-realtime", "object": "model", "created": 1790000300, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-image-1", "object": "model", "created": 1780000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-audio", "object": "model", "created": 1780000100, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-4o-mini-tts", "object": "model", "created": 1760000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-4o-search-preview", "object": "model", "created": 1750000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-6-sol", "object": "model", "created": 1790000200, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-6-luna", "object": "model", "created": 1790000100, "owned_by": "system", "shutdown_date": null },
+    { "id": "o4-mini", "object": "model", "created": 1760000200, "owned_by": "system", "shutdown_date": null },
+    { "id": "gpt-4.1", "object": "model", "created": 1744000000, "owned_by": "system", "shutdown_date": "2027-01-14" },
+    { "id": "gpt-4.1-mini", "object": "model", "created": 1744000100, "owned_by": "system", "shutdown_date": "2027-01-14" },
+    { "id": "gpt-4.5-preview", "object": "model", "created": 1740000000, "owned_by": "system", "shutdown_date": "2025-07-14" },
+    { "id": "gpt-3.5-turbo-instruct", "object": "model", "created": 1690000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "davinci-002", "object": "model", "created": 1690000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "text-embedding-3-small", "object": "model", "created": 1705000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "whisper-1", "object": "model", "created": 1677000000, "owned_by": "openai-internal", "shutdown_date": null },
+    { "id": "dall-e-3", "object": "model", "created": 1698000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "omni-moderation-latest", "object": "model", "created": 1730000000, "owned_by": "system", "shutdown_date": null },
+    { "id": "ft:gpt-4.1-mini:acme::abc123", "object": "model", "created": 1750000000, "owned_by": "user-acme", "shutdown_date": null }
+  ]
+}

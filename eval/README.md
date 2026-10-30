@@ -22,7 +22,7 @@ Two suites run with a key:
 Run one suite with a name filter, for example only the precision scenarios:
 
 ```bash
-LIVE_EVAL_KEY=... LIVE_EVAL_PROVIDER=anthropic LIVE_EVAL_MODEL=claude-sonnet-4-5 \
+LIVE_EVAL_KEY=... LIVE_EVAL_PROVIDER=anthropic LIVE_EVAL_MODEL=claude-sonnet-5-5 \
   bun run eval:live -t "live precision"
 ```
 

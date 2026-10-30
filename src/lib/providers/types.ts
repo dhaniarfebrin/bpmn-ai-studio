@@ -17,7 +17,6 @@ export interface ProviderAdapter {
   name: string;
   id: ProviderId;
   keyUrl: string;
-  supportsImages: boolean;
   /** Native JSON response mode the SDK maps from its JSON output; 'none' or absent keeps plain text parsing. */
   jsonMode?: 'openai' | 'gemini' | 'none';
 }

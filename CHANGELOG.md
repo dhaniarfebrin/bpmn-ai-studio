@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The default model is a current one.** Anthropic now starts on Claude Sonnet 5.5, OpenAI on GPT-6 Luna and Gemini on Gemini 3.5 Flash-Lite, and a saved list that still holds a retired model (Claude Sonnet 4.5, Opus 4.1, Claude 3, DeepSeek chat/reasoner) moves to its replacement.
+- **The model list only shows chat models.** Audio, realtime, transcription, image, embedding and search models no longer appear, and the default is chosen from models with a known price instead of the first one in the list. Deprecated models are marked.
+- **Image attach follows the model.** The paperclip is switched off for a model that cannot read images, warns when that is not known, and a send with an image is stopped if you switch to such a model first. DeepSeek Flash now accepts images; DeepSeek V4 Pro does not.
+
 ## [0.3.1] — 2026-10-29
 
 ### Fixed

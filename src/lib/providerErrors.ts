@@ -16,6 +16,15 @@ function isFetchFailure(error: unknown, depth = 0): boolean {
   return isFetchFailure(e.cause ?? e.lastError, depth + 1);
 }
 
+// A model without image input rejects a request that carries one with a 400 or 422 naming the image, in the
+// error message or the raw response body (wording differs per provider).
+function mentionsImages(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== 'object' || depth > 3) return false;
+  const e = error as Record<string, unknown>;
+  const text = [e.message, e.responseBody].filter((v): v is string => typeof v === 'string').join(' ');
+  return /\b(images?|image_url|vision|multimodal|modalit(y|ies))\b/i.test(text) || mentionsImages(e.cause ?? e.lastError, depth + 1);
+}
+
 /** Plain-language text for common provider failures; any other error keeps its own message. */
 export function friendlyProviderError(error: unknown, providerName: string): string {
   // An empty answer or a refusal is not a format problem; "one change at a time" would mislead.
@@ -25,6 +34,9 @@ export function friendlyProviderError(error: unknown, providerName: string): str
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });
   if (status === 429) return t('errors.rateLimited', { provider: providerName });
   if (status === 404) return t('errors.modelUnavailable');
+  if ((status === 400 || status === 422) && mentionsImages(error)) {
+    return t('errors.imageRejected', { provider: providerName });
+  }
   if (status !== undefined && status >= 500) return t('errors.providerDown', { provider: providerName });
   if (status === undefined && isFetchFailure(error)) {
     return t('errors.unreachable', { provider: providerName });

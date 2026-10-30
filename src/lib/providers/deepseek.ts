@@ -9,5 +9,4 @@ export const deepseekAdapter: ProviderAdapter = {
   // Kept at 8192 on purpose: the old cap, and the API default for non-thinking mode.
   maxOutputTokens: 8192,
   jsonMode: 'openai',
-  supportsImages: false,
 };

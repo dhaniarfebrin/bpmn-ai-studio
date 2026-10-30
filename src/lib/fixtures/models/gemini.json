@@ -1,0 +1,59 @@
+{
+  "_note": "docs-derived 2026-10-30: GET https://generativelanguage.googleapis.com/v1beta/models shape (name, displayName, supportedGenerationMethods) per ai.google.dev/api/models. Not a live capture; no secrets.",
+  "models": [
+    {
+      "name": "models/gemini-3.5-flash-lite-preview-tts",
+      "displayName": "Gemini 3.5 Flash-Lite TTS",
+      "description": "Text to speech.",
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
+    },
+    {
+      "name": "models/gemini-3.5-flash-image",
+      "displayName": "Gemini 3.5 Flash Image",
+      "description": "Image generation.",
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
+    },
+    {
+      "name": "models/gemini-live-3.5-flash",
+      "displayName": "Gemini 3.5 Flash Live",
+      "description": "Live API.",
+      "supportedGenerationMethods": ["generateContent", "bidiGenerateContent"]
+    },
+    {
+      "name": "models/gemini-3.5-flash-lite",
+      "displayName": "Gemini 3.5 Flash-Lite",
+      "description": "Fast and cheap.",
+      "supportedGenerationMethods": ["generateContent", "countTokens", "createCachedContent"]
+    },
+    {
+      "name": "models/gemini-3.8-flash",
+      "displayName": "Gemini 3.8 Flash",
+      "description": "More capable.",
+      "supportedGenerationMethods": ["generateContent", "countTokens", "createCachedContent"]
+    },
+    {
+      "name": "models/gemini-embedding-001",
+      "displayName": "Gemini Embedding",
+      "description": "Embeddings.",
+      "supportedGenerationMethods": ["embedContent"]
+    },
+    {
+      "name": "models/aqa",
+      "displayName": "Model that performs Attributed Question Answering.",
+      "description": "AQA.",
+      "supportedGenerationMethods": ["generateAnswer"]
+    },
+    {
+      "name": "models/imagen-4.0-generate-001",
+      "displayName": "Imagen 4",
+      "description": "Image generation.",
+      "supportedGenerationMethods": ["predict"]
+    },
+    {
+      "name": "models/gemma-3-27b-it",
+      "displayName": "Gemma 3 27B",
+      "description": "Open model.",
+      "supportedGenerationMethods": ["generateContent", "countTokens"]
+    }
+  ]
+}
