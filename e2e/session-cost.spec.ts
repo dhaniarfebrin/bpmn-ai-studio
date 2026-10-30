@@ -31,7 +31,6 @@ async function openOnDeepseek(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });

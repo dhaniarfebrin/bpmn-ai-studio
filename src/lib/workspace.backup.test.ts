@@ -29,20 +29,16 @@ beforeEach(() => {
 afterEach(() => setCurrentLocale('en'));
 
 describe('backup version', () => {
-  it('exports version 1 while no diagram uses a v2 slot, so an older app can import it', () => {
+  it('always exports version 2, with or without a v2 slot', () => {
     saveRichGraph(plain());
-    expect(JSON.parse(exportWorkspace()).version).toBe(1);
-  });
-
-  it('exports version 2 once a diagram uses a v2 slot, with the slot intact', () => {
-    saveRichGraph(plain());
+    expect(JSON.parse(exportWorkspace()).version).toBe(2);
     saveRichGraph(withSlot());
     const exported = JSON.parse(exportWorkspace());
     expect(exported.version).toBe(2);
     expect(exported.diagrams[0].richGraph.target).toBe('c7');
   });
 
-  it('exports a diagram that only exists under v1', () => {
+  it('exports a diagram whose v1 record was not migrated yet', () => {
     localStorage.setItem(V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
     expect(JSON.parse(exportWorkspace()).diagrams[0].richGraph).toEqual(plain());
   });
@@ -54,13 +50,13 @@ describe('backup version', () => {
 });
 
 describe('importWorkspace', () => {
-  it('imports a v1 backup: v2 written and v1 mirrored', () => {
+  it('imports a v1 backup into v2 only', () => {
     expect(importWorkspace(backup(1, plain()))).toEqual({ imported: 1, skipped: 0 });
     expect(JSON.parse(localStorage.getItem(importedKey(V2))!).graph).toEqual(plain());
-    expect(JSON.parse(localStorage.getItem(importedKey(V1))!).graph).toEqual(plain());
+    expect(localStorage.getItem(importedKey(V1))).toBeNull();
   });
 
-  it('imports a v2 backup with slots: v2 only', () => {
+  it('imports a v2 backup with slots into v2 only', () => {
     expect(importWorkspace(backup(2, withSlot()))).toEqual({ imported: 1, skipped: 0 });
     expect(JSON.parse(localStorage.getItem(importedKey(V2))!).graph.target).toBe('c7');
     expect(localStorage.getItem(importedKey(V1))).toBeNull();

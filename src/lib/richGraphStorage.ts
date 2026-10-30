@@ -1,15 +1,20 @@
 import { EDIT_HISTORY_CAP, type RichGraph as RichGraphType, type RichGraphEditEntry } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
 import { GRAPH_KEY_V1, GRAPH_KEY_V2, hasNewerKey, readGraph, writeGraph } from './storageSchema';
+import { migrateStorageV1 } from './storageMigrate';
 import { isTabStale, scopedKey, touchDiagram } from './workspace';
 
 // Diagrams (by v2 key) a newer build wrote: this build shows nothing for them and never writes.
 const newerKeys = new Set<string>();
 
-/** Reads v2, then v1 (see storageSchema.readGraph). A diagram from a newer build loads as null and locks writes. */
+/**
+ * Moves any v1 data to v2 first (storageMigrate, every diagram), then reads v2. A diagram from a newer
+ * build loads as null and locks writes.
+ */
 export function loadRichGraph(): RichGraphType | null {
   const port = getStoragePort();
   if (!port) return null;
+  migrateStorageV1();
   const key = scopedKey(GRAPH_KEY_V2);
   const read = readGraph(port, scopedKey);
   if (read.newer) newerKeys.add(key);
@@ -36,7 +41,7 @@ export function saveRichGraph(graph: RichGraphType): boolean {
   }
 }
 
-// An explicit reset removes both versions; a v1 left behind would bring the old diagram back on load.
+// An explicit reset removes v1 too: one left after a refused migration would bring the old diagram back.
 export function clearRichGraph(): void {
   const port = getStoragePort();
   if (!port || isTabStale() || isRichGraphWriteBlocked()) return;

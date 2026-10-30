@@ -88,7 +88,7 @@ describe('storage budget', () => {
 });
 
 describe('quota failures', () => {
-  it('leaves the stored graph as it was when v2 does not fit, and reports it', () => {
+  it('leaves the stored graph as it was when a v2 write does not fit, and throws', () => {
     const graph = blackBoxGraph();
     const small = memoryStoragePort();
     writeGraph(small, (base) => base, graph, 'a');
@@ -100,15 +100,5 @@ describe('quota failures', () => {
     const big = { ...graph, description: 'x'.repeat(limit) };
     expect(() => writeGraph(port, (base) => base, big, 'b')).toThrow();
     expect([...port.data]).toEqual(before);
-  });
-
-  it('keeps v2 when only the v1 mirror does not fit', () => {
-    const graph = blackBoxGraph();
-    const probe = memoryStoragePort();
-    writeGraph(probe, (base) => base, graph, 'a');
-    const v2Only = [...probe.data].filter(([key]) => key.endsWith('.v2')).reduce((sum, [k, v]) => sum + k.length + v.length, 0);
-    const port = memoryStoragePort(v2Only + 10);
-    expect(() => writeGraph(port, (base) => base, graph, 'a')).not.toThrow();
-    expect([...port.data.keys()]).toEqual(['bpmn-studio.richGraph.v2']);
   });
 });

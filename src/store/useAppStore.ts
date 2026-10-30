@@ -6,6 +6,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
+import { storageMigrationFailures } from '../lib/storageMigrate';
 import {
   loadRichGraph,
   saveRichGraph,
@@ -236,4 +237,9 @@ if (typeof window !== 'undefined') {
 setCurrentLocale(useAppStore.getState().locale);
 useAppStore.subscribe((state) => setCurrentLocale(state.locale));
 // A diagram a newer build wrote loads empty and is never saved over; say why, in the persisted language.
-if (isRichGraphWriteBlocked()) useAppStore.setState({ bpmnImportWarnings: [t('storage.newerVersion')] });
+// A v1 diagram the v2 write was refused for (storage full) stays in v1 and still opens; tell the user why.
+const bootWarnings = [
+  ...(isRichGraphWriteBlocked() ? [t('storage.newerVersion')] : []),
+  ...(storageMigrationFailures() > 0 ? [t('errors.storageFull')] : []),
+];
+if (bootWarnings.length > 0) useAppStore.setState({ bpmnImportWarnings: bootWarnings });

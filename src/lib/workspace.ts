@@ -1,6 +1,6 @@
 import { RichGraph } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
-import { GRAPH_KEY_V1, GRAPH_KEY_V2, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, graphUsesV2Slots, readGraph, writeGraph } from './storageSchema';
+import { GRAPH_KEY_V1, GRAPH_KEY_V2, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, readGraph, writeGraph } from './storageSchema';
 import { t } from '../i18n';
 
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
@@ -173,8 +173,8 @@ export function diagramFileName(ext: string): string {
 }
 
 const BACKUP_APP = 'bpmn-ai-studio';
-// A backup is version 2 only when a diagram uses a v2 slot: a v0.3.x app rejects anything but 1, which
-// beats importing the diagram with the slots silently stripped.
+// Export is always version 2 (a v0.3.x app rejects it, which beats importing the diagram with its v2
+// data silently stripped). Import also takes version 1, whose graphs are written to v2.
 const BACKUP_VERSION_V1 = 1;
 const BACKUP_VERSION_V2 = 2;
 const CHAT_KEY = SCOPED_BASE_KEYS[1];
@@ -196,12 +196,10 @@ function readJson(key: string): unknown {
 // build, so a backup never silently leaves it out.
 export function exportWorkspace(): string {
   const port = getStoragePort();
-  let usesSlots = false;
   const diagrams = listDiagrams().map((d) => {
     const read = port ? readGraph(port, (base) => scopedKey(base, d.id)) : null;
     if (read?.newer) throw new Error(t('storage.newerVersion'));
     const graph = read?.graph ?? null;
-    usesSlots ||= !!graph && graphUsesV2Slots(graph);
     const chat = readJson(scopedKey(CHAT_KEY, d.id));
     const draft = readJson(scopedKey(DRAFT_KEY, d.id)) as { baseUpdatedAt?: unknown; xml?: unknown } | null;
     const canvasXml =
@@ -210,8 +208,7 @@ export function exportWorkspace(): string {
         : undefined;
     return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml };
   });
-  const version = usesSlots ? BACKUP_VERSION_V2 : BACKUP_VERSION_V1;
-  return JSON.stringify({ app: BACKUP_APP, version, exportedAt: new Date().toISOString(), diagrams });
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION_V2, exportedAt: new Date().toISOString(), diagrams });
 }
 
 // Same shape check as chatHistoryStorage.ts (not imported: it imports this module).
@@ -260,7 +257,6 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       scopedKey(CHAT_KEY, entry.id),
       scopedKey(DRAFT_KEY, entry.id),
       scopedKey(ARRANGED_KEY, entry.id),
-      scopedKey(GRAPH_KEY_V1, entry.id),
     ];
     let ok = !!storage;
     try {

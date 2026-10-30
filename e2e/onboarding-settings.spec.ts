@@ -22,7 +22,6 @@ test('shows the privacy gate before the first prompt', async ({ page }) => {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
@@ -57,7 +56,6 @@ test('loads a sample diagram without an API key', async ({ page }) => {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
@@ -143,7 +141,6 @@ test('marks built-in model defaults when the provider list is unavailable', asyn
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });

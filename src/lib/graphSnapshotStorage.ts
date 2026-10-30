@@ -1,12 +1,12 @@
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 import { getStoragePort, type StoragePort } from './storagePort';
-import { SCHEMA_VERSION, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, hasNewerKey } from './storageSchema';
+import { SCHEMA_VERSION, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, hasNewerKey, type MigrationStatus } from './storageSchema';
 import { isTabStale, scopedKey } from './workspace';
 
 const MAX_SNAPSHOTS = 5;
 
 export type GraphSnapshot = {
-  // 1 for a snapshot read from the v1 key; every new one is 2.
+  // 1 for a snapshot migrated from the v1 key; every new one is 2.
   version: 1 | 2;
   id: string;
   savedAt: string;
@@ -45,33 +45,63 @@ function snapshotsAreNewer(port: StoragePort): boolean {
   return version !== undefined && Number(version) > SCHEMA_VERSION;
 }
 
-function readKey(port: StoragePort, key: string, known: number, dropWhenCorrupt: boolean): GraphSnapshot[] | null {
-  const raw = port.get(key);
-  if (!raw) return null;
+type RecordState = 'absent' | 'unreadable' | 'newer' | { entries: GraphSnapshot[]; allValid: boolean };
+
+function recordState(raw: string | null, known: number): RecordState {
+  if (!raw) return 'absent';
   try {
     const parsed = JSON.parse(raw) as Partial<Persisted>;
-    if (parsed.version !== known || !Array.isArray(parsed.snapshots)) throw new Error('unreadable');
-    return parsed.snapshots.filter(isSnapshot).slice(-MAX_SNAPSHOTS);
+    if (typeof parsed.version === 'number' && parsed.version > known) return 'newer';
+    if (parsed.version !== known || !Array.isArray(parsed.snapshots)) return 'unreadable';
+    const entries = parsed.snapshots.filter(isSnapshot);
+    return { entries: entries.slice(-MAX_SNAPSHOTS), allValid: entries.length === parsed.snapshots.length };
   } catch {
-    // v1 stays untouched for a rollback; only the v2 scratch copy is dropped.
-    if (dropWhenCorrupt) port.remove(key);
-    return null;
+    return 'unreadable';
   }
 }
 
-// v2 first; v1 only while v2 does not exist, so the history of a v0.3.x session carries over.
+// v2 first. A v1 record is read only while it still exists because its migration could not be written.
 function readSnapshots(): GraphSnapshot[] {
   const port = getStoragePort();
   if (!port || snapshotsAreNewer(port)) return [];
-  return (
-    readKey(port, scopedKey(SNAPSHOT_KEY_V2), SCHEMA_VERSION, true) ??
-    readKey(port, scopedKey(SNAPSHOT_KEY_V1), 1, false) ??
-    []
-  );
+  const key2 = scopedKey(SNAPSHOT_KEY_V2);
+  const v2 = recordState(port.get(key2), SCHEMA_VERSION);
+  if (typeof v2 === 'object') return v2.entries;
+  // A corrupt v2 is scratch and dropped; v1 is never removed here.
+  if (v2 === 'unreadable') port.remove(key2);
+  const v1 = recordState(port.get(scopedKey(SNAPSHOT_KEY_V1)), 1);
+  return typeof v1 === 'object' ? v1.entries : [];
 }
 
-// Snapshots are v2 only, never mirrored to v1: they hold the XML five times and doubling them would
-// eat the quota. A v0.3.x build after a rollback sees the v1 history from before the upgrade.
+/**
+ * Moves one diagram's v1 snapshots to v2 and removes v1 once v2 is written and read back. A v1 record
+ * with an entry that cannot be parsed is left untouched (status `unreadable`). See MigrationStatus.
+ */
+export function migrateSnapshotsV1(port: StoragePort, scope: (base: string) => string): MigrationStatus {
+  const key1 = scope(SNAPSHOT_KEY_V1);
+  const raw = port.get(key1);
+  if (raw === null) return 'none';
+  const key2 = scope(SNAPSHOT_KEY_V2);
+  if (hasNewerKey(port, SNAPSHOT_KEY_V2, key2)) return 'blocked';
+  const v2 = recordState(port.get(key2), SCHEMA_VERSION);
+  if (v2 === 'newer' || v2 === 'unreadable') return 'blocked';
+  if (v2 !== 'absent') {
+    port.remove(key1);
+    return 'v2-won';
+  }
+  const v1 = recordState(raw, 1);
+  if (typeof v1 !== 'object' || !v1.allValid) return 'unreadable';
+  const payload = JSON.stringify({ version: SCHEMA_VERSION, snapshots: v1.entries });
+  try {
+    port.set(key2, payload);
+    if (port.get(key2) !== payload) throw new Error('not stored');
+  } catch {
+    return 'failed';
+  }
+  port.remove(key1);
+  return 'migrated';
+}
+
 function writeSnapshots(snapshots: GraphSnapshot[]): void {
   const port = getStoragePort();
   if (!port || isTabStale() || snapshotsAreNewer(port)) return;

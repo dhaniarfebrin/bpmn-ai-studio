@@ -1,119 +1,114 @@
 import { describe, expect, it } from 'vitest';
-import { RichGraph } from './richGraphSchema';
-import {
-  GRAPH_KEY_V1,
-  GRAPH_KEY_V2,
-  V1_KEYS,
-  V2_SLOTS,
-  graphUsesV2Slots,
-  hasNewerKey,
-  readGraph,
-  writeGraph,
-} from './storageSchema';
+import { GRAPH_KEY_V1, GRAPH_KEY_V2, hasNewerKey, migrateGraphV1, readGraph, writeGraph } from './storageSchema';
 import { blackBoxGraph } from './testing/blackBoxGraph';
 import { memoryStoragePort } from './testing/memoryStoragePort';
 
-const keysOf = (schema: unknown) => Object.keys((schema as { shape: object }).shape).sort();
-const inner = (schema: unknown): unknown => {
-  const s = schema as { unwrap?: () => unknown; element?: unknown };
-  return s.unwrap ? inner(s.unwrap()) : (s.element ?? schema);
-};
-const sorted = (...lists: readonly (readonly string[])[]) => lists.flat().sort();
-
-const ext = { attrs: { 'camunda:asyncBefore': 'true' } };
 const plain = () => blackBoxGraph();
 const scope = (base: string) => base;
+const v1Record = (savedAt = 'a', graph = plain()) => JSON.stringify({ version: 1, savedAt, graph });
+const v2Record = (savedAt = 'a', graph = plain()) => JSON.stringify({ version: 2, savedAt, graph });
 
-describe('v1/v2 key tables', () => {
-  const shape = RichGraph.shape;
-  it.each([
-    ['graph', keysOf(RichGraph)],
-    ['process', keysOf(shape.process)],
-    ['pool', keysOf(inner(shape.pools))],
-    ['lane', keysOf(inner(shape.lanes))],
-    ['element', keysOf(inner(shape.elements))],
-    ['flow', keysOf(inner(shape.flows))],
-  ] as const)('covers every %s key of the schema, so a new slot cannot slip past v1', (name, actual) => {
-    expect(actual).toEqual(sorted(V1_KEYS[name], V2_SLOTS[name]));
+describe('writeGraph', () => {
+  it('writes v2 only, whatever the graph holds', () => {
+    const port = memoryStoragePort();
+    writeGraph(port, scope, plain(), '2026-02-01T00:00:00.000Z');
+    writeGraph(port, scope, { ...plain(), target: 'c7' }, '2026-02-02T00:00:00.000Z');
+    expect([...port.data.keys()]).toEqual([GRAPH_KEY_V2]);
+    expect(JSON.parse(port.get(GRAPH_KEY_V2)!)).toMatchObject({ version: 2, savedAt: '2026-02-02T00:00:00.000Z' });
+    expect(readGraph(port, scope).graph?.target).toBe('c7');
   });
 });
 
-describe('graphUsesV2Slots', () => {
-  it('is false for a graph with only v1 data', () => {
-    expect(graphUsesV2Slots(plain())).toBe(false);
-  });
-
-  it.each([
-    ['process.processId', (g: RichGraph) => ({ ...g, process: { ...g.process, processId: 'Process_A' } })],
-    ['process.ext', (g: RichGraph) => ({ ...g, process: { ...g.process, ext } })],
-    ['pool.processId', (g: RichGraph) => ({ ...g, pools: [{ ...g.pools![0], processId: 'Process_A' }, g.pools![1]] })],
-    ['pool.processExt', (g: RichGraph) => ({ ...g, pools: [{ ...g.pools![0], processExt: ext }, g.pools![1]] })],
-    ['pool.ext', (g: RichGraph) => ({ ...g, pools: [{ ...g.pools![0], ext }, g.pools![1]] })],
-    ['lane.ext', (g: RichGraph) => ({ ...g, lanes: [{ ...g.lanes![0], ext }] })],
-    ['element.ext', (g: RichGraph) => ({ ...g, elements: [{ ...g.elements[0], ext }, ...g.elements.slice(1)] })],
-    ['flow.ext', (g: RichGraph) => ({ ...g, flows: [{ ...g.flows[0], ext }, ...g.flows.slice(1)] })],
-    ['collaborationExt', (g: RichGraph) => ({ ...g, collaborationExt: ext })],
-    ['definitions', (g: RichGraph) => ({ ...g, definitions: { raw: ['<a:b xmlns:a="urn:a"/>'] } })],
-    ['docAttrs', (g: RichGraph) => ({ ...g, docAttrs: { attrs: { 'modeler:executionPlatform': 'Camunda Platform' } } })],
-    ['target', (g: RichGraph) => ({ ...g, target: 'c7' as const })],
-  ])('is true for %s', (_name, add) => {
-    expect(graphUsesV2Slots(add(plain()))).toBe(true);
-  });
-});
-
-describe('readGraph / writeGraph', () => {
-  const slotGraph = () => ({ ...plain(), target: 'c7' as const });
-
-  it('mirrors a graph without slots to v1 with the same savedAt', () => {
+describe('readGraph', () => {
+  it('reads v2', () => {
     const port = memoryStoragePort();
-    writeGraph(port, scope, plain(), '2026-02-01T00:00:00.000Z');
-    expect(JSON.parse(port.get(GRAPH_KEY_V2)!)).toMatchObject({ version: 2, savedAt: '2026-02-01T00:00:00.000Z' });
-    expect(JSON.parse(port.get(GRAPH_KEY_V1)!)).toMatchObject({ version: 1, savedAt: '2026-02-01T00:00:00.000Z' });
+    port.set(GRAPH_KEY_V2, v2Record('b'));
+    expect(readGraph(port, scope)).toEqual({ graph: plain(), savedAt: 'b', newer: false });
   });
 
-  it('writes v2 only for a graph with slots and leaves v1 byte for byte', () => {
+  it('never prefers v1: a readable v2 wins even when v1 is later', () => {
     const port = memoryStoragePort();
-    writeGraph(port, scope, plain(), '2026-02-01T00:00:00.000Z');
-    const v1 = port.get(GRAPH_KEY_V1);
-    writeGraph(port, scope, slotGraph(), '2026-02-02T00:00:00.000Z');
-    expect(port.get(GRAPH_KEY_V1)).toBe(v1);
-    expect(readGraph(port, scope).graph).toEqual(slotGraph());
-  });
-
-  it('reads a v1-only store and gives the same graph', () => {
-    const port = memoryStoragePort();
-    port.set(GRAPH_KEY_V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
-    expect(readGraph(port, scope)).toEqual({ graph: plain(), savedAt: 'a', newer: false });
-  });
-
-  it('prefers v2 on a tie and the later savedAt otherwise', () => {
-    const port = memoryStoragePort();
-    const v1 = { ...plain(), description: 'from v1' };
-    const v2 = { ...plain(), description: 'from v2' };
-    port.set(GRAPH_KEY_V2, JSON.stringify({ version: 2, savedAt: '2026-01-01', graph: v2 }));
-    port.set(GRAPH_KEY_V1, JSON.stringify({ version: 1, savedAt: '2026-01-01', graph: v1 }));
+    port.set(GRAPH_KEY_V2, v2Record('2026-01-01', { ...plain(), description: 'from v2' }));
+    port.set(GRAPH_KEY_V1, v1Record('2026-09-09', { ...plain(), description: 'from v1' }));
     expect(readGraph(port, scope).graph?.description).toBe('from v2');
-    // An old tab or a rolled-back build edited after the v2 write.
-    port.set(GRAPH_KEY_V1, JSON.stringify({ version: 1, savedAt: '2026-01-02', graph: v1 }));
-    expect(readGraph(port, scope).graph?.description).toBe('from v1');
   });
 
-  it('falls back to v1 when v2 cannot be parsed', () => {
+  it('shows a v1 record only while v2 is missing or unreadable (its migration was refused)', () => {
     const port = memoryStoragePort();
+    port.set(GRAPH_KEY_V1, v1Record());
+    expect(readGraph(port, scope).graph).toEqual(plain());
     port.set(GRAPH_KEY_V2, '{broken');
-    port.set(GRAPH_KEY_V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
     expect(readGraph(port, scope).graph).toEqual(plain());
   });
 
   it.each([
-    ['v2 record from a higher version', GRAPH_KEY_V2, JSON.stringify({ version: 3, savedAt: 'a', graph: {} })],
-    ['v1 record from a higher version', GRAPH_KEY_V1, JSON.stringify({ version: 2, savedAt: 'a', graph: {} })],
+    ['a v2 record from a higher version', GRAPH_KEY_V2, JSON.stringify({ version: 3, savedAt: 'a', graph: {} })],
     ['a v3 key', 'bpmn-studio.richGraph.v3', '{}'],
   ])('reports %s as newer and returns no graph', (_name, key, value) => {
     const port = memoryStoragePort();
-    port.set(GRAPH_KEY_V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
+    port.set(GRAPH_KEY_V1, v1Record());
     port.set(key, value);
     expect(readGraph(port, scope)).toEqual({ graph: null, savedAt: null, newer: true });
+  });
+});
+
+describe('migrateGraphV1', () => {
+  it('does nothing without a v1 record', () => {
+    const port = memoryStoragePort();
+    expect(migrateGraphV1(port, scope)).toBe('none');
+    expect(port.data.size).toBe(0);
+  });
+
+  it('moves v1 to v2 with its savedAt and removes v1', () => {
+    const port = memoryStoragePort();
+    port.set(GRAPH_KEY_V1, v1Record('2026-01-01'));
+    expect(migrateGraphV1(port, scope)).toBe('migrated');
+    expect(port.get(GRAPH_KEY_V1)).toBeNull();
+    expect(readGraph(port, scope)).toEqual({ graph: plain(), savedAt: '2026-01-01', newer: false });
+  });
+
+  it('lets an existing v2 win and removes v1', () => {
+    const port = memoryStoragePort();
+    const v2 = v2Record('2026-01-01', { ...plain(), description: 'from v2' });
+    port.set(GRAPH_KEY_V2, v2);
+    port.set(GRAPH_KEY_V1, v1Record('2026-09-09', { ...plain(), description: 'from v1' }));
+    expect(migrateGraphV1(port, scope)).toBe('v2-won');
+    expect(port.get(GRAPH_KEY_V2)).toBe(v2);
+    expect(port.get(GRAPH_KEY_V1)).toBeNull();
+  });
+
+  it('keeps v1 when the v2 write is refused', () => {
+    const v1 = v1Record();
+    const port = memoryStoragePort(GRAPH_KEY_V1.length + v1.length + 5);
+    port.set(GRAPH_KEY_V1, v1);
+    expect(migrateGraphV1(port, scope)).toBe('failed');
+    expect(port.get(GRAPH_KEY_V1)).toBe(v1);
+    expect(port.get(GRAPH_KEY_V2)).toBeNull();
+  });
+
+  it.each([
+    ['broken JSON', '{broken'],
+    ['a graph that fails the schema', JSON.stringify({ version: 1, savedAt: 'a', graph: { nope: true } })],
+    ['a record from a higher version', JSON.stringify({ version: 2, savedAt: 'a', graph: {} })],
+  ])('leaves v1 alone when it holds %s', (_name, raw) => {
+    const port = memoryStoragePort();
+    port.set(GRAPH_KEY_V1, raw);
+    expect(migrateGraphV1(port, scope)).toBe('unreadable');
+    expect(port.get(GRAPH_KEY_V1)).toBe(raw);
+    expect(port.get(GRAPH_KEY_V2)).toBeNull();
+  });
+
+  it.each([
+    ['an unreadable v2', GRAPH_KEY_V2, '{broken'],
+    ['a v2 from a higher version', GRAPH_KEY_V2, JSON.stringify({ version: 3, savedAt: 'a', graph: {} })],
+    ['a v3 key', 'bpmn-studio.richGraph.v3', '{}'],
+  ])('touches nothing next to %s', (_name, key, value) => {
+    const port = memoryStoragePort();
+    port.set(GRAPH_KEY_V1, v1Record());
+    port.set(key, value);
+    const before = [...port.data];
+    expect(migrateGraphV1(port, scope)).toBe('blocked');
+    expect([...port.data]).toEqual(before);
   });
 });
 

@@ -23,7 +23,6 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
     );
     if (!sessionStorage.getItem('workspace-seeded')) {
       sessionStorage.setItem('workspace-seeded', '1');
-      localStorage.removeItem('bpmn-studio.richGraph.v1');
       localStorage.removeItem('bpmn-studio.richGraph.v2');
       localStorage.removeItem('bpmn-studio.chat.v1');
       localStorage.removeItem('bpmn-studio.workspace.v1');
@@ -43,7 +42,6 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
   const readDefault = () =>
     page.evaluate(() => ({
       graph: localStorage.getItem('bpmn-studio.richGraph.v2'),
-      graphV1: localStorage.getItem('bpmn-studio.richGraph.v1'),
       chat: localStorage.getItem('bpmn-studio.chat.v1'),
     }));
   const defaultBefore = await readDefault();

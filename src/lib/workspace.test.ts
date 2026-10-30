@@ -131,8 +131,8 @@ describe('workspace backup', () => {
   });
   const seed = (id: string, g: unknown, chat: unknown[]) => {
     localStorage.setItem(
-      scopedKey('bpmn-studio.richGraph.v1', id),
-      JSON.stringify({ version: 1, savedAt: 't', graph: g }),
+      scopedKey('bpmn-studio.richGraph.v2', id),
+      JSON.stringify({ version: 2, savedAt: 't', graph: g }),
     );
     localStorage.setItem(scopedKey('bpmn-studio.chat.v1', id), JSON.stringify(chat));
   };
@@ -149,7 +149,7 @@ describe('workspace backup', () => {
     expect(added.map((d) => d.name).sort()).toEqual(['Second (imported)', 'Untitled diagram (imported)']);
     const a = added.find((d) => d.name.startsWith('Untitled'))!;
     expect(a.id).not.toBe('default');
-    expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v1', a.id))!).graph).toEqual(graph('A'));
+    expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v2', a.id))!).graph).toEqual(graph('A'));
     expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', a.id))!)).toEqual(chat);
   });
 
@@ -245,7 +245,7 @@ describe('workspace backup', () => {
   it('keeps chat of an entry with a null graph, skips one with nothing', () => {
     expect(importWorkspace(backup([entry(null, chat), entry(null, [])]))).toEqual({ imported: 1, skipped: 1 });
     const added = listDiagrams().find((d) => d.name.endsWith('(imported)'))!;
-    expect(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v1', added.id))).toBeNull();
+    expect(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v2', added.id))).toBeNull();
     expect(JSON.parse(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', added.id))!)).toEqual(chat);
   });
 

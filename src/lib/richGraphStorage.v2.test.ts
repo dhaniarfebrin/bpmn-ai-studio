@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from './richGraphSchema';
 import { clearRichGraph, isRichGraphWriteBlocked, loadRichGraph, saveRichGraph } from './richGraphStorage';
 import { clearGraphSnapshots, countGraphSnapshots, pushGraphSnapshot } from './graphSnapshotStorage';
+import { storageMigrationFailures } from './storageMigrate';
 import { blackBoxGraph } from './testing/blackBoxGraph';
 import { createDiagram, resetPageState, setActiveDiagramId } from './workspace';
 import { en } from '../i18n/en';
@@ -12,6 +13,7 @@ const plain = () => blackBoxGraph();
 const withSlot = (): RichGraph => ({ ...plain(), target: 'c7' });
 const put = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 const read = (key: string) => JSON.parse(localStorage.getItem(key)!);
+const quota = () => new DOMException('Quota exceeded', 'QuotaExceededError');
 
 beforeEach(() => {
   localStorage.clear();
@@ -20,20 +22,56 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('loadRichGraph', () => {
-  it('loads a graph that only exists under v1 and writes nothing', () => {
+  it('moves a v1 graph to v2 at load, with its savedAt, and removes v1', () => {
     put(V1, { version: 1, savedAt: '2026-01-01T00:00:00.000Z', graph: plain() });
     expect(loadRichGraph()).toEqual(plain());
-    expect(localStorage.getItem(V2)).toBeNull();
+    expect(read(V2)).toEqual({ version: 2, savedAt: '2026-01-01T00:00:00.000Z', graph: plain() });
+    expect(localStorage.getItem(V1)).toBeNull();
+    expect(storageMigrationFailures()).toBe(0);
   });
 
-  it('loads v2, with slots', () => {
+  it('lets an existing v2 win over v1 and removes v1', () => {
+    put(V2, { version: 2, savedAt: '2026-01-01T00:00:00.000Z', graph: { ...plain(), description: 'v2' } });
+    put(V1, { version: 1, savedAt: '2026-09-01T00:00:00.000Z', graph: { ...plain(), description: 'v1' } });
+    expect(loadRichGraph()?.description).toBe('v2');
+    expect(localStorage.getItem(V1)).toBeNull();
+  });
+
+  it('migrates every diagram of the workspace, not only the open one', () => {
+    const { id } = createDiagram('Two');
+    put(`${V1}@${id}`, { version: 1, savedAt: 'a', graph: { ...plain(), description: 'second' } });
+    loadRichGraph();
+    expect(read(`${V2}@${id}`).graph.description).toBe('second');
+    expect(localStorage.getItem(`${V1}@${id}`)).toBeNull();
+  });
+
+  it('loads v2 with slots', () => {
     put(V2, { version: 2, savedAt: '2026-01-01T00:00:00.000Z', graph: withSlot() });
     expect(loadRichGraph()?.target).toBe('c7');
   });
 
-  it('returns null for corrupt data without locking the diagram', () => {
+  it('still shows a v1 diagram, and keeps v1, when the v2 write is refused', () => {
+    const v1 = JSON.stringify({ version: 1, savedAt: 'a', graph: plain() });
+    localStorage.setItem(V1, v1);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw quota();
+    });
+    expect(loadRichGraph()).toEqual(plain());
+    expect(localStorage.getItem(V1)).toBe(v1);
+    expect(localStorage.getItem(V2)).toBeNull();
+    expect(storageMigrationFailures()).toBe(1);
+  });
+
+  it('leaves unparseable v1 data in place and says so in diagnostics', () => {
+    localStorage.setItem(V1, '{broken');
+    expect(loadRichGraph()).toBeNull();
+    expect(localStorage.getItem(V1)).toBe('{broken');
+    expect(localStorage.getItem('bpmn-studio.diagnostics.v1')).toContain('cannot be read');
+    expect(storageMigrationFailures()).toBe(0);
+  });
+
+  it('returns null for corrupt v2 without locking the diagram', () => {
     localStorage.setItem(V2, '{broken');
-    localStorage.setItem(V1, '[]');
     expect(loadRichGraph()).toBeNull();
     expect(isRichGraphWriteBlocked()).toBe(false);
     expect(saveRichGraph(plain())).toBe(true);
@@ -41,55 +79,22 @@ describe('loadRichGraph', () => {
 });
 
 describe('saveRichGraph', () => {
-  it('writes v2 and mirrors v1 for a graph without slots', () => {
+  it('writes v2 and nothing else, with or without slots', () => {
     expect(saveRichGraph(plain())).toBe(true);
-    expect(read(V2)).toMatchObject({ version: 2 });
-    expect(read(V1)).toMatchObject({ version: 1 });
-    expect(read(V1).savedAt).toBe(read(V2).savedAt);
-    expect(read(V1).graph).toEqual(plain());
-  });
-
-  it('writes only v2 for a graph with slots and leaves v1 as it was', () => {
-    const old = JSON.stringify({ version: 1, savedAt: '2026-01-01T00:00:00.000Z', graph: plain() });
-    localStorage.setItem(V1, old);
     expect(saveRichGraph(withSlot())).toBe(true);
-    expect(localStorage.getItem(V1)).toBe(old);
-    expect(read(V2).graph.target).toBe('c7');
-    expect(loadRichGraph()?.target).toBe('c7');
+    expect(read(V2)).toMatchObject({ version: 2 });
+    expect(localStorage.getItem(V1)).toBeNull();
+    expect(loadRichGraph()).toEqual(withSlot());
   });
 
-  it('keeps a v1 build from seeing slot data: v1 never holds a slot', () => {
+  it('does not touch any key when the v2 write hits the quota', () => {
     saveRichGraph(plain());
-    saveRichGraph(withSlot());
-    expect(JSON.stringify(read(V1))).not.toContain('"target"');
-  });
-
-  it('does not touch any key when a v2 write hits the quota', () => {
-    saveRichGraph(plain());
-    const before = { v1: localStorage.getItem(V1), v2: localStorage.getItem(V2) };
+    const before = localStorage.getItem(V2);
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      throw quota();
     });
     expect(saveRichGraph({ ...plain(), description: 'changed' })).toBe(false);
-    expect({ v1: localStorage.getItem(V1), v2: localStorage.getItem(V2) }).toEqual(before);
-  });
-
-  it('still succeeds when only the v1 mirror hits the quota', () => {
-    const set = Storage.prototype.setItem;
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
-      if (key === V1) throw new DOMException('Quota exceeded', 'QuotaExceededError');
-      set.call(this, key, value);
-    });
-    expect(saveRichGraph(plain())).toBe(true);
-    expect(localStorage.getItem(V2)).not.toBeNull();
-  });
-
-  it('migrates a v1 diagram on its first save: v2 appears, v1 stays', () => {
-    put(V1, { version: 1, savedAt: '2026-01-01T00:00:00.000Z', graph: plain() });
-    const graph = loadRichGraph()!;
-    expect(saveRichGraph({ ...graph, description: 'edited' })).toBe(true);
-    expect(read(V2).graph.description).toBe('edited');
-    expect(read(V1).graph.description).toBe('edited');
+    expect(localStorage.getItem(V2)).toBe(before);
   });
 
   it('scopes the v2 key to the active diagram', () => {
@@ -108,7 +113,7 @@ describe('a diagram from a newer build', () => {
   it.each([
     ['a v2 key with a higher record version', () => localStorage.setItem(V2, rawNewer)],
     ['a v3 key', () => localStorage.setItem('bpmn-studio.richGraph.v3', rawNewer)],
-  ])('is not shown, saved over or cleared (%s)', (_name, arrange) => {
+  ])('is not shown, migrated, saved over or cleared (%s)', (_name, arrange) => {
     localStorage.setItem(V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
     arrange();
     const snapshot = Object.fromEntries(Object.entries(localStorage));
@@ -118,7 +123,10 @@ describe('a diagram from a newer build', () => {
     expect(saveRichGraph(plain())).toBe(false);
     clearRichGraph();
 
-    expect(Object.fromEntries(Object.entries(localStorage))).toEqual(snapshot);
+    const after = Object.fromEntries(Object.entries(localStorage));
+    // Only the diagnostics log may have grown; every storage key is as it was.
+    delete after['bpmn-studio.diagnostics.v1'];
+    expect(after).toEqual(snapshot);
   });
 
   it('unlocks once the data is gone', () => {
@@ -151,11 +159,26 @@ describe('a diagram from a newer build', () => {
     expect(localStorage.getItem(V2)).toBe(rawNewer);
     expect(localStorage.getItem(V1)).toBeNull();
   });
+
+  it('shows the existing storage-full message in the store when a v1 diagram could not be moved', async () => {
+    localStorage.setItem(V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
+    const set = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === V2) throw quota();
+      set.call(this, key, value);
+    });
+    vi.resetModules();
+    const { useAppStore } = await import('../store/useAppStore');
+    expect(useAppStore.getState().richGraph).toEqual(plain());
+    expect(useAppStore.getState().bpmnImportWarnings).toEqual([en['errors.storageFull']]);
+    expect(localStorage.getItem(V1)).not.toBeNull();
+  });
 });
 
 describe('clearRichGraph', () => {
-  it('removes v2 and v1, so the old diagram does not come back', () => {
+  it('removes v2 and a leftover v1, so the old diagram does not come back', () => {
     saveRichGraph(plain());
+    localStorage.setItem(V1, JSON.stringify({ version: 1, savedAt: 'a', graph: plain() }));
     clearRichGraph();
     expect(localStorage.getItem(V2)).toBeNull();
     expect(localStorage.getItem(V1)).toBeNull();

@@ -51,7 +51,6 @@ test('a prompt sent before the canvas mounts still renders', async ({ page }) =>
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   }, MOCK_BASE_URL);
