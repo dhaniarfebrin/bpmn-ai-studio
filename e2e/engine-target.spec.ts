@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { chatLength, openApp, send, submit, waitAssistant } from './helpers';
@@ -6,7 +7,16 @@ type Stored = {
   target?: string;
   docAttrs?: { attrs?: Record<string, string> };
   process: { ext?: { props?: Record<string, unknown> } };
-  elements: { id: string; name: string; ext?: { extensions?: { $type: string; type?: string }[]; props?: Record<string, unknown> } }[];
+  messages?: { id: string; name: string }[];
+  elements: {
+    id: string;
+    name: string;
+    description?: string;
+    ref?: string;
+    script?: string;
+    scriptFormat?: string;
+    ext?: { extensions?: { $type: string; type?: string }[]; props?: Record<string, unknown> };
+  }[];
 };
 
 const storedGraph = (page: Page): Promise<Stored> =>
@@ -217,4 +227,50 @@ test('a step changed by hand gets its placeholder before the export, and is list
   expect(xml).toContain('camunda:expression="${true}"');
   await expect(page.getByTestId('placeholder-summary')).toContainText('1 step uses a placeholder');
   expect(await divergences(page)).toEqual([]);
+});
+
+// The placeholders of the standard fields (a message and its reference, a script body and its language)
+// are fields of the graph the model reads: they stay through an AI edit and leave with the engine.
+test('Camunda 7: placeholder message and script are first-class, survive an AI edit, and leave with the engine', async ({ page }) => {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/placeholder-c7.bpmn'));
+  await expect(task(page, 'catch_payment')).toBeVisible();
+  await expect(engine(page)).toHaveValue('c7');
+  await expect.poll(async () => (await storedGraph(page).catch(() => null))?.messages?.length).toBe(2);
+
+  const byId = (graph: Stored, id: string) => graph.elements.find((element) => element.id === id);
+  const filled = await storedGraph(page);
+  const payment = filled.messages?.find((message) => message.name === 'Payment Received');
+  expect(payment).toBeDefined();
+  expect(byId(filled, 'catch_payment')?.ref).toBe(payment?.id);
+  expect(byId(filled, 'task_calc')).toMatchObject({ script: '${true}', scriptFormat: 'juel' });
+  // The model-visible fields hold them, not the engine data slot.
+  expect(byId(filled, 'task_calc')?.ext?.props).toBeUndefined();
+  await expect(page.getByTestId('placeholder-summary')).toContainText('2 steps use a placeholder');
+
+  // An AI edit in place keeps the placeholders and does not make the canvas and the graph disagree.
+  await submit(page, 'Document the review step.');
+  await expect
+    .poll(async () => byId(await storedGraph(page), 'task_review')?.description)
+    .toBe('Reviewed by two people.');
+  const after = await storedGraph(page);
+  expect(after.messages).toEqual(filled.messages);
+  expect(byId(after, 'catch_payment')?.ref).toBe(payment?.id);
+  expect(byId(after, 'task_calc')).toMatchObject({ script: '${true}', scriptFormat: 'juel' });
+  await expect(page.getByTestId('placeholder-summary')).toContainText('2 steps use a placeholder');
+  expect(await divergences(page)).toEqual([]);
+
+  const xml = await exportXml(page);
+  expect(xml).toContain('name="Payment Received"');
+  expect(xml).toContain('scriptFormat="juel"');
+  expect(xml).toContain('<bpmn:script>${true}</bpmn:script>');
+
+  // Back to plain BPMN: what the app filled in leaves, what the file had stays.
+  await engine(page).selectOption('none');
+  await expect.poll(async () => (await storedGraph(page)).target).toBeUndefined();
+  const plain = await storedGraph(page);
+  expect(plain.messages).toEqual([{ id: 'Message_1', name: 'Request' }]);
+  expect(byId(plain, 'catch_payment')?.ref).toBeUndefined();
+  expect(byId(plain, 'task_calc')?.script).toBeUndefined();
+  expect(byId(plain, 'start_fields')?.ref).toBe('Message_1');
 });

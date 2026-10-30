@@ -106,6 +106,24 @@ export function friendlyNormalizeWarning(
       const linkName = /^link (.+?): /.exec(warning.message)?.[1] ?? '';
       return { text: t('friendly.linkUnpaired', { name: linkName }), visible: true };
     }
+    case 'ref-invalid':
+      return { text: t('friendly.refInvalid', { subject: subject() }), visible: true };
+    case 'script-misplaced':
+      return { text: t('friendly.scriptMisplaced', { subject: subject() }), visible: true };
+    case 'interrupting-misplaced':
+      return { text: t('friendly.interruptingMisplaced', { subject: subject() }), visible: true };
+    case 'interrupting-forced':
+      return { text: t('friendly.interruptingForced', { subject: subject() }), visible: true };
+    case 'gateway-flag-misplaced':
+      return {
+        text: t(
+          warning.message.includes('must instantiate')
+            ? 'friendly.gatewayParallelNeedsInstantiate'
+            : 'friendly.gatewayFlagMisplaced',
+          { subject: subject() },
+        ),
+        visible: true,
+      };
     default:
       return {
         text: t('friendly.autoFixed', { message: withElementNames(warning.message, graph) }),
@@ -117,7 +135,7 @@ export function friendlyNormalizeWarning(
 // Display text for a semantic issue. The issue's own English message stays as is:
 // it is the text fed back to the model. Unknown codes show that message.
 export function friendlyIssue(
-  issue: Pick<SemanticIssue, 'code' | 'message' | 'elementId'>,
+  issue: Pick<SemanticIssue, 'code' | 'message' | 'elementId' | 'flowId'>,
   graph: RichGraph | null,
 ): string {
   const id = issue.elementId ?? '';
@@ -166,6 +184,30 @@ export function friendlyIssue(
       const lane = /^pool (.+) is a black box and cannot own lane (.+)$/.exec(issue.message);
       if (lane) text = t('semantic.blackBoxLane', { pool: lane[1], lane: lane[2] });
       else if (id) text = t('semantic.blackBoxElement', { id });
+      break;
+    }
+    case 'event-gateway-target': {
+      const target = /^\S+ event-based gateway leads to \S+ (\S+);/.exec(issue.message)?.[1];
+      if (id && target) text = t('semantic.eventGatewayTarget', { id, target });
+      break;
+    }
+    case 'event-gateway-instantiate':
+      if (id) text = t('semantic.eventGatewayInstantiate', { id });
+      break;
+    case 'cancel-outside-transaction':
+      if (id) text = t(issue.message.includes('boundary') ? 'semantic.cancelBoundary' : 'semantic.cancelEnd', { id });
+      break;
+    case 'invalid-ref': {
+      const subject = issue.elementId ?? issue.flowId;
+      const kinds = /^(?:flow )?\S+ must point to a (\w+), but \S+ is a (\w+)$/.exec(issue.message);
+      if (subject && kinds) text = t('semantic.refWrongKind', { id: subject, expected: kinds[1], found: kinds[2] });
+      else if (subject && /cannot point to a root element$/.test(issue.message)) text = t('semantic.refNotAllowed', { id: subject });
+      break;
+    }
+    case 'dangling-ref': {
+      const subject = issue.elementId ?? issue.flowId;
+      const missing = /^(?:flow )?\S+ points to missing (\w+) (\S+)$/.exec(issue.message);
+      if (subject && missing) text = t('semantic.refMissing', { id: subject, kind: missing[1], ref: missing[2] });
       break;
     }
     case 'link-cross-pool': {

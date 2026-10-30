@@ -1,7 +1,8 @@
 import type { ExecutionTarget } from './bpmnModdle';
 import type { Ext, ExtObject } from './extFormat';
 import { graphTarget } from './graphTarget';
-import type { RichGraph, RichGraphElement } from './richGraphSchema';
+import type { RichGraph, RichGraphElement, RichGraphRoot } from './richGraphSchema';
+import type { RootListKey } from './rootElements';
 
 /**
  * Placeholders for the settings an engine needs before it deploys a diagram: the app fills each
@@ -9,16 +10,26 @@ import type { RichGraph, RichGraphElement } from './richGraphSchema';
  * user can see and replace it. Nothing that already has a value is touched, and plain BPMN is
  * never touched.
  *
- * The values are engine data (`ext`, plus the gateway and timer fields the graph owns), so the
- * model never sees or writes them (see extMerge). The marker is an extension property on the
- * owner, `bpmnStudio.placeholder`, whose value lists what was filled (tokens, below). The property
- * is valid in both engines and travels through `ext`, so it survives export, import and snapshots.
+ * Some values are engine data (`ext`: implementation, C8 script, subscription key, process flags),
+ * which the model never sees or writes (see extMerge). Others are fields of the graph the model
+ * does see and can edit: the gateway default and conditions, the timer, the C7 script and its
+ * format, and the `ref` of an event or receive task together with the message, signal, error or
+ * escalation root it points to (`messages`, `signals`, `errors`, `escalations`).
  *
- * Tokens: `implementation`, `script`, `timer`, `message:<rootId>`, `error:<rootId>`,
- * `escalation:<rootId>`, `signal:<rootId>`, `key:<rootId>` (C8 correlation key), `default:<flowId>`
- * and `condition:<flowId>` (on the gateway), `executable` and `historyTimeToLive` (on the process).
- * A token counts only while the value it stands for is still the placeholder: once the user
- * replaces it, the token is dead and `placeholderItems` no longer reports it.
+ * The marker is an extension property on the owner element, `bpmnStudio.placeholder`, whose value
+ * lists what was filled (tokens, below). The property is valid in both engines and sits in the
+ * element's `ext`, which the model cannot touch, so it survives an AI edit, export, import and
+ * snapshots whether the value it marks is engine data or a field of the graph.
+ *
+ * Tokens: `implementation`, `script`, `scriptFormat` (C7 language the app wrote), `timer`,
+ * `<kind>:<rootId>:<name>[:<code>]` for `message`, `error`, `escalation` and `signal` (the element's
+ * `ref` and the root as created: URI-encoded name and, for error and escalation, code), `key:<rootId>`
+ * (C8 correlation key on the message root), `default:<flowId>` and `condition:<flowId>` (on the
+ * gateway), `executable` and `historyTimeToLive` (on the process).
+ * A token counts only while the value it stands for is still the placeholder: once the user or the
+ * model replaces it (a new reference, another body, a renamed root), the token is dead and
+ * `placeholderItems` no longer reports it and `stripPlaceholders` no longer removes it. A value
+ * the model deleted is filled again by `fillPlaceholders`, which then adds the same token again.
  */
 
 export const MARKER = 'bpmnStudio.placeholder';
@@ -40,9 +51,6 @@ type Json = ExtObject[string];
 type Props = Record<string, Json>;
 type Root = ExtObject & { id?: string; name?: string };
 type Engine = 'c7' | 'c8';
-
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 const isEmptyValue = (value: unknown): boolean => value === undefined || value === null || value === '';
 
@@ -137,11 +145,6 @@ function setNestedProp(ext: Ext | undefined, name: string, value: Json | undefin
   return normalizeExt({ ...ext, nested });
 }
 
-const refId = (value: unknown): string | undefined => {
-  const ref = record(value)?.$ref;
-  return typeof ref === 'string' ? ref : undefined;
-};
-
 // ---- roots (messages, errors, escalations, signals) -----------------------------------------
 
 const ROOT_TYPE = {
@@ -150,14 +153,32 @@ const ROOT_TYPE = {
   escalation: 'bpmn:Escalation',
   signal: 'bpmn:Signal',
 } as const;
-const REF_PROP = { message: 'messageRef', error: 'errorRef', escalation: 'escalationRef', signal: 'signalRef' } as const;
+const ROOT_LIST = {
+  message: 'messages',
+  error: 'errors',
+  escalation: 'escalations',
+  signal: 'signals',
+} as const satisfies Record<keyof typeof ROOT_TYPE, RootListKey>;
 type RootKind = keyof typeof ROOT_TYPE;
+const ROOT_KINDS = Object.keys(ROOT_TYPE) as RootKind[];
+const isRootKind = (kind: string): kind is RootKind => kind in ROOT_TYPE;
+const hasCode = (kind: RootKind) => kind === 'error' || kind === 'escalation';
 
 const slug = (value: string) => value.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'placeholder';
 
-const rootsOf = (graph: RichGraph): Root[] => (graph.definitions?.roots ?? []) as Root[];
+const rootsOf = (graph: RichGraph, kind: RootKind): RichGraphRoot[] => (graph[ROOT_LIST[kind]] ?? []) as RichGraphRoot[];
 
 const ownRootId = (kind: RootKind, elementId: string): string => `${ROOT_TYPE[kind].replace('bpmn:', '')}_${elementId}`;
+
+// An id the app made for `elementId`'s root: the base, or the base with the counter `ensureRoot` adds.
+const isOwnRootId = (id: string | undefined, elementIds: string[]): boolean =>
+  id !== undefined &&
+  elementIds.some((elementId) =>
+    ROOT_KINDS.some((kind) => {
+      const base = ownRootId(kind, elementId);
+      return id === base || (id.startsWith(`${base}_`) && /^\d+$/.test(id.slice(base.length + 1)));
+    }),
+  );
 
 function usedIds(graph: RichGraph): Set<string> {
   const ids = new Set<string>([graph.process.id]);
@@ -165,9 +186,17 @@ function usedIds(graph: RichGraph): Set<string> {
   for (const flow of graph.flows) ids.add(flow.id);
   for (const pool of graph.pools ?? []) ids.add(pool.id);
   for (const lane of graph.lanes ?? []) ids.add(lane.id);
-  for (const root of rootsOf(graph)) if (root.id) ids.add(root.id);
+  for (const kind of ROOT_KINDS) for (const root of rootsOf(graph, kind)) ids.add(root.id);
+  for (const root of graph.definitions?.roots ?? []) {
+    const id = (root as Root).id;
+    if (id) ids.add(id);
+  }
   return ids;
 }
+
+// What a root token records of the root as created, so a later edit of the root ends the token.
+const rootToken = (kind: RootKind, root: RichGraphRoot): string =>
+  [kind, root.id, encodeURIComponent(root.name), ...(hasCode(kind) ? [encodeURIComponent(root.code ?? '')] : [])].join(':');
 
 // ---- which owner needs what -----------------------------------------------------------------
 
@@ -235,16 +264,18 @@ function fillImplementation(work: Work, element: RichGraphElement): void {
 
 function fillScript(work: Work, element: RichGraphElement): void {
   const { ext } = element;
+  const tokens = ['script'];
   if (work.target === 'c7') {
-    if (!isEmptyValue(propOf(ext, 'script')) || !isEmptyValue(propOf(ext, 'camunda:resource'))) return;
-    const format = propOf(ext, 'scriptFormat');
-    const known = typeof format === 'string' && format !== '';
+    if (!isEmptyValue(element.script) || !isEmptyValue(propOf(ext, 'camunda:resource'))) return;
+    const known = !isEmptyValue(element.scriptFormat);
     // JUEL is the one script language every Camunda 7 engine has; another declared format keeps its own `true`.
-    const body = !known || format === 'juel' ? PLACEHOLDER.c7.script : 'true';
-    patchElement(work, element.id, (e) => {
-      const withFormat = known ? e.ext : setProp(e.ext, 'scriptFormat', PLACEHOLDER.c7.scriptFormat);
-      return { ...e, ext: setProp(withFormat, 'script', body) };
-    });
+    const body = !known || element.scriptFormat === PLACEHOLDER.c7.scriptFormat ? PLACEHOLDER.c7.script : 'true';
+    patchElement(work, element.id, (e) => ({
+      ...e,
+      script: body,
+      ...(known ? {} : { scriptFormat: PLACEHOLDER.c7.scriptFormat }),
+    }));
+    if (!known) tokens.push('scriptFormat');
   } else {
     if (extensionOf(ext, 'zeebe:Script') || extensionOf(ext, 'zeebe:TaskDefinition')) return;
     patchElement(work, element.id, (e) => ({
@@ -256,7 +287,7 @@ function fillScript(work: Work, element: RichGraphElement): void {
       }),
     }));
   }
-  addTokens(work, element.id, ['script']);
+  addTokens(work, element.id, tokens);
 }
 
 function fillTimer(work: Work, element: RichGraphElement): void {
@@ -288,58 +319,42 @@ function fillGateway(work: Work, element: RichGraphElement): void {
   addTokens(work, element.id, tokens);
 }
 
-// The root an element's reference points at, created and referenced when the element has none.
+// The root an element's `ref` points at, created and referenced when the element has none.
 // `filledRef` is true when this call wrote the reference.
 function ensureRoot(
   work: Work,
   element: RichGraphElement,
   kind: RootKind,
-  hostIsRef: boolean,
-): { id: string; filledRef: boolean } | undefined {
-  const refName = REF_PROP[kind];
-  const existing = hostIsRef ? refId(propOf(element.ext, refName)) : refId(nestedProp(element.ext, refName));
-  const roots = rootsOf(work.graph);
-  if (existing !== undefined) return roots.some((root) => root.id === existing) ? { id: existing, filledRef: false } : undefined;
+): { root: RichGraphRoot; filledRef: boolean } | undefined {
+  const list = rootsOf(work.graph, kind);
+  if (element.ref !== undefined) {
+    const existing = list.find((root) => root.id === element.ref);
+    return existing ? { root: existing, filledRef: false } : undefined;
+  }
   const label = element.name.trim() || element.id;
-  const type = ROOT_TYPE[kind];
-  let root = roots.find((candidate) => candidate.$type === type && candidate.name === label);
+  let root = list.find((candidate) => candidate.name === label);
   if (!root) {
     const base = ownRootId(kind, element.id);
     let id = base;
     for (let n = 2; work.ids.has(id); n += 1) id = `${base}_${n}`;
     work.ids.add(id);
-    root = { $type: type, id, name: label };
-    if (kind === 'error') root.errorCode = slug(label);
-    if (kind === 'escalation') root.escalationCode = slug(label);
-    work.graph.definitions = { ...work.graph.definitions, roots: [...roots, root] };
+    root = { id, name: label, ...(hasCode(kind) ? { code: slug(label) } : {}) };
+    work.graph[ROOT_LIST[kind]] = [...list, root];
   }
-  const id = root.id as string;
-  patchElement(work, element.id, (e) => ({
-    ...e,
-    ext: hostIsRef ? setProp(e.ext, refName, { $ref: id }) : setNestedProp(e.ext, refName, { $ref: id }),
-  }));
-  return { id, filledRef: true };
-}
-
-function subscriptionOf(root: Root): ExtObject | undefined {
-  const values = (record(root.extensionElements)?.values as ExtObject[] | undefined) ?? [];
-  return values.find((value) => value.$type === 'zeebe:Subscription');
+  const id = root.id;
+  patchElement(work, element.id, (e) => ({ ...e, ref: id }));
+  return { root, filledRef: true };
 }
 
 function ensureSubscription(work: Work, rootId: string): boolean {
-  const roots = rootsOf(work.graph);
+  const roots = rootsOf(work.graph, 'message');
   const index = roots.findIndex((root) => root.id === rootId);
   if (index < 0) return false;
   const root = roots[index];
-  const existing = subscriptionOf(root);
-  if (existing && !isEmptyValue(existing.correlationKey)) return false;
-  const values = ((record(root.extensionElements)?.values as ExtObject[] | undefined) ?? []).filter(
-    (value) => value.$type !== 'zeebe:Subscription',
-  );
-  values.push({ $type: 'zeebe:Subscription', correlationKey: PLACEHOLDER.c8.correlationKey });
+  if (!isEmptyValue(extensionOf(root.ext, 'zeebe:Subscription')?.correlationKey)) return false;
   const next = [...roots];
-  next[index] = { ...root, extensionElements: { $type: 'bpmn:ExtensionElements', values } };
-  work.graph.definitions = { ...work.graph.definitions, roots: next };
+  next[index] = { ...root, ext: setExtension(root.ext, { $type: 'zeebe:Subscription', correlationKey: PLACEHOLDER.c8.correlationKey }) };
+  work.graph.messages = next;
   return true;
 }
 
@@ -347,15 +362,15 @@ function ensureSubscription(work: Work, rootId: string): boolean {
 const isInSubprocess = (graph: RichGraph, element: RichGraphElement): boolean =>
   element.subprocessId !== undefined && graph.elements.some((e) => e.id === element.subprocessId);
 
-function fillRootReference(work: Work, element: RichGraphElement, kind: RootKind, hostIsRef: boolean): void {
-  const root = ensureRoot(work, element, kind, hostIsRef);
-  if (!root) return;
+function fillRootReference(work: Work, element: RichGraphElement, kind: RootKind): void {
+  const found = ensureRoot(work, element, kind);
+  if (!found) return;
   const tokens: string[] = [];
-  if (root.filledRef) tokens.push(`${kind}:${root.id}`);
+  if (found.filledRef) tokens.push(rootToken(kind, found.root));
   // A message a C8 engine subscribes to needs a correlation key; a process-level start event does not subscribe.
   const subscribes =
     kind === 'message' && work.target === 'c8' && !(element.type === 'bpmn:StartEvent' && !isInSubprocess(work.graph, element));
-  if (subscribes && ensureSubscription(work, root.id)) tokens.push(`key:${root.id}`);
+  if (subscribes && ensureSubscription(work, found.root.id)) tokens.push(`key:${found.root.id}`);
   if (tokens.length > 0) addTokens(work, element.id, tokens);
 }
 
@@ -430,10 +445,10 @@ export function fillPlaceholders(source: RichGraph): PlaceholderFill {
     if (IMPLEMENTATION_TYPES.has(element.type)) fillImplementation(work, element);
     else if (element.type === 'bpmn:ScriptTask') fillScript(work, element);
     else if (GATEWAY_TYPES.has(element.type)) fillGateway(work, element);
-    else if (element.type === 'bpmn:ReceiveTask') fillRootReference(work, element, 'message', true);
+    else if (element.type === 'bpmn:ReceiveTask') fillRootReference(work, element, 'message');
     const kind = element.eventDefinition ? ROOT_EVENTS[element.eventDefinition] : undefined;
     if (kind) {
-      fillRootReference(work, current(work, id), kind, false);
+      fillRootReference(work, current(work, id), kind);
       if (kind === 'message' && THROWING.has(element.type)) fillThrowingMessage(work, current(work, id));
     }
     if (element.eventDefinition === 'timer') fillTimer(work, current(work, id));
@@ -450,7 +465,7 @@ export interface PlaceholderItem {
 
 function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement, token: string): boolean {
   const { ext } = element;
-  const [kind, arg] = token.split(':');
+  const [kind, arg, name, code] = token.split(':');
   switch (kind) {
     case 'implementation':
       return target === 'c7'
@@ -459,8 +474,10 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
         : extensionOf(ext, 'zeebe:TaskDefinition')?.type === PLACEHOLDER.c8.jobType;
     case 'script':
       return target === 'c7'
-        ? propOf(ext, 'script') === PLACEHOLDER.c7.script || propOf(ext, 'script') === 'true'
+        ? element.script === PLACEHOLDER.c7.script || element.script === 'true'
         : extensionOf(ext, 'zeebe:Script')?.expression === PLACEHOLDER.c8.script;
+    case 'scriptFormat':
+      return element.scriptFormat === PLACEHOLDER.c7.scriptFormat;
     case 'timer':
       return element.timer?.value === PLACEHOLDER.timer;
     case 'default':
@@ -470,20 +487,19 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
       return graph.flows.some((flow) => flow.id === arg && flow.condition === condition);
     }
     case 'key': {
-      const root = rootsOf(graph).find((candidate) => candidate.id === arg);
-      return root !== undefined && subscriptionOf(root)?.correlationKey === PLACEHOLDER.c8.correlationKey;
+      const root = rootsOf(graph, 'message').find((candidate) => candidate.id === arg);
+      return root !== undefined && extensionOf(root.ext, 'zeebe:Subscription')?.correlationKey === PLACEHOLDER.c8.correlationKey;
     }
-    case 'message':
-    case 'error':
-    case 'escalation':
-    case 'signal': {
-      const ref = refId(
-        element.type === 'bpmn:ReceiveTask' ? propOf(ext, REF_PROP[kind]) : nestedProp(ext, REF_PROP[kind]),
+    default: {
+      if (!isRootKind(kind) || element.ref !== arg) return false;
+      // The root must still be what the app made: a model or user that renamed it owns it now.
+      const root = rootsOf(graph, kind).find((candidate) => candidate.id === arg);
+      return (
+        root !== undefined &&
+        root.name === decodeURIComponent(name ?? '') &&
+        (!hasCode(kind) || (root.code ?? '') === decodeURIComponent(code ?? ''))
       );
-      return ref !== undefined && ref === arg;
     }
-    default:
-      return false;
   }
 }
 
@@ -504,8 +520,9 @@ export function placeholderItems(graph: RichGraph): PlaceholderItem[] {
   return items;
 }
 
-// What an element's live tokens put there, taken out again, marker included.
-function stripElement(work: Work, element: RichGraphElement): RichGraphElement {
+// What an element's live tokens put there, taken out again, marker included. Roots whose `ref` left
+// with a token go into `released`: they are removed afterwards unless something else points at them.
+function stripElement(work: Work, element: RichGraphElement, released: Set<string>): RichGraphElement {
   const { target } = work;
   const next: RichGraphElement = { ...element };
   for (const token of tokensOf(element.ext, target)) {
@@ -516,8 +533,10 @@ function stripElement(work: Work, element: RichGraphElement): RichGraphElement {
         next.ext = setNestedProp(setProp(next.ext, 'camunda:expression', undefined), 'camunda:expression', undefined);
       } else next.ext = dropExtension(next.ext, 'zeebe:TaskDefinition');
     } else if (kind === 'script') {
-      if (target === 'c7') next.ext = setProp(setProp(next.ext, 'script', undefined), 'scriptFormat', undefined);
+      if (target === 'c7') delete next.script;
       else next.ext = dropExtension(next.ext, 'zeebe:Script');
+    } else if (kind === 'scriptFormat') {
+      delete next.scriptFormat;
     } else if (kind === 'timer') {
       delete next.timer;
     } else if (kind === 'default' || kind === 'condition') {
@@ -529,21 +548,17 @@ function stripElement(work: Work, element: RichGraphElement): RichGraphElement {
         work.graph.flows[i] = flow;
       }
     } else if (kind === 'key') {
-      const roots = rootsOf(work.graph);
-      const i = roots.findIndex((root) => root.id === arg);
-      if (i >= 0) {
-        const values = ((record(roots[i].extensionElements)?.values as ExtObject[] | undefined) ?? []).filter(
-          (value) => value.$type !== 'zeebe:Subscription',
-        );
-        const root = { ...roots[i] };
-        if (values.length > 0) root.extensionElements = { $type: 'bpmn:ExtensionElements', values };
-        else delete root.extensionElements;
-        work.graph.definitions = { ...work.graph.definitions, roots: roots.map((r, n) => (n === i ? root : r)) };
-      }
-    } else if (kind in REF_PROP) {
-      const prop = REF_PROP[kind as RootKind];
-      next.ext =
-        element.type === 'bpmn:ReceiveTask' ? setProp(next.ext, prop, undefined) : setNestedProp(next.ext, prop, undefined);
+      const roots = rootsOf(work.graph, 'message');
+      work.graph.messages = roots.map((root) => {
+        if (root.id !== arg) return root;
+        const { ext: _ext, ...bare } = root;
+        void _ext;
+        const ext = dropExtension(root.ext, 'zeebe:Subscription');
+        return ext ? { ...bare, ext } : bare;
+      });
+    } else if (isRootKind(kind)) {
+      delete next.ref;
+      released.add(arg);
     }
   }
   next.ext = withTokens(next.ext, target, []);
@@ -557,27 +572,22 @@ export function stripPlaceholders(source: RichGraph): RichGraph {
   if (target === 'none') return source;
   const work: Work = { graph: structuredClone(source), target, ids: new Set(), filled: false };
   const before = JSON.stringify(source);
-  work.graph.elements = source.elements.map((element) => stripElement(work, element));
+  const released = new Set<string>();
+  work.graph.elements = source.elements.map((element) => stripElement(work, element, released));
 
-  // Roots the app created for an element, that nothing refers to any more, go too.
-  const referenced = new Set<string>();
-  for (const element of work.graph.elements) {
-    for (const prop of Object.values(REF_PROP)) {
-      const id = refId(propOf(element.ext, prop)) ?? refId(nestedProp(element.ext, prop));
-      if (id) referenced.add(id);
-    }
-  }
-  const created = (id: string | undefined) =>
-    id !== undefined &&
-    source.elements.some((element) => (Object.keys(ROOT_TYPE) as RootKind[]).some((kind) => id.startsWith(ownRootId(kind, element.id))));
-  const definitions = work.graph.definitions;
-  if (definitions?.roots) {
-    const roots = definitions.roots.filter((root) => !(created(root.id as string | undefined) && !referenced.has(root.id as string)));
-    const { roots: _dropped, ...others } = definitions;
-    void _dropped;
-    const next = roots.length > 0 ? { ...others, roots } : others;
-    if (Object.keys(next).length > 0) work.graph.definitions = next;
-    else delete work.graph.definitions;
+  // Roots the app created for an element whose reference left, that nothing refers to any more, go too.
+  const referenced = new Set<string | undefined>([
+    ...work.graph.elements.map((element) => element.ref),
+    ...work.graph.flows.map((flow) => flow.ref),
+  ]);
+  const elementIds = source.elements.map((element) => element.id);
+  for (const kind of ROOT_KINDS) {
+    const list = ROOT_LIST[kind];
+    const kept = rootsOf(work.graph, kind).filter(
+      (root) => !(released.has(root.id) && isOwnRootId(root.id, elementIds) && !referenced.has(root.id)),
+    );
+    if (kept.length > 0) work.graph[list] = kept;
+    else delete work.graph[list];
   }
 
   for (const slot of processSlots(work.graph)) {

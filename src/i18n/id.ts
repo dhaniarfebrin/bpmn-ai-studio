@@ -337,6 +337,14 @@ export const id: Record<keyof typeof en, string> = {
   'semantic.linkCrossPool': 'Link {name} menghubungkan event di pool yang berbeda ({from} -> {to})',
   'semantic.gatewayNoIn': 'Gateway {id} belum punya alur masuk',
   'semantic.gatewayNoOut': 'Gateway {id} belum punya alur keluar',
+  'semantic.eventGatewayTarget':
+    'Event-based gateway {id} mengarah ke {target}; harus mengarah ke catch event atau receive task',
+  'semantic.eventGatewayInstantiate': 'Event-based gateway {id} memulai proses tetapi punya alur masuk',
+  'semantic.cancelBoundary': 'Cancel boundary event {id} harus menempel pada transaction',
+  'semantic.cancelEnd': 'Cancel end event {id} harus berada di dalam transaction',
+  'semantic.refNotAllowed': '{id} tidak bisa merujuk ke message, signal, error, atau escalation',
+  'semantic.refWrongKind': '{id} harus merujuk ke {expected}, tetapi rujukannya adalah {found}',
+  'semantic.refMissing': '{id} merujuk ke {kind} yang tidak ada: {ref}',
 
   // plain-language repair messages
   'friendly.autoFixed': 'Ada bagian diagram yang diperbaiki otomatis: {message}',
@@ -360,6 +368,17 @@ export const id: Record<keyof typeof en, string> = {
     '{subject} bersarang di dalam dirinya sendiri, jadi sarangnya dihapus.',
   'friendly.linkNoName': 'Link antar-halaman {name} belum punya nama link.',
   'friendly.linkUnpaired': 'Link antar-halaman "{name}" tidak punya pasangan.',
+  'friendly.refInvalid':
+    '{subject} merujuk ke message, signal, error, atau escalation yang tidak cocok, jadi rujukannya dihapus.',
+  'friendly.scriptMisplaced': '{subject} bukan script task, jadi skripnya dihapus.',
+  'friendly.interruptingMisplaced':
+    '{subject} bukan awal sub-proses event, jadi pengaturan "non-interrupting" dihapus.',
+  'friendly.interruptingForced':
+    '{subject} selalu menginterupsi (start error dan compensation tidak bisa non-interrupting), jadi pengaturannya dihapus.',
+  'friendly.gatewayFlagMisplaced':
+    '{subject} bukan event-based gateway, jadi pengaturan "memulai proses" dan tipenya dihapus.',
+  'friendly.gatewayParallelNeedsInstantiate':
+    '{subject} menunggu semua event, yang hanya bisa jika ia memulai proses, jadi tipenya dikembalikan.',
 
   // feedback dan layar kecil
   'feedback.open': 'Kirim masukan',

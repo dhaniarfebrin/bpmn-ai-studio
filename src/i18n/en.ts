@@ -327,6 +327,14 @@ export const en = {
   'semantic.linkCrossPool': 'link {name} pairs events in different pools ({from} -> {to})',
   'semantic.gatewayNoIn': '{id} gateway has no incoming flow',
   'semantic.gatewayNoOut': '{id} gateway has no outgoing flow',
+  'semantic.eventGatewayTarget':
+    '{id} event-based gateway leads to {target}; it must lead to a catch event or a receive task',
+  'semantic.eventGatewayInstantiate': '{id} event-based gateway starts the process but has an incoming flow',
+  'semantic.cancelBoundary': '{id} cancel boundary must be attached to a transaction',
+  'semantic.cancelEnd': '{id} cancel end event must be inside a transaction',
+  'semantic.refNotAllowed': '{id} cannot point to a message, signal, error or escalation',
+  'semantic.refWrongKind': '{id} must point to a {expected}, but its reference is a {found}',
+  'semantic.refMissing': '{id} points to a missing {kind}: {ref}',
 
   // plain-language repair messages
   'friendly.autoFixed': '{message}',
@@ -345,6 +353,17 @@ export const en = {
   'friendly.laneParentCycle': '{subject} was nested inside itself, so the nesting was removed.',
   'friendly.linkNoName': 'Off-page link {name} has no link name.',
   'friendly.linkUnpaired': 'Off-page link "{name}" has no matching partner.',
+  'friendly.refInvalid':
+    '{subject} pointed to a message, signal, error or escalation that does not fit it, so the link was removed.',
+  'friendly.scriptMisplaced': '{subject} is not a script task, so its script was removed.',
+  'friendly.interruptingMisplaced':
+    '{subject} is not the start of an event sub-process, so its "non-interrupting" setting was removed.',
+  'friendly.interruptingForced':
+    '{subject} always interrupts (error and compensation starts cannot be non-interrupting), so the setting was removed.',
+  'friendly.gatewayFlagMisplaced':
+    '{subject} is not an event-based gateway, so its "starts the process" and type settings were removed.',
+  'friendly.gatewayParallelNeedsInstantiate':
+    '{subject} waits for all events, which only works when it starts the process, so the type was reset.',
 
   // feedback and small screens
   'feedback.open': 'Send feedback',

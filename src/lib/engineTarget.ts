@@ -2,6 +2,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { ExecutionTarget } from './bpmnModdle';
 import { graphTarget } from './graphTarget';
 import type { RichGraph } from './richGraphSchema';
+import { rootEntries } from './rootElements';
 
 /**
  * Choosing the engine a diagram is written for: what a target is called, the oldest engine
@@ -73,7 +74,9 @@ function usesPrefix(value: unknown, prefix: string): boolean {
 
 /**
  * Whether the diagram holds settings of its engine: anything in the `camunda:` or `zeebe:`
- * namespace of its target, anywhere in the graph.
+ * namespace of its target, anywhere in the graph, on the message, signal, error and escalation
+ * roots too. Standard BPMN is not engine data even where an engine uses it (the `ref` of an event,
+ * a root and its code, a script body and its language, documentation).
  */
 export function hasEngineData(graph: RichGraph): boolean {
   const target = graphTarget(graph);
@@ -83,6 +86,7 @@ export function hasEngineData(graph: RichGraph): boolean {
     graph.process.ext,
     graph.collaborationExt,
     graph.definitions?.roots,
+    ...rootEntries(graph).map(({ root }) => root.ext),
     ...graph.elements.map((element) => element.ext),
     ...graph.flows.map((flow) => flow.ext),
     ...(graph.lanes ?? []).map((lane) => lane.ext),

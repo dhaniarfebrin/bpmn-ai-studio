@@ -121,6 +121,46 @@ describe('targetSwitchBlock', () => {
     expect(hasEngineData(foreign)).toBe(false);
   });
 
+  it('standard fields of the graph are not engine data: ref, roots with a code, script and its language', () => {
+    for (const target of ['c7', 'c8'] as const) {
+      const standard: RichGraph = {
+        ...withTarget(base(), target),
+        elements: [
+          { id: 'S', type: 'bpmn:StartEvent', name: 'S' },
+          { id: 'T', type: 'bpmn:ScriptTask', name: 'Calc', script: 'x = 1', scriptFormat: 'groovy', description: 'doc' },
+          { id: 'M', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'message', ref: 'Message_1' },
+          { id: 'X', type: 'bpmn:BoundaryEvent', name: 'Fail', eventDefinition: 'error', ref: 'Error_1', attachedTo: 'T' },
+          { id: 'E', type: 'bpmn:EndEvent', name: 'E' },
+        ],
+        messages: [{ id: 'Message_1', name: 'Reply' }],
+        errors: [{ id: 'Error_1', name: 'Failed', code: 'E42' }],
+      };
+      expect(hasEngineData(standard)).toBe(false);
+      expect(targetSwitchBlock(standard, 'none')).toBeNull();
+    }
+  });
+
+  it('engine data on a message, signal, error or escalation root still blocks the way back', () => {
+    const c8WithRoot: RichGraph = {
+      ...c8,
+      messages: [
+        { id: 'Message_1', name: 'Reply', ext: { extensions: [{ $type: 'zeebe:Subscription', correlationKey: '=orderId' }] } },
+      ],
+    };
+    expect(hasEngineData(c8WithRoot)).toBe(true);
+    expect(targetSwitchBlock(c8WithRoot, 'none')).toBe('has-engine-data');
+    // A root the app made for a placeholder (with its subscription key) leaves with it.
+    const placeheld = fillPlaceholders({
+      ...c8,
+      elements: [
+        ...c8.elements,
+        { id: 'M', type: 'bpmn:IntermediateCatchEvent', name: 'Reply', eventDefinition: 'message' },
+      ],
+    }).graph;
+    expect(placeheld.messages?.[0].ext).toBeDefined();
+    expect(targetSwitchBlock(stripPlaceholders(placeheld), 'none')).toBeNull();
+  });
+
   it('placeholders alone do not block the way back, once stripped', () => {
     const filled = fillPlaceholders(c7).graph;
     expect(hasEngineData(filled)).toBe(true);

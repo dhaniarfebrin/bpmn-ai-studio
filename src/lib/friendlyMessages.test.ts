@@ -179,4 +179,68 @@ describe('friendlyIssue', () => {
       'Ada bagian diagram yang diperbaiki otomatis: "Timeout" changed',
     );
   });
+
+  describe('standard-field checks', () => {
+    const issues = [
+      { code: 'event-gateway-target', message: 'b1 event-based gateway leads to bpmn:Task b10; it must lead to a catch event or a receive task', elementId: 'b1', flowId: 'flow_1' },
+      { code: 'event-gateway-instantiate', message: 'b1 event-based gateway instantiates the process but has an incoming flow', elementId: 'b1' },
+      { code: 'cancel-outside-transaction', message: 'b1 cancel boundary must be attached to a transaction', elementId: 'b1' },
+      { code: 'cancel-outside-transaction', message: 'b1 cancel end event must be inside a transaction', elementId: 'b1' },
+      { code: 'invalid-ref', message: 'b1 cannot point to a root element', elementId: 'b1' },
+      { code: 'invalid-ref', message: 'b1 must point to a message, but Signal_1 is a signal', elementId: 'b1' },
+      { code: 'invalid-ref', message: 'flow flow_1 cannot point to a root element', flowId: 'flow_1' },
+      { code: 'dangling-ref', message: 'b1 points to missing error Error_9', elementId: 'b1' },
+    ];
+    const warnings = [
+      { code: 'ref-invalid', message: 'element b1: ref Signal_1 removed, it must be a message, not a signal' },
+      { code: 'script-misplaced', message: 'element b1: script removed, bpmn:UserTask is not a script task' },
+      { code: 'interrupting-misplaced', message: 'element b1: isInterrupting removed, it is not the start of an event subprocess' },
+      { code: 'interrupting-forced', message: 'element b1: an error start always interrupts, isInterrupting removed' },
+      { code: 'gateway-flag-misplaced', message: 'element b1: instantiate and eventGatewayType removed, bpmn:Task is not an event-based gateway' },
+      { code: 'gateway-flag-misplaced', message: 'element b1: a parallel event-based gateway must instantiate, eventGatewayType removed' },
+    ];
+
+    it('names the element and frames each issue in English', () => {
+      const texts = issues.map((issue) => friendlyIssue(issue, graph));
+      expect(texts).toEqual([
+        '"Timeout" event-based gateway leads to "Other"; it must lead to a catch event or a receive task',
+        '"Timeout" event-based gateway starts the process but has an incoming flow',
+        '"Timeout" cancel boundary must be attached to a transaction',
+        '"Timeout" cancel end event must be inside a transaction',
+        '"Timeout" cannot point to a message, signal, error or escalation',
+        '"Timeout" must point to a message, but its reference is a signal',
+        '"Yes" cannot point to a message, signal, error or escalation',
+        '"Timeout" points to a missing error: Error_9',
+      ]);
+    });
+
+    it('shows every issue in Indonesian, none left in English', () => {
+      useAppStore.setState({ locale: 'id' });
+      for (const issue of issues) {
+        const text = friendlyIssue(issue, graph);
+        // Not the model's English message, named or not.
+        expect(text).not.toBe(issue.message);
+        expect(text).not.toBe(withElementNames(issue.message, graph));
+        expect(text).not.toContain('Signal_1 is a');
+      }
+    });
+
+    it('frames every repair as a visible sentence in both languages', () => {
+      for (const locale of ['en', 'id'] as const) {
+        useAppStore.setState({ locale });
+        for (const warning of warnings) {
+          const { text, visible } = friendlyNormalizeWarning(warning, graph);
+          expect(visible).toBe(true);
+          expect(text).toContain('"Timeout"');
+          // Not the auto-fixed fallback, and not the raw English message.
+          expect(text).not.toBe(friendlyNormalizeWarning({ code: 'x', message: warning.message }, graph).text);
+          expect(text).not.toContain('bpmn:');
+        }
+      }
+      useAppStore.setState({ locale: 'en' });
+      expect(friendlyNormalizeWarning(warnings[1], graph).text).toBe('"Timeout" is not a script task, so its script was removed.');
+      useAppStore.setState({ locale: 'id' });
+      expect(friendlyNormalizeWarning(warnings[1], graph).text).toBe('"Timeout" bukan script task, jadi skripnya dihapus.');
+    });
+  });
 });

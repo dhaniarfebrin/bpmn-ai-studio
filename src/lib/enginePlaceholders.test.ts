@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buildDiagramXml } from '@/features/bpmn/canvasSync';
 import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
+import { importBpmnXml } from './bpmnImport';
 import type { ExecutionTarget } from './bpmnModdle';
 import { fillPlaceholders, MARKER, PLACEHOLDER, placeholderItems, stripPlaceholders } from './enginePlaceholders';
 import { withTarget } from './engineTarget';
+import { extMismatches } from './extDigest';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 
 const now = '2026-01-01T00:00:00.000Z';
@@ -114,16 +116,52 @@ describe.each(['bpmn:ServiceTask', 'bpmn:SendTask', 'bpmn:BusinessRuleTask'] as 
 });
 
 describe('script task', () => {
-  it('c7: a JUEL script', () => {
+  it('c7: a JUEL script, in the first-class fields and not in ext', () => {
     const { graph: filled } = fillPlaceholders(only('T', 'bpmn:ScriptTask'));
-    expect(elementOf(filled, 'T').ext?.props).toEqual({ scriptFormat: 'juel', script: '${true}' });
+    const task = elementOf(filled, 'T');
+    expect(task).toMatchObject({ scriptFormat: 'juel', script: '${true}' });
+    expect(task.ext?.props).toBeUndefined();
+    expect(placeholderItems(filled)).toEqual([{ id: 'T', name: 'T', kinds: ['script', 'scriptFormat'] }]);
   });
 
   it('c7: keeps a declared script format and a body', () => {
-    const withFormat = only('T', 'bpmn:ScriptTask', { ext: { props: { scriptFormat: 'groovy' } } });
-    expect(elementOf(fillPlaceholders(withFormat).graph, 'T').ext?.props).toEqual({ scriptFormat: 'groovy', script: 'true' });
-    const withBody = only('T', 'bpmn:ScriptTask', { ext: { props: { scriptFormat: 'groovy', script: 'x = 1' } } });
-    expect(elementOf(fillPlaceholders(withBody).graph, 'T').ext?.props).toEqual({ scriptFormat: 'groovy', script: 'x = 1' });
+    const withFormat = only('T', 'bpmn:ScriptTask', { scriptFormat: 'groovy' });
+    const formatted = fillPlaceholders(withFormat).graph;
+    expect(elementOf(formatted, 'T')).toMatchObject({ scriptFormat: 'groovy', script: 'true' });
+    // The language was the user's: it stays when the placeholder body leaves.
+    expect(elementOf(stripPlaceholders(formatted), 'T')).toEqual(withFormat.elements[1]);
+    const withBody = only('T', 'bpmn:ScriptTask', { scriptFormat: 'groovy', script: 'x = 1' });
+    expect(elementOf(fillPlaceholders(withBody).graph, 'T')).toMatchObject({ scriptFormat: 'groovy', script: 'x = 1' });
+    expect(placeholderItems(fillPlaceholders(withBody).graph)).toEqual([]);
+  });
+
+  it('c7: a script the model wrote over the placeholder is its own and stays', () => {
+    const filled = fillPlaceholders(only('T', 'bpmn:ScriptTask')).graph;
+    const edited: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) => (e.id === 'T' ? { ...e, script: 'x = 1', scriptFormat: 'javascript' } : e)),
+    };
+    expect(placeholderItems(edited)).toEqual([]);
+    expect(elementOf(stripPlaceholders(edited), 'T')).toMatchObject({ script: 'x = 1', scriptFormat: 'javascript' });
+    expect(fillPlaceholders(edited).changed).toBe(false);
+  });
+
+  it('c7: a script the model deleted is filled again, once', () => {
+    const filled = fillPlaceholders(only('T', 'bpmn:ScriptTask')).graph;
+    const emptied: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) => {
+        if (e.id !== 'T') return e;
+        const { script: _script, scriptFormat: _format, ...rest } = e;
+        void _script;
+        void _format;
+        return rest;
+      }),
+    };
+    const again = fillPlaceholders(emptied);
+    expect(again.changed).toBe(true);
+    expect(elementOf(again.graph, 'T')).toEqual(elementOf(filled, 'T'));
+    expect(fillPlaceholders(again.graph).changed).toBe(false);
   });
 
   it('c8: a FEEL script that does not wait for a worker', () => {
@@ -202,30 +240,36 @@ describe('timer', () => {
 
 describe('messages, errors, escalations and signals', () => {
   it.each([
-    ['message', 'bpmn:Message', 'messageRef'],
-    ['error', 'bpmn:Error', 'errorRef'],
-    ['escalation', 'bpmn:Escalation', 'escalationRef'],
-    ['signal', 'bpmn:Signal', 'signalRef'],
-  ] as const)('a %s event without a reference gets a root named after it', (kind, rootType, ref) => {
+    ['message', 'messages'],
+    ['error', 'errors'],
+    ['escalation', 'escalations'],
+    ['signal', 'signals'],
+  ] as const)('a %s event without a reference gets a first-class root named after it', (kind, list) => {
     const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Payment Received', eventDefinition: kind }), 'c7');
     const { graph: filled } = fillPlaceholders(base);
-    const root = filled.definitions?.roots?.find((r) => r.$type === rootType);
-    expect(root).toMatchObject({ $type: rootType, id: expect.any(String), name: 'Payment Received' });
-    expect(elementOf(filled, 'T').ext?.nested?.['eventDefinitions[0]']?.props?.[ref]).toEqual({ $ref: root?.id });
+    const root = filled[list]?.[0];
+    expect(root).toMatchObject({ id: expect.any(String), name: 'Payment Received' });
+    expect(filled[list]).toHaveLength(1);
+    expect(filled.definitions).toBeUndefined();
+    expect(elementOf(filled, 'T').ref).toBe(root?.id);
+    expect(elementOf(filled, 'T').ext?.nested?.['eventDefinitions[0]']).toBeUndefined();
     expect(placeholderItems(filled)).toEqual([{ id: 'T', name: 'Payment Received', kinds: [kind] }]);
   });
 
-  it('error and escalation roots carry a code', () => {
+  it('error and escalation roots carry a code, the others none', () => {
     const error = fillPlaceholders(only('T', 'bpmn:BoundaryEvent', { name: 'Card Declined', eventDefinition: 'error' })).graph;
-    expect(error.definitions?.roots?.[0]).toMatchObject({ errorCode: 'Card_Declined' });
+    expect(error.errors?.[0]).toMatchObject({ code: 'Card_Declined' });
     const escalation = fillPlaceholders(only('T', 'bpmn:BoundaryEvent', { name: 'Too Slow', eventDefinition: 'escalation' })).graph;
-    expect(escalation.definitions?.roots?.[0]).toMatchObject({ escalationCode: 'Too_Slow' });
+    expect(escalation.escalations?.[0]).toMatchObject({ code: 'Too_Slow' });
+    const message = fillPlaceholders(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' })).graph;
+    expect(message.messages?.[0]).not.toHaveProperty('code');
   });
 
   it('a receive task gets its message too', () => {
     const { graph: filled } = fillPlaceholders(only('T', 'bpmn:ReceiveTask', { name: 'Wait for reply' }));
-    expect(filled.definitions?.roots?.[0]).toMatchObject({ $type: 'bpmn:Message', name: 'Wait for reply' });
-    expect(elementOf(filled, 'T').ext?.props?.messageRef).toEqual({ $ref: filled.definitions?.roots?.[0].id });
+    expect(filled.messages?.[0]).toMatchObject({ name: 'Wait for reply' });
+    expect(elementOf(filled, 'T').ref).toBe(filled.messages?.[0].id);
+    expect(elementOf(filled, 'T').ext?.props).toBeUndefined();
   });
 
   it('two events with the same name share one root', () => {
@@ -234,28 +278,152 @@ describe('messages, errors, escalations and signals', () => {
       [flow('f1', 'S', 'A'), flow('f2', 'A', 'B')],
       'c7',
     );
-    expect(fillPlaceholders(base).graph.definitions?.roots).toHaveLength(1);
+    expect(fillPlaceholders(base).graph.signals).toHaveLength(1);
+  });
+
+  it('a new root id never collides with an id the diagram has', () => {
+    const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7');
+    base.errors = [{ id: 'Message_T', name: 'Taken' }];
+    const { graph: filled } = fillPlaceholders(base);
+    expect(filled.messages?.[0].id).toBe('Message_T_2');
   });
 
   it('keeps a reference the diagram already has', () => {
-    const base = retarget(
-      only('T', 'bpmn:IntermediateCatchEvent', {
-        eventDefinition: 'message',
-        ext: { nested: { 'eventDefinitions[0]': { props: { messageRef: { $ref: 'Message_x' } } } } },
-      }),
-      'c7',
-    );
-    base.definitions = { roots: [{ $type: 'bpmn:Message', id: 'Message_x', name: 'x' }] };
+    const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'message', ref: 'Message_x' }), 'c7');
+    base.messages = [{ id: 'Message_x', name: 'x' }];
     expect(placeholderItems(fillPlaceholders(base).graph)).toEqual([]);
-    expect(fillPlaceholders(base).graph.definitions?.roots).toHaveLength(1);
+    expect(fillPlaceholders(base).graph.messages).toHaveLength(1);
   });
 
-  it('c8: a correlation key, but none for a start event of the process', () => {
+  it('reuses a root with the same name that nothing points at, and strip leaves it', () => {
+    const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7');
+    base.messages = [{ id: 'Message_mine', name: 'Reply' }];
+    const filled = fillPlaceholders(base).graph;
+    expect(filled.messages).toEqual([{ id: 'Message_mine', name: 'Reply' }]);
+    expect(elementOf(filled, 'T').ref).toBe('Message_mine');
+    expect(stripPlaceholders(filled)).toEqual(base);
+  });
+
+  it('a root the model renamed or recoded is its own: not a placeholder, not stripped', () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:BoundaryEvent', { name: 'Card Declined', eventDefinition: 'error' }), 'c7'),
+    ).graph;
+    for (const edit of [{ name: 'Payment failed' }, { code: 'E42' }]) {
+      const edited: RichGraph = { ...filled, errors: filled.errors?.map((root) => ({ ...root, ...edit })) };
+      expect(placeholderItems(edited)).toEqual([]);
+      const stripped = stripPlaceholders(edited);
+      expect(stripped.errors).toEqual(edited.errors);
+      expect(elementOf(stripped, 'T').ref).toBe(edited.errors?.[0].id);
+      expect(fillPlaceholders(edited).graph.errors).toEqual(edited.errors);
+    }
+  });
+
+  it('a reference the model pointed elsewhere is its own', () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7'),
+    ).graph;
+    const edited: RichGraph = {
+      ...filled,
+      messages: [...(filled.messages ?? []), { id: 'Message_real', name: 'Order paid' }],
+      elements: filled.elements.map((e) => (e.id === 'T' ? { ...e, ref: 'Message_real' } : e)),
+    };
+    expect(placeholderItems(edited)).toEqual([]);
+    expect(elementOf(stripPlaceholders(edited), 'T').ref).toBe('Message_real');
+  });
+
+  it('a reference the model removed is made again, with the same root, once', () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7'),
+    ).graph;
+    const edited: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) => {
+        if (e.id !== 'T') return e;
+        const { ref: _ref, ...rest } = e;
+        void _ref;
+        return rest;
+      }),
+    };
+    const again = fillPlaceholders(edited);
+    expect(again.graph.messages).toEqual(filled.messages);
+    expect(elementOf(again.graph, 'T').ref).toBe(filled.messages?.[0].id);
+    expect(fillPlaceholders(again.graph).changed).toBe(false);
+    expect(stripPlaceholders(again.graph)).toEqual(stripPlaceholders(filled));
+  });
+
+  it('a root the model removed along with the reference is made again', () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7'),
+    ).graph;
+    const { messages: _messages, ...rest } = filled;
+    void _messages;
+    const edited: RichGraph = {
+      ...rest,
+      elements: filled.elements.map((e) => {
+        if (e.id !== 'T') return e;
+        const { ref: _ref, ...others } = e;
+        void _ref;
+        return others;
+      }),
+    };
+    const again = fillPlaceholders(edited).graph;
+    expect(again.messages).toEqual(filled.messages);
+    expect(fillPlaceholders(again).changed).toBe(false);
+  });
+
+  it('strip takes a shared root away only when nothing else points at it', () => {
+    const base = graph(
+      [
+        el('S', 'bpmn:StartEvent'),
+        el('A', 'bpmn:IntermediateThrowEvent', { name: 'Ping', eventDefinition: 'signal' }),
+        el('B', 'bpmn:IntermediateCatchEvent', { name: 'Ping', eventDefinition: 'signal' }),
+      ],
+      [flow('f1', 'S', 'A'), flow('f2', 'A', 'B')],
+      'c7',
+    );
+    const filled = fillPlaceholders(base).graph;
+    expect(stripPlaceholders(filled)).toEqual(base);
+    // B points at the root on its own now (another token owner), so the root stays for it.
+    const edited: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) => {
+        if (e.id !== 'B') return e;
+        const { ext: _ext, ...rest } = e;
+        void _ext;
+        return rest;
+      }),
+    };
+    const stripped = stripPlaceholders(edited);
+    expect(elementOf(stripped, 'A').ref).toBeUndefined();
+    expect(elementOf(stripped, 'B').ref).toBe(filled.signals?.[0].id);
+    expect(stripped.signals).toEqual(filled.signals);
+  });
+
+  it('a message flow that carries the root keeps it when the event reference is stripped', () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }), 'c7'),
+    ).graph;
+    const id = filled.messages?.[0].id as string;
+    const carried: RichGraph = { ...filled, flows: [...filled.flows, flow('mf', 'T', 'E', { kind: 'message', ref: id })] };
+    expect(stripPlaceholders(carried).messages?.map((r) => r.id)).toEqual([id]);
+  });
+
+  it('c8: a correlation key on the message root, but none for a start event of the process', () => {
     const catching = retarget(only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'message' }), 'c8');
-    const roots = fillPlaceholders(catching).graph.definitions?.roots ?? [];
-    expect(JSON.stringify(roots)).toContain('"correlationKey":"=\\"placeholder\\""');
+    const filled = fillPlaceholders(catching).graph;
+    expect(filled.messages?.[0].ext?.extensions).toEqual([
+      { $type: 'zeebe:Subscription', correlationKey: '="placeholder"' },
+    ]);
+    expect(placeholderItems(filled)).toEqual([{ id: 'T', name: 'T', kinds: ['message'] }]);
     const start = retarget(only('S2', 'bpmn:StartEvent', { eventDefinition: 'message' }), 'c8');
-    expect(JSON.stringify(fillPlaceholders(start).graph.definitions?.roots)).not.toContain('correlationKey');
+    expect(fillPlaceholders(start).graph.messages?.[0].ext).toBeUndefined();
+  });
+
+  it('c8: a correlation key the diagram has is kept', () => {
+    const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'message', ref: 'Message_x' }), 'c8');
+    base.messages = [{ id: 'Message_x', name: 'x', ext: { extensions: [{ $type: 'zeebe:Subscription', correlationKey: '=orderId' }] } }];
+    expect(placeholderItems(fillPlaceholders(base).graph)).toEqual([]);
+    expect(fillPlaceholders(base).graph.messages).toEqual(base.messages);
   });
 
   it('a throwing message event needs an implementation', () => {
@@ -263,6 +431,16 @@ describe('messages, errors, escalations and signals', () => {
     expect(elementOf(c7, 'T').ext?.nested?.['eventDefinitions[0]']?.props?.['camunda:expression']).toBe('${true}');
     const c8 = fillPlaceholders(retarget(only('T', 'bpmn:IntermediateThrowEvent', { eventDefinition: 'message' }), 'c8')).graph;
     expect(elementOf(c8, 'T').ext?.extensions).toContainEqual({ $type: 'zeebe:TaskDefinition', type: 'placeholder' });
+  });
+
+  it('the root and its reference are written as standard BPMN, the marker beside them', async () => {
+    const filled = fillPlaceholders(
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Payment Received', eventDefinition: 'message' }), 'c7'),
+    ).graph;
+    const { xml } = await buildDiagramXml(filled);
+    expect(xml).toContain('<bpmn:message id="Message_T" name="Payment Received"');
+    expect(xml).toContain('messageRef="Message_T"');
+    expect(xml).toContain(MARKER);
   });
 });
 
@@ -321,6 +499,42 @@ describe('plain BPMN and idempotence', () => {
     const filled = fillPlaceholders(base).graph;
     expect(filled.elements.map((e) => [e.id, e.type, e.name])).toEqual(base.elements.map((e) => [e.id, e.type, e.name]));
     expect(filled.flows.map((f) => [f.id, f.from, f.to])).toEqual(base.flows.map((f) => [f.id, f.from, f.to]));
+  });
+});
+
+describe('the filled diagram through an export and an import', () => {
+  const withRoots = (target: ExecutionTarget) =>
+    graph(
+      [
+        el('S', 'bpmn:StartEvent'),
+        el('Scr', 'bpmn:ScriptTask', { name: 'Compute' }),
+        el('Msg', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message' }),
+        el('Rcv', 'bpmn:ReceiveTask', { name: 'Await answer' }),
+        el('Esc', 'bpmn:IntermediateThrowEvent', { name: 'Escalate', eventDefinition: 'escalation' }),
+        el('End', 'bpmn:EndEvent', { name: 'Rejected', eventDefinition: 'error' }),
+      ],
+      [flow('f1', 'S', 'Scr'), flow('f2', 'Scr', 'Msg'), flow('f3', 'Msg', 'Rcv'), flow('f4', 'Rcv', 'Esc'), flow('f5', 'Esc', 'End')],
+      target,
+    );
+
+  it.each(['c7', 'c8'] as const)('%s: the roots, references, script, marker and engine data come back the same', async (target) => {
+    const filled = fillPlaceholders(withRoots(target)).graph;
+    const { xml } = await buildDiagramXml(filled);
+    const { graph: imported } = await importBpmnXml(xml);
+    // The exporter adds its own namespaces and attributes to the document (docAttrs); nothing else may differ.
+    const notDocument = (owners: string[]) => owners.filter((owner) => owner !== 'engine data docAttrs');
+    expect(notDocument(extMismatches(imported, filled))).toEqual([]);
+    expect(imported.messages).toEqual(filled.messages);
+    expect(imported.errors).toEqual(filled.errors);
+    expect(imported.escalations).toEqual(filled.escalations);
+    expect(imported.elements.map((e) => [e.id, e.ref, e.script, e.scriptFormat])).toEqual(
+      filled.elements.map((e) => [e.id, e.ref, e.script, e.scriptFormat]),
+    );
+    expect(placeholderItems(imported)).toEqual(placeholderItems(filled));
+    expect(placeholderItems(imported).length).toBeGreaterThan(0);
+    // Importing it fills nothing more, and stripping the imported graph matches stripping the original.
+    expect(fillPlaceholders(imported).changed).toBe(false);
+    expect(notDocument(extMismatches(stripPlaceholders(imported), stripPlaceholders(filled)))).toEqual([]);
   });
 });
 
