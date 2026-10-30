@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { decorate } from './bpmnDecorate';
 import { importBpmnXml } from './bpmnImport';
 import { graphToXml } from './graphToXml';
 import { normalizeRichGraph } from './richGraphNormalize';
@@ -112,7 +113,9 @@ describe('checkAppliedState', () => {
     );
     for (const file of files) {
       const { graph: g } = await importBpmnXml(readFileSync(file, 'utf8'), file);
-      expect({ file, mismatches: await checkAppliedState({ liveXml: render(g), stored: g, applied: g }) }).toEqual({
+      // The same two steps the app takes: render, then write the engine data the renderer leaves out.
+      const { xml: liveXml } = await decorate(render(g), normalizeRichGraph(g).graph);
+      expect({ file, mismatches: await checkAppliedState({ liveXml, stored: g, applied: g }) }).toEqual({
         file,
         mismatches: [],
       });

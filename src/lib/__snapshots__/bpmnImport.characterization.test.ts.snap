@@ -642,6 +642,108 @@ exports[`importBpmnXml characterization > imports e2e fixture participant-messag
 }
 `;
 
+exports[`importBpmnXml characterization > imports e2e fixture placeholder-c7.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported placeholder-c7.bpmn.",
+    "docAttrs": {
+      "attrs": {
+        "modeler:executionPlatform": "Camunda Platform",
+        "modeler:executionPlatformVersion": "7.20.0",
+      },
+      "namespaces": {
+        "camunda": "http://camunda.org/schema/1.0/bpmn",
+        "modeler": "http://camunda.org/schema/modeler/1.0",
+      },
+    },
+    "elements": [
+      {
+        "eventDefinition": "message",
+        "id": "start_fields",
+        "name": "Request received",
+        "ref": "Message_1",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "task_review",
+        "name": "Review request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "task_calc",
+        "name": "Calculate",
+        "type": "bpmn:ScriptTask",
+      },
+      {
+        "eventDefinition": "message",
+        "id": "catch_payment",
+        "name": "Payment Received",
+        "type": "bpmn:IntermediateCatchEvent",
+      },
+      {
+        "id": "end_ok",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start_fields",
+        "id": "flow_1",
+        "kind": "sequence",
+        "to": "task_review",
+      },
+      {
+        "from": "task_review",
+        "id": "flow_2",
+        "kind": "sequence",
+        "to": "task_calc",
+      },
+      {
+        "from": "task_calc",
+        "id": "flow_3",
+        "kind": "sequence",
+        "to": "catch_payment",
+      },
+      {
+        "from": "catch_payment",
+        "id": "flow_4",
+        "kind": "sequence",
+        "to": "end_ok",
+      },
+    ],
+    "messages": [
+      {
+        "id": "Message_1",
+        "name": "Request",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file placeholder-c7.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_placeholder",
+      "kind": "process",
+      "name": "placeholder-c7",
+      "processId": "Process_placeholder",
+    },
+    "target": "c7",
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports e2e fixture standard-fields.bpmn 1`] = `
 {
   "graph": {

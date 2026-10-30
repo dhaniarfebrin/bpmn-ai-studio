@@ -593,6 +593,8 @@ exports[`semantic validation characterization > pins issues for fixture partial-
 
 exports[`semantic validation characterization > pins issues for fixture participant-message.bpmn 1`] = `[]`;
 
+exports[`semantic validation characterization > pins issues for fixture placeholder-c7.bpmn 1`] = `[]`;
+
 exports[`semantic validation characterization > pins issues for fixture standard-fields.bpmn 1`] = `[]`;
 
 exports[`semantic validation characterization > pins issues for fixture transaction.bpmn 1`] = `[]`;
