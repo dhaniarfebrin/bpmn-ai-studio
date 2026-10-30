@@ -3,9 +3,9 @@ import {
   deepseekModelPresets,
   fallbackModels,
   fetchAvailableModels,
-  migrateDeepseekModels,
   testProviderConnection,
 } from './providerModels';
+import { migrateRetiredModels } from './modelCatalog';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -147,19 +147,57 @@ describe('deepseekModelPresets', () => {
   });
 });
 
-describe('migrateDeepseekModels', () => {
-  const ids = (list: Parameters<typeof migrateDeepseekModels>[0]) => migrateDeepseekModels(list).map((m) => m.id);
+describe('fallbackModels', () => {
+  it('lists the active default of each fetchable provider first', () => {
+    expect(fallbackModels.anthropic[0]?.id).toBe('claude-sonnet-5-5');
+    expect(fallbackModels.openai[0]?.id).toBe('gpt-6-luna');
+    expect(fallbackModels.gemini.map((m) => m.id)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+  });
+});
 
-  it('maps the retired ids to their replacements and drops duplicates', () => {
-    expect(ids([{ id: 'deepseek-reasoner', label: 'x' }, { id: 'deepseek-chat', label: 'y' }])).toEqual([
-      'deepseek-v4-pro',
+describe('migrateRetiredModels', () => {
+  const ids = (provider: Parameters<typeof migrateRetiredModels>[0], list: Array<{ id: string; label: string }>) =>
+    migrateRetiredModels(provider, list).map((m) => m.id);
+
+  it('maps the retired DeepSeek ids to their replacements and drops duplicates', () => {
+    expect(
+      ids('deepseek', [{ id: 'deepseek-reasoner', label: 'x' }, { id: 'deepseek-chat', label: 'y' }]),
+    ).toEqual(['deepseek-v4-pro', 'deepseek-flash']);
+    expect(ids('deepseek', [{ id: 'deepseek-chat', label: 'y' }, { id: 'deepseek-flash', label: 'z' }])).toEqual([
       'deepseek-flash',
     ]);
-    expect(ids([{ id: 'deepseek-chat', label: 'y' }, { id: 'deepseek-flash', label: 'z' }])).toEqual(['deepseek-flash']);
   });
 
-  it('keeps unrelated models untouched', () => {
-    const list = [{ id: 'other', label: 'Other' }];
-    expect(migrateDeepseekModels(list)).toEqual(list);
+  it('maps retired Anthropic ids, dated snapshots included, onto the current ones', () => {
+    const list = [
+      'claude-sonnet-4-5',
+      'claude-sonnet-4-5-20250929',
+      'claude-opus-4-1',
+      'claude-opus-4-1-20250805',
+      'claude-3-5-sonnet-20241022',
+      'claude-3-haiku-20240307',
+      'claude-3-opus-20240229',
+      'claude-haiku-4-5',
+    ].map((id) => ({ id, label: id }));
+    expect(ids('anthropic', list)).toEqual([
+      'claude-sonnet-5-5',
+      'claude-opus-4-8',
+      'claude-haiku-4-5',
+    ]);
+    expect(migrateRetiredModels('anthropic', list)[0]?.label).toBe('Claude Sonnet 5.5');
+  });
+
+  it('keeps unrelated and look-alike ids untouched', () => {
+    const list = [
+      { id: 'claude-sonnet-4-6', label: 'a' },
+      { id: 'claude-opus-4-8', label: 'b' },
+      { id: 'claude-sonnet-5-5', label: 'c' },
+    ];
+    expect(migrateRetiredModels('anthropic', list)).toEqual(list);
+    const other = [{ id: 'other', label: 'Other' }];
+    expect(migrateRetiredModels('deepseek', other)).toEqual(other);
+    expect(migrateRetiredModels('openai', [{ id: 'deepseek-chat', label: 'x' }])).toEqual([
+      { id: 'deepseek-chat', label: 'x' },
+    ]);
   });
 });

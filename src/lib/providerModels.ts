@@ -119,21 +119,6 @@ const deepseekFlash: ModelOption = { id: 'deepseek-flash', label: 'DeepSeek Flas
 const deepseekPro: ModelOption = { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', description: 'Slower, stronger' };
 export const deepseekModelPresets: ModelOption[] = [deepseekFlash, deepseekPro];
 
-const RETIRED_DEEPSEEK: Record<string, ModelOption> = {
-  'deepseek-chat': deepseekFlash,
-  'deepseek-reasoner': deepseekPro,
-};
-
-/** Swaps retired DeepSeek ids in a saved model list for their replacements, without duplicates. */
-export function migrateDeepseekModels(models: ModelOption[]): ModelOption[] {
-  const out: ModelOption[] = [];
-  for (const model of models) {
-    const next = Object.hasOwn(RETIRED_DEEPSEEK, model.id) ? RETIRED_DEEPSEEK[model.id] : model;
-    if (!out.some((m) => m.id === next.id)) out.push(next);
-  }
-  return out;
-}
-
 export async function fetchAvailableModels(
   provider: ProviderId,
   apiKey: string
@@ -213,16 +198,13 @@ export async function testProviderConnection(
 export const fallbackModels: Record<ProviderId, ModelOption[]> = {
   router: [],
   deepseek: deepseekModelPresets,
-  openai: [
-    { id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini', description: 'Fast & efficient' },
-    { id: 'gpt-4.1', label: 'GPT-4.1', description: 'More capable' },
-  ],
+  openai: [{ id: 'gpt-6-luna', label: 'GPT-6 Luna', description: 'Fast & efficient' }],
   anthropic: [
-    { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: 'Latest' },
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', description: 'Latest' },
     { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', description: 'Fast' },
   ],
   gemini: [
-    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', description: 'Fast & efficient' },
-    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', description: 'High performance' },
+    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', description: 'Fast & efficient' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', description: 'More capable' },
   ],
 };
