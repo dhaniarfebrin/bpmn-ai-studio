@@ -102,6 +102,21 @@ describe('loadTemplate', () => {
     expect(canvas.renderToModeler.mock.calls[0][1].process.name).toBe('Pengajuan cuti');
   });
 
+  it('shows the loaded message in the screen language but sends it to the model in English', async () => {
+    useAppStore.setState({ locale: 'id' });
+    const { deps, load } = setup();
+    await load('leave-request');
+    const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+      (prev: unknown[]) => { display: string; payload: string }[],
+    ];
+    const [message] = updater([]);
+    expect(message.display).toContain('Pengajuan cuti');
+    expect(message.display).not.toContain('Loaded the template');
+    expect(message.payload).toBe(
+      'Loaded the template "Pengajuan cuti". Edit it on the canvas, or describe a change in the prompt box.',
+    );
+  });
+
   it('does not ask on a blank canvas, which holds only the default start event', async () => {
     registry = BLANK_CANVAS;
     const { deps, load } = setup();

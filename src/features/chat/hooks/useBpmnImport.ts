@@ -304,9 +304,11 @@ export function useBpmnImport({
         }
         await replaceDiagram(graph, t('snapshot.beforeTemplate', { title }));
         const summary = t('chat.templateLoaded', { title });
+        // What the model reads stays English, whatever language the screen is in.
+        const payload = withLocale('en', () => t('chat.templateLoaded', { title }));
         updateMessages((prev) => [
           ...prev,
-          { role: 'assistant', display: summary, payload: summary },
+          { role: 'assistant', display: summary, payload },
         ]);
         notifyCompletion({
           kind: 'diagram-generated',
