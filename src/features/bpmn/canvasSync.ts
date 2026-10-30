@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store/useAppStore';
 import { graphToXml } from '@/lib/graphToXml';
+import { decorate } from '@/lib/bpmnDecorate';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
 import { autoLayoutXml } from '@/lib/autoLayout';
@@ -238,7 +239,12 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
     );
   }
 
-  const baseXml = graphToXml(richGraphToRenderGraph(normalized));
+  // Decorated before layout, so the grid fallback and the laid-out XML both carry the ext data.
+  const decorated = await decorate(graphToXml(richGraphToRenderGraph(normalized)), normalized);
+  if (decorated.lossy.length > 0) {
+    recordDiagnostic('warn', 'Extension data not written', decorated.lossy.join('; '));
+  }
+  const baseXml = decorated.xml;
 
   const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
   let xml = baseXml;

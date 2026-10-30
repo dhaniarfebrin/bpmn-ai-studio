@@ -1,4 +1,5 @@
 import { comparableGraph, describeOp, semanticGraphMismatches } from './applyVerify';
+import { decorate } from './bpmnDecorate';
 import { alignContainerIds } from './containerIds';
 import { diffGraphs } from './graphDiff';
 import { graphToXml } from './graphToXml';
@@ -25,14 +26,17 @@ function missingContainers(live: RichGraph, expected: RichGraph): string[] {
 
 // What the stored graph renders to, re-imported. The canvas is compared with
 // this, so a renderer limit (a graph that cannot round-trip) is not a
-// divergence. Layout only moves shapes, so the plain render is enough.
+// divergence. Layout only moves shapes, so the plain render (decorated, like the canvas) is enough.
 // Cached per graph object: a stored graph is never mutated in place.
 const expectedRenders = new WeakMap<RichGraph, Promise<RichGraph>>();
 function expectedRender(stored: RichGraph): Promise<RichGraph> {
   let expected = expectedRenders.get(stored);
   if (!expected) {
-    const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(stored).graph));
-    expected = importBpmnXml(xml).then(({ graph }) => graph);
+    expected = (async () => {
+      const { graph: normalized } = normalizeRichGraph(stored);
+      const { xml } = await decorate(graphToXml(richGraphToRenderGraph(normalized)), normalized);
+      return (await importBpmnXml(xml)).graph;
+    })();
     expectedRenders.set(stored, expected);
   }
   return expected;
