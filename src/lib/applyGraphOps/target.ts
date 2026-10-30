@@ -1,4 +1,4 @@
-import { BpmnModdle } from 'bpmn-moddle';
+import { createModdle, detectTarget } from '../bpmnModdle';
 import type { Box } from '../incrementalPlacement';
 import type { ModdleEl } from './modeler';
 
@@ -8,9 +8,11 @@ export type TargetDiagram = {
 };
 
 // The target XML is parsed with its own moddle: moddleCopy refuses ids already
-// claimed in the canvas moddle, so the source objects must live elsewhere.
+// claimed in the canvas moddle, so the source objects must live elsewhere. It
+// carries the extension package of the XML's execution target, so engine
+// extensions come out typed like the canvas's.
 export async function parseTarget(xml: string): Promise<TargetDiagram | null> {
-  const parsed = (await new BpmnModdle().fromXML(xml)) as {
+  const parsed = (await createModdle(detectTarget(xml)).fromXML(xml)) as {
     elementsById?: Record<string, ModdleEl>;
   };
   if (!parsed.elementsById) return null;

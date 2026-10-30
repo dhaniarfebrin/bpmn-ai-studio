@@ -104,6 +104,7 @@ export function buildFlows(ctx: ImportContext) {
       }
     }
     const condition = ref(raw.element, 'conditionExpression');
+    const ext = ctx.residual.of(raw.element);
     const flow: RichGraphFlow = {
       id,
       from,
@@ -114,6 +115,7 @@ export function buildFlows(ctx: ImportContext) {
         ? { condition: condition.body }
         : {}),
       ...(defaultFlows.has(id) ? { default: true } : {}),
+      ...(ext ? { ext } : {}),
     };
     if (flows.some((existing) => existing.id === id)) {
       fail(`duplicate flow id ${id}`);

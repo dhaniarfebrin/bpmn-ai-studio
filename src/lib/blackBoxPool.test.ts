@@ -212,7 +212,9 @@ describe('black-box pools: the pool for the process is stored, not only rendered
     const stored = applyGraphEditPlan(bare, { ops: [addClient] });
     expect(stored.pools?.map((pool) => pool.name)).toEqual(['Shop process', 'Client']);
     // The unnamed lane normalize adds for any lane-less pool stays render-only, as for a plain pool.
-    expect((await liveFrom(stored)).pools).toEqual(stored.pools);
+    // The import also records the id of the process behind each pool (`processId`), which a stored pool lacks until F2.
+    const withoutProcessId = (await liveFrom(stored)).pools?.map((pool) => ({ ...pool, processId: undefined }));
+    expect(withoutProcessId).toEqual(stored.pools?.map((pool) => ({ ...pool, processId: undefined })));
   });
 
   it('a pool id that is taken gets a free one, and a graph that already has a process pool is left alone', () => {

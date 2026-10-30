@@ -605,10 +605,12 @@ exports[`importBpmnXml characterization > imports e2e fixture participant-messag
       {
         "id": "pool_customer",
         "name": "Customer",
+        "processId": "customer_process",
       },
       {
         "id": "pool_supplier",
         "name": "Supplier",
+        "processId": "supplier_process",
       },
     ],
     "process": {
@@ -885,6 +887,7 @@ exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
       {
         "id": "Participant_1",
         "name": "Order fulfilment",
+        "processId": "Process_1",
       },
     ],
     "process": {

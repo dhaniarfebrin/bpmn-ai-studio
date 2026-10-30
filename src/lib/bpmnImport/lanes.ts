@@ -11,6 +11,12 @@ export function parseLanes(ctx: ImportContext) {
   for (const scope of scopes) {
     const process = scope.process;
     const processLanes: RichGraphLane[] = [];
+    // A lane set has no slot of its own: its name and extensions cannot be kept.
+    const reportLaneSet = (laneSet: ModdleElement) => {
+      if (ctx.residual.of(laneSet)) {
+        ctx.skipped.push(`${laneSet.$type} ${laneSet.id ?? '?'} skipped: its own properties are not preserved`);
+      }
+    };
     const parseLane = (
       lane: ModdleElement,
       parentLaneId: string | undefined,
@@ -26,12 +32,14 @@ export function parseLanes(ctx: ImportContext) {
         return;
       }
       usedLaneIds.add(id);
+      const ext = ctx.residual.of(lane);
       const graphLane: RichGraphLane = {
         id,
         name: text(lane, 'name') ?? '',
         order: siblingOrder,
         ...(scope.poolId ? { poolId: scope.poolId } : {}),
         ...(parentLaneId ? { parentLaneId } : {}),
+        ...(ext ? { ext } : {}),
       };
       processLanes.push(graphLane);
       lanes.push(graphLane);
@@ -47,9 +55,11 @@ export function parseLanes(ctx: ImportContext) {
       }
       const childSet = ref(lane, 'childLaneSet');
       if (!childSet) return;
+      reportLaneSet(childSet);
       list(childSet, 'lanes').forEach((child, index) => parseLane(child, id, index));
     };
     for (const laneSet of list(process, 'laneSets')) {
+      reportLaneSet(laneSet);
       list(laneSet, 'lanes').forEach((lane, index) => parseLane(lane, undefined, index));
     }
     if (scope.pool && processLanes.length === 0) {

@@ -1,4 +1,4 @@
-import { BpmnModdle } from 'bpmn-moddle';
+import { createModdle, detectTarget } from './bpmnModdle';
 import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { createImportContext } from './bpmnImport/context';
@@ -6,6 +6,7 @@ import { BpmnImportError } from './bpmnImport/errors';
 import { buildFlows } from './bpmnImport/flows';
 import { parseLanes, resolveLaneMembership } from './bpmnImport/lanes';
 import { applyGroups, collectDeclarations } from './bpmnImport/nodes';
+import { createResiduals, type Residuals } from './bpmnImport/residual';
 import { parseScopes, resolveScopes } from './bpmnImport/scopes';
 import { basename, list, text, type ModdleElement } from './bpmnImport/xml';
 import type { BpmnImportResult } from './bpmnImport/errors';
@@ -23,18 +24,22 @@ export async function importBpmnXml(
   xml: string,
   fileName = 'diagram.bpmn',
 ): Promise<BpmnImportResult> {
-  const ctx = createImportContext();
-
+  const target = detectTarget(xml);
   let root: ModdleElement;
+  let residual: Residuals;
+  let parseWarnings: unknown[];
   try {
-    const moddle = new BpmnModdle();
+    const moddle = createModdle(target);
     const parsed = await moddle.fromXML(xml);
     root = parsed.rootElement;
+    parseWarnings = parsed.warnings ?? [];
+    residual = await createResiduals(moddle, root);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new BpmnImportError([`not valid BPMN XML: ${message}`]);
   }
 
+  const ctx = createImportContext(residual);
   const rootElements = list(root, 'rootElements');
   const collaboration = resolveScopes(ctx, rootElements);
   collectDeclarations(ctx, rootElements);
@@ -46,6 +51,19 @@ export async function importBpmnXml(
   buildFlows(ctx);
 
   const { issues, warnings, skipped, scopes, pools, lanes, elements, flows } = ctx;
+  // Content moddle could not type inside a typed element is dropped by the parser.
+  for (const warning of parseWarnings) {
+    const message = (warning as { message?: unknown }).message;
+    const match = typeof message === 'string' ? /^unparsable content (<[^>]*>)(?:[\s\S]*?line: (\d+))?/.exec(message) : null;
+    if (match) skipped.push(`${match[1]} skipped: unknown content inside a typed element${match[2] ? ` (line ${match[2]})` : ''}`);
+  }
+  // Properties of bpmn:definitions that have no slot in RichGraph.
+  for (const key of ['imports', 'relationships', 'extensions', 'extensionElements']) {
+    const value = root[key];
+    if (value !== undefined && (!Array.isArray(value) || value.length > 0)) {
+      skipped.push(`${root.$type} ${root.id ?? '?'} skipped: ${key} is not preserved`);
+    }
+  }
   if (issues.length > 0) throw new BpmnImportError(issues);
 
   // Black boxes only: no process in the file, so the graph's process is a placeholder.
@@ -56,6 +74,11 @@ export async function importBpmnXml(
     const taken = new Set([...pools.map((pool) => pool.id), ...flows.map((flow) => flow.id)]);
     for (let n = 2; taken.has(processId); n += 1) processId = `Process_${n}`;
   }
+  // A collaboration's own data sits on the graph's process; a lone process keeps its own there.
+  const processOwner = pools.length > 0 ? collaboration : primaryProcess;
+  const processExt = processOwner ? residual.of(processOwner) : undefined;
+  const definitions = residual.definitions(rootElements, (message) => skipped.push(message));
+  const docAttrs = residual.docAttrs(root);
   const graph: RichGraphType = {
     version: 1,
     description: `Imported ${basename(fileName)}.`,
@@ -72,11 +95,15 @@ export async function importBpmnXml(
         poolName ||
         basename(fileName).replace(/\.bpmn$/i, ''),
       kind: pools.length > 0 ? 'collaboration' : 'process',
+      ...(processExt ? { ext: processExt } : {}),
     },
     ...(pools.length > 0 ? { pools } : {}),
     ...(lanes.length > 0 ? { lanes } : {}),
     elements,
     flows,
+    ...(definitions ? { definitions } : {}),
+    ...(docAttrs ? { docAttrs } : {}),
+    ...(target !== 'none' ? { target } : {}),
   };
 
   try {

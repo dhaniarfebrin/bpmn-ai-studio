@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NodeType } from './graphSchema';
+import { Ext, ExtObject } from './extFormat';
 
 const ElementAttributes = z.object({
   assignee: z.string().optional(),
@@ -54,6 +55,8 @@ const Element = z.object({
     center: z.object({ x: z.number().int(), y: z.number().int() }),
     scale: z.number().min(0.5).max(2.0).default(1.0),
   }).optional(),
+  // BPMN data RichGraph does not model (engine extensions, foreign attributes); see extFormat.
+  ext: Ext.optional(),
 });
 
 const Flow = z.object({
@@ -65,6 +68,7 @@ const Flow = z.object({
   condition: z.string().optional(),
   default: z.boolean().optional(),
   description: z.string().optional(),
+  ext: Ext.optional(),
 });
 
 const Pool = z.object({
@@ -74,6 +78,10 @@ const Pool = z.object({
   description: z.string().optional(),
   // An empty pool or an external party with unknown inner steps: no lanes, no elements.
   blackBox: z.boolean().optional(),
+  // Id of the process behind the participant, and that process's own unmodelled data.
+  processId: z.string().optional(),
+  processExt: Ext.optional(),
+  ext: Ext.optional(),
 });
 
 const Lane = z.object({
@@ -84,6 +92,7 @@ const Lane = z.object({
   parentLaneId: z.string().optional(),
   role: z.string().optional(),
   responsibilities: z.array(z.string()).optional(),
+  ext: Ext.optional(),
 });
 
 const EditEntry = z.object({
@@ -106,6 +115,21 @@ const Process = z.object({
   name: z.string(),
   kind: z.enum(['process', 'collaboration']),
   goal: z.string().optional(),
+  ext: Ext.optional(),
+});
+
+// Root-level content of bpmn:definitions that is not a process or collaboration
+// (messages, signals, errors, escalations, other roots).
+const Definitions = z.object({
+  roots: z.array(ExtObject).optional(),
+  raw: z.array(z.string()).optional(),
+});
+
+// Namespaces and attributes of the bpmn:definitions element (exporter,
+// `modeler:executionPlatform`, ...), prefixed names as written in the file.
+const DocAttrs = z.object({
+  namespaces: z.record(z.string(), z.string()).optional(),
+  attrs: z.record(z.string(), z.string()).optional(),
 });
 
 export const RichGraph = z.object({
@@ -117,6 +141,10 @@ export const RichGraph = z.object({
   lanes: z.array(Lane).optional(),
   elements: z.array(Element),
   flows: z.array(Flow),
+  definitions: Definitions.optional(),
+  docAttrs: DocAttrs.optional(),
+  // Execution platform of the diagram; absent reads as 'none'.
+  target: z.enum(['none', 'c7', 'c8']).optional(),
 });
 
 export type RichGraphElement = z.infer<typeof Element>;

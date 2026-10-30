@@ -15,7 +15,7 @@ describe('black-box pools: import and emit', () => {
   it('import reads a participant without processRef as a black-box pool, in declared order', async () => {
     const { graph: imported } = await importBpmnXml(fixture, 'black-box-pool.bpmn');
     expect(imported.pools).toEqual([
-      { id: 'P1', name: 'Shop' },
+      { id: 'P1', name: 'Shop', processId: 'Proc1' },
       { id: 'P2', name: 'Client', blackBox: true },
     ]);
     expect((imported.lanes ?? []).map((lane) => lane.poolId)).toEqual(['P1']);

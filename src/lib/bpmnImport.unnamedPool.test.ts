@@ -22,7 +22,8 @@ describe('importBpmnXml unnamed participant', () => {
     expect(graph.pools?.map((pool) => pool.name)).toEqual(['Leave', '']);
     const lane = graph.lanes?.find((l) => l.poolId === 'Part_manual');
     expect(lane?.name).toBe('');
-    expect(JSON.stringify(graph)).not.toContain('Process_manual');
+    expect(JSON.stringify(graph.lanes)).not.toContain('Process_manual');
+    expect(graph.pools?.map((pool) => pool.processId)).toEqual(['Process_1', 'Process_manual']);
     expect(warnings).toContain('pool Part_manual had no lanes; added Lane_Part_manual');
   });
 
