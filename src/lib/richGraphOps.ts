@@ -40,8 +40,28 @@ export interface GraphEditPlan {
   clarify?: { question: string; options: string[] };
 }
 
+// The reply is not an edit plan: unparseable, the wrong shape, or empty.
+export class PlanFormatError extends Error {}
+
+// A well-formed plan the graph cannot take. `issues` holds the messages of the semantic
+// errors that blocked it, so a caller can tell new problems from ones the base graph already had.
+export class PlanApplyError extends Error {
+  kind: 'unsupported' | 'semantic';
+  issues: string[];
+
+  constructor(message: string, kind: 'unsupported' | 'semantic', issues: string[] = []) {
+    super(message);
+    this.kind = kind;
+    this.issues = issues;
+  }
+}
+
 function fail(message: string): never {
-  throw new Error(message);
+  throw new PlanApplyError(message, 'unsupported');
+}
+
+function failFormat(message: string, options?: ErrorOptions): never {
+  throw new PlanFormatError(message, options);
 }
 
 // A malformed scope is dropped: no scope means no freezing.
@@ -64,9 +84,9 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   try {
     raw = JSON.parse(extractJson(text));
   } catch (error) {
-    throw new Error('Model returned malformed edit-plan JSON.', { cause: error });
+    failFormat('Model returned malformed edit-plan JSON.', { cause: error });
   }
-  if (!raw || typeof raw !== 'object') fail('Edit plan must be an object.');
+  if (!raw || typeof raw !== 'object') failFormat('Edit plan must be an object.');
   const record = raw as Record<string, unknown>;
   // null counts as absent: JSON modes often emit null for unused keys.
   if (record.clarify != null) {
@@ -77,14 +97,14 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
     const valid =
       typeof question === 'string' && question.trim() !== '' &&
       choices.length >= 2 && choices.length <= 4 && !choices.includes('');
-    if (!valid) fail('Edit plan "clarify" needs a question and 2-4 distinct options.');
+    if (!valid) failFormat('Edit plan "clarify" needs a question and 2-4 distinct options.');
     return { clarify: { question: question.trim(), options: choices } };
   }
   if (record.needsFullGraph === true) {
     const scope = parseScope(record.scope);
     return scope ? { needsFullGraph: true, scope } : { needsFullGraph: true };
   }
-  if (!Array.isArray(record.ops)) fail('Edit plan needs an "ops" array.');
+  if (!Array.isArray(record.ops)) failFormat('Edit plan needs an "ops" array.');
   return {
     ...(typeof record.description === 'string' ? { description: record.description } : {}),
     // Engine data in an op is dropped: the base graph keeps its own.
@@ -133,7 +153,7 @@ export function applyGraphEditPlan(
   onLossy?: (lossy: string[]) => void,
 ): RichGraphType {
   if (plan.needsFullGraph) fail('Edit plan requested the full-graph path.');
-  if (!plan.ops?.length) fail('Edit plan contains no operations.');
+  if (!plan.ops?.length) failFormat('Edit plan contains no operations.');
 
   const next = structuredClone(current);
   const elements = next.elements;
@@ -303,7 +323,8 @@ export function applyGraphEditPlan(
   const normalized = normalizeRichGraph(parsed).graph;
   const errors = validateGraphSemantics(normalized).filter((issue) => issue.severity === 'error');
   if (errors.length > 0) {
-    fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
+    const issues = errors.map((issue) => issue.message);
+    throw new PlanApplyError(`Edit plan produced semantic errors: ${issues.join('; ')}`, 'semantic', issues);
   }
   // Black boxes next to a process with no pool of its own: store that pool, not only render it.
   // The base graph's engine data comes back by id, adapted to a changed type, with the process's own

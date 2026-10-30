@@ -70,6 +70,31 @@ A step that asks a question expects no change at all, so any touched name fails 
 
 Known gap: a move step checks that the element changed, not that it landed in the named lane.
 
+## Route and cost per step
+
+Each precision step also records how the app handled it. The harness wraps the transport functions of `src/lib/llmTransport.ts` to log the order they are called in, reads the usage of every model call from the store, and reads the diagnostics the step logged. No app code is touched.
+
+| Column | Meaning |
+| --- | --- |
+| `route` | `ops` (an ops plan was applied), `full` (a full-graph edit produced the result), `answer` (question reply) or `clarify` (question back to the user). |
+| `fallback` | Set when an ops attempt ended in a full-graph edit. A class from the `Ops fallback` diagnostic, or `needs-full` when the model asked for the full graph itself. |
+| `calls` | Model calls that returned usage: router, ops plan, full edit, repair, and every retry. A call that fails before any usage arrives is not counted. |
+| `tokens in/cached/out` | Input tokens (cached ones included), cached part of the input, output tokens. |
+| `ms` | Wall time of the step. |
+
+`Ops fallback` classes (`src/lib/opsFallback.ts`):
+
+| Class | Meaning |
+| --- | --- |
+| `format` | The reply is not an edit plan: malformed JSON, wrong shape, or an empty `ops` list. |
+| `apply-unsupported` | A well-formed plan the graph rejects: unknown op, forbidden patch, missing target, duplicate id, dangling flow, or a result that fails the schema. |
+| `apply-semantic-new` | The plan applies but the result has semantic errors that the base graph did not have. |
+| `apply-semantic-preexisting` | The result has semantic errors, and every one of them was already in the base graph. |
+| `provider` | Asking the model for a plan failed (network, quota, empty reply). |
+| `full-edit` | The plan asked for the full graph and that full edit failed; the app then retries it once. |
+
+The summary under the table gives route counts, a count per class, calls per edit, token totals, latency and the ops-invalid rate: `format` + `apply-*` as a share of edits. A rate below about 5% means an ops correction pass would pay off little.
+
 ## Results
 
-Each run writes `eval/results/<date>-<model>.md` (git-ignored), one table with a row per step. A second run with the same model on the same day overwrites the file. Metric misses are reported, not failed: only a provider or transport error fails a scenario, and it skips the rest of that scenario's chain.
+Each run writes `eval/results/<date>-<model>.md` (git-ignored), one table with a row per step and the summary. The corpus suite writes `<date>-<model>-corpus.md`: one row per prompt with calls, tokens, latency and the counts of semantic and layout issues. A second run with the same model on the same day overwrites the file. Metric misses are reported, not failed: only a provider or transport error fails a scenario, and it skips the rest of that scenario's chain.

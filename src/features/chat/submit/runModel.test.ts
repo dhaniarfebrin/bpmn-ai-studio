@@ -1,6 +1,7 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { parseGraphEditPlan, type EditPlanOp } from '@/lib/richGraphOps';
 import { clearDiagnostics, getDiagnostics } from '@/lib/diagnostics';
 
 vi.mock('@/lib/llmTransport', () => ({
@@ -349,5 +350,111 @@ describe('runModel conversation history', () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     await runModel(context(), { prompt: 'add that', image: null, baseGraph: graph() });
     expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ history: [] });
+  });
+});
+
+describe('runModel ops fallback diagnostic', () => {
+  const edited = graph('Approve');
+
+  const opsFallbacks = () =>
+    getDiagnostics()
+      .filter((entry) => entry.message === 'Ops fallback')
+      .map((entry) => entry.detail?.split(':')[0]);
+
+  // Same outcome and call order whatever the failure: ask for a plan once, then one full edit.
+  async function fallBack(base: RichGraph = graph()) {
+    clearDiagnostics();
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+    const outcome = await runModel(context(), { prompt: 'Rename the review task', image: null, baseGraph: base });
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+    expect(proposeGraphOps).toHaveBeenCalledTimes(1);
+    expect(editRichGraph).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(proposeGraphOps).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(editRichGraph).mock.invocationCallOrder[0],
+    );
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(repairRichGraph).not.toHaveBeenCalled();
+    return opsFallbacks();
+  }
+
+  it('classifies unparseable output as format', async () => {
+    vi.mocked(proposeGraphOps).mockImplementation(async () => parseGraphEditPlan('not json at all'));
+    expect(await fallBack()).toEqual(['format']);
+  });
+
+  it('classifies a plan without ops as format', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({ ops: [] });
+    expect(await fallBack()).toEqual(['format']);
+  });
+
+  it('classifies an unknown op as apply-unsupported', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'merge-elements', id: 'task_review' } as unknown as EditPlanOp],
+    });
+    expect(await fallBack()).toEqual(['apply-unsupported']);
+  });
+
+  it('classifies a missing target as apply-unsupported', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'update-element', id: 'ghost', patch: { name: 'Approve' } }],
+    });
+    expect(await fallBack()).toEqual(['apply-unsupported']);
+  });
+
+  it('classifies an issue the plan introduced as apply-semantic-new', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [
+        {
+          kind: 'create-element',
+          element: { id: 'link_out', type: 'bpmn:IntermediateThrowEvent', name: 'Out', eventDefinition: 'link', linkName: 'BROKEN' },
+        },
+      ],
+    });
+    expect(await fallBack()).toEqual(['apply-semantic-new']);
+  });
+
+  it('classifies an issue the base graph already had as apply-semantic-preexisting', async () => {
+    const base = graph();
+    base.elements[0] = { ...base.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'update-element', id: 'task_review', patch: { name: 'Approve' } }],
+    });
+    expect(await fallBack(base)).toEqual(['apply-semantic-preexisting']);
+  });
+
+  it('classifies a failed ask as provider', async () => {
+    vi.mocked(proposeGraphOps).mockRejectedValue(new Error('503 upstream'));
+    expect(await fallBack()).toEqual(['provider']);
+  });
+
+  it('classifies a failed full edit the plan asked for as full-edit, then retries it as before', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockRejectedValueOnce(new Error('bad json')).mockResolvedValue(edited);
+    const outcome = await runModel(context(), { prompt: 'Rename it', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({ kind: 'graph', graph: edited });
+    expect(editRichGraph).toHaveBeenCalledTimes(2);
+    expect(opsFallbacks()).toEqual(['full-edit']);
+  });
+
+  it('records nothing when the plan applies, asks for a full graph, or the user cancels', async () => {
+    clearDiagnostics();
+    vi.mocked(proposeGraphOps).mockResolvedValue({
+      ops: [{ kind: 'update-element', id: 'task_review', patch: { name: 'Approve' } }],
+    });
+    await runModel(context(), { prompt: 'Rename it', image: null, baseGraph: graph() });
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(edited);
+    await runModel(context(), { prompt: 'Rename it', image: null, baseGraph: graph() });
+
+    const controller = new AbortController();
+    vi.mocked(proposeGraphOps).mockImplementation(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
+    await expect(
+      runModel(context(controller), { prompt: 'Rename it', image: null, baseGraph: graph() }),
+    ).rejects.toThrow('aborted');
+    expect(opsFallbacks()).toEqual([]);
   });
 });
