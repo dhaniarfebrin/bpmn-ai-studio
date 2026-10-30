@@ -10,6 +10,7 @@ import {
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
+import { discardHeldEngineLossy, holdEngineLossy } from '@/lib/engineLossy';
 import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -130,6 +131,8 @@ export async function runModel(
     chat?: ChatMessage[];
   },
 ): Promise<ModelOutcome> {
+  // Engine data an earlier, unapplied edit dropped is not this edit's to report.
+  discardHeldEngineLossy();
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
   const history = conversationLines(chat, prompt);
 
@@ -192,7 +195,7 @@ export async function runModel(
         // A skipped freeze means the scope is wrong; do not apply it to the repair either.
         if (!out.skipped) scope = plan.scope;
       } else {
-        result = applyGraphEditPlan(baseGraph, plan);
+        result = applyGraphEditPlan(baseGraph, plan, holdEngineLossy);
       }
     } catch (err) {
       if (ctx.signal.aborted) throw err;

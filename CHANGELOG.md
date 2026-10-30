@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Changed
+
+- **Storage schema v2.** Diagrams and undo snapshots are now saved under new keys (`bpmn-studio.richGraph.v2`, `bpmn-studio.graphSnapshots.v2`); only v2 is written. The first time this version opens, it moves the v0.3.x data (`*.richGraph.v1` and `*.graphSnapshots.v1`) of every diagram in the workspace, not only the open one, to v2 and then removes the v1 keys, each only after its v2 copy is written. If the write is refused (storage full) the v1 data stays, the diagram still opens, and the storage-full message shows. Data that cannot be read is left in place and listed in the diagnostics. Chat, canvas drafts, the arranged flag and the diagram list keep their keys. A diagram written by a newer version than this one is shown empty with a notice and is never read, saved over or removed. An internal storage interface now fronts the browser storage.
+- **Workspace backups are version 2.** This version always exports version 2 and imports version 1 (moved to v2) and version 2. A v0.3.x app rejects a version 2 backup ("Not a BPMN AI Studio backup"). A backup from a newer version is refused with its own message.
+- **Rolling back to v0.3.x is not safe after this upgrade.** The v1 keys are removed, so v0.3.x opens an empty workspace; the diagrams stay in v2 in the browser and come back when this version is opened again, but anything made in v0.3.x in between is not merged. Export a backup before rolling back (v0.3.x cannot import it, so keep this version for restoring). An old tab left open across the update will save into v1 keys that this version no longer reads.
+
 ## [0.3.2] — 2026-10-30
 
 ### Fixed

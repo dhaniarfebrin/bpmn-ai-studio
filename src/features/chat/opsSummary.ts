@@ -1,4 +1,4 @@
-import type { GraphOp } from '@/lib/graphDiff';
+import { containerEngineChanged, type GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { kindLabel } from '@/lib/friendlyMessages';
 import { t } from '@/i18n';
@@ -71,6 +71,8 @@ export function describeOps(
   if (prev.process.kind !== next.process.kind) {
     details.push(t('ops.processKind', { kind: next.process.kind }));
   }
+  // Engine data is never listed, only that it changed.
+  if (containerEngineChanged(prev, next)) details.push(t('ops.engineContainers'));
 
   for (const op of ops) {
     if (op.kind === 'create-element') details.push(t('ops.addedItem', { what: label(op.element) }));
@@ -79,15 +81,21 @@ export function describeOps(
       const before = prevById.get(op.id);
       const after = nextById.get(op.id);
       const nameOnly = Object.keys(op.patch).every((key) => key === 'name');
+      const engineOnly = Object.keys(op.patch).every((key) => key === 'ext');
       details.push(
         nameOnly && before && after
           ? t('ops.renamedItem', { kind: kindLabel(after.type), from: before.name || before.id, to: after.name || after.id })
-          : t('ops.updatedItem', { what: label(after) }),
+          : engineOnly
+            ? t('ops.engineChanged', { what: label(after) })
+            : t('ops.updatedItem', { what: label(after) }),
       );
     }
     else if (op.kind === 'create-flow') details.push(t('ops.addedItem', { what: connection(op.flow) }));
     else if (op.kind === 'remove-flow') details.push(t('ops.removedItem', { what: flowLabel(op.id) }));
-    else if (op.kind === 'update-flow') details.push(t('ops.updatedItem', { what: flowLabel(op.id) }));
+    else if (op.kind === 'update-flow') {
+      const engineOnly = Object.keys(op.patch).every((key) => key === 'ext');
+      details.push(t(engineOnly ? 'ops.engineChanged' : 'ops.updatedItem', { what: flowLabel(op.id) }));
+    }
   }
   return details.length > max
     ? [...details.slice(0, max), t('ops.more', { n: details.length - max })]

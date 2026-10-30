@@ -1,0 +1,114 @@
+{
+  "bpmn-studio.workspace.v1": {
+    "version": 1,
+    "activeId": "default",
+    "diagrams": [
+      { "id": "default", "name": "Order process", "updatedAt": "2026-05-02T09:30:00.000Z" },
+      { "id": "d9k2x1ab", "name": "Refund", "updatedAt": "2026-05-01T14:00:00.000Z" }
+    ]
+  },
+  "bpmn-studio.richGraph.v1": {
+    "version": 1,
+    "savedAt": "2026-05-02T09:30:00.000Z",
+    "graph": {
+      "version": 1,
+      "description": "Customer orders, the shop checks stock and ships.",
+      "meta": {
+        "createdAt": "2026-05-02T09:00:00.000Z",
+        "updatedAt": "2026-05-02T09:30:00.000Z",
+        "originalPrompt": "Model an order process between a customer and a shop",
+        "editHistory": [
+          { "timestamp": "2026-05-02T09:30:00.000Z", "prompt": "Add a stock check", "summary": "Added Check stock and a gateway" }
+        ],
+        "lockedNames": ["Task_Ship"]
+      },
+      "process": { "id": "Process_Order", "name": "Order process", "kind": "collaboration", "goal": "Ship what the customer ordered" },
+      "pools": [
+        { "id": "Pool_Shop", "name": "Shop", "role": "seller", "description": "The webshop team" },
+        { "id": "Pool_Customer", "name": "Customer", "blackBox": true }
+      ],
+      "lanes": [
+        { "id": "Lane_Sales", "name": "Sales", "order": 0, "poolId": "Pool_Shop", "role": "sales clerk", "responsibilities": ["Confirm orders"] },
+        { "id": "Lane_Warehouse", "name": "Warehouse", "order": 1, "poolId": "Pool_Shop" }
+      ],
+      "elements": [
+        { "id": "Start_Order", "type": "bpmn:StartEvent", "name": "Order received", "laneId": "Lane_Sales", "eventDefinition": "message" },
+        { "id": "Task_Check", "type": "bpmn:UserTask", "name": "Check stock", "laneId": "Lane_Sales", "description": "Look in the stock list", "attributes": { "assignee": "clerk", "duration": "PT10M" } },
+        { "id": "Gw_Stock", "type": "bpmn:ExclusiveGateway", "name": "In stock?", "laneId": "Lane_Sales" },
+        { "id": "Task_Ship", "type": "bpmn:ServiceTask", "name": "Ship order", "laneId": "Lane_Warehouse", "loop": { "type": "sequential", "cardinality": "3" } },
+        { "id": "Task_Notify", "type": "bpmn:SendTask", "name": "Tell customer it is out of stock", "laneId": "Lane_Sales" },
+        { "id": "End_Done", "type": "bpmn:EndEvent", "name": "Order done", "laneId": "Lane_Warehouse" },
+        { "id": "End_Cancel", "type": "bpmn:EndEvent", "name": "Order cancelled", "laneId": "Lane_Sales" }
+      ],
+      "flows": [
+        { "id": "F1", "from": "Start_Order", "to": "Task_Check", "kind": "sequence" },
+        { "id": "F2", "from": "Task_Check", "to": "Gw_Stock", "kind": "sequence" },
+        { "id": "F3", "from": "Gw_Stock", "to": "Task_Ship", "kind": "sequence", "label": "yes", "condition": "stock > 0" },
+        { "id": "F4", "from": "Gw_Stock", "to": "Task_Notify", "kind": "sequence", "label": "no", "default": true },
+        { "id": "F5", "from": "Task_Ship", "to": "End_Done", "kind": "sequence" },
+        { "id": "F6", "from": "Task_Notify", "to": "End_Cancel", "kind": "sequence" },
+        { "id": "M1", "from": "Pool_Customer", "to": "Start_Order", "kind": "message", "label": "Order" },
+        { "id": "M2", "from": "Task_Notify", "to": "Pool_Customer", "kind": "message" }
+      ]
+    }
+  },
+  "bpmn-studio.chat.v1": [
+    { "role": "user", "display": "Model an order process between a customer and a shop", "payload": "Model an order process between a customer and a shop" },
+    { "role": "assistant", "display": "Here is the order process.", "payload": "{\"description\":\"Customer orders\"}" },
+    { "role": "user", "display": "Add a stock check", "payload": "Add a stock check" },
+    { "role": "assistant", "display": "Added a stock check.", "payload": "{\"description\":\"Stock check added\"}" }
+  ],
+  "bpmn-studio.canvasDraft.v1": {
+    "version": 1,
+    "baseUpdatedAt": "2026-05-02T09:30:00.000Z",
+    "savedAt": "2026-05-02T09:31:00.000Z",
+    "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" id=\"Defs_1\" targetNamespace=\"http://bpmn.io/schema/bpmn\"><bpmn:process id=\"Process_Order\"><bpmn:startEvent id=\"Start_Order\" name=\"Order received\"/></bpmn:process><bpmndi:BPMNDiagram id=\"D\"><bpmndi:BPMNPlane id=\"P\" bpmnElement=\"Process_Order\"><bpmndi:BPMNShape id=\"S\" bpmnElement=\"Start_Order\"><dc:Bounds x=\"200\" y=\"120\" width=\"36\" height=\"36\"/></bpmndi:BPMNShape></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>"
+  },
+  "bpmn-studio.arranged.v1": "1",
+  "bpmn-studio.graphSnapshots.v1": {
+    "version": 1,
+    "snapshots": [
+      {
+        "version": 1,
+        "id": "snap-1777712400000-abc123",
+        "savedAt": "2026-05-02T09:20:00.000Z",
+        "label": "Model an order process between a customer and a shop",
+        "xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" id=\"Defs_0\" targetNamespace=\"http://bpmn.io/schema/bpmn\"><bpmn:process id=\"Process_Order\"/></bpmn:definitions>",
+        "arranged": false,
+        "graph": {
+          "version": 1,
+          "description": "Customer orders",
+          "meta": { "createdAt": "2026-05-02T09:00:00.000Z", "updatedAt": "2026-05-02T09:10:00.000Z", "originalPrompt": "Model an order process between a customer and a shop", "editHistory": [] },
+          "process": { "id": "Process_Order", "name": "Order process", "kind": "process" },
+          "elements": [
+            { "id": "Start_Order", "type": "bpmn:StartEvent", "name": "Order received" },
+            { "id": "End_Done", "type": "bpmn:EndEvent", "name": "Order done" }
+          ],
+          "flows": [{ "id": "F1", "from": "Start_Order", "to": "End_Done", "kind": "sequence" }]
+        }
+      }
+    ]
+  },
+  "bpmn-studio.richGraph.v1@d9k2x1ab": {
+    "version": 1,
+    "savedAt": "2026-05-01T14:00:00.000Z",
+    "graph": {
+      "version": 1,
+      "description": "Refund request",
+      "meta": { "createdAt": "2026-05-01T13:00:00.000Z", "updatedAt": "2026-05-01T14:00:00.000Z", "originalPrompt": "Refund request", "editHistory": [] },
+      "process": { "id": "Process_Refund", "name": "Refund", "kind": "process" },
+      "elements": [
+        { "id": "S", "type": "bpmn:StartEvent", "name": "Refund asked" },
+        { "id": "T", "type": "bpmn:UserTask", "name": "Approve refund" },
+        { "id": "E", "type": "bpmn:EndEvent", "name": "Refund paid" }
+      ],
+      "flows": [
+        { "id": "F1", "from": "S", "to": "T", "kind": "sequence" },
+        { "id": "F2", "from": "T", "to": "E", "kind": "sequence" }
+      ]
+    }
+  },
+  "bpmn-studio.chat.v1@d9k2x1ab": [
+    { "role": "user", "display": "Refund request", "payload": "Refund request" }
+  ]
+}

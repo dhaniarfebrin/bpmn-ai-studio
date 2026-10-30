@@ -157,9 +157,9 @@ describe('changedShapeIds', () => {
     expect(ids(graph(), graph())).toEqual([]);
   });
 
-  it('adds the pool shape for a renamed pool, by its canvas id', () => {
+  it('adds the pool shape for a renamed pool, by its canvas id (the pool id)', () => {
     const next = { ...graph(), pools: [{ id: 'Pool_1', name: 'Company' }, { id: 'Pool_2', name: 'Customer' }] };
-    expect(ids(graph(), next)).toEqual(['Participant_2']);
+    expect(ids(graph(), next)).toEqual(['Pool_2']);
   });
 
   it('adds a new lane and a renamed lane, not their pools', () => {
@@ -176,7 +176,7 @@ describe('changedShapeIds', () => {
 
   it('names the pool of a removed lane', () => {
     const next = { ...graph(), lanes: [graph().lanes![0]] };
-    expect(ids(graph(), next)).toEqual(['Participant_1']);
+    expect(ids(graph(), next)).toEqual(['Pool_1']);
   });
 
   it('marks the implicit pool for a process rename on a lanes-only graph', () => {
@@ -188,6 +188,6 @@ describe('changedShapeIds', () => {
   it('treats a removed lane without a pool id as belonging to the first pool', () => {
     const prev = { ...graph(), pools: [{ id: 'Pool_1', name: 'Company' }], lanes: [{ id: 'Lane_1', name: 'Sales', order: 0 }] };
     const withTwo = { ...prev, lanes: [...prev.lanes!, { id: 'Lane_2', name: 'Legal', order: 1 }] };
-    expect(ids(withTwo, prev)).toEqual(['Participant_1']);
+    expect(ids(withTwo, prev)).toEqual(['Pool_1']);
   });
 });

@@ -23,7 +23,7 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
     );
     if (!sessionStorage.getItem('workspace-seeded')) {
       sessionStorage.setItem('workspace-seeded', '1');
-      localStorage.removeItem('bpmn-studio.richGraph.v1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
       localStorage.removeItem('bpmn-studio.chat.v1');
       localStorage.removeItem('bpmn-studio.workspace.v1');
     }
@@ -41,7 +41,7 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
 
   const readDefault = () =>
     page.evaluate(() => ({
-      graph: localStorage.getItem('bpmn-studio.richGraph.v1'),
+      graph: localStorage.getItem('bpmn-studio.richGraph.v2'),
       chat: localStorage.getItem('bpmn-studio.chat.v1'),
     }));
   const defaultBefore = await readDefault();
@@ -60,7 +60,7 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
         (d: { name: string }) => d.name === 'Second',
       ).id as string,
   );
-  const secondGraphKey = `bpmn-studio.richGraph.v1@${secondId}`;
+  const secondGraphKey = `bpmn-studio.richGraph.v2@${secondId}`;
   const secondChatKey = `bpmn-studio.chat.v1@${secondId}`;
 
   // Second starts empty and leaves the default diagram's storage untouched.

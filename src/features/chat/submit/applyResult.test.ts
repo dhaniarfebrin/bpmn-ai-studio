@@ -83,8 +83,8 @@ describe('applyResult container-only changes', () => {
   beforeEach(() => vi.mocked(renderToModeler).mockReset());
 
   it.each([
-    ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] }), ['Participant_2'], 'Changed: Added pool "Client"'],
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: Renamed pool "Company" to "Customer"'],
+    ['add an empty pool', (g: RichGraph): RichGraph => ({ ...g, pools: [...g.pools!, { id: 'Pool_2', name: 'Client' }] }), ['Pool_2'], 'Changed: Added pool "Client"'],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Pool_1'], 'Changed: Renamed pool "Company" to "Customer"'],
   ])('%s: renders, commits, snapshots and drops the old draft', async (_label, edit, changedIds, changedSummary) => {
     const previous = base();
     const result = edit(base());
@@ -144,7 +144,7 @@ describe('applyResult container-only changes', () => {
 
     expect(outcome).toEqual({
       kind: 'applied',
-      changedIds: ['Participant_1'],
+      changedIds: ['Pool_1'],
       changedSummary: 'Changed: Renamed pool "Company" to "Client"',
     });
     expect(ctx.requestConfirmation).toHaveBeenCalledOnce();
@@ -240,7 +240,7 @@ describe('applyResult incremental branch', () => {
   });
 
   it.each([
-    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Participant_1'], 'Changed: Renamed pool "Company" to "Customer"'],
+    ['rename the pool', (g: RichGraph): RichGraph => ({ ...g, pools: [{ id: 'Pool_1', name: 'Customer' }] }), ['Pool_1'], 'Changed: Renamed pool "Company" to "Customer"'],
     ['rename a lane', (g: RichGraph): RichGraph => ({ ...g, lanes: [{ ...g.lanes![0], name: 'Legal' }] }), ['Lane_1'], 'Changed: Renamed lane "Sales" to "Legal"'],
     [
       'rename a lane together with an element edit',

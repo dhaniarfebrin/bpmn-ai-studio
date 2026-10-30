@@ -1,6 +1,6 @@
 import { canonical } from './graphDiff';
 import { parseRichGraph } from './richGraphParse';
-import { stripForEdit } from './richGraphStrip';
+import { dropOpaque, stripForEdit } from './richGraphStrip';
 import type { RichGraph, RichGraphElement } from './richGraphSchema';
 
 // What a full-graph edit is allowed to change, as declared by the model's own
@@ -93,11 +93,15 @@ export function freezeOutOfScope(
     // Pools are restored below: a base without pools leaves no pool to point at.
     if (!base.pools?.length) for (const lane of keptLanes) delete lane.poolId;
     const resultLanes = (graph.lanes ?? []).filter((lane) => !keptLanes.includes(lane));
+    // `seen` is what the model was shown, without engine data; the result may already have it
+    // merged back (ids, ext), which is not the model's doing.
+    const returned = structuredClone({ pools: graph.pools ?? [], lanes: resultLanes, process: graph.process });
+    dropOpaque(returned);
     frozen.push(
-      ...changedIds(seen.pools ?? [], graph.pools ?? []),
-      ...changedIds(seen.lanes ?? [], resultLanes),
+      ...changedIds(seen.pools ?? [], returned.pools),
+      ...changedIds(seen.lanes ?? [], returned.lanes),
     );
-    if (canonical(seen.process) !== canonical(graph.process)) frozen.push(base.process.id);
+    if (canonical(seen.process) !== canonical(returned.process)) frozen.push(base.process.id);
 
     if (!base.pools?.length) delete graph.pools;
     else graph.pools = structuredClone(base.pools);

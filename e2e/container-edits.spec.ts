@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
 
-const participants = (page: Page) => page.locator('g.djs-shape[data-element-id^="Participant"]');
+const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 // The pool's own label, not the text of the lanes and tasks nested inside it.
 const participantLabel = (page: Page, name: string) =>
@@ -9,7 +9,7 @@ const participantLabel = (page: Page, name: string) =>
 
 const storedPoolNames = (page: Page) =>
   page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return (graph.pools ?? []).map((pool: { name: string }) => pool.name);
   });
 
@@ -20,7 +20,7 @@ test('container-only edits reach the canvas, survive reload and undo', async ({ 
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
   await expect(participants(page)).toHaveCount(1);
 
@@ -63,7 +63,7 @@ test('naming a hand-drawn pool offers to preserve positions, keeps the drawn poo
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   // Zoom out so the space below the pool is clear of the chat panel.

@@ -22,7 +22,8 @@ describe('importBpmnXml unnamed participant', () => {
     expect(graph.pools?.map((pool) => pool.name)).toEqual(['Leave', '']);
     const lane = graph.lanes?.find((l) => l.poolId === 'Part_manual');
     expect(lane?.name).toBe('');
-    expect(JSON.stringify(graph)).not.toContain('Process_manual');
+    expect(JSON.stringify(graph.lanes)).not.toContain('Process_manual');
+    expect(graph.pools?.map((pool) => pool.processId)).toEqual(['Process_1', 'Process_manual']);
     expect(warnings).toContain('pool Part_manual had no lanes; added Lane_Part_manual');
   });
 
@@ -32,7 +33,9 @@ describe('importBpmnXml unnamed participant', () => {
     expect(validateGraphSemantics(normalized).filter((i) => i.severity === 'error')).toEqual([]);
     const xml = graphToXml(richGraphToRenderGraph(normalized));
     expect(xml.match(/<bpmn:participant /g)).toHaveLength(2);
-    expect(xml).not.toContain('Process_manual');
+    // The process keeps its id, and the id does not leak into a name.
+    expect(xml).toContain('processRef="Process_manual"');
+    expect(xml).not.toContain('name="Process_manual"');
   });
 
   it('keeps pool and lane names empty through render and re-import', async () => {

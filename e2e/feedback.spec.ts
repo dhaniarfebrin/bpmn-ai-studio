@@ -9,7 +9,7 @@ test('feedback shows diagram names only when the box is ticked, then opens the f
   await openApp(page);
   await importCoverage(page);
   const names = await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || '{}');
+    const stored = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || '{}');
     return (stored.graph?.elements ?? []).map((e: { name: string }) => e.name).filter(Boolean);
   });
   const name = names.find((n: string) => n.length > 3)!;

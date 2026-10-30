@@ -1,5 +1,7 @@
 import { useAppStore } from '@/store/useAppStore';
 import { graphToXml } from '@/lib/graphToXml';
+import { decorate } from '@/lib/bpmnDecorate';
+import { reportEngineLossy } from '@/lib/engineLossy';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
 import { autoLayoutXml } from '@/lib/autoLayout';
@@ -198,6 +200,8 @@ export interface DiagramTarget {
   xml: string;
   laidOut: boolean;
   warnings: string[];
+  // Engine data the XML could not carry; shown to the user once the diagram is on the canvas.
+  lossy?: string[];
 }
 
 // Builds the one target diagram for a graph: normalize, semantic check,
@@ -238,7 +242,12 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
     );
   }
 
-  const baseXml = graphToXml(richGraphToRenderGraph(normalized));
+  // Decorated before layout, so the grid fallback and the laid-out XML both carry the ext data.
+  const decorated = await decorate(graphToXml(richGraphToRenderGraph(normalized)), normalized);
+  if (decorated.lossy.length > 0) {
+    recordDiagnostic('warn', 'Extension data not written', decorated.lossy.join('; '));
+  }
+  const baseXml = decorated.xml;
 
   const layoutWarnings: string[] = [...normalizeWarnings, ...semanticWarnings];
   let xml = baseXml;
@@ -279,7 +288,7 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
     }
   }
 
-  return { baseXml, xml, laidOut, warnings: layoutWarnings };
+  return { baseXml, xml, laidOut, warnings: layoutWarnings, lossy: decorated.lossy };
 }
 
 export async function renderToModeler(
@@ -321,4 +330,5 @@ export async function renderToModeler(
     setBpmnImportWarnings(combinedWarnings);
     markProgrammaticCanvasXml(await readXml(m));
   });
+  reportEngineLossy(built.lossy ?? [], graph);
 }

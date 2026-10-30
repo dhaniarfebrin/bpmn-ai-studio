@@ -15,7 +15,7 @@ test('imports a BPMN file and renders the extended coverage fixture', async ({ p
   await importCoverage(page);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const types = graph.elements.map((element: { type: string }) => element.type);
   expect(types).toContain('bpmn:ManualTask');
@@ -35,11 +35,11 @@ test('imports a boundary event inside a subprocess and lays it out', async ({ pa
   await page.setInputFiles('input[type=file]', NESTED_BOUNDARY_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const boundary = graph.elements.find((element: { id: string }) => element.id === 'timeout');
   expect(boundary?.type).toBe('bpmn:BoundaryEvent');
@@ -54,11 +54,11 @@ test('imports a transaction and lays it out', async ({ page }) => {
   await page.setInputFiles('input[type=file]', TRANSACTION_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const transaction = graph.elements.find((element: { id: string }) => element.id === 'booking');
   expect(transaction?.type).toBe('bpmn:Transaction');
@@ -74,11 +74,11 @@ test('imports nested lanes and preserves their hierarchy', async ({ page }) => {
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const inner = graph.lanes.find((lane: { id: string }) => lane.id === 'inner_a');
   expect(inner?.parentLaneId).toBe('outer');
@@ -92,11 +92,11 @@ test('imports an event subprocess and lays it out', async ({ page }) => {
   await page.setInputFiles('input[type=file]', EVENT_SUBPROCESS_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const eventSubprocess = graph.elements.find((element: { id: string }) => element.id === 'on_error');
   expect(eventSubprocess?.triggeredByEvent).toBe(true);
@@ -111,11 +111,11 @@ test('imports participant message flows and lays them out', async ({ page }) => 
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const messages = graph.flows.filter((flow: { kind: string }) => flow.kind === 'message');
   expect(messages).toHaveLength(2);
@@ -129,11 +129,11 @@ test('imports pools the layout library would reorder and keeps the declared orde
   await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/participant-order-swapped.bpmn'));
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
-  const first = await page.locator('[data-element-id="Participant_1"] .djs-visual rect').first().boundingBox();
-  const second = await page.locator('[data-element-id="Participant_2"] .djs-visual rect').first().boundingBox();
+  const first = await page.locator('[data-element-id="P1"] .djs-visual rect').first().boundingBox();
+  const second = await page.locator('[data-element-id="P2"] .djs-visual rect').first().boundingBox();
   expect(first && second && first.y < second.y).toBe(true);
   await expect(page.locator('.bg-amber-50')).toHaveCount(0);
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
@@ -147,7 +147,7 @@ test('imports the supported part of a file and reports skipped elements', async 
   await expect(page.getByText(/AdHocSubProcess/).first()).toBeVisible();
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   expect(graph.elements.map((element: { id: string }) => element.id).sort()).toEqual([
     'start_partial',
@@ -182,4 +182,23 @@ test('keeps local diagnostics for a failed import and copies them', async ({
     localStorage.getItem('bpmn-studio.diagnostics.v1'),
   );
   expect(stored).toContain('BPMN import failed');
+});
+
+test('imports a Camunda 8 file, then a Camunda 7 file, switching the canvas to each target', async ({
+  page,
+}) => {
+  await openApp(page);
+  const graphOf = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+
+  await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/camunda/c8/simple.bpmn'));
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect.poll(async () => (await graphOf()).target).toBe('c8');
+  const c8Shapes = await page.locator('.djs-element').count();
+  expect(c8Shapes).toBeGreaterThan(0);
+
+  await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/camunda/c7/order-handling.bpmn'));
+  await expect.poll(async () => (await graphOf()).target).toBe('c7');
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
 });

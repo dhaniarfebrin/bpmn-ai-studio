@@ -1,6 +1,6 @@
 import type { DiagnosticEntry } from './diagnostics';
 import type { RichGraph } from './richGraphSchema';
-import { stripForEdit } from './richGraphStrip';
+import { dropOpaque, stripForEdit } from './richGraphStrip';
 
 const MAX_DIAGNOSTICS = 10;
 const MAX_DETAIL = 120;
@@ -48,7 +48,9 @@ export function buildFeedbackSummary(input: FeedbackInput): string {
     try {
       json = JSON.stringify(stripForEdit(input.graph));
     } catch {
-      json = JSON.stringify(input.graph);
+      const copy = structuredClone(input.graph);
+      dropOpaque(copy);
+      json = JSON.stringify(copy);
     }
     lines.push('', '--- Diagram ---');
     lines.push(json.length > MAX_GRAPH ? `${json.slice(0, MAX_GRAPH)}\n(truncated)` : json);

@@ -212,7 +212,10 @@ describe('black-box pools: the pool for the process is stored, not only rendered
     const stored = applyGraphEditPlan(bare, { ops: [addClient] });
     expect(stored.pools?.map((pool) => pool.name)).toEqual(['Shop process', 'Client']);
     // The unnamed lane normalize adds for any lane-less pool stays render-only, as for a plain pool.
-    expect((await liveFrom(stored)).pools).toEqual(stored.pools);
+    // The import also records the id of the process behind each pool (`processId`). A stored pool
+    // that has none gets the id the renderer derived from the pool's own, and the import reads it back.
+    const live = (await liveFrom(stored)).pools;
+    expect(live).toEqual(stored.pools?.map((pool) => (pool.blackBox ? pool : { ...pool, processId: `Process_${pool.id}` })));
   });
 
   it('a pool id that is taken gets a free one, and a graph that already has a process pool is left alone', () => {
@@ -259,5 +262,69 @@ describe('black-box pools: prompts', () => {
       expect(prompt).toContain('no lanes or elements');
     }
     expect(skill.RICH_GRAPH_OPS_PROMPT).toContain('pool patches may only set "name" and "blackBox"');
+  });
+});
+
+describe('reconcile keeps the process ids of the stored graph', () => {
+  const stored = () =>
+    graph({
+      pools: [
+        { id: 'pool_shop', name: 'Shop', processId: 'loan_process' },
+        { id: 'pool_client', name: 'Client', blackBox: true },
+      ],
+    });
+
+  it('a re-imported canvas has the same pool ids and the real process id, not Process_N', async () => {
+    const live = await liveFrom(stored());
+    expect(live.pools?.map((pool) => [pool.id, pool.processId])).toEqual([
+      ['pool_shop', 'loan_process'],
+      ['pool_client', undefined],
+    ]);
+    expect(live.process.id).toBe('P');
+  });
+
+  it('a canvas drawn with positional ids is mapped back by name and gets the real process id back', async () => {
+    const live = await liveFrom(stored());
+    const legacy: RichGraph = {
+      ...live,
+      process: { ...live.process, id: 'Process_1' },
+      pools: [
+        { id: 'Participant_1', name: 'Shop', processId: 'Process_1' },
+        { id: 'Participant_2', name: 'Client', blackBox: true },
+      ],
+      lanes: live.lanes?.map((lane) => ({ ...lane, poolId: 'Participant_1' })),
+      flows: live.flows.map((flow) => ({ ...flow, to: flow.to === 'pool_client' ? 'Participant_2' : flow.to })),
+    };
+    const aligned = alignContainerIds(legacy, stored());
+    expect(aligned.pools?.map((pool) => [pool.id, pool.processId])).toEqual([
+      ['pool_shop', 'loan_process'],
+      ['pool_client', undefined],
+    ]);
+    expect(aligned.lanes?.map((lane) => lane.poolId)).toEqual(['pool_shop']);
+    expect(aligned.flows.find((flow) => flow.kind === 'message')?.to).toBe('pool_client');
+  });
+
+  it('a process id the canvas has is never replaced by one made of a position, and one it lacks is not invented', async () => {
+    const live = await liveFrom(stored());
+    // The user gave the process another real id on the canvas.
+    const renamed: RichGraph = { ...live, pools: live.pools?.map((pool) => (pool.processId ? { ...pool, processId: 'loan_v2' } : pool)) };
+    expect(alignContainerIds(renamed, stored()).pools?.[0].processId).toBe('loan_v2');
+    // The stored pool has no id of its own: nothing to restore, the canvas's stays.
+    const bare = graph({ pools: [{ id: 'pool_shop', name: 'Shop' }, { id: 'pool_client', name: 'Client', blackBox: true }] });
+    const liveBare = await liveFrom(bare);
+    expect(alignContainerIds(liveBare, bare).pools?.[0].processId).toBe('Process_pool_shop');
+  });
+
+  it('a graph without pool keeps its process id through render and re-import', async () => {
+    const lone = graph({
+      pools: undefined,
+      lanes: undefined,
+      process: { id: 'P', name: 'Loans', kind: 'process', processId: 'loan_process' },
+      elements: graph().elements.map((element) => ({ ...element, laneId: undefined })),
+      flows: graph().flows.slice(0, 2),
+    });
+    const live = await liveFrom(lone);
+    expect(live.process.processId).toBe('loan_process');
+    expect(live.process.id).toBe('P');
   });
 });

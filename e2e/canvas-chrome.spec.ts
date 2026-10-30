@@ -37,7 +37,7 @@ for (const viewport of [
       expect(overlaps, 'zoom toolbar clear of prompt card').toBe(false);
 
       const shapes = page.locator(
-        'g.djs-shape:not([data-element-id^="Participant"]):not([data-element-id^="Lane"])',
+        'g.djs-shape:not([data-element-id^="Participant"]):not([data-element-id^="pool_"]):not([data-element-id^="Pool_"]):not([data-element-id^="Lane"])',
       );
       const count = await shapes.count();
       expect(count).toBeGreaterThan(0);

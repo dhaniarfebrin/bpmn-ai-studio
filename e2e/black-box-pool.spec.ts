@@ -1,18 +1,18 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_LANES_FIXTURE, chatLength, openApp, send, waitAssistant } from './helpers';
+import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, waitAssistant } from './helpers';
 
-const participants = (page: Page) => page.locator('g.djs-shape[data-element-id^="Participant"]');
+const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 const storedPools = (page: Page) =>
   page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return (graph.pools ?? []) as { id: string; name: string; blackBox?: boolean }[];
   });
 
 const storedLanePools = (page: Page) =>
   page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return [...new Set((graph.lanes ?? []).map((lane: { poolId?: string }) => lane.poolId))];
   });
 
@@ -24,7 +24,7 @@ async function importNestedLanes(page: Page) {
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 }
 
@@ -56,7 +56,8 @@ test('an empty pool added by chat is a black box: a full-width band with no lane
   const inside = await page.locator('g.djs-shape').evaluateAll(
     (shapes, box) =>
       shapes.filter((shape) => {
-        if ((shape.getAttribute('data-element-id') ?? '').startsWith('Participant')) return false;
+        const id = shape.getAttribute('data-element-id') ?? '';
+        if (/^(Participant|pool_|Pool_)/.test(id)) return false;
         const rect = shape.getBoundingClientRect();
         const cx = rect.x + rect.width / 2;
         const cy = rect.y + rect.height / 2;
@@ -110,7 +111,7 @@ test('an empty pool drawn on the canvas syncs and stays a black box through a ch
 });
 
 // The pool for the process used to exist only in render and compare. The first manual edit then
-// found a pool the stored graph lacked and reconciled it in as "Participant_1".
+// found a pool the stored graph lacked and reconciled it in as a second pool.
 test('a manual edit after adding a black box keeps the stored process pool', async ({ page }) => {
   await importNestedLanes(page);
   const before = await chatLength(page);
@@ -151,15 +152,17 @@ test('a manual edit after adding a black box keeps the stored process pool', asy
 test('a file of black boxes only imports and renders as stacked bands without a warning', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/black-boxes-only.bpmn'));
-  await expect(participants(page)).toHaveCount(2);
+  // The file's own participant ids (P1, P2) are kept on the canvas.
+  const bands = page.locator('g.djs-shape[data-element-id="P1"], g.djs-shape[data-element-id="P2"]');
+  await expect(bands).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const pools = await storedPools(page);
   expect(pools.map((pool) => [pool.name, !!pool.blackBox])).toEqual([['Shop', true], ['Client', true]]);
-  const first = await participants(page).nth(0).boundingBox();
-  const second = await participants(page).nth(1).boundingBox();
+  const first = await page.locator('g.djs-shape[data-element-id="P1"]').boundingBox();
+  const second = await page.locator('g.djs-shape[data-element-id="P2"]').boundingBox();
   expect(first && second && first.y + first.height <= second.y + 1).toBe(true);
   if (first && second) expect(Math.abs(first.width - second.width)).toBeLessThanOrEqual(2);
   await expect(page.locator('g.djs-connection[data-element-id="m1"]')).toHaveCount(1);

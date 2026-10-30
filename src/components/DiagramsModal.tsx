@@ -72,11 +72,15 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
   };
 
   const handleDownloadBackup = () => {
-    downloadBlob(
-      new Blob([exportWorkspace()], { type: 'application/json' }),
-      `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
-    );
-    recordBackupDone();
+    try {
+      downloadBlob(
+        new Blob([exportWorkspace()], { type: 'application/json' }),
+        `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
+      );
+      recordBackupDone();
+    } catch (err) {
+      setBackupStatus({ text: err instanceof Error ? err.message : t('errors.storageFull'), error: true });
+    }
   };
 
   const handleRestore = async (event: ChangeEvent<HTMLInputElement>) => {

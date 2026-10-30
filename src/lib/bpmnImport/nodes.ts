@@ -1,4 +1,5 @@
 import type { NodeType } from '../graphSchema';
+import type { Ext } from '../extFormat';
 import type { RichGraphElement } from '../richGraphSchema';
 import type { ImportContext, RawFlow, Scope } from './context';
 import { parseEventDefinition, parseLoop } from './events';
@@ -61,6 +62,15 @@ export function collectDeclarations(ctx: ImportContext, rootElements: ModdleElem
   }
 }
 
+function extOf(
+  ctx: ImportContext,
+  raw: ModdleElement,
+  extra?: Record<string, ModdleElement | undefined>,
+): { ext?: Ext } {
+  const ext = ctx.residual.of(raw, extra);
+  return ext ? { ext } : {};
+}
+
 function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
   const id = raw.id;
   if (!id) {
@@ -74,6 +84,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
       type: 'bpmn:TextAnnotation',
       name: firstLine(body, id),
       text: body,
+      ...extOf(ctx, raw),
     });
     return;
   }
@@ -86,6 +97,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
         text(raw, 'name') ??
         (dataStoreId ? ctx.dataStoreNames.get(dataStoreId) : undefined) ??
         id,
+      ...extOf(ctx, raw, { dataStoreRef: ref(raw, 'dataStoreRef') }),
     });
     return;
   }
@@ -98,6 +110,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
         text(raw, 'name') ??
         (dataObjectId ? ctx.dataObjectNames.get(dataObjectId) : undefined) ??
         id,
+      ...extOf(ctx, raw, { dataObjectRef: ref(raw, 'dataObjectRef') }),
     });
     return;
   }
@@ -105,7 +118,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
     const category = ref(raw, 'categoryValueRef');
     const name = category ? (text(category, 'value') ?? category.id ?? id) : id;
     if (category?.id) ctx.groupByCategory.set(category.id, name);
-    ctx.addElement({ id, type: 'bpmn:Group', name });
+    ctx.addElement({ id, type: 'bpmn:Group', name, ...extOf(ctx, raw) });
     return;
   }
   ctx.skip(raw, 'unsupported artifact', ctx.skippedIds);
@@ -151,6 +164,7 @@ function parseNode(
     type: type as NodeType,
     name: text(raw, 'name') ?? '',
     ...(laneId ? { laneId } : {}),
+    ...extOf(ctx, raw),
     ...(subprocessId && type !== 'bpmn:BoundaryEvent' ? { subprocessId } : {}),
     ...(event.eventDefinition ? { eventDefinition: event.eventDefinition } : {}),
     ...(event.linkName ? { linkName: event.linkName } : {}),

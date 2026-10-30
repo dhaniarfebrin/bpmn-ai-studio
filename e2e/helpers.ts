@@ -7,6 +7,11 @@ export const TRANSACTION_FIXTURE = path.resolve('e2e/fixtures/transaction.bpmn')
 export const EVENT_SUBPROCESS_FIXTURE = path.resolve('e2e/fixtures/event-subprocess.bpmn');
 export const PARTICIPANT_MESSAGE_FIXTURE = path.resolve('e2e/fixtures/participant-message.bpmn');
 export const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn');
+// A participant shape has its pool's id: `pool_*` for the pools the mock model makes, `Pool_*` for the
+// one the app adds for a process, `Participant_1` for the implicit pool of a diagram with only lanes.
+export const PARTICIPANT_SELECTOR = ['Participant', 'pool_', 'Pool_']
+  .map((prefix) => `g.djs-shape[data-element-id^="${prefix}"]`)
+  .join(', ');
 export const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/v1`;
 
 export async function openApp(page: Page) {
@@ -27,7 +32,7 @@ export async function openApp(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   }, MOCK_BASE_URL);
   await page.goto('/');
@@ -39,7 +44,7 @@ export async function importCoverage(page: Page) {
   await page.setInputFiles('input[type=file]', FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 }
 

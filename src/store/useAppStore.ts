@@ -7,10 +7,12 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
+import { storageMigrationFailures } from '../lib/storageMigrate';
 import {
   loadRichGraph,
   saveRichGraph,
   clearRichGraph as clearStoredRichGraph,
+  isRichGraphWriteBlocked,
   capEditHistory,
 } from '../lib/richGraphStorage';
 
@@ -82,6 +84,10 @@ interface AppState {
   routerModels: ModelOption[];
   richGraph: RichGraph | null;
   bpmnImportWarnings: string[];
+  /** Engine data the app could not keep that the user has not seen yet (see lib/engineLossy). */
+  engineLossy: string[];
+  /** What the user already dismissed, so the same loss is not announced again after every render. */
+  engineLossySeen: string[];
   lastUsage: UsageTotals | null;
   sessionTokens: number;
   sessionInput: number;
@@ -103,6 +109,11 @@ interface AppState {
   setRichGraph: (g: RichGraph) => void;
   clearRichGraph: () => void;
   setBpmnImportWarnings: (warnings: string[]) => void;
+  addEngineLossy: (items: string[]) => void;
+  /** The user saw the current items: they leave the banner and are not announced again. */
+  markEngineLossySeen: () => void;
+  /** A different diagram is loaded: nothing from the old one applies. */
+  resetEngineLossy: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -140,6 +151,8 @@ export const useAppStore = create<AppState>()(
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       richGraph: loadRichGraph(),
       bpmnImportWarnings: [],
+      engineLossy: [],
+      engineLossySeen: [],
       lastUsage: null,
       sessionTokens: 0,
       sessionInput: 0,
@@ -161,6 +174,20 @@ export const useAppStore = create<AppState>()(
           };
         }),
       setBpmnImportWarnings: (warnings: string[]) => set({ bpmnImportWarnings: warnings }),
+      addEngineLossy: (items: string[]) =>
+        set((state) => {
+          const fresh = [...new Set(items)].filter(
+            (item) => !state.engineLossy.includes(item) && !state.engineLossySeen.includes(item),
+          );
+          return fresh.length > 0 ? { engineLossy: [...state.engineLossy, ...fresh] } : {};
+        }),
+      markEngineLossySeen: () =>
+        set((state) =>
+          state.engineLossy.length > 0
+            ? { engineLossy: [], engineLossySeen: [...state.engineLossySeen, ...state.engineLossy] }
+            : {},
+        ),
+      resetEngineLossy: () => set({ engineLossy: [], engineLossySeen: [] }),
       setRichGraph: (g: RichGraph) => {
         const normalized = normalizeRichGraph(g);
         const saved = saveRichGraph(normalized);
@@ -171,7 +198,7 @@ export const useAppStore = create<AppState>()(
             : {
                 bpmnImportWarnings: [
                   ...state.bpmnImportWarnings,
-                  t('errors.storageFull'),
+                  t(isRichGraphWriteBlocked() ? 'storage.newerVersion' : 'errors.storageFull'),
                 ],
               }),
         }));
@@ -206,6 +233,11 @@ export const useAppStore = create<AppState>()(
           clearRichGraph: _c,
           bpmnImportWarnings: _w,
           setBpmnImportWarnings: _sw,
+          engineLossy: _el,
+          engineLossySeen: _els,
+          addEngineLossy: _ael,
+          markEngineLossySeen: _mels,
+          resetEngineLossy: _rel,
           lastUsage: _u,
           sessionTokens: _t,
           sessionInput: _si,
@@ -217,7 +249,7 @@ export const useAppStore = create<AppState>()(
           setAssistantBusy: _sab,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
+        void _r; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
         return rest;
       },
     }
@@ -235,3 +267,10 @@ if (typeof window !== 'undefined') {
 // One-way link to i18n: the translator follows the persisted locale.
 setCurrentLocale(useAppStore.getState().locale);
 useAppStore.subscribe((state) => setCurrentLocale(state.locale));
+// A diagram a newer build wrote loads empty and is never saved over; say why, in the persisted language.
+// A v1 diagram the v2 write was refused for (storage full) stays in v1 and still opens; tell the user why.
+const bootWarnings = [
+  ...(isRichGraphWriteBlocked() ? [t('storage.newerVersion')] : []),
+  ...(storageMigrationFailures() > 0 ? [t('errors.storageFull')] : []),
+];
+if (bootWarnings.length > 0) useAppStore.setState({ bpmnImportWarnings: bootWarnings });

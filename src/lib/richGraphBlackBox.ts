@@ -1,3 +1,5 @@
+import { reservedIds } from './containerIds';
+import { placeProcessExt } from './extMerge';
 import type { RichGraph, RichGraphPool } from './richGraphSchema';
 
 // A black-box pool only stands next to a process pool. When every pool is a black box but the
@@ -14,6 +16,7 @@ export function addPoolForBlackBoxes(graph: RichGraph): string | undefined {
     ...graph.flows.map((flow) => flow.id),
     ...(graph.lanes ?? []).map((lane) => lane.id),
     ...pools.map((pool) => pool.id),
+    ...reservedIds(graph),
   ]);
   const base = `Pool_${graph.process.id}`;
   let id = base;
@@ -35,7 +38,8 @@ export function withProcessPool(graph: RichGraph): RichGraph {
   for (const lane of next.lanes ?? []) {
     if (lane.poolId === undefined || !known.has(lane.poolId)) lane.poolId = pools[0].id;
   }
-  return next;
+  // The process now has a pool, so its engine data moves there from the process.
+  return placeProcessExt(next);
 }
 
 // Why `pool` cannot become a black box, or undefined when it can. A black box owns no lane or

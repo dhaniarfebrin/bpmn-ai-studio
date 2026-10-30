@@ -8,6 +8,10 @@ import { blackBoxBlocker, withProcessPool } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
+import { dropOpaqueFromOp } from './richGraphStrip';
+import { reservedIds } from './containerIds';
+import { mergeOpaque } from './extMerge';
+import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
 import type { EditScope } from './editScope';
 
@@ -83,7 +87,8 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   if (!Array.isArray(record.ops)) fail('Edit plan needs an "ops" array.');
   return {
     ...(typeof record.description === 'string' ? { description: record.description } : {}),
-    ops: record.ops as GraphOp[],
+    // Engine data in an op is dropped: the base graph keeps its own.
+    ops: (record.ops as EditPlanOp[]).map(dropOpaqueFromOp),
   };
 }
 
@@ -121,7 +126,12 @@ function descendants(lanes: RichGraphLane[], lane: RichGraphLane): RichGraphLane
  * strict: any unknown op, duplicate id, missing endpoint or semantic error is a
  * hard failure so the caller can fall back to the full-graph edit path.
  */
-export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan): RichGraphType {
+export function applyGraphEditPlan(
+  current: RichGraphType,
+  plan: GraphEditPlan,
+  // Engine data the plan had to drop while the base graph's data was merged back.
+  onLossy?: (lossy: string[]) => void,
+): RichGraphType {
   if (plan.needsFullGraph) fail('Edit plan requested the full-graph path.');
   if (!plan.ops?.length) fail('Edit plan contains no operations.');
 
@@ -130,8 +140,10 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   const flows = next.flows;
   const pools = (next.pools ??= []);
   const lanes = (next.lanes ??= []);
+  // Process ids and root element ids (messages, signals...) are ids too; the model never sees them.
+  const reserved = reservedIds(current);
   const takenId = (id: string) =>
-    [elements, flows, lanes, pools].some((list) => list.some((item) => item.id === id));
+    reserved.has(id) || [elements, flows, lanes, pools].some((list) => list.some((item) => item.id === id));
   const findPool = (kind: string, id: string) =>
     pools.find((pool) => pool.id === id) ?? fail(`${kind}: missing pool ${id}`);
   const findLane = (kind: string, id: string) =>
@@ -150,7 +162,7 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         break;
       }
       case 'create-element': {
-        if (elements.some((item) => item.id === op.element.id)) {
+        if (elements.some((item) => item.id === op.element.id) || reserved.has(op.element.id)) {
           fail(`create-element: duplicate element ${op.element.id}`);
         }
         elements.push(structuredClone(op.element));
@@ -163,7 +175,7 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
         break;
       }
       case 'create-flow': {
-        if (flows.some((item) => item.id === op.flow.id)) {
+        if (flows.some((item) => item.id === op.flow.id) || reserved.has(op.flow.id)) {
           fail(`create-flow: duplicate flow ${op.flow.id}`);
         }
         flows.push(structuredClone(op.flow));
@@ -294,5 +306,10 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
   // Black boxes next to a process with no pool of its own: store that pool, not only render it.
-  return withProcessPool(parsed);
+  // The base graph's engine data comes back by id, adapted to a changed type, with the process's own
+  // data on the process's pool.
+  const { graph, lossy } = mergeOpaque(current, withProcessPool(parsed));
+  if (lossy.length > 0) recordDiagnostic('warn', 'Engine data dropped', lossy.slice(0, 5).join('; '));
+  onLossy?.(lossy);
+  return graph;
 }

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { openApp } from './helpers';
+import { PARTICIPANT_SELECTOR, openApp } from './helpers';
 
 const SKETCH = path.resolve('e2e/fixtures/sketch.png');
 
@@ -25,7 +25,7 @@ test('generates a diagram from an attached image with no text', async ({ page })
   await expect(page.getByRole('button', { name: 'Remove image' })).toHaveCount(0);
   // The mock returns a start event with a link definition for image requests; the repair pass fixes it.
   const start = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return graph.elements.find((element: { id: string }) => element.id === 'start');
   });
   expect(start).toBeDefined();
@@ -41,9 +41,9 @@ test('an image of a process next to an external party is stored with the process
   await page.locator('textarea[placeholder^="Describe"]').fill('mock-black-box');
   await page.getByRole('button', { name: 'Send prompt' }).click();
 
-  await expect(page.locator('g.djs-shape[data-element-id^="Participant"]')).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.locator(PARTICIPANT_SELECTOR)).toHaveCount(2, { timeout: 20_000 });
   const stored = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return {
       pools: graph.pools.map((pool: { id: string; blackBox?: boolean }) => [pool.id, !!pool.blackBox]),
       lanePools: graph.lanes.map((lane: { poolId?: string }) => lane.poolId),
@@ -71,7 +71,7 @@ async function openOnDeepseekPresets(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');

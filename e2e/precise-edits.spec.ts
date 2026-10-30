@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
 
-const participants = (page: Page) => page.locator('g.djs-shape[data-element-id^="Participant"]');
+const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 const storedGraph = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph);
+  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
 
 const lastAssistant = (page: Page) =>
   page.evaluate(() => {
@@ -17,7 +17,7 @@ async function importNestedLanes(page: Page) {
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 }
 

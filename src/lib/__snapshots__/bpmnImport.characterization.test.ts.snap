@@ -165,6 +165,7 @@ exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpm
       "id": "Process_Coverage",
       "kind": "process",
       "name": "coverage-valid",
+      "processId": "Process_Coverage",
     },
     "version": 1,
   },
@@ -255,6 +256,7 @@ exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.b
       "id": "event_subprocess_process",
       "kind": "process",
       "name": "event-subprocess",
+      "processId": "event_subprocess_process",
     },
     "version": 1,
   },
@@ -361,6 +363,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-boundary.bp
       "id": "nested_boundary",
       "kind": "process",
       "name": "nested-boundary",
+      "processId": "nested_boundary",
     },
     "version": 1,
   },
@@ -448,6 +451,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-lanes.bpmn 
       "id": "nested_lanes",
       "kind": "process",
       "name": "nested-lanes",
+      "processId": "nested_lanes",
     },
     "version": 1,
   },
@@ -490,6 +494,7 @@ exports[`importBpmnXml characterization > imports e2e fixture partial-unsupporte
       "id": "Process_partial",
       "kind": "process",
       "name": "partial-unsupported",
+      "processId": "Process_partial",
     },
     "version": 1,
   },
@@ -605,10 +610,12 @@ exports[`importBpmnXml characterization > imports e2e fixture participant-messag
       {
         "id": "pool_customer",
         "name": "Customer",
+        "processId": "customer_process",
       },
       {
         "id": "pool_supplier",
         "name": "Supplier",
+        "processId": "supplier_process",
       },
     ],
     "process": {
@@ -704,6 +711,7 @@ exports[`importBpmnXml characterization > imports e2e fixture transaction.bpmn 1
       "id": "transaction_process",
       "kind": "process",
       "name": "transaction",
+      "processId": "transaction_process",
     },
     "version": 1,
   },
@@ -885,6 +893,7 @@ exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
       {
         "id": "Participant_1",
         "name": "Order fulfilment",
+        "processId": "Process_1",
       },
     ],
     "process": {

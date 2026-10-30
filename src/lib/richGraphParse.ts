@@ -2,6 +2,7 @@ import type { ZodError } from 'zod';
 import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { repairRichGraphJson } from './richGraphRepair';
+import { dropOpaque } from './richGraphStrip';
 
 type SchemaIssue = ZodError['issues'][number];
 
@@ -144,7 +145,10 @@ export function parseRichGraph(text: string, onRepair?: (repairs: string[]) => v
       noJson: !json.includes('{'),
     });
   }
-  const { value, repairs } = repairRichGraphJson(raw);
+  // Engine data is never the model's to write: dropped before validation, so it cannot fail the parse.
+  const dropped = dropOpaque(raw);
+  const { value, repairs: fixed } = repairRichGraphJson(raw);
+  const repairs = dropped ? [...fixed, 'dropped engine data (ext, definitions, docAttrs, target) from the model output'] : fixed;
   if (repairs.length > 0) onRepair?.(repairs);
   const result = RichGraph.safeParse(preprocessRichGraph(value));
   if (!result.success) {

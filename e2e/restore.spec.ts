@@ -67,7 +67,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -82,7 +82,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -93,7 +93,7 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -119,7 +119,7 @@ test('keeps a manual canvas deletion when the assistant edits', async ({ page })
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'manual');
       }),
     )

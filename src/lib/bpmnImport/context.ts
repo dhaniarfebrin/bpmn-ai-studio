@@ -1,4 +1,5 @@
 import type { ModdleElement } from './xml';
+import type { Residuals } from './residual';
 import type {
   RichGraphElement,
   RichGraphFlow,
@@ -35,6 +36,7 @@ export interface ImportContext {
   flows: RichGraphFlow[];
   lanes: RichGraphLane[];
   rawFlows: RawFlow[];
+  residual: Residuals;
   elementById: Map<string, RichGraphElement>;
   laneByNode: Map<string, string>;
   usedLaneIds: Set<string>;
@@ -46,7 +48,7 @@ export interface ImportContext {
   addElement: (element: RichGraphElement) => void;
 }
 
-export function createImportContext(): ImportContext {
+export function createImportContext(residual: Residuals): ImportContext {
   const issues: string[] = [];
   const skipped: string[] = [];
   const skippedIds = new Set<string>();
@@ -72,6 +74,7 @@ export function createImportContext(): ImportContext {
     flows: [],
     lanes: [],
     rawFlows: [],
+    residual,
     elementById,
     laneByNode: new Map<string, string>(),
     usedLaneIds: new Set<string>(),

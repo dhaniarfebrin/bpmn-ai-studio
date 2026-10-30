@@ -1,5 +1,6 @@
 import type { RichGraph, RichGraphLane } from './richGraphSchema';
 import { ARTIFACT_TYPES } from './graphSchema';
+import { reservedIds } from './containerIds';
 import { addPoolForBlackBoxes } from './richGraphBlackBox';
 
 export interface NormalizeWarning {
@@ -163,9 +164,12 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
   for (const lane of graph.lanes ?? []) used.add(lane.id);
   for (const pool of graph.pools ?? []) used.add(pool.id);
   const claimed = new Set<string>();
+  // A process id (an engine's deploy key) or a root element id is never given up for an element or flow.
+  const reserved = reservedIds(graph);
+  for (const id of reserved) used.add(id);
 
-  const claim = (id: string, label: string): string => {
-    if (!claimed.has(id)) {
+  const claim = (id: string, label: string, yieldsToReserved = false): string => {
+    if (!claimed.has(id) && !(yieldsToReserved && reserved.has(id))) {
       claimed.add(id);
       return id;
     }
@@ -178,13 +182,13 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
 
   const elementRenames: Array<{ from: string; to: string }> = [];
   for (const element of graph.elements) {
-    const next = claim(element.id, 'element');
+    const next = claim(element.id, 'element', true);
     if (next !== element.id) {
       elementRenames.push({ from: element.id, to: next });
       element.id = next;
     }
   }
-  for (const flow of graph.flows) flow.id = claim(flow.id, 'flow');
+  for (const flow of graph.flows) flow.id = claim(flow.id, 'flow', true);
   for (const lane of graph.lanes ?? []) lane.id = claim(lane.id, 'lane');
   for (const pool of graph.pools ?? []) pool.id = claim(pool.id, 'pool');
 
@@ -199,6 +203,12 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     if (from !== undefined) flow.from = from;
     const to = rewrites.get(flow.to);
     if (to !== undefined) flow.to = to;
+  }
+  for (const element of graph.elements) {
+    const host = element.attachedTo === undefined ? undefined : rewrites.get(element.attachedTo);
+    if (host !== undefined) element.attachedTo = host;
+    const parent = element.subprocessId === undefined ? undefined : rewrites.get(element.subprocessId);
+    if (parent !== undefined) element.subprocessId = parent;
   }
 
   // 6. Pools imply a collaboration.

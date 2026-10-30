@@ -47,10 +47,12 @@ export function resolveScopes(
       const processId = refId(participant, 'processRef');
       if (!processId) {
         // No process: a black-box pool (an empty pool, or a party whose steps are unknown).
+        const ext = ctx.residual.of(participant);
         pools.push({
           id: participant.id ?? `Pool_${pools.length + 1}`,
           name: text(participant, 'name') ?? '',
           blackBox: true,
+          ...(ext ? { ext } : {}),
         });
         continue;
       }
@@ -64,9 +66,14 @@ export function resolveScopes(
         continue;
       }
       usedProcessIds.add(processId);
+      const ext = ctx.residual.of(participant);
+      const processExt = ctx.residual.of(process);
       const pool: RichGraphPool = {
         id: participant.id ?? `Pool_${processId}`,
         name: text(participant, 'name') ?? text(process, 'name') ?? '',
+        processId,
+        ...(ext ? { ext } : {}),
+        ...(processExt ? { processExt } : {}),
       };
       pools.push(pool);
       scopes.push({ process, pool, poolId: pool.id, firstLaneId: undefined });

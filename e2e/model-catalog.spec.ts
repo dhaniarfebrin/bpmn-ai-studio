@@ -30,7 +30,7 @@ test('saving OpenAI settings defaults to gpt-6-luna and hides non-chat models', 
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');
@@ -76,7 +76,7 @@ test('saving a DeepSeek key that /models rejects does not store it', async ({ pa
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');

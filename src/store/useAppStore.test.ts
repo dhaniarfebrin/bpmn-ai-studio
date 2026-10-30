@@ -75,10 +75,10 @@ describe('useAppStore', () => {
   it('persists and clears the RichGraph', () => {
     useAppStore.getState().setRichGraph(graph());
     expect(useAppStore.getState().richGraph?.elements[0]?.id).toBe('S');
-    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toContain('"id":"S"');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toContain('"id":"S"');
     useAppStore.getState().clearRichGraph();
     expect(useAppStore.getState().richGraph).toBeNull();
-    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toBeNull();
   });
 
   it('keeps the assistant-busy flag out of persisted state', () => {
