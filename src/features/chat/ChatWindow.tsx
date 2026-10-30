@@ -98,7 +98,7 @@ export function ChatWindow() {
         onSubmit={handleSubmit}
         inputRef={inputRef}
         attachment={state.attachment}
-        supportsImages={state.supportsImages}
+        vision={state.vision}
         onAttach={actions.attachImage}
         onRemoveAttachment={actions.removeAttachment}
         error={state.error}

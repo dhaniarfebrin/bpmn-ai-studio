@@ -7,5 +7,4 @@ export const openaiAdapter: ProviderAdapter = {
   defaultModel: 'gpt-6-luna',
   maxOutputTokens: 16384,
   jsonMode: 'openai',
-  supportsImages: true,
 };

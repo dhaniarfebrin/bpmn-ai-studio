@@ -7,5 +7,4 @@ export const anthropicAdapter: ProviderAdapter = {
   defaultModel: 'claude-sonnet-5-5',
   maxOutputTokens: 16384,
   jsonMode: 'none',
-  supportsImages: true,
 };

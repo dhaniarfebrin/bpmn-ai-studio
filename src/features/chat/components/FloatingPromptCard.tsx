@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
+import type { Vision } from '@/lib/modelCatalog';
 import type { ImageAttachment } from '../imageAttachment';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
@@ -31,7 +32,8 @@ interface FloatingPromptCardProps {
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   attachment: ImageAttachment | null;
-  supportsImages: boolean;
+  /** Image input of the model a send would use. */
+  vision: Vision;
   onAttach: (file: File) => void;
   onRemoveAttachment: () => void;
   // Banner props
@@ -63,7 +65,7 @@ export function FloatingPromptCard({
   onSubmit,
   inputRef,
   attachment,
-  supportsImages,
+  vision,
   onAttach,
   onRemoveAttachment,
   error,
@@ -131,7 +133,13 @@ export function FloatingPromptCard({
                     <option value="">{t('chat.defaultModel', { model: defaultModel })}</option>
                     {availableModels.map((model) => (
                       <option key={model.id} value={model.id}>
-                        {model.label}
+                        {[
+                          model.label,
+                          model.vision === true && t('chat.modelImages'),
+                          model.deprecated && t('chat.modelDeprecated'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </option>
                     ))}
                   </select>
@@ -211,8 +219,14 @@ export function FloatingPromptCard({
           <button
             type="button"
             onClick={pickImage}
-            disabled={!isConfigured || locked || !supportsImages}
-            title={supportsImages ? t('chat.attachTitle') : t('chat.attachDisabled')}
+            disabled={!isConfigured || locked || vision === false}
+            title={
+              vision === false
+                ? t('chat.attachDisabledModel')
+                : vision === 'unknown'
+                  ? t('chat.attachUnknown')
+                  : t('chat.attachTitle')
+            }
             aria-label={t('chat.attachAria')}
             className="flex-shrink-0 self-center rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, type PersistStorage } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
-import { migrateRetiredModels } from '@/lib/modelCatalog';
+import { normalizeSavedModels } from '@/lib/modelCatalog';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
@@ -191,8 +191,8 @@ export const useAppStore = create<AppState>()(
       // A session-only key may be gone after a restart, so it cannot stay "configured".
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AppState>) };
-        // A saved list must not keep offering ids the provider retired (see RETIRED in modelCatalog).
-        merged.availableModels = migrateRetiredModels(merged.provider, merged.availableModels);
+        // A saved list must not keep offering retired ids or non-chat models saved by an older filter.
+        merged.availableModels = normalizeSavedModels(merged.provider, merged.availableModels);
         // Another tab may have saved false while this tab still holds a session key.
         const isConfigured =
           !!merged.apiKey &&

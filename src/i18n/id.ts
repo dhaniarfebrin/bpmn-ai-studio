@@ -178,7 +178,10 @@ export const id: Record<keyof typeof en, string> = {
     'Daftar model tidak tersedia — memakai bawaan aplikasi. Periksa ID model di Pengaturan.',
   'chat.removeImage': 'Hapus gambar',
   'chat.attachTitle': 'Lampirkan gambar proses',
-  'chat.attachDisabled': 'Penyedia ini tidak menerima gambar',
+  'chat.attachDisabledModel': 'Model ini tidak menerima gambar. Pilih model lain.',
+  'chat.attachUnknown': 'Belum pasti model ini menerima gambar. Coba saja; jika gagal, pilih model lain.',
+  'chat.modelImages': 'gambar',
+  'chat.modelDeprecated': 'usang',
   'chat.attachAria': 'Lampirkan gambar',
   'chat.placeholder': 'Jelaskan proses Anda dengan kata-kata sendiri… (Shift+Enter untuk baris baru)',
   'chat.placeholderUnconfigured': 'Atur API key di pengaturan dulu',
@@ -218,7 +221,10 @@ export const id: Record<keyof typeof en, string> = {
   'errors.canvasNotReady': 'Kanvas belum siap',
   'errors.canvasNotReadyDot': 'Kanvas belum siap.',
   'errors.canvasNotReadyReload': 'Kanvas belum siap. Muat ulang halaman lalu coba lagi.',
-  'errors.noImages': 'Penyedia ini tidak menerima gambar.',
+  'errors.noImagesModel':
+    'Model terpilih ({model}) tidak menerima gambar. Hapus gambar atau pilih model lain.',
+  'errors.imageRejected':
+    '{provider} tidak menerima gambar dengan model ini. Hapus gambar atau pilih model yang menerima gambar.',
   'errors.selectModel': 'Pilih model di daftar atau tambahkan satu di Pengaturan.',
   'errors.renderFailed': 'Gagal menampilkan diagram: {message}',
   'errors.tidyFailed': 'Rapikan tata letak gagal menata diagram ini, jadi susunan Anda tidak diubah.',

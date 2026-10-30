@@ -7,5 +7,4 @@ export const geminiAdapter: ProviderAdapter = {
   defaultModel: 'gemini-3.5-flash-lite',
   maxOutputTokens: 8192,
   jsonMode: 'gemini',
-  supportsImages: true,
 };

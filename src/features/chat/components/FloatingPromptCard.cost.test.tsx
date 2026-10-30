@@ -25,7 +25,7 @@ function renderCard(usageLabel: string | null, costLabel: string | null) {
       onSubmit={vi.fn()}
       inputRef={{ current: null }}
       attachment={null}
-      supportsImages={false}
+      vision={false}
       onAttach={vi.fn()}
       onRemoveAttachment={vi.fn()}
       error={null}

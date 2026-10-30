@@ -5,7 +5,7 @@ import {
   fetchAvailableModels,
   testProviderConnection,
 } from './providerModels';
-import { migrateRetiredModels } from './modelCatalog';
+import { classifyModel, migrateRetiredModels } from './modelCatalog';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -30,9 +30,9 @@ describe('providerModels', () => {
 
     const models = await fetchAvailableModels('anthropic', 'key');
 
-    expect(models).toEqual([{ id: 'claude-test', label: 'Claude Test', description: undefined }]);
+    expect(models).toEqual([{ id: 'claude-test', label: 'Claude Test', description: undefined, vision: 'unknown' }]);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.anthropic.com/v1/models',
+      'https://api.anthropic.com/v1/models?limit=1000',
       expect.objectContaining({
         headers: expect.objectContaining({
           'x-api-key': 'key',
@@ -103,7 +103,7 @@ describe('testProviderConnection', () => {
 
     await expect(testProviderConnection('anthropic', 'key')).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.anthropic.com/v1/models',
+      'https://api.anthropic.com/v1/models?limit=1000',
       expect.objectContaining({
         headers: expect.objectContaining({
           'anthropic-dangerous-direct-browser-access': 'true',
@@ -140,10 +140,21 @@ describe('testProviderConnection', () => {
 describe('deepseekModelPresets', () => {
   it('offers the two current models, Flash first', () => {
     expect(deepseekModelPresets).toEqual([
-      { id: 'deepseek-flash', label: 'DeepSeek Flash', description: 'Fast, low cost' },
-      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', description: 'Slower, stronger' },
+      { id: 'deepseek-flash', label: 'DeepSeek Flash', description: 'Fast, low cost', vision: true },
+      { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', description: 'Slower, stronger', vision: false },
     ]);
     expect(fallbackModels.deepseek).toBe(deepseekModelPresets);
+  });
+
+  it('agrees with the id rules that classify a fetched list', () => {
+    for (const { id, vision } of deepseekModelPresets) {
+      expect(classifyModel('deepseek', { id }).vision).toBe(vision);
+    }
+    for (const provider of ['openai', 'anthropic', 'gemini'] as const) {
+      for (const { id, vision } of fallbackModels[provider]) {
+        expect(classifyModel(provider, { id })).toMatchObject({ chat: true, vision });
+      }
+    }
   });
 });
 

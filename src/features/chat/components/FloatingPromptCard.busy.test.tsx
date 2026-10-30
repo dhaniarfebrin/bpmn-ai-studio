@@ -30,7 +30,7 @@ function renderCard() {
       onSubmit={vi.fn()}
       inputRef={{ current: null }}
       attachment={null}
-      supportsImages
+      vision
       onAttach={vi.fn()}
       onRemoveAttachment={vi.fn()}
       error={null}

@@ -35,6 +35,23 @@ describe('friendlyProviderError', () => {
     );
   });
 
+  it.each([400, 422])('maps a %i that names the image to a clear message', (status) => {
+    const error = Object.assign(new Error('Invalid request: image input is not supported by this model'), {
+      statusCode: status,
+    });
+    expect(friendlyProviderError(error, P)).toBe(t('errors.imageRejected', { provider: P }));
+    const viaBody = Object.assign(new Error('Bad Request'), {
+      statusCode: status,
+      responseBody: '{"error":{"message":"unknown variant `image_url`, expected `text`"}}',
+    });
+    expect(friendlyProviderError(viaBody, P)).toBe(t('errors.imageRejected', { provider: P }));
+  });
+
+  it('keeps the raw message for a 400 that does not mention images', () => {
+    const error = Object.assign(new Error('max_tokens is too large'), { statusCode: 400 });
+    expect(friendlyProviderError(error, P)).toBe('max_tokens is too large');
+  });
+
   it('maps 404', () => {
     expect(friendlyProviderError(withStatus(404), P)).toBe(
       t('errors.modelUnavailable'),
