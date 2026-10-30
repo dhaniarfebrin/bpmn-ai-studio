@@ -6,7 +6,7 @@ const c8 = (name: string) => path.resolve(`src/lib/fixtures/camunda/c8/${name}.b
 const c7 = (name: string) => path.resolve(`src/lib/fixtures/camunda/c7/${name}.bpmn`);
 
 // The yellow strip on the canvas, one line per message.
-const banner = (page: Page) => page.locator('div.absolute.border-amber-300.bg-amber-50');
+const banner = (page: Page) => page.getByTestId('import-banner');
 const bannerLines = (page: Page) => banner(page).locator('div.truncate').allInnerTexts();
 // The warning above the prompt, where a failed import says why.
 const failure = (page: Page) => page.locator('p.text-amber-800');
