@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
-import type { BpmnImporter } from '@/features/bpmn/BpmnModelerContext';
+import type { BpmnImporter, ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
 import { readXml, renderToModeler, type DiagramTarget } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -9,7 +9,8 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
-import { BLANK_START_EVENT_ID } from '@/lib/constants';
+import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
+import { graphTarget } from '@/lib/graphTarget';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
@@ -32,6 +33,8 @@ function canvasHasDrawing(modeler: BpmnModeler): boolean {
 type BpmnImportDeps = {
   getModeler: () => BpmnModeler | null;
   setBpmnImporter: (importer: BpmnImporter | null) => void;
+  // Absent in callers that never change the target.
+  ensureModelerTarget?: ModelerRetargeter;
   applied: AppliedCanvas;
   saveSnapshot: CanvasSync['saveSnapshot'];
   clearRedo: CanvasSync['clearRedo'];
@@ -49,6 +52,7 @@ type BpmnImportDeps = {
 export function useBpmnImport({
   getModeler,
   setBpmnImporter,
+  ensureModelerTarget,
   applied,
   saveSnapshot,
   clearRedo,
@@ -70,19 +74,37 @@ export function useBpmnImport({
       // Manual canvas edits exist only in previousXml: reconcile them into the
       // snapshot graph so a later undo restores them and the guard keeps them.
       const previousGraph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
-      await renderToModeler(modeler, graph, target);
+      // The canvas moddle knows only its own target's extension package: a graph of another
+      // target gets a new modeler, after the old canvas was read and reconciled above.
+      const previousTarget = ensureModelerTarget?.(graphTarget(graph)) ?? null;
+      const live = previousTarget === null ? modeler : getModeler();
+      if (!live) throw new Error(t('errors.canvasNotReady'));
+      try {
+        await renderToModeler(live, graph, target);
+      } catch (err) {
+        if (previousTarget !== null) {
+          // The new modeler is empty: put the old diagram back on a modeler of its own target.
+          ensureModelerTarget?.(previousTarget);
+          try {
+            await getModeler()?.importXML(previousXml ?? emptyBpmnXML);
+          } catch {
+            /* the caller reports the render failure */
+          }
+        }
+        throw err;
+      }
       // Only a successful render leaves a restore point.
       saveSnapshot(previousXml, previousGraph, label);
       applied.commitGraph(graph);
-      applied.commitXml(await readXml(modeler));
+      applied.commitXml(await readXml(live));
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
       // A fresh layout is the app's again, not the user's.
       clearArrangedByHand();
-      await healIfDiverged(modeler, graph, applied, 'replace diagram');
+      await healIfDiverged(live, graph, applied, 'replace diagram');
     },
-    [applied, clearRedo, getModeler, saveSnapshot, setRichGraph],
+    [applied, clearRedo, ensureModelerTarget, getModeler, saveSnapshot, setRichGraph],
   );
 
   const importBpmn = useCallback(

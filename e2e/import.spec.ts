@@ -183,3 +183,22 @@ test('keeps local diagnostics for a failed import and copies them', async ({
   );
   expect(stored).toContain('BPMN import failed');
 });
+
+test('imports a Camunda 8 file, then a Camunda 7 file, switching the canvas to each target', async ({
+  page,
+}) => {
+  await openApp(page);
+  const graphOf = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph);
+
+  await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/camunda/c8/simple.bpmn'));
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect.poll(async () => (await graphOf()).target).toBe('c8');
+  const c8Shapes = await page.locator('.djs-element').count();
+  expect(c8Shapes).toBeGreaterThan(0);
+
+  await page.setInputFiles('input[type=file]', path.resolve('src/lib/fixtures/camunda/c7/order-handling.bpmn'));
+  await expect.poll(async () => (await graphOf()).target).toBe('c7');
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect(page.locator('.bg-red-50')).toHaveCount(0);
+});

@@ -77,7 +77,7 @@ export function useChatLogic() {
   // A stale tab must not apply an AI result over what another tab saved.
   useEffect(() => onTabStale(() => abortRef.current?.abort()), []);
 
-  const { getModeler, setBpmnImporter, setLayoutTidier } = useBpmnModeler();
+  const { getModeler, setBpmnImporter, setLayoutTidier, ensureModelerTarget } = useBpmnModeler();
   const applied = useAppliedCanvas();
 
   const isConfigured = useAppStore((state) => state.isConfigured);
@@ -146,6 +146,7 @@ export function useChatLogic() {
   const { replaceDiagram, loadTemplate } = useBpmnImport({
     getModeler,
     setBpmnImporter,
+    ensureModelerTarget,
     applied,
     saveSnapshot,
     clearRedo,

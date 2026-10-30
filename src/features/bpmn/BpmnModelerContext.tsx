@@ -1,9 +1,12 @@
 import { createContext, useContext, useRef, useCallback, useMemo } from 'react';
 import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import type { ExecutionTarget } from '@/lib/bpmnModdle';
 
 export type BpmnImporter = (xml: string, fileName: string) => Promise<void>;
 export type LayoutTidier = () => Promise<void>;
+// Rebuilds the modeler for another execution target. Returns the target it had, or null when it already matched.
+export type ModelerRetargeter = (target: ExecutionTarget) => ExecutionTarget | null;
 
 interface BpmnModelerContextType {
   getModeler: () => BpmnModeler | null;
@@ -11,6 +14,10 @@ interface BpmnModelerContextType {
   setBpmnImporter: (importer: BpmnImporter | null) => void;
   importBpmnFile: (xml: string, fileName: string) => Promise<void>;
   setLayoutTidier: (tidier: LayoutTidier | null) => void;
+  setModelerRetargeter: (retargeter: ModelerRetargeter | null) => void;
+  // The canvas moddle only knows the extension package of the target it was built for: callers
+  // that load a graph of another target switch first, then fetch the modeler again with getModeler.
+  ensureModelerTarget: ModelerRetargeter;
   // Registered by the chat logic, which owns the snapshots; a no-op until then.
   tidyLayout: LayoutTidier;
 }
@@ -24,6 +31,7 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   const modelerRef = useRef<BpmnModeler | null>(null);
   const importerRef = useRef<BpmnImporter | null>(null);
   const tidierRef = useRef<LayoutTidier | null>(null);
+  const retargeterRef = useRef<ModelerRetargeter | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
   
@@ -39,6 +47,15 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
     tidierRef.current = tidier;
   }, []);
 
+  const setModelerRetargeter = useCallback((retargeter: ModelerRetargeter | null) => {
+    retargeterRef.current = retargeter;
+  }, []);
+
+  const ensureModelerTarget = useCallback<ModelerRetargeter>(
+    (target) => retargeterRef.current?.(target) ?? null,
+    [],
+  );
+
   const tidyLayout = useCallback(async () => {
     await tidierRef.current?.();
   }, []);
@@ -53,8 +70,26 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const value = useMemo(
-    () => ({ getModeler, setModeler, setBpmnImporter, importBpmnFile, setLayoutTidier, tidyLayout }),
-    [getModeler, setModeler, setBpmnImporter, importBpmnFile, setLayoutTidier, tidyLayout],
+    () => ({
+      getModeler,
+      setModeler,
+      setBpmnImporter,
+      importBpmnFile,
+      setLayoutTidier,
+      tidyLayout,
+      setModelerRetargeter,
+      ensureModelerTarget,
+    }),
+    [
+      getModeler,
+      setModeler,
+      setBpmnImporter,
+      importBpmnFile,
+      setLayoutTidier,
+      tidyLayout,
+      setModelerRetargeter,
+      ensureModelerTarget,
+    ],
   );
 
   return (

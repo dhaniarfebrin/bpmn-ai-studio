@@ -25,6 +25,7 @@ import {
   updateFlow,
 } from './applyGraphOps/mutations';
 import { reconnectBeforeRemoval } from './applyGraphOps/order';
+import { graphTarget } from './graphTarget';
 import { parseTarget, type TargetDiagram } from './applyGraphOps/target';
 import { rejectionReason } from './applyGraphOps/validateOps';
 
@@ -53,7 +54,7 @@ export async function applyGraphOps(
 
   let target: TargetDiagram | null;
   try {
-    target = await parseTarget(targetXml);
+    target = await parseTarget(targetXml, graphTarget(next));
   } catch (err) {
     recordDiagnostic(
       'warn',
