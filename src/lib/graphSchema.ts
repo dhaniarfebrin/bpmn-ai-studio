@@ -7,7 +7,7 @@ export const NodeType = z.enum([
   'bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ComplexGateway', 'bpmn:ParallelGateway',
   'bpmn:EventBasedGateway', 'bpmn:IntermediateThrowEvent',
   'bpmn:IntermediateCatchEvent', 'bpmn:DataObjectReference',
-  'bpmn:SubProcess', 'bpmn:Transaction', 'bpmn:CallActivity', 'bpmn:BoundaryEvent',
+  'bpmn:SubProcess', 'bpmn:Transaction', 'bpmn:AdHocSubProcess', 'bpmn:CallActivity', 'bpmn:BoundaryEvent',
   'bpmn:TextAnnotation', 'bpmn:DataStoreReference', 'bpmn:Group',
 ]);
 
@@ -20,3 +20,7 @@ export const ARTIFACT_TYPES: Readonly<Record<string, true>> = {
   'bpmn:DataStoreReference': true,
   'bpmn:Group': true,
 };
+
+// A subprocess scope: it contains flow elements of its own.
+export const isSubprocessType = (type: string): boolean =>
+  type === 'bpmn:SubProcess' || type === 'bpmn:Transaction' || type === 'bpmn:AdHocSubProcess';

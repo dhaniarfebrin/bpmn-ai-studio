@@ -2,6 +2,7 @@ import { createModdle } from './bpmnModdle';
 import type { Ext } from './extFormat';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 import { dropOpaque } from './richGraphStrip';
+import { ROOT_LISTS } from './rootElements';
 
 /**
  * The model never sees or writes the opaque data RichGraph keeps in `ext`, `processExt`,
@@ -109,7 +110,8 @@ export function placeProcessExt(graph: RichGraph): RichGraph {
 /**
  * Takes the opaque data of `base` into `result`, a graph the model returned. Whatever
  * the model wrote in those slots is dropped first. Then, by id:
- * - elements, flows, lanes and pools keep their `ext` (and a pool its `processExt` and `processId`);
+ * - elements, flows, lanes, pools and root elements (`messages`, ...) keep their `ext` (and a pool its
+ *   `processExt` and `processId`);
  * - an element or flow that changed type keeps only the properties and extension elements the new
  *   type allows (by the target's moddle descriptor), and a nested entry only while the child it
  *   belongs to (event definition, loop, condition) is the same; what is dropped is reported in `lossy`;
@@ -140,6 +142,13 @@ export function mergeOpaque(base: RichGraph, result: RichGraph): { graph: RichGr
   for (const lane of graph.lanes ?? []) {
     const ext = baseLanes.get(lane.id)?.ext;
     if (ext) lane.ext = structuredClone(ext);
+  }
+  for (const { key } of ROOT_LISTS) {
+    const baseRoots = byId(base[key]);
+    for (const root of graph[key] ?? []) {
+      const ext = baseRoots.get(root.id)?.ext;
+      if (ext) root.ext = structuredClone(ext);
+    }
   }
   const basePools = byId(base.pools);
   for (const pool of graph.pools ?? []) {

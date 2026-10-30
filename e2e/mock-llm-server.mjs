@@ -362,6 +362,14 @@ const server = http.createServer(async (req, res) => {
       }));
       return;
     }
+    // Standard fields: a description is documentation, so this edit renders in place.
+    if (req.includes('Document the review step') && state?.elements?.some((element) => element.id === 'task_review')) {
+      send(res, JSON.stringify({
+        description: 'Documented the review step.',
+        ops: [{ kind: 'update-element', id: 'task_review', patch: { description: 'Reviewed by two people.' } }],
+      }));
+      return;
+    }
     const poolRename = req.match(/^rename the pool to (.+?)(?: — (.+))?$/);
     if (poolRename && state?.pools?.length) {
       const [, name, picked] = poolRename;

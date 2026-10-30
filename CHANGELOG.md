@@ -4,6 +4,15 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **More of BPMN is a field of the diagram, so the AI can read and edit it.** Documentation (`bpmn:documentation`) of steps, flows, lanes, pools and the process is the `description`, written into the exported file and sent to the model. New: messages, signals, errors and escalations (names and codes) with the events, send/receive tasks and message flows that point to them; script task code and language; non-interrupting event subprocess starts; a default flow out of a task or subprocess; the cancel event of a transaction; instantiating and parallel event-based gateways; the ad hoc subprocess.
+
+### Changed
+
+- **A file with a multiple or parallel multiple event is no longer rejected.** The event is skipped, listed in the import summary, and the rest of the file is imported.
+- An event-based gateway that leads to anything other than a catch event or a receive task is now an error.
+
 ## [0.4.0] — 2026-10-30
 
 ### Upgrade notice

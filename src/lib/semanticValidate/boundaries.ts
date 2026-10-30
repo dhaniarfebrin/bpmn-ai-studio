@@ -32,12 +32,22 @@ export function checkBoundaries(ctx: RuleContext): void {
         }),
       );
     }
-    if (element.eventDefinition === 'error' && element.cancelActivity === false) {
+    if (element.eventDefinition === 'cancel') {
+      const host = element.attachedTo === undefined ? undefined : elementById.get(element.attachedTo);
+      if (host && host.type !== 'bpmn:Transaction') {
+        issues.push(
+          issue('cancel-outside-transaction', 'error', `${element.id} cancel boundary must be attached to a transaction`, {
+            elementId: element.id,
+          }),
+        );
+      }
+    }
+    if ((element.eventDefinition === 'error' || element.eventDefinition === 'cancel') && element.cancelActivity === false) {
       issues.push(
         issue(
           'boundary-error-cancel',
           'error',
-          `${element.id} error boundary must interrupt its host`,
+          `${element.id} ${element.eventDefinition} boundary must interrupt its host`,
           { elementId: element.id },
         ),
       );

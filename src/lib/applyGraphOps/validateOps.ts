@@ -41,7 +41,12 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       if (
         Object.keys(op.patch).some(
           (key) =>
-            key !== 'label' && key !== 'condition' && key !== 'default' && key !== 'from' && key !== 'to'
+            key !== 'label' &&
+            key !== 'description' &&
+            key !== 'condition' &&
+            key !== 'default' &&
+            key !== 'from' &&
+            key !== 'to'
         )
       ) {
         return `update-flow ${op.id}: unsupported patch`;
@@ -79,6 +84,8 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
       if (!targetDiagram.byId.has(op.element.id)) {
         return `create-element ${op.element.id}: not in target`;
       }
+      // A copied reference would point into the target's moddle, not at the canvas's own root element.
+      if (op.element.ref !== undefined) return `create-element ${op.element.id}: points to a root element`;
       // Hosted shapes are supported only when the host/subprocess shape exists.
       for (const hostId of [op.element.attachedTo, op.element.subprocessId]) {
         if (hostId === undefined) continue;
@@ -100,6 +107,7 @@ export function rejectionReason(op: GraphOp, ctx: ApplyContext): string | null {
         return `create-flow ${op.flow.id}: unsupported kind ${kind}`;
       }
       if (!targetDiagram.byId.has(op.flow.id)) return `create-flow ${op.flow.id}: not in target`;
+      if (op.flow.ref !== undefined) return `create-flow ${op.flow.id}: points to a root element`;
       for (const id of [op.flow.from, op.flow.to]) {
         if (endpointMissing(ctx, id)) return `create-flow ${op.flow.id}: endpoint ${id} missing`;
       }

@@ -21,8 +21,8 @@ function remove(bag: unknown, keys: string[]): boolean {
 }
 
 /**
- * Removes every opaque-data slot from a graph, in place: `ext` of elements, flows, lanes, pools
- * and the process, `pool.processExt` and `pool.processId`, and the graph-level
+ * Removes every opaque-data slot from a graph, in place: `ext` of elements, flows, lanes, pools,
+ * root elements (`messages`, `signals`, `errors`, `escalations`) and the process, `pool.processExt` and `pool.processId`, and the graph-level
  * `collaborationExt`, `definitions`, `docAttrs` and `target`. Works on untyped model output as
  * well as on a RichGraph. Returns whether anything was removed.
  */
@@ -30,7 +30,7 @@ export function dropOpaque(graph: unknown): boolean {
   if (!isBag(graph)) return false;
   let removed = remove(graph, GRAPH_SLOTS);
   removed = remove(graph.process, ITEM_SLOTS) || removed;
-  for (const key of ['pools', 'lanes', 'elements', 'flows']) {
+  for (const key of ['pools', 'lanes', 'elements', 'flows', 'messages', 'signals', 'errors', 'escalations']) {
     const items = graph[key];
     if (!Array.isArray(items)) continue;
     for (const item of items) {
@@ -51,8 +51,8 @@ export function dropOpaqueFromOp<T>(op: T): T {
 }
 
 /**
- * Returns an edit-ready copy of the graph: layout, element descriptions and
- * custom attributes are dropped, and edit history is cleared. Engine data
+ * Returns an edit-ready copy of the graph: layout and custom attributes are dropped, and edit
+ * history is cleared. Descriptions are kept: they are the documentation of the diagram. Engine data
  * (see `dropOpaque`) is dropped too: the model never sees it. The input is
  * never mutated.
  */
@@ -64,7 +64,6 @@ export function stripForEdit(g: RichGraph): RichGraph {
 
   for (const element of graph.elements) {
     delete element.layout;
-    delete element.description;
     if (element.attributes) delete element.attributes.custom;
   }
 

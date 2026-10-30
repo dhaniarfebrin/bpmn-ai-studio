@@ -31,7 +31,7 @@ export function kindLabel(type: string): string {
   if (kind.endsWith('Event')) return t('kind.event');
   if (kind.endsWith('Task') || kind === 'Task') return t('kind.step');
   if (kind.endsWith('Gateway')) return t('kind.decision');
-  if (kind === 'SubProcess' || kind === 'Transaction' || kind === 'CallActivity') return t('kind.subprocess');
+  if (kind === 'SubProcess' || kind === 'Transaction' || kind === 'AdHocSubProcess' || kind === 'CallActivity') return t('kind.subprocess');
   if (kind === 'TextAnnotation') return t('kind.note');
   if (kind.startsWith('DataObject') || kind === 'DataStoreReference') return t('kind.data');
   if (kind === 'Group') return t('kind.group');

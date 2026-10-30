@@ -105,7 +105,7 @@ export function captureCanvasPositions(modeler: unknown): Map<string, ShapePosit
       const shape = raw as LayoutShape;
       if (!shape.id || shape.type === 'label' || shape.type === 'bpmn:BoundaryEvent') continue;
       if (shape.type === 'bpmn:Lane' || shape.type === 'bpmn:Participant') continue;
-      if (shape.type === 'bpmn:SubProcess' || shape.type === 'bpmn:Transaction') continue;
+      if (shape.type === 'bpmn:SubProcess' || shape.type === 'bpmn:Transaction' || shape.type === 'bpmn:AdHocSubProcess') continue;
       if (typeof shape.x !== 'number' || typeof shape.y !== 'number') continue;
       positions.set(shape.id, { x: shape.x, y: shape.y });
     }

@@ -1,6 +1,7 @@
 import { createModdle, type ExecutionTarget } from './bpmnModdle';
 import type { Ext } from './extFormat';
 import { placeProcessExt } from './extMerge';
+import { rootEntries } from './rootElements';
 import type { RichGraph } from './richGraphSchema';
 
 /**
@@ -85,8 +86,8 @@ function withoutDefaults(body: Body, defaults: Map<string, unknown>): Body {
 
 /**
  * Digest of a graph's engine data: owner -> canonical string, only for owners that hold data.
- * Owners: `element <id>`, `flow <id>`, `lane <id>`, `pool <id>`, `process <n>` (the n-th process, in
- * pool order), `collaboration`, `definitions`, `docAttrs`, `target`.
+ * Owners: `element <id>`, `flow <id>`, `lane <id>`, `pool <id>`, `message|signal|error|escalation <id>`,
+ * `process <n>` (the n-th process, in pool order), `collaboration`, `definitions`, `docAttrs`, `target`.
  */
 export function extDigest(source: RichGraph): Map<string, string> {
   const graph = placeProcessExt(source);
@@ -106,6 +107,7 @@ export function extDigest(source: RichGraph): Map<string, string> {
   for (const lane of graph.lanes ?? []) addExt(`lane ${lane.id}`, lane.ext);
   for (const element of graph.elements) addExt(`element ${element.id}`, element.ext);
   for (const flow of graph.flows) addExt(`flow ${flow.id}`, flow.ext);
+  for (const { key, root } of rootEntries(graph)) addExt(`${key.slice(0, -1)} ${root.id}`, root.ext);
 
   // Root elements have no stable order on a canvas that created some of them itself.
   add('definitions', {

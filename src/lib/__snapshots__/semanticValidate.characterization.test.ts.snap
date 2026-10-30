@@ -207,6 +207,13 @@ exports[`semantic validation characterization > pins issue order across sections
     "severity": "error",
   },
   {
+    "code": "event-gateway-target",
+    "elementId": "G3",
+    "flowId": "F3",
+    "message": "G3 event-based gateway leads to bpmn:EndEvent E1; it must lead to a catch event or a receive task",
+    "severity": "error",
+  },
+  {
     "code": "gateway-no-in",
     "elementId": "G3",
     "message": "G3 gateway has no incoming flow",
@@ -585,5 +592,7 @@ exports[`semantic validation characterization > pins issues for fixture partial-
 `;
 
 exports[`semantic validation characterization > pins issues for fixture participant-message.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture standard-fields.bpmn 1`] = `[]`;
 
 exports[`semantic validation characterization > pins issues for fixture transaction.bpmn 1`] = `[]`;

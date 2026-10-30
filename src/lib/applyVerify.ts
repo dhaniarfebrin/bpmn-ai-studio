@@ -30,14 +30,14 @@ export function incrementalApplyEnabled(): boolean {
 }
 
 // Reduces a graph to what BPMN XML can carry. stripForEdit already drops layout,
-// element descriptions, attributes.custom, meta and the engine data (which is compared by
-// digest, see extDigest). On top of that, these
-// RichGraph fields have no BPMN XML representation and are dropped here:
+// attributes.custom, meta and the engine data (which is compared by digest, see extDigest).
+// `description` is the documentation of every element, flow, lane, pool and the process, so it is
+// kept. On top of that, these RichGraph fields have no BPMN XML representation and are dropped here:
 //   - element attributes other than `condition` (assignee, inputs, outputs,
 //     duration, system, trigger, branches)
-//   - flow `description`
-//   - pool `role` / `description`
+//   - pool `role`
 //   - lane `role` / `responsibilities`
+// Values equal to the BPMN default are not stored by the importer, so they are dropped too.
 // A TextAnnotation has no name in BPMN XML: the importer derives `name` from the
 // text body, so only `text` (falling back to `name`, as the emitter does) is compared.
 export function comparableGraph(graph: RichGraph): RichGraph {
@@ -51,12 +51,11 @@ export function comparableGraph(graph: RichGraph): RichGraph {
     if (element.loop?.testBefore === false) delete element.loop.testBefore;
     const condition = element.attributes?.condition;
     element.attributes = condition === undefined ? undefined : { condition };
+    if (element.isInterrupting === true) delete element.isInterrupting;
+    if (element.instantiate === false) delete element.instantiate;
+    if (element.eventGatewayType === 'Exclusive') delete element.eventGatewayType;
   }
-  for (const flow of g.flows) delete flow.description;
-  for (const pool of g.pools ?? []) {
-    delete pool.role;
-    delete pool.description;
-  }
+  for (const pool of g.pools ?? []) delete pool.role;
   for (const lane of g.lanes ?? []) {
     delete lane.role;
     delete lane.responsibilities;

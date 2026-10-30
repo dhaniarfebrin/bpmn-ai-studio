@@ -1,10 +1,12 @@
 import type { ModdleElement } from './xml';
 import type { Residuals } from './residual';
+import type { RootListKey } from '../rootElements';
 import type {
   RichGraphElement,
   RichGraphFlow,
   RichGraphLane,
   RichGraphPool,
+  RichGraphRoot,
 } from '../richGraphSchema';
 
 export type Scope = {
@@ -35,6 +37,7 @@ export interface ImportContext {
   elements: RichGraphElement[];
   flows: RichGraphFlow[];
   lanes: RichGraphLane[];
+  roots: Partial<Record<RootListKey, RichGraphRoot[]>>;
   rawFlows: RawFlow[];
   residual: Residuals;
   elementById: Map<string, RichGraphElement>;
@@ -73,6 +76,7 @@ export function createImportContext(residual: Residuals): ImportContext {
     elements,
     flows: [],
     lanes: [],
+    roots: {},
     rawFlows: [],
     residual,
     elementById,

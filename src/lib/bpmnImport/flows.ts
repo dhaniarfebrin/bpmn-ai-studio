@@ -1,5 +1,6 @@
 import type { RichGraphFlow } from '../richGraphSchema';
 import type { ImportContext } from './context';
+import { documentationOf } from './documentation';
 import { ref, refId, text } from './xml';
 
 /** Resolves raw flows into sequence, message and association flows and checks default flows. */
@@ -104,7 +105,9 @@ export function buildFlows(ctx: ImportContext) {
       }
     }
     const condition = ref(raw.element, 'conditionExpression');
-    const ext = ctx.residual.of(raw.element);
+    const { description, keep } = documentationOf(raw.element);
+    const ext = ctx.residual.of(raw.element, undefined, keep);
+    const messageId = raw.kind === 'message' ? refId(raw.element, 'messageRef') : undefined;
     const flow: RichGraphFlow = {
       id,
       from,
@@ -115,6 +118,8 @@ export function buildFlows(ctx: ImportContext) {
         ? { condition: condition.body }
         : {}),
       ...(defaultFlows.has(id) ? { default: true } : {}),
+      ...(description === undefined ? {} : { description }),
+      ...(messageId === undefined ? {} : { ref: messageId }),
       ...(ext ? { ext } : {}),
     };
     if (flows.some((existing) => existing.id === id)) {

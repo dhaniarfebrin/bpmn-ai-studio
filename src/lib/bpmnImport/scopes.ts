@@ -1,8 +1,17 @@
 import { BpmnImportError } from './errors';
 import type { RichGraphPool } from '../richGraphSchema';
 import type { ImportContext } from './context';
+import { documentationOf } from './documentation';
 import { parseArtifacts, parseFlow, parseScope } from './nodes';
 import { list, refId, text, type ModdleElement } from './xml';
+
+/**
+ * What of a process's `documentation` stays in its `ext`: the first process's becomes the graph
+ * process's `description` when it is plain text, every other one's always stays.
+ */
+export function processKeep(process: ModdleElement, first: boolean): string[] {
+  return first ? documentationOf(process).keep : ['documentation'];
+}
 
 /**
  * Resolves the collaboration, its participants and the process scopes to read.
@@ -47,11 +56,13 @@ export function resolveScopes(
       const processId = refId(participant, 'processRef');
       if (!processId) {
         // No process: a black-box pool (an empty pool, or a party whose steps are unknown).
-        const ext = ctx.residual.of(participant);
+        const { description, keep } = documentationOf(participant);
+        const ext = ctx.residual.of(participant, undefined, keep);
         pools.push({
           id: participant.id ?? `Pool_${pools.length + 1}`,
           name: text(participant, 'name') ?? '',
           blackBox: true,
+          ...(description === undefined ? {} : { description }),
           ...(ext ? { ext } : {}),
         });
         continue;
@@ -66,12 +77,14 @@ export function resolveScopes(
         continue;
       }
       usedProcessIds.add(processId);
-      const ext = ctx.residual.of(participant);
-      const processExt = ctx.residual.of(process);
+      const { description, keep } = documentationOf(participant);
+      const ext = ctx.residual.of(participant, undefined, keep);
+      const processExt = ctx.residual.of(process, undefined, processKeep(process, scopes.length === 0));
       const pool: RichGraphPool = {
         id: participant.id ?? `Pool_${processId}`,
         name: text(participant, 'name') ?? text(process, 'name') ?? '',
         processId,
+        ...(description === undefined ? {} : { description }),
         ...(ext ? { ext } : {}),
         ...(processExt ? { processExt } : {}),
       };

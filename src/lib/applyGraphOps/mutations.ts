@@ -72,6 +72,13 @@ export function updateFlow(
   const flow = registry.get(op.id) as (ConnectionElement & { businessObject: ModdleEl }) | undefined;
   if (!flow) throw new Error(`update-flow ${op.id}: connection was replaced`);
   if ('label' in op.patch) modeling.updateProperties(flow, { name: source.name });
+  if ('description' in op.patch) {
+    modeling.updateModdleProperties(
+      flow,
+      flow.businessObject,
+      copiedProperties(ctx, source, flow.businessObject, ['documentation'])
+    );
+  }
   // Reconnecting can drop a condition or the old source's default, so both are synced again.
   if ('condition' in op.patch || (reconnected && source.conditionExpression !== undefined)) {
     modeling.updateModdleProperties(
