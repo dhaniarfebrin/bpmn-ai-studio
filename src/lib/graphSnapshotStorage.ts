@@ -1,3 +1,4 @@
+import { migrateOwnedFields } from './migrateOwnedFields';
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 import { getStoragePort, type StoragePort } from './storagePort';
 import { SCHEMA_VERSION, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, hasNewerKey, type MigrationStatus } from './storageSchema';
@@ -45,7 +46,8 @@ function snapshotsAreNewer(port: StoragePort): boolean {
   return version !== undefined && Number(version) > SCHEMA_VERSION;
 }
 
-type RecordState = 'absent' | 'unreadable' | 'newer' | { entries: GraphSnapshot[]; allValid: boolean };
+// `migrated`: some snapshot graph was saved before the standard fields were first-class and is returned migrated.
+type RecordState = 'absent' | 'unreadable' | 'newer' | { entries: GraphSnapshot[]; allValid: boolean; migrated: boolean };
 
 function recordState(raw: string | null, known: number): RecordState {
   if (!raw) return 'absent';
@@ -53,8 +55,14 @@ function recordState(raw: string | null, known: number): RecordState {
     const parsed = JSON.parse(raw) as Partial<Persisted>;
     if (typeof parsed.version === 'number' && parsed.version > known) return 'newer';
     if (parsed.version !== known || !Array.isArray(parsed.snapshots)) return 'unreadable';
-    const entries = parsed.snapshots.filter(isSnapshot);
-    return { entries: entries.slice(-MAX_SNAPSHOTS), allValid: entries.length === parsed.snapshots.length };
+    let migrated = false;
+    const entries = parsed.snapshots.filter(isSnapshot).map((snapshot) => {
+      const graph = migrateOwnedFields(snapshot.graph);
+      if (graph === snapshot.graph) return snapshot;
+      migrated = true;
+      return { ...snapshot, graph };
+    });
+    return { entries: entries.slice(-MAX_SNAPSHOTS), allValid: entries.length === parsed.snapshots.length, migrated };
   } catch {
     return 'unreadable';
   }
@@ -66,7 +74,11 @@ function readSnapshots(): GraphSnapshot[] {
   if (!port || snapshotsAreNewer(port)) return [];
   const key2 = scopedKey(SNAPSHOT_KEY_V2);
   const v2 = recordState(port.get(key2), SCHEMA_VERSION);
-  if (typeof v2 === 'object') return v2.entries;
+  if (typeof v2 === 'object') {
+    // Rewrite migrated graphs once so the next read finds them in the new shape.
+    if (v2.migrated && v2.allValid) writeSnapshots(v2.entries);
+    return v2.entries;
+  }
   // A corrupt v2 is scratch and dropped; v1 is never removed here.
   if (v2 === 'unreadable') port.remove(key2);
   const v1 = recordState(port.get(scopedKey(SNAPSHOT_KEY_V1)), 1);

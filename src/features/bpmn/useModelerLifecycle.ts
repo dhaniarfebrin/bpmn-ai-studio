@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BpmnModeler from 'bpmn-js/lib/Modeler';
-// @ts-expect-error - untyped bpmn-js package
-import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
-
 import { moddleExtensionsFor, type ExecutionTarget } from '@/lib/bpmnModdle';
 import { emptyBpmnXML } from '@/lib/constants';
 import { graphTarget } from '@/lib/graphTarget';
 import { useAppStore } from '@/store/useAppStore';
 import type { DraftModeler } from './useCanvasDraft';
 import { BpmnImporterModule } from './BpmnImporterModule';
+import { engineModules } from './engineModules';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -56,11 +54,9 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         propertiesPanel: {
           parent: panelParent,
         },
-        additionalModules: [
-          BpmnJsPropertiesPanel.BpmnPropertiesPanelModule,
-          BpmnJsPropertiesPanel.BpmnPropertiesProviderModule,
-          BpmnImporterModule,
-        ],
+        // The panel and the modeling behaviors follow the target: Camunda 7 and 8 add their own
+        // property groups and clean-ups, plain BPMN keeps the standard provider only.
+        additionalModules: [...engineModules(target), BpmnImporterModule],
         moddleExtensions: moddleExtensionsFor(target),
       });
 
@@ -79,6 +75,21 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         setBpmnImportWarnings(warnings);
       };
       modelerRef.current.on('bpmn-import.warnings', onImportWarnings);
+
+      // 2.8. The id of a process is the key an engine deploys it under: allowed to change in the
+      // panel, with a warning. Plain BPMN has no deploy key, so it stays quiet there.
+      const onProcessIdEdit = (event: { context?: { properties?: object; moddleElement?: { $type?: string }; element?: { type?: string } } }) => {
+        const { context } = event;
+        const type = context?.moddleElement?.$type ?? context?.element?.type;
+        if (type !== 'bpmn:Process' || !context?.properties || !('id' in context.properties)) return;
+        const { bpmnImportWarnings, setBpmnImportWarnings: warn } = useAppStore.getState();
+        const message = t('target.idChanged');
+        if (!bpmnImportWarnings.includes(message)) warn([...bpmnImportWarnings, message]);
+      };
+      if (target !== 'none') {
+        modelerRef.current.on('commandStack.element.updateModdleProperties.postExecuted', onProcessIdEdit);
+        modelerRef.current.on('commandStack.element.updateProperties.postExecuted', onProcessIdEdit);
+      }
 
       // 3. Define the import function
       const importDiagram = async (xml: string) => {
@@ -152,6 +163,8 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         container.removeEventListener('wheel', handleWheel);
         activeModeler.off('canvas.viewbox.changed', onZoomChange);
         activeModeler.off('bpmn-import.warnings', onImportWarnings);
+        activeModeler.off('commandStack.element.updateModdleProperties.postExecuted', onProcessIdEdit);
+        activeModeler.off('commandStack.element.updateProperties.postExecuted', onProcessIdEdit);
         detachDraft();
         setModeler(null);
         activeModeler.destroy();

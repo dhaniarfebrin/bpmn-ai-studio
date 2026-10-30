@@ -1,7 +1,8 @@
-import type { NodeType } from '../graphSchema';
+import { isSubprocessType, type NodeType } from '../graphSchema';
 import type { Ext } from '../extFormat';
 import type { RichGraphElement } from '../richGraphSchema';
 import type { ImportContext, RawFlow, Scope } from './context';
+import { documentationOf } from './documentation';
 import { parseEventDefinition, parseLoop } from './events';
 import { firstLine, list, ref, refId, refs, text, type ModdleElement } from './xml';
 
@@ -25,6 +26,7 @@ const SUPPORTED_NODES: Record<string, true> = {
   'bpmn:IntermediateCatchEvent': true,
   'bpmn:SubProcess': true,
   'bpmn:Transaction': true,
+  'bpmn:AdHocSubProcess': true,
   'bpmn:CallActivity': true,
   'bpmn:BoundaryEvent': true,
   'bpmn:DataObjectReference': true,
@@ -62,14 +64,26 @@ export function collectDeclarations(ctx: ImportContext, rootElements: ModdleElem
   }
 }
 
-function extOf(
+// The `description` of an element, and its `ext` (which holds a documentation that is no plain text).
+function slotsOf(
   ctx: ImportContext,
   raw: ModdleElement,
   extra?: Record<string, ModdleElement | undefined>,
-): { ext?: Ext } {
-  const ext = ctx.residual.of(raw, extra);
-  return ext ? { ext } : {};
+): { description?: string; ext?: Ext } {
+  const { description, keep } = documentationOf(raw);
+  const ext = ctx.residual.of(raw, extra, keep);
+  return { ...(description === undefined ? {} : { description }), ...(ext ? { ext } : {}) };
 }
+
+// An activity or a gateway that can name one of its outgoing flows as the default.
+const hasDefaultFlow = (type: string): boolean =>
+  type === 'bpmn:ExclusiveGateway' ||
+  type === 'bpmn:InclusiveGateway' ||
+  type === 'bpmn:ComplexGateway' ||
+  type === 'bpmn:EventBasedGateway' ||
+  type === 'bpmn:CallActivity' ||
+  type.endsWith('Task') ||
+  isSubprocessType(type);
 
 function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
   const id = raw.id;
@@ -84,7 +98,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
       type: 'bpmn:TextAnnotation',
       name: firstLine(body, id),
       text: body,
-      ...extOf(ctx, raw),
+      ...slotsOf(ctx, raw),
     });
     return;
   }
@@ -97,7 +111,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
         text(raw, 'name') ??
         (dataStoreId ? ctx.dataStoreNames.get(dataStoreId) : undefined) ??
         id,
-      ...extOf(ctx, raw, { dataStoreRef: ref(raw, 'dataStoreRef') }),
+      ...slotsOf(ctx, raw, { dataStoreRef: ref(raw, 'dataStoreRef') }),
     });
     return;
   }
@@ -110,7 +124,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
         text(raw, 'name') ??
         (dataObjectId ? ctx.dataObjectNames.get(dataObjectId) : undefined) ??
         id,
-      ...extOf(ctx, raw, { dataObjectRef: ref(raw, 'dataObjectRef') }),
+      ...slotsOf(ctx, raw, { dataObjectRef: ref(raw, 'dataObjectRef') }),
     });
     return;
   }
@@ -118,7 +132,7 @@ function parseArtifact(ctx: ImportContext, raw: ModdleElement) {
     const category = ref(raw, 'categoryValueRef');
     const name = category ? (text(category, 'value') ?? category.id ?? id) : id;
     if (category?.id) ctx.groupByCategory.set(category.id, name);
-    ctx.addElement({ id, type: 'bpmn:Group', name, ...extOf(ctx, raw) });
+    ctx.addElement({ id, type: 'bpmn:Group', name, ...slotsOf(ctx, raw) });
     return;
   }
   ctx.skip(raw, 'unsupported artifact', ctx.skippedIds);
@@ -153,20 +167,37 @@ function parseNode(
     ctx.fail(`${type} has no id`);
     return;
   }
-  const isSubprocess = type === 'bpmn:SubProcess' || type === 'bpmn:Transaction';
+  const isSubprocess = isSubprocessType(type);
 
   const event = parseEventDefinition(ctx, raw);
   if (event.skipped) return;
   const loop = parseLoop(ctx, raw);
+  // A send or receive task names its message itself; an event names it through its definition.
+  const messageRef = type === 'bpmn:SendTask' || type === 'bpmn:ReceiveTask' ? refId(raw, 'messageRef') : undefined;
+  const targetRef = messageRef ?? event.ref;
   const laneId = ctx.laneByNode.get(id) ?? inheritedLaneId;
   const node: RichGraphElement = {
     id,
     type: type as NodeType,
     name: text(raw, 'name') ?? '',
     ...(laneId ? { laneId } : {}),
-    ...extOf(ctx, raw),
+    ...slotsOf(ctx, raw),
     ...(subprocessId && type !== 'bpmn:BoundaryEvent' ? { subprocessId } : {}),
     ...(event.eventDefinition ? { eventDefinition: event.eventDefinition } : {}),
+    ...(targetRef ? { ref: targetRef } : {}),
+    ...(type === 'bpmn:ScriptTask'
+      ? {
+          ...(text(raw, 'script') ? { script: text(raw, 'script') } : {}),
+          ...(text(raw, 'scriptFormat') ? { scriptFormat: text(raw, 'scriptFormat') } : {}),
+        }
+      : {}),
+    ...(type === 'bpmn:StartEvent' && raw.isInterrupting === false ? { isInterrupting: false } : {}),
+    ...(type === 'bpmn:EventBasedGateway'
+      ? {
+          ...(raw.instantiate === true ? { instantiate: true } : {}),
+          ...(text(raw, 'eventGatewayType') === 'Parallel' ? { eventGatewayType: 'Parallel' as const } : {}),
+        }
+      : {}),
     ...(event.linkName ? { linkName: event.linkName } : {}),
     ...(event.timer ? { timer: event.timer } : {}),
     ...(event.condition ? { attributes: { condition: event.condition } } : {}),
@@ -201,12 +232,7 @@ function parseNode(
       rawRefs.map((entry) => entry.id).filter((entry): entry is string => !!entry),
     );
   }
-  if (
-    type === 'bpmn:ExclusiveGateway' ||
-    type === 'bpmn:InclusiveGateway' ||
-    type === 'bpmn:ComplexGateway' ||
-    type === 'bpmn:EventBasedGateway'
-  ) {
+  if (hasDefaultFlow(type)) {
     const defaultFlow = ref(raw, 'default');
     if (defaultFlow?.id) ctx.defaultFlows.add(defaultFlow.id);
   }

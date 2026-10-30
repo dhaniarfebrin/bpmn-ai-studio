@@ -186,7 +186,16 @@ describe('importBpmnXml on the Camunda fixtures', () => {
       for (const text of found.documentation) {
         expect(json, 'documentation').toContain(JSON.stringify(text).slice(1, -1));
       }
-      const rootIds = new Set((graph.definitions?.roots ?? []).map((root) => root.id));
+      // Messages, signals, errors and escalations have lists of their own; the other roots stay in definitions.
+      const rootIds = new Set(
+        [
+          ...(graph.definitions?.roots ?? []),
+          ...(graph.messages ?? []),
+          ...(graph.signals ?? []),
+          ...(graph.errors ?? []),
+          ...(graph.escalations ?? []),
+        ].map((root) => root.id),
+      );
       for (const id of found.roots) expect(rootIds.has(id), `root ${id}`).toBe(true);
       const platform = /modeler:executionPlatform="([^"]*)"/.exec(xml)?.[1];
       if (platform) expect(graph.docAttrs?.attrs?.['modeler:executionPlatform']).toBe(platform);

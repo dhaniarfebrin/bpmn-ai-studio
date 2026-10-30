@@ -159,22 +159,24 @@ describe('residual walker', () => {
     const { residual, byId } = await load(
       wrap(
         '',
-        '<bpmn:message id="Message_1" name="m" />',
-        `<bpmn:receiveTask id="R" messageRef="Message_1" />
-         <bpmn:intermediateCatchEvent id="C"><bpmn:messageEventDefinition messageRef="Message_1" /></bpmn:intermediateCatchEvent>`,
+        '<bpmn:message id="Message_1" name="m" /><bpmn:interface id="I_1" name="i"><bpmn:operation id="Op_1" name="o" /></bpmn:interface>',
+        `<bpmn:sendTask id="R" messageRef="Message_1" operationRef="Op_1" />
+         <bpmn:intermediateThrowEvent id="C"><bpmn:messageEventDefinition messageRef="Message_1" operationRef="Op_1" /></bpmn:intermediateThrowEvent>`,
       ),
     );
-    expect(residual.of(byId('R'))).toEqual({ props: { messageRef: { $ref: 'Message_1' } } });
+    // `messageRef` is a field of RichGraph (`ref`); the reference it does not own is kept.
+    expect(residual.of(byId('R'))).toEqual({ props: { operationRef: { $ref: 'Op_1' } } });
     expect(residual.of(byId('C'))).toEqual({
-      nested: { 'eventDefinitions[0]': { props: { messageRef: { $ref: 'Message_1' } } } },
+      nested: { 'eventDefinitions[0]': { props: { operationRef: { $ref: 'Op_1' } } } },
     });
   });
 
-  it('keeps documentation as a standard prop', async () => {
+  it('leaves documentation to the description unless told to keep it', async () => {
     const { residual, byId } = await load(
       wrap('', '', '<bpmn:task id="T"><bpmn:documentation>Pays the invoice</bpmn:documentation></bpmn:task>'),
     );
-    expect(residual.of(byId('T'))).toEqual({
+    expect(residual.of(byId('T'))).toBeUndefined();
+    expect(residual.of(byId('T'), undefined, ['documentation'])).toEqual({
       props: { documentation: [{ $type: 'bpmn:Documentation', text: 'Pays the invoice' }] },
     });
   });
@@ -204,7 +206,7 @@ describe('residual walker', () => {
       nested: {
         'eventDefinitions[0]': {
           attrs: { 'foo:k': 'v' },
-          props: { errorRef: { $ref: 'Error_1' }, 'camunda:errorCodeVariable': 'code' },
+          props: { 'camunda:errorCodeVariable': 'code' },
         },
       },
     });
@@ -247,8 +249,8 @@ describe('residual walker', () => {
       expect(keys.filter((key) => owned.includes(key))).toEqual([]);
       checked.push(id);
     }
-    // `default` and `completionQuantity` on an activity are not owned: they are kept.
-    expect(residual.of(byId('T'))?.props).toMatchObject({ default: { $ref: 'F' }, completionQuantity: 2 });
+    // `completionQuantity` on an activity is not owned: it is kept, `default` is a field of RichGraph.
+    expect(residual.of(byId('T'))?.props).toEqual({ 'camunda:assignee': 'a', completionQuantity: 2 });
     expect(checked).toHaveLength(7);
   });
 
@@ -276,21 +278,10 @@ describe('residual walker: document level', () => {
       ),
     );
     const definitions = residual.definitions(root.rootElements as ModdleElement[], () => undefined);
-    expect(definitions?.roots?.map((entry) => entry.$type)).toEqual([
-      'bpmn:Message',
-      'bpmn:Signal',
-      'bpmn:Error',
-      'bpmn:Escalation',
-      'bpmn:ItemDefinition',
-    ]);
-    expect(definitions?.roots?.[0]).toEqual({
-      $type: 'bpmn:Message',
-      id: 'Message_1',
-      name: 'Order',
-      extensionElements: {
-        $type: 'bpmn:ExtensionElements',
-        values: [{ $type: 'zeebe:Subscription', correlationKey: '=orderId' }],
-      },
+    // Messages, signals, errors and escalations are RichGraph fields (`messages` ...), not definitions.
+    expect(definitions?.roots?.map((entry) => entry.$type)).toEqual(['bpmn:ItemDefinition']);
+    expect(residual.of((root.rootElements as ModdleElement[]).find((element) => element.$type === 'bpmn:Message')!)).toEqual({
+      extensions: [{ $type: 'zeebe:Subscription', correlationKey: '=orderId' }],
     });
   });
 
@@ -298,15 +289,15 @@ describe('residual walker: document level', () => {
     const { residual, root } = await load(
       wrap(
         FOO,
-        '<bpmn:message id="Message_1" name="m"><bpmn:extensionElements><foo:z a="1" /></bpmn:extensionElements></bpmn:message>',
+        '<bpmn:itemDefinition id="Item_1"><bpmn:extensionElements><foo:z a="1" /></bpmn:extensionElements></bpmn:itemDefinition>',
         '',
       ),
     );
     const reported: string[] = [];
     const definitions = residual.definitions(root.rootElements as ModdleElement[], (m) => reported.push(m));
     expect(definitions?.raw).toBeUndefined();
-    expect(definitions?.roots?.[0]).toMatchObject({ $type: 'bpmn:Message', id: 'Message_1', name: 'm' });
-    expect(reported).toEqual(['bpmn:Message Message_1 skipped: foreign content <foo:z> is not preserved']);
+    expect(definitions?.roots?.[0]).toMatchObject({ $type: 'bpmn:ItemDefinition', id: 'Item_1' });
+    expect(reported).toEqual(['bpmn:ItemDefinition Item_1 skipped: foreign content <foo:z> is not preserved']);
   });
 
   it('is undefined without extra roots, and docAttrs skips the standard declarations', async () => {

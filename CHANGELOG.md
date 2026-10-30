@@ -4,6 +4,18 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Pick the engine of a diagram.** An "Engine" selector (None, Camunda 7, Camunda 8) sets what the diagram is written for, before or after it exists. The choice is written into the file as `modeler:executionPlatform`. Camunda 7 and 8 never convert into each other, and a Camunda diagram goes back to None only while it holds no engine settings of its own.
+- **An engine properties panel.** For a Camunda diagram, the canvas has the properties panel of that engine (implementation, task definition, assignment, extension properties and the rest), and the behaviours that keep its settings consistent. A diagram with no engine gets neither.
+- **Placeholders so a Camunda diagram deploys.** The app fills each empty required setting of a Camunda 7 or 8 diagram (job type or expression of a service task, script, timer, gateway conditions and default, the message, error, escalation or signal of an event, a correlation key, the executable flag, a history time to live) with a value that deploys, and a banner lists the steps that still use one. A value you or the model replaces stops counting, and switching back to None removes what the app filled in.
+- **More of BPMN is a field of the diagram, so the AI can read and edit it.** Documentation (`bpmn:documentation`) of steps, flows, lanes, pools and the process is the `description`, written into the exported file and sent to the model. New: messages, signals, errors and escalations (names and codes) with the events, send/receive tasks and message flows that point to them; script task code and language; non-interrupting event subprocess starts; a default flow out of a task or subprocess; the cancel event of a transaction; instantiating and parallel event-based gateways; the ad hoc subprocess.
+
+### Changed
+
+- **A file with a multiple or parallel multiple event is no longer rejected.** The event is skipped, listed in the import summary, and the rest of the file is imported.
+- An event-based gateway that leads to anything other than a catch event or a receive task is now an error.
+
 ## [0.4.0] — 2026-10-30
 
 ### Upgrade notice

@@ -1,6 +1,7 @@
 import { createModdle, type ExecutionTarget } from './bpmnModdle';
 import type { Ext } from './extFormat';
 import { placeProcessExt } from './extMerge';
+import { rootEntries } from './rootElements';
 import type { RichGraph } from './richGraphSchema';
 
 /**
@@ -12,7 +13,8 @@ import type { RichGraph } from './richGraphSchema';
  * What does not change the digest: key order, empty containers (`{}`, `[]`), a property the writer
  * leaves out because it equals its default (`camunda:calledElementBinding="latest"`), where a
  * process's data sits (on `process` or on the first process pool), and the process and
- * participant ids (those are container identity, see `containerKey` in graphDiff).
+ * participant ids (those are container identity, see `containerKey` in graphDiff), and an unused
+ * declaration of an engine namespace (`xmlns:camunda`).
  */
 
 const sortKeys = (value: unknown): unknown => {
@@ -83,10 +85,31 @@ function withoutDefaults(body: Body, defaults: Map<string, unknown>): Body {
   return out;
 }
 
+let writerNamespaces: Map<string, string> | undefined;
+
+// The writer declares the namespaces of the engine packages when something uses them, so a
+// declaration of one that nothing uses (Camunda Modeler writes `xmlns:camunda` into every file) does
+// not survive a render and is not engine data. Other namespaces are kept as they are.
+function docAttrsWithoutWriterNamespaces(docAttrs: RichGraph['docAttrs']): RichGraph['docAttrs'] {
+  if (!docAttrs?.namespaces) return docAttrs;
+  writerNamespaces ??= new Map(
+    (['c7', 'c8'] as const).flatMap((target) =>
+      (createModdle(target) as unknown as { getPackages(): { prefix: string; uri: string }[] })
+        .getPackages()
+        .map((pkg): [string, string] => [pkg.prefix, pkg.uri]),
+    ),
+  );
+  const own = writerNamespaces;
+  const namespaces = Object.fromEntries(
+    Object.entries(docAttrs.namespaces).filter(([prefix, uri]) => own.get(prefix) !== uri),
+  );
+  return { ...docAttrs, namespaces };
+}
+
 /**
  * Digest of a graph's engine data: owner -> canonical string, only for owners that hold data.
- * Owners: `element <id>`, `flow <id>`, `lane <id>`, `pool <id>`, `process <n>` (the n-th process, in
- * pool order), `collaboration`, `definitions`, `docAttrs`, `target`.
+ * Owners: `element <id>`, `flow <id>`, `lane <id>`, `pool <id>`, `message|signal|error|escalation <id>`,
+ * `process <n>` (the n-th process, in pool order), `collaboration`, `definitions`, `docAttrs`, `target`.
  */
 export function extDigest(source: RichGraph): Map<string, string> {
   const graph = placeProcessExt(source);
@@ -106,13 +129,14 @@ export function extDigest(source: RichGraph): Map<string, string> {
   for (const lane of graph.lanes ?? []) addExt(`lane ${lane.id}`, lane.ext);
   for (const element of graph.elements) addExt(`element ${element.id}`, element.ext);
   for (const flow of graph.flows) addExt(`flow ${flow.id}`, flow.ext);
+  for (const { key, root } of rootEntries(graph)) addExt(`${key.slice(0, -1)} ${root.id}`, root.ext);
 
   // Root elements have no stable order on a canvas that created some of them itself.
   add('definitions', {
     roots: (graph.definitions?.roots ?? []).map(canonicalExt).sort(),
     raw: graph.definitions?.raw,
   });
-  add('docAttrs', graph.docAttrs);
+  add('docAttrs', docAttrsWithoutWriterNamespaces(graph.docAttrs));
   if (graph.target && graph.target !== 'none') digest.set('target', graph.target);
   return digest;
 }

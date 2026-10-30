@@ -10,6 +10,7 @@ import { checkGateways } from './semanticValidate/gateways';
 import { checkIds } from './semanticValidate/ids';
 import { checkLinks } from './semanticValidate/links';
 import { checkLoopMarkers } from './semanticValidate/loopMarkers';
+import { checkRefs } from './semanticValidate/refs';
 
 export type SemanticSeverity = 'error' | 'warning';
 
@@ -42,8 +43,16 @@ export interface SemanticGraph {
     transaction?: { method?: string; protocol?: string };
     linkName?: string;
     laneId?: string;
+    ref?: string;
+    instantiate?: boolean;
+    isInterrupting?: boolean;
   }[];
-  flows: { id: string; from: string; to: string; kind?: string }[];
+  flows: { id: string; from: string; to: string; kind?: string; ref?: string }[];
+  // Root elements `ref` points to.
+  messages?: { id: string }[];
+  signals?: { id: string }[];
+  errors?: { id: string }[];
+  escalations?: { id: string }[];
 }
 
 // Order is user-visible: the first error picks the banner and the repair prompt.
@@ -59,6 +68,7 @@ const RULES: SemanticRule[] = [
   checkBoundaries,
   checkLinks,
   checkGateways,
+  checkRefs,
 ];
 
 export function validateGraphSemantics(graph: SemanticGraph): SemanticIssue[] {

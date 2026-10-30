@@ -40,6 +40,7 @@ exports[`importBpmnXml characterization > imports e2e fixture black-boxes-only.b
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -170,6 +171,7 @@ exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpm
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -261,6 +263,7 @@ exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.b
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -368,6 +371,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-boundary.bp
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -456,6 +460,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-lanes.bpmn 
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -499,9 +504,12 @@ exports[`importBpmnXml characterization > imports e2e fixture partial-unsupporte
     "version": 1,
   },
   "skipped": [
-    "bpmn:AdHocSubProcess adhoc_partial skipped: unsupported BPMN element",
+    "bpmn:ChoreographyTask adhoc_partial skipped: unsupported BPMN element",
     "bpmn:SequenceFlow flow_partial_2 skipped: references skipped element adhoc_partial",
   ],
+  "skippedNames": {
+    "adhoc_partial": "Unsupported choreography",
+  },
   "warnings": [],
 }
 `;
@@ -626,10 +634,215 @@ exports[`importBpmnXml characterization > imports e2e fixture participant-messag
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [
     "pool Customer had no lanes; added Lane_pool_customer",
     "pool Supplier had no lanes; added Lane_pool_supplier",
   ],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture placeholder-c7.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported placeholder-c7.bpmn.",
+    "docAttrs": {
+      "attrs": {
+        "modeler:executionPlatform": "Camunda Platform",
+        "modeler:executionPlatformVersion": "7.20.0",
+      },
+      "namespaces": {
+        "camunda": "http://camunda.org/schema/1.0/bpmn",
+        "modeler": "http://camunda.org/schema/modeler/1.0",
+      },
+    },
+    "elements": [
+      {
+        "eventDefinition": "message",
+        "id": "start_fields",
+        "name": "Request received",
+        "ref": "Message_1",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "task_review",
+        "name": "Review request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "task_calc",
+        "name": "Calculate",
+        "type": "bpmn:ScriptTask",
+      },
+      {
+        "eventDefinition": "message",
+        "id": "catch_payment",
+        "name": "Payment Received",
+        "type": "bpmn:IntermediateCatchEvent",
+      },
+      {
+        "id": "end_ok",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start_fields",
+        "id": "flow_1",
+        "kind": "sequence",
+        "to": "task_review",
+      },
+      {
+        "from": "task_review",
+        "id": "flow_2",
+        "kind": "sequence",
+        "to": "task_calc",
+      },
+      {
+        "from": "task_calc",
+        "id": "flow_3",
+        "kind": "sequence",
+        "to": "catch_payment",
+      },
+      {
+        "from": "catch_payment",
+        "id": "flow_4",
+        "kind": "sequence",
+        "to": "end_ok",
+      },
+    ],
+    "messages": [
+      {
+        "id": "Message_1",
+        "name": "Request",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file placeholder-c7.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_placeholder",
+      "kind": "process",
+      "name": "placeholder-c7",
+      "processId": "Process_placeholder",
+    },
+    "target": "c7",
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture standard-fields.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported standard-fields.bpmn.",
+    "elements": [
+      {
+        "eventDefinition": "message",
+        "id": "start_fields",
+        "name": "Request received",
+        "ref": "Message_1",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "description": "Check the request.",
+        "id": "task_review",
+        "name": "Review request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "task_calc",
+        "name": "Calculate",
+        "script": "var total = 1 + 2;",
+        "scriptFormat": "javascript",
+        "type": "bpmn:ScriptTask",
+      },
+      {
+        "id": "end_ok",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "eventDefinition": "error",
+        "id": "end_rejected",
+        "name": "Rejected",
+        "ref": "Error_1",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "errors": [
+      {
+        "code": "REJ",
+        "id": "Error_1",
+        "name": "Rejected",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start_fields",
+        "id": "flow_1",
+        "kind": "sequence",
+        "to": "task_review",
+      },
+      {
+        "default": true,
+        "from": "task_review",
+        "id": "flow_ok",
+        "kind": "sequence",
+        "label": "ok",
+        "to": "task_calc",
+      },
+      {
+        "condition": "\${rejected}",
+        "from": "task_review",
+        "id": "flow_reject",
+        "kind": "sequence",
+        "label": "reject",
+        "to": "end_rejected",
+      },
+      {
+        "from": "task_calc",
+        "id": "flow_done",
+        "kind": "sequence",
+        "to": "end_ok",
+      },
+    ],
+    "messages": [
+      {
+        "id": "Message_1",
+        "name": "Request",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file standard-fields.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "description": "Handles a request.",
+      "id": "Process_fields",
+      "kind": "process",
+      "name": "standard-fields",
+      "processId": "Process_fields",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
 }
 `;
 
@@ -716,6 +929,7 @@ exports[`importBpmnXml characterization > imports e2e fixture transaction.bpmn 1
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -904,6 +1118,7 @@ exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;

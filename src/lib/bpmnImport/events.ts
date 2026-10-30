@@ -1,6 +1,11 @@
 import type { RichGraphElement } from '../richGraphSchema';
 import type { ImportContext } from './context';
-import { bodyText, list, ref, text, type ModdleElement } from './xml';
+import { bodyText, list, ref, refId, text, type ModdleElement } from './xml';
+
+const refOf = (definition: ModdleElement, prop: string): { ref?: string } => {
+  const id = refId(definition, prop);
+  return id === undefined ? {} : { ref: id };
+};
 
 export function parseEventDefinition(
   ctx: ImportContext,
@@ -8,20 +13,26 @@ export function parseEventDefinition(
 ): {
   skipped?: true;
   eventDefinition?: RichGraphElement['eventDefinition'];
+  ref?: string;
   linkName?: string;
   timer?: RichGraphElement['timer'];
   condition?: string;
 } {
   const definitions = list(raw, 'eventDefinitions');
   if (definitions.length > 1) {
-    ctx.fail(`${raw.id ?? '?'} has ${definitions.length} event definitions; only one is supported`);
-    return {};
+    // A multiple or parallel multiple event: RichGraph holds one definition per event.
+    ctx.skip(
+      raw,
+      `${definitions.length} event definitions (multiple or parallel multiple event) are not supported`,
+      ctx.skippedIds,
+    );
+    return { skipped: true };
   }
   const definition = definitions[0];
   if (!definition) return {};
   switch (definition.$type) {
     case 'bpmn:MessageEventDefinition':
-      return { eventDefinition: 'message' };
+      return { eventDefinition: 'message', ...refOf(definition, 'messageRef') };
     case 'bpmn:TimerEventDefinition': {
       const duration = bodyText(ref(definition, 'timeDuration'));
       const date = bodyText(ref(definition, 'timeDate'));
@@ -34,11 +45,13 @@ export function parseEventDefinition(
     case 'bpmn:LinkEventDefinition':
       return { eventDefinition: 'link', linkName: text(definition, 'name') };
     case 'bpmn:SignalEventDefinition':
-      return { eventDefinition: 'signal' };
+      return { eventDefinition: 'signal', ...refOf(definition, 'signalRef') };
     case 'bpmn:ErrorEventDefinition':
-      return { eventDefinition: 'error' };
+      return { eventDefinition: 'error', ...refOf(definition, 'errorRef') };
     case 'bpmn:EscalationEventDefinition':
-      return { eventDefinition: 'escalation' };
+      return { eventDefinition: 'escalation', ...refOf(definition, 'escalationRef') };
+    case 'bpmn:CancelEventDefinition':
+      return { eventDefinition: 'cancel' };
     case 'bpmn:TerminateEventDefinition':
       return { eventDefinition: 'terminate' };
     case 'bpmn:CompensateEventDefinition':

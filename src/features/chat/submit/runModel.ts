@@ -12,9 +12,12 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { discardHeldEngineLossy, holdEngineLossy } from '@/lib/engineLossy';
 import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
+import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { adoptPendingTarget } from '@/lib/engineTarget';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
+import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
@@ -35,6 +38,17 @@ function semanticErrors(graph: RichGraph) {
   return validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
     (issue) => issue.severity === 'error',
   );
+}
+
+// Records why the ops route fell back. Instrumentation only: it must never change the fallback.
+function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph): void {
+  try {
+    const baseIssues = semanticErrors(baseGraph).map((issue) => issue.message);
+    const cls = classifyOpsFallback(err, phase, baseIssues);
+    recordDiagnostic('warn', 'Ops fallback', describeOpsFallback(cls, err));
+  } catch {
+    // Diagnostics are best-effort.
+  }
 }
 
 // One bounded repair pass when deterministic validation would block the
@@ -111,7 +125,7 @@ async function draftFromImage(
   });
   const generated = await repairIfInvalid(ctx, drafted, prompt);
   if (ctx.signal.aborted) return { kind: 'cancelled' };
-  return { kind: 'image', graph: generated };
+  return { kind: 'image', graph: adoptPendingTarget(generated) };
 }
 
 // All model calls for one prompt: image draft, question answer, or
@@ -179,6 +193,7 @@ export async function runModel(
       onProgress: ctx.onProgress,
     });
   } else if (OPS_EDIT_ENABLED) {
+    let phase: OpsPhase = 'propose';
     try {
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
@@ -190,15 +205,18 @@ export async function runModel(
       }
       if (plan.needsFullGraph) {
         // No scope, no freezing.
+        phase = 'full';
         const out = freezeOrSkip(baseGraph, await fullEdit(), plan.scope);
         ({ graph: result, frozen } = out);
         // A skipped freeze means the scope is wrong; do not apply it to the repair either.
         if (!out.skipped) scope = plan.scope;
       } else {
+        phase = 'apply';
         result = applyGraphEditPlan(baseGraph, plan, holdEngineLossy);
       }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
+      recordOpsFallback(err, phase, baseGraph);
       // Invalid ops, a structural request or a provider failure falls back
       // to the full-state edit path. The plan is never partially applied.
       result = await fullEdit();
@@ -234,6 +252,10 @@ export async function runModel(
   // Black boxes next to a process with no pool of its own: store that pool, as the ops path does,
   // so the canvas and the stored graph agree on it.
   result = withProcessPool(result);
+  // A new diagram takes the engine picked before it existed. A Camunda diagram then gets the
+  // placeholders its empty required fields need, in the graph the edit is verified against.
+  if (!baseGraph) result = adoptPendingTarget(result);
+  result = fillPlaceholders(result).graph;
   // The model never sees the canvas name locks (stripForEdit clears meta), so
   // carry them over from the base graph; applyResult stores result.meta.
   const lockedNames = baseGraph?.meta.lockedNames;

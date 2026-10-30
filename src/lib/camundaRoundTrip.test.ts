@@ -62,6 +62,41 @@ function extByOwner(graph: RichGraph): Record<string, Json> {
   return out;
 }
 
+const pick = <T extends object>(item: T, keys: string[]) =>
+  Object.fromEntries(keys.filter((key) => (item as Record<string, unknown>)[key] !== undefined).map((key) => [key, (item as Record<string, unknown>)[key]]));
+
+/** The standard fields RichGraph owns (documentation, refs, script, root elements ...) by what they belong to. */
+function fieldsByOwner(graph: RichGraph): Record<string, Json> {
+  const out: Record<string, Json> = {
+    process: pick(graph.process, ['description']),
+    messages: graph.messages ?? [],
+    signals: graph.signals ?? [],
+    errors: graph.errors ?? [],
+    escalations: graph.escalations ?? [],
+  };
+  // Only owners that hold a field: whether an element or flow survives at all is not this gate's question.
+  const add = (owner: string, fields: Record<string, Json>) => {
+    if (Object.keys(fields).length > 0) out[owner] = fields;
+  };
+  for (const pool of graph.pools ?? []) add(`pool ${pool.id}`, pick(pool, ['description']));
+  for (const lane of graph.lanes ?? []) add(`lane ${lane.id}`, pick(lane, ['description']));
+  for (const element of graph.elements) {
+    add(`element ${element.id}`, pick(element, [
+      'type',
+      'eventDefinition',
+      'description',
+      'ref',
+      'script',
+      'scriptFormat',
+      'isInterrupting',
+      'instantiate',
+      'eventGatewayType',
+    ]));
+  }
+  for (const flow of graph.flows) add(`flow ${flow.id}`, pick(flow, ['description', 'ref', 'default']));
+  return out;
+}
+
 type Moddled = { $type: string; id?: string; name?: string; get(name: string): unknown };
 
 // Ids of the processes and participants, and the names that only the process and the data object
@@ -119,6 +154,7 @@ describe('camunda fixtures round trip', () => {
     expect(again.graph.target).toBe(graph.target);
     expect(again.graph.definitions).toEqual(graph.definitions);
     expect(extByOwner(again.graph)).toEqual(extByOwner(graph));
+    expect(fieldsByOwner(again.graph)).toEqual(fieldsByOwner(graph));
     // Namespaces and root attributes of the definitions come back as they were.
     expect(again.graph.docAttrs).toEqual(graph.docAttrs);
 

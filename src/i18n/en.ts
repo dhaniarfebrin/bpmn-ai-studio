@@ -315,18 +315,26 @@ export const en = {
   'kind.element': 'element',
 
   // semantic checks, shown at display time (the model keeps the English text)
-  'semantic.scopePool': 'pool {name}',
-  'semantic.scopeProcess': 'process {name}',
+  'semantic.scopePool': 'Pool {name}',
+  'semantic.scopeProcess': 'The diagram',
   'semantic.noStart': '{scope} has no start event',
   'semantic.multipleStart': '{scope} has {n} start events',
   'semantic.noEnd': '{scope} has no end event',
   'semantic.timerNoDetail': '{id} timer has no duration/date/cycle',
   'semantic.conditionalNoCondition': '{id} conditional event has no condition',
-  'semantic.boundaryNoTrigger': '{id} has no boundary trigger',
+  'semantic.boundaryNoTrigger': '{id} boundary event has no trigger',
   'semantic.degenerateGateway': '{id} gateway has one outgoing flow',
   'semantic.linkCrossPool': 'link {name} pairs events in different pools ({from} -> {to})',
   'semantic.gatewayNoIn': '{id} gateway has no incoming flow',
   'semantic.gatewayNoOut': '{id} gateway has no outgoing flow',
+  'semantic.eventGatewayTarget':
+    '{id} event-based gateway leads to {target}; it must lead to a catch event or a receive task',
+  'semantic.eventGatewayInstantiate': '{id} event-based gateway starts the process but has an incoming flow',
+  'semantic.cancelBoundary': '{id} cancel boundary must be attached to a transaction',
+  'semantic.cancelEnd': '{id} cancel end event must be inside a transaction',
+  'semantic.refNotAllowed': '{id} cannot point to a message, signal, error or escalation',
+  'semantic.refWrongKind': '{id} must point to a {expected}, but its reference is a {found}',
+  'semantic.refMissing': '{id} points to a missing {kind}: {ref}',
 
   // plain-language repair messages
   'friendly.autoFixed': '{message}',
@@ -345,6 +353,17 @@ export const en = {
   'friendly.laneParentCycle': '{subject} was nested inside itself, so the nesting was removed.',
   'friendly.linkNoName': 'Off-page link {name} has no link name.',
   'friendly.linkUnpaired': 'Off-page link "{name}" has no matching partner.',
+  'friendly.refInvalid':
+    '{subject} pointed to a message, signal, error or escalation that does not fit it, so the link was removed.',
+  'friendly.scriptMisplaced': '{subject} is not a script task, so its script was removed.',
+  'friendly.interruptingMisplaced':
+    '{subject} is not the start of an event sub-process, so its "non-interrupting" setting was removed.',
+  'friendly.interruptingForced':
+    '{subject} always interrupts (error and compensation starts cannot be non-interrupting), so the setting was removed.',
+  'friendly.gatewayFlagMisplaced':
+    '{subject} is not an event-based gateway, so its "starts the process" and type settings were removed.',
+  'friendly.gatewayParallelNeedsInstantiate':
+    '{subject} waits for all events, which only works when it starts the process, so the type was reset.',
 
   // feedback and small screens
   'feedback.open': 'Send feedback',
@@ -443,4 +462,77 @@ export const en = {
     'This diagram was made by a newer version of the app. It is not shown and stays untouched; open it in the newer version, or start a new diagram.',
   'workspace.backupNewer':
     'This backup was made by a newer version of the app. Update the app, then import it again.',
+  // X1: engine (execution target) selector and placeholders
+  'target.label': 'Engine',
+  'target.none': 'None',
+  'target.c7': 'Camunda 7',
+  'target.c8': 'Camunda 8',
+  'target.help':
+    'The engine that will run this diagram. Pick one to get its settings in the properties panel and a diagram it can deploy.',
+  'target.hint.none': 'A drawing only: nothing to run, no engine settings.',
+  'target.hint.c7': 'Camunda 7, version 7.20 or newer.',
+  'target.hint.c8': 'Camunda 8, version 8.6 or newer.',
+  'target.blocked.engineToEngine':
+    'Camunda 7 and Camunda 8 settings cannot be converted into each other, so the engine cannot be switched. Start a new diagram for the other engine.',
+  'target.blocked.hasEngineData':
+    'This diagram has {engine} settings (for example an assignee or a task type). Going back to "None" would delete them. Remove them first, or keep the engine.',
+  'target.blocked.busy': 'Wait for the assistant to finish before changing the engine.',
+  'target.blocked.failed': 'The engine could not be changed. Try again.',
+  'target.blocked.title': 'Engine not changed',
+  'target.idChanged':
+    'The process id is the key the engine deploys this process under. Changing it makes the engine treat this as a new process, not a new version of the old one.',
+  'snapshot.beforeTarget': 'Before changing the engine to {engine}',
+  'chat.targetChanged': 'Engine set to {engine}.',
+  'placeholder.summary':
+    '{n} steps use a placeholder so the diagram can be deployed. Replace them before real use.',
+  'placeholder.summaryOne':
+    '1 step uses a placeholder so the diagram can be deployed. Replace it before real use.',
+  'placeholder.show': 'Show which',
+  'placeholder.hide': 'Hide list',
+  'placeholder.kind.implementation': 'what it runs',
+  'placeholder.kind.script': 'script code',
+  'placeholder.kind.timer': 'timer time',
+  'placeholder.kind.message': 'message name',
+  'placeholder.kind.error': 'error code',
+  'placeholder.kind.escalation': 'escalation code',
+  'placeholder.kind.signal': 'signal name',
+  'placeholder.kind.condition': 'branch condition',
+  'placeholder.kind.default': 'default branch',
+  // fix/ux-settings
+  'settings.keyUnverified':
+    'The key is saved, but {provider} could not check it right now, so the built-in models are used. Try Test connection later.',
+  // fix/ux-import-i18n
+  'placeholder.kind.scriptFormat': 'script language',
+  'canvas.layoutFallback':
+    'The diagram could not be arranged automatically, so a simple layout is shown. Drag shapes into place if needed.',
+  'errors.importBlocked':
+    '{file} was not imported: {issues}. Fix this in the tool that made the file, then import it again. The diagram on the canvas was not changed.',
+  'friendly.repeated': '{text} (×{n})',
+  'semantic.linkNoName': '{id} off-page link has no link name',
+  'semantic.linkPairing':
+    'Off-page link "{name}" needs exactly one throw and one catch event, found {throws} throw and {catches} catch',
+  'semantic.eventSubprocessType': '{id} element is not a sub-process, so it cannot be an event sub-process',
+  'semantic.eventSubprocessStart': '{id} event sub-process needs exactly one start event, found {n}',
+  'semantic.eventSubprocessTrigger':
+    '{id} event sub-process needs a trigger on its start event, such as a message or a timer',
+  'semantic.eventSubprocessFlow': '{id} event sub-process cannot have sequence flows connected to it',
+  'skipped.unsupported': '{kind} {id} is not supported yet and was left out',
+  'skipped.noProcess': '{kind} {id} was left out: a diagram with only empty pools has no process to keep it in',
+  'skipped.laneSet': 'The lane settings of {id} cannot be kept',
+  'skipped.foreign': 'Extra content {tag} inside {id} cannot be kept',
+  'skipped.connection': 'Connection {id} was left out because it touches an element that was left out',
+  'skipped.multipleEvent':
+    'Event {id} has {n} triggers at once (a multiple event), which is not supported, so it was left out',
+  'skipped.eventDefinition': 'Event {id} uses the trigger "{name}", which is not supported, so it was left out',
+  'skipped.attribute':
+    'A setting on the {tag} element was ignored because the file does not declare its "{prefix}" namespace. The element itself was kept',
+  'skipped.unknownContent': 'Unknown content {tag} inside an element was ignored',
+  'skipped.laneAdded': 'Pool {pool} had no lanes, so one lane was added',
+  'skipped.categoryNoGroup': '{subject} refers to a category that has no group frame, so the reference was ignored',
+  'skipped.definitions': 'File-level information ({what}) cannot be kept',
+  'skipped.defs.imports': 'links to other files',
+  'skipped.defs.relationships': 'relationships between diagrams',
+  'skipped.defs.extensions': 'extra settings',
+  // fix/ux-layout
+  'target.blocked.dismiss': 'Dismiss engine message',
 } as const;

@@ -1,3 +1,4 @@
+import { isSubprocessType } from '../graphSchema';
 import type { SemanticGraph, SemanticIssue, SemanticSeverity } from '../semanticValidate';
 
 export type Element = SemanticGraph['elements'][number];
@@ -34,7 +35,7 @@ export function createContext(graph: SemanticGraph): RuleContext {
 }
 
 export function isActivity(type: string): boolean {
-  return type === 'bpmn:SubProcess' || type === 'bpmn:Transaction' || type === 'bpmn:CallActivity' || type.endsWith('Task');
+  return isSubprocessType(type) || type === 'bpmn:CallActivity' || type.endsWith('Task');
 }
 
 export function issue(

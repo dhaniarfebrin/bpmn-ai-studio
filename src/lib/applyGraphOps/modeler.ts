@@ -69,6 +69,27 @@ export function service<T>(modeler: ApplyModeler, name: string): T {
   return modeler.get(name) as T;
 }
 
+/**
+ * Pauses the engine's modeling behaviors (registered on a Camunda 7 or 8 canvas, see
+ * features/bpmn/engineModules) until the returned function runs. A behavior rewrites extension
+ * elements while an element is created; the incremental apply copies that data from the target
+ * diagram and must not have it changed underneath. A plain canvas has none: a no-op then.
+ */
+export function suspendBehaviors(modeler: ApplyModeler): () => void {
+  let gate: { suspended: boolean } | undefined;
+  try {
+    gate = modeler.get('behaviorsGate') as { suspended: boolean } | undefined;
+  } catch {
+    gate = undefined;
+  }
+  if (!gate) return () => {};
+  const before = gate.suspended;
+  gate.suspended = true;
+  return () => {
+    gate.suspended = before;
+  };
+}
+
 export function isConnection(el: unknown): el is ConnectionElement {
   return (
     typeof el === 'object' &&

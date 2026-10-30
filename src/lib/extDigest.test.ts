@@ -103,6 +103,16 @@ describe('extDigest', () => {
     expect(extMismatches(roots, graph)).toEqual(['engine data definitions']);
   });
 
+  it('does not count an unused declaration of an engine namespace as engine data', async () => {
+    const { graph } = await importBpmnXml(delegate);
+    const camunda = 'http://camunda.org/schema/1.0/bpmn';
+    const declared = { ...graph, docAttrs: { namespaces: { camunda } } };
+    const bare = { ...graph, docAttrs: undefined };
+    expect(extMismatches(declared, bare)).toEqual([]);
+    const other = { ...graph, docAttrs: { namespaces: { camunda, ext: 'http://example.com/ext' } } };
+    expect(extMismatches(other, bare)).toEqual(['engine data docAttrs']);
+  });
+
   it('does not take a canvas that reads as plain BPMN for another target', async () => {
     const { graph } = await importBpmnXml(delegate);
     const plain: RichGraph = { ...graph, target: undefined };

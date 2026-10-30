@@ -72,6 +72,31 @@ describe('applyGraphOps rejection paths', () => {
     expect(calls).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['ref', { ref: 'Message_1' }],
+    ['script', { script: 'x = 1' }],
+    ['isInterrupting', { isInterrupting: false }],
+    ['instantiate', { instantiate: true }],
+  ] as const)('rejects a %s patch: it is applied by a full render', async (_name, patch) => {
+    const { graph, targetXml, calls, modeler, id } = await setup();
+    const ops: GraphOp[] = [{ kind: 'update-element', id, patch }];
+
+    expect(await applyGraphOps(modeler, graph, graph, ops, targetXml)).toBe(false);
+
+    expect(recordDiagnostic).toHaveBeenCalledWith('warn', 'Incremental apply skipped', `update-element ${id}: unsupported patch`);
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('rejects a new element that points to a root element', async () => {
+    const { graph, calls, modeler } = await setup();
+    const created = { id: 'new_msg', type: 'bpmn:ReceiveTask' as const, name: 'Wait', ref: 'Message_1' };
+    const withElement = { ...graph, elements: [...graph.elements, created] };
+    const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(withElement).graph));
+    expect(await applyGraphOps(modeler, graph, withElement, [{ kind: 'create-element', element: created }], xml)).toBe(false);
+    expect(recordDiagnostic).toHaveBeenLastCalledWith('warn', 'Incremental apply skipped', 'create-element new_msg: points to a root element');
+    expect(calls).not.toHaveBeenCalled();
+  });
+
   it('rejects a group patch', async () => {
     const { graph, targetXml, calls, modeler, id } = await setup();
     const ops: GraphOp[] = [{ kind: 'update-element', id, patch: { group: 'g1' } }];

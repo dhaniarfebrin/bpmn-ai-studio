@@ -5,8 +5,18 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import corpus from './corpus.json';
 import basesJson from './bases.json';
 import scenariosJson from './scenarios.json';
-import { loadBases, renderResults, runScenario, validateScenarios } from './precision';
-import type { EditFn, ScenarioResult } from './precision';
+import {
+  ROUTE_CALLS,
+  deriveStats,
+  loadBases,
+  renderCorpus,
+  renderResults,
+  runScenario,
+  validateScenarios,
+} from './precision';
+import type { CorpusRow, EditFn, ScenarioResult } from './precision';
+import { getDiagnostics, subscribeDiagnostics, type DiagnosticEntry } from '@/lib/diagnostics';
+import type { UsageTotals } from '@/lib/usage';
 import { runModel } from '@/features/chat/submit/runModel';
 import type { SubmitContext } from '@/features/chat/submit/types';
 import { analyzeRichGraph } from '@/lib/llmTransport';
@@ -19,6 +29,23 @@ import { validateLayoutXml } from '@/lib/layoutValidate';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
 import type { ProviderId } from '@/lib/providers';
+
+// Records which transport functions the app calls, in order, without changing what they do.
+const routeTrace = vi.hoisted(() => ({ calls: [] as string[] }));
+vi.mock('@/lib/llmTransport', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return Object.fromEntries(
+    Object.entries(actual).map(([name, value]) => [
+      name,
+      typeof value === 'function'
+        ? (...args: unknown[]) => {
+            routeTrace.calls.push(name);
+            return (value as (...a: unknown[]) => unknown)(...args);
+          }
+        : value,
+    ]),
+  );
+});
 
 interface Entry {
   id: string;
@@ -62,13 +89,45 @@ function descriptionLanguage(text: string): 'id' | 'en' | 'unknown' {
   return id > en ? 'id' : 'en';
 }
 
+// Usage of every model call made while the watcher runs; the store reports one per finished call.
+function watchUsage() {
+  const usages: UsageTotals[] = [];
+  const stop = useAppStore.subscribe((state, prev) => {
+    if (state.lastUsage && state.lastUsage !== prev.lastUsage) usages.push(state.lastUsage);
+  });
+  return { usages, stop };
+}
+
+// Results land in eval/results (ignored by the repo), named by date and model.
+function writeResults(suffix: string, render: (head: { provider: string; model: string; date: string }) => string) {
+  const date = new Date().toISOString().slice(0, 10);
+  const name = model ?? getAdapter(provider).defaultModel;
+  const dir = path.join(import.meta.dirname, 'results');
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${date}-${name.replace(/[^\w.-]+/g, '-')}${suffix}.md`);
+  writeFileSync(file, render({ provider, model: name, date }));
+  console.log(`eval results: ${file}`);
+}
+
 describe.skipIf(!key)('live corpus', () => {
+  const rows: CorpusRow[] = [];
+
+  afterAll(() => {
+    if (rows.length) writeResults('-corpus', (head) => renderCorpus(head, rows));
+  });
+
   it.each(corpus as Entry[])('$id', async ({ id, prompt, vague, expect: want }) => {
     vi.stubGlobal('Worker', undefined); // autoLayoutXml runs inline
     configureStore();
 
+    const watcher = watchUsage();
     const started = Date.now();
-    const raw = await analyzeRichGraph(prompt, model);
+    let raw;
+    try {
+      raw = await analyzeRichGraph(prompt, model);
+    } finally {
+      watcher.stop();
+    }
     const ms = Date.now() - started;
     const { graph } = normalizeRichGraph(raw);
 
@@ -78,6 +137,19 @@ describe.skipIf(!key)('live corpus', () => {
     const check = layout.ok ? await validateLayoutXml(layout.xml) : null;
 
     const lanes = graph.lanes?.length ?? 0;
+    rows.push({
+      id,
+      ms,
+      calls: watcher.usages.length,
+      input: watcher.usages.reduce((n, u) => n + u.input, 0),
+      cached: watcher.usages.reduce((n, u) => n + (u.cachedInput ?? 0), 0),
+      output: watcher.usages.reduce((n, u) => n + u.output, 0),
+      elements: graph.elements.length,
+      lanes,
+      pools: graph.pools?.length ?? 0,
+      semanticErrors: errors.length,
+      layoutIssues: check ? check.issues.length : -1,
+    });
     const { lastUsage, sessionTokens } = useAppStore.getState();
     console.log(
       JSON.stringify({
@@ -130,12 +202,34 @@ const liveEdit: EditFn = async (graph, prompt) => {
     updateMessages: () => {},
     notify: () => {},
   };
-  const outcome = await runModel(ctx, { prompt, image: null, baseGraph: graph });
-  if (outcome.kind === 'answer') return { graph, via: 'answer' };
-  // A question back is a model choice, not a transport failure: score the unchanged graph.
-  if (outcome.kind === 'clarify') return { graph, via: 'clarify' };
-  if (outcome.kind === 'graph') return { graph: normalizeRichGraph(outcome.graph).graph, via: 'graph' };
-  throw new Error(`unexpected model outcome: ${outcome.kind}`);
+  // Per step: transport calls in order, usage of every model call, and the diagnostics it logged.
+  routeTrace.calls.length = 0;
+  const { usages, stop: stopUsage } = watchUsage();
+  const diagnostics: DiagnosticEntry[] = [];
+  const stopDiagnostics = subscribeDiagnostics(() => {
+    const all = getDiagnostics();
+    diagnostics.push(all[all.length - 1]);
+  });
+  const stats = (outcome: 'answer' | 'clarify' | 'graph') =>
+    deriveStats({
+      sequence: routeTrace.calls.filter((name) => (ROUTE_CALLS as readonly string[]).includes(name)),
+      outcome,
+      usages,
+      diagnostics,
+    });
+  try {
+    const outcome = await runModel(ctx, { prompt, image: null, baseGraph: graph });
+    if (outcome.kind === 'answer') return { graph, via: 'answer', stats: stats('answer') };
+    // A question back is a model choice, not a transport failure: score the unchanged graph.
+    if (outcome.kind === 'clarify') return { graph, via: 'clarify', stats: stats('clarify') };
+    if (outcome.kind === 'graph') {
+      return { graph: normalizeRichGraph(outcome.graph).graph, via: 'graph', stats: stats('graph') };
+    }
+    throw new Error(`unexpected model outcome: ${outcome.kind}`);
+  } finally {
+    stopUsage();
+    stopDiagnostics();
+  }
 };
 
 // Metric misses are reported in eval/results, not failed: this measures a model, it does not gate it.
@@ -144,14 +238,7 @@ describe.skipIf(!key)('live precision', () => {
   const results: ScenarioResult[] = [];
 
   afterAll(() => {
-    if (!results.length) return;
-    const date = new Date().toISOString().slice(0, 10);
-    const name = model ?? getAdapter(provider).defaultModel;
-    const dir = path.join(import.meta.dirname, 'results');
-    mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `${date}-${name.replace(/[^\w.-]+/g, '-')}.md`);
-    writeFileSync(file, renderResults({ provider, model: name, date }, results));
-    console.log(`precision results: ${file}`);
+    if (results.length) writeResults('', (head) => renderResults(head, results));
   });
 
   it.each(scenarios)('$id', async (scenario) => {

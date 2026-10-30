@@ -33,6 +33,31 @@ function readBody(req) {
   });
 }
 
+// Requests seen since the last reset, by kind of prompt, for E2E assertions on how many model calls
+// an edit cost and in which order. GET /__count returns them; /__count?reset=1 returns them and clears them.
+const SEQUENCE_LIMIT = 500;
+const seen = { counts: {}, sequence: [] };
+
+function kindOf(system) {
+  if (system.includes('classify a user request')) return 'classify';
+  if (system.includes('answer questions about an existing BPMN process')) return 'explain';
+  if (system.includes('repair a BPMN RichGraph')) return 'repair';
+  if (system.includes('BPMN 2.0 process analyst')) return 'analyze';
+  if (system.includes('small JSON edit plan')) return 'ops';
+  if (system.includes('BPMN 2.0 process editor')) return 'edit';
+  return 'other';
+}
+
+function record(kind) {
+  seen.counts[kind] = (seen.counts[kind] ?? 0) + 1;
+  seen.sequence.push(kind);
+  if (seen.sequence.length > SEQUENCE_LIMIT) seen.sequence.shift();
+}
+
+function textOf(message) {
+  return typeof message.content === 'string' ? message.content : JSON.stringify(message.content);
+}
+
 function stateFrom(text) {
   const start = text.lastIndexOf('[STATE]');
   if (start < 0) return null;
@@ -236,6 +261,16 @@ const server = http.createServer(async (req, res) => {
     res.end();
     return;
   }
+  if (req.url.split('?')[0] === '/__count') {
+    const total = Object.values(seen.counts).reduce((sum, n) => sum + n, 0);
+    res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+    res.end(JSON.stringify({ total, counts: seen.counts, sequence: seen.sequence }));
+    if (new URL(req.url, 'http://mock').searchParams.has('reset')) {
+      seen.counts = {};
+      seen.sequence = [];
+    }
+    return;
+  }
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end('{"ok":true}');
@@ -265,19 +300,26 @@ const server = http.createServer(async (req, res) => {
       .filter((message) => message.role === 'system')
       .map((message) => (typeof message.content === 'string' ? message.content : '')),
   ].join('\n');
-  const user = messages
-    .map((message) => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)))
-    .join('\n');
+  // The branch is picked from the last user message, not from the whole conversation. A follow-up
+  // turn (a retry hint) carries no request of its own: it answers the first turn, so it inherits
+  // that turn's text. `thread` is every message, for markers that apply to the whole call.
+  const turns = messages.filter((message) => message.role === 'user').map(textOf);
+  const last = turns.at(-1) ?? '';
+  const followUp = turns.length > 1 && !last.includes('[REQ]');
+  const user = followUp ? `${turns[0]}\n${last}` : last;
+  const thread = messages.map(textOf).join('\n');
   const state = stateFrom(user);
+  const kind = kindOf(system);
+  record(kind);
 
   for (const [status, message] of [[401, 'Authentication Fails'], [402, 'Insufficient Balance']]) {
-    if (user.includes(`mock-error-${status}`)) {
+    if (thread.includes(`mock-error-${status}`)) {
       res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
       res.end(JSON.stringify({ error: { message } }));
       return;
     }
   }
-  if (user.includes('mock-slow')) await new Promise((resolve) => setTimeout(resolve, 10_000));
+  if (thread.includes('mock-slow')) await new Promise((resolve) => setTimeout(resolve, 10_000));
 
   if (system.includes('classify a user request')) {
     send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
@@ -359,6 +401,14 @@ const server = http.createServer(async (req, res) => {
             ...(task?.laneId ? { laneId: task.laneId } : {}),
           },
         }],
+      }));
+      return;
+    }
+    // Standard fields: a description is documentation, so this edit renders in place.
+    if (req.includes('Document the review step') && state?.elements?.some((element) => element.id === 'task_review')) {
+      send(res, JSON.stringify({
+        description: 'Documented the review step.',
+        ops: [{ kind: 'update-element', id: 'task_review', patch: { description: 'Reviewed by two people.' } }],
       }));
       return;
     }

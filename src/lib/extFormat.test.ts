@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Ext, OWNED, isOwned, xmlFragmentError } from './extFormat';
 import { RichGraph } from './richGraphSchema';
 import { parseRichGraph } from './richGraphParse';
+import { migrateOwnedFields } from './migrateOwnedFields';
 import { loadRichGraph, saveRichGraph } from './richGraphStorage';
 
 const now = '2026-01-01T00:00:00.000Z';
@@ -52,7 +53,8 @@ describe('ext schema', () => {
 
   it('keeps every slot through localStorage', () => {
     localStorage.clear();
-    const input = RichGraph.parse(extGraph());
+    // The graph holds a root and a documentation the way v0.4.0 kept them; a load moves those to their fields.
+    const input = migrateOwnedFields(RichGraph.parse(extGraph()));
     expect(saveRichGraph(input)).toBe(true);
     expect(loadRichGraph()).toEqual(input);
   });
@@ -81,9 +83,17 @@ describe('OWNED', () => {
   it('answers per type and property', () => {
     expect(isOwned('bpmn:UserTask', 'name')).toBe(true);
     expect(isOwned('bpmn:UserTask', 'extensionElements')).toBe(false);
-    expect(isOwned('bpmn:UserTask', 'documentation')).toBe(false);
+    expect(isOwned('bpmn:UserTask', 'documentation')).toBe(true);
+    expect(isOwned('bpmn:Collaboration', 'documentation')).toBe(false);
     expect(isOwned('bpmn:ExclusiveGateway', 'default')).toBe(true);
-    expect(isOwned('bpmn:Task', 'default')).toBe(false);
+    expect(isOwned('bpmn:Task', 'default')).toBe(true);
+    expect(isOwned('bpmn:ScriptTask', 'script')).toBe(true);
+    expect(isOwned('bpmn:UserTask', 'script')).toBe(false);
+    expect(isOwned('bpmn:Message', 'name')).toBe(true);
+    expect(isOwned('bpmn:Error', 'errorCode')).toBe(true);
+    expect(isOwned('bpmn:MessageEventDefinition', 'messageRef')).toBe(true);
+    expect(isOwned('bpmn:SendTask', 'messageRef')).toBe(true);
+    expect(isOwned('bpmn:StartEvent', 'isInterrupting')).toBe(true);
     expect(isOwned('bpmn:EventBasedGateway', 'default')).toBe(false);
     expect(isOwned('bpmn:Unknown', 'name')).toBe(false);
   });

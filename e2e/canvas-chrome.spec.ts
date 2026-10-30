@@ -24,10 +24,7 @@ for (const viewport of [
 
       const palette = await page.locator('.djs-palette').boundingBox();
       const toolbar = await page.getByTitle('Zoom In').locator('xpath=..').boundingBox();
-      const card = await page
-        .locator('textarea[placeholder^="Describe"]')
-        .locator('xpath=ancestor::div[contains(@class,"absolute")][1]')
-        .boundingBox();
+      const card = await page.getByTestId('prompt-card').boundingBox();
       expect(palette && toolbar && card).toBeTruthy();
       const overlaps =
         toolbar!.x < card!.x + card!.width &&

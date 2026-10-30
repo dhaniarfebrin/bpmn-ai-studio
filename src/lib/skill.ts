@@ -8,17 +8,19 @@ Top-level fields (all required unless marked optional):
 - "version": literal 1
 - "description": string, 1-3 sentence user-facing summary of the process, in the same language as the user's request
 - "meta": { "createdAt": ISO string, "updatedAt": ISO string, "originalPrompt": string, "editHistory": [] }
-- "process": { "id": string, "name": string, "kind": "process" | "collaboration", "goal"?: string }
+- "process": { "id": string, "name": string, "kind": "process" | "collaboration", "goal"?: string, "description"?: string }
 - "pools"?: array of { "id", "name", "role"?, "description"?, "blackBox"?: boolean }
-- "lanes"?: array of { "id", "name", "order": integer, "poolId"?, "role"?, "responsibilities"?: string[] }
+- "lanes"?: array of { "id", "name", "order": integer, "poolId"?, "role"?, "responsibilities"?: string[], "description"?: string }
+- "messages"?, "signals"?, "errors"?, "escalations"?: arrays of { "id", "name", "code"?: string } ("code": errors and escalations only)
 - "elements": array of Element (see below)
 - "flows": array of Flow (see below)
 
 ### Element
 {
   "id": string,
-  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ManualTask" | "bpmn:SendTask" | "bpmn:ReceiveTask" | "bpmn:BusinessRuleTask" | "bpmn:ExclusiveGateway" | "bpmn:InclusiveGateway" | "bpmn:ComplexGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:Transaction" | "bpmn:CallActivity" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
-  "eventDefinition"?: "message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "link" | "terminate" | "compensate",
+  "type": "bpmn:StartEvent" | "bpmn:EndEvent" | "bpmn:Task" | "bpmn:UserTask" | "bpmn:ServiceTask" | "bpmn:ScriptTask" | "bpmn:ManualTask" | "bpmn:SendTask" | "bpmn:ReceiveTask" | "bpmn:BusinessRuleTask" | "bpmn:ExclusiveGateway" | "bpmn:InclusiveGateway" | "bpmn:ComplexGateway" | "bpmn:ParallelGateway" | "bpmn:EventBasedGateway" | "bpmn:IntermediateThrowEvent" | "bpmn:IntermediateCatchEvent" | "bpmn:DataObjectReference" | "bpmn:SubProcess" | "bpmn:Transaction" | "bpmn:AdHocSubProcess" | "bpmn:CallActivity" | "bpmn:BoundaryEvent" | "bpmn:TextAnnotation" | "bpmn:DataStoreReference" | "bpmn:Group",
+  "eventDefinition"?: "message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "link" | "terminate" | "compensate" | "cancel",
+  "ref"?: string,
   "timer"?: { "type": "duration" | "date" | "cycle", "value": string },
   "loop"?: {
     "type": "standard" | "sequential" | "parallel",
@@ -35,6 +37,11 @@ Top-level fields (all required unless marked optional):
   "transaction"?: { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string },
   "attachedTo"?: string,
   "cancelActivity"?: boolean,
+  "isInterrupting"?: boolean,
+  "script"?: string,
+  "scriptFormat"?: string,
+  "instantiate"?: boolean,
+  "eventGatewayType"?: "Exclusive" | "Parallel",
   "name": string,
   "label"?: string,
   "text"?: string,
@@ -56,7 +63,7 @@ Top-level fields (all required unless marked optional):
 }
 
 ### Flow
-{ "id": string, "from": string, "to": string, "kind": "sequence" | "message" | "association", "label"?: string, "condition"?: string, "default"?: boolean, "description"?: string }
+{ "id": string, "from": string, "to": string, "kind": "sequence" | "message" | "association", "label"?: string, "condition"?: string, "default"?: boolean, "description"?: string, "ref"?: string }
 
 ## Attribute guidance (fill what applies to the element type)
 - bpmn:UserTask → assignee, inputs, outputs, duration
@@ -64,11 +71,15 @@ Top-level fields (all required unless marked optional):
 - bpmn:ManualTask → physical/paper work with no system support
 - bpmn:SendTask / bpmn:ReceiveTask → automated send/wait operations
 - bpmn:BusinessRuleTask → decision-engine or rule evaluation
-- bpmn:StartEvent → eventDefinition: message | timer | signal | conditional (timer needs "timer")
-- bpmn:EndEvent → eventDefinition: message | signal | error | escalation | terminate | compensate
+- "description" is BPMN documentation (elements, flows, lanes, pools, process).
+- "ref" → id of a "messages", "signals", "errors" or "escalations" entry of the matching kind (it must exist). Set on message/signal/error/escalation events, send/receive tasks and message flows.
+- bpmn:ScriptTask → "script" (code), "scriptFormat" (e.g. "javascript")
+- bpmn:StartEvent → eventDefinition: message | timer | signal | conditional (timer needs "timer"); in an event subprocess "isInterrupting": false = non-interrupting
+- bpmn:EndEvent → eventDefinition: message | signal | error | escalation | terminate | compensate | cancel (cancel only inside a bpmn:Transaction)
 - bpmn:IntermediateThrowEvent → eventDefinition: message | signal | escalation | link | compensate
 - bpmn:IntermediateCatchEvent → eventDefinition: message | timer | signal | conditional | link
-- bpmn:BoundaryEvent → eventDefinition: message | timer | signal | error | escalation | conditional | compensate; error must interrupt
+- bpmn:BoundaryEvent → eventDefinition: message | timer | signal | error | escalation | conditional | compensate | cancel; error and cancel interrupt, cancel only on a bpmn:Transaction
+- bpmn:EventBasedGateway → leads only to catch events (not link) or receive tasks; "instantiate": true = no incoming flow; "eventGatewayType": "Parallel" needs it
 - bpmn:ExclusiveGateway / bpmn:InclusiveGateway / bpmn:ComplexGateway / bpmn:ParallelGateway → condition, branches
 - Timer events: set "timer": { "type": "duration" | "date" | "cycle", "value": "PT2H" | ISO date | cron/ISO cycle }. A timer without details is allowed but incomplete.
 - Conditional events: set "attributes.condition" to the condition text.
@@ -78,6 +89,7 @@ Top-level fields (all required unless marked optional):
 - bpmn:DataStoreReference → artifact rendered as a cylinder (a database or registry). No "laneId" required.
 - bpmn:Group → set "name" to the frame label; every member element sets "group" to that exact same name. An artifact: no "laneId", no flows.
 - bpmn:SubProcess → each step it contains sets "subprocessId" to its id; containment is one level deep and never cyclic
+- bpmn:AdHocSubProcess → like a bpmn:SubProcess; its steps run in any order
 - bpmn:Transaction → a subprocess with transactional semantics; children set "subprocessId" to its id; optionally set "transaction": { "method"?: "##Compensate" | "##Image" | "##WebService", "protocol"?: string }
 - Event subprocess → bpmn:SubProcess with "triggeredByEvent": true; it has no incoming/outgoing sequence flows and exactly one start event with "eventDefinition" (message, timer, signal, error, escalation, conditional, compensate)
 - Compensation handler → any task, subprocess, transaction or call activity with "isForCompensation": true; it is not part of the normal sequence flow
@@ -92,7 +104,7 @@ Top-level fields (all required unless marked optional):
 - When "pools" is present, every lane MUST set "poolId" to the id of the pool it belongs to.
 - A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence". A message flow MAY target a pool id (participant) instead of an element, but only in a collaboration with at least two pools.
 - An empty or blank pool, or an external party whose inner steps are unknown (a customer, a bank), is a pool with "blackBox": true and no lanes or elements. Message flows reach it by its pool id. The pool of the main process stays a normal pool.
-- On a bpmn:ExclusiveGateway, bpmn:InclusiveGateway or bpmn:ComplexGateway, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
+- On a bpmn:ExclusiveGateway, bpmn:InclusiveGateway, bpmn:ComplexGateway or an activity, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
 
 Example (2-lane fragment):
 {
@@ -169,11 +181,14 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - Update "description" to reflect the NEW state as a whole, not the diff.
 - Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
 - Lane "order" is the position within its pool (0 = topmost). When pools exist, every lane MUST set "poolId" to its pool id.
-- Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an Exclusive, Inclusive or Complex Gateway outgoing fallback MAY set "default": true.
+- Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an Exclusive, Inclusive or Complex Gateway or an activity outgoing fallback MAY set "default": true.
 - An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements; message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
-- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop". A compensation handler sets "isForCompensation": true.
+- Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:AdHocSubProcess, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true; "isInterrupting": false makes their start non-interrupting. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop". A compensation handler sets "isForCompensation": true.
+- Keep each "description" (BPMN documentation) and "script" (bpmn:ScriptTask, with "scriptFormat") from [STATE] unless the request changes it.
+- "ref" names a "messages", "signals", "errors" or "escalations" entry ({ "id", "name", "code"? }) of the matching kind; it must exist in the output (keep [STATE]'s). Set on message/signal/error/escalation events, send/receive tasks and message flows.
+- A "cancel" end or boundary event belongs to a bpmn:Transaction (boundary: interrupting). A bpmn:EventBasedGateway leads only to catch events (not link) or receive tasks; "instantiate": true = no incoming flow; "eventGatewayType": "Parallel" needs it.
 - DataObjectReference, DataStoreReference and TextAnnotation connect to a task or gateway with a flow "kind": "association". They are artifacts: no lane required, never part of a control-flow path.
 - bpmn:TextAnnotation sets "text"; bpmn:DataStoreReference renders as a cylinder; both are artifacts and need no lane.
 - bpmn:Group sets "name" to the frame label; each member element sets "group" to that same name. A group is an artifact: no lane, no flows.
@@ -184,7 +199,7 @@ export const RICH_GRAPH_EDIT_PROMPT = `You are a BPMN 2.0 process editor. You re
 - bpmn:Transaction is a subprocess; its children set "subprocessId" to its id and it may carry a loop.
 - bpmn:CallActivity sets "calledElement" to the called process id when known; it has no children, may carry a loop, and can be a boundary host.
 - A bpmn:BoundaryEvent sets "attachedTo" to an existing host element id from the current state — never invent one — keeps the host's "laneId", requires "eventDefinition" ("message" | "timer" | "signal" | "error" | "escalation" | "conditional" | "compensate"), may set "cancelActivity" (error boundaries must stay interrupting), and sets no "subprocessId".
-- Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every element and flow of the updated graph.
+- Compact output: the response is capped at 8192 output tokens. Omit "attributes" and new "description" fields unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every element and flow of the updated graph.
 - Output ONLY the raw JSON object matching the RichGraph schema.`;
 
 export const RICH_GRAPH_INTENT_PROMPT = `You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.
@@ -219,7 +234,7 @@ export const RICH_GRAPH_OPS_PROMPT = `You edit an existing BPMN RichGraph by ret
 
 Return one of these shapes:
 
-1. Full-graph fallback when the change affects process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, or more than 8 operations:
+1. Full-graph fallback when the change affects process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, message/signal/error/escalation entries, or more than 8 operations:
 {"needsFullGraph": true, "scope": {"elements": ["id-you-will-change"], "containers": false}}
 
 2. Local edits:

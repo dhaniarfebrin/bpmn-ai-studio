@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deriveStats,
   loadBases,
   renderResults,
   runScenario,
   scoreStep,
+  summarize,
   validateScenarios,
   type ScenarioResult,
+  type StepStats,
 } from '../../eval/precision';
 import basesJson from '../../eval/bases.json';
 import scenariosJson from '../../eval/scenarios.json';
@@ -230,5 +233,86 @@ describe('renderResults', () => {
     expect(md).toContain('a \\| b');
     expect(md).toMatch(/\| q \| en \| 1 \|.*\| answer \| 0\/0 \| 0\/0 \| yes \|/);
     expect(md).toContain('1/1 steps ok');
+  });
+});
+
+describe('deriveStats', () => {
+  const usage = { input: 100, output: 20, cachedInput: 40 };
+
+  it('reads an ops edit with no fallback', () => {
+    expect(
+      deriveStats({ sequence: ['proposeGraphOps'], outcome: 'graph', usages: [usage], diagnostics: [] }),
+    ).toEqual({
+      route: 'ops',
+      calls: 1,
+      input: 100,
+      output: 20,
+      cached: 40,
+      repaired: false,
+      sequence: ['proposeGraphOps'],
+    });
+  });
+
+  it('names the class of an ops failure that ended in a full edit', () => {
+    const stats = deriveStats({
+      sequence: ['proposeGraphOps', 'editRichGraph', 'repairRichGraph'],
+      outcome: 'graph',
+      usages: [usage, usage, usage],
+      diagnostics: [{ message: 'Ops fallback', detail: 'apply-semantic-new: Edit plan produced semantic errors' }],
+    });
+    expect(stats).toMatchObject({ route: 'full', fallback: 'apply-semantic-new', calls: 3, repaired: true });
+  });
+
+  it('calls a full edit the model asked for needs-full, and an ops-off full edit no fallback', () => {
+    const asked = deriveStats({
+      sequence: ['proposeGraphOps', 'editRichGraph'],
+      outcome: 'graph',
+      usages: [usage, usage],
+      diagnostics: [],
+    });
+    expect(asked.fallback).toBe('needs-full');
+    const direct = deriveStats({ sequence: ['editRichGraph'], outcome: 'graph', usages: [usage], diagnostics: [] });
+    expect(direct).toMatchObject({ route: 'full' });
+    expect(direct.fallback).toBeUndefined();
+  });
+
+  it('takes the route of an answer or a clarifying question from the outcome', () => {
+    expect(deriveStats({ sequence: ['determineIntent', 'explainRichGraph'], outcome: 'answer', usages: [], diagnostics: [] }).route).toBe('answer');
+    expect(deriveStats({ sequence: ['proposeGraphOps'], outcome: 'clarify', usages: [usage], diagnostics: [] }).route).toBe('clarify');
+  });
+});
+
+describe('summarize', () => {
+  const step = (stats: StepStats, ms = 1000) => ({ prompt: 'p', ms, stats });
+  const base = { calls: 1, input: 10, output: 5, cached: 2, repaired: false, sequence: [] };
+
+  it('counts routes, fallback classes, calls per edit and the ops-invalid share', () => {
+    const result: ScenarioResult = {
+      id: 's',
+      locale: 'en',
+      steps: [
+        step({ ...base, route: 'ops' }, 1000),
+        step({ ...base, route: 'full', fallback: 'apply-semantic-preexisting', calls: 2 }, 3000),
+        step({ ...base, route: 'full', fallback: 'format', calls: 2 }, 2000),
+        step({ ...base, route: 'full', fallback: 'needs-full', calls: 2 }, 2000),
+        step({ ...base, route: 'answer', calls: 2 }, 500),
+        { prompt: 'p', ms: 100 },
+      ],
+    };
+    const summary = summarize([result]);
+    expect(summary.edits).toBe(4);
+    expect(summary.routes).toEqual({ ops: 1, full: 3, answer: 1, clarify: 0 });
+    expect(summary.opsAttempts).toBe(4);
+    expect(summary.fallbacks).toMatchObject({ format: 1, 'apply-semantic-preexisting': 1, 'needs-full': 1 });
+    expect(summary.opsInvalid).toEqual({ count: 2, withoutPreexisting: 1 });
+    expect(summary.calls).toEqual({ total: 9, perEdit: 7 / 4 });
+    expect(summary.unmeasured).toBe(1);
+    const md = renderResults({ provider: 'p', model: 'm', date: 'd' }, [result]);
+    expect(md).toContain('ops-invalid (format + apply-*): 2/4 edits = 50.0%');
+  });
+
+  it('is all zeros without stats (dry run)', () => {
+    const summary = summarize([{ id: 's', locale: 'en', steps: [{ prompt: 'p', ms: 5 }] }]);
+    expect(summary).toMatchObject({ edits: 0, unmeasured: 1, calls: { total: 0, perEdit: 0 } });
   });
 });

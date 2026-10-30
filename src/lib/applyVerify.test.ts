@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FORCE_FULL_IMPORT_KEY, incrementalApplyEnabled, semanticMismatches } from './applyVerify';
+import { decorate } from './bpmnDecorate';
 import { importBpmnXml } from './bpmnImport';
 import { graphToXml } from './graphToXml';
 import { normalizeRichGraph } from './richGraphNormalize';
@@ -22,7 +23,9 @@ describe('applyVerify', () => {
     expect(fixtures.length).toBeGreaterThan(0);
     for (const file of fixtures) {
       const { graph: g } = await importBpmnXml(readFileSync(file, 'utf8'), file);
-      const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(g).graph));
+      // The same two steps the app takes: render, then write the engine data the renderer leaves out.
+      const rendered = graphToXml(richGraphToRenderGraph(normalizeRichGraph(g).graph));
+      const { xml } = await decorate(rendered, normalizeRichGraph(g).graph);
       expect({ file, mismatches: await semanticMismatches(xml, g) }).toEqual({
         file,
         mismatches: [],

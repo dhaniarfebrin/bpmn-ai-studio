@@ -43,6 +43,7 @@ export type MutationContext = ApplyContext & {
 
 // RichGraph element fields whose value lives in these moddle properties.
 export const PATCH_MODDLE_PROPERTIES: Record<string, string> = {
+  description: 'documentation',
   eventDefinition: 'eventDefinitions',
   timer: 'eventDefinitions',
   attributes: 'eventDefinitions',

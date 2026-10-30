@@ -2,21 +2,30 @@ import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter, ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
-import { readXml, renderToModeler, type DiagramTarget } from '@/features/bpmn/canvasSync';
+import {
+  captureCanvasPositions,
+  readXml,
+  renderToModeler,
+  SemanticValidationError,
+  restoreCanvasPositions,
+  type DiagramTarget,
+} from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
-import { withElementNames } from '@/lib/friendlyMessages';
-import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
-import { clearArrangedByHand } from '@/lib/arrangedByHand';
+import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
+import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
+import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
+import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { adoptPendingTarget } from '@/lib/engineTarget';
+import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
 import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
 import { graphTarget } from '@/lib/graphTarget';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
-import { getCurrentLocale, t } from '@/i18n';
+import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 
@@ -67,10 +76,23 @@ export function useBpmnImport({
   setCompletion,
 }: BpmnImportDeps) {
   // Replace the whole diagram: render, snapshot the old one, then re-sync the refs and store.
+  // A Camunda diagram gets its placeholders first (a prebuilt `target` is rebuilt when they change it).
+  // `keepPositions` renders the same diagram again with the shapes where the user put them, as a
+  // rename does; `snapshot: false` leaves no restore point (the change is not one the user asked for).
   const replaceDiagram = useCallback(
-    async (graph: RichGraph, label: string, target?: DiagramTarget) => {
+    async (
+      source: RichGraph,
+      label: string,
+      builtTarget?: DiagramTarget,
+      options: { keepPositions?: boolean; snapshot?: boolean } = {},
+    ) => {
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
+      const filled = fillPlaceholders(source);
+      const graph = filled.graph;
+      const target = filled.changed ? undefined : builtTarget;
+      const keepPositions = options.keepPositions === true && isArrangedByHand();
+      const savedPositions = keepPositions ? captureCanvasPositions(modeler) : undefined;
       const previousXml = await readXml(modeler);
       // Manual canvas edits exist only in previousXml: reconcile them into the
       // snapshot graph so a later undo restores them and the guard keeps them.
@@ -83,7 +105,16 @@ export function useBpmnImport({
       // What the old diagram could not keep says nothing about this one; its own render reports anew.
       useAppStore.getState().resetEngineLossy();
       try {
-        await renderToModeler(live, graph, target);
+        if (savedPositions) {
+          // The position restore moves shapes; it must not become a manual draft.
+          await runProgrammaticRender(async () => {
+            await renderToModeler(live, graph, target);
+            restoreCanvasPositions(live, savedPositions);
+            markProgrammaticCanvasXml(await readXml(live));
+          });
+        } else {
+          await renderToModeler(live, graph, target);
+        }
       } catch (err) {
         if (previousTarget !== null) {
           // The new modeler is empty: put the old diagram back on a modeler of its own target.
@@ -97,14 +128,14 @@ export function useBpmnImport({
         throw err;
       }
       // Only a successful render leaves a restore point.
-      saveSnapshot(previousXml, previousGraph, label);
+      if (options.snapshot !== false) saveSnapshot(previousXml, previousGraph, label);
       applied.commitGraph(graph);
       applied.commitXml(await readXml(live));
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
-      // A fresh layout is the app's again, not the user's.
-      clearArrangedByHand();
+      // A fresh layout is the app's again, not the user's; kept positions stay the user's.
+      if (!savedPositions) clearArrangedByHand();
       await healIfDiverged(live, graph, applied, 'replace diagram');
     },
     [applied, clearRedo, ensureModelerTarget, getModeler, saveSnapshot, setRichGraph],
@@ -153,8 +184,19 @@ export function useBpmnImport({
       try {
         await replaceDiagram(imported.graph, t('snapshot.beforeImport', { file: fileName }));
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        // The banner the render left is about this file, which is not on the canvas: the error says it.
+        useAppStore.getState().setBpmnImportWarnings([]);
+        if (err instanceof SemanticValidationError) {
+          const shown = err.issues.slice(0, LOSSY_ITEMS_SHOWN).join('; ');
+          const issues =
+            err.issues.length > LOSSY_ITEMS_SHOWN
+              ? t('lossy.more', { items: shown, n: err.issues.length - LOSSY_ITEMS_SHOWN })
+              : shown;
+          setRenderError(t('errors.importBlocked', { file: fileName, issues }));
+        } else {
+          const message = err instanceof Error ? err.message : String(err);
+          setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        }
         throw err;
       }
 
@@ -164,38 +206,49 @@ export function useBpmnImport({
         imported.graph.target && imported.graph.target !== 'none'
           ? splitSkipped(imported.skipped)
           : { engine: [], other: imported.skipped };
-      reportEngineLossy(engine, imported.graph);
-      const skippedSummary = other.length
-        ? t('chat.skippedSummary', {
-            n: other.length,
-            items: `${other.slice(0, 3).join('; ')}${other.length > 3 ? '; …' : ''}`,
-          })
-        : '';
-      const summary = [
-        t('chat.importedSummary', {
-          file: fileName,
-          elements: imported.graph.elements.length,
-          flows: imported.graph.flows.length,
-        }),
-        ...imported.warnings,
-        skippedSummary,
-      ]
-        .filter(Boolean)
-        .join(' ');
+      reportEngineLossy(
+        engine.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames)),
+        imported.graph,
+      );
+      const otherShown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
+      // The user reads the interface language; the history the model gets stays English.
+      const summarize = () => {
+        const shown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
+        return [
+          t('chat.importedSummary', {
+            file: fileName,
+            elements: imported.graph.elements.length,
+            flows: imported.graph.flows.length,
+          }),
+          ...imported.warnings.map(
+            (warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`,
+          ),
+          other.length
+            ? t('chat.skippedSummary', {
+                n: other.length,
+                items: `${shown.slice(0, 3).join('; ')}${shown.length > 3 ? '; …' : ''}`,
+              })
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+      };
+      const summary = summarize();
+      const payload = withLocale('en', summarize);
 
       if (other.length > 0) {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...other.map((entry) =>
-            t('chat.skippedEntry', { entry: withElementNames(entry, imported.graph) }),
+          ...collapseRepeats(otherShown).map((entry) =>
+            t('chat.skippedEntry', { entry }),
           ),
         ]);
       }
 
       updateMessages((prev) => [
         ...prev,
-        { role: 'assistant', display: summary, payload: summary },
+        { role: 'assistant', display: summary, payload },
       ]);
       notifyCompletion({
         kind: 'import',
@@ -233,7 +286,7 @@ export function useBpmnImport({
       setCompletion(null);
       useAppStore.getState().setBpmnImportWarnings([]);
       try {
-        const graph = getTemplate(templateId, getCurrentLocale());
+        const graph = adoptPendingTarget(getTemplate(templateId, getCurrentLocale()));
         const title = graph.process.name;
         // The canvas is lazy: a click right after page load must wait for it.
         const modeler = await waitForModelerOrAbort(getModeler, new AbortController().signal);
@@ -251,9 +304,11 @@ export function useBpmnImport({
         }
         await replaceDiagram(graph, t('snapshot.beforeTemplate', { title }));
         const summary = t('chat.templateLoaded', { title });
+        // What the model reads stays English, whatever language the screen is in.
+        const payload = withLocale('en', () => t('chat.templateLoaded', { title }));
         updateMessages((prev) => [
           ...prev,
-          { role: 'assistant', display: summary, payload: summary },
+          { role: 'assistant', display: summary, payload },
         ]);
         notifyCompletion({
           kind: 'diagram-generated',

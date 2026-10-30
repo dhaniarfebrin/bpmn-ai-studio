@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { en } from './en';
 import { id } from './id';
-import { detectLocale, t } from './index';
+import { detectLocale, t, withLocale } from './index';
 import { useAppStore } from '@/store/useAppStore';
 
 afterEach(() => useAppStore.setState({ locale: 'en' }));
@@ -15,6 +15,31 @@ describe('dictionaries', () => {
     for (const [key, value] of Object.entries(id)) {
       expect(value.trim(), key).not.toBe('');
     }
+  });
+
+  it('translate the keys that once repeated the English text', () => {
+    const translated = [
+      'dialog.reset.title',
+      'dialog.reset.confirm',
+      'canvas.reset',
+      'target.label',
+      'friendly.aBoundaryEvent',
+      'canvas.layoutFallback',
+      'errors.importBlocked',
+      'semantic.linkNoName',
+      'semantic.linkPairing',
+      'semantic.eventSubprocessStart',
+      'skipped.unsupported',
+      'skipped.definitions',
+      'placeholder.kind.implementation',
+      'placeholder.kind.scriptFormat',
+    ] as const;
+    for (const key of translated) expect(id[key], key).not.toBe(en[key]);
+  });
+
+  it('call the engine "Mesin" everywhere in Indonesian', () => {
+    expect(id['target.label']).toBe('Mesin');
+    expect(id['target.blocked.title']).toMatch(/^Mesin/);
   });
 
   it('use the same placeholders in both languages', () => {
@@ -42,6 +67,14 @@ describe('t', () => {
   it('returns the Indonesian string when the locale is id', () => {
     useAppStore.setState({ locale: 'id' });
     expect(t('ops.more', { n: 2 })).toBe(id['ops.more'].replace('{n}', '2'));
+    expect(t('onboarding.accept')).toBe('Saya mengerti');
+  });
+
+  it('withLocale translates in another language and then restores the current one', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(withLocale('en', () => t('ops.more', { n: 2 }))).toBe('+2 more changes');
+    expect(t('onboarding.accept')).toBe('Saya mengerti');
+    expect(() => withLocale('en', () => { throw new Error('x'); })).toThrow('x');
     expect(t('onboarding.accept')).toBe('Saya mengerti');
   });
 

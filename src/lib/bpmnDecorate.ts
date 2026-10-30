@@ -4,6 +4,7 @@ import { resolveContainerIds } from './containerIds';
 import { invalidKeyOf, isNCName, isQName, xmlFragmentError, type Ext } from './extFormat';
 import { placeProcessExt } from './extMerge';
 import type { RichGraph } from './richGraphSchema';
+import { rootEntries } from './rootElements';
 
 /**
  * Writes the data RichGraph keeps in `ext` (and the graph-level `definitions`,
@@ -26,6 +27,7 @@ import type { RichGraph } from './richGraphSchema';
  * - `process.ext`: the process, while the graph has no pool. A graph that has pools keeps it on
  *   the first process pool's `processExt`; `process.ext` found next to pools is moved there first.
  * - `pool.ext` / `pool.processExt`: the participant / its process.
+ * - `ext` of a message, signal, error or escalation: that root element (written by the renderer).
  * - `ext.raw` and `definitions.raw`: XML fragments, accepted only when well-formed on their own
  *   (see `xmlFragmentError`), so they cannot leave their parent; `raw` goes into
  *   `extensionElements`, `definitions.raw` becomes root-level content.
@@ -78,7 +80,9 @@ function hasSlots(graph: RichGraph): boolean {
     hasKeys(docAttrs?.namespaces) ||
     hasKeys(docAttrs?.attrs) ||
     ![process.ext, ...(pools ?? []).flatMap((p) => [p.ext, p.processExt])].every(extIsEmpty) ||
-    ![...(lanes ?? []), ...elements, ...flows].every((item) => extIsEmpty(item.ext))
+    ![...(lanes ?? []), ...elements, ...flows, ...rootEntries(graph).map(({ root }) => root)].every((item) =>
+      extIsEmpty(item.ext),
+    )
   );
 }
 
@@ -427,6 +431,7 @@ async function decorateXml(xml: string, source: RichGraph): Promise<DecorateResu
     ...(graph.lanes ?? []).map((lane) => ({ id: lane.id, ext: lane.ext, kind: 'lane' })),
     ...graph.elements.map((element) => ({ id: element.id, ext: element.ext, kind: 'element' })),
     ...graph.flows.map((flow) => ({ id: flow.id, ext: flow.ext, kind: 'flow' })),
+    ...rootEntries(graph).map(({ key, root }) => ({ id: root.id, ext: root.ext, kind: key.slice(0, -1) })),
   ];
   for (const { id, ext, kind } of owned) {
     await apply(decorator.find(id), ext, `${kind} ${id}`, 'not in the rendered XML');

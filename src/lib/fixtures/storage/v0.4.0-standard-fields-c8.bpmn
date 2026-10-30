@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Defs_fields" targetNamespace="http://bpmn.io/schema/bpmn" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.5.0">
+  <bpmn:collaboration id="Collab_1">
+    <bpmn:participant id="Pa" name="Applicant desk" processRef="P">
+      <bpmn:documentation>Pool doc</bpmn:documentation>
+    </bpmn:participant>
+    <bpmn:participant id="Pb" name="Back office" processRef="Q" />
+    <bpmn:participant id="Pc" name="Customer">
+      <bpmn:documentation>Black box doc</bpmn:documentation>
+    </bpmn:participant>
+    <bpmn:messageFlow id="MF_1" name="Send request" sourceRef="T_send" targetRef="T_recv" messageRef="Message_1">
+      <bpmn:documentation>Message flow doc</bpmn:documentation>
+    </bpmn:messageFlow>
+  </bpmn:collaboration>
+  <bpmn:message id="Message_1" name="Request" />
+  <bpmn:message id="Message_2" name="Payment">
+    <bpmn:extensionElements><zeebe:properties><zeebe:property name="a" value="b"/></zeebe:properties></bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:signal id="Signal_1" name="Cancelled" />
+  <bpmn:error id="Error_1" name="Rejected" errorCode="REJ" />
+  <bpmn:escalation id="Escalation_1" name="Late" escalationCode="LATE" />
+  <bpmn:process id="P" isExecutable="true">
+    <bpmn:documentation>First process doc</bpmn:documentation>
+    <bpmn:laneSet id="LS_P">
+      <bpmn:lane id="L_1" name="Clerk">
+        <bpmn:documentation>Lane doc</bpmn:documentation>
+        <bpmn:flowNodeRef>S</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_user</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_script</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_send</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>B_error</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_ok</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_late</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_2" name="Manager">
+        <bpmn:flowNodeRef>CA</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SP</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EBG</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_msg</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_sig</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_evt</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_evt2</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="S" name="Request received">
+      <bpmn:documentation>Start doc</bpmn:documentation>
+      <bpmn:outgoing>F_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MED_S" messageRef="Message_1" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="T_user" name="Review" default="F_default">
+      <bpmn:documentation>Check the request.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="B_error" name="Rejected" attachedToRef="T_user">
+      <bpmn:errorEventDefinition id="EED_B" errorRef="Error_1" />
+    </bpmn:boundaryEvent>
+    <bpmn:scriptTask id="T_script" name="Calculate" scriptFormat="javascript">
+      <bpmn:documentation>Computes the total.</bpmn:documentation>
+      <bpmn:script>var total = 1 + 2;</bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:sendTask id="T_send" name="Send request" messageRef="Message_1" />
+    <bpmn:endEvent id="End_ok" name="Done" />
+    <bpmn:endEvent id="End_reject" name="Rejected">
+      <bpmn:errorEventDefinition id="EED_E" errorRef="Error_1" />
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_late" name="Escalated">
+      <bpmn:escalationEventDefinition id="ESC_E" escalationRef="Escalation_1" />
+    </bpmn:endEvent>
+    <bpmn:callActivity id="CA" name="Call other" calledElement="other" default="F_ca_default" />
+    <bpmn:subProcess id="SP" name="Handle exceptions" default="F_sp_default">
+      <bpmn:documentation>Subprocess doc</bpmn:documentation>
+      <bpmn:startEvent id="SP_start" />
+      <bpmn:task id="SP_task" name="Inner" />
+      <bpmn:endEvent id="SP_end" />
+      <bpmn:sequenceFlow id="SPF_1" sourceRef="SP_start" targetRef="SP_task" />
+      <bpmn:sequenceFlow id="SPF_2" sourceRef="SP_task" targetRef="SP_end" />
+    </bpmn:subProcess>
+    <bpmn:subProcess id="ESP" name="Event handler" triggeredByEvent="true">
+      <bpmn:startEvent id="ESP_start" name="Cancelled" isInterrupting="false">
+        <bpmn:signalEventDefinition id="SED_ESP" signalRef="Signal_1" />
+      </bpmn:startEvent>
+      <bpmn:endEvent id="ESP_end" />
+      <bpmn:sequenceFlow id="ESPF_1" sourceRef="ESP_start" targetRef="ESP_end" />
+    </bpmn:subProcess>
+    <bpmn:eventBasedGateway id="EBG" name="Wait" instantiate="true" eventGatewayType="Parallel" />
+    <bpmn:intermediateCatchEvent id="Catch_msg" name="Payment">
+      <bpmn:messageEventDefinition id="MED_C" messageRef="Message_2" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_sig" name="Cancel">
+      <bpmn:signalEventDefinition id="SED_C" signalRef="Signal_1" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End_evt" />
+    <bpmn:endEvent id="End_evt2" />
+    <bpmn:textAnnotation id="Note_1">
+      <bpmn:documentation>Note doc</bpmn:documentation>
+      <bpmn:text>Remember the deadline</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_1" sourceRef="T_user" targetRef="Note_1">
+      <bpmn:documentation>Association doc</bpmn:documentation>
+    </bpmn:association>
+    <bpmn:sequenceFlow id="F_1" sourceRef="S" targetRef="T_user">
+      <bpmn:documentation>Flow doc</bpmn:documentation>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_default" name="ok" sourceRef="T_user" targetRef="T_script" />
+    <bpmn:sequenceFlow id="F_alt" name="alt" sourceRef="T_user" targetRef="T_send">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${alt}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_s1" sourceRef="T_script" targetRef="End_ok" />
+    <bpmn:sequenceFlow id="F_s2" sourceRef="T_send" targetRef="CA" />
+    <bpmn:sequenceFlow id="F_rej" sourceRef="B_error" targetRef="End_reject" />
+    <bpmn:sequenceFlow id="F_ca_default" sourceRef="CA" targetRef="SP" />
+    <bpmn:sequenceFlow id="F_ca_other" sourceRef="CA" targetRef="End_late">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${late}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_sp_default" sourceRef="SP" targetRef="EBG" />
+    <bpmn:sequenceFlow id="F_sp_other" sourceRef="SP" targetRef="End_evt2">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${other}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F_e1" sourceRef="EBG" targetRef="Catch_msg" />
+    <bpmn:sequenceFlow id="F_e2" sourceRef="EBG" targetRef="Catch_sig" />
+    <bpmn:sequenceFlow id="F_e3" sourceRef="Catch_msg" targetRef="End_evt" />
+    <bpmn:sequenceFlow id="F_e4" sourceRef="Catch_sig" targetRef="End_evt" />
+  </bpmn:process>
+  <bpmn:process id="Q" isExecutable="false">
+    <bpmn:documentation>Second process doc</bpmn:documentation>
+    <bpmn:receiveTask id="T_recv" name="Receive request" messageRef="Message_1">
+      <bpmn:documentation>First entry</bpmn:documentation>
+      <bpmn:documentation>Second entry</bpmn:documentation>
+    </bpmn:receiveTask>
+    <bpmn:task id="T_html" name="Html doc">
+      <bpmn:documentation textFormat="text/html">&lt;b&gt;bold&lt;/b&gt;</bpmn:documentation>
+    </bpmn:task>
+    <bpmn:endEvent id="End_q" />
+    <bpmn:sequenceFlow id="Q_1" sourceRef="T_recv" targetRef="T_html" />
+    <bpmn:sequenceFlow id="Q_2" sourceRef="T_html" targetRef="End_q" />
+  </bpmn:process>
+</bpmn:definitions>

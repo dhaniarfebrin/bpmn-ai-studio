@@ -42,6 +42,7 @@ interface FloatingPromptCardProps {
   blockedMessage: string | null;
   lastFailedInput: string | null;
   onRetry: () => void;
+  onDismissError: () => void;
   onDismissRenderError: () => void;
   onDismissBlocked: () => void;
 }
@@ -75,6 +76,7 @@ export function FloatingPromptCard({
   blockedMessage,
   lastFailedInput,
   onRetry,
+  onDismissError,
   onDismissRenderError,
   onDismissBlocked,
 }: FloatingPromptCardProps) {
@@ -103,7 +105,7 @@ export function FloatingPromptCard({
   };
 
   return (
-    <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 w-[min(720px,calc(100vw-2rem))]">
+    <div className="chat-card pointer-events-auto flex-none" data-testid="prompt-card">
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
         {/* Alert banners stacked above input */}
         {(error || renderError || blockedMessage) && (
@@ -114,6 +116,7 @@ export function FloatingPromptCard({
               blockedMessage={blockedMessage}
               lastFailedInput={lastFailedInput}
               onRetry={onRetry}
+              onDismissError={onDismissError}
               onDismissRenderError={onDismissRenderError}
               onDismissBlocked={onDismissBlocked}
             />

@@ -2,11 +2,13 @@ import { createModdle, detectTarget } from './bpmnModdle';
 import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { createImportContext } from './bpmnImport/context';
+import { documentationOf } from './bpmnImport/documentation';
 import { BpmnImportError } from './bpmnImport/errors';
 import { buildFlows } from './bpmnImport/flows';
 import { parseLanes, resolveLaneMembership } from './bpmnImport/lanes';
 import { applyGroups, collectDeclarations } from './bpmnImport/nodes';
 import { createResiduals, type Residuals } from './bpmnImport/residual';
+import { parseRoots } from './bpmnImport/roots';
 import { parseScopes, resolveScopes } from './bpmnImport/scopes';
 import { basename, list, text, type ModdleElement } from './bpmnImport/xml';
 import type { BpmnImportResult } from './bpmnImport/errors';
@@ -43,6 +45,7 @@ export async function importBpmnXml(
   const rootElements = list(root, 'rootElements');
   const collaboration = resolveScopes(ctx, rootElements);
   collectDeclarations(ctx, rootElements);
+  parseRoots(ctx, rootElements);
 
   parseLanes(ctx);
   parseScopes(ctx, collaboration);
@@ -50,7 +53,7 @@ export async function importBpmnXml(
   applyGroups(ctx);
   buildFlows(ctx);
 
-  const { issues, warnings, skipped, scopes, pools, lanes, elements, flows } = ctx;
+  const { issues, warnings, skipped, skippedNames, scopes, pools, lanes, elements, flows } = ctx;
   // Content moddle could not type inside a typed element is dropped by the parser.
   for (const warning of parseWarnings) {
     const message = (warning as { message?: unknown }).message;
@@ -85,7 +88,10 @@ export async function importBpmnXml(
   // The collaboration's data has its own slot. The process's data sits on `process` only while the
   // graph has no pool; with pools each process's data is on its pool (`processExt`).
   const collaborationExt = collaboration ? residual.of(collaboration) : undefined;
-  const processExt = pools.length === 0 && primaryProcess ? residual.of(primaryProcess) : undefined;
+  // The first process's documentation is the graph process's `description`; if it is not plain text it stays in ext.
+  const processDoc = primaryProcess ? documentationOf(primaryProcess) : undefined;
+  const processExt =
+    pools.length === 0 && primaryProcess ? residual.of(primaryProcess, undefined, processDoc?.keep) : undefined;
   const definitions = residual.definitions(rootElements, (message) => skipped.push(message));
   const docAttrs = residual.docAttrs(root);
   const graph: RichGraphType = {
@@ -104,6 +110,7 @@ export async function importBpmnXml(
         poolName ||
         basename(fileName).replace(/\.bpmn$/i, ''),
       kind: pools.length > 0 ? 'collaboration' : 'process',
+      ...(processDoc?.description === undefined ? {} : { description: processDoc.description }),
       ...(pools.length === 0 && primaryProcess?.id ? { processId: primaryProcess.id } : {}),
       ...(processExt ? { ext: processExt } : {}),
     },
@@ -111,6 +118,7 @@ export async function importBpmnXml(
     ...(lanes.length > 0 ? { lanes } : {}),
     elements,
     flows,
+    ...ctx.roots,
     ...(collaborationExt ? { collaborationExt } : {}),
     ...(definitions ? { definitions } : {}),
     ...(docAttrs ? { docAttrs } : {}),
@@ -118,7 +126,7 @@ export async function importBpmnXml(
   };
 
   try {
-    return { graph: RichGraph.parse(graph), warnings, skipped };
+    return { graph: RichGraph.parse(graph), warnings, skipped, skippedNames: Object.fromEntries(skippedNames) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new BpmnImportError([`internal graph validation failed: ${message}`]);

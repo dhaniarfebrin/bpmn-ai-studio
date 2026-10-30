@@ -24,7 +24,7 @@ const Element = z.object({
   attributes: ElementAttributes,
   eventDefinition: z.enum([
     'message', 'timer', 'signal', 'error', 'escalation',
-    'conditional', 'link', 'terminate', 'compensate',
+    'conditional', 'link', 'terminate', 'compensate', 'cancel',
   ]).optional(),
   timer: z.object({
     type: z.enum(['duration', 'date', 'cycle']),
@@ -45,6 +45,18 @@ const Element = z.object({
   calledElement: z.string().optional(),
   isForCompensation: z.boolean().optional(),
   triggeredByEvent: z.boolean().optional(),
+  // Start event of an event subprocess: false = non-interrupting (absent = interrupting).
+  isInterrupting: z.boolean().optional(),
+  // Id of the message, signal, error or escalation (see `messages`, `signals`, `errors`,
+  // `escalations`) the event, send/receive task or message flow points to.
+  ref: z.string().optional(),
+  // Script task: the script body and its language (e.g. "javascript").
+  script: z.string().optional(),
+  scriptFormat: z.string().optional(),
+  // Event-based gateway: starts a new instance, and whether it waits for one event (Exclusive,
+  // the default) or for all of them (Parallel, only with instantiate).
+  instantiate: z.boolean().optional(),
+  eventGatewayType: z.enum(['Exclusive', 'Parallel']).optional(),
   transaction: z.object({
     method: z.enum(['##Compensate', '##Image', '##WebService']).optional(),
     protocol: z.string().optional(),
@@ -68,6 +80,8 @@ const Flow = z.object({
   condition: z.string().optional(),
   default: z.boolean().optional(),
   description: z.string().optional(),
+  // Message flow: id of the message it carries (see `messages`).
+  ref: z.string().optional(),
   ext: Ext.optional(),
 });
 
@@ -92,6 +106,7 @@ const Lane = z.object({
   parentLaneId: z.string().optional(),
   role: z.string().optional(),
   responsibilities: z.array(z.string()).optional(),
+  description: z.string().optional(),
   ext: Ext.optional(),
 });
 
@@ -115,6 +130,8 @@ const Process = z.object({
   name: z.string(),
   kind: z.enum(['process', 'collaboration']),
   goal: z.string().optional(),
+  // Documentation of the diagram's (first) process.
+  description: z.string().optional(),
   // Id of the bpmn:process itself (the key an engine deploys it under), while the graph has no
   // pool. Once it has one the process belongs to a pool and the id is that pool's `processId`.
   processId: z.string().optional(),
@@ -123,8 +140,13 @@ const Process = z.object({
   ext: Ext.optional(),
 });
 
-// Root-level content of bpmn:definitions that is not a process or collaboration
-// (messages, signals, errors, escalations, other roots).
+// Root elements events, tasks and message flows point to (`ref`). `code` is the error or
+// escalation code an engine matches on. `ext` is the root's own engine data.
+const NamedRoot = z.object({ id: z.string(), name: z.string(), ext: Ext.optional() });
+const CodedRoot = NamedRoot.extend({ code: z.string().optional() });
+
+// Root-level content of bpmn:definitions that is not a process, collaboration or one of the
+// roots above (other roots, e.g. item definitions and resources).
 const Definitions = z.object({
   roots: z.array(ExtObject).optional(),
   raw: z.array(XmlFragment).optional(),
@@ -146,6 +168,10 @@ export const RichGraph = z.object({
   lanes: z.array(Lane).optional(),
   elements: z.array(Element),
   flows: z.array(Flow),
+  messages: z.array(NamedRoot).optional(),
+  signals: z.array(NamedRoot).optional(),
+  errors: z.array(CodedRoot).optional(),
+  escalations: z.array(CodedRoot).optional(),
   // Data of the bpmn:collaboration element; the processes keep their own.
   collaborationExt: Ext.optional(),
   definitions: Definitions.optional(),
@@ -158,6 +184,7 @@ export type RichGraphElement = z.infer<typeof Element>;
 export type RichGraphFlow = z.infer<typeof Flow>;
 export type RichGraphPool = z.infer<typeof Pool>;
 export type RichGraphLane = z.infer<typeof Lane>;
+export type RichGraphRoot = z.infer<typeof CodedRoot>;
 export type RichGraphEditEntry = z.infer<typeof EditEntry>;
 export type RichGraphMeta = z.infer<typeof Meta>;
 export type RichGraphProcess = z.infer<typeof Process>;

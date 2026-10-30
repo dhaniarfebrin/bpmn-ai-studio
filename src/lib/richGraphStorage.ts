@@ -9,7 +9,8 @@ const newerKeys = new Set<string>();
 
 /**
  * Moves any v1 data to v2 first (storageMigrate, every diagram), then reads v2. A diagram from a newer
- * build loads as null and locks writes.
+ * build loads as null and locks writes. A graph in the v0.4.0 shape is migrated to the first-class
+ * standard fields (migrateOwnedFields) and saved back.
  */
 export function loadRichGraph(): RichGraphType | null {
   const port = getStoragePort();
@@ -19,6 +20,14 @@ export function loadRichGraph(): RichGraphType | null {
   const read = readGraph(port, scopedKey);
   if (read.newer) newerKeys.add(key);
   else newerKeys.delete(key);
+  // Rewrite a migrated graph once, under the same savedAt, so the next load finds it in the new shape.
+  if (read.migrated && read.graph && !isTabStale()) {
+    try {
+      writeGraph(port, scopedKey, read.graph, read.savedAt ?? '');
+    } catch {
+      // The migrated graph is still shown; it is migrated again at the next load.
+    }
+  }
   return read.graph;
 }
 

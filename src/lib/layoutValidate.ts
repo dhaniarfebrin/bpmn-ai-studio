@@ -1,4 +1,5 @@
 import { BpmnModdle } from 'bpmn-moddle';
+import { isSubprocessType } from './graphSchema';
 import { overlappingEdges } from './layoutValidate/edgeOverlap';
 
 export type LayoutIssue = { code: string; message: string; subject?: string };
@@ -114,7 +115,7 @@ function collectSemantics(defs: Loose): Semantics {
       if (type.startsWith('bpmn:Data') || type === 'bpmn:TextAnnotation' || type === 'bpmn:Group') continue;
       if (el.id) nodes.set(el.id, type);
       if (Array.isArray(el.flowElements)) {
-        if ((type === 'bpmn:SubProcess' || type === 'bpmn:Transaction') && el.id) {
+        if (isSubprocessType(type) && el.id) {
           for (const child of el.flowElements as Loose[]) {
             if (child?.id) subprocessParent.set(child.id, el.id);
           }
@@ -290,7 +291,7 @@ export async function validateLayoutXml(xml: string, options: LayoutOptions = {}
   for (const edge of edges) {
     const excluded = new Set([edge.source, edge.target].filter((v): v is string => !!v));
     const ownContainer = (shape: ShapeRec): boolean => {
-      if (sem.nodes.get(shape.elId) !== 'bpmn:SubProcess' && sem.nodes.get(shape.elId) !== 'bpmn:Transaction') return false;
+      if (!isSubprocessType(sem.nodes.get(shape.elId) ?? '')) return false;
       return [edge.source, edge.target].some(
         (id) => id !== undefined && (id === shape.elId || crossesOwnContainer(sem.subprocessParent, id, shape.elId)),
       );
@@ -315,7 +316,8 @@ export async function validateLayoutXml(xml: string, options: LayoutOptions = {}
   // nested DI planes have no parent bounds to compare, but children must not overlap
   // each other within their own plane.
   for (const subShape of shapes) {
-    if (sem.nodes.get(subShape.elId) !== 'bpmn:SubProcess') continue;
+    const subType = sem.nodes.get(subShape.elId);
+    if (subType !== 'bpmn:SubProcess' && subType !== 'bpmn:AdHocSubProcess') continue;
     const allChildren = shapes.filter(
       (shape) =>
         sem.subprocessParent.get(shape.elId) === subShape.elId &&

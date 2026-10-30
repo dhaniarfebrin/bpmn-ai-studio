@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
 import {
   ZoomIn,
@@ -17,7 +17,7 @@ import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
-import { fitCanvas } from './canvasSync';
+import { fitCanvas, refitIfCovered } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { ExportLossyModal } from '@/components/ExportLossyModal';
@@ -25,8 +25,13 @@ import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
+import { EngineTarget } from './EngineTarget';
+import { Notice } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
+
+// Matches the width transition of the properties panel below (duration-300).
+const PANEL_SLIDE_MS = 320;
 
 export function BpmnCanvas() {
   // Re-render on locale change; the module-level t reads the same locale.
@@ -45,7 +50,7 @@ export function BpmnCanvas() {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
 
-  const { importBpmnFile, ensureModelerTarget } = useBpmnModeler();
+  const { importBpmnFile, ensureModelerTarget, syncPlaceholders } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
@@ -62,6 +67,22 @@ export function BpmnCanvas() {
   const togglePropertiesPanel = useAppStore(
     (state) => state.togglePropertiesPanel
   );
+
+  // The canvas area changes width when the properties panel slides in or out: once the slide ends,
+  // re-measure, and fit again only if an element ended up under the floating chrome; a zoom the user
+  // chose is kept otherwise.
+  const lastPanelState = useRef(propertiesPanelCollapsed);
+  useEffect(() => {
+    if (lastPanelState.current === propertiesPanelCollapsed) return;
+    lastPanelState.current = propertiesPanelCollapsed;
+    const timer = window.setTimeout(() => {
+      if (!modelerRef.current || !canvasRef.current) return;
+      canvasRef.current.resized();
+      refitIfCovered(modelerRef.current);
+      updateZoomLevel();
+    }, PANEL_SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [propertiesPanelCollapsed, canvasRef, modelerRef, updateZoomLevel]);
 
   const handleZoomIn = () => {
     if (canvasRef.current) {
@@ -94,6 +115,8 @@ export function BpmnCanvas() {
 
   const handleExportBpmn = async () => {
     if (!modelerRef.current) return;
+    // Steps added by hand since the last render have no placeholders yet: give them theirs first.
+    await syncPlaceholders();
     // The file would miss settings the user was told about but did not dismiss: ask once.
     if (unseenLossy) {
       setIsExportLossyOpen(true);
@@ -176,38 +199,45 @@ export function BpmnCanvas() {
           aria-label={t('canvas.importFileLabel')}
         />
 
-        {/* Import warnings */}
+        <EngineTarget />
+
+        {/* Import warnings, in the notice stack under the engine card */}
         {(bpmnImportWarnings.length > 0 || lossyLine) && (
-          <div className="absolute top-16 left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
-            <div className="flex-1 space-y-0.5">
-              {lossyLine && (
-                <div className="font-medium" data-testid="engine-lossy-warning">
-                  {lossyLine}
-                </div>
-              )}
-              {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
-                <div key={index} className="truncate">
-                  {warning}
-                </div>
-              ))}
-              {bpmnImportWarnings.length > 3 && (
-                <div className="text-amber-800">
-                  {t('canvas.moreWarnings', { n: bpmnImportWarnings.length - 3 })}
-                </div>
-              )}
-            </div>
-            <button
-              onClick={dismissBanner}
-              className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
-              aria-label={t('canvas.dismissWarnings')}
+          <Notice order={3}>
+            <div
+              className="flex w-full items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm"
+              data-testid="import-banner"
             >
-              &times;
-            </button>
-          </div>
+              <div className="flex-1 space-y-0.5">
+                {lossyLine && (
+                  <div className="font-medium" data-testid="engine-lossy-warning">
+                    {lossyLine}
+                  </div>
+                )}
+                {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
+                  <div key={index} className="truncate">
+                    {warning}
+                  </div>
+                ))}
+                {bpmnImportWarnings.length > 3 && (
+                  <div className="text-amber-800">
+                    {t('canvas.moreWarnings', { n: bpmnImportWarnings.length - 3 })}
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={dismissBanner}
+                className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
+                aria-label={t('canvas.dismissWarnings')}
+              >
+                &times;
+              </button>
+            </div>
+          </Notice>
         )}
 
         {/* Zoom Controls Toolbar */}
-        <div className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+        <div data-testid="zoom-toolbar" className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
           <button
             onClick={handleZoomIn}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
@@ -291,10 +321,10 @@ export function BpmnCanvas() {
         </div>
       </div>
 
-      {/* Official bpmn-js Properties Panel - Collapsible */}
+      {/* Official bpmn-js Properties Panel - Collapsible. The top strip belongs to the floating header. */}
       <div
         className={`
-          relative border-l border-slate-200 overflow-hidden
+          relative flex flex-col bg-white pt-14 border-l border-slate-200 overflow-hidden
           transition-all duration-300 ease-in-out
           ${
             propertiesPanelCollapsed
@@ -305,7 +335,7 @@ export function BpmnCanvas() {
       >
         <div
           ref={propertiesPanelRef}
-          className="w-80 h-full bg-white overflow-y-auto"
+          className="w-80 min-h-0 flex-1 bg-white overflow-y-auto"
         />
       </div>
 
