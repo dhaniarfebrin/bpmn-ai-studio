@@ -8,7 +8,7 @@ type GraphShape = {
 
 const readGraph = (page: import('@playwright/test').Page) =>
   page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   ) as Promise<GraphShape>;
 
 const box = (page: import('@playwright/test').Page, id: string) =>

@@ -22,6 +22,7 @@ async function openWithoutKey(page: Page) {
       }),
     );
     localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');
@@ -55,7 +56,7 @@ test('without an API key, a template loads with its lanes and no model call', as
   await expect
     .poll(() =>
       page.evaluate(
-        () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null')?.graph.process.name,
+        () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph.process.name,
       ),
     )
     .toBe('Leave request');

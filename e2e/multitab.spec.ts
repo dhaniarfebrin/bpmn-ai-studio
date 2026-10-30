@@ -57,9 +57,11 @@ test('a stale tab never writes into the diagram another tab switched to', async 
 
   const read = (key: string) => other.evaluate((k) => localStorage.getItem(k), key);
   expect(await read(`bpmn-studio.richGraph.v1@${yId}`)).toBeNull();
+  expect(await read(`bpmn-studio.richGraph.v2@${yId}`)).toBeNull();
   expect(await read(`bpmn-studio.chat.v1@${yId}`)).toBeNull();
   expect(await read(`bpmn-studio.graphSnapshots.v1@${yId}`)).toBeNull();
   expect(await read(draftKey)).toBe('sentinel-draft');
   // The request was aborted, so X did not receive the result either.
   expect(await read('bpmn-studio.richGraph.v1')).toBeNull();
+  expect(await read('bpmn-studio.richGraph.v2')).toBeNull();
 });

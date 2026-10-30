@@ -434,4 +434,9 @@ export const id: Record<keyof typeof en, string> = {
   'dialog.tidyDiscard.confirm': 'Buang lalu rapikan',
   // B0: unnamed gateway in a warning
   'semantic.unnamed': 'tanpa nama',
+  // X0.5: storage schema v2
+  'storage.newerVersion':
+    'Diagram ini dibuat oleh versi app yang lebih baru. Diagram tidak ditampilkan dan tidak diubah; buka di versi yang lebih baru, atau mulai diagram baru.',
+  'workspace.backupNewer':
+    'Cadangan ini dibuat oleh versi app yang lebih baru. Perbarui app, lalu impor lagi.',
 };

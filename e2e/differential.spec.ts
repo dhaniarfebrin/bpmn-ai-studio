@@ -72,7 +72,7 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   await page.setInputFiles('input[type=file]', scenario.fixture);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
   // A diagram never arranged by hand gets a fresh layout (a full import) on a structural edit.
   // Mark it arranged, as a manual move would, so these scenarios keep exercising the in-place patch.

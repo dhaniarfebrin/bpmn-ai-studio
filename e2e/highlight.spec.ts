@@ -63,7 +63,7 @@ test('a pool added and then renamed is marked, and restore shows no marks', asyn
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const before = await chatLength(page);

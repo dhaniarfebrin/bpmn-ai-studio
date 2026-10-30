@@ -407,7 +407,7 @@ Single semantic path — user prompt → LLM returns a full RichGraph JSON → n
 - `layoutConnections` then routes only connections that still lack DI waypoints; laid-out edges keep their worker waypoints.
 - Persistence happens only after a successful render; `meta.updatedAt` and `meta.editHistory` are written by the app, not the model.
 - The chat only ever displays `richGraph.description` — element metadata stays internal.
-- On page reload, the app restores the active diagram from `localStorage`. The default diagram keeps the original keys (`bpmn-studio.richGraph.v1`, `bpmn-studio.chat.v1`, `bpmn-studio.graphSnapshots.v1`, `bpmn-studio.canvasDraft.v1`); every other diagram uses the same key with an `@<diagramId>` suffix, and the diagram list lives in `bpmn-studio.workspace.v1`.
+- On page reload, the app restores the active diagram from `localStorage`. The default diagram keeps the unsuffixed keys (`bpmn-studio.richGraph.v2` and `bpmn-studio.graphSnapshots.v2` for the graph and undo snapshots, `bpmn-studio.chat.v1`, `bpmn-studio.canvasDraft.v1`); the v0.3.x `*.richGraph.v1` and `*.graphSnapshots.v1` keys are kept for rollback and read as a fallback (a diagram without extension data is written to both richGraph versions, one with it to v2 only); every other diagram uses the same key with an `@<diagramId>` suffix, and the diagram list lives in `bpmn-studio.workspace.v1`.
 
 ## Incremental apply and kill switches
 

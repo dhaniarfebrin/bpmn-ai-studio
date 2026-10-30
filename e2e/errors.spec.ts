@@ -3,7 +3,7 @@ import { MOCK_BASE_URL, importCoverage, openApp, send } from './helpers';
 
 const promptBox = 'textarea[placeholder^="Describe"]';
 const storedGraph = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v1'));
+  page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'));
 
 test('a 401 shows the key message with the provider name', async ({ page }) => {
   await openApp(page);
@@ -52,6 +52,7 @@ test('a prompt sent before the canvas mounts still renders', async ({ page }) =>
       }),
     );
     localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   }, MOCK_BASE_URL);
   await page.goto('/');

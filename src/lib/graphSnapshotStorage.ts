@@ -1,11 +1,13 @@
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
+import { getStoragePort, type StoragePort } from './storagePort';
+import { SCHEMA_VERSION, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, hasNewerKey } from './storageSchema';
 import { isTabStale, scopedKey } from './workspace';
 
-const STORAGE_KEY = 'bpmn-studio.graphSnapshots.v1';
 const MAX_SNAPSHOTS = 5;
 
 export type GraphSnapshot = {
-  version: 1;
+  // 1 for a snapshot read from the v1 key; every new one is 2.
+  version: 1 | 2;
   id: string;
   savedAt: string;
   label: string;
@@ -16,23 +18,15 @@ export type GraphSnapshot = {
 };
 
 type Persisted = {
-  version: 1;
+  version: number;
   snapshots: GraphSnapshot[];
 };
-
-function getStorage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function isSnapshot(value: unknown): value is GraphSnapshot {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<GraphSnapshot>;
   return (
-    candidate.version === 1 &&
+    (candidate.version === 1 || candidate.version === 2) &&
     typeof candidate.id === 'string' &&
     typeof candidate.savedAt === 'string' &&
     typeof candidate.label === 'string' &&
@@ -42,39 +36,54 @@ function isSnapshot(value: unknown): value is GraphSnapshot {
   );
 }
 
-function readSnapshots(): GraphSnapshot[] {
-  const storage = getStorage();
-  if (!storage) return [];
+// A newer build owns the snapshots: show none, write none, remove nothing.
+function snapshotsAreNewer(port: StoragePort): boolean {
+  const key = scopedKey(SNAPSHOT_KEY_V2);
+  if (hasNewerKey(port, SNAPSHOT_KEY_V2, key)) return true;
+  // Only the head of the record is looked at: the list can be megabytes.
+  const version = /^\s*\{\s*"version"\s*:\s*(\d+)/.exec(port.get(key)?.slice(0, 64) ?? '')?.[1];
+  return version !== undefined && Number(version) > SCHEMA_VERSION;
+}
 
-  const raw = storage.getItem(scopedKey(STORAGE_KEY));
-  if (!raw) return [];
-
+function readKey(port: StoragePort, key: string, known: number, dropWhenCorrupt: boolean): GraphSnapshot[] | null {
+  const raw = port.get(key);
+  if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<Persisted>;
-    if (parsed.version !== 1 || !Array.isArray(parsed.snapshots)) {
-      storage.removeItem(scopedKey(STORAGE_KEY));
-      return [];
-    }
-    const snapshots = parsed.snapshots.filter(isSnapshot).slice(-MAX_SNAPSHOTS);
-    return snapshots;
+    if (parsed.version !== known || !Array.isArray(parsed.snapshots)) throw new Error('unreadable');
+    return parsed.snapshots.filter(isSnapshot).slice(-MAX_SNAPSHOTS);
   } catch {
-    storage.removeItem(scopedKey(STORAGE_KEY));
-    return [];
+    // v1 stays untouched for a rollback; only the v2 scratch copy is dropped.
+    if (dropWhenCorrupt) port.remove(key);
+    return null;
   }
 }
 
-function writeSnapshots(snapshots: GraphSnapshot[]): void {
-  const storage = getStorage();
-  if (!storage || isTabStale()) return;
+// v2 first; v1 only while v2 does not exist, so the history of a v0.3.x session carries over.
+function readSnapshots(): GraphSnapshot[] {
+  const port = getStoragePort();
+  if (!port || snapshotsAreNewer(port)) return [];
+  return (
+    readKey(port, scopedKey(SNAPSHOT_KEY_V2), SCHEMA_VERSION, true) ??
+    readKey(port, scopedKey(SNAPSHOT_KEY_V1), 1, false) ??
+    []
+  );
+}
 
-  const payload: Persisted = { version: 1, snapshots };
+// Snapshots are v2 only, never mirrored to v1: they hold the XML five times and doubling them would
+// eat the quota. A v0.3.x build after a rollback sees the v1 history from before the upgrade.
+function writeSnapshots(snapshots: GraphSnapshot[]): void {
+  const port = getStoragePort();
+  if (!port || isTabStale() || snapshotsAreNewer(port)) return;
+
+  const key = scopedKey(SNAPSHOT_KEY_V2);
   try {
-    storage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(payload));
+    port.set(key, JSON.stringify({ version: SCHEMA_VERSION, snapshots }));
   } catch {
     // A full local store should not block editing. Keep the newest snapshot and
     // retry once; if that fails, history is simply unavailable.
     try {
-      storage.setItem(scopedKey(STORAGE_KEY), JSON.stringify({ version: 1, snapshots: snapshots.slice(-1) }));
+      port.set(key, JSON.stringify({ version: SCHEMA_VERSION, snapshots: snapshots.slice(-1) }));
     } catch {
       // ignore
     }
@@ -108,7 +117,7 @@ export function pushGraphSnapshot(input: {
   }
 
   const snapshot: GraphSnapshot = {
-    version: 1,
+    version: SCHEMA_VERSION,
     id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     savedAt: new Date().toISOString(),
     label: input.label ?? '',
@@ -131,8 +140,11 @@ export function removeLatestGraphSnapshot(): number {
 }
 
 export function clearGraphSnapshots(): void {
-  if (isTabStale()) return;
-  getStorage()?.removeItem(scopedKey(STORAGE_KEY));
+  const port = getStoragePort();
+  if (!port || isTabStale() || snapshotsAreNewer(port)) return;
+  port.remove(scopedKey(SNAPSHOT_KEY_V2));
+  port.remove(scopedKey(SNAPSHOT_KEY_V1));
 }
 
-export const GRAPH_SNAPSHOT_STORAGE_KEY = STORAGE_KEY;
+export const GRAPH_SNAPSHOT_STORAGE_KEY = SNAPSHOT_KEY_V1;
+export const GRAPH_SNAPSHOT_STORAGE_KEY_V2 = SNAPSHOT_KEY_V2;

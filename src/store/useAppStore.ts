@@ -10,6 +10,7 @@ import {
   loadRichGraph,
   saveRichGraph,
   clearRichGraph as clearStoredRichGraph,
+  isRichGraphWriteBlocked,
   capEditHistory,
 } from '../lib/richGraphStorage';
 
@@ -170,7 +171,7 @@ export const useAppStore = create<AppState>()(
             : {
                 bpmnImportWarnings: [
                   ...state.bpmnImportWarnings,
-                  t('errors.storageFull'),
+                  t(isRichGraphWriteBlocked() ? 'storage.newerVersion' : 'errors.storageFull'),
                 ],
               }),
         }));
@@ -234,3 +235,5 @@ if (typeof window !== 'undefined') {
 // One-way link to i18n: the translator follows the persisted locale.
 setCurrentLocale(useAppStore.getState().locale);
 useAppStore.subscribe((state) => setCurrentLocale(state.locale));
+// A diagram a newer build wrote loads empty and is never saved over; say why, in the persisted language.
+if (isRichGraphWriteBlocked()) useAppStore.setState({ bpmnImportWarnings: [t('storage.newerVersion')] });

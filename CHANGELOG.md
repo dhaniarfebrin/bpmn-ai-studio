@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Changed
+
+- **Storage schema v2, copy-on-write.** Diagrams and undo snapshots are now saved under new keys (`bpmn-studio.richGraph.v2`, `bpmn-studio.graphSnapshots.v2`); the v0.3.x keys (`*.v1`) are kept and never deleted, so a rollback to v0.3.x still finds your diagram. A diagram without Camunda or other extension data is written to both versions; one with such data is written to v2 only, because a v0.3.x build would silently drop that data. A diagram written by a newer build than this one is shown as empty with a notice and is never saved over. An internal storage interface now fronts the browser storage (a later move to IndexedDB needs no change in the callers).
+- **Backups are version 2 only when needed.** A backup is still version 1 while no diagram holds extension data, and a v0.3.x app imports it. A version 2 backup is rejected by v0.3.x ("Not a BPMN AI Studio backup"), which is intended: importing it there would drop that data. This app imports both versions, and tells you when a backup comes from a newer app.
+- Rolling back to v0.3.x loses the undo snapshots made after the upgrade (they are v2 only), and an edit made in v0.3.x after a rollback replaces the v2 copy when the newer app is opened again, as the later save wins.
+
 ## [0.3.1] — 2026-10-29
 
 ### Fixed

@@ -8,7 +8,7 @@ const participantLabel = (page: Page, name: string) =>
   participants(page).locator(':scope > .djs-visual text', { hasText: name });
 
 const storedGraph = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph);
+  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
 
 const undoButton = (page: Page) => page.getByRole('button', { name: /^Undo last AI change/ });
 
@@ -19,7 +19,7 @@ test('an ambiguous request asks which pool, and a picked option renames that poo
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect(participants(page)).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
   const before = await storedGraph(page);
   const undoCount = await undoButton(page).count();

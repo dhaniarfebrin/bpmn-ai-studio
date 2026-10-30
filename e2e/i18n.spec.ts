@@ -28,6 +28,7 @@ test('the prompt is in Indonesian and switches to English in Settings', async ({
       }),
     );
     localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   }, MOCK_BASE_URL);
   await page.goto('/');

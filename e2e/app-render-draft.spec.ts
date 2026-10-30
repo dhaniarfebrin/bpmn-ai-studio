@@ -37,7 +37,7 @@ test('an import and an AI render never write a manual draft', async ({ page }) =
   await expect
     .poll(async () =>
       page.evaluate(() =>
-        JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.lanes?.some(
+        JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.lanes?.some(
           (lane: { name: string }) => lane.name === 'Legal',
         ),
       ),

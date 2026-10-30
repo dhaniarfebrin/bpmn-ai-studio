@@ -1,36 +1,34 @@
-import { RichGraph, EDIT_HISTORY_CAP, type RichGraph as RichGraphType, type RichGraphEditEntry } from './richGraphSchema';
+import { EDIT_HISTORY_CAP, type RichGraph as RichGraphType, type RichGraphEditEntry } from './richGraphSchema';
+import { getStoragePort } from './storagePort';
+import { GRAPH_KEY_V1, GRAPH_KEY_V2, hasNewerKey, readGraph, writeGraph } from './storageSchema';
 import { isTabStale, scopedKey, touchDiagram } from './workspace';
 
-const STORAGE_KEY = 'bpmn-studio.richGraph.v1';
+// Diagrams (by v2 key) a newer build wrote: this build shows nothing for them and never writes.
+const newerKeys = new Set<string>();
 
-type Persisted = {
-  version: 1;
-  savedAt: string;
-  graph: RichGraphType;
-};
-
+/** Reads v2, then v1 (see storageSchema.readGraph). A diagram from a newer build loads as null and locks writes. */
 export function loadRichGraph(): RichGraphType | null {
-  if (typeof localStorage === 'undefined') return null;
-  const raw = localStorage.getItem(scopedKey(STORAGE_KEY));
-  if (!raw) return null;
-  try {
-    const parsed: Persisted = JSON.parse(raw);
-    if (parsed.version !== 1) return null;
-    return RichGraph.parse(parsed.graph);
-  } catch {
-    return null;
-  }
+  const port = getStoragePort();
+  if (!port) return null;
+  const key = scopedKey(GRAPH_KEY_V2);
+  const read = readGraph(port, scopedKey);
+  if (read.newer) newerKeys.add(key);
+  else newerKeys.delete(key);
+  return read.graph;
+}
+
+/** True when a newer build wrote this diagram; saving or clearing it would destroy that data. */
+export function isRichGraphWriteBlocked(): boolean {
+  const port = getStoragePort();
+  const key = scopedKey(GRAPH_KEY_V2);
+  return newerKeys.has(key) || (!!port && hasNewerKey(port, GRAPH_KEY_V2, key));
 }
 
 export function saveRichGraph(graph: RichGraphType): boolean {
-  if (typeof localStorage === 'undefined' || isTabStale()) return false;
-  const payload: Persisted = {
-    version: 1,
-    savedAt: new Date().toISOString(),
-    graph,
-  };
+  const port = getStoragePort();
+  if (!port || isTabStale() || isRichGraphWriteBlocked()) return false;
   try {
-    localStorage.setItem(scopedKey(STORAGE_KEY), JSON.stringify(payload));
+    writeGraph(port, scopedKey, graph, new Date().toISOString());
     touchDiagram();
     return true;
   } catch {
@@ -38,9 +36,12 @@ export function saveRichGraph(graph: RichGraphType): boolean {
   }
 }
 
+// An explicit reset removes both versions; a v1 left behind would bring the old diagram back on load.
 export function clearRichGraph(): void {
-  if (typeof localStorage === 'undefined' || isTabStale()) return;
-  localStorage.removeItem(scopedKey(STORAGE_KEY));
+  const port = getStoragePort();
+  if (!port || isTabStale() || isRichGraphWriteBlocked()) return;
+  port.remove(scopedKey(GRAPH_KEY_V2));
+  port.remove(scopedKey(GRAPH_KEY_V1));
 }
 
 export function capEditHistory(entries: RichGraphEditEntry[]): RichGraphEditEntry[] {
@@ -56,4 +57,5 @@ export function appendEditEntry(graph: RichGraphType, entry: RichGraphEditEntry)
   };
 }
 
-export const RICH_GRAPH_STORAGE_KEY = STORAGE_KEY;
+export const RICH_GRAPH_STORAGE_KEY = GRAPH_KEY_V1;
+export const RICH_GRAPH_STORAGE_KEY_V2 = GRAPH_KEY_V2;
