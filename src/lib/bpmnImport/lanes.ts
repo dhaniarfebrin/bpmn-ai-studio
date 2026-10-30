@@ -1,5 +1,6 @@
 import type { RichGraphLane } from '../richGraphSchema';
 import type { ImportContext } from './context';
+import { documentationOf } from './documentation';
 import { list, ref, refs, text, type ModdleElement } from './xml';
 
 /**
@@ -32,11 +33,13 @@ export function parseLanes(ctx: ImportContext) {
         return;
       }
       usedLaneIds.add(id);
-      const ext = ctx.residual.of(lane);
+      const { description, keep } = documentationOf(lane);
+      const ext = ctx.residual.of(lane, undefined, keep);
       const graphLane: RichGraphLane = {
         id,
         name: text(lane, 'name') ?? '',
         order: siblingOrder,
+        ...(description === undefined ? {} : { description }),
         ...(scope.poolId ? { poolId: scope.poolId } : {}),
         ...(parentLaneId ? { parentLaneId } : {}),
         ...(ext ? { ext } : {}),

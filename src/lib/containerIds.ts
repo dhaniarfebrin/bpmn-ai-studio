@@ -1,5 +1,6 @@
 import { isNCName } from './extFormat';
 import type { RichGraph } from './richGraphSchema';
+import { rootEntries } from './rootElements';
 
 // Ids the renderer writes itself, next to the ones RichGraph owns.
 const RENDERER_IDS = ['Definitions_1', 'Collaboration_1', 'BPMNDiagram_1', 'BPMNPlane_1'];
@@ -20,6 +21,7 @@ export function reservedIds(graph: RichGraph): Set<string> {
   add(graph.process.processId);
   for (const pool of graph.pools ?? []) add(pool.processId);
   for (const root of graph.definitions?.roots ?? []) add(root.id);
+  for (const { root } of rootEntries(graph)) add(root.id);
   return ids;
 }
 
@@ -53,6 +55,7 @@ export function resolveContainerIds(graph: RichGraph): ContainerIds {
   const used = new Set<string>(RENDERER_IDS);
   for (const item of [...graph.elements, ...graph.flows, ...(graph.lanes ?? [])]) used.add(item.id);
   for (const root of graph.definitions?.roots ?? []) if (typeof root.id === 'string') used.add(root.id);
+  for (const { root } of rootEntries(graph)) used.add(root.id);
 
   const claim = (wanted: string | undefined): string | undefined => {
     if (wanted === undefined || wanted === '' || !isNCName(wanted) || used.has(wanted)) return undefined;

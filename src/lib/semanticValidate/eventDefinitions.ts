@@ -22,6 +22,7 @@ const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {
     escalation: true,
     terminate: true,
     compensate: true,
+    cancel: true,
   },
   'bpmn:IntermediateThrowEvent': {
     message: true,
@@ -45,6 +46,7 @@ const ALLOWED_DEFINITIONS: Record<string, Record<string, true>> = {
     escalation: true,
     conditional: true,
     compensate: true,
+    cancel: true,
   },
 };
 
@@ -92,6 +94,16 @@ export function checkEventDefinitions(ctx: RuleContext): void {
           { elementId: element.id },
         ),
       );
+    }
+    if (element.eventDefinition === 'cancel' && element.type === 'bpmn:EndEvent') {
+      const host = element.subprocessId === undefined ? undefined : elementById.get(element.subprocessId);
+      if (host?.type !== 'bpmn:Transaction') {
+        issues.push(
+          issue('cancel-outside-transaction', 'error', `${element.id} cancel end event must be inside a transaction`, {
+            elementId: element.id,
+          }),
+        );
+      }
     }
     if (element.eventDefinition === 'timer' && !element.timer?.value?.trim()) {
       issues.push(

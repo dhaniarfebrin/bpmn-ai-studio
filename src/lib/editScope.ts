@@ -17,6 +17,9 @@ const FROZEN_FIELDS = [
   'timer',
   'loop',
   'text',
+  'ref',
+  'script',
+  'scriptFormat',
 ] as const;
 
 // Drift is measured against what the model was shown, read back the way its

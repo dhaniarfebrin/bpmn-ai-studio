@@ -2,6 +2,7 @@ import { resolveContainerIds } from './containerIds';
 import { canonicalExt, sameEngineData } from './extDigest';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
+import { ROOT_LISTS } from './rootElements';
 
 export type GraphOp =
   | { kind: 'create-element'; element: RichGraphElement }
@@ -11,16 +12,24 @@ export type GraphOp =
   | { kind: 'remove-flow'; id: string }
   | { kind: 'update-flow'; id: string; patch: Partial<RichGraphFlow> };
 
-// Fields whose change is meaningful for rendering/re-import. `meta`, `description`
-// and `layout` are deliberately ignored: they must never cause a re-render. `ext` (engine data)
-// is compared as data, never described: a summary says "engine settings changed", not what they hold.
+// Fields whose change is meaningful for rendering/re-import. `meta` and `layout` are deliberately
+// ignored: they must never cause a re-render. `description` is the element's documentation.
+// `ext` (engine data) is compared as data, never described: a summary says "engine settings
+// changed", not what they hold.
 const ELEMENT_FIELDS = [
   'type',
   'name',
   'label',
+  'description',
   'laneId',
   'attributes',
   'eventDefinition',
+  'ref',
+  'script',
+  'scriptFormat',
+  'isInterrupting',
+  'instantiate',
+  'eventGatewayType',
   'timer',
   'loop',
   'text',
@@ -35,7 +44,7 @@ const ELEMENT_FIELDS = [
   'cancelActivity',
   'ext',
 ] as const;
-const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'condition', 'default', 'ext'] as const;
+const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'description', 'ref', 'condition', 'default', 'ext'] as const;
 
 // Canonical form so arrays/records compare by value, not identity.
 export function canonical(value: unknown): string {
@@ -164,6 +173,7 @@ function containerEngineKey(graph: RichGraph): string {
     process: graph.process.ext,
     pools: holding(graph.pools ?? [], (pool) => ({ ext: pool.ext, processExt: pool.processExt })),
     lanes: holding(sortedLanes(graph), (lane) => lane.ext),
+    roots: ROOT_LISTS.map(({ key }) => holding(graph[key] ?? [], (root) => root.ext)),
     definitions: graph.definitions,
     docAttrs: graph.docAttrs,
     target: graph.target === 'none' ? undefined : graph.target,
@@ -178,7 +188,8 @@ export function containerEngineChanged(prev: RichGraph, next: RichGraph): boolea
 // Pools, lanes and process identity are outside GraphOp: a change to any of
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
-// Only fields the canvas renders count; descriptions and roles never re-render.
+// Only fields the canvas renders count; roles never re-render. Descriptions of containers are
+// documentation, so like names they are only in the key with names (they never move a shape).
 // The process name renders only without pools (the pool name wins otherwise).
 // Without names the key is the container structure: renaming keeps every shape
 // where it is, so manual positions can be restored after the re-render.
@@ -196,6 +207,7 @@ function containerKey(graph: RichGraph, withNames: boolean): string {
       name: name(pool.name),
       blackBox: pool.blackBox === true,
       processId: ids.processes[i],
+      description: name(pool.description ?? ''),
     })),
     lanes: sortedLanes(graph).map((lane) => ({
       id: lane.id,
@@ -203,10 +215,16 @@ function containerKey(graph: RichGraph, withNames: boolean): string {
       order: lane.order,
       poolId: lane.poolId,
       parentLaneId: lane.parentLaneId,
+      description: name(lane.description ?? ''),
     })),
+    // Root elements are shared by every shape that points to one: an edit to them is a container edit.
+    roots: ROOT_LISTS.map(({ key }) =>
+      (graph[key] ?? []).map((root) => ({ id: root.id, name: name(root.name), code: name((root as { code?: string }).code ?? '') })),
+    ),
     process: {
       id: graph.process.id,
       name: hasPools ? undefined : name(graph.process.name),
+      description: name(graph.process.description ?? ''),
       kind: graph.process.kind,
       processId: hasPools ? undefined : ids.process,
     },
@@ -222,7 +240,7 @@ export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolea
   return containerKey(prev, false) === containerKey(next, false);
 }
 
-// diffGraphs ignores fields that never render (descriptions, roles, goals).
+// diffGraphs ignores fields that never render (roles, goals).
 // Those are still real edits, so compare everything the model can edit. The
 // model's own summary (`description`) is not content.
 // stripForEdit drops the engine data, which is an edit too when it differs: an edit that only

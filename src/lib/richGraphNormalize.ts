@@ -1,7 +1,8 @@
 import type { RichGraph, RichGraphLane } from './richGraphSchema';
-import { ARTIFACT_TYPES } from './graphSchema';
+import { ARTIFACT_TYPES, isSubprocessType } from './graphSchema';
 import { reservedIds } from './containerIds';
 import { addPoolForBlackBoxes } from './richGraphBlackBox';
+import { refListOf, rootEntries, type RootListKey } from './rootElements';
 
 export interface NormalizeWarning {
   code: string;
@@ -303,7 +304,7 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     const parentId = element.subprocessId;
     if (parentId === undefined) continue;
     const parent = elementById.get(parentId);
-    if (parent !== undefined && (parent.type === 'bpmn:SubProcess' || parent.type === 'bpmn:Transaction') && parent.id !== element.id) {
+    if (parent !== undefined && isSubprocessType(parent.type) && parent.id !== element.id) {
       continue;
     }
     delete element.subprocessId;
@@ -438,6 +439,71 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
       code: 'link-unpaired',
       message: `link ${name}: ${kind} event`,
     });
+  }
+
+  // 10. Root references: only an event with a message, signal, error or escalation definition, a
+  // send or receive task and a message flow can point to a root, and it must be one of the right kind.
+  const rootKinds = new Map<string, RootListKey>();
+  for (const { key, root } of rootEntries(graph)) if (!rootKinds.has(root.id)) rootKinds.set(root.id, key);
+  const checkRef = (label: string, item: { ref?: string }, expected: RootListKey | undefined) => {
+    if (item.ref === undefined) return;
+    const found = rootKinds.get(item.ref);
+    const problem =
+      expected === undefined
+        ? 'it cannot point to a root element'
+        : found === undefined
+          ? `there is no ${expected.slice(0, -1)} with that id`
+          : found === expected
+            ? undefined
+            : `it must be a ${expected.slice(0, -1)}, not a ${found.slice(0, -1)}`;
+    if (problem === undefined) return;
+    warnings.push({ code: 'ref-invalid', message: `${label}: ref ${item.ref} removed, ${problem}` });
+    delete item.ref;
+  };
+  for (const element of graph.elements) checkRef(`element ${element.id}`, element, refListOf(element));
+  for (const flow of graph.flows) checkRef(`flow ${flow.id}`, flow, flow.kind === 'message' ? 'messages' : undefined);
+
+  // 11. A blank description or script is no documentation: the file would not hold it either.
+  for (const item of [...graph.elements, ...graph.flows, ...(graph.lanes ?? []), ...(graph.pools ?? []), graph.process]) {
+    if (item.description !== undefined && item.description.trim() === '') delete item.description;
+  }
+  for (const element of graph.elements) if (element.script === '') delete element.script;
+
+  // 12. Fields that only make sense on one kind of element; the defaults are not stored.
+  for (const element of graph.elements) {
+    const label = `element ${element.id}`;
+    if (element.type !== 'bpmn:ScriptTask' && (element.script !== undefined || element.scriptFormat !== undefined)) {
+      delete element.script;
+      delete element.scriptFormat;
+      warnings.push({ code: 'script-misplaced', message: `${label}: script removed, ${element.type} is not a script task` });
+    }
+    if (element.isInterrupting !== undefined) {
+      const parent = element.subprocessId === undefined ? undefined : elementById.get(element.subprocessId);
+      const eventSubprocessStart = element.type === 'bpmn:StartEvent' && parent?.triggeredByEvent === true;
+      if (element.isInterrupting === false && !eventSubprocessStart) {
+        warnings.push({ code: 'interrupting-misplaced', message: `${label}: isInterrupting removed, it is not the start of an event subprocess` });
+      } else if (element.isInterrupting === false && (element.eventDefinition === 'error' || element.eventDefinition === 'compensate')) {
+        warnings.push({ code: 'interrupting-forced', message: `${label}: an ${element.eventDefinition} start always interrupts, isInterrupting removed` });
+      }
+      // Absent means interrupting; only a non-interrupting start is stored.
+      if (element.isInterrupting !== false || !eventSubprocessStart || element.eventDefinition === 'error' || element.eventDefinition === 'compensate') {
+        delete element.isInterrupting;
+      }
+    }
+    if (element.type !== 'bpmn:EventBasedGateway') {
+      if (element.instantiate !== undefined || element.eventGatewayType !== undefined) {
+        warnings.push({ code: 'gateway-flag-misplaced', message: `${label}: instantiate and eventGatewayType removed, ${element.type} is not an event-based gateway` });
+        delete element.instantiate;
+        delete element.eventGatewayType;
+      }
+    } else {
+      if (element.instantiate === false) delete element.instantiate;
+      if (element.eventGatewayType === 'Exclusive') delete element.eventGatewayType;
+      if (element.eventGatewayType === 'Parallel' && !element.instantiate) {
+        delete element.eventGatewayType;
+        warnings.push({ code: 'gateway-flag-misplaced', message: `${label}: a parallel event-based gateway must instantiate, eventGatewayType removed` });
+      }
+    }
   }
 
   return { graph, warnings };

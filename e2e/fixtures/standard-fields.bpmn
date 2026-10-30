@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Defs_fields">
+  <bpmn:message id="Message_1" name="Request" />
+  <bpmn:error id="Error_1" name="Rejected" errorCode="REJ" />
+  <bpmn:process id="Process_fields" isExecutable="false">
+    <bpmn:documentation>Handles a request.</bpmn:documentation>
+    <bpmn:startEvent id="start_fields" name="Request received">
+      <bpmn:messageEventDefinition id="med" messageRef="Message_1" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="task_review" name="Review request" default="flow_ok">
+      <bpmn:documentation>Check the request.</bpmn:documentation>
+    </bpmn:userTask>
+    <bpmn:scriptTask id="task_calc" name="Calculate" scriptFormat="javascript">
+      <bpmn:script>var total = 1 + 2;</bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:endEvent id="end_ok" name="Done" />
+    <bpmn:endEvent id="end_rejected" name="Rejected">
+      <bpmn:errorEventDefinition id="eed" errorRef="Error_1" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow_1" sourceRef="start_fields" targetRef="task_review" />
+    <bpmn:sequenceFlow id="flow_ok" name="ok" sourceRef="task_review" targetRef="task_calc" />
+    <bpmn:sequenceFlow id="flow_reject" name="reject" sourceRef="task_review" targetRef="end_rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${rejected}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_done" sourceRef="task_calc" targetRef="end_ok" />
+  </bpmn:process>
+</bpmn:definitions>

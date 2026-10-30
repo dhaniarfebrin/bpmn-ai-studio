@@ -1,4 +1,4 @@
-import { ARTIFACT_TYPES, type NodeType } from './graphSchema';
+import { ARTIFACT_TYPES, isSubprocessType, type NodeType } from './graphSchema';
 import { CELL_SIZE, nodeBounds, type Bounds } from './coordSystem';
 
 const PAD = 50;
@@ -17,16 +17,40 @@ export type RenderGraph = {
   hasCollaboration: boolean;
   // Id of the process written when the diagram has one (no pool, or a single pool); `Process_1` when absent.
   processId?: string;
+  // Documentation of the process written for `processId` (the first process of the diagram).
+  processDescription?: string;
+  // Root elements the nodes and message flows point to.
+  roots?: {
+    messages?: { id: string; name: string }[];
+    signals?: { id: string; name: string }[];
+    errors?: { id: string; name: string; code?: string }[];
+    escalations?: { id: string; name: string; code?: string }[];
+  };
   // `participantId` / `processId`: what is written for the pool; `Participant_N` / `Process_N` (N = position) when absent.
-  pools: { id: string; name: string; blackBox?: boolean; participantId?: string; processId?: string }[];
-  lanes: { id: string; name: string; order: number; poolId?: string; parentLaneId?: string }[];
+  pools: {
+    id: string;
+    name: string;
+    description?: string;
+    blackBox?: boolean;
+    participantId?: string;
+    processId?: string;
+  }[];
+  lanes: { id: string; name: string; description?: string; order: number; poolId?: string; parentLaneId?: string }[];
   nodes: {
     id: string;
     type: NodeType;
     name?: string;
+    description?: string;
     laneId?: string;
     center: { x: number; y: number };
     scale: number;
+    // Id of the message, signal, error or escalation the event, send/receive task points to.
+    ref?: string;
+    script?: string;
+    scriptFormat?: string;
+    isInterrupting?: boolean;
+    instantiate?: boolean;
+    eventGatewayType?: 'Exclusive' | 'Parallel';
     eventDefinition?:
       | 'message'
       | 'timer'
@@ -36,7 +60,8 @@ export type RenderGraph = {
       | 'conditional'
       | 'link'
       | 'terminate'
-      | 'compensate';
+      | 'compensate'
+      | 'cancel';
     timer?: { type: 'duration' | 'date' | 'cycle'; value: string };
     loop?: {
       type: 'standard' | 'sequential' | 'parallel';
@@ -64,6 +89,8 @@ export type RenderGraph = {
     to: string;
     kind: 'sequence' | 'message' | 'association';
     label?: string;
+    description?: string;
+    ref?: string;
     default?: boolean;
     condition?: string;
   }[];
@@ -75,6 +102,8 @@ type Edge = {
   targetId: string;
   kind: 'sequence' | 'message' | 'association';
   label?: string;
+  description?: string;
+  ref?: string;
   condition?: string;
 };
 
@@ -97,30 +126,49 @@ function flowsToEdges(graph: RenderGraph): Edge[] {
     targetId: f.to,
     kind: f.kind,
     label: f.label,
+    description: f.description,
+    ref: f.ref,
     condition: f.condition,
   }));
 }
 
+function participantXml(id: string, name: string, processRef: string | undefined, description?: string): string {
+  const head = `    <bpmn:participant id="${id}" name="${esc(name)}"${processRef ? ` processRef="${processRef}"` : ''}`;
+  const doc = docChildren(description);
+  return doc.length ? `${head}>\n      ${doc[0]}\n    </bpmn:participant>` : `${head} />`;
+}
+
+// `<bpmn:documentation>` as the first child of an element, when there is text to write.
+function docChildren(description: string | undefined): string[] {
+  return description?.trim() ? [`<bpmn:documentation>${esc(description)}</bpmn:documentation>`] : [];
+}
+
+const refAttr = (name: string, id: string | undefined) => (id ? ` ${name}="${esc(id)}"` : '');
+
 function r(n: number) { return Math.round(n); }
 
-function processXml(id: string, semantics: string, flows: string): string {
+function processXml(id: string, semantics: string, flows: string, description?: string): string {
+  const doc = docChildren(description).map((child) => `    ${child}`);
   return `  <bpmn:process id="${id}" isExecutable="false">
-${[semantics, flows].filter(Boolean).join('\n')}
+${[...doc, semantics, flows].filter(Boolean).join('\n')}
   </bpmn:process>`;
 }
 
 function buildLaneSetXml(
   id: string,
-  sortedLanes: { id: string; name: string; parentLaneId?: string }[],
+  sortedLanes: { id: string; name: string; description?: string; parentLaneId?: string }[],
   laneNodeMap: Map<string, string[]>,
 ): string {
   const renderLane = (
-    lane: { id: string; name: string; parentLaneId?: string },
+    lane: { id: string; name: string; description?: string; parentLaneId?: string },
     depth: number,
   ): string => {
     const indent = '      '.repeat(depth + 1);
-    const refs = (laneNodeMap.get(lane.id) ?? [])
-      .map(nodeId => `${indent}  <bpmn:flowNodeRef>${nodeId}</bpmn:flowNodeRef>`)
+    const refs = [
+      ...docChildren(lane.description),
+      ...(laneNodeMap.get(lane.id) ?? []).map(nodeId => `<bpmn:flowNodeRef>${nodeId}</bpmn:flowNodeRef>`),
+    ]
+      .map(child => `${indent}  ${child}`)
       .join('\n');
     const children = sortedLanes.filter(child => child.parentLaneId === lane.id);
     const childXml = children.length
@@ -162,8 +210,14 @@ function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
 }
 
 // Root-level definitions: one dataStore per reference, one category per group.
-function rootExtrasXml(nodes: RenderGraph['nodes']): string {
+function rootExtrasXml(nodes: RenderGraph['nodes'], roots: RenderGraph['roots']): string {
   const out: string[] = [];
+  const named = (tag: string, root: { id: string; name: string }, extra = '') =>
+    `  <bpmn:${tag} id="${esc(root.id)}"${root.name ? ` name="${esc(root.name)}"` : ''}${extra} />`;
+  for (const root of roots?.messages ?? []) out.push(named('message', root));
+  for (const root of roots?.signals ?? []) out.push(named('signal', root));
+  for (const root of roots?.errors ?? []) out.push(named('error', root, refAttr('errorCode', root.code)));
+  for (const root of roots?.escalations ?? []) out.push(named('escalation', root, refAttr('escalationCode', root.code)));
   for (const n of nodes) {
     if (n.type === 'bpmn:DataStoreReference') {
       out.push(`  <bpmn:dataStore id="DataStore_${n.id}"${n.name ? ` name="${esc(n.name)}"` : ''} />`);
@@ -221,7 +275,10 @@ function eventDefinitionXml(n: RenderGraph['nodes'][number]): string {
   if (n.eventDefinition === 'conditional') {
     return `<bpmn:conditionalEventDefinition id="ConditionalDef_${n.id}"><bpmn:condition xsi:type="bpmn:tFormalExpression">${esc(n.condition ?? '')}</bpmn:condition></bpmn:conditionalEventDefinition>`;
   }
-  return `<bpmn:${n.eventDefinition}EventDefinition id="${n.eventDefinition}Def_${n.id}" />`;
+  const refName = { message: 'messageRef', signal: 'signalRef', error: 'errorRef', escalation: 'escalationRef' }[
+    n.eventDefinition as string
+  ];
+  return `<bpmn:${n.eventDefinition}EventDefinition id="${n.eventDefinition}Def_${n.id}"${refName ? refAttr(refName, n.ref) : ''} />`;
 }
 
 function loopXml(loop: NonNullable<RenderGraph['nodes'][number]['loop']>): string {
@@ -267,7 +324,14 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
   const tag = typeToXmlTag(n.type);
   const called = n.type === 'bpmn:CallActivity' && n.calledElement ? ` calledElement="${esc(n.calledElement)}"` : '';
   const compensation = n.isForCompensation ? ' isForCompensation="true"' : '';
-  const attrs = ` id="${n.id}"${name}${called}${compensation}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const message = n.type === 'bpmn:SendTask' || n.type === 'bpmn:ReceiveTask' ? refAttr('messageRef', n.ref) : '';
+  const script = n.type === 'bpmn:ScriptTask' ? refAttr('scriptFormat', n.scriptFormat) : '';
+  const interrupting = n.type === 'bpmn:StartEvent' && n.isInterrupting === false ? ' isInterrupting="false"' : '';
+  const eventGateway =
+    n.type === 'bpmn:EventBasedGateway'
+      ? `${n.instantiate ? ' instantiate="true"' : ''}${n.eventGatewayType === 'Parallel' ? ' eventGatewayType="Parallel"' : ''}`
+      : '';
+  const attrs = ` id="${n.id}"${name}${called}${compensation}${message}${script}${interrupting}${eventGateway}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
   const isEvent =
     n.type === 'bpmn:StartEvent' ||
     n.type === 'bpmn:EndEvent' ||
@@ -278,26 +342,25 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
 }
 
 function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
-  if (kind === 'association') {
-    return `    <bpmn:association id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}" />`;
-  }
-  if (kind === 'message') {
-    return `    <bpmn:messageFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${e.label ? ` name="${esc(e.label)}"` : ''} />`;
-  }
-  const head = `    <bpmn:sequenceFlow id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${e.label ? ` name="${esc(e.label)}"` : ''}`;
-  if (!e.condition) return `${head} />`;
-  return `${head}>\n      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${esc(e.condition)}</bpmn:conditionExpression>\n    </bpmn:sequenceFlow>`;
+  const tag = kind === 'association' ? 'association' : kind === 'message' ? 'messageFlow' : 'sequenceFlow';
+  const name = kind === 'association' || !e.label ? '' : ` name="${esc(e.label)}"`;
+  const message = kind === 'message' ? refAttr('messageRef', e.ref) : '';
+  const head = `    <bpmn:${tag} id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${name}${message}`;
+  const children = [
+    ...docChildren(e.description),
+    ...(kind === 'sequence' && e.condition
+      ? [`<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${esc(e.condition)}</bpmn:conditionExpression>`]
+      : []),
+  ];
+  if (children.length === 0) return `${head} />`;
+  return `${head}>\n${children.map(child => `      ${child}`).join('\n')}\n    </bpmn:${tag}>`;
 }
 
 // Container of a node: its subprocess. A boundary event lives in its host's scope.
 // Dangling or non-subprocess references fall back to the process level (fail open).
 function containerResolver(nodes: RenderGraph['nodes']) {
   const byId = new Map(nodes.map(n => [n.id, n] as const));
-  const subIds = new Set(
-    nodes
-      .filter(n => n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction')
-      .map(n => n.id),
-  );
+  const subIds = new Set(nodes.filter(n => isSubprocessType(n.type)).map(n => n.id));
   const containerId = (n: RenderGraph['nodes'][number]): string | null => {
     if (n.attachedTo) {
       // A boundary event is a flow element of its host's scope. For a task inside a
@@ -312,7 +375,8 @@ function containerResolver(nodes: RenderGraph['nodes']) {
 
 function subProcessXml(n: RenderGraph['nodes'][number], inner: string, defaultFlowId?: string): string {
   const name = n.name ? ` name="${esc(n.name)}"` : '';
-  const tag = n.type === 'bpmn:Transaction' ? 'bpmn:transaction' : 'bpmn:subProcess';
+  const tag =
+    n.type === 'bpmn:Transaction' ? 'bpmn:transaction' : n.type === 'bpmn:AdHocSubProcess' ? 'bpmn:adHocSubProcess' : 'bpmn:subProcess';
   const transaction = n.type === 'bpmn:Transaction'
     ? `${n.transaction?.method ? ` method="${esc(n.transaction.method)}"` : ''}${n.transaction?.protocol ? ` protocol="${esc(n.transaction.protocol)}"` : ''}`
     : '';
@@ -358,15 +422,19 @@ function emitSemantics(
     for (const n of nodes) {
       if (emitted.has(n.id) || containerId(n) !== container) continue;
       emitted.add(n.id);
-      let xml =
-        n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction'
-          ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
-          : nodeSemanticXml(n, defaults.get(n.id));
-      if (n.loop && (n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction' || n.type === 'bpmn:CallActivity' || n.type.endsWith('Task'))) {
+      let xml = isSubprocessType(n.type)
+        ? subProcessXml(n, emitContainer(n.id), defaults.get(n.id))
+        : nodeSemanticXml(n, defaults.get(n.id));
+      if (n.loop && (isSubprocessType(n.type) || n.type === 'bpmn:CallActivity' || n.type.endsWith('Task'))) {
         xml = appendChild(xml, loopXml(n.loop));
+      }
+      if (n.type === 'bpmn:ScriptTask' && n.script) {
+        xml = appendChild(xml, `<bpmn:script>${esc(n.script)}</bpmn:script>`);
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
       xml = prependChildren(xml, flowRefs.get(n.id) ?? []);
+      // The documentation comes before incoming and outgoing.
+      xml = prependChildren(xml, docChildren(n.description));
       out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
     }
     for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));
@@ -376,7 +444,10 @@ function emitSemantics(
   return emitContainer(null);
 }
 
-// Flagged flows count only when leaving a gateway; several flags resolve to the smallest id.
+// Flagged flows count only when leaving a gateway or an activity; several flags resolve to the smallest id.
+const canHaveDefault = (type: string): boolean =>
+  /Gateway$/.test(type) || type.endsWith('Task') || type === 'bpmn:CallActivity' || isSubprocessType(type);
+
 function defaultFlowIds(graph: RenderGraph): Map<string, string> {
   const flagged = new Map<string, string[]>();
   for (const f of graph.flows) {
@@ -387,7 +458,7 @@ function defaultFlowIds(graph: RenderGraph): Map<string, string> {
   }
   const out = new Map<string, string>();
   for (const n of graph.nodes) {
-    if (!/Gateway$/.test(n.type)) continue;
+    if (!canHaveDefault(n.type)) continue;
     const ids = flagged.get(n.id);
     if (!ids || !ids.length) continue;
     out.set(n.id, [...ids].sort()[0]);
@@ -399,7 +470,7 @@ function defaultFlowIds(graph: RenderGraph): Map<string, string> {
 function nodeShapeEl(n: RenderGraph['nodes'][number], bmap: Map<string, Bounds>): string {
   const b = bmap.get(n.id);
   if (!b) return '';
-  const extra = n.type === 'bpmn:SubProcess' || n.type === 'bpmn:Transaction' ? ' isExpanded="true"' : '';
+  const extra = isSubprocessType(n.type) ? ' isExpanded="true"' : '';
   return shapeEl(`Shape_${n.id}`, n.id, b, extra);
 }
 
@@ -409,7 +480,7 @@ function applyContainerBounds(nodes: RenderGraph['nodes'], bmap: Map<string, Bou
   const { containerId } = containerResolver(nodes);
 
   for (const sub of nodes) {
-    if (sub.type !== 'bpmn:SubProcess' && sub.type !== 'bpmn:Transaction') continue;
+    if (!isSubprocessType(sub.type)) continue;
     const own = bmap.get(sub.id);
     if (!own) continue;
     const bs = [
@@ -480,7 +551,7 @@ export function graphToXml(input: RenderGraph): string {
   const bmap = new Map<string, Bounds>();
   for (const n of graph.nodes) bmap.set(n.id, nodeBounds(n.type, n.center, n.scale));
   applyContainerBounds(graph.nodes, bmap);
-  const rootExtras = rootExtrasXml(graph.nodes);
+  const rootExtras = rootExtrasXml(graph.nodes, graph.roots);
 
   // A lone black box is a collaboration too: without it the pool and its name would be lost.
   if (graph.pools.length >= 2 || graph.pools[0]?.blackBox) return buildMultiPool(graph, edges, bmap, rootExtras);
@@ -500,7 +571,7 @@ function buildSimple(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bounds
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  return wrap('', processXml(processId, semantics, ''), processId, shapes, edgesXml, rootExtras);
+  return wrap('', processXml(processId, semantics, '', graph.processDescription), processId, shapes, edgesXml, rootExtras);
 }
 
 function computeLaneBoundaries(
@@ -609,8 +680,8 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  const collab = `  <bpmn:collaboration id="${collabId}">\n    <bpmn:participant id="${participantId}" name="${esc(poolName)}" processRef="${processId}" />\n  </bpmn:collaboration>`;
-  return wrap(collab, processXml(processId, semantics, ''), collabId, shapes, edgesXml, rootExtras);
+  const collab = `  <bpmn:collaboration id="${collabId}">\n${participantXml(participantId, poolName, processId, graph.pools[0]?.description)}\n  </bpmn:collaboration>`;
+  return wrap(collab, processXml(processId, semantics, '', graph.processDescription), collabId, shapes, edgesXml, rootExtras);
 }
 
 // Two or more pools: one collaboration, one process per pool, cross-pool flows as message flows.
@@ -689,7 +760,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
       // No process: a participant of its own, one row high, as wide as the other pools.
       const participantId = pool.participantId ?? `Participant_${index}`;
       participantRef.set(pool.id, participantId);
-      participants.push(`    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" />`);
+      participants.push(participantXml(participantId, pool.name, undefined, pool.description));
       const bounds: Bounds = {
         x: globalMinX - POOL_HEADER,
         y: Math.round((laneOffset * 4 + 2) * CELL_SIZE - BLACK_BOX_HEIGHT / 2),
@@ -719,13 +790,11 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
       buildLaneSetXml(`LaneSet_${index}`, sortedLanes, laneNodeMap),
       emitSemantics(poolNodes, poolFlows, defaults),
     ].join('\n');
-    processBlocks.push(processXml(processId, semantics, ''));
+    processBlocks.push(processXml(processId, semantics, '', index === firstProcessIndex ? graph.processDescription : undefined));
 
     const participantId = pool.participantId ?? `Participant_${index}`;
     participantRef.set(pool.id, participantId);
-    participants.push(
-      `    <bpmn:participant id="${participantId}" name="${esc(pool.name)}" processRef="${processId}" />`,
-    );
+    participants.push(participantXml(participantId, pool.name, processId, pool.description));
 
     const laneCount = Math.max(sortedLanes.length, 1);
     const bandTop = (laneOffset * 4 + 2) * CELL_SIZE - BAND_HALF_PX;

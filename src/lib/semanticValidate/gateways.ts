@@ -9,7 +9,7 @@ const GATEWAY_TYPES: Record<string, true> = {
 };
 
 export function checkGateways(ctx: RuleContext): void {
-  const { issues, elements, flows } = ctx;
+  const { issues, elements, flows, elementById } = ctx;
 
   // 7. Gateways need both directions; a one-out exclusive/event-based gateway
   // has no decision to make and usually means a branch was dropped.
@@ -21,7 +21,33 @@ export function checkGateways(ctx: RuleContext): void {
     const outgoing = flows.filter(
       (flow) => flow.from === element.id && flow.kind !== 'association',
     ).length;
-    if (incoming === 0) {
+    if (element.type === 'bpmn:EventBasedGateway') {
+      // An event-based gateway waits for one of the events that follow it: catch events and
+      // receive tasks only. One that starts an instance is the start of the process: nothing enters it.
+      for (const flow of flows) {
+        if (flow.from !== element.id || flow.kind === 'association' || flow.kind === 'message') continue;
+        const target = elementById.get(flow.to);
+        const catches = target?.type === 'bpmn:IntermediateCatchEvent' && target.eventDefinition !== 'link';
+        if (target && !catches && target.type !== 'bpmn:ReceiveTask') {
+          issues.push(
+            issue(
+              'event-gateway-target',
+              'error',
+              `${element.id} event-based gateway leads to ${target.type} ${target.id}; it must lead to a catch event or a receive task`,
+              { elementId: element.id, flowId: flow.id },
+            ),
+          );
+        }
+      }
+      if (element.instantiate && incoming > 0) {
+        issues.push(
+          issue('event-gateway-instantiate', 'error', `${element.id} event-based gateway instantiates the process but has an incoming flow`, {
+            elementId: element.id,
+          }),
+        );
+      }
+    }
+    if (incoming === 0 && !(element.type === 'bpmn:EventBasedGateway' && element.instantiate)) {
       issues.push(
         issue('gateway-no-in', 'error', `${element.id} gateway has no incoming flow`, {
           elementId: element.id,

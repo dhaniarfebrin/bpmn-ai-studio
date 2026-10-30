@@ -81,9 +81,17 @@ describe('OWNED', () => {
   it('answers per type and property', () => {
     expect(isOwned('bpmn:UserTask', 'name')).toBe(true);
     expect(isOwned('bpmn:UserTask', 'extensionElements')).toBe(false);
-    expect(isOwned('bpmn:UserTask', 'documentation')).toBe(false);
+    expect(isOwned('bpmn:UserTask', 'documentation')).toBe(true);
+    expect(isOwned('bpmn:Collaboration', 'documentation')).toBe(false);
     expect(isOwned('bpmn:ExclusiveGateway', 'default')).toBe(true);
-    expect(isOwned('bpmn:Task', 'default')).toBe(false);
+    expect(isOwned('bpmn:Task', 'default')).toBe(true);
+    expect(isOwned('bpmn:ScriptTask', 'script')).toBe(true);
+    expect(isOwned('bpmn:UserTask', 'script')).toBe(false);
+    expect(isOwned('bpmn:Message', 'name')).toBe(true);
+    expect(isOwned('bpmn:Error', 'errorCode')).toBe(true);
+    expect(isOwned('bpmn:MessageEventDefinition', 'messageRef')).toBe(true);
+    expect(isOwned('bpmn:SendTask', 'messageRef')).toBe(true);
+    expect(isOwned('bpmn:StartEvent', 'isInterrupting')).toBe(true);
     expect(isOwned('bpmn:EventBasedGateway', 'default')).toBe(false);
     expect(isOwned('bpmn:Unknown', 'name')).toBe(false);
   });

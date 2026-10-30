@@ -1,3 +1,4 @@
+import { ROOT_LISTS } from '../rootElements';
 import { issue, type RuleContext } from './context';
 
 export function checkIds(ctx: RuleContext): void {
@@ -20,6 +21,7 @@ export function checkIds(ctx: RuleContext): void {
     seen.set(id, label);
   };
   claim(graph.process.id, 'process');
+  for (const { key } of ROOT_LISTS) for (const root of graph[key] ?? []) claim(root.id, `${key.slice(0, -1)} ${root.id}`);
   for (const pool of pools) claim(pool.id, `pool ${pool.id}`);
   for (const lane of lanes) claim(lane.id, `lane ${lane.id}`);
   for (const element of elements) claim(element.id, `${element.type} ${element.id}`);

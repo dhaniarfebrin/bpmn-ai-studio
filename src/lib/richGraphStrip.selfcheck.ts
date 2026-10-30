@@ -74,10 +74,10 @@ assert.deepEqual(
 );
 assert.equal(stripped.meta.editHistory.length, 0, 'edit history emptied');
 
-// No layout / description / attributes.custom anywhere on elements.
+// No layout / attributes.custom anywhere on elements; the description (documentation) stays.
 for (const element of stripped.elements) {
   assert.equal('layout' in element, false, `${element.id} has no layout`);
-  assert.equal('description' in element, false, `${element.id} has no description`);
+  assert.equal(element.description, input.elements.find((item) => item.id === element.id)?.description, `${element.id} keeps its description`);
   assert.equal('custom' in (element.attributes ?? {}), false, `${element.id} has no attributes.custom`);
   assert.equal(element.attributes?.assignee, `user-${element.id.slice(1)}`, 'other attributes kept');
   assert.equal(element.attributes?.duration, `PT${Number(element.id.slice(1)) + 1}H`, 'duration kept');
@@ -101,12 +101,12 @@ assert.deepEqual(
 // Input untouched.
 assert.equal(JSON.stringify(input), before, 'input not mutated');
 
-// Payload reduction >= 30%.
+// Payload reduction >= 25% (layout, custom attributes and meta; descriptions are sent).
 const beforeSize = before.length;
 const afterSize = JSON.stringify(stripped).length;
 assert.ok(
-  afterSize <= beforeSize * 0.7,
-  `payload should shrink >=30%: ${beforeSize} -> ${afterSize} (${(100 - (afterSize / beforeSize) * 100).toFixed(1)}%)`,
+  afterSize <= beforeSize * 0.75,
+  `payload should shrink >=25%: ${beforeSize} -> ${afterSize} (${(100 - (afterSize / beforeSize) * 100).toFixed(1)}%)`,
 );
 
 console.log('richGraphStrip selfcheck PASS');

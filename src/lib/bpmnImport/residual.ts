@@ -28,10 +28,11 @@ type Body = Omit<Ext, 'nested'>;
  *   for an expression inside one of them (`eventDefinitions[0].condition`,
  *   `loopCharacteristics.loopCardinality`). The data and store declarations a
  *   reference points to are `dataObjectRef` / `dataStoreRef`.
- * Everything is `undefined` when empty.
+ * `keep` names owned properties of `raw` itself that stay in `props` all the same (a
+ * `documentation` that cannot become a `description`). Everything is `undefined` when empty.
  */
 export interface Residuals {
-  of(raw: ModdleElement, extra?: Record<string, ModdleElement | undefined>): Ext | undefined;
+  of(raw: ModdleElement, extra?: Record<string, ModdleElement | undefined>, keep?: readonly string[]): Ext | undefined;
   /** Root elements the exporter does not regenerate, as moddle-JSON; `report` gets what cannot be kept. */
   definitions(rootElements: ModdleElement[], report: (message: string) => void): Definitions | undefined;
   /** Namespaces (`{prefix: uri}`, '' for the default one) and attributes of `bpmn:definitions`. */
@@ -58,8 +59,18 @@ const STANDARD_NAMESPACES = new Set([
 ]);
 const DEFAULT_TARGET_NAMESPACE = 'http://bpmn.io/schema/bpmn';
 
-// The exporter regenerates these roots from the elements that use them.
-const REGENERATED_ROOTS = new Set(['bpmn:Process', 'bpmn:Collaboration', 'bpmn:Category', 'bpmn:DataStore']);
+// The exporter regenerates these roots from the elements that use them, or RichGraph keeps them
+// in its own lists (`messages`, `signals`, `errors`, `escalations`).
+const REGENERATED_ROOTS = new Set([
+  'bpmn:Process',
+  'bpmn:Collaboration',
+  'bpmn:Category',
+  'bpmn:DataStore',
+  'bpmn:Message',
+  'bpmn:Signal',
+  'bpmn:Error',
+  'bpmn:Escalation',
+]);
 
 // Children RichGraph owns, and which of their properties hold an owned expression.
 const OWNED_CHILDREN = ['eventDefinitions', 'loopCharacteristics', 'conditionExpression'];
@@ -184,7 +195,7 @@ export async function createResiduals(
   visit(root);
   await Promise.all(pending);
 
-  const body = (element: ModdleElement & Described): Body | undefined => {
+  const body = (element: ModdleElement & Described, keep: readonly string[] = []): Body | undefined => {
     const out: Body = {};
 
     const attrs = attrsOf(element);
@@ -195,7 +206,7 @@ export async function createResiduals(
     for (const property of properties(element)) {
       const name = property.name;
       if (name === 'extensionElements' || !Object.hasOwn(element, name)) continue;
-      if (isOwned(element.$type, name)) continue;
+      if (isOwned(element.$type, name) && !keep.includes(name)) continue;
       if (name in defaults && element[name] === defaults[name]) continue;
       const json = toJson(element[name], property.isReference === true);
       if (json === undefined || (Array.isArray(json) && json.length === 0)) continue;
@@ -248,8 +259,8 @@ export async function createResiduals(
     return nested;
   };
 
-  const of: Residuals['of'] = (element, extra = {}) => {
-    const out: Ext = { ...body(element) };
+  const of: Residuals['of'] = (element, extra = {}, keep) => {
+    const out: Ext = { ...body(element, keep) };
     const nested = nestedOf(element, extra);
     if (!isEmpty(nested)) out.nested = nested;
     return isEmpty(out) ? undefined : out;

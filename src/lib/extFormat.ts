@@ -148,20 +148,22 @@ export const Ext = ExtBody.extend({
 });
 export type Ext = z.infer<typeof Ext>;
 
-const FLOW_ELEMENT = ['id', 'categoryValueRef'];
+const FLOW_ELEMENT = ['id', 'categoryValueRef', 'documentation'];
 const FLOW_NODE = [...FLOW_ELEMENT, 'incoming', 'outgoing'];
-const ACTIVITY = [...FLOW_NODE, 'name', 'loopCharacteristics', 'isForCompensation'];
+const ACTIVITY = [...FLOW_NODE, 'name', 'loopCharacteristics', 'isForCompensation', 'default'];
 const GATEWAY = [...FLOW_NODE, 'name'];
 const DEFAULTABLE_GATEWAY = [...GATEWAY, 'default'];
 const EVENT = [...FLOW_NODE, 'name', 'eventDefinitions'];
-const SEQUENCE_FLOW = ['id', 'name', 'sourceRef', 'targetRef', 'conditionExpression'];
+const SEQUENCE_FLOW = ['id', 'documentation', 'name', 'sourceRef', 'targetRef', 'conditionExpression'];
 const SCOPE = ['flowElements', 'artifacts'];
 
 /**
  * Moddle properties RichGraph maps today (importer in `bpmnImport/*`, exporter in
  * `graphToXml.ts`), per moddle type. Residual = everything else, so
- * residual and owned never overlap. `documentation` and `extensionElements` are
- * deliberately absent: they stay in `ext` until first-class fields take them.
+ * residual and owned never overlap. `extensionElements` is deliberately absent: it stays in
+ * `ext`. `documentation` is owned by every type that has a `description` (the importer keeps it
+ * in `ext` only when it cannot be a plain text: several entries, or a format or id of its own).
+ * The `documentation` of a process that is not the diagram's first one is kept in `ext` too.
  * `incoming`/`outgoing` are listed because the exporter regenerates them. The `name` of a
  * Process and of a DataObject is not: the exporter writes neither (the process name RichGraph
  * has is the diagram's title, the data object's name is its reference's), so each stays in `ext`.
@@ -169,7 +171,7 @@ const SCOPE = ['flowElements', 'artifacts'];
  * expressions) have entries too.
  */
 export const OWNED: Readonly<Record<string, readonly string[] | undefined>> = {
-  'bpmn:StartEvent': EVENT,
+  'bpmn:StartEvent': [...EVENT, 'isInterrupting'],
   'bpmn:EndEvent': EVENT,
   'bpmn:IntermediateThrowEvent': EVENT,
   'bpmn:IntermediateCatchEvent': EVENT,
@@ -177,38 +179,45 @@ export const OWNED: Readonly<Record<string, readonly string[] | undefined>> = {
   'bpmn:Task': ACTIVITY,
   'bpmn:UserTask': ACTIVITY,
   'bpmn:ServiceTask': ACTIVITY,
-  'bpmn:ScriptTask': ACTIVITY,
+  'bpmn:ScriptTask': [...ACTIVITY, 'scriptFormat', 'script'],
   'bpmn:ManualTask': ACTIVITY,
-  'bpmn:SendTask': ACTIVITY,
-  'bpmn:ReceiveTask': ACTIVITY,
+  'bpmn:SendTask': [...ACTIVITY, 'messageRef'],
+  'bpmn:ReceiveTask': [...ACTIVITY, 'messageRef'],
   'bpmn:BusinessRuleTask': ACTIVITY,
   'bpmn:CallActivity': [...ACTIVITY, 'calledElement'],
   'bpmn:SubProcess': [...ACTIVITY, ...SCOPE, 'triggeredByEvent'],
   'bpmn:Transaction': [...ACTIVITY, ...SCOPE, 'method', 'protocol'],
+  'bpmn:AdHocSubProcess': [...ACTIVITY, ...SCOPE],
   'bpmn:ExclusiveGateway': DEFAULTABLE_GATEWAY,
   'bpmn:InclusiveGateway': DEFAULTABLE_GATEWAY,
   'bpmn:ComplexGateway': DEFAULTABLE_GATEWAY,
-  'bpmn:EventBasedGateway': GATEWAY,
+  'bpmn:EventBasedGateway': [...GATEWAY, 'instantiate', 'eventGatewayType'],
   'bpmn:ParallelGateway': GATEWAY,
   'bpmn:DataObjectReference': [...FLOW_ELEMENT, 'name', 'dataObjectRef'],
   'bpmn:DataStoreReference': [...FLOW_ELEMENT, 'name', 'dataStoreRef'],
-  'bpmn:TextAnnotation': ['id', 'text'],
-  'bpmn:Group': ['id', 'categoryValueRef'],
+  'bpmn:TextAnnotation': ['id', 'documentation', 'text'],
+  'bpmn:Group': FLOW_ELEMENT,
   'bpmn:SequenceFlow': SEQUENCE_FLOW,
-  'bpmn:MessageFlow': ['id', 'name', 'sourceRef', 'targetRef'],
-  'bpmn:Association': ['id', 'sourceRef', 'targetRef'],
-  'bpmn:Lane': ['id', 'name', 'flowNodeRef', 'childLaneSet'],
+  'bpmn:MessageFlow': ['id', 'documentation', 'name', 'sourceRef', 'targetRef', 'messageRef'],
+  'bpmn:Association': ['id', 'documentation', 'sourceRef', 'targetRef'],
+  'bpmn:Lane': ['id', 'documentation', 'name', 'flowNodeRef', 'childLaneSet'],
   'bpmn:LaneSet': ['id', 'lanes'],
   'bpmn:Collaboration': ['id', 'name', 'participants', 'messageFlows', 'artifacts'],
   'bpmn:DataObject': ['id'],
   'bpmn:DataStore': ['id', 'name'],
-  'bpmn:Participant': ['id', 'name', 'processRef'],
-  'bpmn:Process': ['id', ...SCOPE, 'laneSets'],
+  'bpmn:Participant': ['id', 'documentation', 'name', 'processRef'],
+  'bpmn:Process': ['id', 'documentation', ...SCOPE, 'laneSets'],
+  // Root elements events, tasks and message flows point to (RichGraph `messages` ... `escalations`).
+  'bpmn:Message': ['id', 'name'],
+  'bpmn:Signal': ['id', 'name'],
+  'bpmn:Error': ['id', 'name', 'errorCode'],
+  'bpmn:Escalation': ['id', 'name', 'escalationCode'],
   // Nested children RichGraph owns.
-  'bpmn:MessageEventDefinition': ['id'],
-  'bpmn:SignalEventDefinition': ['id'],
-  'bpmn:ErrorEventDefinition': ['id'],
-  'bpmn:EscalationEventDefinition': ['id'],
+  'bpmn:MessageEventDefinition': ['id', 'messageRef'],
+  'bpmn:SignalEventDefinition': ['id', 'signalRef'],
+  'bpmn:ErrorEventDefinition': ['id', 'errorRef'],
+  'bpmn:EscalationEventDefinition': ['id', 'escalationRef'],
+  'bpmn:CancelEventDefinition': ['id'],
   'bpmn:TerminateEventDefinition': ['id'],
   'bpmn:CompensateEventDefinition': ['id'],
   'bpmn:LinkEventDefinition': ['id', 'name'],

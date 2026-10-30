@@ -247,10 +247,10 @@ assert.equal(
 );
 assert(participantRoundTrip.graph.flows.some((flow) => flow.id === 'm1' && flow.from === 'p1'), 'participant endpoint survives round-trip');
 
-const partialXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="ps"/><bpmn:task id="pt"/><bpmn:adHocSubProcess id="adhoc"/><bpmn:sequenceFlow id="pf1" sourceRef="ps" targetRef="pt"/><bpmn:sequenceFlow id="pf2" sourceRef="pt" targetRef="adhoc"/></bpmn:process></bpmn:definitions>`;
+const partialXml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d"><bpmn:process id="p"><bpmn:startEvent id="ps"/><bpmn:task id="pt"/><bpmn:choreographyTask id="adhoc"/><bpmn:sequenceFlow id="pf1" sourceRef="ps" targetRef="pt"/><bpmn:sequenceFlow id="pf2" sourceRef="pt" targetRef="adhoc"/></bpmn:process></bpmn:definitions>`;
 const partial = await importBpmnXml(partialXml, 'partial.bpmn');
 assert(
-  partial.skipped.some((entry) => entry.includes('adhoc') && entry.includes('AdHocSubProcess')),
+  partial.skipped.some((entry) => entry.includes('adhoc') && entry.includes('ChoreographyTask')),
   'unsupported node reported as skipped',
 );
 assert.deepEqual(

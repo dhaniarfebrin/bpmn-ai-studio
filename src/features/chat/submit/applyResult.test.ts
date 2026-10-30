@@ -119,7 +119,7 @@ describe('applyResult container-only changes', () => {
 
   it('an edit that never renders keeps the canvas and rebases the manual draft', async () => {
     const previous = base();
-    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Company', description: 'Sells goods' }] };
+    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Company', role: 'Sells goods' }] };
     const { ctx, sync } = setup(previous);
 
     const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
@@ -133,6 +133,17 @@ describe('applyResult container-only changes', () => {
     expect(sync.applied.commitGraph).not.toHaveBeenCalled();
     expect(saveCanvasDraftIfManual).toHaveBeenCalledOnce();
     expect(clearCanvasDraft).not.toHaveBeenCalled();
+  });
+
+  it('a pool description is documentation in the file, so it renders', async () => {
+    const previous = base();
+    const result = { ...base(), pools: [{ id: 'Pool_1', name: 'Company', description: 'Sells goods' }] };
+    const { ctx, sync } = setup(previous);
+
+    const outcome = await applyResult(ctx, { prompt: 'edit', baseGraph: previous, result }, sync);
+
+    expect(outcome.kind).toBe('applied');
+    expect(renderToModeler).toHaveBeenCalledOnce();
   });
 
   it('a pool rename over manual edits keeps positions instead of discarding them', async () => {
