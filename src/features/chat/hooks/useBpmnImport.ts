@@ -6,14 +6,15 @@ import {
   captureCanvasPositions,
   readXml,
   renderToModeler,
+  SemanticValidationError,
   restoreCanvasPositions,
   type DiagramTarget,
 } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
-import { withElementNames } from '@/lib/friendlyMessages';
+import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
+import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';
 import { adoptPendingTarget } from '@/lib/engineTarget';
@@ -24,7 +25,7 @@ import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
-import { getCurrentLocale, t } from '@/i18n';
+import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 
@@ -183,8 +184,19 @@ export function useBpmnImport({
       try {
         await replaceDiagram(imported.graph, t('snapshot.beforeImport', { file: fileName }));
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        // The banner the render left is about this file, which is not on the canvas: the error says it.
+        useAppStore.getState().setBpmnImportWarnings([]);
+        if (err instanceof SemanticValidationError) {
+          const shown = err.issues.slice(0, LOSSY_ITEMS_SHOWN).join('; ');
+          const issues =
+            err.issues.length > LOSSY_ITEMS_SHOWN
+              ? t('lossy.more', { items: shown, n: err.issues.length - LOSSY_ITEMS_SHOWN })
+              : shown;
+          setRenderError(t('errors.importBlocked', { file: fileName, issues }));
+        } else {
+          const message = err instanceof Error ? err.message : String(err);
+          setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        }
         throw err;
       }
 
@@ -194,38 +206,49 @@ export function useBpmnImport({
         imported.graph.target && imported.graph.target !== 'none'
           ? splitSkipped(imported.skipped)
           : { engine: [], other: imported.skipped };
-      reportEngineLossy(engine, imported.graph);
-      const skippedSummary = other.length
-        ? t('chat.skippedSummary', {
-            n: other.length,
-            items: `${other.slice(0, 3).join('; ')}${other.length > 3 ? '; …' : ''}`,
-          })
-        : '';
-      const summary = [
-        t('chat.importedSummary', {
-          file: fileName,
-          elements: imported.graph.elements.length,
-          flows: imported.graph.flows.length,
-        }),
-        ...imported.warnings,
-        skippedSummary,
-      ]
-        .filter(Boolean)
-        .join(' ');
+      reportEngineLossy(
+        engine.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames)),
+        imported.graph,
+      );
+      const otherShown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
+      // The user reads the interface language; the history the model gets stays English.
+      const summarize = () => {
+        const shown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
+        return [
+          t('chat.importedSummary', {
+            file: fileName,
+            elements: imported.graph.elements.length,
+            flows: imported.graph.flows.length,
+          }),
+          ...imported.warnings.map(
+            (warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`,
+          ),
+          other.length
+            ? t('chat.skippedSummary', {
+                n: other.length,
+                items: `${shown.slice(0, 3).join('; ')}${shown.length > 3 ? '; …' : ''}`,
+              })
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+      };
+      const summary = summarize();
+      const payload = withLocale('en', summarize);
 
       if (other.length > 0) {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...other.map((entry) =>
-            t('chat.skippedEntry', { entry: withElementNames(entry, imported.graph) }),
+          ...collapseRepeats(otherShown).map((entry) =>
+            t('chat.skippedEntry', { entry }),
           ),
         ]);
       }
 
       updateMessages((prev) => [
         ...prev,
-        { role: 'assistant', display: summary, payload: summary },
+        { role: 'assistant', display: summary, payload },
       ]);
       notifyCompletion({
         kind: 'import',

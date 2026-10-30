@@ -116,7 +116,7 @@ test('settings the app could not keep are shown, and asked about once before an 
   const banner = page.getByTestId('engine-lossy-warning');
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('Some Camunda 7 engine settings could not be kept');
-  await expect(banner).toContainText('imports is not preserved');
+  await expect(banner).toContainText('links to other files');
 
   // Not dismissed: the export asks first, and cancelling downloads nothing.
   await page.getByRole('button', { name: 'Export BPMN' }).click();

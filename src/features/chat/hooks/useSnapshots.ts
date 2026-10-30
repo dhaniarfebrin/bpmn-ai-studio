@@ -161,7 +161,7 @@ export function useSnapshots({
       ],
       confirmLabel: t('dialog.restore.confirm'),
       cancelLabel: t('common.keepCurrentDiagram'),
-      destructive: true,
+      // Not marked destructive: redo gives the replaced diagram back.
     });
     if (!ok) return;
 

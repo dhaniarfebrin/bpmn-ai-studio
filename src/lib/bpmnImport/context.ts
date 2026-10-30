@@ -26,6 +26,8 @@ export interface ImportContext {
   issues: string[];
   warnings: string[];
   skipped: string[];
+  // Names of the skipped elements by id, so a note can say "Review" instead of "Task_1".
+  skippedNames: Map<string, string>;
   fail: (message: string) => void;
   // Ids of unsupported elements and of the flows touching them, so that a
   // skip never escalates into a "missing element" failure.
@@ -54,6 +56,7 @@ export interface ImportContext {
 export function createImportContext(residual: Residuals): ImportContext {
   const issues: string[] = [];
   const skipped: string[] = [];
+  const skippedNames = new Map<string, string>();
   const skippedIds = new Set<string>();
   const elements: RichGraphElement[] = [];
   const elementById = new Map<string, RichGraphElement>();
@@ -64,11 +67,13 @@ export function createImportContext(residual: Residuals): ImportContext {
     issues,
     warnings: [],
     skipped,
+    skippedNames,
     fail,
     skippedIds,
     skippedFlowIds: new Set<string>(),
     skip: (raw, reason, ids) => {
       skipped.push(`${raw.$type} ${raw.id ?? '?'} skipped: ${reason}`);
+      if (raw.id && typeof raw.name === 'string' && raw.name.trim()) skippedNames.set(raw.id, raw.name.trim());
       if (raw.id) ids.add(raw.id);
     },
     pools: [],

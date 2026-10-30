@@ -76,6 +76,8 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
   await page.getByRole('button', { name: /^Undo last AI change/ }).click();
   const restoreDialog = page.getByRole('dialog');
   await expect(restoreDialog).toContainText('Restore previous diagram?');
+  // Restore can be redone, so it is not drawn as a destructive action.
+  await expect(restoreDialog.getByRole('button', { name: 'Restore diagram' })).not.toHaveClass(/bg-red-/);
   await restoreDialog.getByRole('button', { name: 'Restore diagram' }).click();
   await expect(restoreDialog).toBeHidden();
 
