@@ -38,6 +38,7 @@ function renderCard() {
       blockedMessage={null}
       lastFailedInput={null}
       onRetry={vi.fn()}
+      onDismissError={vi.fn()}
       onDismissRenderError={vi.fn()}
       onDismissBlocked={vi.fn()}
     />,

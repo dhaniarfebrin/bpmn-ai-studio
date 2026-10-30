@@ -548,4 +548,6 @@ export const id: Record<keyof typeof en, string> = {
   'skipped.defs.imports': 'tautan ke file lain',
   'skipped.defs.relationships': 'hubungan antar diagram',
   'skipped.defs.extensions': 'pengaturan tambahan',
+  // fix/ux-layout
+  'target.blocked.dismiss': 'Tutup pesan mesin',
 };

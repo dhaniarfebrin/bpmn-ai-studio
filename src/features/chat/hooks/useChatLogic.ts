@@ -380,6 +380,7 @@ export function useChatLogic() {
       attachImage,
       removeAttachment,
       setSelectedModel,
+      setError,
       setRenderError,
       setBlockedMessage,
       setLastFailedInput,

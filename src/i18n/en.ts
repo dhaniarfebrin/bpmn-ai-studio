@@ -533,4 +533,6 @@ export const en = {
   'skipped.defs.imports': 'links to other files',
   'skipped.defs.relationships': 'relationships between diagrams',
   'skipped.defs.extensions': 'extra settings',
+  // fix/ux-layout
+  'target.blocked.dismiss': 'Dismiss engine message',
 } as const;

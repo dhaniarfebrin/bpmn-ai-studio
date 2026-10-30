@@ -6,6 +6,8 @@ import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { BackupReminder } from '@/components/BackupReminder';
+import { CanvasOverlay } from '@/components/CanvasOverlay';
+import { NoticeProvider } from '@/components/notices';
 import { useCloseTabGuard } from '@/components/useCloseTabGuard';
 import { Button } from '@/components/ui/button';
 import {
@@ -55,6 +57,7 @@ function App() {
   return (
     <div className="relative h-screen w-full overflow-hidden bg-slate-100">
       <BpmnModelerProvider>
+        <NoticeProvider>
         {/* Full-bleed canvas */}
         <div className="absolute inset-0">
           <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
@@ -62,11 +65,13 @@ function App() {
           </Suspense>
         </div>
 
-        {/* Floating chat overlays (response panel + prompt card + lane modal) */}
-        <ChatWindow />
+        {/* Floating layer over the canvas area: notice stack on top, chat (response panel + prompt card) below */}
+        <CanvasOverlay>
+          <ChatWindow />
+        </CanvasOverlay>
 
         {/* Floating header — top-right: feedback, diagrams, settings */}
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+        <div className="absolute top-4 right-4 z-10 flex items-center gap-2" data-testid="app-header">
           {FEEDBACK_URL && (
             <button
               type="button"
@@ -141,6 +146,7 @@ function App() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        </NoticeProvider>
       </BpmnModelerProvider>
     </div>
   );

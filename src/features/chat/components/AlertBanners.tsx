@@ -10,6 +10,7 @@ interface AlertBannersProps {
   blockedMessage: string | null;
   lastFailedInput: string | null;
   onRetry: () => void;
+  onDismissError: () => void;
   onDismissRenderError: () => void;
   onDismissBlocked: () => void;
 }
@@ -20,6 +21,7 @@ export function AlertBanners({
   blockedMessage,
   lastFailedInput,
   onRetry,
+  onDismissError,
   onDismissRenderError,
   onDismissBlocked,
 }: AlertBannersProps) {
@@ -35,6 +37,13 @@ export function AlertBanners({
             <p className="text-sm text-red-900 font-medium">{error instanceof ModelFormatError ? t('chat.formatError') : t('chat.apiError')}</p>
             <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
           </div>
+          <button
+            type="button"
+            onClick={onDismissError}
+            className="text-red-600 hover:text-red-700 text-xs font-medium whitespace-nowrap"
+          >
+            {t('common.dismiss')}
+          </button>
         </div>
       )}
 
