@@ -3,6 +3,7 @@ import { persist, type PersistStorage } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
 import type { ModelOption } from '@/lib/providerModels';
 import { normalizeSavedModels } from '@/lib/modelCatalog';
+import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
@@ -83,6 +84,9 @@ interface AppState {
   routerBaseUrl: string;
   routerModels: ModelOption[];
   richGraph: RichGraph | null;
+  /** The engine picked for a diagram that does not exist yet; the first generated or loaded diagram takes it. */
+  pendingTarget: ExecutionTarget;
+  setPendingTarget: (target: ExecutionTarget) => void;
   bpmnImportWarnings: string[];
   /** Engine data the app could not keep that the user has not seen yet (see lib/engineLossy). */
   engineLossy: string[];
@@ -150,6 +154,8 @@ export const useAppStore = create<AppState>()(
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       richGraph: loadRichGraph(),
+      pendingTarget: 'none',
+      setPendingTarget: (target: ExecutionTarget) => set({ pendingTarget: target }),
       bpmnImportWarnings: [],
       engineLossy: [],
       engineLossySeen: [],
@@ -205,7 +211,7 @@ export const useAppStore = create<AppState>()(
       },
       clearRichGraph: () => {
         clearStoredRichGraph();
-        set({ richGraph: null });
+        set({ richGraph: null, pendingTarget: 'none' });
       },
       togglePropertiesPanel: () =>
         set((state) => ({
@@ -229,6 +235,8 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => {
         const {
           richGraph: _r,
+          pendingTarget: _pt,
+          setPendingTarget: _spt,
           setRichGraph: _s,
           clearRichGraph: _c,
           bpmnImportWarnings: _w,
@@ -249,7 +257,7 @@ export const useAppStore = create<AppState>()(
           setAssistantBusy: _sab,
           ...rest
         } = state;
-        void _r; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
+        void _r; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
         return rest;
       },
     }

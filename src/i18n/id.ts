@@ -458,4 +458,40 @@ export const id: Record<keyof typeof en, string> = {
     'Diagram ini dibuat oleh versi app yang lebih baru. Diagram tidak ditampilkan dan tidak diubah; buka di versi yang lebih baru, atau mulai diagram baru.',
   'workspace.backupNewer':
     'Cadangan ini dibuat oleh versi app yang lebih baru. Perbarui app, lalu impor lagi.',
+  // X1: engine (execution target) selector and placeholders
+  'target.label': 'Engine',
+  'target.none': 'Tidak ada',
+  'target.c7': 'Camunda 7',
+  'target.c8': 'Camunda 8',
+  'target.help':
+    'Mesin yang akan menjalankan diagram ini. Pilih satu untuk mendapat pengaturannya di panel properti dan diagram yang bisa di-deploy.',
+  'target.hint.none': 'Hanya gambar: tidak dijalankan, tanpa pengaturan mesin.',
+  'target.hint.c7': 'Camunda 7, versi 7.20 atau lebih baru.',
+  'target.hint.c8': 'Camunda 8, versi 8.6 atau lebih baru.',
+  'target.blocked.engineToEngine':
+    'Pengaturan Camunda 7 dan Camunda 8 tidak bisa diubah satu ke yang lain, jadi mesin tidak bisa ditukar. Buat diagram baru untuk mesin yang lain.',
+  'target.blocked.hasEngineData':
+    'Diagram ini punya pengaturan {engine} (misalnya penerima tugas atau tipe tugas). Kembali ke "Tidak ada" akan menghapusnya. Hapus dulu, atau tetap pakai mesin ini.',
+  'target.blocked.busy': 'Tunggu asisten selesai sebelum mengganti mesin.',
+  'target.blocked.failed': 'Mesin tidak bisa diganti. Coba lagi.',
+  'target.blocked.title': 'Mesin tidak diganti',
+  'target.idChanged':
+    'Id proses adalah kunci tempat mesin men-deploy proses ini. Jika diubah, mesin menganggapnya proses baru, bukan versi baru dari yang lama.',
+  'snapshot.beforeTarget': 'Sebelum mengganti mesin ke {engine}',
+  'chat.targetChanged': 'Mesin diatur ke {engine}.',
+  'placeholder.summary':
+    '{n} langkah memakai placeholder agar bisa di-deploy; ganti sebelum dipakai sungguhan.',
+  'placeholder.summaryOne':
+    '1 langkah memakai placeholder agar bisa di-deploy; ganti sebelum dipakai sungguhan.',
+  'placeholder.show': 'Lihat yang mana',
+  'placeholder.hide': 'Sembunyikan daftar',
+  'placeholder.kind.implementation': 'implementasi',
+  'placeholder.kind.script': 'skrip',
+  'placeholder.kind.timer': 'timer',
+  'placeholder.kind.message': 'pesan',
+  'placeholder.kind.error': 'error',
+  'placeholder.kind.escalation': 'eskalasi',
+  'placeholder.kind.signal': 'sinyal',
+  'placeholder.kind.condition': 'kondisi cabang',
+  'placeholder.kind.default': 'cabang default',
 };

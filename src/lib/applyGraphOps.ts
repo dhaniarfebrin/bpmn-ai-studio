@@ -7,6 +7,7 @@ import {
   layoutConnections,
   rootDefinitions,
   service,
+  suspendBehaviors,
   type ApplyModeler,
   type BpmnFactoryLike,
   type BpmnReplaceLike,
@@ -110,6 +111,7 @@ export async function applyGraphOps(
     touchedIds: new Set<string>(),
   };
 
+  const resumeBehaviors = suspendBehaviors(modeler);
   try {
     for (const op of ordered) {
       switch (op.kind) {
@@ -145,5 +147,7 @@ export async function applyGraphOps(
       err instanceof Error ? err.message : String(err)
     );
     return false;
+  } finally {
+    resumeBehaviors();
   }
 }

@@ -443,4 +443,40 @@ export const en = {
     'This diagram was made by a newer version of the app. It is not shown and stays untouched; open it in the newer version, or start a new diagram.',
   'workspace.backupNewer':
     'This backup was made by a newer version of the app. Update the app, then import it again.',
+  // X1: engine (execution target) selector and placeholders
+  'target.label': 'Engine',
+  'target.none': 'None',
+  'target.c7': 'Camunda 7',
+  'target.c8': 'Camunda 8',
+  'target.help':
+    'The engine that will run this diagram. Pick one to get its settings in the properties panel and a diagram it can deploy.',
+  'target.hint.none': 'A drawing only: nothing to run, no engine settings.',
+  'target.hint.c7': 'Camunda 7, version 7.20 or newer.',
+  'target.hint.c8': 'Camunda 8, version 8.6 or newer.',
+  'target.blocked.engineToEngine':
+    'Camunda 7 and Camunda 8 settings cannot be converted into each other, so the engine cannot be switched. Start a new diagram for the other engine.',
+  'target.blocked.hasEngineData':
+    'This diagram has {engine} settings (for example an assignee or a task type). Going back to "None" would delete them. Remove them first, or keep the engine.',
+  'target.blocked.busy': 'Wait for the assistant to finish before changing the engine.',
+  'target.blocked.failed': 'The engine could not be changed. Try again.',
+  'target.blocked.title': 'Engine not changed',
+  'target.idChanged':
+    'The process id is the key the engine deploys this process under. Changing it makes the engine treat this as a new process, not a new version of the old one.',
+  'snapshot.beforeTarget': 'Before changing the engine to {engine}',
+  'chat.targetChanged': 'Engine set to {engine}.',
+  'placeholder.summary':
+    '{n} steps use a placeholder so the diagram can be deployed. Replace them before real use.',
+  'placeholder.summaryOne':
+    '1 step uses a placeholder so the diagram can be deployed. Replace it before real use.',
+  'placeholder.show': 'Show which',
+  'placeholder.hide': 'Hide list',
+  'placeholder.kind.implementation': 'implementation',
+  'placeholder.kind.script': 'script',
+  'placeholder.kind.timer': 'timer',
+  'placeholder.kind.message': 'message',
+  'placeholder.kind.error': 'error',
+  'placeholder.kind.escalation': 'escalation',
+  'placeholder.kind.signal': 'signal',
+  'placeholder.kind.condition': 'branch condition',
+  'placeholder.kind.default': 'default branch',
 } as const;

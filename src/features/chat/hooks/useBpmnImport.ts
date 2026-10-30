@@ -2,14 +2,22 @@ import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter, ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
-import { readXml, renderToModeler, type DiagramTarget } from '@/features/bpmn/canvasSync';
+import {
+  captureCanvasPositions,
+  readXml,
+  renderToModeler,
+  restoreCanvasPositions,
+  type DiagramTarget,
+} from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
 import { withElementNames } from '@/lib/friendlyMessages';
-import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
-import { clearArrangedByHand } from '@/lib/arrangedByHand';
+import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
+import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { adoptPendingTarget } from '@/lib/engineTarget';
+import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
 import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
 import { graphTarget } from '@/lib/graphTarget';
 import type { CompletionNotice, RequestConfirmation } from '../types';
@@ -67,10 +75,23 @@ export function useBpmnImport({
   setCompletion,
 }: BpmnImportDeps) {
   // Replace the whole diagram: render, snapshot the old one, then re-sync the refs and store.
+  // A Camunda diagram gets its placeholders first (a prebuilt `target` is rebuilt when they change it).
+  // `keepPositions` renders the same diagram again with the shapes where the user put them, as a
+  // rename does; `snapshot: false` leaves no restore point (the change is not one the user asked for).
   const replaceDiagram = useCallback(
-    async (graph: RichGraph, label: string, target?: DiagramTarget) => {
+    async (
+      source: RichGraph,
+      label: string,
+      builtTarget?: DiagramTarget,
+      options: { keepPositions?: boolean; snapshot?: boolean } = {},
+    ) => {
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
+      const filled = fillPlaceholders(source);
+      const graph = filled.graph;
+      const target = filled.changed ? undefined : builtTarget;
+      const keepPositions = options.keepPositions === true && isArrangedByHand();
+      const savedPositions = keepPositions ? captureCanvasPositions(modeler) : undefined;
       const previousXml = await readXml(modeler);
       // Manual canvas edits exist only in previousXml: reconcile them into the
       // snapshot graph so a later undo restores them and the guard keeps them.
@@ -83,7 +104,16 @@ export function useBpmnImport({
       // What the old diagram could not keep says nothing about this one; its own render reports anew.
       useAppStore.getState().resetEngineLossy();
       try {
-        await renderToModeler(live, graph, target);
+        if (savedPositions) {
+          // The position restore moves shapes; it must not become a manual draft.
+          await runProgrammaticRender(async () => {
+            await renderToModeler(live, graph, target);
+            restoreCanvasPositions(live, savedPositions);
+            markProgrammaticCanvasXml(await readXml(live));
+          });
+        } else {
+          await renderToModeler(live, graph, target);
+        }
       } catch (err) {
         if (previousTarget !== null) {
           // The new modeler is empty: put the old diagram back on a modeler of its own target.
@@ -97,14 +127,14 @@ export function useBpmnImport({
         throw err;
       }
       // Only a successful render leaves a restore point.
-      saveSnapshot(previousXml, previousGraph, label);
+      if (options.snapshot !== false) saveSnapshot(previousXml, previousGraph, label);
       applied.commitGraph(graph);
       applied.commitXml(await readXml(live));
       clearRedo();
       setRichGraph(graph);
       clearCanvasDraft();
-      // A fresh layout is the app's again, not the user's.
-      clearArrangedByHand();
+      // A fresh layout is the app's again, not the user's; kept positions stay the user's.
+      if (!savedPositions) clearArrangedByHand();
       await healIfDiverged(live, graph, applied, 'replace diagram');
     },
     [applied, clearRedo, ensureModelerTarget, getModeler, saveSnapshot, setRichGraph],
@@ -233,7 +263,7 @@ export function useBpmnImport({
       setCompletion(null);
       useAppStore.getState().setBpmnImportWarnings([]);
       try {
-        const graph = getTemplate(templateId, getCurrentLocale());
+        const graph = adoptPendingTarget(getTemplate(templateId, getCurrentLocale()));
         const title = graph.process.name;
         // The canvas is lazy: a click right after page load must wait for it.
         const modeler = await waitForModelerOrAbort(getModeler, new AbortController().signal);

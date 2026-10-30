@@ -25,6 +25,8 @@ import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
+import { EngineTarget } from './EngineTarget';
+import { placeholderItems } from '@/lib/enginePlaceholders';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
 
@@ -45,7 +47,7 @@ export function BpmnCanvas() {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
 
-  const { importBpmnFile, ensureModelerTarget } = useBpmnModeler();
+  const { importBpmnFile, ensureModelerTarget, syncPlaceholders } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
@@ -56,6 +58,8 @@ export function BpmnCanvas() {
   const markEngineLossySeen = useAppStore((state) => state.markEngineLossySeen);
   const resetEngineLossy = useAppStore((state) => state.resetEngineLossy);
   const diagramTarget = useAppStore((state) => state.richGraph?.target);
+  // The engine card grows a line when steps carry placeholders; the warnings sit below it.
+  const hasPlaceholders = useAppStore((state) => state.richGraph !== null && placeholderItems(state.richGraph).length > 0);
   const setBpmnImportWarnings = useAppStore(
     (state) => state.setBpmnImportWarnings
   );
@@ -94,6 +98,8 @@ export function BpmnCanvas() {
 
   const handleExportBpmn = async () => {
     if (!modelerRef.current) return;
+    // Steps added by hand since the last render have no placeholders yet: give them theirs first.
+    await syncPlaceholders();
     // The file would miss settings the user was told about but did not dismiss: ask once.
     if (unseenLossy) {
       setIsExportLossyOpen(true);
@@ -176,9 +182,13 @@ export function BpmnCanvas() {
           aria-label={t('canvas.importFileLabel')}
         />
 
+        <EngineTarget />
+
         {/* Import warnings */}
         {(bpmnImportWarnings.length > 0 || lossyLine) && (
-          <div className="absolute top-16 left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+          <div
+            className={`absolute ${hasPlaceholders ? 'top-36' : 'top-16'} left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm`}
+          >
             <div className="flex-1 space-y-0.5">
               {lossyLine && (
                 <div className="font-medium" data-testid="engine-lossy-warning">

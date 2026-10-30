@@ -10,9 +10,12 @@ import { stubSvg } from './testing/svgStubs';
 import { useModelerLifecycle } from './useModelerLifecycle';
 
 // The panel package only ships ES modules without file extensions, which vitest cannot load here.
+// Each provider is a module with one named service, so a test can tell which providers a modeler got.
 vi.mock('bpmn-js-properties-panel', () => ({
   BpmnPropertiesPanelModule: {},
   BpmnPropertiesProviderModule: {},
+  CamundaPlatformPropertiesProviderModule: { __init__: ['c7Provider'], c7Provider: ['value', 'c7'] },
+  ZeebePropertiesProviderModule: { __init__: ['c8Provider'], c8Provider: ['value', 'c8'] },
 }));
 
 beforeAll(stubSvg);
@@ -101,5 +104,35 @@ describe('useModelerLifecycle target', () => {
     expect(prefixes(second)).not.toContain('zeebe');
     expect(holder.context.ensureModelerTarget('none')).toBe('c7');
     expect(prefixes(holder.context.getModeler())).not.toContain('camunda');
+  });
+
+  const service = (name: string) =>
+    (holder.context.getModeler() as unknown as { get: (n: string, strict: boolean) => unknown }).get(name, false);
+
+  it.each([
+    ['c7', 'c7Provider', 'c8Provider'],
+    ['c8', 'c8Provider', 'c7Provider'],
+  ] as const)('a %s modeler has only its own panel provider and the engine behaviors', (target, own, other) => {
+    mount(target);
+    expect(service(own)).toBeTruthy();
+    expect(service(other)).toBeFalsy();
+    expect(service('behaviorsGate')).toEqual({ suspended: false });
+  });
+
+  it('a plain modeler has no engine provider and no behaviors', () => {
+    mount();
+    expect(service('c7Provider')).toBeFalsy();
+    expect(service('c8Provider')).toBeFalsy();
+    expect(service('behaviorsGate')).toBeFalsy();
+  });
+
+  it('a retarget swaps the providers with the modeler', () => {
+    mount('c8');
+    holder.context.ensureModelerTarget('c7');
+    expect(service('c7Provider')).toBeTruthy();
+    expect(service('c8Provider')).toBeFalsy();
+    holder.context.ensureModelerTarget('none');
+    expect(service('c7Provider')).toBeFalsy();
+    expect(service('behaviorsGate')).toBeFalsy();
   });
 });

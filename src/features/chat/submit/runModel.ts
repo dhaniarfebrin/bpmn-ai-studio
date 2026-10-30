@@ -12,6 +12,8 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { discardHeldEngineLossy, holdEngineLossy } from '@/lib/engineLossy';
 import { freezeOutOfScope, type EditScope } from '@/lib/editScope';
+import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { adoptPendingTarget } from '@/lib/engineTarget';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
@@ -111,7 +113,7 @@ async function draftFromImage(
   });
   const generated = await repairIfInvalid(ctx, drafted, prompt);
   if (ctx.signal.aborted) return { kind: 'cancelled' };
-  return { kind: 'image', graph: generated };
+  return { kind: 'image', graph: adoptPendingTarget(generated) };
 }
 
 // All model calls for one prompt: image draft, question answer, or
@@ -234,6 +236,10 @@ export async function runModel(
   // Black boxes next to a process with no pool of its own: store that pool, as the ops path does,
   // so the canvas and the stored graph agree on it.
   result = withProcessPool(result);
+  // A new diagram takes the engine picked before it existed. A Camunda diagram then gets the
+  // placeholders its empty required fields need, in the graph the edit is verified against.
+  if (!baseGraph) result = adoptPendingTarget(result);
+  result = fillPlaceholders(result).graph;
   // The model never sees the canvas name locks (stripForEdit clears meta), so
   // carry them over from the base graph; applyResult stores result.meta.
   const lockedNames = baseGraph?.meta.lockedNames;
