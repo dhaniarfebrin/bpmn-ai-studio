@@ -431,4 +431,9 @@ export const en = {
   'dialog.tidyDiscard.confirm': 'Discard and tidy',
   // B0: unnamed gateway in a warning
   'semantic.unnamed': 'An unnamed',
+  // X0.5: storage schema v2
+  'storage.newerVersion':
+    'This diagram was made by a newer version of the app. It is not shown and stays untouched; open it in the newer version, or start a new diagram.',
+  'workspace.backupNewer':
+    'This backup was made by a newer version of the app. Update the app, then import it again.',
 } as const;

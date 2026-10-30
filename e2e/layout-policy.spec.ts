@@ -15,7 +15,7 @@ const ARRANGED_KEY = 'bpmn-studio.arranged.v1';
 
 const readGraph = (page: Page) =>
   page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   ) as Promise<Graph>;
 const flowTarget = async (page: Page, id: string) =>
   (await readGraph(page)).flows.find((flow) => flow.id === id)?.to;

@@ -6,7 +6,7 @@ async function resetDiagram(page: Page) {
   await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
-    .poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBeNull();
 }
 
@@ -66,7 +66,7 @@ test('a manual edit keeps edit history', async ({ page }) => {
 
   await submit(page, "Add a 'Billing DB' data store");
   const history = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.meta.editHistory,
+    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.meta.editHistory,
   );
   expect(history).toHaveLength(2);
 });

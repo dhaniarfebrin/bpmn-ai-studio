@@ -48,9 +48,9 @@ describe('page diagram id', () => {
     setActiveDiagramId(other.id);
     expect(saveRichGraph(graph)).toBe(true);
     saveChatMessages([{ role: 'user', display: 'hi', payload: 'hi' }]);
-    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toContain('"id":"S"');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toContain('"id":"S"');
     expect(localStorage.getItem('bpmn-studio.chat.v1')).toContain('hi');
-    expect(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v1', other.id))).toBeNull();
+    expect(localStorage.getItem(scopedKey('bpmn-studio.richGraph.v2', other.id))).toBeNull();
     expect(localStorage.getItem(scopedKey('bpmn-studio.chat.v1', other.id))).toBeNull();
   });
 });
@@ -68,7 +68,7 @@ describe('stale tab gate', () => {
 
   it('watchOtherTabs marks the tab stale', () => {
     const stop = watchOtherTabs(() => {});
-    window.dispatchEvent(new StorageEvent('storage', { key: 'bpmn-studio.richGraph.v1' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bpmn-studio.richGraph.v2' }));
     stop();
     expect(isTabStale()).toBe(true);
   });
@@ -95,6 +95,6 @@ describe('stale tab gate', () => {
 
     expect({ ...localStorage }).toEqual(afterSwitch);
     expect(countGraphSnapshots()).toBe(1);
-    expect(before['bpmn-studio.richGraph.v1']).toBe(afterSwitch['bpmn-studio.richGraph.v1']);
+    expect(before['bpmn-studio.richGraph.v2']).toBe(afterSwitch['bpmn-studio.richGraph.v2']);
   });
 });

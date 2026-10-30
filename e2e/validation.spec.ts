@@ -18,7 +18,7 @@ test('warns when a group reference has no matching frame', async ({ page }) => {
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   expect(graph.elements.find((element: { type: string }) => element.type.endsWith('Task'))?.group).toBe(
     'Manual Step',
@@ -36,7 +36,7 @@ test('blocks three link events sharing one link name', async ({ page }) => {
   await expect(page.getByText(/link DUP needs exactly one throw and one catch/).first()).toBeVisible();
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   expect(graph.elements.some((element: { id: string }) => element.id.startsWith('link_dup_'))).toBe(false);
 });
@@ -45,7 +45,7 @@ test('warns when a link pair crosses pools', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const before = await chatLength(page);
@@ -64,7 +64,7 @@ test('repairs a semantically invalid edit once', async ({ page }) => {
 
   await submit(page, "Rename 'Manual check' to 'Manual review' and break semantic.");
   const start = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return graph.elements.find((element: { id: string }) => element.id === 'start');
   });
   expect(start.eventDefinition).toBeUndefined();
@@ -85,7 +85,7 @@ async function importXml(page: Page, xml: string) {
   });
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 }
 

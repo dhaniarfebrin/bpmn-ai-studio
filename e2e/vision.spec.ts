@@ -25,7 +25,7 @@ test('generates a diagram from an attached image with no text', async ({ page })
   await expect(page.getByRole('button', { name: 'Remove image' })).toHaveCount(0);
   // The mock returns a start event with a link definition for image requests; the repair pass fixes it.
   const start = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return graph.elements.find((element: { id: string }) => element.id === 'start');
   });
   expect(start).toBeDefined();
@@ -43,7 +43,7 @@ test('an image of a process next to an external party is stored with the process
 
   await expect(page.locator(PARTICIPANT_SELECTOR)).toHaveCount(2, { timeout: 20_000 });
   const stored = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return {
       pools: graph.pools.map((pool: { id: string; blackBox?: boolean }) => [pool.id, !!pool.blackBox]),
       lanePools: graph.lanes.map((lane: { poolId?: string }) => lane.poolId),
@@ -71,7 +71,7 @@ test('disables image attachment for a provider without image support', async ({ 
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');

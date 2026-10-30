@@ -39,7 +39,7 @@ test('preserves a manual shape move through an incremental apply', async ({ page
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { name: string }) => element.name === 'Notify Legal');
       }),
     )
@@ -77,7 +77,7 @@ test('preserves a manual move when adding a boundary event incrementally', async
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'boundary_new');
       }),
     )
@@ -115,7 +115,7 @@ test('preserves a manual move when adding an annotation incrementally', async ({
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'note_new');
       }),
     )
@@ -153,7 +153,7 @@ test('adds a timer boundary incrementally and preserves a manual move', async ({
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         const boundary = graph.elements.find(
           (element: { id: string }) => element.id === 'boundary_timer',
         );
@@ -206,7 +206,7 @@ test('does not silently discard a manual move on a full-import fallback', async 
   expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
 
   const lanes = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.lanes?.map(
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.lanes?.map(
       (lane: { name: string }) => lane.name,
     ),
   );
@@ -232,7 +232,7 @@ test('applies data-store, group, loop and conditional creates incrementally', as
   await expect(page.locator('.bg-amber-50')).toHaveCount(0);
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const byId = new Map(
     graph.elements.map((element: { id: string }) => [element.id, element]),
@@ -255,7 +255,7 @@ test('adds a cross-pool message flow incrementally', async ({ page }) => {
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const beforeChat = await chatLength(page);
@@ -270,7 +270,7 @@ test('adds a cross-pool message flow incrementally', async ({ page }) => {
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         const flow = graph.flows.find((item: { id: string }) => item.id === 'mf_new');
         return flow ? `${flow.kind}:${flow.from}:${flow.to}` : null;
       }),

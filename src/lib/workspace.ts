@@ -1,4 +1,6 @@
 import { RichGraph } from './richGraphSchema';
+import { getStoragePort } from './storagePort';
+import { GRAPH_KEY_V1, GRAPH_KEY_V2, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, readGraph, writeGraph } from './storageSchema';
 import { t } from '../i18n';
 
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
@@ -10,26 +12,22 @@ export interface DiagramEntry {
 
 export const DEFAULT_DIAGRAM_ID = 'default';
 export const WORKSPACE_STORAGE_KEY = 'bpmn-studio.workspace.v1';
+// Every key a diagram owns: tabSync watches them and deleting a diagram removes them. Append only (the
+// backup code reads some by position), and register a new storage version here when it is introduced.
 export const SCOPED_BASE_KEYS = [
-  'bpmn-studio.richGraph.v1',
+  GRAPH_KEY_V1,
   'bpmn-studio.chat.v1',
-  'bpmn-studio.graphSnapshots.v1',
+  SNAPSHOT_KEY_V1,
   'bpmn-studio.canvasDraft.v1',
   'bpmn-studio.arranged.v1',
+  GRAPH_KEY_V2,
+  SNAPSHOT_KEY_V2,
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
 const defaultName = () => t('workspace.defaultName');
 
 type Persisted = { version: 1; activeId: string; diagrams: DiagramEntry[] };
-
-function getStorage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function isEntry(value: unknown): value is DiagramEntry {
   if (typeof value !== 'object' || value === null) return false;
@@ -44,7 +42,7 @@ function read(): Persisted {
     diagrams: [{ id: DEFAULT_DIAGRAM_ID, name: defaultName(), updatedAt: new Date(0).toISOString() }],
   };
   try {
-    const raw = getStorage()?.getItem(WORKSPACE_STORAGE_KEY);
+    const raw = getStoragePort()?.get(WORKSPACE_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<Persisted>;
     if (parsed.version !== 1 || !Array.isArray(parsed.diagrams)) return fallback;
@@ -59,7 +57,7 @@ function read(): Persisted {
 
 function tryWrite(state: Persisted): boolean {
   try {
-    getStorage()?.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+    getStoragePort()?.set(WORKSPACE_STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {
     // Storage full or blocked; the workspace falls back to the default diagram.
@@ -155,7 +153,7 @@ export function deleteDiagram(id: string): void {
   if (!state.diagrams.some((d) => d.id === id)) return;
   if (state.diagrams.length <= 1) throw new Error(t('workspace.cannotDeleteLast'));
   const diagrams = state.diagrams.filter((d) => d.id !== id);
-  for (const base of SCOPED_BASE_KEYS) getStorage()?.removeItem(scopedKey(base, id));
+  for (const base of SCOPED_BASE_KEYS) getStoragePort()?.remove(scopedKey(base, id));
   write({ ...state, diagrams, activeId: state.activeId === id ? diagrams[0].id : state.activeId });
 }
 
@@ -175,14 +173,17 @@ export function diagramFileName(ext: string): string {
 }
 
 const BACKUP_APP = 'bpmn-ai-studio';
-const GRAPH_KEY = SCOPED_BASE_KEYS[0];
+// Export is always version 2 (a v0.3.x app rejects it, which beats importing the diagram with its v2
+// data silently stripped). Import also takes version 1, whose graphs are written to v2.
+const BACKUP_VERSION_V1 = 1;
+const BACKUP_VERSION_V2 = 2;
 const CHAT_KEY = SCOPED_BASE_KEYS[1];
 const DRAFT_KEY = SCOPED_BASE_KEYS[3];
 const ARRANGED_KEY = SCOPED_BASE_KEYS[4];
 
 function readJson(key: string): unknown {
   try {
-    const raw = getStorage()?.getItem(key);
+    const raw = getStoragePort()?.get(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -191,19 +192,23 @@ function readJson(key: string): unknown {
 
 // Backups carry graph, chat, the manual canvas draft (only when it belongs to the saved graph
 // revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
-// exported on its own. Snapshots are per-session scratch.
+// exported on its own. Snapshots are per-session scratch. Throws when a diagram was written by a newer
+// build, so a backup never silently leaves it out.
 export function exportWorkspace(): string {
+  const port = getStoragePort();
   const diagrams = listDiagrams().map((d) => {
-    const saved = readJson(scopedKey(GRAPH_KEY, d.id)) as { graph?: { meta?: { updatedAt?: unknown } } } | null;
+    const read = port ? readGraph(port, (base) => scopedKey(base, d.id)) : null;
+    if (read?.newer) throw new Error(t('storage.newerVersion'));
+    const graph = read?.graph ?? null;
     const chat = readJson(scopedKey(CHAT_KEY, d.id));
     const draft = readJson(scopedKey(DRAFT_KEY, d.id)) as { baseUpdatedAt?: unknown; xml?: unknown } | null;
     const canvasXml =
-      typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === saved?.graph?.meta?.updatedAt
+      typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === graph?.meta.updatedAt
         ? draft.xml
         : undefined;
-    return { name: d.name, richGraph: saved?.graph ?? null, chat: Array.isArray(chat) ? chat : [], canvasXml };
+    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml };
   });
-  return JSON.stringify({ app: BACKUP_APP, version: 1, exportedAt: new Date().toISOString(), diagrams });
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION_V2, exportedAt: new Date().toISOString(), diagrams });
 }
 
 // Same shape check as chatHistoryStorage.ts (not imported: it imports this module).
@@ -229,10 +234,12 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   } catch {
     throw new Error(t('workspace.notBackup'));
   }
-  if (!data || data.app !== BACKUP_APP || data.version !== 1 || !Array.isArray(data.diagrams)) {
+  if (!data || data.app !== BACKUP_APP || typeof data.version !== 'number' || !Array.isArray(data.diagrams)) {
     throw new Error(t('workspace.notBackup'));
   }
-  const storage = getStorage();
+  if (data.version > BACKUP_VERSION_V2) throw new Error(t('workspace.backupNewer'));
+  if (data.version !== BACKUP_VERSION_V1 && data.version !== BACKUP_VERSION_V2) throw new Error(t('workspace.notBackup'));
+  const storage = getStoragePort();
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
@@ -246,7 +253,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
     const entry = newEntry(`${baseName} (imported)`);
     const keys = [
-      scopedKey(GRAPH_KEY, entry.id),
+      scopedKey(GRAPH_KEY_V2, entry.id),
       scopedKey(CHAT_KEY, entry.id),
       scopedKey(DRAFT_KEY, entry.id),
       scopedKey(ARRANGED_KEY, entry.id),
@@ -254,20 +261,17 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     let ok = !!storage;
     try {
       if (graph?.success) {
-        storage?.setItem(
-          keys[0],
-          JSON.stringify({ version: 1, savedAt: new Date().toISOString(), graph: graph.data }),
-        );
+        if (storage) writeGraph(storage, (base) => scopedKey(base, entry.id), graph.data, new Date().toISOString());
       }
-      storage?.setItem(keys[1], JSON.stringify(messages));
+      storage?.set(keys[1], JSON.stringify(messages));
       if (graph?.success && typeof canvasXml === 'string' && canvasXml && canvasXml.length <= MAX_IMPORT_XML) {
         const now = new Date().toISOString();
         const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
-        storage?.setItem(keys[2], JSON.stringify(draft));
+        storage?.set(keys[2], JSON.stringify(draft));
       }
       // The flag only means something next to the draft that holds the positions: boot draws a
       // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
-      if (storage?.getItem(keys[2])) storage.setItem(keys[3], '1');
+      if (storage?.get(keys[2])) storage.set(keys[3], '1');
     } catch {
       ok = false;
     }
@@ -279,7 +283,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
     if (!ok) {
       for (const key of keys) {
         try {
-          storage?.removeItem(key);
+          storage?.remove(key);
         } catch {
           // Nothing more to clean up.
         }

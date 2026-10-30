@@ -8,7 +8,7 @@ const undoButton = (page: Page) => page.getByRole('button', { name: /^Undo last 
 
 const storedUpdatedAt = (page: Page) =>
   page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null')?.graph?.meta?.updatedAt ?? null,
+    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph?.meta?.updatedAt ?? null,
   );
 
 test('an edit that changes nothing says so and writes nothing', async ({ page }) => {

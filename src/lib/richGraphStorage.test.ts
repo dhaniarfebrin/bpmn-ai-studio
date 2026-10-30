@@ -36,7 +36,7 @@ describe('richGraphStorage', () => {
 
   it('returns true after a successful write', () => {
     expect(saveRichGraph(graph())).toBe(true);
-    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toContain('"id":"S"');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toContain('"id":"S"');
   });
 
   it('writes to the active diagram key and bumps its updatedAt', () => {
@@ -50,8 +50,8 @@ describe('richGraphStorage', () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(localStorage.getItem(`bpmn-studio.richGraph.v1@${id}`)).toContain('"id":"S"');
-    expect(localStorage.getItem('bpmn-studio.richGraph.v1')).toBeNull();
+    expect(localStorage.getItem(`bpmn-studio.richGraph.v2@${id}`)).toContain('"id":"S"');
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toBeNull();
     const after = listDiagrams().find((d) => d.id === id)!.updatedAt;
     expect(after).toBe('2030-01-01T00:00:00.000Z');
     expect(after).not.toBe(before);

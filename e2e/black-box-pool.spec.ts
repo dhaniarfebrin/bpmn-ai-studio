@@ -6,13 +6,13 @@ const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 const storedPools = (page: Page) =>
   page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return (graph.pools ?? []) as { id: string; name: string; blackBox?: boolean }[];
   });
 
 const storedLanePools = (page: Page) =>
   page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
     return [...new Set((graph.lanes ?? []).map((lane: { poolId?: string }) => lane.poolId))];
   });
 
@@ -24,7 +24,7 @@ async function importNestedLanes(page: Page) {
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 }
 
@@ -156,7 +156,7 @@ test('a file of black boxes only imports and renders as stacked bands without a 
   const bands = page.locator('g.djs-shape[data-element-id="P1"], g.djs-shape[data-element-id="P2"]');
   await expect(bands).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const pools = await storedPools(page);

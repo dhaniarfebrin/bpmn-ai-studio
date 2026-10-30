@@ -23,7 +23,7 @@ test('an explain answer reaches the next edit, so "add that" can refer to it', a
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.map((element: { name: string }) => element.name);
       }),
     )

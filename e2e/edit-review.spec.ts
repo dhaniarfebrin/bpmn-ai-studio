@@ -13,7 +13,7 @@ test('answers a question without changing the graph', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
   const before = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.elements.map(
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.elements.map(
       (element: { id: string }) => element.id,
     ),
   );
@@ -29,7 +29,7 @@ test('answers a question without changing the graph', async ({ page }) => {
     )
     .toContain('PT1H');
   const after = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph.elements.map(
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.elements.map(
       (element: { id: string }) => element.id,
     ),
   );
@@ -52,7 +52,7 @@ test('reviews structural changes and applies or keeps the current diagram', asyn
   await waitAssistant(page, firstBefore);
 
   let graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   expect(graph.lanes?.some((lane: { name: string }) => lane.name === 'Legal')).not.toBe(true);
 
@@ -65,14 +65,14 @@ test('reviews structural changes and applies or keeps the current diagram', asyn
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.lanes?.some((lane: { name: string }) => lane.name === 'Legal') ?? false;
       }),
     )
     .toBe(true);
 
   graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   const legal = graph.lanes.find((lane: { name: string }) => lane.name === 'Legal');
   expect(graph.elements.find((element: { name: string }) => element.name === 'Manual check')?.laneId).toBe(
@@ -95,7 +95,7 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
   await expect
     .poll(async () =>
       page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph;
+        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
         return graph.elements.some((element: { name: string }) => element.name === 'Notify Legal');
       }),
     )
@@ -109,7 +109,7 @@ test('keeps RichGraph pool ids after a manual canvas edit', async ({ page }) => 
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v1')))
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
     .toBe(true);
 
   const task = page.locator('.djs-element[data-element-id="customer_task"]').first();
@@ -126,7 +126,7 @@ test('keeps RichGraph pool ids after a manual canvas edit', async ({ page }) => 
   await expect(page.getByRole('dialog')).toBeHidden();
 
   const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph,
+    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
   );
   expect(graph.pools.map((pool: { id: string }) => pool.id).sort()).toEqual([
     'pool_customer',
