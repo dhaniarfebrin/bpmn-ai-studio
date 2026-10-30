@@ -4,11 +4,19 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-10-30
+
 ### Fixed
 
 - **The default model is a current one.** Anthropic now starts on Claude Sonnet 5.5, OpenAI on GPT-6 Luna and Gemini on Gemini 3.5 Flash-Lite, and a saved list that still holds a retired model (Claude Sonnet 4.5, Opus 4.1, Claude 3, DeepSeek chat/reasoner) moves to its replacement.
 - **The model list only shows chat models.** Audio, realtime, transcription, image, embedding and search models no longer appear, and the default is chosen from models with a known price instead of the first one in the list. Deprecated models are marked.
 - **Image attach follows the model.** The paperclip is switched off for a model that cannot read images, warns when that is not known, and a send with an image is stopped if you switch to such a model first. DeepSeek Flash now accepts images; DeepSeek V4 Pro does not.
+- **A DeepSeek key that is refused is no longer saved.** If DeepSeek rejects the key, Settings stays open with the "key was not saved" notice, like the other providers. If DeepSeek's model list is only unreachable, the key is still saved and the built-in models are used.
+- **A blocked image send has its own title.** Choosing a model that cannot read images after attaching one now shows "Can't send" instead of "Diagram Render Warning".
+
+### Known limits
+
+- Only DeepSeek was checked against the live service (eval precision 10/10, corpus 4/6). The new Anthropic, OpenAI and Gemini defaults, their model lists and the prices shown for them come from the providers' documentation and were not checked live.
 
 ## [0.3.1] — 2026-10-29
 
@@ -78,7 +86,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
