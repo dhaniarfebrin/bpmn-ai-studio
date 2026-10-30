@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
+import { mergeOpaque } from './extMerge';
 import {
   RICH_GRAPH_ANALYZE_PROMPT,
   RICH_GRAPH_IMAGE_ADDENDUM,
@@ -321,6 +322,13 @@ export async function analyzeRichGraphFromImage(
   );
 }
 
+// The model never sees engine data, so its full-graph reply has none: it comes back from the graph it edited.
+function withOpaque(base: RichGraphType, result: RichGraphType): RichGraphType {
+  const { graph, lossy } = mergeOpaque(base, result);
+  if (lossy.length > 0) recordDiagnostic('warn', 'Engine data dropped', lossy.slice(0, 5).join('; '));
+  return graph;
+}
+
 export async function editRichGraph(
   current: RichGraphType,
   prompt: string,
@@ -328,11 +336,9 @@ export async function editRichGraph(
   opts?: TransportOpts & WithHistory,
 ): Promise<RichGraphType> {
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
-  return generateRichGraph(
-    [{ role: 'user', content }],
-    RICH_GRAPH_EDIT_PROMPT,
-    customModel,
-    opts,
+  return withOpaque(
+    current,
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts),
   );
 }
 
@@ -409,10 +415,8 @@ export async function repairRichGraph(
     '[REQ]',
     `Fix these semantic errors without changing the user's request: ${prompt}`,
   ].join('\n');
-  return generateRichGraph(
-    [{ role: 'user', content }],
-    RICH_GRAPH_REPAIR_PROMPT,
-    customModel,
-    opts,
+  return withOpaque(
+    graph,
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_REPAIR_PROMPT, customModel, opts),
   );
 }

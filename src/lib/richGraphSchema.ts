@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { NodeType } from './graphSchema';
-import { Ext, ExtObject } from './extFormat';
+import { Ext, ExtObject, NamespacePrefix, QName, XmlFragment } from './extFormat';
 
 const ElementAttributes = z.object({
   assignee: z.string().optional(),
@@ -115,6 +115,8 @@ const Process = z.object({
   name: z.string(),
   kind: z.enum(['process', 'collaboration']),
   goal: z.string().optional(),
+  // Data of the bpmn:process itself, while the graph has no pool. Once it has one the
+  // process belongs to a pool and its data moves to that pool's `processExt`.
   ext: Ext.optional(),
 });
 
@@ -122,14 +124,14 @@ const Process = z.object({
 // (messages, signals, errors, escalations, other roots).
 const Definitions = z.object({
   roots: z.array(ExtObject).optional(),
-  raw: z.array(z.string()).optional(),
+  raw: z.array(XmlFragment).optional(),
 });
 
 // Namespaces and attributes of the bpmn:definitions element (exporter,
 // `modeler:executionPlatform`, ...), prefixed names as written in the file.
 const DocAttrs = z.object({
-  namespaces: z.record(z.string(), z.string()).optional(),
-  attrs: z.record(z.string(), z.string()).optional(),
+  namespaces: z.record(NamespacePrefix, z.string()).optional(),
+  attrs: z.record(QName, z.string()).optional(),
 });
 
 export const RichGraph = z.object({
@@ -141,6 +143,8 @@ export const RichGraph = z.object({
   lanes: z.array(Lane).optional(),
   elements: z.array(Element),
   flows: z.array(Flow),
+  // Data of the bpmn:collaboration element; the processes keep their own.
+  collaborationExt: Ext.optional(),
   definitions: Definitions.optional(),
   docAttrs: DocAttrs.optional(),
   // Execution platform of the diagram; absent reads as 'none'.

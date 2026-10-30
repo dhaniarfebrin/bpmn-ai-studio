@@ -49,7 +49,8 @@ describe('importBpmnXml captures what RichGraph does not model', () => {
 </bpmn:definitions>`;
     const { graph, skipped } = await importBpmnXml(xml, 'collab.bpmn');
     expect(skipped).toEqual([]);
-    expect(graph.process.ext).toEqual({ attrs: { 'foo:collab': 'c' } });
+    expect(graph.collaborationExt).toEqual({ attrs: { 'foo:collab': 'c' } });
+    expect(graph.process.ext).toBeUndefined();
     const [a, b, box] = graph.pools ?? [];
     expect(a).toMatchObject({
       id: 'Part_1',
@@ -191,4 +192,37 @@ describe('importBpmnXml on the Camunda fixtures', () => {
       if (platform) expect(graph.docAttrs?.attrs?.['modeler:executionPlatform']).toBe(platform);
     });
   }
+});
+
+describe('importBpmnXml reports what it skipped', () => {
+  it('names the attribute, not the element, when a prefix has no namespace declaration (T11)', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions ${BPMN} id="Defs_1">
+  <bpmn:process id="Process_1"><bpmn:userTask id="Task_1" name="Approve" camunda:assignee="demo" /></bpmn:process>
+</bpmn:definitions>`;
+    const { graph, skipped } = await importBpmnXml(xml, 'undeclared.bpmn');
+    expect(graph.elements.map((element) => element.id)).toEqual(['Task_1']);
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]).toMatch(/attribute skipped: its prefix "camunda" has no namespace declaration, the element is kept/);
+    expect(skipped[0]).not.toMatch(/unknown content inside a typed element/);
+  });
+
+  it('still reports unknown child content as before', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions ${BPMN} id="Defs_1">
+  <bpmn:process id="Process_1"><bpmn:userTask id="Task_1"><zzz /></bpmn:userTask></bpmn:process>
+</bpmn:definitions>`;
+    const { skipped } = await importBpmnXml(xml, 'unknown.bpmn');
+    expect(skipped.join('\n')).toMatch(/<zzz> skipped: unknown content inside a typed element/);
+  });
+
+  it('keeps a lone process with lanes on process.ext and a collaboration on collaborationExt (T1)', async () => {
+    const lone = `<bpmn:definitions ${BPMN} ${FOO} id="Defs_1">
+  <bpmn:process id="Process_1" foo:proc="p"><bpmn:laneSet id="LS"><bpmn:lane id="L" name="L"><bpmn:flowNodeRef>T</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet><bpmn:task id="T" /></bpmn:process>
+</bpmn:definitions>`;
+    const { graph } = await importBpmnXml(lone, 'lone.bpmn');
+    expect(graph.pools).toBeUndefined();
+    expect(graph.process.ext).toEqual({ attrs: { 'foo:proc': 'p' } });
+    expect(graph.collaborationExt).toBeUndefined();
+  });
 });

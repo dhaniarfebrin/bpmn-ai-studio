@@ -1,6 +1,7 @@
 import type { ModdleElement } from 'bpmn-moddle';
 import { createModdle } from './bpmnModdle';
-import type { Ext } from './extFormat';
+import { invalidKeyOf, isNCName, isQName, xmlFragmentError, type Ext } from './extFormat';
+import { placeProcessExt } from './extMerge';
 import type { RichGraph } from './richGraphSchema';
 
 /**
@@ -20,9 +21,12 @@ import type { RichGraph } from './richGraphSchema';
  * included.
  *
  * Meaning of the slots:
- * - `process.ext`: the collaboration when the graph has pools, else the process.
+ * - `collaborationExt`: the collaboration, whatever the process holds.
+ * - `process.ext`: the process, while the graph has no pool. A graph that has pools keeps it on
+ *   the first process pool's `processExt`; `process.ext` found next to pools is moved there first.
  * - `pool.ext` / `pool.processExt`: the participant / its process.
- * - `ext.raw` and `definitions.raw`: XML fragments; `raw` goes into
+ * - `ext.raw` and `definitions.raw`: XML fragments, accepted only when well-formed on their own
+ *   (see `xmlFragmentError`), so they cannot leave their parent; `raw` goes into
  *   `extensionElements`, `definitions.raw` becomes root-level content.
  * - `ext.nested` keys: `eventDefinitions[0]`, `loopCharacteristics`,
  *   `conditionExpression`, `timer` (the first timer event definition), or any
@@ -50,6 +54,11 @@ const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
 // Declared by the renderer; a document namespace of the same prefix is never redeclared.
 const RENDERED_PREFIXES = new Set(['bpmn', 'bpmndi', 'dc', 'di', 'xsi']);
 
+const validPrefix = (prefix: string): boolean => isNCName(prefix) && prefix !== 'xml';
+
+const escapeAttribute = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 const hasKeys = (value: object | undefined): boolean => !!value && Object.keys(value).length > 0;
 
 function extIsEmpty(ext: Ext | undefined): boolean {
@@ -62,6 +71,7 @@ function extIsEmpty(ext: Ext | undefined): boolean {
 function hasSlots(graph: RichGraph): boolean {
   const { definitions, docAttrs, process, pools, lanes, elements, flows } = graph;
   return (
+    !extIsEmpty(graph.collaborationExt) ||
     !!definitions?.roots?.length ||
     !!definitions?.raw?.length ||
     hasKeys(docAttrs?.namespaces) ||
@@ -122,8 +132,8 @@ class Decorator {
   /** Declarations of the document namespaces, so raw fragments may use their prefixes. */
   useNamespaces(namespaces: Record<string, string>): void {
     this.namespaceDeclarations = Object.entries(namespaces)
-      .filter(([prefix]) => prefix !== '' && prefix !== 'bpmn')
-      .map(([prefix, uri]) => ` xmlns:${prefix}="${uri.replace(/"/g, '&quot;')}"`)
+      .filter(([prefix]) => prefix !== '' && prefix !== 'bpmn' && validPrefix(prefix))
+      .map(([prefix, uri]) => ` xmlns:${prefix}="${escapeAttribute(uri)}"`)
       .join('');
   }
 
@@ -131,8 +141,13 @@ class Decorator {
   declareNamespaces(defs: El, namespaces: Record<string, string>): void {
     for (const [prefix, uri] of Object.entries(namespaces)) {
       if (!prefix || prefix === 'xmlns' || RENDERED_PREFIXES.has(prefix)) continue;
+      if (!validPrefix(prefix)) {
+        this.lossy.push(`definitions: namespace prefix "${prefix}" not written (not an XML name)`);
+        continue;
+      }
       if (this.packages.some((pkg) => pkg.prefix === prefix && pkg.uri === uri)) continue;
-      attributes(defs)[`xmlns:${prefix}`] = uri;
+      // moddle writes a declaration's value as it is, without escaping.
+      attributes(defs)[`xmlns:${prefix}`] = escapeAttribute(uri);
     }
   }
 
@@ -163,6 +178,7 @@ class Decorator {
 
   setAttribute(owner: El, name: string, value: string): void {
     if (name === 'xmlns' || name.startsWith('xmlns:')) return;
+    if (!isQName(name)) throw new Error('not an XML name');
     const descriptor = this.moddle.getPropertyDescriptor(owner, name);
     if (!descriptor || descriptor.isMany) {
       attributes(owner)[name] = value;
@@ -172,6 +188,12 @@ class Decorator {
     else if (descriptor.type === 'Integer') owner.set(name, Number.parseInt(value, 10));
     else if (descriptor.type === 'Real') owner.set(name, Number.parseFloat(value));
     else owner.set(name, value);
+  }
+
+  // Keys of a moddle-JSON object end up as property and attribute names in the tag.
+  private checkKeys(value: Record<string, unknown>): void {
+    const badKey = invalidKeyOf(value);
+    if (badKey !== undefined) throw new Error(`"${badKey}" is not an XML name`);
   }
 
   /** Builds moddle values from moddle-JSON; `$ref`s are resolved later by `resolveRefs`. */
@@ -197,6 +219,7 @@ class Decorator {
       return;
     }
     if (typeof value.$type === 'string') {
+      this.checkKeys(value);
       const element = this.moddle.create(value.$type);
       for (const [key, child] of Object.entries(value)) {
         if (key !== '$type') this.build(child, (built) => element.set(key, built), label);
@@ -205,6 +228,7 @@ class Decorator {
       assign(element);
       return;
     }
+    this.checkKeys(value);
     const copy: Record<string, unknown> = {};
     assign(copy);
     for (const [key, child] of Object.entries(value)) this.build(child, (built) => (copy[key] = built), label);
@@ -212,6 +236,8 @@ class Decorator {
 
   /** Parses XML fragments that sit under `typeName` (an extension or a root) into moddle values. */
   async parseFragment(raw: string, typeName: string): Promise<El> {
+    const refused = xmlFragmentError(raw);
+    if (refused) throw new Error(refused);
     const tag = typeName === 'bpmn:Definitions' ? 'bpmn:definitions' : 'bpmn:extensionElements';
     const { rootElement } = await this.moddle.fromXML(
       `<${tag} xmlns:bpmn="${BPMN_NS}"${this.namespaceDeclarations}>${raw}</${tag}>`,
@@ -233,7 +259,10 @@ class Decorator {
       await step(`attribute ${name}`, () => this.setAttribute(owner, name, value));
     }
     for (const [name, value] of Object.entries(ext.props ?? {})) {
-      await step(`property ${name}`, () => this.build(value, (built) => owner.set(name, built), label));
+      await step(`property ${name}`, () => {
+        if (!isQName(name)) throw new Error('not an XML name');
+        this.build(value, (built) => owner.set(name, built), label);
+      });
     }
     if ((ext.extensions?.length ?? 0) > 0 || ext.raw) {
       await step('extension elements', async () => {
@@ -308,7 +337,8 @@ export async function decorate(xml: string, graph: RichGraph): Promise<DecorateR
   }
 }
 
-async function decorateXml(xml: string, graph: RichGraph): Promise<DecorateResult> {
+async function decorateXml(xml: string, source: RichGraph): Promise<DecorateResult> {
+  const graph = placeProcessExt(source);
   const moddle = createModdle(graph.target ?? 'none') as unknown as Moddle;
   const { rootElement: defs } = await moddle.fromXML(xml);
   const rootElements = defs.get('rootElements') as El[];
@@ -372,12 +402,12 @@ async function decorateXml(xml: string, graph: RichGraph): Promise<DecorateResul
     await decorator.applyExt(owner, ext!, label);
   };
 
-  await apply(
-    pools.length > 0 ? collaboration : processes[0],
-    graph.process.ext,
-    `process ${graph.process.id}`,
-    'not in the rendered XML',
-  );
+  await apply(collaboration, graph.collaborationExt, 'collaboration', 'not in the rendered XML');
+  if (pools.length === 0) {
+    await apply(processes[0], graph.process.ext, `process ${graph.process.id}`, 'not in the rendered XML');
+  } else if (!extIsEmpty(graph.process.ext)) {
+    lossy.push(`process ${graph.process.id}: ext not written, no pool holds the process`);
+  }
   for (const [i, pool] of pools.entries()) {
     const participant = participants[i];
     const process = participant?.get('processRef') as El | undefined;

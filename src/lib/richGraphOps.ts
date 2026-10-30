@@ -8,6 +8,9 @@ import { blackBoxBlocker, withProcessPool } from './richGraphBlackBox';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
+import { dropOpaqueFromOp } from './richGraphStrip';
+import { mergeOpaque } from './extMerge';
+import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
 import type { EditScope } from './editScope';
 
@@ -83,7 +86,8 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   if (!Array.isArray(record.ops)) fail('Edit plan needs an "ops" array.');
   return {
     ...(typeof record.description === 'string' ? { description: record.description } : {}),
-    ops: record.ops as GraphOp[],
+    // Engine data in an op is dropped: the base graph keeps its own.
+    ops: (record.ops as EditPlanOp[]).map(dropOpaqueFromOp),
   };
 }
 
@@ -294,5 +298,9 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
     fail(`Edit plan produced semantic errors: ${errors.map((issue) => issue.message).join('; ')}`);
   }
   // Black boxes next to a process with no pool of its own: store that pool, not only render it.
-  return withProcessPool(parsed);
+  // The base graph's engine data comes back by id, adapted to a changed type, with the process's own
+  // data on the process's pool.
+  const { graph, lossy } = mergeOpaque(current, withProcessPool(parsed));
+  if (lossy.length > 0) recordDiagnostic('warn', 'Engine data dropped', lossy.slice(0, 5).join('; '));
+  return graph;
 }

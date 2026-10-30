@@ -1,6 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it } from 'vitest';
-import { Ext, OWNED, isOwned } from './extFormat';
+import { Ext, OWNED, isOwned, xmlFragmentError } from './extFormat';
 import { RichGraph } from './richGraphSchema';
 import { parseRichGraph } from './richGraphParse';
 import { loadRichGraph, saveRichGraph } from './richGraphStorage';
@@ -23,6 +23,7 @@ const extGraph = () => ({
   description: 'Ext',
   meta: { createdAt: now, updatedAt: now, originalPrompt: 'x', editHistory: [] },
   process: { id: 'P', name: 'P', kind: 'collaboration', ext },
+  collaborationExt: ext,
   pools: [{ id: 'Pool_1', name: 'A', processId: 'Process_A', processExt: ext, ext }],
   lanes: [{ id: 'L', name: 'L', order: 0, poolId: 'Pool_1', ext }],
   elements: [
@@ -44,9 +45,9 @@ describe('ext schema', () => {
     expect(RichGraph.parse(input)).toEqual(input);
   });
 
-  it('keeps every slot through parseRichGraph', () => {
-    const input = extGraph();
-    expect(parseRichGraph(JSON.stringify(input))).toEqual(input);
+  it('drops every slot from a model reply instead of keeping it', () => {
+    const parsed = parseRichGraph(JSON.stringify(extGraph()));
+    expect(JSON.stringify(parsed)).not.toMatch(/"(ext|processExt|processId|collaborationExt|definitions|docAttrs|target)"/);
   });
 
   it('keeps every slot through localStorage', () => {
@@ -97,5 +98,71 @@ describe('OWNED', () => {
       const missing = (props ?? []).filter((prop) => !names.has(prop));
       expect({ type, missing }).toEqual({ type, missing: [] });
     }
+  });
+});
+
+describe('names and XML in the schema (T4, T5)', () => {
+  const withExt = (value: unknown) => ({ ...extGraph(), elements: [{ id: 'S', type: 'bpmn:StartEvent', name: 'S', ext: value }], flows: [] });
+
+  it.each(['a><evil/', 'camunda:x"><evil a="', 'a b', '1x', 'a:b:c', '', ':x', 'x:'])('rejects attribute key %j', (key) => {
+    expect(RichGraph.safeParse(withExt({ attrs: { [key]: 'v' } })).success).toBe(false);
+    expect(RichGraph.safeParse({ ...extGraph(), docAttrs: { attrs: { [key]: 'v' } } }).success).toBe(false);
+  });
+
+  it.each(['camunda:asyncBefore', 'x:note', 'id', 'xmlns:foo', 'a.b-c_d:e'])('accepts attribute key %j', (key) => {
+    expect(RichGraph.safeParse(withExt({ attrs: { [key]: 'v' } })).success).toBe(true);
+  });
+
+  it('rejects a property name that is not an XML name, in props and inside typed values', () => {
+    expect(RichGraph.safeParse(withExt({ props: { 'a"><evil/': 'v' } })).success).toBe(false);
+    expect(RichGraph.safeParse(withExt({ props: { documentation: [{ $type: 'bpmn:Documentation', 'a b': 'v' }] } })).success).toBe(false);
+    expect(RichGraph.safeParse(withExt({ extensions: [{ $type: 'camunda:Properties', 'x"><y': 'v' }] })).success).toBe(false);
+    expect(RichGraph.safeParse(withExt({ props: { 'camunda:asyncBefore': true, messageRef: { $ref: 'Message 1' } } })).success).toBe(true);
+  });
+
+  it('rejects an invalid $attrs key inside a typed extension, at any depth', () => {
+    const bad = { extensions: [{ $type: 'camunda:Properties', values: [{ $type: 'camunda:Property', $attrs: { 'x"><evil/': '1' } }] }] };
+    expect(RichGraph.safeParse(withExt(bad)).success).toBe(false);
+  });
+
+  it.each(['a b', 'x"><evil/', 'a:b', '1a', 'xmlns', 'xml'])('rejects namespace prefix %j', (prefix) => {
+    expect(RichGraph.safeParse({ ...extGraph(), docAttrs: { namespaces: { [prefix]: 'urn:x' } } }).success).toBe(false);
+  });
+
+  it('accepts a valid prefix and the default namespace', () => {
+    const result = RichGraph.safeParse({ ...extGraph(), docAttrs: { namespaces: { '': 'urn:default', foo: 'urn:foo' } } });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a namespace URI that is not a string', () => {
+    expect(RichGraph.safeParse({ ...extGraph(), docAttrs: { namespaces: { foo: 1 } } }).success).toBe(false);
+  });
+
+  it.each([
+    ['unclosed element', '<a>'],
+    ['closes its parent', '</bpmn:extensionElements><bpmn:task id="Injected"/><bpmn:extensionElements>'],
+    ['closes definitions', '<bpmn:message id="M"/></bpmn:definitions><evil/><bpmn:definitions>'],
+    ['a definitions element', '<bpmn:definitions id="D"></bpmn:definitions>'],
+    ['DOCTYPE', '<!DOCTYPE d [<!ENTITY x "y">]><a/>'],
+    ['ENTITY', '<!ENTITY x "y">'],
+    ['entity reference', '<a>&xxe;</a>'],
+    ['processing instruction', '<?xml version="1.0"?><a/>'],
+    ['malformed tag', '<a b=c/>'],
+    ['mismatched tags', '<a><b></a></b>'],
+    ['attribute value with <', '<a b="<"/>'],
+  ])('rejects raw XML: %s', (_label, raw) => {
+    expect(xmlFragmentError(raw)).toBeTypeOf('string');
+    expect(RichGraph.safeParse(withExt({ raw })).success).toBe(false);
+    expect(RichGraph.safeParse({ ...extGraph(), definitions: { raw: [raw] } }).success).toBe(false);
+  });
+
+  it.each([
+    '',
+    '<foo:bar xmlns:foo="urn:foo" a="1"/>',
+    '<a b=\'x"y\'>&amp;&#10;&#xA;&lt;</a><c/>',
+    '<!-- a < b --><a><![CDATA[<not a tag> & ]]></a>',
+    '<x:inner xmlns:x="urn:x"/>',
+  ])('accepts well-formed raw XML %j', (raw) => {
+    expect(xmlFragmentError(raw)).toBeUndefined();
   });
 });

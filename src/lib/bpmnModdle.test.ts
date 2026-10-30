@@ -100,6 +100,36 @@ describe('detectTarget', () => {
     expect(detectTarget(zeebeFirst)).toBe('c8');
   });
 
+  it('counts prefixes on element and attribute names only, not documentation text (T10)', () => {
+    const chatty = definitions(
+      `${CAMUNDA} ${ZEEBE}`,
+      `<bpmn:documentation>camunda:a camunda:b camunda:c camunda:d</bpmn:documentation>
+       <!-- camunda:e camunda:f camunda:g -->
+       <bpmn:serviceTask id="T" name="camunda:x camunda:y camunda:z"><bpmn:extensionElements><zeebe:taskDefinition type="a" /></bpmn:extensionElements></bpmn:serviceTask>`,
+    );
+    expect(detectTarget(chatty)).toBe('c8');
+    // The same names written as markup do count.
+    const real = definitions(`${CAMUNDA} ${ZEEBE}`, '<bpmn:userTask id="T" camunda:assignee="a" camunda:asyncBefore="true"><bpmn:extensionElements><zeebe:taskDefinition type="a" /></bpmn:extensionElements></bpmn:userTask>');
+    expect(detectTarget(real)).toBe('c7');
+  });
+
+  it.each([
+    ['Camunda Platform', 'c7'],
+    ['Camunda Platform 7', 'c7'],
+    ['Camunda Platform 7.20', 'c7'],
+    ['camunda platform 8', 'c8'],
+    ['Camunda Cloud', 'c8'],
+    ['Camunda Cloud 8', 'c8'],
+  ])('reads the platform value %j with a version as %s', (platform, expected) => {
+    const xml = definitions(`${CAMUNDA} ${ZEEBE} ${MODELER} modeler:executionPlatform="${platform}"`, '<bpmn:task id="T" />');
+    expect(detectTarget(xml)).toBe(expected);
+  });
+
+  it('ignores a platform value it does not know and falls back to the namespaces', () => {
+    const xml = definitions(`${ZEEBE} ${MODELER} modeler:executionPlatform="Something Else 9"`, '<bpmn:task id="T" />');
+    expect(detectTarget(xml)).toBe('c8');
+  });
+
   it('reads unparsable input as none', () => {
     expect(detectTarget('')).toBe('none');
     expect(detectTarget('not xml')).toBe('none');

@@ -55,7 +55,15 @@ export async function importBpmnXml(
   for (const warning of parseWarnings) {
     const message = (warning as { message?: unknown }).message;
     const match = typeof message === 'string' ? /^unparsable content (<[^>]*>)(?:[\s\S]*?line: (\d+))?/.exec(message) : null;
-    if (match) skipped.push(`${match[1]} skipped: unknown content inside a typed element${match[2] ? ` (line ${match[2]})` : ''}`);
+    if (!match) continue;
+    const line = match[2] ? ` (line ${match[2]})` : '';
+    // The element itself is read; only an attribute whose prefix the file never declares is lost.
+    const prefix = /nested error: missing namespace for prefix <([^>]*)>/.exec(message as string)?.[1];
+    skipped.push(
+      prefix
+        ? `${match[1]} attribute skipped: its prefix "${prefix}" has no namespace declaration, the element is kept${line}`
+        : `${match[1]} skipped: unknown content inside a typed element${line}`,
+    );
   }
   // Properties of bpmn:definitions that have no slot in RichGraph.
   for (const key of ['imports', 'relationships', 'extensions', 'extensionElements']) {
@@ -74,9 +82,10 @@ export async function importBpmnXml(
     const taken = new Set([...pools.map((pool) => pool.id), ...flows.map((flow) => flow.id)]);
     for (let n = 2; taken.has(processId); n += 1) processId = `Process_${n}`;
   }
-  // A collaboration's own data sits on the graph's process; a lone process keeps its own there.
-  const processOwner = pools.length > 0 ? collaboration : primaryProcess;
-  const processExt = processOwner ? residual.of(processOwner) : undefined;
+  // The collaboration's data has its own slot. The process's data sits on `process` only while the
+  // graph has no pool; with pools each process's data is on its pool (`processExt`).
+  const collaborationExt = collaboration ? residual.of(collaboration) : undefined;
+  const processExt = pools.length === 0 && primaryProcess ? residual.of(primaryProcess) : undefined;
   const definitions = residual.definitions(rootElements, (message) => skipped.push(message));
   const docAttrs = residual.docAttrs(root);
   const graph: RichGraphType = {
@@ -101,6 +110,7 @@ export async function importBpmnXml(
     ...(lanes.length > 0 ? { lanes } : {}),
     elements,
     flows,
+    ...(collaborationExt ? { collaborationExt } : {}),
     ...(definitions ? { definitions } : {}),
     ...(docAttrs ? { docAttrs } : {}),
     ...(target !== 'none' ? { target } : {}),

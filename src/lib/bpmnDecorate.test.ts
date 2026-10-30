@@ -274,7 +274,8 @@ describe('decorate', () => {
 
   it('writes ext of pools, processes, lanes and message flows, and resolves refs to pool ids', async () => {
     const graph = makeGraph({
-      process: { id: 'P', name: 'P', kind: 'collaboration', ext: { attrs: { 'x:note': 'collab' } } },
+      process: { id: 'P', name: 'P', kind: 'collaboration' },
+      collaborationExt: { attrs: { 'x:note': 'collab' } },
       pools: [
         {
           id: 'Pool_A',
@@ -378,11 +379,14 @@ describe('decorate', () => {
         },
         { id: 'b', type: 'bpmn:EndEvent', name: 'B', ext: { props: { eventDefinitions: [{ $type: 'bpmn:ErrorEventDefinition', errorRef: { $ref: 'Missing' } }] } } },
       ],
-      flows: [{ id: 'f', from: 'a', to: 'b', ext: { raw: '<broken' } }],
-      definitions: { raw: ['<foo:root xmlns:foo="urn:foo" q="1"/>', '<oops'] },
+      flows: [{ id: 'f', from: 'a', to: 'b' }],
+      definitions: { raw: ['<foo:root xmlns:foo="urn:foo" q="1"/>'] },
       docAttrs: { namespaces: { x: 'urn:x' } },
       target: 'c7',
     });
+    // The schema refuses malformed XML, so a graph that holds some did not come through it.
+    graph.flows[0].ext = { raw: '<broken' };
+    graph.definitions!.raw!.push('<oops');
     const base = render(graph);
     const withGhost: RichGraph = {
       ...graph,
@@ -407,6 +411,79 @@ describe('decorate', () => {
     const { warnings } = await reparse(xml, 'c7');
     expect(warnings).toHaveLength(1);
     expect(String((warnings[0] as { message: string }).message)).toContain('<foo:root>');
+  });
+});
+
+// A graph that did not come through the schema (a bug elsewhere, an old save) must still not break the XML.
+describe('decorate refuses what would leave its element or break the XML (T4, T5)', () => {
+  const base = () =>
+    makeGraph({
+      elements: [
+        { id: 'a', type: 'bpmn:StartEvent', name: 'A' },
+        { id: 'b', type: 'bpmn:EndEvent', name: 'B' },
+      ],
+      flows: [{ id: 'f', from: 'a', to: 'b' }],
+    });
+
+  it.each([
+    '<bpmn:message id="M1"/></bpmn:definitions><evil/><bpmn:definitions>',
+    '<bpmn:definitions id="Inner"/>',
+    '<!DOCTYPE d [<!ENTITY x "y">]><foo:r xmlns:foo="urn:foo"/>',
+    '<foo:r xmlns:foo="urn:foo">&xxe;</foo:r>',
+  ])('does not splice definitions.raw %j', async (raw) => {
+    const graph = base();
+    graph.definitions = { raw: ['<foo:ok xmlns:foo="urn:foo"/>', raw] };
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(xml).toContain('<foo:ok');
+    expect(xml).not.toContain('<evil');
+    expect(xml).not.toContain('DOCTYPE');
+    expect(xml).not.toContain('Inner');
+    expect(xml.match(/<\/bpmn:definitions>/g)).toHaveLength(1);
+    expect(lossy.join('\n')).toMatch(/definitions\.raw\[1\] not written/);
+    expect((await reparse(xml, 'none')).byId.has('a')).toBe(true);
+  });
+
+  it('does not let ext.raw close extensionElements', async () => {
+    const graph = base();
+    graph.elements[0].ext = { raw: '</bpmn:extensionElements><bpmn:task id="Injected"/><bpmn:extensionElements>' };
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(xml).not.toContain('Injected');
+    expect(lossy.join('\n')).toMatch(/element a: extension elements not written/);
+  });
+
+  it('writes no attribute whose name is not an XML name', async () => {
+    const graph = base();
+    graph.elements[0].ext = { attrs: { 'a><evil/': 'v', 'x:ok': '1' } };
+    graph.flows[0].ext = { props: { 'a"><evil/': 'v' } };
+    graph.docAttrs = { namespaces: { x: 'urn:x' } };
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(xml).not.toContain('evil');
+    expect(xml).toContain('x:ok="1"');
+    expect(lossy.join('\n')).toMatch(/element a: attribute a><evil\/ not written/);
+    const { warnings } = await reparse(xml, 'none');
+    expect(warnings).toEqual([]);
+  });
+
+  it('writes no $attrs key that is not an XML name inside a typed extension', async () => {
+    const graph = base();
+    graph.elements[0].ext = {
+      extensions: [{ $type: 'camunda:Properties', values: [{ $type: 'camunda:Property', name: 'k', $attrs: { 'x"><evil a="': '1' } }] }],
+    };
+    graph.target = 'c7';
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(xml).not.toContain('evil');
+    expect(lossy.join('\n')).toMatch(/element a: extension elements not written/);
+  });
+
+  it('declares no namespace whose prefix is not an XML name, and escapes URIs', async () => {
+    const graph = base();
+    graph.docAttrs = { namespaces: { 'x="1" foo': 'urn:evil', ok: 'urn:a&b<c' } };
+    graph.elements[0].ext = { raw: '<ok:n/>' };
+    const { xml, lossy } = await decorate(render(graph), graph);
+    expect(xml).not.toContain('foo=');
+    expect(xml).toContain('xmlns:ok="urn:a&amp;b&lt;c"');
+    expect(lossy.join('\n')).toMatch(/namespace prefix "x="1" foo" not written/);
+    expect((await reparse(xml, 'none')).warnings).toEqual([]);
   });
 });
 
