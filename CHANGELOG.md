@@ -4,11 +4,31 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-10-30
+
+### Upgrade notice
+
+- **This version moves your saved diagrams to a new storage schema (v2) and removes the old v1 data. Rolling back to v0.3.x afterwards is not safe: v0.3.x opens an empty workspace.** Export a backup before upgrading if you may need to go back. Details under Changed.
+
+### Added
+
+- **Camunda 7 and Camunda 8 files stay intact.** A `.bpmn` file imported from Camunda keeps its `camunda:` and `zeebe:` attributes, extension elements, root-level message, error, signal and escalation definitions, the original process and participant ids and the process name, after an AI edit and an export. Before this, that data was dropped when the diagram was rebuilt.
+- **A warning when engine settings cannot be kept.** If an edit leaves out Camunda engine settings that the app cannot preserve, a banner says "Some Camunda 7 engine settings could not be kept" (or Camunda 8) and lists what is affected. Exporting then asks "Export with missing settings?" and the file is only written after you choose "Export anyway".
+- **The target engine is read from the file.** The app detects Camunda 7 or 8 from `modeler:executionPlatform` or the namespaces in the imported file.
+- **A BPMN validator for files.** `bun run validate:bpmn <file-or-folder>` checks a file with bpmnlint, the Camunda compatibility rules for its target and version, and the BPMN XSD when `xmllint` is installed. It is a developer tool and does not change the app.
+
 ### Changed
 
 - **Storage schema v2.** Diagrams and undo snapshots are now saved under new keys (`bpmn-studio.richGraph.v2`, `bpmn-studio.graphSnapshots.v2`); only v2 is written. The first time this version opens, it moves the v0.3.x data (`*.richGraph.v1` and `*.graphSnapshots.v1`) of every diagram in the workspace, not only the open one, to v2 and then removes the v1 keys, each only after its v2 copy is written. If the write is refused (storage full) the v1 data stays, the diagram still opens, and the storage-full message shows. Data that cannot be read is left in place and listed in the diagnostics. Chat, canvas drafts, the arranged flag and the diagram list keep their keys. A diagram written by a newer version than this one is shown empty with a notice and is never read, saved over or removed. An internal storage interface now fronts the browser storage.
 - **Workspace backups are version 2.** This version always exports version 2 and imports version 1 (moved to v2) and version 2. A v0.3.x app rejects a version 2 backup ("Not a BPMN AI Studio backup"). A backup from a newer version is refused with its own message.
 - **Rolling back to v0.3.x is not safe after this upgrade.** The v1 keys are removed, so v0.3.x opens an empty workspace; the diagrams stay in v2 in the browser and come back when this version is opened again, but anything made in v0.3.x in between is not merged. Export a backup before rolling back (v0.3.x cannot import it, so keep this version for restoring). An old tab left open across the update will save into v1 keys that this version no longer reads.
+
+### Known limits
+
+- No target picker and no properties panel per engine yet. The target comes only from the imported file.
+- `documentation` and named references (for example a message or signal by name) are not first-class fields of the diagram yet.
+- Nothing was deployed to a real Camunda engine; the validator and the fixtures are the only checks.
+- The AI cannot write engine settings. This is deliberate: it only keeps what the file already has.
 
 ## [0.3.2] — 2026-10-30
 
@@ -92,7 +112,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
