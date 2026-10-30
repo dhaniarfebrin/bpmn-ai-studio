@@ -154,13 +154,16 @@ export const deepseekModelPresets: ModelOption[] = [deepseekFlash, deepseekPro];
 // GET /models lists what the key can use, with modalities when the API reports them. A rejected key (401/403)
 // throws, so Settings does not save it. Network failures, 5xx and an empty result keep the presets, so a
 // /models outage does not block saving a working key.
-async function fetchDeepseekModels(apiKey: string): Promise<ModelOption[]> {
+async function fetchDeepseekModels(apiKey: string, onUnverified?: (reason: unknown) => void): Promise<ModelOption[]> {
   try {
     const response = await fetch('https://api.deepseek.com/models', {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
     if (response.status === 401 || response.status === 403) throw statusError('DeepSeek', response);
-    if (!response.ok) return deepseekModelPresets;
+    if (!response.ok) {
+      onUnverified?.(statusError('DeepSeek', response));
+      return deepseekModelPresets;
+    }
     const data = (await response.json()) as { data?: RawModel[] };
     const models = newestFirst(
       (data.data ?? [])
@@ -176,13 +179,16 @@ async function fetchDeepseekModels(apiKey: string): Promise<ModelOption[]> {
         { cause: error }
       );
     }
+    onUnverified?.(error);
     return deepseekModelPresets;
   }
 }
 
+/** `onUnverified` fires when DeepSeek could not check the key (outage or no connection) and the presets stand in. */
 export async function fetchAvailableModels(
   provider: ProviderId,
-  apiKey: string
+  apiKey: string,
+  onUnverified?: (reason: unknown) => void
 ): Promise<ModelOption[]> {
   if (!apiKey) {
     throw new Error('API Key is required');
@@ -196,7 +202,7 @@ export async function fetchAvailableModels(
     case 'gemini':
       return fetchGeminiModels(apiKey);
     case 'deepseek':
-      return fetchDeepseekModels(apiKey);
+      return fetchDeepseekModels(apiKey, onUnverified);
     case 'router':
       throw new Error('Enter Custom Router models manually in Settings.');
     default:
