@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getTemplate, listTemplates } from '../../features/chat/templates';
 import { autoLayoutXml } from '../autoLayout';
+import { decorate } from '../bpmnDecorate';
 import { importBpmnXml } from '../bpmnImport';
 import { graphToXml } from '../graphToXml';
 import { validateLayoutXml } from '../layoutValidate';
@@ -46,12 +47,12 @@ export async function corpusCases(root: string, seeds = RANDOM_SEEDS): Promise<C
   return cases;
 }
 
-// The app's render pipeline without the canvas: normalize, render graph, XML, auto-layout (library,
-// pool order, polish). `laidOut` is false where the app would fall back to the grid.
+// The app's render pipeline without the canvas: normalize, render graph, XML, engine data (decorate,
+// which hands back the XML untouched for a graph without any), auto-layout (library, pool order, polish). `laidOut` is false where the app would fall back to the grid.
 export async function renderCase(graph: RichGraph): Promise<{ xml: string; laidOut: boolean; semanticErrors: number }> {
   const { graph: normalized } = normalizeRichGraph(graph);
   const semanticErrors = validateGraphSemantics(normalized).filter((i) => i.severity === 'error').length;
-  const base = graphToXml(richGraphToRenderGraph(normalized));
+  const { xml: base } = await decorate(graphToXml(richGraphToRenderGraph(normalized)), normalized);
   const layout = await autoLayoutXml(base);
   if (!layout.ok) return { xml: base, laidOut: false, semanticErrors };
   return { xml: layout.xml, laidOut: (await validateLayoutXml(layout.xml)).ok, semanticErrors };

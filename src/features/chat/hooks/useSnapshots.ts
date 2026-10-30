@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import { useAppStore } from '@/store/useAppStore';
+import type { ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
 import {
   fitCanvas,
   readXml,
@@ -8,6 +10,8 @@ import {
 } from '@/features/bpmn/canvasSync';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { emptyBpmnXML } from '@/lib/constants';
+import { graphTarget } from '@/lib/graphTarget';
 import { clearCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand, isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import {
@@ -18,11 +22,14 @@ import {
 } from '@/lib/graphSnapshotStorage';
 import type { RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
+import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { t } from '@/i18n';
 
 type SnapshotDeps = {
   getModeler: () => BpmnModeler | null;
+  // Absent in callers that never change the target.
+  ensureModelerTarget?: ModelerRetargeter;
   applied: AppliedCanvas;
   setRichGraph: CanvasSync['setRichGraph'];
   requestConfirmation: RequestConfirmation;
@@ -36,6 +43,7 @@ type RestorePoint = { graph: RichGraph; xml: string | null; label: string; arran
 // Restore points before each applied edit, plus one redo slot to undo a restore.
 export function useSnapshots({
   getModeler,
+  ensureModelerTarget,
   applied,
   setRichGraph,
   requestConfirmation,
@@ -62,34 +70,71 @@ export function useSnapshots({
     setCanRedo(false);
   }, []);
 
+  // The state the canvas is in right now, for the redo slot. Edits made by hand or in the panel
+  // exist only on the canvas, so they are read into the graph and the live XML is kept: the applied
+  // XML is only what the app last wrote, and redo would bring that back instead.
+  const captureCurrent = useCallback(
+    async (modeler: BpmnModeler, label: string): Promise<RestorePoint | null> => {
+      const graph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
+      if (!graph) return null;
+      return { graph, xml: (await readXml(modeler)) ?? applied.xml(), label, arranged: isArrangedByHand() };
+    },
+    [applied],
+  );
+
   const applyRestoredState = useCallback(
     async (modeler: unknown, state: Omit<RestorePoint, 'label'>, reason: string) => {
-      const m = modeler as ModelerLike;
-      let restoredXml = false;
-      if (state.xml) {
-        try {
-          await m.importXML(state.xml);
-          restoredXml = true;
-        } catch {
-          await renderToModeler(modeler, state.graph);
+      const restoreOnto = async (target: unknown) => {
+        const m = target as ModelerLike;
+        let restoredXml = false;
+        if (state.xml) {
+          try {
+            await m.importXML(state.xml);
+            restoredXml = true;
+          } catch {
+            await renderToModeler(target, state.graph);
+          }
+        } else {
+          await renderToModeler(target, state.graph);
         }
-      } else {
-        await renderToModeler(modeler, state.graph);
+        fitCanvas(m);
+        const xml = await readXml(target);
+        markProgrammaticCanvasXml(xml);
+        clearCanvasDraft();
+        // The flag travels with the state: a diagram nobody arranged stays that way. A snapshot from
+        // before the flag existed has no value; its positions may come from the old patched layouts,
+        // so it counts as not arranged and the next structural edit lays it out afresh.
+        if (state.arranged && restoredXml) markArrangedByHand();
+        else clearArrangedByHand();
+        applied.commitApplied(state.graph, xml);
+        setRichGraph(state.graph);
+        await healIfDiverged(target, state.graph, applied, reason);
+      };
+
+      // The canvas moddle knows only its own target's extension package: a state of another target
+      // gets a new modeler first, as in replaceDiagram.
+      const before = await readXml(modeler);
+      const previousTarget = ensureModelerTarget?.(graphTarget(state.graph)) ?? null;
+      const live = previousTarget === null ? modeler : getModeler();
+      if (!live) throw new Error(t('errors.canvasNotReady'));
+      // What the old state could not keep says nothing about the restored one.
+      useAppStore.getState().resetEngineLossy();
+      try {
+        await restoreOnto(live);
+      } catch (err) {
+        if (previousTarget !== null) {
+          // The new modeler is empty: put the diagram that was there back on a modeler of its own target.
+          ensureModelerTarget?.(previousTarget);
+          try {
+            await getModeler()?.importXML(before ?? emptyBpmnXML);
+          } catch {
+            /* the caller reports the restore failure */
+          }
+        }
+        throw err;
       }
-      fitCanvas(m);
-      const xml = await readXml(modeler);
-      markProgrammaticCanvasXml(xml);
-      clearCanvasDraft();
-      // The flag travels with the state: a diagram nobody arranged stays that way. A snapshot from
-      // before the flag existed has no value; its positions may come from the old patched layouts,
-      // so it counts as not arranged and the next structural edit lays it out afresh.
-      if (state.arranged && restoredXml) markArrangedByHand();
-      else clearArrangedByHand();
-      applied.commitApplied(state.graph, xml);
-      setRichGraph(state.graph);
-      await healIfDiverged(modeler, state.graph, applied, reason);
     },
-    [applied, setRichGraph],
+    [applied, ensureModelerTarget, getModeler, setRichGraph],
   );
 
   const restorePrevious = useCallback(async () => {
@@ -120,12 +165,9 @@ export function useSnapshots({
     });
     if (!ok) return;
 
-    const appliedGraph = applied.graph();
-    const previous = appliedGraph
-      ? { graph: appliedGraph, xml: applied.xml(), label: snapshot.label, arranged: isArrangedByHand() }
-      : null;
-
     try {
+      // Read before anything is replaced; redo gives this state back, edits not yet synced included.
+      const previous = await captureCurrent(modeler, snapshot.label);
       await applyRestoredState(modeler, snapshot, 'restore');
       redoRef.current = previous;
       setCanRedo(previous !== null);
@@ -153,8 +195,8 @@ export function useSnapshots({
       setRenderError(t('errors.restoreFailed', { message }));
     }
   }, [
-    applied,
     applyRestoredState,
+    captureCurrent,
     getModeler,
     notifyCompletion,
     requestConfirmation,
@@ -171,12 +213,8 @@ export function useSnapshots({
       setRenderError(t('errors.canvasNotReadyDot'));
       return;
     }
-    const appliedGraph = applied.graph();
-    const current = appliedGraph
-      ? { graph: appliedGraph, xml: applied.xml(), label: '', arranged: isArrangedByHand() }
-      : null;
-
     try {
+      const current = await captureCurrent(modeler, '');
       await applyRestoredState(modeler, redo, 'redo');
       redoRef.current = current;
       setCanRedo(current !== null);
@@ -196,8 +234,8 @@ export function useSnapshots({
       setRenderError(t('errors.redoFailed', { message }));
     }
   }, [
-    applied,
     applyRestoredState,
+    captureCurrent,
     getModeler,
     notifyCompletion,
     setRenderError,

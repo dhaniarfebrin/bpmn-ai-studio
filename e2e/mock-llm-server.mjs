@@ -495,6 +495,18 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     }
+    // A plain rename of one step, as an ops reply: an update-element op the canvas can replay in place.
+    const renameStep = req.match(/^Rename the step '(.+)' to '(.+)'\.?$/);
+    if (renameStep && state?.elements) {
+      const task = state.elements.find((element) => element.name === renameStep[1]);
+      if (task) {
+        send(res, JSON.stringify({
+          description: `Renamed ${renameStep[1]} to ${renameStep[2]}.`,
+          ops: [{ kind: 'update-element', id: task.id, patch: { name: renameStep[2] } }],
+        }));
+        return;
+      }
+    }
     if (user.includes("Make 'Manual check' a loop") && state?.elements) {
       const task = state.elements.find((element) => element.name === 'Manual check');
       if (task) {

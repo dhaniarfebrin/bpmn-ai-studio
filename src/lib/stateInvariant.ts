@@ -1,6 +1,7 @@
 import { comparableGraph, describeOp, semanticGraphMismatches } from './applyVerify';
 import { decorate } from './bpmnDecorate';
 import { alignContainerIds } from './containerIds';
+import { extMismatches } from './extDigest';
 import { diffGraphs } from './graphDiff';
 import { graphToXml } from './graphToXml';
 import { importBpmnXml } from './bpmnImport';
@@ -61,6 +62,8 @@ export async function checkAppliedState({
     const diff = diffGraphs(comparableGraph(applied), comparableGraph(stored));
     mismatches.push(...diff.ops.map((op) => `stored vs applied: ${describeOp(op)}`));
     if (diff.containersChanged) mismatches.push('stored vs applied: pools, lanes or process differ');
+    // The ops above carry engine data only when the diff sees it; the stripped graphs do not.
+    mismatches.push(...extMismatches(applied, stored).map((m) => `stored vs applied: ${m}`));
   }
   if (liveXml !== null) {
     try {

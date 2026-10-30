@@ -88,6 +88,7 @@ export function useChatLogic() {
   const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
     useSnapshots({
       getModeler,
+      ensureModelerTarget,
       applied,
       setRichGraph,
       requestConfirmation,

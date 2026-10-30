@@ -141,3 +141,41 @@ describe('changedSummary', () => {
     expect(changedSummary(prev, next, [], true)).toBe('Yang berubah: Susunan pool atau lane');
   });
 });
+
+describe('engine data', () => {
+  const secret = 'ENGINE-ONLY-MARKER';
+  const engineTask = (ext?: RichGraphElement['ext']): RichGraphElement => ({ ...task('pay'), ext });
+
+  it('says that engine settings changed, never what they hold', () => {
+    const prev = graph({ elements: [engineTask({ attrs: { 'camunda:topic': 'old' } })] });
+    const next = graph({ elements: [engineTask({ attrs: { 'camunda:topic': secret } })] });
+    const ops: GraphOp[] = [{ kind: 'update-element', id: 'pay', patch: { ext: next.elements[0].ext } }];
+    const lines = describeOps(prev, next, ops);
+    expect(lines).toEqual([t('ops.engineChanged', { what: `${t('kind.step')} "pay"` })]);
+    expect(JSON.stringify(lines)).not.toContain(secret);
+    expect(JSON.stringify(changedSummary(prev, next, ops, false))).not.toContain(secret);
+  });
+
+  it('keeps the plain wording when more than the engine data changed', () => {
+    const prev = graph({ elements: [engineTask()] });
+    const next = graph({ elements: [{ ...engineTask({ attrs: { 'camunda:topic': 'x' } }), name: 'Pay now' }] });
+    const ops: GraphOp[] = [{ kind: 'update-element', id: 'pay', patch: { name: 'Pay now', ext: next.elements[0].ext } }];
+    expect(describeOps(prev, next, ops)).toEqual([t('ops.updatedItem', { what: `${t('kind.step')} "Pay now"` })]);
+  });
+
+  it('names a flow whose engine data changed, and the containers', () => {
+    const flow = (ext?: object) => ({ id: 'f', from: 'a', to: 'b', kind: 'sequence' as const, ext });
+    const prev = graph({ elements: [task('a'), task('b')], flows: [flow()] });
+    const next = graph({ elements: [task('a'), task('b')], flows: [flow({ attrs: { 'camunda:x': '1' } })] });
+    const lines = describeOps(prev, next, [{ kind: 'update-flow', id: 'f', patch: { ext: next.flows[0].ext } }]);
+    expect(lines).toEqual([t('ops.engineChanged', { what: t('ops.connection', { from: '"a"', to: '"b"' }) })]);
+
+    const process = graph({ process: { id: 'p', name: 'Process', kind: 'process', ext: { attrs: { 'camunda:historyTimeToLive': '9' } } } });
+    expect(describeOps(graph(), process, [])).toEqual([t('ops.engineContainers')]);
+  });
+
+  it('is worded in Indonesian too', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(t('ops.engineChanged', { what: 'x' })).toContain('pengaturan mesin');
+  });
+});

@@ -20,6 +20,8 @@ import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
+import { ExportLossyModal } from '@/components/ExportLossyModal';
+import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
@@ -41,14 +43,19 @@ export function BpmnCanvas() {
   } = useModelerLifecycle(attachDraft);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
-  
-  const { importBpmnFile } = useBpmnModeler();
+  const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
+
+  const { importBpmnFile, ensureModelerTarget } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
   const assistantBusy = useAppStore((state) => state.assistantBusy);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
+  const engineLossy = useAppStore((state) => state.engineLossy);
+  const markEngineLossySeen = useAppStore((state) => state.markEngineLossySeen);
+  const resetEngineLossy = useAppStore((state) => state.resetEngineLossy);
+  const diagramTarget = useAppStore((state) => state.richGraph?.target);
   const setBpmnImportWarnings = useAppStore(
     (state) => state.setBpmnImportWarnings
   );
@@ -81,9 +88,28 @@ export function BpmnCanvas() {
     }
   };
 
+  // Settings the app could not keep that the user has not dismissed yet (plain BPMN never reports).
+  const unseenLossy = engineLossy.length > 0 && diagramTarget !== undefined && diagramTarget !== 'none';
+  const lossyLine = unseenLossy ? lossySummary(engineLossy, diagramTarget) : null;
+
   const handleExportBpmn = async () => {
     if (!modelerRef.current) return;
+    // The file would miss settings the user was told about but did not dismiss: ask once.
+    if (unseenLossy) {
+      setIsExportLossyOpen(true);
+      return;
+    }
     await exportBpmn(modelerRef.current);
+  };
+
+  const handleExportAnyway = async () => {
+    markEngineLossySeen();
+    if (modelerRef.current) await exportBpmn(modelerRef.current);
+  };
+
+  const dismissBanner = () => {
+    setBpmnImportWarnings([]);
+    markEngineLossySeen();
   };
 
   const handleExportSvg = async () => {
@@ -121,6 +147,10 @@ export function BpmnCanvas() {
         clearCanvasDraft();
         clearArrangedByHand();
         forgetSavedDraft();
+        resetEngineLossy();
+        // The blank diagram is plain BPMN: a canvas built for an engine's extension package is
+        // replaced first, as when a diagram of another target is loaded (modelerRef follows).
+        ensureModelerTarget('none');
         await modelerRef.current.importXML(emptyBpmnXML);
         modelerRef.current.get('importWarnings')?.clear();
         fitCanvas(modelerRef.current);
@@ -129,7 +159,7 @@ export function BpmnCanvas() {
         console.error('Failed to reset diagram:', err);
       }
     }
-  }, [clearRichGraph, forgetSavedDraft, modelerRef, updateZoomLevel]);
+  }, [clearRichGraph, ensureModelerTarget, forgetSavedDraft, modelerRef, resetEngineLossy, updateZoomLevel]);
 
   return (
     <div className="relative h-full w-full flex overflow-hidden">
@@ -147,9 +177,14 @@ export function BpmnCanvas() {
         />
 
         {/* Import warnings */}
-        {bpmnImportWarnings.length > 0 && (
-          <div className="absolute top-3 left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+        {(bpmnImportWarnings.length > 0 || lossyLine) && (
+          <div className="absolute top-16 left-3 right-3 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
             <div className="flex-1 space-y-0.5">
+              {lossyLine && (
+                <div className="font-medium" data-testid="engine-lossy-warning">
+                  {lossyLine}
+                </div>
+              )}
               {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
                 <div key={index} className="truncate">
                   {warning}
@@ -162,7 +197,7 @@ export function BpmnCanvas() {
               )}
             </div>
             <button
-              onClick={() => setBpmnImportWarnings([])}
+              onClick={dismissBanner}
               className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
               aria-label={t('canvas.dismissWarnings')}
             >
@@ -306,6 +341,13 @@ export function BpmnCanvas() {
         open={isResetModalOpen}
         onOpenChange={setIsResetModalOpen}
         onConfirm={handleResetDiagram}
+      />
+
+      <ExportLossyModal
+        open={isExportLossyOpen}
+        onOpenChange={setIsExportLossyOpen}
+        summary={lossyLine ?? ''}
+        onConfirm={handleExportAnyway}
       />
     </div>
   );

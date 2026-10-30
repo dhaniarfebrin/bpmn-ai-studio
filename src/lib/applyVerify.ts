@@ -1,4 +1,5 @@
 import { alignContainerIds } from './containerIds';
+import { extMismatches } from './extDigest';
 import { diffGraphs, type GraphOp } from './graphDiff';
 import { importBpmnXml } from './bpmnImport';
 import { normalizeRichGraph } from './richGraphNormalize';
@@ -29,7 +30,8 @@ export function incrementalApplyEnabled(): boolean {
 }
 
 // Reduces a graph to what BPMN XML can carry. stripForEdit already drops layout,
-// element descriptions, attributes.custom and meta. On top of that, these
+// element descriptions, attributes.custom, meta and the engine data (which is compared by
+// digest, see extDigest). On top of that, these
 // RichGraph fields have no BPMN XML representation and are dropped here:
 //   - element attributes other than `condition` (assignee, inputs, outputs,
 //     duration, system, trigger, branches)
@@ -76,10 +78,16 @@ export async function semanticMismatches(liveXml: string, target: RichGraph): Pr
   return semanticGraphMismatches(live, target);
 }
 
-// The same comparison for a canvas graph that is already imported.
+// The same comparison for a canvas graph that is already imported. The engine data (`ext` and the
+// graph-level slots) is compared by digest on top of that: a canvas that lost or changed it
+// (the incremental path copies elements through bpmn-js, whose behaviors may rewrite extensions)
+// does not match, and the caller falls back to a full render.
 export function semanticGraphMismatches(live: RichGraph, target: RichGraph): string[] {
-  const prepared = (g: RichGraph) => comparableGraph(normalizeRichGraph(g).graph);
-  const liveSide = prepared(alignContainerIds(live, target));
-  const targetSide = prepared(target);
-  return diffGraphs(liveSide, targetSide).ops.map(describeOp);
+  const normalized = (g: RichGraph) => normalizeRichGraph(g).graph;
+  const liveNormalized = normalized(alignContainerIds(live, target));
+  const targetNormalized = normalized(target);
+  return [
+    ...diffGraphs(comparableGraph(liveNormalized), comparableGraph(targetNormalized)).ops.map(describeOp),
+    ...extMismatches(liveNormalized, targetNormalized),
+  ];
 }

@@ -126,7 +126,12 @@ function descendants(lanes: RichGraphLane[], lane: RichGraphLane): RichGraphLane
  * strict: any unknown op, duplicate id, missing endpoint or semantic error is a
  * hard failure so the caller can fall back to the full-graph edit path.
  */
-export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan): RichGraphType {
+export function applyGraphEditPlan(
+  current: RichGraphType,
+  plan: GraphEditPlan,
+  // Engine data the plan had to drop while the base graph's data was merged back.
+  onLossy?: (lossy: string[]) => void,
+): RichGraphType {
   if (plan.needsFullGraph) fail('Edit plan requested the full-graph path.');
   if (!plan.ops?.length) fail('Edit plan contains no operations.');
 
@@ -305,5 +310,6 @@ export function applyGraphEditPlan(current: RichGraphType, plan: GraphEditPlan):
   // data on the process's pool.
   const { graph, lossy } = mergeOpaque(current, withProcessPool(parsed));
   if (lossy.length > 0) recordDiagnostic('warn', 'Engine data dropped', lossy.slice(0, 5).join('; '));
+  onLossy?.(lossy);
   return graph;
 }

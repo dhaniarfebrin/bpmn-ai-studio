@@ -6,6 +6,7 @@ import { readXml, renderToModeler, type DiagramTarget } from '@/features/bpmn/ca
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
 import { withElementNames } from '@/lib/friendlyMessages';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
@@ -79,6 +80,8 @@ export function useBpmnImport({
       const previousTarget = ensureModelerTarget?.(graphTarget(graph)) ?? null;
       const live = previousTarget === null ? modeler : getModeler();
       if (!live) throw new Error(t('errors.canvasNotReady'));
+      // What the old diagram could not keep says nothing about this one; its own render reports anew.
+      useAppStore.getState().resetEngineLossy();
       try {
         await renderToModeler(live, graph, target);
       } catch (err) {
@@ -155,10 +158,17 @@ export function useBpmnImport({
         throw err;
       }
 
-      const skippedSummary = imported.skipped.length
+      // Content of an engine diagram that cannot be written back is engine data lost, and is shown
+      // with the rest of it (see engineLossy); every other skipped entry stays as it was.
+      const { engine, other } =
+        imported.graph.target && imported.graph.target !== 'none'
+          ? splitSkipped(imported.skipped)
+          : { engine: [], other: imported.skipped };
+      reportEngineLossy(engine, imported.graph);
+      const skippedSummary = other.length
         ? t('chat.skippedSummary', {
-            n: imported.skipped.length,
-            items: `${imported.skipped.slice(0, 3).join('; ')}${imported.skipped.length > 3 ? '; …' : ''}`,
+            n: other.length,
+            items: `${other.slice(0, 3).join('; ')}${other.length > 3 ? '; …' : ''}`,
           })
         : '';
       const summary = [
@@ -173,11 +183,11 @@ export function useBpmnImport({
         .filter(Boolean)
         .join(' ');
 
-      if (imported.skipped.length > 0) {
+      if (other.length > 0) {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...imported.skipped.map((entry) =>
+          ...other.map((entry) =>
             t('chat.skippedEntry', { entry: withElementNames(entry, imported.graph) }),
           ),
         ]);

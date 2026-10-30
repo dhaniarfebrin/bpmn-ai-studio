@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
+import { holdEngineLossy } from './engineLossy';
 import { mergeOpaque } from './extMerge';
 import {
   RICH_GRAPH_ANALYZE_PROMPT,
@@ -326,6 +327,7 @@ export async function analyzeRichGraphFromImage(
 function withOpaque(base: RichGraphType, result: RichGraphType): RichGraphType {
   const { graph, lossy } = mergeOpaque(base, result);
   if (lossy.length > 0) recordDiagnostic('warn', 'Engine data dropped', lossy.slice(0, 5).join('; '));
+  holdEngineLossy(lossy);
   return graph;
 }
 

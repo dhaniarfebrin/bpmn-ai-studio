@@ -16,6 +16,7 @@ import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { releaseHeldEngineLossy } from '@/lib/engineLossy';
 import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
@@ -285,6 +286,8 @@ export async function applyResult(
     },
   );
   setRichGraph(nextGraph);
+  // The edit is on the canvas: what it had to drop of the engine data is now the user's to see.
+  releaseHeldEngineLossy(nextGraph);
   // A divergence is healed from the stored graph before success is shown.
   if (canvasReplaced) await healIfDiverged(modeler, nextGraph, applied, 'apply');
 

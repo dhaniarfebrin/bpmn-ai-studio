@@ -400,6 +400,18 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedProcess': 'Mengubah nama proses "{from}" menjadi "{to}"',
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
+  'ops.engineChanged': 'Mengubah pengaturan mesin dari {what}',
+  'ops.engineContainers': 'Mengubah pengaturan mesin dari proses, pool, atau lane',
+  // engine data that could not be kept (lossy), shown in the canvas banner and before export
+  'lossy.summary': 'Beberapa pengaturan {engine} tidak bisa dipertahankan: {items}',
+  'lossy.engineC7': 'mesin Camunda 7',
+  'lossy.engineC8': 'mesin Camunda 8',
+  'lossy.engineNone': 'mesin',
+  'lossy.more': '{items} dan {n} lainnya',
+  'dialog.exportLossy.title': 'Ekspor dengan pengaturan yang hilang?',
+  'dialog.exportLossy.body':
+    'File hasil ekspor tidak memuat semua yang ada di diagram, jadi mungkin tidak berjalan sama di mesin. {summary}',
+  'dialog.exportLossy.confirm': 'Tetap ekspor',
   // S4: approximate session cost
   'chat.cost': '{cost} sesi ini',
   'chat.costTitle': 'Perkiraan saja. Angka sebenarnya ada di halaman tagihan penyedia AI Anda.',

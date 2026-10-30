@@ -1,3 +1,5 @@
+import { resolveContainerIds } from './containerIds';
+import { canonicalExt, sameEngineData } from './extDigest';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
 
@@ -10,7 +12,8 @@ export type GraphOp =
   | { kind: 'update-flow'; id: string; patch: Partial<RichGraphFlow> };
 
 // Fields whose change is meaningful for rendering/re-import. `meta`, `description`
-// and `layout` are deliberately ignored: they must never cause a re-render.
+// and `layout` are deliberately ignored: they must never cause a re-render. `ext` (engine data)
+// is compared as data, never described: a summary says "engine settings changed", not what they hold.
 const ELEMENT_FIELDS = [
   'type',
   'name',
@@ -30,8 +33,9 @@ const ELEMENT_FIELDS = [
   'transaction',
   'attachedTo',
   'cancelActivity',
+  'ext',
 ] as const;
-const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'condition', 'default'] as const;
+const FLOW_FIELDS = ['from', 'to', 'kind', 'label', 'condition', 'default', 'ext'] as const;
 
 // Canonical form so arrays/records compare by value, not identity.
 export function canonical(value: unknown): string {
@@ -54,7 +58,9 @@ function diffFields(a: object, b: object, fields: readonly string[]): Record<str
   for (const field of fields) {
     const prevValue = prevRecord[field];
     const nextValue = nextRecord[field];
-    if (canonical(prevValue) !== canonical(nextValue)) patch[field] = nextValue;
+    // An absent ext and an empty one are the same data.
+    const key = field === 'ext' ? canonicalExt : canonical;
+    if (key(prevValue) !== key(nextValue)) patch[field] = nextValue;
   }
   return patch;
 }
@@ -147,6 +153,28 @@ export function diffGraphs(
   return { ops, structural, containersChanged: !sameContainers(prev, next) };
 }
 
+// Engine data of the containers (the process, its pools and lanes, the collaboration, the
+// definitions): no GraphOp carries it, so a change takes the full path like any container change.
+function containerEngineKey(graph: RichGraph): string {
+  // Only containers that hold data count: adding a pool or lane is a structure change, not an engine one.
+  const holding = <T extends { id: string }>(items: T[], data: (item: T) => unknown) =>
+    items.flatMap((item) => (canonicalExt(data(item)) === '' ? [] : [{ id: item.id, data: data(item) }]));
+  return canonicalExt({
+    collaboration: graph.collaborationExt,
+    process: graph.process.ext,
+    pools: holding(graph.pools ?? [], (pool) => ({ ext: pool.ext, processExt: pool.processExt })),
+    lanes: holding(sortedLanes(graph), (lane) => lane.ext),
+    definitions: graph.definitions,
+    docAttrs: graph.docAttrs,
+    target: graph.target === 'none' ? undefined : graph.target,
+  });
+}
+
+/** True when only the engine data of pools, lanes, process or definitions differs. */
+export function containerEngineChanged(prev: RichGraph, next: RichGraph): boolean {
+  return containerEngineKey(prev) !== containerEngineKey(next);
+}
+
 // Pools, lanes and process identity are outside GraphOp: a change to any of
 // them must take the full re-import path. When they match, element/flow ops can
 // be replayed incrementally without losing unrelated manual canvas edits.
@@ -154,14 +182,20 @@ export function diffGraphs(
 // The process name renders only without pools (the pool name wins otherwise).
 // Without names the key is the container structure: renaming keeps every shape
 // where it is, so manual positions can be restored after the re-render.
+// The ids the engine knows the processes by and the containers' engine data are part of the
+// identity: they never move a shape, so both keys carry them. A process id is the one the renderer
+// writes (resolveContainerIds), so a graph that has none yet equals the canvas that shows the id
+// the renderer gave it.
 function containerKey(graph: RichGraph, withNames: boolean): string {
   const name = (value: string) => (withNames ? value : undefined);
   const hasPools = (graph.pools ?? []).length > 0;
+  const ids = resolveContainerIds(graph);
   return canonical({
-    pools: (graph.pools ?? []).map((pool) => ({
+    pools: (graph.pools ?? []).map((pool, i) => ({
       id: pool.id,
       name: name(pool.name),
       blackBox: pool.blackBox === true,
+      processId: ids.processes[i],
     })),
     lanes: sortedLanes(graph).map((lane) => ({
       id: lane.id,
@@ -174,7 +208,9 @@ function containerKey(graph: RichGraph, withNames: boolean): string {
       id: graph.process.id,
       name: hasPools ? undefined : name(graph.process.name),
       kind: graph.process.kind,
+      processId: hasPools ? undefined : ids.process,
     },
+    engine: containerEngineKey(graph),
   });
 }
 
@@ -189,11 +225,13 @@ export function sameContainerStructure(prev: RichGraph, next: RichGraph): boolea
 // diffGraphs ignores fields that never render (descriptions, roles, goals).
 // Those are still real edits, so compare everything the model can edit. The
 // model's own summary (`description`) is not content.
+// stripForEdit drops the engine data, which is an edit too when it differs: an edit that only
+// changes it is not "no change". A merge that only gives it back leaves the digest as it was.
 export function sameEditableContent(a: RichGraph, b: RichGraph): boolean {
   try {
     const key = (g: RichGraph) =>
       canonical(JSON.parse(JSON.stringify({ ...stripForEdit(g), description: '' })));
-    return key(a) === key(b);
+    return key(a) === key(b) && sameEngineData(a, b);
   } catch {
     return false;
   }

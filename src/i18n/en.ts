@@ -385,6 +385,18 @@ export const en = {
   'ops.renamedProcess': 'Renamed process "{from}" to "{to}"',
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
+  'ops.engineChanged': 'Changed the engine settings of {what}',
+  'ops.engineContainers': 'Changed the engine settings of the process, a pool or a lane',
+  // engine data that could not be kept (lossy), shown in the canvas banner and before export
+  'lossy.summary': 'Some {engine} settings could not be kept: {items}',
+  'lossy.engineC7': 'Camunda 7 engine',
+  'lossy.engineC8': 'Camunda 8 engine',
+  'lossy.engineNone': 'engine',
+  'lossy.more': '{items} and {n} more',
+  'dialog.exportLossy.title': 'Export with missing settings?',
+  'dialog.exportLossy.body':
+    'The exported file will not have everything the diagram had, so it may not run the same on the engine. {summary}',
+  'dialog.exportLossy.confirm': 'Export anyway',
   // S4: approximate session cost
   'chat.cost': '{cost} this session',
   'chat.costTitle': "Approximate. Your provider's billing page is the real number.",
