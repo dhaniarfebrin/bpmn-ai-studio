@@ -53,7 +53,7 @@ export async function importBpmnXml(
   applyGroups(ctx);
   buildFlows(ctx);
 
-  const { issues, warnings, skipped, scopes, pools, lanes, elements, flows } = ctx;
+  const { issues, warnings, skipped, skippedNames, scopes, pools, lanes, elements, flows } = ctx;
   // Content moddle could not type inside a typed element is dropped by the parser.
   for (const warning of parseWarnings) {
     const message = (warning as { message?: unknown }).message;
@@ -126,7 +126,7 @@ export async function importBpmnXml(
   };
 
   try {
-    return { graph: RichGraph.parse(graph), warnings, skipped };
+    return { graph: RichGraph.parse(graph), warnings, skipped, skippedNames: Object.fromEntries(skippedNames) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new BpmnImportError([`internal graph validation failed: ${message}`]);

@@ -17,4 +17,6 @@ export interface BpmnImportResult {
   warnings: string[];
   /** Elements and flows dropped because BPMN does not support them yet. */
   skipped: string[];
+  /** Names of skipped elements and flows by id, for notes the user reads. */
+  skippedNames: Record<string, string>;
 }

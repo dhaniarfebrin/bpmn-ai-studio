@@ -6,14 +6,15 @@ import {
   captureCanvasPositions,
   readXml,
   renderToModeler,
+  SemanticValidationError,
   restoreCanvasPositions,
   type DiagramTarget,
 } from '@/features/bpmn/canvasSync';
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
-import { withElementNames } from '@/lib/friendlyMessages';
+import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
+import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';
 import { adoptPendingTarget } from '@/lib/engineTarget';
@@ -183,8 +184,19 @@ export function useBpmnImport({
       try {
         await replaceDiagram(imported.graph, t('snapshot.beforeImport', { file: fileName }));
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        // The banner the render left is about this file, which is not on the canvas: the error says it.
+        useAppStore.getState().setBpmnImportWarnings([]);
+        if (err instanceof SemanticValidationError) {
+          const shown = err.issues.slice(0, LOSSY_ITEMS_SHOWN).join('; ');
+          const issues =
+            err.issues.length > LOSSY_ITEMS_SHOWN
+              ? t('lossy.more', { items: shown, n: err.issues.length - LOSSY_ITEMS_SHOWN })
+              : shown;
+          setRenderError(t('errors.importBlocked', { file: fileName, issues }));
+        } else {
+          const message = err instanceof Error ? err.message : String(err);
+          setRenderError(t('errors.importFileFailed', { file: fileName, message }));
+        }
         throw err;
       }
 
@@ -194,11 +206,15 @@ export function useBpmnImport({
         imported.graph.target && imported.graph.target !== 'none'
           ? splitSkipped(imported.skipped)
           : { engine: [], other: imported.skipped };
-      reportEngineLossy(engine, imported.graph);
+      reportEngineLossy(
+        engine.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames)),
+        imported.graph,
+      );
+      const otherShown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
       const skippedSummary = other.length
         ? t('chat.skippedSummary', {
             n: other.length,
-            items: `${other.slice(0, 3).join('; ')}${other.length > 3 ? '; …' : ''}`,
+            items: `${otherShown.slice(0, 3).join('; ')}${otherShown.length > 3 ? '; …' : ''}`,
           })
         : '';
       const summary = [
@@ -207,7 +223,7 @@ export function useBpmnImport({
           elements: imported.graph.elements.length,
           flows: imported.graph.flows.length,
         }),
-        ...imported.warnings,
+        ...imported.warnings.map((warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`),
         skippedSummary,
       ]
         .filter(Boolean)
@@ -217,8 +233,8 @@ export function useBpmnImport({
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
         setBpmnImportWarnings([
           ...bpmnImportWarnings,
-          ...other.map((entry) =>
-            t('chat.skippedEntry', { entry: withElementNames(entry, imported.graph) }),
+          ...collapseRepeats(otherShown).map((entry) =>
+            t('chat.skippedEntry', { entry }),
           ),
         ]);
       }

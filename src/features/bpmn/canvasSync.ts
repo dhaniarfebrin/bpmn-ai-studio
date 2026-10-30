@@ -12,7 +12,8 @@ import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
+import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
+import { t } from '@/i18n';
 import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, READABLE_MIN_SCALE, fitViewbox } from '@/lib/fitViewport';
 import type { Box } from '@/lib/fitViewport';
@@ -20,7 +21,6 @@ import type { Box } from '@/lib/fitViewport';
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
-const LAYOUT_FALLBACK_WARNING = 'Automatic layout failed, so a simpler layout is shown.';
 const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 
 // A boundary event reports the task it sits on as its host.
@@ -195,6 +195,18 @@ async function validateXml(
   }
 }
 
+// The graph has errors the validator will not render. The message is the technical text (diagnostics,
+// model feedback); `issues` is the same list as plain sentences, in the language of the interface.
+export class SemanticValidationError extends Error {
+  readonly issues: string[];
+
+  constructor(message: string, issues: string[]) {
+    super(message);
+    this.name = 'SemanticValidationError';
+    this.issues = issues;
+  }
+}
+
 export interface DiagramTarget {
   baseXml: string;
   xml: string;
@@ -233,12 +245,11 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   const { setBpmnImportWarnings } = useAppStore.getState();
 
   if (semanticErrors.length > 0) {
-    setBpmnImportWarnings([
-      ...semanticWarnings,
-      ...semanticErrors.map((issue) => friendlyIssue(issue, normalized)),
-    ]);
-    throw new Error(
+    const friendly = collapseRepeats(semanticErrors.map((issue) => friendlyIssue(issue, normalized)));
+    setBpmnImportWarnings([...semanticWarnings, ...friendly]);
+    throw new SemanticValidationError(
       `Semantic validation failed: ${semanticErrors.map((issue) => issue.message).join('; ')}`,
+      friendly,
     );
   }
 
@@ -256,7 +267,7 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   if (AUTO_LAYOUT_ENABLED) {
     const layout = await autoLayoutXml(baseXml);
     if (!layout.ok) {
-      layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+      layoutWarnings.push(t('canvas.layoutFallback'));
       recordDiagnostic('warn', 'Auto-layout fallback', layout.error);
     } else {
       let check: LayoutValidation;
@@ -278,7 +289,7 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
         laidOut = true;
         layoutWarnings.push(...layout.warnings);
       } else {
-        layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+        layoutWarnings.push(t('canvas.layoutFallback'));
         recordDiagnostic(
           'warn',
           'Auto-layout fallback',
@@ -307,13 +318,13 @@ export async function renderToModeler(
   let { warnings, parseError } = await validateXml(m, xml);
 
   if (parseError && laidOut) {
-    layoutWarnings.push(LAYOUT_FALLBACK_WARNING);
+    layoutWarnings.push(t('canvas.layoutFallback'));
     recordDiagnostic('warn', 'Auto-layout fallback', 'laid-out XML could not be parsed');
     xml = baseXml;
     ({ warnings, parseError } = await validateXml(m, xml));
   }
 
-  const combinedWarnings = [...layoutWarnings, ...warnings];
+  const combinedWarnings = collapseRepeats([...layoutWarnings, ...warnings]);
   if (layoutWarnings.length > 0) {
     recordDiagnostic('warn', 'Diagram rendered with warnings', layoutWarnings.join('; '));
   }

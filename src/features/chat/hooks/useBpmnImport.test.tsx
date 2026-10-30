@@ -232,7 +232,7 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
     await result.current.importBpmn(withImport(delegate), 'loan.bpmn');
     const { engineLossy, bpmnImportWarnings } = useAppStore.getState();
     expect(engineLossy).toHaveLength(1);
-    expect(engineLossy[0]).toContain('imports is not preserved');
+    expect(engineLossy[0]).toContain('links to other files');
     expect(bpmnImportWarnings).toEqual([]);
   });
 
@@ -242,7 +242,7 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
     await result.current.importBpmn(plain, 'plain.bpmn');
     const { engineLossy, bpmnImportWarnings } = useAppStore.getState();
     expect(engineLossy).toEqual([]);
-    expect(bpmnImportWarnings.some((w) => w.includes('imports is not preserved'))).toBe(true);
+    expect(bpmnImportWarnings.some((w) => w.includes('links to other files'))).toBe(true);
   });
 
   it('starts the list over for the diagram that replaces the old one', async () => {

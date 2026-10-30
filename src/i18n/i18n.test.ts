@@ -17,6 +17,32 @@ describe('dictionaries', () => {
     }
   });
 
+  it('translate the keys that once repeated the English text', () => {
+    const translated = [
+      'dialog.reset.title',
+      'dialog.reset.confirm',
+      'canvas.reset',
+      'target.label',
+      'friendly.boundaryEvent',
+      'friendly.aBoundaryEvent',
+      'canvas.layoutFallback',
+      'errors.importBlocked',
+      'semantic.linkNoName',
+      'semantic.linkPairing',
+      'semantic.eventSubprocessStart',
+      'skipped.unsupported',
+      'skipped.definitions',
+      'placeholder.kind.implementation',
+      'placeholder.kind.scriptFormat',
+    ] as const;
+    for (const key of translated) expect(id[key], key).not.toBe(en[key]);
+  });
+
+  it('call the engine "Mesin" everywhere in Indonesian', () => {
+    expect(id['target.label']).toBe('Mesin');
+    expect(id['target.blocked.title']).toMatch(/^Mesin/);
+  });
+
   it('use the same placeholders in both languages', () => {
     const vars = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
     for (const key of Object.keys(en) as (keyof typeof en)[]) {

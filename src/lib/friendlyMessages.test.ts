@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
-import { friendlyIssue, friendlyNormalizeWarning, kindLabel, withElementNames } from './friendlyMessages';
+import {
+  collapseRepeats,
+  friendlyImportEntry,
+  friendlyIssue,
+  friendlyNormalizeWarning,
+  kindLabel,
+  withElementNames,
+} from './friendlyMessages';
 import type { RichGraph } from './richGraphSchema';
 
 const graph = {
@@ -125,16 +132,31 @@ describe('friendlyIssue', () => {
     { code: 'black-box-content', message: 'element b10 is inside a black box pool', elementId: 'b10' },
   ];
 
+  // The start/end scope and the boundary trigger are reworded for readers; the rest keeps the message.
+  const reworded = new Set([0, 1, 2, 4]);
+
   it('keeps the English text identical to the validator message with names resolved', () => {
-    expect(issues.map((issue) => friendlyIssue(issue, graph))).toEqual(
-      issues.map((issue) => withElementNames(issue.message, graph)),
+    const same = issues.filter((_, index) => !reworded.has(index));
+    expect(same.map((issue) => friendlyIssue(issue, graph))).toEqual(
+      same.map((issue) => withElementNames(issue.message, graph)),
     );
+  });
+
+  it('calls a process without pools "the diagram" instead of showing its id', () => {
+    expect([0, 1, 2, 4].map((index) => friendlyIssue(issues[index], graph))).toEqual([
+      'Pool "Sales" has no start event',
+      'The diagram has 2 start events',
+      'The diagram has no end event',
+      '"Timeout" boundary event has no trigger',
+    ]);
+    useAppStore.setState({ locale: 'id' });
+    expect(friendlyIssue(issues[2], null)).toBe('Diagram belum punya end event');
   });
 
   it('translates known codes to Indonesian and falls back to the message for unknown ones', () => {
     useAppStore.setState({ locale: 'id' });
-    expect(friendlyIssue(issues[0], graph)).toBe('pool "Sales" belum punya start event');
-    expect(friendlyIssue(issues[1], null)).toBe('proses process_1 punya 2 start event');
+    expect(friendlyIssue(issues[0], graph)).toBe('Pool "Sales" belum punya start event');
+    expect(friendlyIssue(issues[1], null)).toBe('Diagram punya 2 start event');
     expect(friendlyIssue(issues[3], graph)).toBe('Timer "Timeout" belum punya durasi, tanggal, atau siklus');
     expect(friendlyIssue(issues[5], graph)).toBe('Gateway "Other" hanya punya satu alur keluar');
     expect(friendlyIssue(issues[8], graph)).toBe(
@@ -242,5 +264,113 @@ describe('friendlyIssue', () => {
       useAppStore.setState({ locale: 'id' });
       expect(friendlyNormalizeWarning(warnings[1], graph).text).toBe('"Timeout" bukan script task, jadi skripnya dihapus.');
     });
+  });
+
+  describe('errors that block an import', () => {
+    const blockGraph = {
+      ...graph,
+      elements: [
+        { id: 'LinkEvent_1', type: 'bpmn:IntermediateCatchEvent', name: 'Jump' },
+        { id: 'LinkEvent_2', type: 'bpmn:IntermediateThrowEvent', name: '' },
+        { id: 'Sub_1', type: 'bpmn:SubProcess', name: 'Handler' },
+        { id: 'Sub_2', type: 'bpmn:SubProcess', name: '' },
+      ],
+    } as unknown as RichGraph;
+    const cases = [
+      { code: 'link-unpaired', message: 'LinkEvent_1 is a link event without linkName', elementId: 'LinkEvent_1' },
+      { code: 'link-unpaired', message: 'LinkEvent_2 is a link event without linkName', elementId: 'LinkEvent_2' },
+      { code: 'link-unpaired', message: 'link Back needs exactly one throw and one catch, found 2 throw / 0 catch' },
+      { code: 'event-subprocess-start', message: 'Sub_1 event subprocess needs exactly one start event, found 2', elementId: 'Sub_1' },
+      { code: 'event-subprocess-start', message: 'Sub_2 event subprocess start needs a trigger definition', elementId: 'Start_9' },
+      { code: 'event-subprocess-flow', message: 'Sub_1 event subprocess cannot take sequence flow f1', elementId: 'Sub_1', flowId: 'f1' },
+      { code: 'invalid-event-subprocess', message: 'Sub_2 is bpmn:Task; only bpmn:SubProcess can be an event subprocess', elementId: 'Sub_2' },
+    ];
+
+    it('says it in plain English, with the name or "unnamed" and never the raw id', () => {
+      const texts = cases.map((issue) => friendlyIssue(issue, blockGraph));
+      expect(texts).toEqual([
+        '"Jump" off-page link has no link name',
+        'An unnamed off-page link has no link name',
+        'Off-page link "Back" needs exactly one throw and one catch event, found 2 throw and 0 catch',
+        '"Handler" event sub-process needs exactly one start event, found 2',
+        'An unnamed event sub-process needs a trigger on its start event, such as a message or a timer',
+        '"Handler" event sub-process cannot have sequence flows connected to it',
+        'An unnamed element is not a sub-process, so it cannot be an event sub-process',
+      ]);
+      for (const text of texts) expect(text).not.toMatch(/LinkEvent_|Sub_\d|Start_9/);
+    });
+
+    it('says it in Indonesian for every one of them', () => {
+      useAppStore.setState({ locale: 'id' });
+      const texts = cases.map((issue) => friendlyIssue(issue, blockGraph));
+      expect(texts[0]).toBe('Link antar-halaman "Jump" belum punya nama link');
+      expect(texts[1]).toBe('Link antar-halaman tanpa nama belum punya nama link');
+      expect(texts[3]).toBe('Sub-proses event "Handler" harus punya tepat satu start event, ditemukan 2');
+      for (const [index, text] of texts.entries()) {
+        expect(text, cases[index].message).not.toBe(withElementNames(cases[index].message, blockGraph));
+        expect(text).not.toMatch(/ is |needs exactly|cannot take/);
+      }
+    });
+  });
+});
+
+describe('friendlyImportEntry', () => {
+  const entries = [
+    'bpmn:ChoreographyTask Task_1 skipped: unsupported BPMN element',
+    'bpmn:TextAnnotation A1 skipped: a diagram of black boxes has no process to hold it',
+    'bpmn:SequenceFlow F1 skipped: references skipped element M',
+    'bpmn:BoundaryEvent M skipped: 2 event definitions (multiple or parallel multiple event) are not supported',
+    'bpmn:StartEvent S skipped: unsupported event definition Foo',
+    'bpmn:LaneSet L1 skipped: its own properties are not preserved',
+    'bpmn:Task b10 skipped: foreign content <x:y> is not preserved',
+    'bpmn:Definitions sid-1234 skipped: imports is not preserved',
+    'bpmn:Definitions sid-1234 skipped: extensionElements is not preserved',
+    '<zzz> skipped: unknown content inside a typed element (line 4)',
+    '<task> attribute skipped: its prefix "camunda" has no namespace declaration, the element is kept (line 9)',
+    'pool Customer had no lanes; added Lane_Pool_1',
+    'element b1 references a category without a group',
+  ];
+
+  it('turns every importer note into plain English without type names, ids of the file or jargon', () => {
+    const texts = entries.map((entry) => friendlyImportEntry(entry, graph));
+    expect(texts[0]).toBe('Choreography task "Task_1" is not supported yet and was left out');
+    expect(texts[7]).toBe('File-level information (links to other files) cannot be kept');
+    expect(texts[8]).toBe('File-level information (extra settings) cannot be kept');
+    expect(texts[6]).toBe('Extra content <x:y> inside "Other" cannot be kept');
+    expect(texts[11]).toBe('Pool "Customer" had no lanes, so one lane was added');
+    for (const text of texts) {
+      expect(text).not.toMatch(/bpmn:|sid-1234|not preserved|skipped:|had no lanes;/);
+    }
+  });
+
+  it('turns every importer note into Indonesian, none left in English', () => {
+    useAppStore.setState({ locale: 'id' });
+    const texts = entries.map((entry) => friendlyImportEntry(entry, graph));
+    expect(texts[0]).toBe('Choreography task "Task_1" belum didukung dan dilewati');
+    expect(texts[7]).toBe('Informasi tingkat file (tautan ke file lain) tidak bisa dipertahankan');
+    for (const [index, text] of texts.entries()) {
+      expect(text, entries[index]).not.toBe(entries[index]);
+      expect(text).not.toMatch(/bpmn:|not preserved|skipped|is not supported/);
+    }
+  });
+
+  it('names a skipped element by its name in the file when the importer kept it', () => {
+    const names = { Task_1: 'Agree terms', F1: 'Yes' };
+    expect(friendlyImportEntry(entries[0], graph, names)).toBe('Choreography task "Agree terms" is not supported yet and was left out');
+    expect(friendlyImportEntry(entries[2], graph, names)).toBe(
+      'Connection "Yes" was left out because it touches an element that was left out',
+    );
+  });
+
+  it('keeps an entry nobody maps, with its names resolved', () => {
+    expect(friendlyImportEntry('something new about b1', graph)).toBe('something new about "Timeout"');
+  });
+});
+
+describe('collapseRepeats', () => {
+  it('shows a repeated message once with its count and keeps the order', () => {
+    const cut = t('friendly.flowCrossSubprocess');
+    expect(collapseRepeats([cut, 'Other', cut])).toEqual([`${cut} (×2)`, 'Other']);
+    expect(collapseRepeats(['a', 'b'])).toEqual(['a', 'b']);
   });
 });

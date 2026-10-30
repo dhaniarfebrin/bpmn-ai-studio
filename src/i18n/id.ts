@@ -90,10 +90,10 @@ export const id: Record<keyof typeof en, string> = {
   'settings.save': 'Simpan Pengaturan',
 
   // reset dialog
-  'dialog.reset.title': 'Reset Diagram',
+  'dialog.reset.title': 'Kosongkan Diagram',
   'dialog.reset.body':
-    'Yakin ingin mereset kanvas? Semua pekerjaan yang belum disimpan akan hilang permanen, dan diagram kembali kosong.',
-  'dialog.reset.confirm': 'Reset Diagram',
+    'Yakin ingin mengosongkan kanvas? Semua pekerjaan yang belum disimpan akan hilang permanen, dan diagram kembali kosong.',
+  'dialog.reset.confirm': 'Kosongkan Diagram',
 
   // workspace (diagrams) modal
   'workspace.title': 'Diagram',
@@ -134,7 +134,7 @@ export const id: Record<keyof typeof en, string> = {
   'canvas.exportBpmn': 'Ekspor BPMN',
   'canvas.exportSvg': 'Ekspor SVG',
   'canvas.exportPng': 'Ekspor PNG',
-  'canvas.reset': 'Reset Diagram',
+  'canvas.reset': 'Kosongkan Diagram',
   'canvas.showProperties': 'Tampilkan Properti',
   'canvas.hideProperties': 'Sembunyikan Properti',
   'canvas.showPropertiesPanel': 'Tampilkan Panel Properti',
@@ -325,8 +325,8 @@ export const id: Record<keyof typeof en, string> = {
   'kind.element': 'elemen',
 
   // semantic checks, shown at display time (the model keeps the English text)
-  'semantic.scopePool': 'pool {name}',
-  'semantic.scopeProcess': 'proses {name}',
+  'semantic.scopePool': 'Pool {name}',
+  'semantic.scopeProcess': 'Diagram',
   'semantic.noStart': '{scope} belum punya start event',
   'semantic.multipleStart': '{scope} punya {n} start event',
   'semantic.noEnd': '{scope} belum punya end event',
@@ -355,8 +355,8 @@ export const id: Record<keyof typeof en, string> = {
     '{subject} dipindahkan keluar dari sesuatu yang bukan sub-proses.',
   'friendly.subprocessCycle':
     '{subject} dipindahkan keluar dari sub-proses yang memuat dirinya sendiri.',
-  'friendly.boundaryEvent': 'Boundary event {name}',
-  'friendly.aBoundaryEvent': 'Sebuah boundary event',
+  'friendly.boundaryEvent': 'Event tepi {name}',
+  'friendly.aBoundaryEvent': 'Sebuah event tepi',
   'friendly.boundaryUnknownHost':
     '{subject} dilepas karena tempat menempelnya tidak bisa memuat boundary event.',
   'friendly.boundaryInSubprocess':
@@ -478,7 +478,7 @@ export const id: Record<keyof typeof en, string> = {
   'workspace.backupNewer':
     'Cadangan ini dibuat oleh versi app yang lebih baru. Perbarui app, lalu impor lagi.',
   // X1: engine (execution target) selector and placeholders
-  'target.label': 'Engine',
+  'target.label': 'Mesin',
   'target.none': 'Tidak ada',
   'target.c7': 'Camunda 7',
   'target.c8': 'Camunda 8',
@@ -504,13 +504,45 @@ export const id: Record<keyof typeof en, string> = {
     '1 langkah memakai placeholder agar bisa di-deploy; ganti sebelum dipakai sungguhan.',
   'placeholder.show': 'Lihat yang mana',
   'placeholder.hide': 'Sembunyikan daftar',
-  'placeholder.kind.implementation': 'implementasi',
-  'placeholder.kind.script': 'skrip',
-  'placeholder.kind.timer': 'timer',
-  'placeholder.kind.message': 'pesan',
-  'placeholder.kind.error': 'error',
-  'placeholder.kind.escalation': 'eskalasi',
-  'placeholder.kind.signal': 'sinyal',
+  'placeholder.kind.implementation': 'yang dijalankan',
+  'placeholder.kind.script': 'kode skrip',
+  'placeholder.kind.timer': 'waktu timer',
+  'placeholder.kind.message': 'nama pesan',
+  'placeholder.kind.error': 'kode error',
+  'placeholder.kind.escalation': 'kode eskalasi',
+  'placeholder.kind.signal': 'nama sinyal',
   'placeholder.kind.condition': 'kondisi cabang',
   'placeholder.kind.default': 'cabang default',
+  // fix/ux-import-i18n
+  'placeholder.kind.scriptFormat': 'bahasa skrip',
+  'canvas.layoutFallback':
+    'Diagram tidak bisa ditata otomatis, jadi ditampilkan dengan tata letak sederhana. Geser bentuknya bila perlu.',
+  'errors.importBlocked':
+    '{file} tidak diimpor: {issues}. Perbaiki di aplikasi tempat file ini dibuat, lalu impor lagi. Diagram di kanvas tidak diubah.',
+  'friendly.repeated': '{text} (×{n})',
+  'semantic.linkNoName': 'Link antar-halaman {id} belum punya nama link',
+  'semantic.linkPairing':
+    'Link antar-halaman "{name}" harus punya tepat satu event throw dan satu event catch, ditemukan {throws} throw dan {catches} catch',
+  'semantic.eventSubprocessType': 'Elemen {id} bukan sub-proses, jadi tidak bisa menjadi sub-proses event',
+  'semantic.eventSubprocessStart': 'Sub-proses event {id} harus punya tepat satu start event, ditemukan {n}',
+  'semantic.eventSubprocessTrigger':
+    'Sub-proses event {id} butuh pemicu pada start event-nya, misalnya pesan atau timer',
+  'semantic.eventSubprocessFlow': 'Sub-proses event {id} tidak boleh punya alur yang terhubung ke dalamnya',
+  'skipped.unsupported': '{kind} {id} belum didukung dan dilewati',
+  'skipped.noProcess': '{kind} {id} dilewati: diagram yang hanya berisi pool kosong tidak punya proses untuk menyimpannya',
+  'skipped.laneSet': 'Pengaturan lane dari {id} tidak bisa dipertahankan',
+  'skipped.foreign': 'Isi tambahan {tag} di dalam {id} tidak bisa dipertahankan',
+  'skipped.connection': 'Alur {id} dilewati karena terhubung ke elemen yang dilewati',
+  'skipped.multipleEvent':
+    'Event {id} punya {n} pemicu sekaligus (multiple event) yang belum didukung, jadi dilewati',
+  'skipped.eventDefinition': 'Event {id} memakai pemicu "{name}" yang belum didukung, jadi dilewati',
+  'skipped.attribute':
+    'Sebuah pengaturan pada elemen {tag} diabaikan karena file tidak mendeklarasikan namespace "{prefix}". Elemennya sendiri tetap dipakai',
+  'skipped.unknownContent': 'Isi tak dikenal {tag} di dalam sebuah elemen diabaikan',
+  'skipped.laneAdded': 'Pool {pool} belum punya lane, jadi satu lane ditambahkan',
+  'skipped.categoryNoGroup': '{subject} merujuk ke kategori yang tidak punya bingkai grup, jadi rujukannya diabaikan',
+  'skipped.definitions': 'Informasi tingkat file ({what}) tidak bisa dipertahankan',
+  'skipped.defs.imports': 'tautan ke file lain',
+  'skipped.defs.relationships': 'hubungan antar diagram',
+  'skipped.defs.extensions': 'pengaturan tambahan',
 };

@@ -144,7 +144,7 @@ test('imports the supported part of a file and reports skipped elements', async 
   await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures/partial-unsupported.bpmn'));
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect(page.getByText(/Skipped \d+:/).first()).toBeVisible();
-  await expect(page.getByText(/ChoreographyTask/).first()).toBeVisible();
+  await expect(page.getByText(/Choreography task "Unsupported choreography"/).first()).toBeVisible();
 
   const graph = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,

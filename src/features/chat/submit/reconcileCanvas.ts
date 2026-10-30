@@ -4,7 +4,7 @@ import { alignContainerIds } from '@/lib/containerIds';
 import { importBpmnXml } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { withElementNames } from '@/lib/friendlyMessages';
+import { friendlyImportEntry } from '@/lib/friendlyMessages';
 import { t } from '@/i18n';
 import type { CanvasSync, SubmitContext } from './types';
 
@@ -62,7 +62,7 @@ export async function reconcileCanvas(
             t('chat.manualItemsSkipped', {
               items: live.skipped
                 .slice(0, 3)
-                .map((entry) => withElementNames(entry, live.graph))
+                .map((entry) => friendlyImportEntry(entry, live.graph, live.skippedNames))
                 .join('; '),
             }),
           ]);

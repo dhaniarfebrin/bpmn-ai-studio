@@ -40,6 +40,7 @@ exports[`importBpmnXml characterization > imports e2e fixture black-boxes-only.b
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -170,6 +171,7 @@ exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpm
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -261,6 +263,7 @@ exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.b
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -368,6 +371,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-boundary.bp
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -456,6 +460,7 @@ exports[`importBpmnXml characterization > imports e2e fixture nested-lanes.bpmn 
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -502,6 +507,9 @@ exports[`importBpmnXml characterization > imports e2e fixture partial-unsupporte
     "bpmn:ChoreographyTask adhoc_partial skipped: unsupported BPMN element",
     "bpmn:SequenceFlow flow_partial_2 skipped: references skipped element adhoc_partial",
   ],
+  "skippedNames": {
+    "adhoc_partial": "Unsupported choreography",
+  },
   "warnings": [],
 }
 `;
@@ -626,6 +634,7 @@ exports[`importBpmnXml characterization > imports e2e fixture participant-messag
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [
     "pool Customer had no lanes; added Lane_pool_customer",
     "pool Supplier had no lanes; added Lane_pool_supplier",
@@ -730,6 +739,7 @@ exports[`importBpmnXml characterization > imports e2e fixture standard-fields.bp
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -817,6 +827,7 @@ exports[`importBpmnXml characterization > imports e2e fixture transaction.bpmn 1
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
@@ -1005,6 +1016,7 @@ exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
     "version": 1,
   },
   "skipped": [],
+  "skippedNames": {},
   "warnings": [],
 }
 `;
