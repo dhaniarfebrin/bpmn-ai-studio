@@ -1,3 +1,4 @@
+import { migrateOwnedFields } from './migrateOwnedFields';
 import { RichGraph } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
 import { GRAPH_KEY_V1, GRAPH_KEY_V2, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, readGraph, writeGraph } from './storageSchema';
@@ -244,7 +245,9 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
     const { name, richGraph, chat, canvasXml } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
-    const graph = richGraph == null ? null : RichGraph.safeParse(richGraph);
+    const parsed = richGraph == null ? null : RichGraph.safeParse(richGraph);
+    // A backup of v0.4.0 holds graphs in the older shape; they are stored in the first-class one.
+    const graph = parsed?.success ? { success: true as const, data: migrateOwnedFields(parsed.data) } : parsed;
     const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
     if ((graph && !graph.success) || (!graph && messages.length === 0)) {
       skipped++;

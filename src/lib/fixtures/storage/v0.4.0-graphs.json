@@ -1,0 +1,5586 @@
+{
+ "c7/handwritten-business-rule-call-activity.bpmn": {
+  "version": 1,
+  "description": "Imported handwritten-business-rule-call-activity.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.266Z",
+   "updatedAt": "2026-10-30T17:57:52.267Z",
+   "originalPrompt": "Imported BPMN file handwritten-business-rule-call-activity.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_hw_c7_rule",
+   "name": "Dinner Planning",
+   "kind": "process",
+   "processId": "Process_hw_c7_rule",
+   "ext": {
+    "props": {
+     "name": "Dinner Planning",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "180"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Start_1",
+    "type": "bpmn:StartEvent",
+    "name": "Guests announced"
+   },
+   {
+    "id": "Rule_1",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "Pick dish",
+    "ext": {
+     "props": {
+      "camunda:resultVariable": "desiredDish",
+      "camunda:decisionRef": "dish",
+      "camunda:decisionRefBinding": "latest",
+      "camunda:mapDecisionResult": "singleEntry"
+     }
+    }
+   },
+   {
+    "id": "Call_1",
+    "type": "bpmn:CallActivity",
+    "name": "Prepare dish",
+    "calledElement": "prepareDish",
+    "ext": {
+     "props": {
+      "camunda:calledElementBinding": "latest"
+     },
+     "extensions": [
+      {
+       "$type": "camunda:In",
+       "source": "desiredDish",
+       "target": "dish"
+      },
+      {
+       "$type": "camunda:In",
+       "sourceExpression": "${guestCount}",
+       "target": "portions"
+      },
+      {
+       "$type": "camunda:In",
+       "businessKey": "#{execution.processBusinessKey}"
+      },
+      {
+       "$type": "camunda:Out",
+       "source": "cookingTime",
+       "target": "cookingTime"
+      },
+      {
+       "$type": "camunda:Out",
+       "variables": "all"
+      }
+     ]
+    }
+   },
+   {
+    "id": "End_1",
+    "type": "bpmn:EndEvent",
+    "name": "Dish ready"
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_1",
+    "from": "Start_1",
+    "to": "Rule_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_2",
+    "from": "Rule_1",
+    "to": "Call_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_3",
+    "from": "Call_1",
+    "to": "End_1",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Platform",
+    "modeler:executionPlatformVersion": "7.20.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/handwritten-events-listeners-data.bpmn": {
+  "version": 1,
+  "description": "Imported handwritten-events-listeners-data.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.276Z",
+   "updatedAt": "2026-10-30T17:57:52.276Z",
+   "originalPrompt": "Imported BPMN file handwritten-events-listeners-data.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_hw_c7_events",
+   "name": "Request Review",
+   "kind": "process",
+   "processId": "Process_hw_c7_events",
+   "ext": {
+    "props": {
+     "name": "Request Review",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "180"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Start_1",
+    "type": "bpmn:StartEvent",
+    "name": "Request received"
+   },
+   {
+    "id": "Review_1",
+    "type": "bpmn:UserTask",
+    "name": "Review request",
+    "ext": {
+     "props": {
+      "properties": [
+       {
+        "$type": "bpmn:Property",
+        "id": "Property_reqIn",
+        "name": "__targetRef_placeholder"
+       }
+      ],
+      "dataInputAssociations": [
+       {
+        "$type": "bpmn:DataInputAssociation",
+        "id": "DataInputAssociation_1",
+        "sourceRef": [
+         {
+          "$ref": "DataObjectReference_1"
+         }
+        ],
+        "targetRef": {
+         "$ref": "Property_reqIn"
+        }
+       }
+      ],
+      "dataOutputAssociations": [
+       {
+        "$type": "bpmn:DataOutputAssociation",
+        "id": "DataOutputAssociation_1",
+        "targetRef": {
+         "$ref": "DataObjectReference_1"
+        }
+       }
+      ],
+      "camunda:formKey": "embedded:app:forms/review.html",
+      "camunda:assignee": "demo",
+      "camunda:candidateUsers": "mary, john",
+      "camunda:candidateGroups": "reviewers",
+      "camunda:dueDate": "${dateTime().plusDays(2).toDate()}",
+      "camunda:priority": "50"
+     },
+     "extensions": [
+      {
+       "$type": "camunda:TaskListener",
+       "expression": "${task.setVariable('seen', true)}",
+       "event": "create"
+      },
+      {
+       "$type": "camunda:TaskListener",
+       "class": "org.example.ReviewCompletedListener",
+       "event": "complete"
+      },
+      {
+       "$type": "camunda:ExecutionListener",
+       "delegateExpression": "${auditListener}",
+       "event": "end"
+      }
+     ]
+    }
+   },
+   {
+    "id": "DataObjectReference_1",
+    "type": "bpmn:DataObjectReference",
+    "name": "Request",
+    "ext": {
+     "nested": {
+      "dataObjectRef": {
+       "props": {
+        "name": "Request"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Throw_1",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "Announce result",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_1"
+        },
+        "camunda:async": true
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Catch_1",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Wait for ack",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_2"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "End_1",
+    "type": "bpmn:EndEvent",
+    "name": "Done"
+   },
+   {
+    "id": "Boundary_1",
+    "type": "bpmn:BoundaryEvent",
+    "name": "After 1 day",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "duration",
+     "value": "P1D"
+    },
+    "attachedTo": "Review_1",
+    "cancelActivity": false
+   },
+   {
+    "id": "End_2",
+    "type": "bpmn:EndEvent",
+    "name": "Reminder sent"
+   },
+   {
+    "id": "EventSub_1",
+    "type": "bpmn:SubProcess",
+    "name": "Escalate",
+    "triggeredByEvent": true
+   },
+   {
+    "id": "EventSubStart_1",
+    "type": "bpmn:StartEvent",
+    "name": "After 3 days",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "duration",
+     "value": "P3D"
+    },
+    "subprocessId": "EventSub_1",
+    "ext": {
+     "props": {
+      "isInterrupting": false
+     }
+    }
+   },
+   {
+    "id": "Escalate_1",
+    "type": "bpmn:ServiceTask",
+    "name": "Escalate",
+    "subprocessId": "EventSub_1",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "escalation"
+     }
+    }
+   },
+   {
+    "id": "EventSubEnd_1",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "subprocessId": "EventSub_1"
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_1",
+    "from": "Start_1",
+    "to": "Review_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_2",
+    "from": "Review_1",
+    "to": "Throw_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_3",
+    "from": "Throw_1",
+    "to": "Catch_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_4",
+    "from": "Catch_1",
+    "to": "End_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_5",
+    "from": "Boundary_1",
+    "to": "End_2",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_6",
+    "from": "EventSubStart_1",
+    "to": "Escalate_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_7",
+    "from": "Escalate_1",
+    "to": "EventSubEnd_1",
+    "kind": "sequence"
+   }
+  ],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_1",
+     "name": "ReviewFinished"
+    },
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_2",
+     "name": "ReviewAcknowledged"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Platform",
+    "modeler:executionPlatformVersion": "7.20.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/instantiating-process.bpmn": {
+  "version": 1,
+  "description": "Imported instantiating-process.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.280Z",
+   "updatedAt": "2026-10-30T17:57:52.280Z",
+   "originalPrompt": "Imported BPMN file instantiating-process.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Instantiating_Process",
+   "name": "instantiating-process",
+   "kind": "process",
+   "processId": "Instantiating_Process",
+   "ext": {
+    "props": {
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": ""
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "Send Message",
+    "ext": {
+     "props": {
+      "camunda:class": "org.camunda.bpm.example.event.message.InstantiateProcessByMessageDelegate"
+     }
+    }
+   },
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "Wait in Instantiating Process"
+   },
+   {
+    "id": "EndEvent_1",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_1",
+    "from": "StartEvent_1",
+    "to": "ServiceTask_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_2",
+    "from": "ServiceTask_1",
+    "to": "UserTask_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_3",
+    "from": "UserTask_1",
+    "to": "EndEvent_1",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "xsi:schemaLocation": "http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd",
+    "targetNamespace": "http://camunda.org/examples",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/invoice-approval-forms.bpmn": {
+  "version": 1,
+  "description": "Imported invoice-approval-forms.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.282Z",
+   "updatedAt": "2026-10-30T17:57:52.282Z",
+   "originalPrompt": "Imported BPMN file invoice-approval-forms.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "camundaFormsQuickstart",
+   "name": "Camunda Forms Quickstart",
+   "kind": "process",
+   "processId": "camundaFormsQuickstart",
+   "ext": {
+    "props": {
+     "name": "Camunda Forms Quickstart",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "Invoice Received",
+    "ext": {
+     "props": {
+      "camunda:formKey": "camunda-forms:app:start-form.form"
+     }
+    }
+   },
+   {
+    "id": "EndEvent_1",
+    "type": "bpmn:EndEvent",
+    "name": "Invoice Processed"
+   },
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "Approve Invoice",
+    "ext": {
+     "props": {
+      "camunda:formKey": "camunda-forms:app:task-form.form",
+      "camunda:assignee": "demo"
+     }
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_1",
+    "from": "StartEvent_1",
+    "to": "UserTask_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_3",
+    "from": "UserTask_1",
+    "to": "EndEvent_1",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "xsi:schemaLocation": "http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd",
+    "targetNamespace": "http://camunda.org/examples",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/invoice-payment-events.bpmn": {
+  "version": 1,
+  "description": "Imported invoice-payment-events.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.285Z",
+   "updatedAt": "2026-10-30T17:57:52.285Z",
+   "originalPrompt": "Imported BPMN file invoice-payment-events.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "embeddedFormsBpmnEvents",
+   "name": "Embedded Forms BPMN Events",
+   "kind": "process",
+   "processId": "embeddedFormsBpmnEvents",
+   "ext": {
+    "props": {
+     "name": "Embedded Forms BPMN Events",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "Invoice Receipt",
+    "ext": {
+     "props": {
+      "camunda:formKey": "embedded:app:start-form.html"
+     }
+    }
+   },
+   {
+    "id": "Task_16y91ka",
+    "type": "bpmn:UserTask",
+    "name": "Pay Invoice",
+    "ext": {
+     "props": {
+      "camunda:formKey": "embedded:app:task-form.html"
+     }
+    }
+   },
+   {
+    "id": "EndEvent_1ug8ljt",
+    "type": "bpmn:EndEvent",
+    "name": "Invoice Paid"
+   },
+   {
+    "id": "BoundaryEvent_18unjdv",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Unspecified Amount",
+    "eventDefinition": "error",
+    "attachedTo": "Task_16y91ka",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "Error_17q5tnm"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "EndEvent_1ga7c7t",
+    "type": "bpmn:EndEvent",
+    "name": "Invoice Archived"
+   },
+   {
+    "id": "Task_1a2twqz",
+    "type": "bpmn:UserTask",
+    "name": "Archive Invoice"
+   },
+   {
+    "id": "Task_0q869n2",
+    "type": "bpmn:UserTask",
+    "name": "Inform Supervisor"
+   },
+   {
+    "id": "EndEvent_1irlotk",
+    "type": "bpmn:EndEvent",
+    "name": "Invoice Escalated"
+   },
+   {
+    "id": "BoundaryEvent_1uy9o9h",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Suspicous\nsender",
+    "eventDefinition": "escalation",
+    "attachedTo": "Task_16y91ka",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "Escalation_0ubslwx"
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_1wlqrri",
+    "from": "StartEvent_1",
+    "to": "Task_16y91ka",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_10f4avc",
+    "from": "Task_16y91ka",
+    "to": "EndEvent_1ug8ljt",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_09b9w06",
+    "from": "BoundaryEvent_18unjdv",
+    "to": "Task_1a2twqz",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_04ter3h",
+    "from": "BoundaryEvent_1uy9o9h",
+    "to": "Task_0q869n2",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_1591lol",
+    "from": "Task_0q869n2",
+    "to": "EndEvent_1irlotk",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_0z6tv4c",
+    "from": "Task_1a2twqz",
+    "to": "EndEvent_1ga7c7t",
+    "kind": "sequence"
+   }
+  ],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Error",
+     "id": "Error_17q5tnm",
+     "name": "Unspecified Amount",
+     "errorCode": "invoice-error"
+    },
+    {
+     "$type": "bpmn:Escalation",
+     "id": "Escalation_0ubslwx",
+     "name": "Escalation",
+     "escalationCode": "invoice-escalate"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/job-announcement.bpmn": {
+  "version": 1,
+  "description": "Imported job-announcement.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.289Z",
+   "updatedAt": "2026-10-30T17:57:52.289Z",
+   "originalPrompt": "Imported BPMN file job-announcement.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "camunda-testing-job-announcement",
+   "name": "job-announcement",
+   "kind": "process",
+   "processId": "camunda-testing-job-announcement",
+   "ext": {
+    "props": {
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "lanes": [
+   {
+    "id": "Lane_105il6x",
+    "name": "Automated",
+    "order": 0
+   },
+   {
+    "id": "Lane_0sb6j56",
+    "name": "Management",
+    "order": 1
+   },
+   {
+    "id": "Lane_1klekz5",
+    "name": "HR",
+    "order": 2
+   }
+  ],
+  "elements": [
+   {
+    "id": "Event_0nt3pjb",
+    "type": "bpmn:StartEvent",
+    "name": "New open position",
+    "laneId": "Lane_105il6x"
+   },
+   {
+    "id": "mail",
+    "type": "bpmn:ServiceTask",
+    "name": "Send confirmation",
+    "laneId": "Lane_105il6x",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:expression": "#{jobAnnouncementService.notifyAboutPostings(jobAnnouncementId)}"
+     }
+    }
+   },
+   {
+    "id": "Event_194gsd3",
+    "type": "bpmn:EndEvent",
+    "name": "New position announced",
+    "laneId": "Lane_105il6x"
+   },
+   {
+    "id": "publication",
+    "type": "bpmn:CallActivity",
+    "name": "Execute announcement",
+    "laneId": "Lane_105il6x",
+    "calledElement": "camunda-testing-job-announcement-publication",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "camunda:In",
+       "source": "jobAnnouncementId",
+       "target": "jobAnnouncementId"
+      },
+      {
+       "$type": "camunda:In",
+       "source": "facebook",
+       "target": "facebook"
+      },
+      {
+       "$type": "camunda:In",
+       "source": "twitter",
+       "target": "twitter"
+      }
+     ]
+    }
+   },
+   {
+    "id": "review",
+    "type": "bpmn:UserTask",
+    "name": "Review job role description",
+    "laneId": "Lane_0sb6j56",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:assignee": "#{jobAnnouncementService.findRequester(jobAnnouncementId)}"
+     }
+    }
+   },
+   {
+    "id": "Gateway_0o79ay3",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "OK?",
+    "laneId": "Lane_0sb6j56",
+    "ext": {
+     "props": {
+      "gatewayDirection": "Diverging"
+     }
+    }
+   },
+   {
+    "id": "edit",
+    "type": "bpmn:UserTask",
+    "name": "Describe job role",
+    "laneId": "Lane_1klekz5",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:candidateGroups": "engineering"
+     }
+    }
+   },
+   {
+    "id": "correct",
+    "type": "bpmn:UserTask",
+    "name": "Improve job role description",
+    "laneId": "Lane_1klekz5",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:assignee": "#{jobAnnouncementService.findEditor(jobAnnouncementId)}"
+     }
+    }
+   },
+   {
+    "id": "publish",
+    "type": "bpmn:UserTask",
+    "name": "Publish announcement",
+    "laneId": "Lane_1klekz5",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:candidateGroups": "engineering"
+     }
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_15mcylg",
+    "from": "review",
+    "to": "Gateway_0o79ay3",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_1j6wgq2",
+    "from": "edit",
+    "to": "review",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_08334yz",
+    "from": "mail",
+    "to": "Event_194gsd3",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_11lp603",
+    "from": "publish",
+    "to": "publication",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_0x1l2aj",
+    "from": "publication",
+    "to": "mail",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_0wcsz3j",
+    "from": "Event_0nt3pjb",
+    "to": "edit",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_07b1etu",
+    "from": "correct",
+    "to": "review",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_1gfi885",
+    "from": "Gateway_0o79ay3",
+    "to": "publish",
+    "kind": "sequence",
+    "label": "yes",
+    "condition": "#{approved}",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "Flow_0yjunvn",
+    "from": "Gateway_0o79ay3",
+    "to": "correct",
+    "kind": "sequence",
+    "label": "no",
+    "condition": "#{!approved}",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Platform",
+    "modeler:executionPlatformVersion": "7.15.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.11.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/loan-approval-delegate.bpmn": {
+  "version": 1,
+  "description": "Imported loan-approval-delegate.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.294Z",
+   "updatedAt": "2026-10-30T17:57:52.294Z",
+   "originalPrompt": "Imported BPMN file loan-approval-delegate.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "loanApproval",
+   "name": "Loan Approval",
+   "kind": "process",
+   "processId": "loanApproval",
+   "ext": {
+    "props": {
+     "name": "Loan Approval",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "Loan Request\nReceived"
+   },
+   {
+    "id": "EndEvent_1",
+    "type": "bpmn:EndEvent",
+    "name": "Loan Approved"
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "Calculate Interest",
+    "ext": {
+     "props": {
+      "implementation": "webService",
+      "camunda:delegateExpression": "${calculateInterestService}"
+     }
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_1",
+    "from": "StartEvent_1",
+    "to": "ServiceTask_1",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "isImmediate": true
+     }
+    }
+   },
+   {
+    "id": "SequenceFlow_3",
+    "from": "ServiceTask_1",
+    "to": "EndEvent_1",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "signavio": "http://www.signavio.com"
+   },
+   "attrs": {
+    "xsi:schemaLocation": "http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd",
+    "name": "Loan Approval",
+    "targetNamespace": "http://camunda.org/examples",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/loan-granting.bpmn": {
+  "version": 1,
+  "description": "Imported loan-granting.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.298Z",
+   "updatedAt": "2026-10-30T17:57:52.298Z",
+   "originalPrompt": "Imported BPMN file loan-granting.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "loan_process",
+   "name": "Granting Loans",
+   "kind": "process",
+   "processId": "loan_process",
+   "ext": {
+    "props": {
+     "name": "Granting Loans",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Task_1lvjtd4",
+    "type": "bpmn:ServiceTask",
+    "name": "Check credit score",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "creditScoreChecker"
+     },
+     "extensions": [
+      {
+       "$type": "camunda:InputOutput",
+       "inputParameters": [
+        {
+         "$type": "camunda:InputParameter",
+         "name": "Input_2rvtuu9",
+         "definition": {
+          "$type": "camunda:Script",
+          "scriptFormat": "javascript",
+          "value": "execution.setVariable(\"defaultScore\", 5);"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "SubProcess_16kr5xn",
+    "type": "bpmn:SubProcess",
+    "name": "Decide if a loan is granted",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "nested": {
+      "loopCharacteristics": {
+       "props": {
+        "camunda:collection": "${creditScores}",
+        "camunda:elementVariable": "score"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ExclusiveGateway_12xhuxz",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "",
+    "subprocessId": "SubProcess_16kr5xn"
+   },
+   {
+    "id": "EndEvent_1alwvtl",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "subprocessId": "SubProcess_16kr5xn"
+   },
+   {
+    "id": "EndEvent_0zj88y0",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "subprocessId": "SubProcess_16kr5xn"
+   },
+   {
+    "id": "StartEvent_01840xx",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "subprocessId": "SubProcess_16kr5xn"
+   },
+   {
+    "id": "Task_0v4gadf",
+    "type": "bpmn:ServiceTask",
+    "name": "Grant loan",
+    "subprocessId": "SubProcess_16kr5xn",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "loanGranter"
+     }
+    }
+   },
+   {
+    "id": "Task_0j0sjlk",
+    "type": "bpmn:ServiceTask",
+    "name": "Reject loan request",
+    "subprocessId": "SubProcess_16kr5xn",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "requestRejecter"
+     }
+    }
+   },
+   {
+    "id": "TextAnnotation_0u1nkri",
+    "type": "bpmn:TextAnnotation",
+    "name": "Topic name: loanGranter",
+    "text": "Topic name: loanGranter"
+   },
+   {
+    "id": "TextAnnotation_0qjs0yj",
+    "type": "bpmn:TextAnnotation",
+    "name": "Topic name: requestRejecter",
+    "text": "Topic name: requestRejecter"
+   },
+   {
+    "id": "EndEvent_0q9wl5o",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   },
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "cycle",
+     "value": "0/5 0/1 * 1/1 * ?"
+    }
+   },
+   {
+    "id": "TextAnnotation_0k1pblj",
+    "type": "bpmn:TextAnnotation",
+    "name": "Topic name: creditScoreChecker",
+    "text": "Topic name: creditScoreChecker"
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_0nww3wx",
+    "from": "StartEvent_1",
+    "to": "Task_1lvjtd4",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_17zmvol",
+    "from": "ExclusiveGateway_12xhuxz",
+    "to": "Task_0v4gadf",
+    "kind": "sequence",
+    "label": "good score",
+    "condition": "${score > 5}"
+   },
+   {
+    "id": "SequenceFlow_0vpum3q",
+    "from": "ExclusiveGateway_12xhuxz",
+    "to": "Task_0j0sjlk",
+    "kind": "sequence",
+    "label": "bad score",
+    "condition": "${score <= 5}"
+   },
+   {
+    "id": "SequenceFlow_0crpu1y",
+    "from": "Task_0v4gadf",
+    "to": "EndEvent_1alwvtl",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_1p8qb0a",
+    "from": "Task_0j0sjlk",
+    "to": "EndEvent_0zj88y0",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_04c54bl",
+    "from": "StartEvent_01840xx",
+    "to": "ExclusiveGateway_12xhuxz",
+    "kind": "sequence"
+   },
+   {
+    "id": "Association_1v9v6fl",
+    "from": "Task_0v4gadf",
+    "to": "TextAnnotation_0u1nkri",
+    "kind": "association"
+   },
+   {
+    "id": "Association_1gskhvh",
+    "from": "Task_0j0sjlk",
+    "to": "TextAnnotation_0qjs0yj",
+    "kind": "association"
+   },
+   {
+    "id": "SequenceFlow_1pbe3dr",
+    "from": "SubProcess_16kr5xn",
+    "to": "EndEvent_0q9wl5o",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_12biatx",
+    "from": "Task_1lvjtd4",
+    "to": "SubProcess_16kr5xn",
+    "kind": "sequence"
+   },
+   {
+    "id": "Association_0rosxy5",
+    "from": "Task_1lvjtd4",
+    "to": "TextAnnotation_0k1pblj",
+    "kind": "association"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.6.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/message-start-process.bpmn": {
+  "version": 1,
+  "description": "Imported message-start-process.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.300Z",
+   "updatedAt": "2026-10-30T17:57:52.300Z",
+   "originalPrompt": "Imported BPMN file message-start-process.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Message_Start_Process",
+   "name": "message-start-process",
+   "kind": "process",
+   "processId": "Message_Start_Process",
+   "ext": {
+    "props": {
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "Wait in Message Process"
+   },
+   {
+    "id": "EndEvent_1",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_1",
+    "from": "StartEvent_1",
+    "to": "UserTask_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_2",
+    "from": "UserTask_1",
+    "to": "EndEvent_1",
+    "kind": "sequence"
+   }
+  ],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_1",
+     "name": "instantiationMessage"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "xsi:schemaLocation": "http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd",
+    "targetNamespace": "http://camunda.org/examples",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/order-handling.bpmn": {
+  "version": 1,
+  "description": "Imported order-handling.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.303Z",
+   "updatedAt": "2026-10-30T17:57:52.303Z",
+   "originalPrompt": "Imported BPMN file order-handling.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Order_Process",
+   "name": "Order Process",
+   "kind": "process",
+   "processId": "Order_Process",
+   "ext": {
+    "props": {
+     "name": "Order Process",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Task_1nbdup3",
+    "type": "bpmn:SubProcess",
+    "name": ""
+   },
+   {
+    "id": "StartEvent_1iul9gy",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "subprocessId": "Task_1nbdup3"
+   },
+   {
+    "id": "EndEvent_036eexy",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "subprocessId": "Task_1nbdup3"
+   },
+   {
+    "id": "Task_06z99p1",
+    "type": "bpmn:ServiceTask",
+    "name": "Create Invoice",
+    "subprocessId": "Task_1nbdup3",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "invoiceCreator"
+     }
+    }
+   },
+   {
+    "id": "EndEvent_00asnpf",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   },
+   {
+    "id": "EndEvent_0q2wrcp",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   },
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "Order received",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "cycle",
+     "value": "0/5 0/1 * 1/1 * ?"
+    }
+   },
+   {
+    "id": "BoundaryEvent_1y1bvad",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Archive invoice?",
+    "attributes": {
+     "condition": "${invoiceId != null}"
+    },
+    "eventDefinition": "conditional",
+    "attachedTo": "Task_1nbdup3"
+   },
+   {
+    "id": "Task_1yjkccw",
+    "type": "bpmn:ServiceTask",
+    "name": "Archive invoice",
+    "ext": {
+     "props": {
+      "camunda:type": "external",
+      "camunda:topic": "invoiceArchiver"
+     }
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "SequenceFlow_0xz1ar4",
+    "from": "StartEvent_1",
+    "to": "Task_1nbdup3",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_1e8m45t",
+    "from": "StartEvent_1iul9gy",
+    "to": "Task_06z99p1",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_131wrxd",
+    "from": "Task_06z99p1",
+    "to": "EndEvent_036eexy",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_0mbhk8d",
+    "from": "Task_1nbdup3",
+    "to": "EndEvent_00asnpf",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_1k59pur",
+    "from": "BoundaryEvent_1y1bvad",
+    "to": "Task_1yjkccw",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_140kl02",
+    "from": "Task_1yjkccw",
+    "to": "EndEvent_0q2wrcp",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.6.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/order-item-process.bpmn": {
+  "version": 1,
+  "description": "Imported order-item-process.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.305Z",
+   "updatedAt": "2026-10-30T17:57:52.305Z",
+   "originalPrompt": "Imported BPMN file order-item-process.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "order-item-process",
+   "name": "order-item-process",
+   "kind": "process",
+   "processId": "order-item-process",
+   "ext": {
+    "props": {
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": ""
+   },
+   {
+    "id": "Activity_0mppyxt",
+    "type": "bpmn:SubProcess",
+    "name": "",
+    "loop": {
+     "type": "sequential"
+    },
+    "ext": {
+     "nested": {
+      "loopCharacteristics": {
+       "props": {
+        "camunda:collection": "orderItems",
+        "camunda:elementVariable": "orderItem"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Activity_0x1k9u4",
+    "type": "bpmn:ServiceTask",
+    "name": "Store order item",
+    "subprocessId": "Activity_0mppyxt",
+    "ext": {
+     "props": {
+      "camunda:delegateExpression": "${storeOrderItemService}"
+     }
+    }
+   },
+   {
+    "id": "Event_0uy0ait",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "subprocessId": "Activity_0mppyxt"
+   },
+   {
+    "id": "Event_0i5s7tx",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "subprocessId": "Activity_0mppyxt"
+   },
+   {
+    "id": "Event_0gj6vsh",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_0sv4uvj",
+    "from": "StartEvent_1",
+    "to": "Activity_0mppyxt",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_1vrlv2t",
+    "from": "Activity_0x1k9u4",
+    "to": "Event_0uy0ait",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_16odgu4",
+    "from": "Event_0i5s7tx",
+    "to": "Activity_0x1k9u4",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_0bp8hrx",
+    "from": "Activity_0mppyxt",
+    "to": "Event_0gj6vsh",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Platform",
+    "modeler:executionPlatformVersion": "7.14.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.7.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c7/parse-bpmn-process.bpmn": {
+  "version": 1,
+  "description": "Imported parse-bpmn-process.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.308Z",
+   "updatedAt": "2026-10-30T17:57:52.308Z",
+   "originalPrompt": "Imported BPMN file parse-bpmn-process.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "testProcess",
+   "name": "Test Process",
+   "kind": "process",
+   "processId": "testProcess",
+   "ext": {
+    "props": {
+     "name": "Test Process",
+     "isExecutable": true,
+     "camunda:historyTimeToLive": "P180D"
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "startEvent",
+    "type": "bpmn:StartEvent",
+    "name": "Start Process",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "camunda:FormData",
+       "fields": [
+        {
+         "$type": "camunda:FormField",
+         "id": "name",
+         "label": "Name",
+         "type": "string",
+         "defaultValue": "test"
+        },
+        {
+         "$type": "camunda:FormField",
+         "id": "age",
+         "label": "Age",
+         "type": "long",
+         "defaultValue": "0"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "serviceTask",
+    "type": "bpmn:ServiceTask",
+    "name": "Service Task",
+    "ext": {
+     "props": {
+      "camunda:asyncBefore": true,
+      "camunda:exclusive": false,
+      "camunda:expression": "${execution.setVariable('foo', 'bar')}"
+     }
+    }
+   },
+   {
+    "id": "gatewayFork",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Fork"
+   },
+   {
+    "id": "userTaskA",
+    "type": "bpmn:UserTask",
+    "name": "User Task A",
+    "ext": {
+     "props": {
+      "camunda:candidateGroups": "management, accounting"
+     }
+    }
+   },
+   {
+    "id": "userTaskB",
+    "type": "bpmn:UserTask",
+    "name": "User Task B",
+    "ext": {
+     "props": {
+      "camunda:assignee": "demo"
+     }
+    }
+   },
+   {
+    "id": "gatewayJoin",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Join"
+   },
+   {
+    "id": "scriptTask",
+    "type": "bpmn:ScriptTask",
+    "name": "Script Task",
+    "ext": {
+     "props": {
+      "scriptFormat": "groovy",
+      "script": "println 'hello world'"
+     }
+    }
+   },
+   {
+    "id": "endEvent",
+    "type": "bpmn:EndEvent",
+    "name": "End Process",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "camunda:ExecutionListener",
+       "expression": "${execution.setVariable('finished', true)}",
+       "event": "start"
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "flow1",
+    "from": "startEvent",
+    "to": "serviceTask",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow2",
+    "from": "serviceTask",
+    "to": "gatewayFork",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow3",
+    "from": "gatewayFork",
+    "to": "userTaskA",
+    "kind": "sequence",
+    "condition": "${foo != 'bar'}"
+   },
+   {
+    "id": "flow4",
+    "from": "gatewayFork",
+    "to": "userTaskB",
+    "kind": "sequence",
+    "condition": "${foo == 'bar'}"
+   },
+   {
+    "id": "flow6",
+    "from": "userTaskB",
+    "to": "gatewayJoin",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow5",
+    "from": "userTaskA",
+    "to": "gatewayJoin",
+    "kind": "sequence"
+   },
+   {
+    "id": "flow7",
+    "from": "gatewayJoin",
+    "to": "scriptTask",
+    "kind": "sequence"
+   },
+   {
+    "id": "SequenceFlow_9",
+    "from": "scriptTask",
+    "to": "endEvent",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn"
+   },
+   "attrs": {
+    "xsi:schemaLocation": "http://www.omg.org/spec/BPMN/20100524/MODEL BPMN20.xsd",
+    "targetNamespace": "http://camunda.org/examples",
+    "exporter": "camunda modeler",
+    "exporterVersion": "2.6.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c8/assignment-definition.bpmn": {
+  "version": 1,
+  "description": "Imported assignment-definition.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.311Z",
+   "updatedAt": "2026-10-30T17:57:52.311Z",
+   "originalPrompt": "Imported BPMN file assignment-definition.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1uy5s1w",
+   "name": "assignment-definition",
+   "kind": "process",
+   "processId": "Process_1uy5s1w",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_1",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:AssignmentDefinition",
+       "assignee": "= foo",
+       "candidateGroups": "foo, bar, baz",
+       "candidateUsers": "jack"
+      }
+     ]
+    }
+   },
+   {
+    "id": "UserTask_2",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_2"
+   },
+   {
+    "id": "UserTask_3",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_3",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskHeaders",
+       "values": [
+        {
+         "$type": "zeebe:Header",
+         "key": "foo",
+         "value": "bar"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "ServiceTask_1"
+   },
+   {
+    "id": "UserTask_4",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_4",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:AssignmentDefinition",
+       "assignee": "foo"
+      }
+     ]
+    }
+   },
+   {
+    "id": "UserTask_5",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_5",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:AssignmentDefinition",
+       "candidateGroups": "bar"
+      }
+     ]
+    }
+   },
+   {
+    "id": "UserTask_6",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_6",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:AssignmentDefinition",
+       "candidateUsers": "baz"
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.1.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.0.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/binding-type.bpmn": {
+  "version": 1,
+  "description": "Imported binding-type.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.313Z",
+   "updatedAt": "2026-10-30T17:57:52.313Z",
+   "originalPrompt": "Imported BPMN file binding-type.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "binding-type",
+   "kind": "process",
+   "processId": "Process_1",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:FormDefinition",
+       "formId": "foo",
+       "bindingType": "deployment"
+      }
+     ]
+    }
+   },
+   {
+    "id": "CallActivity_1",
+    "type": "bpmn:CallActivity",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledElement",
+       "processId": "foo",
+       "propagateAllChildVariables": false,
+       "bindingType": "deployment"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BusinessRuleTask_1",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledDecision",
+       "decisionId": "foo",
+       "resultVariable": "bar",
+       "bindingType": "deployment"
+      }
+     ]
+    }
+   },
+   {
+    "id": "UserTask_2",
+    "type": "bpmn:UserTask",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:FormDefinition",
+       "formId": "foo",
+       "bindingType": "versionTag",
+       "versionTag": "v1.0.0"
+      }
+     ]
+    }
+   },
+   {
+    "id": "CallActivity_2",
+    "type": "bpmn:CallActivity",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledElement",
+       "processId": "foo",
+       "propagateAllChildVariables": false,
+       "bindingType": "versionTag",
+       "versionTag": "v1.0.0"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BusinessRuleTask_2",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledDecision",
+       "decisionId": "foo",
+       "resultVariable": "bar",
+       "bindingType": "versionTag",
+       "versionTag": "v1.0.0"
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.5.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.26.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/business-rule-called-decision.bpmn": {
+  "version": 1,
+  "description": "Imported business-rule-called-decision.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.315Z",
+   "updatedAt": "2026-10-30T17:57:52.315Z",
+   "originalPrompt": "Imported BPMN file business-rule-called-decision.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1xnlrhl",
+   "name": "business-rule-called-decision",
+   "kind": "process",
+   "processId": "Process_1xnlrhl",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "BusinessRuleTask_1",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "BusinessRuleTask_1"
+   },
+   {
+    "id": "BusinessRuleTask_2",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "BusinessRuleTask_2",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledDecision"
+      }
+     ]
+    }
+   },
+   {
+    "id": "BusinessRuleTask_3",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "BusinessRuleTask_3",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "a"
+      },
+      {
+       "$type": "zeebe:TaskHeaders",
+       "values": [
+        {
+         "$type": "zeebe:Header",
+         "key": "myKey",
+         "value": "myValue"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "ServiceTask_1"
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.1.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.10.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/error-root-element.bpmn": {
+  "version": 1,
+  "description": "Imported error-root-element.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.317Z",
+   "updatedAt": "2026-10-30T17:57:52.317Z",
+   "originalPrompt": "Imported BPMN file error-root-element.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_17fhhp5",
+   "name": "error-root-element",
+   "kind": "process",
+   "processId": "Process_17fhhp5",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Activity_0n7ntz0",
+    "type": "bpmn:Task",
+    "name": ""
+   },
+   {
+    "id": "ErrorEventNoExpression",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Error Boundary Event (no expression)",
+    "eventDefinition": "error",
+    "attachedTo": "Activity_0n7ntz0",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "ErrorNoExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ErrorEventWithExpression",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Error Boundary Event (expression)",
+    "eventDefinition": "error",
+    "attachedTo": "Activity_0n7ntz0",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "ErrorWithExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ErrorThrowEventExpression",
+    "type": "bpmn:EndEvent",
+    "name": "Error Throw Event (Expression)",
+    "eventDefinition": "error",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "ErrorWithExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ErrorThrowEventNoExpression",
+    "type": "bpmn:EndEvent",
+    "name": "Error Throw Event (no expression)",
+    "eventDefinition": "error",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "ErrorNoExpression"
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "flows": [],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Error",
+     "id": "ErrorNoExpression",
+     "name": "ErrorNoExpression",
+     "errorCode": "myCode"
+    },
+    {
+     "$type": "bpmn:Error",
+     "id": "ErrorWithExpression",
+     "name": "ErrorWithExpression",
+     "errorCode": "=myCode"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.2.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.6.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/escalation-root-element.bpmn": {
+  "version": 1,
+  "description": "Imported escalation-root-element.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.320Z",
+   "updatedAt": "2026-10-30T17:57:52.320Z",
+   "originalPrompt": "Imported BPMN file escalation-root-element.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_17fhhp5",
+   "name": "escalation-root-element",
+   "kind": "process",
+   "processId": "Process_17fhhp5",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Activity_0n7ntz0",
+    "type": "bpmn:Task",
+    "name": ""
+   },
+   {
+    "id": "CatchEscalationWithStatic",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Escalation Boundary Event (no expression)",
+    "eventDefinition": "escalation",
+    "attachedTo": "Activity_0n7ntz0",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "EscalationNoExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "CatchEscalationWithExpression",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Escalation Boundary Event (expression)",
+    "eventDefinition": "escalation",
+    "attachedTo": "Activity_0n7ntz0",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "EscalationWithExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ThrowEscalationWithExpression",
+    "type": "bpmn:EndEvent",
+    "name": "Escalation End Event (expression)",
+    "eventDefinition": "escalation",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "EscalationWithExpression"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ThrowEscalationWithStatic",
+    "type": "bpmn:EndEvent",
+    "name": "Escalation End Event (no expression)",
+    "eventDefinition": "escalation",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "EscalationNoExpression"
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "flows": [],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Escalation",
+     "id": "EscalationNoExpression",
+     "name": "EscalationNoExpression",
+     "escalationCode": "myCode"
+    },
+    {
+     "$type": "bpmn:Escalation",
+     "id": "EscalationWithExpression",
+     "name": "EscalationWithExpression",
+     "escalationCode": "=myCode"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.2.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.6.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/execution-listeners.bpmn": {
+  "version": 1,
+  "description": "Imported execution-listeners.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.322Z",
+   "updatedAt": "2026-10-30T17:57:52.322Z",
+   "originalPrompt": "Imported BPMN file execution-listeners.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "ZeebePropertiesTest",
+   "name": "Zeebe Properties Test",
+   "kind": "process",
+   "processId": "ZeebePropertiesTest",
+   "ext": {
+    "props": {
+     "name": "Zeebe Properties Test",
+     "isExecutable": true
+    },
+    "extensions": [
+     {
+      "$type": "zeebe:ExecutionListeners",
+      "listeners": [
+       {
+        "$type": "zeebe:ExecutionListener",
+        "eventType": "end",
+        "retries": "3",
+        "type": "sysout"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "elements": [
+   {
+    "id": "Event_17qas0b",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Event_0eh64r2",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Event_1mgtnh6",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Gateway_0j5ev99",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "start",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Activity_0ls77qd",
+    "type": "bpmn:Task",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Activity_1yf35jc",
+    "type": "bpmn:SubProcess",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Event_06ifkc6",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "subprocessId": "Activity_1yf35jc",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:ExecutionListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:ExecutionListener",
+         "eventType": "end",
+         "retries": "3",
+         "type": "sysout"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.0.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.23.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/extension-properties.bpmn": {
+  "version": 1,
+  "description": "Imported extension-properties.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.325Z",
+   "updatedAt": "2026-10-30T17:57:52.325Z",
+   "originalPrompt": "Imported BPMN file extension-properties.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "ZeebePropertiesTest",
+   "name": "Zeebe Properties Test",
+   "kind": "process",
+   "processId": "ZeebePropertiesTest",
+   "ext": {
+    "props": {
+     "name": "Zeebe Properties Test",
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Start",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:Properties",
+       "properties": [
+        {
+         "$type": "zeebe:Property",
+         "name": "id",
+         "value": "start"
+        },
+        {
+         "$type": "zeebe:Property",
+         "name": "type",
+         "value": "event"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "fork",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:Properties",
+       "properties": [
+        {
+         "$type": "zeebe:Property",
+         "name": "id",
+         "value": "fork"
+        },
+        {
+         "$type": "zeebe:Property",
+         "name": "type",
+         "value": "gateway"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "join",
+    "type": "bpmn:ExclusiveGateway",
+    "name": ""
+   },
+   {
+    "id": "end",
+    "type": "bpmn:EndEvent",
+    "name": "End"
+   },
+   {
+    "id": "task",
+    "type": "bpmn:ServiceTask",
+    "name": "Task",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "task"
+      },
+      {
+       "$type": "zeebe:Properties",
+       "properties": [
+        {
+         "$type": "zeebe:Property",
+         "name": "id",
+         "value": "task"
+        },
+        {
+         "$type": "zeebe:Property",
+         "name": "type",
+         "value": "task"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "timer",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Timer",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "duration",
+     "value": "PT15S"
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_1ghqtxk",
+    "from": "start",
+    "to": "fork",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_0829k0f",
+    "from": "fork",
+    "to": "task",
+    "kind": "sequence",
+    "default": true
+   },
+   {
+    "id": "Flow_1mj7vtb",
+    "from": "task",
+    "to": "join",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_0zeynk4",
+    "from": "join",
+    "to": "end",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_1yxvdzm",
+    "from": "fork",
+    "to": "timer",
+    "kind": "sequence",
+    "condition": "= day of week(today()) = \"Tuesday\""
+   },
+   {
+    "id": "Flow_1e9zid1",
+    "from": "timer",
+    "to": "join",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.0.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.0.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/handwritten-user-task-listeners-data.bpmn": {
+  "version": 1,
+  "description": "Imported handwritten-user-task-listeners-data.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.328Z",
+   "updatedAt": "2026-10-30T17:57:52.328Z",
+   "originalPrompt": "Imported BPMN file handwritten-user-task-listeners-data.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_hw_c8_task",
+   "name": "Request Review",
+   "kind": "process",
+   "processId": "Process_hw_c8_task",
+   "ext": {
+    "props": {
+     "name": "Request Review",
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Start_1",
+    "type": "bpmn:StartEvent",
+    "name": "Request received"
+   },
+   {
+    "id": "Review_1",
+    "type": "bpmn:UserTask",
+    "name": "Review request",
+    "ext": {
+     "props": {
+      "properties": [
+       {
+        "$type": "bpmn:Property",
+        "id": "Property_reqIn",
+        "name": "__targetRef_placeholder"
+       }
+      ],
+      "dataInputAssociations": [
+       {
+        "$type": "bpmn:DataInputAssociation",
+        "id": "DataInputAssociation_1",
+        "sourceRef": [
+         {
+          "$ref": "DataObjectReference_1"
+         }
+        ],
+        "targetRef": {
+         "$ref": "Property_reqIn"
+        }
+       }
+      ],
+      "dataOutputAssociations": [
+       {
+        "$type": "bpmn:DataOutputAssociation",
+        "id": "DataOutputAssociation_1",
+        "targetRef": {
+         "$ref": "DataObjectReference_1"
+        }
+       }
+      ]
+     },
+     "extensions": [
+      {
+       "$type": "zeebe:UserTask"
+      },
+      {
+       "$type": "zeebe:AssignmentDefinition",
+       "assignee": "=reviewer",
+       "candidateGroups": "=[\"reviewers\", \"managers\"]",
+       "candidateUsers": "=[\"mary\"]"
+      },
+      {
+       "$type": "zeebe:PriorityDefinition",
+       "priority": "=urgency"
+      },
+      {
+       "$type": "zeebe:TaskSchedule",
+       "dueDate": "=now() + duration(\"P2D\")",
+       "followUpDate": "=now() + duration(\"P1D\")"
+      },
+      {
+       "$type": "zeebe:FormDefinition",
+       "formId": "review-form"
+      },
+      {
+       "$type": "zeebe:TaskListeners",
+       "listeners": [
+        {
+         "$type": "zeebe:TaskListener",
+         "eventType": "creating",
+         "retries": "3",
+         "type": "review-created"
+        },
+        {
+         "$type": "zeebe:TaskListener",
+         "eventType": "completing",
+         "type": "review-completed"
+        }
+       ]
+      },
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "=request",
+         "target": "reviewInput"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "=reviewResult",
+         "target": "result"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "DataObjectReference_1",
+    "type": "bpmn:DataObjectReference",
+    "name": "Request",
+    "ext": {
+     "nested": {
+      "dataObjectRef": {
+       "props": {
+        "name": "Request"
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Call_1",
+    "type": "bpmn:CallActivity",
+    "name": "Archive request",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledElement",
+       "processId": "archive-request",
+       "propagateAllChildVariables": false,
+       "propagateAllParentVariables": false
+      },
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "=request.id",
+         "target": "requestId"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "=archivedAt",
+         "target": "archivedAt"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "End_1",
+    "type": "bpmn:EndEvent",
+    "name": "Done"
+   },
+   {
+    "id": "Boundary_1",
+    "type": "bpmn:BoundaryEvent",
+    "name": "After 1 day",
+    "eventDefinition": "timer",
+    "timer": {
+     "type": "duration",
+     "value": "P1D"
+    },
+    "attachedTo": "Review_1",
+    "cancelActivity": false
+   },
+   {
+    "id": "Remind_1",
+    "type": "bpmn:ServiceTask",
+    "name": "Send reminder",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "send-reminder",
+       "retries": "5"
+      },
+      {
+       "$type": "zeebe:TaskHeaders",
+       "values": [
+        {
+         "$type": "zeebe:Header",
+         "key": "channel",
+         "value": "email"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "End_2",
+    "type": "bpmn:EndEvent",
+    "name": "Reminder sent"
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_1",
+    "from": "Start_1",
+    "to": "Review_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_2",
+    "from": "Review_1",
+    "to": "Call_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_3",
+    "from": "Call_1",
+    "to": "End_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_4",
+    "from": "Boundary_1",
+    "to": "Remind_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_5",
+    "from": "Remind_1",
+    "to": "End_2",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.8.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/message-subscription.bpmn": {
+  "version": 1,
+  "description": "Imported message-subscription.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.330Z",
+   "updatedAt": "2026-10-30T17:57:52.330Z",
+   "originalPrompt": "Imported BPMN file message-subscription.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_17fhhp5",
+   "name": "message-subscription",
+   "kind": "process",
+   "processId": "Process_17fhhp5",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "EventSubProcess_1",
+    "type": "bpmn:SubProcess",
+    "name": "",
+    "triggeredByEvent": true
+   },
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "subprocessId": "EventSubProcess_1",
+    "ext": {
+     "props": {
+      "isInterrupting": false
+     },
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "StartEvent_3",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "subprocessId": "EventSubProcess_1",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_3"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ReceiveTask_empty",
+    "type": "bpmn:ReceiveTask",
+    "name": "",
+    "ext": {
+     "props": {
+      "messageRef": {
+       "$ref": "Message_empty"
+      }
+     }
+    }
+   },
+   {
+    "id": "StartEvent_noSubscription",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_noSubscription"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "StartEvent_2",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "MessageEvent_empty",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "IntermediateEvent_1",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_3"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "IntermediateEvent_empty",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "ReceiveTask_noCorrelationKey",
+    "type": "bpmn:ReceiveTask",
+    "name": "",
+    "ext": {
+     "props": {
+      "messageRef": {
+       "$ref": "Message_noCorrelationKey"
+      }
+     }
+    }
+   }
+  ],
+  "flows": [],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_1",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "zeebe:Subscription",
+        "correlationKey": "=key1"
+       }
+      ]
+     },
+     "name": "Message_1"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_2",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "zeebe:Subscription",
+        "correlationKey": "=key_2"
+       }
+      ]
+     },
+     "name": "Message_2"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_3",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "zeebe:Subscription",
+        "correlationKey": "=key_3"
+       }
+      ]
+     },
+     "name": "Message_3"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_noSubscription",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements"
+     },
+     "name": "Message_noSubscription"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_empty",
+     "name": "Message_empty"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_noCorrelationKey",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "zeebe:Subscription"
+       }
+      ]
+     },
+     "name": "Message_noCorrelationKey"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.0.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.0.0-alpha.1"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/multi-instance.bpmn": {
+  "version": 1,
+  "description": "Imported multi-instance.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.332Z",
+   "updatedAt": "2026-10-30T17:57:52.332Z",
+   "originalPrompt": "Imported BPMN file multi-instance.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "multi-instance",
+   "kind": "process",
+   "processId": "Process_1",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "task",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "nested": {
+      "loopCharacteristics": {
+       "extensions": [
+        {
+         "$type": "zeebe:LoopCharacteristics",
+         "inputCollection": "=inputCollection",
+         "inputElement": "inputElement",
+         "outputCollection": "outputCollection",
+         "outputElement": "=outputElement"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "ServiceTask_noZeebeLoops",
+    "type": "bpmn:ServiceTask",
+    "name": "no zeebe loops",
+    "loop": {
+     "type": "sequential"
+    }
+   },
+   {
+    "id": "ServiceTask_noExtensionElements",
+    "type": "bpmn:ServiceTask",
+    "name": "no extension elements",
+    "loop": {
+     "type": "sequential"
+    }
+   },
+   {
+    "id": "ServiceTask_noCompletionCondition",
+    "type": "bpmn:ServiceTask",
+    "name": "no completion condition",
+    "loop": {
+     "type": "sequential"
+    }
+   },
+   {
+    "id": "Activity_empty",
+    "type": "bpmn:ServiceTask",
+    "name": "empty"
+   },
+   {
+    "id": "ServiceTask_noInputCollection",
+    "type": "bpmn:ServiceTask",
+    "name": "no input collection",
+    "loop": {
+     "type": "sequential"
+    },
+    "ext": {
+     "nested": {
+      "loopCharacteristics": {
+       "extensions": [
+        {
+         "$type": "zeebe:LoopCharacteristics",
+         "inputElement": "foo"
+        }
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0"
+   },
+   "attrs": {
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.0.0-alpha.1"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/properties-provider.bpmn": {
+  "version": 1,
+  "description": "Imported properties-provider.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.336Z",
+   "updatedAt": "2026-10-30T17:57:52.336Z",
+   "originalPrompt": "Imported BPMN file properties-provider.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "properties-provider",
+   "kind": "process",
+   "processId": "Process_1",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "Start Event",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "= source",
+         "target": "target"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "Service Task",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "= foo",
+         "target": "myInput"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "= foo",
+         "target": "myOutput"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "Event_1",
+    "type": "bpmn:EndEvent",
+    "name": "End Event"
+   },
+   {
+    "id": "Task_1",
+    "type": "bpmn:Task",
+    "name": "Task"
+   },
+   {
+    "id": "CallActivity_1",
+    "type": "bpmn:CallActivity",
+    "name": "CallActivity_1",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:CalledElement",
+       "propagateAllChildVariables": false
+      }
+     ]
+    }
+   },
+   {
+    "id": "SendTask_1",
+    "type": "bpmn:SendTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "inputSourceValue",
+         "target": "inputTargetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "outputSourceValue",
+         "target": "outputTargetValue"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ScriptTask_1",
+    "type": "bpmn:ScriptTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "inputSourceValue",
+         "target": "inputTargetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "outputSourceValue",
+         "target": "outputTargetValue"
+        }
+       ]
+      },
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "foobar"
+      }
+     ]
+    }
+   },
+   {
+    "id": "ScriptTask_2",
+    "type": "bpmn:ScriptTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "inputSourceValue",
+         "target": "inputTargetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "outputSourceValue",
+         "target": "outputTargetValue"
+        }
+       ]
+      },
+      {
+       "$type": "zeebe:Script",
+       "expression": "=today()",
+       "resultVariable": "variable"
+      }
+     ]
+    }
+   },
+   {
+    "id": "ScriptTask_3",
+    "type": "bpmn:ScriptTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "inputSourceValue",
+         "target": "inputTargetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "outputSourceValue",
+         "target": "outputTargetValue"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "BusinessRuleTask_1",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "inputSourceValue",
+         "target": "inputTargetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "outputSourceValue",
+         "target": "outputTargetValue"
+        }
+       ]
+      },
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "foobar"
+      }
+     ]
+    }
+   },
+   {
+    "id": "TimerStartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "TimerStartEvent_1",
+    "eventDefinition": "timer"
+   },
+   {
+    "id": "Activity_0bg2t5o",
+    "type": "bpmn:Task",
+    "name": ""
+   },
+   {
+    "id": "BoundaryEvent_1",
+    "type": "bpmn:BoundaryEvent",
+    "name": "BoundaryEvent_1",
+    "attachedTo": "Activity_0bg2t5o"
+   },
+   {
+    "id": "InterruptingTimerBoundaryEvent_1",
+    "type": "bpmn:BoundaryEvent",
+    "name": "InterruptingTimerBoundaryEvent_1",
+    "eventDefinition": "timer",
+    "attachedTo": "Activity_0bg2t5o",
+    "cancelActivity": false
+   },
+   {
+    "id": "TimerBoundaryEvent_1",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "TimerBoundaryEvent_1",
+    "eventDefinition": "timer"
+   },
+   {
+    "id": "IntermediateTimerICatchEvent_1",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "IntermediateTimerICatchEvent_1",
+    "eventDefinition": "timer"
+   },
+   {
+    "id": "IntermediateCatchEvent_1",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "IntermediateCatchEvent_1"
+   },
+   {
+    "id": "LinkEvent_1",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "LinkEvent_1",
+    "eventDefinition": "link"
+   },
+   {
+    "id": "MessageThrow_1",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "MessageThrow_1",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "MessageEnd_1",
+    "type": "bpmn:EndEvent",
+    "name": "MessageEnd_1",
+    "eventDefinition": "message"
+   },
+   {
+    "id": "BusinessRuleTask_2",
+    "type": "bpmn:BusinessRuleTask",
+    "name": "",
+    "loop": {
+     "type": "parallel"
+    }
+   },
+   {
+    "id": "UserTask_1",
+    "type": "bpmn:UserTask",
+    "name": "UserTask_1"
+   },
+   {
+    "id": "EscalationEvent",
+    "type": "bpmn:EndEvent",
+    "name": "EscalationEvent",
+    "eventDefinition": "escalation"
+   },
+   {
+    "id": "ErrorEndEvent_1",
+    "type": "bpmn:EndEvent",
+    "name": "ErrorEndEvent_1",
+    "eventDefinition": "error"
+   },
+   {
+    "id": "ConditionalStartEvent_1",
+    "type": "bpmn:StartEvent",
+    "name": "ConditionalStartEvent_1",
+    "eventDefinition": "conditional"
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_1",
+    "from": "StartEvent_1",
+    "to": "ServiceTask_1",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_2",
+    "from": "ServiceTask_1",
+    "to": "Event_1",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.0.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.42.0-dev"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/script-task.bpmn": {
+  "version": 1,
+  "description": "Imported script-task.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.338Z",
+   "updatedAt": "2026-10-30T17:57:52.338Z",
+   "originalPrompt": "Imported BPMN file script-task.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1xnlrhl",
+   "name": "script-task",
+   "kind": "process",
+   "processId": "Process_1xnlrhl",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "ScriptTask_1",
+    "type": "bpmn:ScriptTask",
+    "name": "ScriptTask_1"
+   },
+   {
+    "id": "ScriptTask_2",
+    "type": "bpmn:ScriptTask",
+    "name": "ScriptTask_2",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:Script"
+      }
+     ]
+    }
+   },
+   {
+    "id": "ScriptTask_3",
+    "type": "bpmn:ScriptTask",
+    "name": "ScriptTask_3",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "a"
+      },
+      {
+       "$type": "zeebe:TaskHeaders",
+       "values": [
+        {
+         "$type": "zeebe:Header",
+         "key": "myKey",
+         "value": "myValue"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ServiceTask_1",
+    "type": "bpmn:ServiceTask",
+    "name": "ServiceTask_1"
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.1.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "4.10.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/send-email.bpmn": {
+  "version": 1,
+  "description": "Imported send-email.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.341Z",
+   "updatedAt": "2026-10-30T17:57:52.341Z",
+   "originalPrompt": "Imported BPMN file send-email.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "send-email",
+   "name": "Send Email",
+   "kind": "process",
+   "processId": "send-email",
+   "ext": {
+    "props": {
+     "name": "Send Email",
+     "isExecutable": true
+    },
+    "extensions": [
+     {
+      "$type": "zeebe:UserTaskForm",
+      "id": "userTaskForm_15j79nd",
+      "body": "{\"components\":[{\"id\":\"textfield1\",\"key\":\"message_content\",\"label\":\"E-Mail Content\",\"type\":\"textfield\",\"parent\":\"default1\",\"path\":[\"components\",0],\"description\":\"Please enter the content of the E-Mail message\",\"validate\":{\"required\":true}}],\"type\":\"default\",\"id\":\"default1\",\"path\":[]}"
+     }
+    ]
+   }
+  },
+  "elements": [
+   {
+    "id": "StartEvent",
+    "type": "bpmn:StartEvent",
+    "name": "Email requested"
+   },
+   {
+    "id": "sendEmailTask",
+    "type": "bpmn:ServiceTask",
+    "name": "Send Email",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "email",
+       "retries": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "EndEvent",
+    "type": "bpmn:EndEvent",
+    "name": "Email sent"
+   },
+   {
+    "id": "enterMessageTask",
+    "type": "bpmn:UserTask",
+    "name": "Enter Message",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "humanTask"
+      },
+      {
+       "$type": "zeebe:FormDefinition",
+       "formKey": "camunda-forms:bpmn:userTaskForm_15j79nd"
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_19f2xg6",
+    "from": "StartEvent",
+    "to": "enterMessageTask",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_0xoo3ml",
+    "from": "enterMessageTask",
+    "to": "sendEmailTask",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_156f3q7",
+    "from": "sendEmailTask",
+    "to": "EndEvent",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "modeler": "http://camunda.org/schema/modeler/1.0",
+    "zeebe": "http://camunda.org/schema/zeebe/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "1.0.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/signal-root-element.bpmn": {
+  "version": 1,
+  "description": "Imported signal-root-element.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.342Z",
+   "updatedAt": "2026-10-30T17:57:52.342Z",
+   "originalPrompt": "Imported BPMN file signal-root-element.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_1",
+   "name": "signal-root-element",
+   "kind": "process",
+   "processId": "Process_1",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "SignalIntermediateThrowEvent_Static",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "SignalIntermediateThrowEvent_Static",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_2edkina"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "SignalIntermediateThrowEvent_Expression",
+    "type": "bpmn:IntermediateThrowEvent",
+    "name": "SignalIntermediateThrowEvent_Expression",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_0rg0snp"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "SignalEndEvent_Static",
+    "type": "bpmn:EndEvent",
+    "name": "SignalEndEvent_Static",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_2edkina"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "SignalEndEvent_Expression",
+    "type": "bpmn:EndEvent",
+    "name": "SignalEndEvent_Expression",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_0rg0snp"
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "flows": [],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_2edkina",
+     "name": "foo"
+    },
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_0rg0snp",
+     "name": "=foo"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.2.0",
+    "exporter": "Camunda Modeler",
+    "exporterVersion": "5.10.0"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/simple.bpmn": {
+  "version": 1,
+  "description": "Imported simple.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.344Z",
+   "updatedAt": "2026-10-30T17:57:52.344Z",
+   "originalPrompt": "Imported BPMN file simple.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_17v88t0",
+   "name": "simple",
+   "kind": "process",
+   "processId": "Process_17v88t0",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Activity_1naoqum",
+    "type": "bpmn:ServiceTask",
+    "name": "Task",
+    "loop": {
+     "type": "parallel"
+    },
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:IoMapping",
+       "inputParameters": [
+        {
+         "$type": "zeebe:Input",
+         "source": "sourceValue",
+         "target": "targetValue"
+        }
+       ],
+       "outputParameters": [
+        {
+         "$type": "zeebe:Output",
+         "source": "sourceValue",
+         "target": "targetValue"
+        }
+       ]
+      },
+      {
+       "$type": "zeebe:TaskDefinition",
+       "type": "task",
+       "retries": "2"
+      },
+      {
+       "$type": "zeebe:TaskHeaders",
+       "values": [
+        {
+         "$type": "zeebe:Header",
+         "key": "key",
+         "value": "value"
+        }
+       ]
+      }
+     ],
+     "nested": {
+      "loopCharacteristics": {
+       "extensions": [
+        {
+         "$type": "zeebe:LoopCharacteristics",
+         "inputCollection": "inputs",
+         "inputElement": "input",
+         "outputCollection": "outputs",
+         "outputElement": "output"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "Event_0zr10ns",
+    "type": "bpmn:StartEvent",
+    "name": ""
+   },
+   {
+    "id": "Event_0atgf9u",
+    "type": "bpmn:EndEvent",
+    "name": ""
+   }
+  ],
+  "flows": [
+   {
+    "id": "Flow_0kq4fdb",
+    "from": "Event_0zr10ns",
+    "to": "Activity_1naoqum",
+    "kind": "sequence"
+   },
+   {
+    "id": "Flow_0mnzrj4",
+    "from": "Activity_1naoqum",
+    "to": "Event_0atgf9u",
+    "kind": "sequence"
+   }
+  ],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0"
+   },
+   "attrs": {
+    "exporter": "Zeebe Modeler",
+    "exporterVersion": "0.9.1"
+   }
+  },
+  "target": "c8"
+ },
+ "c8/user-task-form-definition.bpmn": {
+  "version": 1,
+  "description": "Imported user-task-form-definition.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T17:57:52.345Z",
+   "updatedAt": "2026-10-30T17:57:52.345Z",
+   "originalPrompt": "Imported BPMN file user-task-form-definition.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "Process_17v88t0",
+   "name": "user-task-form-definition",
+   "kind": "process",
+   "processId": "Process_17v88t0",
+   "ext": {
+    "props": {
+     "isExecutable": true
+    }
+   }
+  },
+  "elements": [
+   {
+    "id": "Activity_1naoqum",
+    "type": "bpmn:UserTask",
+    "name": "Job Worker User Task",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:FormDefinition",
+       "formId": "form"
+      }
+     ]
+    }
+   },
+   {
+    "id": "UserTask",
+    "type": "bpmn:UserTask",
+    "name": "Zeebe User Task",
+    "ext": {
+     "extensions": [
+      {
+       "$type": "zeebe:FormDefinition",
+       "externalReference": "form-1"
+      },
+      {
+       "$type": "zeebe:UserTask"
+      }
+     ]
+    }
+   }
+  ],
+  "flows": [],
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0"
+   },
+   "attrs": {
+    "exporter": "Zeebe Modeler",
+    "exporterVersion": "0.9.1"
+   }
+  },
+  "target": "c8"
+ },
+ "c7/standard-fields.bpmn": {
+  "version": 1,
+  "description": "Imported standard-fields.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T18:03:30.783Z",
+   "updatedAt": "2026-10-30T18:03:30.783Z",
+   "originalPrompt": "Imported BPMN file standard-fields.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "P",
+   "name": "Applicant desk",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "Pa",
+    "name": "Applicant desk",
+    "processId": "P",
+    "processExt": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "First process doc"
+       }
+      ],
+      "isExecutable": true
+     }
+    },
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Pool doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Pb",
+    "name": "Back office",
+    "processId": "Q",
+    "processExt": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Second process doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Pc",
+    "name": "Customer",
+    "blackBox": true,
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Black box doc"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "lanes": [
+   {
+    "id": "L_1",
+    "name": "Clerk",
+    "order": 0,
+    "poolId": "Pa",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Lane doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "L_2",
+    "name": "Manager",
+    "order": 1,
+    "poolId": "Pa"
+   },
+   {
+    "id": "Lane_Pb",
+    "name": "Back office",
+    "order": 0,
+    "poolId": "Pb"
+   }
+  ],
+  "elements": [
+   {
+    "id": "S",
+    "type": "bpmn:StartEvent",
+    "name": "Request received",
+    "laneId": "L_1",
+    "eventDefinition": "message",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Start doc"
+       }
+      ]
+     },
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "T_user",
+    "type": "bpmn:UserTask",
+    "name": "Review",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Check the request."
+       }
+      ],
+      "default": {
+       "$ref": "F_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "B_error",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Rejected",
+    "laneId": "L_1",
+    "eventDefinition": "error",
+    "attachedTo": "T_user",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "Error_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "T_script",
+    "type": "bpmn:ScriptTask",
+    "name": "Calculate",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Computes the total."
+       }
+      ],
+      "scriptFormat": "javascript",
+      "script": "var total = 1 + 2;"
+     }
+    }
+   },
+   {
+    "id": "T_send",
+    "type": "bpmn:SendTask",
+    "name": "Send request",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   },
+   {
+    "id": "End_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Done",
+    "laneId": "L_1"
+   },
+   {
+    "id": "End_reject",
+    "type": "bpmn:EndEvent",
+    "name": "Rejected",
+    "laneId": "L_1",
+    "eventDefinition": "error",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "Error_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "End_late",
+    "type": "bpmn:EndEvent",
+    "name": "Escalated",
+    "laneId": "L_1",
+    "eventDefinition": "escalation",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "Escalation_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "CA",
+    "type": "bpmn:CallActivity",
+    "name": "Call other",
+    "laneId": "L_2",
+    "calledElement": "other",
+    "ext": {
+     "props": {
+      "default": {
+       "$ref": "F_ca_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "SP",
+    "type": "bpmn:SubProcess",
+    "name": "Handle exceptions",
+    "laneId": "L_2",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Subprocess doc"
+       }
+      ],
+      "default": {
+       "$ref": "F_sp_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "SP_start",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "SP_task",
+    "type": "bpmn:Task",
+    "name": "Inner",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "SP_end",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "ESP",
+    "type": "bpmn:SubProcess",
+    "name": "Event handler",
+    "laneId": "L_1",
+    "triggeredByEvent": true
+   },
+   {
+    "id": "ESP_start",
+    "type": "bpmn:StartEvent",
+    "name": "Cancelled",
+    "laneId": "L_1",
+    "eventDefinition": "signal",
+    "subprocessId": "ESP",
+    "ext": {
+     "props": {
+      "isInterrupting": false
+     },
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ESP_end",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_1",
+    "subprocessId": "ESP"
+   },
+   {
+    "id": "EBG",
+    "type": "bpmn:EventBasedGateway",
+    "name": "Wait",
+    "laneId": "L_2",
+    "ext": {
+     "props": {
+      "instantiate": true,
+      "eventGatewayType": "Parallel"
+     }
+    }
+   },
+   {
+    "id": "Catch_msg",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Payment",
+    "laneId": "L_2",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_2"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Catch_sig",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Cancel",
+    "laneId": "L_2",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "End_evt",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2"
+   },
+   {
+    "id": "End_evt2",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2"
+   },
+   {
+    "id": "Note_1",
+    "type": "bpmn:TextAnnotation",
+    "name": "Remember the deadline",
+    "text": "Remember the deadline",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Note doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "T_recv",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive request",
+    "laneId": "Lane_Pb",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "First entry"
+       },
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Second entry"
+       }
+      ],
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   },
+   {
+    "id": "T_html",
+    "type": "bpmn:Task",
+    "name": "Html doc",
+    "laneId": "Lane_Pb",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "<b>bold</b>",
+        "textFormat": "text/html"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "End_q",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "Lane_Pb"
+   }
+  ],
+  "flows": [
+   {
+    "id": "SPF_1",
+    "from": "SP_start",
+    "to": "SP_task",
+    "kind": "sequence"
+   },
+   {
+    "id": "SPF_2",
+    "from": "SP_task",
+    "to": "SP_end",
+    "kind": "sequence"
+   },
+   {
+    "id": "ESPF_1",
+    "from": "ESP_start",
+    "to": "ESP_end",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_1",
+    "from": "S",
+    "to": "T_user",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Flow doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "F_default",
+    "from": "T_user",
+    "to": "T_script",
+    "kind": "sequence",
+    "label": "ok"
+   },
+   {
+    "id": "F_alt",
+    "from": "T_user",
+    "to": "T_send",
+    "kind": "sequence",
+    "label": "alt",
+    "condition": "${alt}"
+   },
+   {
+    "id": "F_s1",
+    "from": "T_script",
+    "to": "End_ok",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_s2",
+    "from": "T_send",
+    "to": "CA",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_rej",
+    "from": "B_error",
+    "to": "End_reject",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_ca_default",
+    "from": "CA",
+    "to": "SP",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_ca_other",
+    "from": "CA",
+    "to": "End_late",
+    "kind": "sequence",
+    "condition": "${late}"
+   },
+   {
+    "id": "F_sp_default",
+    "from": "SP",
+    "to": "EBG",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_sp_other",
+    "from": "SP",
+    "to": "End_evt2",
+    "kind": "sequence",
+    "condition": "${other}"
+   },
+   {
+    "id": "F_e1",
+    "from": "EBG",
+    "to": "Catch_msg",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e2",
+    "from": "EBG",
+    "to": "Catch_sig",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e3",
+    "from": "Catch_msg",
+    "to": "End_evt",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e4",
+    "from": "Catch_sig",
+    "to": "End_evt",
+    "kind": "sequence"
+   },
+   {
+    "id": "As_1",
+    "from": "T_user",
+    "to": "Note_1",
+    "kind": "association",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Association doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Q_1",
+    "from": "T_recv",
+    "to": "T_html",
+    "kind": "sequence"
+   },
+   {
+    "id": "Q_2",
+    "from": "T_html",
+    "to": "End_q",
+    "kind": "sequence"
+   },
+   {
+    "id": "MF_1",
+    "from": "T_send",
+    "to": "T_recv",
+    "kind": "message",
+    "label": "Send request",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Message flow doc"
+       }
+      ],
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   }
+  ],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_1",
+     "name": "Request"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_2",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "camunda:Properties",
+        "values": [
+         {
+          "$type": "camunda:Property",
+          "name": "a",
+          "value": "b"
+         }
+        ]
+       }
+      ]
+     },
+     "name": "Payment"
+    },
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_1",
+     "name": "Cancelled"
+    },
+    {
+     "$type": "bpmn:Error",
+     "id": "Error_1",
+     "name": "Rejected",
+     "errorCode": "REJ"
+    },
+    {
+     "$type": "bpmn:Escalation",
+     "id": "Escalation_1",
+     "name": "Late",
+     "escalationCode": "LATE"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "camunda": "http://camunda.org/schema/1.0/bpmn",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Platform",
+    "modeler:executionPlatformVersion": "7.20.0"
+   }
+  },
+  "target": "c7"
+ },
+ "c8/standard-fields.bpmn": {
+  "version": 1,
+  "description": "Imported standard-fields.bpmn.",
+  "meta": {
+   "createdAt": "2026-10-30T18:03:30.793Z",
+   "updatedAt": "2026-10-30T18:03:30.793Z",
+   "originalPrompt": "Imported BPMN file standard-fields.bpmn",
+   "editHistory": []
+  },
+  "process": {
+   "id": "P",
+   "name": "Applicant desk",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "Pa",
+    "name": "Applicant desk",
+    "processId": "P",
+    "processExt": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "First process doc"
+       }
+      ],
+      "isExecutable": true
+     }
+    },
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Pool doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Pb",
+    "name": "Back office",
+    "processId": "Q",
+    "processExt": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Second process doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Pc",
+    "name": "Customer",
+    "blackBox": true,
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Black box doc"
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "lanes": [
+   {
+    "id": "L_1",
+    "name": "Clerk",
+    "order": 0,
+    "poolId": "Pa",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Lane doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "L_2",
+    "name": "Manager",
+    "order": 1,
+    "poolId": "Pa"
+   },
+   {
+    "id": "Lane_Pb",
+    "name": "Back office",
+    "order": 0,
+    "poolId": "Pb"
+   }
+  ],
+  "elements": [
+   {
+    "id": "S",
+    "type": "bpmn:StartEvent",
+    "name": "Request received",
+    "laneId": "L_1",
+    "eventDefinition": "message",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Start doc"
+       }
+      ]
+     },
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "T_user",
+    "type": "bpmn:UserTask",
+    "name": "Review",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Check the request."
+       }
+      ],
+      "default": {
+       "$ref": "F_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "B_error",
+    "type": "bpmn:BoundaryEvent",
+    "name": "Rejected",
+    "laneId": "L_1",
+    "eventDefinition": "error",
+    "attachedTo": "T_user",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "Error_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "T_script",
+    "type": "bpmn:ScriptTask",
+    "name": "Calculate",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Computes the total."
+       }
+      ],
+      "scriptFormat": "javascript",
+      "script": "var total = 1 + 2;"
+     }
+    }
+   },
+   {
+    "id": "T_send",
+    "type": "bpmn:SendTask",
+    "name": "Send request",
+    "laneId": "L_1",
+    "ext": {
+     "props": {
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   },
+   {
+    "id": "End_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Done",
+    "laneId": "L_1"
+   },
+   {
+    "id": "End_reject",
+    "type": "bpmn:EndEvent",
+    "name": "Rejected",
+    "laneId": "L_1",
+    "eventDefinition": "error",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "errorRef": {
+         "$ref": "Error_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "End_late",
+    "type": "bpmn:EndEvent",
+    "name": "Escalated",
+    "laneId": "L_1",
+    "eventDefinition": "escalation",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "escalationRef": {
+         "$ref": "Escalation_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "CA",
+    "type": "bpmn:CallActivity",
+    "name": "Call other",
+    "laneId": "L_2",
+    "calledElement": "other",
+    "ext": {
+     "props": {
+      "default": {
+       "$ref": "F_ca_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "SP",
+    "type": "bpmn:SubProcess",
+    "name": "Handle exceptions",
+    "laneId": "L_2",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Subprocess doc"
+       }
+      ],
+      "default": {
+       "$ref": "F_sp_default"
+      }
+     }
+    }
+   },
+   {
+    "id": "SP_start",
+    "type": "bpmn:StartEvent",
+    "name": "",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "SP_task",
+    "type": "bpmn:Task",
+    "name": "Inner",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "SP_end",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2",
+    "subprocessId": "SP"
+   },
+   {
+    "id": "ESP",
+    "type": "bpmn:SubProcess",
+    "name": "Event handler",
+    "laneId": "L_1",
+    "triggeredByEvent": true
+   },
+   {
+    "id": "ESP_start",
+    "type": "bpmn:StartEvent",
+    "name": "Cancelled",
+    "laneId": "L_1",
+    "eventDefinition": "signal",
+    "subprocessId": "ESP",
+    "ext": {
+     "props": {
+      "isInterrupting": false
+     },
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "ESP_end",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_1",
+    "subprocessId": "ESP"
+   },
+   {
+    "id": "EBG",
+    "type": "bpmn:EventBasedGateway",
+    "name": "Wait",
+    "laneId": "L_2",
+    "ext": {
+     "props": {
+      "instantiate": true,
+      "eventGatewayType": "Parallel"
+     }
+    }
+   },
+   {
+    "id": "Catch_msg",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Payment",
+    "laneId": "L_2",
+    "eventDefinition": "message",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "messageRef": {
+         "$ref": "Message_2"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "Catch_sig",
+    "type": "bpmn:IntermediateCatchEvent",
+    "name": "Cancel",
+    "laneId": "L_2",
+    "eventDefinition": "signal",
+    "ext": {
+     "nested": {
+      "eventDefinitions[0]": {
+       "props": {
+        "signalRef": {
+         "$ref": "Signal_1"
+        }
+       }
+      }
+     }
+    }
+   },
+   {
+    "id": "End_evt",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2"
+   },
+   {
+    "id": "End_evt2",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "L_2"
+   },
+   {
+    "id": "Note_1",
+    "type": "bpmn:TextAnnotation",
+    "name": "Remember the deadline",
+    "text": "Remember the deadline",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Note doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "T_recv",
+    "type": "bpmn:ReceiveTask",
+    "name": "Receive request",
+    "laneId": "Lane_Pb",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "First entry"
+       },
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Second entry"
+       }
+      ],
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   },
+   {
+    "id": "T_html",
+    "type": "bpmn:Task",
+    "name": "Html doc",
+    "laneId": "Lane_Pb",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "<b>bold</b>",
+        "textFormat": "text/html"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "End_q",
+    "type": "bpmn:EndEvent",
+    "name": "",
+    "laneId": "Lane_Pb"
+   }
+  ],
+  "flows": [
+   {
+    "id": "SPF_1",
+    "from": "SP_start",
+    "to": "SP_task",
+    "kind": "sequence"
+   },
+   {
+    "id": "SPF_2",
+    "from": "SP_task",
+    "to": "SP_end",
+    "kind": "sequence"
+   },
+   {
+    "id": "ESPF_1",
+    "from": "ESP_start",
+    "to": "ESP_end",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_1",
+    "from": "S",
+    "to": "T_user",
+    "kind": "sequence",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Flow doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "F_default",
+    "from": "T_user",
+    "to": "T_script",
+    "kind": "sequence",
+    "label": "ok"
+   },
+   {
+    "id": "F_alt",
+    "from": "T_user",
+    "to": "T_send",
+    "kind": "sequence",
+    "label": "alt",
+    "condition": "${alt}"
+   },
+   {
+    "id": "F_s1",
+    "from": "T_script",
+    "to": "End_ok",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_s2",
+    "from": "T_send",
+    "to": "CA",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_rej",
+    "from": "B_error",
+    "to": "End_reject",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_ca_default",
+    "from": "CA",
+    "to": "SP",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_ca_other",
+    "from": "CA",
+    "to": "End_late",
+    "kind": "sequence",
+    "condition": "${late}"
+   },
+   {
+    "id": "F_sp_default",
+    "from": "SP",
+    "to": "EBG",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_sp_other",
+    "from": "SP",
+    "to": "End_evt2",
+    "kind": "sequence",
+    "condition": "${other}"
+   },
+   {
+    "id": "F_e1",
+    "from": "EBG",
+    "to": "Catch_msg",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e2",
+    "from": "EBG",
+    "to": "Catch_sig",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e3",
+    "from": "Catch_msg",
+    "to": "End_evt",
+    "kind": "sequence"
+   },
+   {
+    "id": "F_e4",
+    "from": "Catch_sig",
+    "to": "End_evt",
+    "kind": "sequence"
+   },
+   {
+    "id": "As_1",
+    "from": "T_user",
+    "to": "Note_1",
+    "kind": "association",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Association doc"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "id": "Q_1",
+    "from": "T_recv",
+    "to": "T_html",
+    "kind": "sequence"
+   },
+   {
+    "id": "Q_2",
+    "from": "T_html",
+    "to": "End_q",
+    "kind": "sequence"
+   },
+   {
+    "id": "MF_1",
+    "from": "T_send",
+    "to": "T_recv",
+    "kind": "message",
+    "label": "Send request",
+    "ext": {
+     "props": {
+      "documentation": [
+       {
+        "$type": "bpmn:Documentation",
+        "text": "Message flow doc"
+       }
+      ],
+      "messageRef": {
+       "$ref": "Message_1"
+      }
+     }
+    }
+   }
+  ],
+  "definitions": {
+   "roots": [
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_1",
+     "name": "Request"
+    },
+    {
+     "$type": "bpmn:Message",
+     "id": "Message_2",
+     "extensionElements": {
+      "$type": "bpmn:ExtensionElements",
+      "values": [
+       {
+        "$type": "zeebe:Properties",
+        "properties": [
+         {
+          "$type": "zeebe:Property",
+          "name": "a",
+          "value": "b"
+         }
+        ]
+       }
+      ]
+     },
+     "name": "Payment"
+    },
+    {
+     "$type": "bpmn:Signal",
+     "id": "Signal_1",
+     "name": "Cancelled"
+    },
+    {
+     "$type": "bpmn:Error",
+     "id": "Error_1",
+     "name": "Rejected",
+     "errorCode": "REJ"
+    },
+    {
+     "$type": "bpmn:Escalation",
+     "id": "Escalation_1",
+     "name": "Late",
+     "escalationCode": "LATE"
+    }
+   ]
+  },
+  "docAttrs": {
+   "namespaces": {
+    "zeebe": "http://camunda.org/schema/zeebe/1.0",
+    "modeler": "http://camunda.org/schema/modeler/1.0"
+   },
+   "attrs": {
+    "modeler:executionPlatform": "Camunda Cloud",
+    "modeler:executionPlatformVersion": "8.5.0"
+   }
+  },
+  "target": "c8"
+ }
+}

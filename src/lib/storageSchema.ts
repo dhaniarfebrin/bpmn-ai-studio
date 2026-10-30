@@ -1,3 +1,4 @@
+import { migrateOwnedFields } from './migrateOwnedFields';
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 import type { StoragePort } from './storagePort';
 
@@ -14,7 +15,9 @@ export const SNAPSHOT_KEY_V1 = 'bpmn-studio.graphSnapshots.v1';
 export const SNAPSHOT_KEY_V2 = 'bpmn-studio.graphSnapshots.v2';
 export const SCHEMA_VERSION = 2;
 
-type GraphRecord = { savedAt: string; graph: RichGraphType };
+// `migrated`: the graph differs from what was stored, because it was saved before the standard fields
+// were first-class (see migrateOwnedFields).
+type GraphRecord = { savedAt: string; graph: RichGraphType; migrated: boolean };
 type Parsed = 'absent' | 'newer' | 'unreadable' | GraphRecord;
 
 function parseGraphRecord(raw: string | null, known: number): Parsed {
@@ -25,7 +28,12 @@ function parseGraphRecord(raw: string | null, known: number): Parsed {
     if (parsed.version !== known) return 'unreadable';
     const graph = RichGraph.safeParse(parsed.graph);
     if (!graph.success) return 'unreadable';
-    return { savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : '', graph: graph.data };
+    const migrated = migrateOwnedFields(graph.data);
+    return {
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : '',
+      graph: migrated,
+      migrated: migrated !== graph.data,
+    };
   } catch {
     return 'unreadable';
   }
@@ -47,10 +55,13 @@ export type GraphRead = {
   savedAt: string | null;
   /** The diagram was written by a newer build: show nothing, write nothing. */
   newer: boolean;
+  /** The v2 record held a graph in the older shape; `graph` is the migrated one and the record is not yet rewritten. */
+  migrated?: true;
 };
 
 /**
- * Reads v2. A v1 record is read only while it still exists next to a missing or unreadable v2, that is
+ * Reads v2; a graph saved before the standard fields were first-class comes back migrated. A v1 record
+ * is read only while it still exists next to a missing or unreadable v2, that is
  * when its migration could not be written; it is never preferred over a readable v2. `scope` maps a
  * base key to the key of one diagram.
  */
@@ -61,7 +72,9 @@ export function readGraph(port: StoragePort, scope: (base: string) => string): G
   const v2 = parseGraphRecord(port.get(key2), 2);
   if (v2 === 'newer') return { ...empty, newer: true };
   const found = typeof v2 === 'object' ? v2 : parseGraphRecord(port.get(scope(GRAPH_KEY_V1)), 1);
-  return typeof found === 'object' ? { graph: found.graph, savedAt: found.savedAt, newer: false } : empty;
+  return typeof found === 'object'
+    ? { graph: found.graph, savedAt: found.savedAt, newer: false, ...(found === v2 && found.migrated ? { migrated: true as const } : {}) }
+    : empty;
 }
 
 /** Writes v2 only. Throws when the store refuses it (quota). */
