@@ -34,6 +34,8 @@ export function useChatLogic() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  // Why a send was refused before any request; shown under "Can't send", not as a render warning.
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const { progress, start: startProgress, onProgress, holdStatus, releaseStatus } =
@@ -177,7 +179,8 @@ export function useChatLogic() {
     if ((!prompt && !image) || !isConfigured || isLoading || useAppStore.getState().assistantBusy) return;
     // The model may have changed after the image was attached; 'unknown' is allowed through (the attach button warned).
     if (image && vision === false) {
-      setRenderError(t('errors.noImagesModel', { model: effectiveSelectedModel || defaultModel }));
+      setRenderError(null);
+      setBlockedMessage(t('errors.noImagesModel', { model: effectiveSelectedModel || defaultModel }));
       return;
     }
 
@@ -188,6 +191,7 @@ export function useChatLogic() {
     setIsLoading(true);
     setError(null);
     setRenderError(null);
+    setBlockedMessage(null);
     setCompletion(null);
     clearHighlight();
     useAppStore.getState().setBpmnImportWarnings([]);
@@ -335,6 +339,7 @@ export function useChatLogic() {
       isLoading,
       error,
       renderError,
+      blockedMessage,
       lastFailedInput,
       progress,
       attachment,
@@ -355,6 +360,7 @@ export function useChatLogic() {
       removeAttachment,
       setSelectedModel,
       setRenderError,
+      setBlockedMessage,
       setLastFailedInput,
       resolveConfirmation,
       handleRetry,

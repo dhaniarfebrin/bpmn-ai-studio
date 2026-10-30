@@ -101,6 +101,8 @@ test('blocks sending an attached image after switching to a model without image 
   await page.getByRole('button', { name: 'Send prompt' }).click();
 
   await expect(page.getByText('The selected model (deepseek-v4-pro) does not accept images.')).toBeVisible();
+  await expect(page.getByText("Can't send")).toBeVisible();
+  await expect(page.getByText('Diagram Render Warning')).toHaveCount(0);
   await expect(page.getByText('sketch.png')).toBeVisible();
 });
 

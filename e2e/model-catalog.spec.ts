@@ -50,3 +50,43 @@ test('saving OpenAI settings defaults to gpt-6-luna and hides non-chat models', 
     await expect(select.locator(`option[value="${dropped}"]`)).toHaveCount(0);
   }
 });
+
+test('saving a DeepSeek key that /models rejects does not store it', async ({ page }) => {
+  await page.route('https://api.deepseek.com/models', async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    await route.fulfill({ status: 401, contentType: 'application/json', headers: cors, body: '{}' });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: '',
+          isConfigured: false,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v1');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('#api-key').fill('bad-key');
+  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+
+  await expect(dialog.getByText('The key was not saved.')).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state);
+  expect(stored.apiKey).toBe('');
+  expect(stored.isConfigured).toBe(false);
+});

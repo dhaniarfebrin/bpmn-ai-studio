@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
@@ -18,6 +18,7 @@ beforeEach(() => {
   useAppStore.setState({ locale: 'en', isConfigured: false, richGraph: null, rememberKey: true, apiKey: '' });
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   useAppStore.setState({ richGraph: null });
 });
@@ -79,5 +80,32 @@ describe('SettingsModal "Remember key on this browser"', () => {
     expect(useAppStore.getState().apiKey).toBe('');
     expect(sessionStorage.getItem('bpmn-ai-session-key')).toBeNull();
     expect(localStorage.getItem('bpmn-ai-storage')).not.toContain('sk-secret');
+  });
+});
+
+describe('SettingsModal saving a DeepSeek key', () => {
+  const save = async (status: number) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status })));
+    useAppStore.setState({ provider: 'deepseek' });
+    const onOpenChange = vi.fn();
+    render(<SettingsModal open onOpenChange={onOpenChange} />);
+    fireEvent.change(screen.getByLabelText(t('settings.apiKeyLabel')), { target: { value: 'sk-test' } });
+    fireEvent.click(screen.getByRole('button', { name: t('settings.save') }));
+    return onOpenChange;
+  };
+
+  it('does not save a rejected key and shows the key-not-saved notice', async () => {
+    const onOpenChange = await save(401);
+    await screen.findByText(t('settings.keyNotSaved'));
+    expect(useAppStore.getState().apiKey).toBe('');
+    expect(useAppStore.getState().isConfigured).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it('still saves the key when the model list is down (5xx)', async () => {
+    const onOpenChange = await save(503);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(useAppStore.getState().apiKey).toBe('sk-test');
+    expect(useAppStore.getState().isConfigured).toBe(true);
   });
 });

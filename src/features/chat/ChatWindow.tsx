@@ -103,9 +103,11 @@ export function ChatWindow() {
         onRemoveAttachment={actions.removeAttachment}
         error={state.error}
         renderError={state.renderError}
+        blockedMessage={state.blockedMessage}
         lastFailedInput={state.lastFailedInput}
         onRetry={actions.handleRetry}
         onDismissRenderError={handleDismissRenderError}
+        onDismissBlocked={() => actions.setBlockedMessage(null)}
       />
     </>
   );

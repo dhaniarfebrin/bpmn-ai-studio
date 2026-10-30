@@ -1,6 +1,6 @@
 import { getProviderDisplayName } from './providers';
 import type { ProviderId } from './providers';
-import { friendlyProviderError } from './providerErrors';
+import { errorStatus, friendlyProviderError } from './providerErrors';
 import { classifyModel, toModelOption, type RawModel, type Vision } from './modelCatalog';
 
 export interface ModelOption {
@@ -151,13 +151,15 @@ const deepseekPro: ModelOption = {
 };
 export const deepseekModelPresets: ModelOption[] = [deepseekFlash, deepseekPro];
 
-// GET /models lists what the key can use, with modalities when the API reports them. Any failure or an empty
-// result keeps the presets, so saving a key is not blocked here; the connection test reports a rejected key.
+// GET /models lists what the key can use, with modalities when the API reports them. A rejected key (401/403)
+// throws, so Settings does not save it. Network failures, 5xx and an empty result keep the presets, so a
+// /models outage does not block saving a working key.
 async function fetchDeepseekModels(apiKey: string): Promise<ModelOption[]> {
   try {
     const response = await fetch('https://api.deepseek.com/models', {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
+    if (response.status === 401 || response.status === 403) throw statusError('DeepSeek', response);
     if (!response.ok) return deepseekModelPresets;
     const data = (await response.json()) as { data?: RawModel[] };
     const models = newestFirst(
@@ -166,7 +168,14 @@ async function fetchDeepseekModels(apiKey: string): Promise<ModelOption[]> {
         .map((m) => toModelOption('deepseek', m, deepseekModelPresets.find((p) => p.id === m.id)?.label ?? String(m.id))),
     );
     return models.length > 0 ? models : deepseekModelPresets;
-  } catch {
+  } catch (error) {
+    const status = errorStatus(error);
+    if (status === 401 || status === 403) {
+      throw new Error(
+        `Failed to fetch DeepSeek models: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      );
+    }
     return deepseekModelPresets;
   }
 }

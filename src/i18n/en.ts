@@ -159,6 +159,7 @@ export const en = {
   'chat.expandPanel': 'Expand assistant panel',
   'chat.apiError': 'API Error',
   'chat.renderWarning': 'Diagram Render Warning',
+  'chat.cantSend': "Can't send",
   'chat.diagnosticsCopied': 'Diagnostics copied',
   'chat.copyDiagnostics': 'Copy diagnostics',
   'chat.model': 'Model',

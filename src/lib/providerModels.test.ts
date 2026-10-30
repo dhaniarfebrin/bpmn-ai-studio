@@ -6,6 +6,7 @@ import {
   testProviderConnection,
 } from './providerModels';
 import { classifyModel, migrateRetiredModels } from './modelCatalog';
+import { errorStatus } from './providerErrors';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,6 +41,32 @@ describe('providerModels', () => {
         }),
       }),
     );
+  });
+});
+
+describe('fetchAvailableModels for DeepSeek', () => {
+  it.each([401, 403])('throws with the status when the key is rejected (%i)', async (status) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status, statusText: 'Unauthorized' })));
+
+    const error = await fetchAvailableModels('deepseek', 'bad-key').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/^Failed to fetch DeepSeek models: DeepSeek API error: /);
+    expect(errorStatus(error)).toBe(status);
+  });
+
+  it('keeps the presets on a 5xx', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    await expect(fetchAvailableModels('deepseek', 'key')).resolves.toBe(deepseekModelPresets);
+  });
+
+  it('keeps the presets on a network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(fetchAvailableModels('deepseek', 'key')).resolves.toBe(deepseekModelPresets);
+  });
+
+  it('keeps the presets on an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ data: [] })));
+    await expect(fetchAvailableModels('deepseek', 'key')).resolves.toBe(deepseekModelPresets);
   });
 });
 

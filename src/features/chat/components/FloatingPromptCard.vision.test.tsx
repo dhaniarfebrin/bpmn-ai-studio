@@ -8,7 +8,7 @@ import { FloatingPromptCard } from './FloatingPromptCard';
 beforeEach(() => useAppStore.setState({ locale: 'en', assistantBusy: false }));
 afterEach(cleanup);
 
-function renderCard(vision: Vision, availableModels: ModelOption[] = []) {
+function renderCard(vision: Vision, availableModels: ModelOption[] = [], blockedMessage: string | null = null) {
   return render(
     <FloatingPromptCard
       input=""
@@ -34,9 +34,11 @@ function renderCard(vision: Vision, availableModels: ModelOption[] = []) {
       onRemoveAttachment={vi.fn()}
       error={null}
       renderError={null}
+      blockedMessage={blockedMessage}
       lastFailedInput={null}
       onRetry={vi.fn()}
       onDismissRenderError={vi.fn()}
+      onDismissBlocked={vi.fn()}
     />,
   );
 }
@@ -71,5 +73,14 @@ describe('FloatingPromptCard image attach by model', () => {
     expect(screen.getByRole('option', { name: 'Alpha · images' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Beta · deprecated' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'Gamma' })).toBeTruthy();
+  });
+});
+
+describe('FloatingPromptCard blocked send', () => {
+  it('titles the banner "Can\'t send", not as a render warning', () => {
+    renderCard(false, [], 'The selected model (x) does not accept images.');
+    expect(screen.getByText("Can't send")).toBeTruthy();
+    expect(screen.getByText('The selected model (x) does not accept images.')).toBeTruthy();
+    expect(screen.queryByText('Diagram Render Warning')).toBeNull();
   });
 });

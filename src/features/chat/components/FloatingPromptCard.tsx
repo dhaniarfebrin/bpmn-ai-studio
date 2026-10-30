@@ -39,9 +39,11 @@ interface FloatingPromptCardProps {
   // Banner props
   error: Error | null;
   renderError: string | null;
+  blockedMessage: string | null;
   lastFailedInput: string | null;
   onRetry: () => void;
   onDismissRenderError: () => void;
+  onDismissBlocked: () => void;
 }
 
 export function FloatingPromptCard({
@@ -70,9 +72,11 @@ export function FloatingPromptCard({
   onRemoveAttachment,
   error,
   renderError,
+  blockedMessage,
   lastFailedInput,
   onRetry,
   onDismissRenderError,
+  onDismissBlocked,
 }: FloatingPromptCardProps) {
   const t = useT();
   // A request, or the canvas toolbar's Tidy layout, holds the assistant: input, undo and redo wait.
@@ -102,14 +106,16 @@ export function FloatingPromptCard({
     <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 w-[min(720px,calc(100vw-2rem))]">
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
         {/* Alert banners stacked above input */}
-        {(error || renderError) && (
+        {(error || renderError || blockedMessage) && (
           <div className="border-b border-slate-200">
             <AlertBanners
               error={error}
               renderError={renderError}
+              blockedMessage={blockedMessage}
               lastFailedInput={lastFailedInput}
               onRetry={onRetry}
               onDismissRenderError={onDismissRenderError}
+              onDismissBlocked={onDismissBlocked}
             />
           </div>
         )}

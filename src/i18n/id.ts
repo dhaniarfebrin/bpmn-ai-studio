@@ -165,6 +165,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.expandPanel': 'Buka panel asisten',
   'chat.apiError': 'Kesalahan API',
   'chat.renderWarning': 'Peringatan Tampilan Diagram',
+  'chat.cantSend': 'Tidak bisa dikirim',
   'chat.diagnosticsCopied': 'Diagnostik tersalin',
   'chat.copyDiagnostics': 'Salin diagnostik',
   'chat.model': 'Model',

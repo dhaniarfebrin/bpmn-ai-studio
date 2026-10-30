@@ -35,9 +35,11 @@ function renderCard() {
       onRemoveAttachment={vi.fn()}
       error={null}
       renderError={null}
+      blockedMessage={null}
       lastFailedInput={null}
       onRetry={vi.fn()}
       onDismissRenderError={vi.fn()}
+      onDismissBlocked={vi.fn()}
     />,
   );
 }
