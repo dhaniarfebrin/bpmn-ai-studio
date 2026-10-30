@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { getAdapter, getProviderList } from './providers';
 import { fallbackModels } from './providerModels';
+import { pickDefaultModel } from './modelCatalog';
 import { buildModelInstance } from './providers/buildModelInstance';
 
 function pass(label: string) {
@@ -26,6 +27,15 @@ assert.deepEqual(
   'deepseek fallback models',
 );
 pass('deepseek fallback models');
+
+for (const id of ['openai', 'anthropic', 'gemini', 'deepseek'] as const) {
+  assert.equal(
+    pickDefaultModel(id, fallbackModels[id]),
+    getAdapter(id).defaultModel,
+    `${id} fallback list defaults to the adapter default`,
+  );
+}
+pass('fallback defaults match adapter defaults');
 
 const deepseekModel = await buildModelInstance('deepseek', 'test-key', 'deepseek-flash');
 assert.ok(deepseekModel, 'deepseek model builds without a base URL');

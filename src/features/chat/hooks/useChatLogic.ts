@@ -34,6 +34,8 @@ export function useChatLogic() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  // Why a send was refused before any request; shown under "Can't send", not as a render warning.
+  const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
   const [lastFailedInput, setLastFailedInput] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const { progress, start: startProgress, onProgress, holdStatus, releaseStatus } =
@@ -112,7 +114,7 @@ export function useChatLogic() {
     previousRichGraphRef.current = richGraph;
   }, [richGraph, applied, clearRedo, updateMessages]);
 
-  const { currentAdapter, availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel } =
+  const { availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel, vision } =
     useModelSelection(provider, selectedModel);
 
   // Effects run in call order, and this call replaces the inline boot effect
@@ -177,8 +179,10 @@ export function useChatLogic() {
     const prompt = (text ?? input).trim();
     // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
     if ((!prompt && !image) || !isConfigured || isLoading || useAppStore.getState().assistantBusy) return;
-    if (image && !currentAdapter.supportsImages) {
-      setRenderError(t('errors.noImages'));
+    // The model may have changed after the image was attached; 'unknown' is allowed through (the attach button warned).
+    if (image && vision === false) {
+      setRenderError(null);
+      setBlockedMessage(t('errors.noImagesModel', { model: effectiveSelectedModel || defaultModel }));
       return;
     }
 
@@ -189,6 +193,7 @@ export function useChatLogic() {
     setIsLoading(true);
     setError(null);
     setRenderError(null);
+    setBlockedMessage(null);
     setCompletion(null);
     clearHighlight();
     useAppStore.getState().setBpmnImportWarnings([]);
@@ -336,10 +341,11 @@ export function useChatLogic() {
       isLoading,
       error,
       renderError,
+      blockedMessage,
       lastFailedInput,
       progress,
       attachment,
-      supportsImages: currentAdapter.supportsImages,
+      vision,
       confirmRequest,
       isConfigured,
       provider,
@@ -356,6 +362,7 @@ export function useChatLogic() {
       removeAttachment,
       setSelectedModel,
       setRenderError,
+      setBlockedMessage,
       setLastFailedInput,
       resolveConfirmation,
       handleRetry,

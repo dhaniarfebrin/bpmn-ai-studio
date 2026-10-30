@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist, type PersistStorage } from 'zustand/middleware';
 import type { ProviderId } from '@/lib/providers';
-import { migrateDeepseekModels, type ModelOption } from '@/lib/providerModels';
+import type { ModelOption } from '@/lib/providerModels';
+import { normalizeSavedModels } from '@/lib/modelCatalog';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
@@ -217,8 +218,8 @@ export const useAppStore = create<AppState>()(
       // A session-only key may be gone after a restart, so it cannot stay "configured".
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AppState>) };
-        // DeepSeek retired deepseek-chat / deepseek-reasoner; a saved list must not keep sending them.
-        if (merged.provider === 'deepseek') merged.availableModels = migrateDeepseekModels(merged.availableModels);
+        // A saved list must not keep offering retired ids or non-chat models saved by an older filter.
+        merged.availableModels = normalizeSavedModels(merged.provider, merged.availableModels);
         // Another tab may have saved false while this tab still holds a session key.
         const isConfigured =
           !!merged.apiKey &&

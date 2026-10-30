@@ -18,18 +18,25 @@ export interface ModelPrice {
 //             context caching rate, which implicit cache hits get too)
 //   deepseek  https://api-docs.deepseek.com/quick_start/pricing (PEAK rates for cache-miss input, cache-hit input and output:
 //             off-peak is half of peak, so this is an upper estimate)
+// Added 2026-10-30 (same pages): gpt-6-luna, claude-sonnet-5-5 (cache hits are 0.05x base input) and
+// gemini-3.5-flash-lite. gemini-3.8-flash is priced at its 2027-01-01 rates ($0.75/$3.75 until 2026-12-31, then double),
+// so it stays an upper estimate. claude-haiku-5-5 is left out: its price depends on prompt size (100k tokens).
 // Left out on purpose: the retired deepseek-chat and deepseek-reasoner, the custom router (unknown backend) and any
 // model not verified. Unlisted means tokens only.
 const PRICES: Partial<Record<ProviderId, Record<string, ModelPrice>>> = {
   openai: {
     'gpt-4.1': { input: 2, output: 8, cachedInput: 0.5 },
     'gpt-4.1-mini': { input: 0.4, output: 1.6, cachedInput: 0.1 },
+    'gpt-6-luna': { input: 0.1, output: 0.5, cachedInput: 0.01 },
   },
   anthropic: {
+    'claude-sonnet-5-5': { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
     'claude-sonnet-4-5': { input: 3, output: 15, cachedInput: 0.3, cacheWrite: 3.75 },
     'claude-haiku-4-5': { input: 1, output: 5, cachedInput: 0.1, cacheWrite: 1.25 },
   },
   gemini: {
+    'gemini-3.5-flash-lite': { input: 0.3, output: 2.5, cachedInput: 0.03 },
+    'gemini-3.8-flash': { input: 1.5, output: 7.5, cachedInput: 0.15 },
     'gemini-2.5-flash': { input: 0.3, output: 2.5, cachedInput: 0.03 },
     'gemini-2.5-pro': { input: 1.25, output: 10, cachedInput: 0.125 },
   },

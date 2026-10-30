@@ -30,14 +30,16 @@ function renderCard() {
       onSubmit={vi.fn()}
       inputRef={{ current: null }}
       attachment={null}
-      supportsImages
+      vision
       onAttach={vi.fn()}
       onRemoveAttachment={vi.fn()}
       error={null}
       renderError={null}
+      blockedMessage={null}
       lastFailedInput={null}
       onRetry={vi.fn()}
       onDismissRenderError={vi.fn()}
+      onDismissBlocked={vi.fn()}
     />,
   );
 }

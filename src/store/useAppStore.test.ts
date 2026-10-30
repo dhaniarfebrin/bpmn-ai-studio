@@ -232,7 +232,7 @@ describe('rememberKey', () => {
   });
 });
 
-describe('retired DeepSeek model ids', () => {
+describe('retired model ids', () => {
   async function rehydrate(state: Record<string, unknown>) {
     localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state, version: 0 }));
     vi.resetModules();
@@ -263,13 +263,45 @@ describe('retired DeepSeek model ids', () => {
     expect(s.availableModels.map((m) => m.id)).toEqual(['deepseek-flash']);
   });
 
+  it('moves a saved Anthropic list off retired ids, including dated ones', async () => {
+    const s = await rehydrate({
+      provider: 'anthropic',
+      availableModels: [
+        { id: 'claude-sonnet-4-5-20250929', label: 'Claude Sonnet 4.5' },
+        { id: 'claude-opus-4-1-20250805', label: 'Claude Opus 4.1' },
+        { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+      ],
+    });
+    expect(s.availableModels.map((m) => m.id)).toEqual(['claude-sonnet-5-5', 'claude-opus-4-8']);
+  });
+
   it('leaves other providers and router models alone', async () => {
     const legacy = [{ id: 'deepseek-chat', label: 'mine' }];
     const s = await rehydrate({ provider: 'router', availableModels: legacy, routerModels: legacy });
     expect(s.availableModels).toEqual(legacy);
     expect(s.routerModels).toEqual(legacy);
-    const o = await rehydrate({ provider: 'openai', availableModels: legacy });
-    expect(o.availableModels).toEqual(legacy);
+    const o = await rehydrate({ provider: 'openai', availableModels: [{ id: 'gpt-6-luna', label: 'mine' }] });
+    expect(o.availableModels).toEqual([{ id: 'gpt-6-luna', label: 'mine', vision: true }]);
+  });
+
+  it('drops saved non-chat ids an older filter let through', async () => {
+    const s = await rehydrate({
+      provider: 'openai',
+      availableModels: [
+        { id: 'gpt-transcribe', label: 'gpt-transcribe' },
+        { id: 'gpt-realtime-mini', label: 'gpt-realtime-mini' },
+        { id: 'gpt-6-luna', label: 'gpt-6-luna' },
+      ],
+    });
+    expect(s.availableModels.map((m) => m.id)).toEqual(['gpt-6-luna']);
+    const g = await rehydrate({
+      provider: 'gemini',
+      availableModels: [
+        { id: 'gemini-3.5-flash-lite-preview-tts', label: 'tts' },
+        { id: 'gemini-3.5-flash-lite', label: 'flash lite' },
+      ],
+    });
+    expect(g.availableModels.map((m) => m.id)).toEqual(['gemini-3.5-flash-lite']);
   });
 });
 

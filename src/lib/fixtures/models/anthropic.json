@@ -1,0 +1,61 @@
+{
+  "_note": "docs-derived 2026-10-30: GET https://api.anthropic.com/v1/models shape (id, type, display_name, created_at, lifecycle, capabilities.image_input) per platform.claude.com/docs/en/api/models-list. Not a live capture; no secrets.",
+  "data": [
+    {
+      "id": "claude-sonnet-5-5",
+      "type": "model",
+      "display_name": "Claude Sonnet 5.5",
+      "created_at": "2026-09-01T00:00:00Z",
+      "lifecycle": "active",
+      "capabilities": { "image_input": { "supported": true } }
+    },
+    {
+      "id": "claude-opus-4-8",
+      "type": "model",
+      "display_name": "Claude Opus 4.8",
+      "created_at": "2026-06-01T00:00:00Z",
+      "lifecycle": "active",
+      "capabilities": { "image_input": { "supported": true } }
+    },
+    {
+      "id": "claude-haiku-4-5-20251001",
+      "type": "model",
+      "display_name": "Claude Haiku 4.5",
+      "created_at": "2025-10-01T00:00:00Z",
+      "lifecycle": "active",
+      "capabilities": { "image_input": { "supported": true } }
+    },
+    {
+      "id": "claude-sonnet-4-5-20250929",
+      "type": "model",
+      "display_name": "Claude Sonnet 4.5",
+      "created_at": "2025-09-29T00:00:00Z",
+      "lifecycle": "deprecated",
+      "capabilities": { "image_input": { "supported": true } }
+    },
+    {
+      "id": "claude-opus-4-1-20250805",
+      "type": "model",
+      "display_name": "Claude Opus 4.1",
+      "created_at": "2025-08-05T00:00:00Z",
+      "lifecycle": "retired",
+      "capabilities": { "image_input": { "supported": true } }
+    },
+    {
+      "id": "claude-3-haiku-20240307",
+      "type": "model",
+      "display_name": "Claude Haiku 3",
+      "created_at": "2024-03-07T00:00:00Z",
+      "lifecycle": "retired"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "type": "model",
+      "display_name": "Claude Haiku 5.5",
+      "created_at": "2026-10-01T00:00:00Z"
+    }
+  ],
+  "has_more": false,
+  "first_id": "claude-sonnet-5-5",
+  "last_id": "claude-haiku-5-5"
+}

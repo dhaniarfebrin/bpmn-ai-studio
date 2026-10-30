@@ -7,17 +7,21 @@ import { useT } from '@/i18n';
 interface AlertBannersProps {
   error: Error | null;
   renderError: string | null;
+  blockedMessage: string | null;
   lastFailedInput: string | null;
   onRetry: () => void;
   onDismissRenderError: () => void;
+  onDismissBlocked: () => void;
 }
 
 export function AlertBanners({
   error,
   renderError,
+  blockedMessage,
   lastFailedInput,
   onRetry,
   onDismissRenderError,
+  onDismissBlocked,
 }: AlertBannersProps) {
   const t = useT();
   const [copied, setCopied] = useState(false);
@@ -30,6 +34,26 @@ export function AlertBanners({
           <div className="flex-1 min-w-0">
             <p className="text-sm text-red-900 font-medium">{error instanceof ModelFormatError ? t('chat.formatError') : t('chat.apiError')}</p>
             <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Send blocked before any request */}
+      {blockedMessage && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-start gap-3">
+          <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-amber-900 font-medium">{t('chat.cantSend')}</p>
+              <p className="text-xs text-amber-800 mt-0.5 break-words">{blockedMessage}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissBlocked}
+              className="text-amber-600 hover:text-amber-700 text-xs font-medium whitespace-nowrap ml-2"
+            >
+              {t('common.dismiss')}
+            </button>
           </div>
         </div>
       )}

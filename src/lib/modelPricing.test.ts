@@ -19,6 +19,13 @@ describe('getModelPrice', () => {
     expect(getModelPrice('openai', 'gpt-4.10')).toBeNull();
   });
 
+  it('prices the current default models of each provider', () => {
+    expect(getModelPrice('anthropic', 'claude-sonnet-5-5')).toMatchObject({ input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 });
+    expect(getModelPrice('openai', 'gpt-6-luna')).toMatchObject({ input: 0.1, output: 0.5, cachedInput: 0.01 });
+    expect(getModelPrice('gemini', 'gemini-3.5-flash-lite')).toMatchObject({ input: 0.3, output: 2.5, cachedInput: 0.03 });
+    expect(getModelPrice('anthropic', 'claude-sonnet-5-5-20261001')).toMatchObject({ input: 2 });
+  });
+
   it('prices the two current DeepSeek models at peak cache-miss rates', () => {
     expect(getModelPrice('deepseek', 'deepseek-flash')).toMatchObject({ input: 0.3, output: 1.2 });
     expect(getModelPrice('deepseek', 'deepseek-v4-pro')).toMatchObject({ input: 1.32, output: 3.96 });
