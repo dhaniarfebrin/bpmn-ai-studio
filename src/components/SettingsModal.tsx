@@ -17,6 +17,8 @@ import { fetchAvailableModels, testProviderConnection } from '@/lib/providerMode
 import type { ProviderId } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useT, type Locale } from '@/i18n';
+import { friendlyProviderError } from '@/lib/providerErrors';
+import { recordDiagnostic } from '@/lib/diagnostics';
 import sampleXml from '@/lib/fixtures/sample.bpmn?raw';
 
 interface ModelRow {
@@ -29,6 +31,8 @@ interface SettingsModalProps {
   onOpenChange: (open: boolean) => void;
   onExploreSample?: () => void;
 }
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsModalProps) {
   const t = useT();
@@ -43,6 +47,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
   const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [unverifiedNotice, setUnverifiedNotice] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [sampleError, setSampleError] = useState<string | null>(null);
@@ -68,6 +73,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
   const handleProviderChange = (p: ProviderId) => {
     setSelectedProvider(p);
     setFetchError(null);
+    setUnverifiedNotice(null);
     setTestResult(null);
     if (p === 'router') {
       setRouterBaseUrl(storedRouterBaseUrl);
@@ -86,6 +92,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
       setSelectedProvider(useAppStore.getState().provider);
       setApiKey('');
       setFetchError(null);
+      setUnverifiedNotice(null);
       setTestResult(null);
       setSampleError(null);
     }
@@ -159,18 +166,35 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
 
     setIsFetching(true);
     setFetchError(null);
+    setUnverifiedNotice(null);
+
+    const providerName = getProviderDisplayName(selectedProvider);
+    let unverified: unknown = null;
 
     try {
-      const models = await fetchAvailableModels(selectedProvider, apiKey.trim());
+      const models = await fetchAvailableModels(selectedProvider, apiKey.trim(), (reason) => {
+        unverified = reason;
+      });
       setProvider(selectedProvider);
       saveApiKey(apiKey.trim());
       setAvailableModels(models);
-
       setApiKey('');
-      handleOpenChange(false);
+
+      if (unverified === null) {
+        handleOpenChange(false);
+      } else {
+        // The key is kept (a /models outage must not block a working key), but say it was not checked.
+        recordDiagnostic('warn', `${providerName} model list unavailable; key saved with preset models`, errorText(unverified));
+        setUnverifiedNotice(t('settings.keyUnverified', { provider: providerName }));
+        // First-time setup opens this dialog only while no key is configured; saving would close it
+        // before the notice is read, so ask the parent to keep it open until the user dismisses it.
+        onOpenChange(true);
+      }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : t('settings.fetchFailed');
-      setFetchError(errorMessage);
+      recordDiagnostic('error', `${providerName} key check failed on save`, errorText(error));
+      setFetchError(
+        error === undefined || error === null ? t('settings.fetchFailed') : friendlyProviderError(error, providerName),
+      );
       // Do not persist a key that failed validation. Keeping the modal open and
       // the previous configuration intact is safer for a non-technical user.
       setAvailableModels([]);
@@ -201,7 +225,7 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('settings.title')}</DialogTitle>
           <DialogDescription>
@@ -221,6 +245,13 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                   {t('settings.keyNotSaved')}
                 </p>
               </div>
+            </div>
+          )}
+
+          {unverifiedNotice && (
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-3 flex items-start gap-3" role="status">
+              <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <p className="flex-1 min-w-0 text-xs text-amber-800">{unverifiedNotice}</p>
             </div>
           )}
 
@@ -425,9 +456,9 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
           </div>
         </div>
 
-        <DialogFooter className="flex gap-2 justify-end">
+        <DialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
           {!configured && (
-            <>
+            <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={handleExploreSample} disabled={isFetching}>
                 {t('settings.exploreSample')}
               </Button>
@@ -436,29 +467,31 @@ export function SettingsModal({ open, onOpenChange, onExploreSample }: SettingsM
                   {t('settings.startFromTemplate')}
                 </Button>
               )}
-            </>
+            </div>
           )}
-          <Button
-            variant="outline"
-            onClick={() => handleOpenChange(false)}
-            disabled={isFetching}
-          >
-            {t('common.cancel')}
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={isSaveDisabled}
-            className="flex items-center gap-2"
-          >
-            {isFetching ? (
-              <>
-                <Loader className="w-4 h-4 animate-spin" />
-                {t('settings.fetching')}
-              </>
-            ) : (
-              t('settings.save')
-            )}
-          </Button>
+          <div className="flex flex-1 flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              disabled={isFetching}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={isSaveDisabled}
+              className="flex items-center gap-2"
+            >
+              {isFetching ? (
+                <>
+                  <Loader className="w-4 h-4 animate-spin" />
+                  {t('settings.fetching')}
+                </>
+              ) : (
+                t('settings.save')
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

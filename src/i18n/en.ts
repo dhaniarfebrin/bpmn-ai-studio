@@ -498,4 +498,7 @@ export const en = {
   'placeholder.kind.signal': 'signal',
   'placeholder.kind.condition': 'branch condition',
   'placeholder.kind.default': 'default branch',
+  // fix/ux-settings
+  'settings.keyUnverified':
+    'The key is saved, but {provider} could not check it right now, so the built-in models are used. Try Test connection later.',
 } as const;
