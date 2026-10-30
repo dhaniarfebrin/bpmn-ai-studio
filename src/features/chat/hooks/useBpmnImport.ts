@@ -25,7 +25,7 @@ import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
-import { getCurrentLocale, t } from '@/i18n';
+import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 
@@ -211,23 +211,30 @@ export function useBpmnImport({
         imported.graph,
       );
       const otherShown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
-      const skippedSummary = other.length
-        ? t('chat.skippedSummary', {
-            n: other.length,
-            items: `${otherShown.slice(0, 3).join('; ')}${otherShown.length > 3 ? '; …' : ''}`,
-          })
-        : '';
-      const summary = [
-        t('chat.importedSummary', {
-          file: fileName,
-          elements: imported.graph.elements.length,
-          flows: imported.graph.flows.length,
-        }),
-        ...imported.warnings.map((warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`),
-        skippedSummary,
-      ]
-        .filter(Boolean)
-        .join(' ');
+      // The user reads the interface language; the history the model gets stays English.
+      const summarize = () => {
+        const shown = other.map((entry) => friendlyImportEntry(entry, imported.graph, imported.skippedNames));
+        return [
+          t('chat.importedSummary', {
+            file: fileName,
+            elements: imported.graph.elements.length,
+            flows: imported.graph.flows.length,
+          }),
+          ...imported.warnings.map(
+            (warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`,
+          ),
+          other.length
+            ? t('chat.skippedSummary', {
+                n: other.length,
+                items: `${shown.slice(0, 3).join('; ')}${shown.length > 3 ? '; …' : ''}`,
+              })
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+      };
+      const summary = summarize();
+      const payload = withLocale('en', summarize);
 
       if (other.length > 0) {
         const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
@@ -241,7 +248,7 @@ export function useBpmnImport({
 
       updateMessages((prev) => [
         ...prev,
-        { role: 'assistant', display: summary, payload: summary },
+        { role: 'assistant', display: summary, payload },
       ]);
       notifyCompletion({
         kind: 'import',

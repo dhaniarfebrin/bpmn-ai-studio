@@ -355,8 +355,8 @@ export const id: Record<keyof typeof en, string> = {
     '{subject} dipindahkan keluar dari sesuatu yang bukan sub-proses.',
   'friendly.subprocessCycle':
     '{subject} dipindahkan keluar dari sub-proses yang memuat dirinya sendiri.',
-  'friendly.boundaryEvent': 'Event tepi {name}',
-  'friendly.aBoundaryEvent': 'Sebuah event tepi',
+  'friendly.boundaryEvent': 'Boundary event {name}',
+  'friendly.aBoundaryEvent': 'Sebuah boundary event',
   'friendly.boundaryUnknownHost':
     '{subject} dilepas karena tempat menempelnya tidak bisa memuat boundary event.',
   'friendly.boundaryInSubprocess':

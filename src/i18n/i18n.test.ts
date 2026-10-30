@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { en } from './en';
 import { id } from './id';
-import { detectLocale, t } from './index';
+import { detectLocale, t, withLocale } from './index';
 import { useAppStore } from '@/store/useAppStore';
 
 afterEach(() => useAppStore.setState({ locale: 'en' }));
@@ -23,7 +23,6 @@ describe('dictionaries', () => {
       'dialog.reset.confirm',
       'canvas.reset',
       'target.label',
-      'friendly.boundaryEvent',
       'friendly.aBoundaryEvent',
       'canvas.layoutFallback',
       'errors.importBlocked',
@@ -68,6 +67,14 @@ describe('t', () => {
   it('returns the Indonesian string when the locale is id', () => {
     useAppStore.setState({ locale: 'id' });
     expect(t('ops.more', { n: 2 })).toBe(id['ops.more'].replace('{n}', '2'));
+    expect(t('onboarding.accept')).toBe('Saya mengerti');
+  });
+
+  it('withLocale translates in another language and then restores the current one', () => {
+    useAppStore.setState({ locale: 'id' });
+    expect(withLocale('en', () => t('ops.more', { n: 2 }))).toBe('+2 more changes');
+    expect(t('onboarding.accept')).toBe('Saya mengerti');
+    expect(() => withLocale('en', () => { throw new Error('x'); })).toThrow('x');
     expect(t('onboarding.accept')).toBe('Saya mengerti');
   });
 

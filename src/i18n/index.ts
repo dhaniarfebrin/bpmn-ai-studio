@@ -28,6 +28,18 @@ export function getCurrentLocale(): Locale {
   return current;
 }
 
+// Runs `build` with another language for `t`, then restores the current one. Nothing is notified:
+// for text the user never sees, such as what is sent to the model as history.
+export function withLocale<T>(locale: Locale, build: () => T): T {
+  const previous = current;
+  current = locale;
+  try {
+    return build();
+  } finally {
+    current = previous;
+  }
+}
+
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
   const text = dictionaries[current][key];
   if (!vars) return text;

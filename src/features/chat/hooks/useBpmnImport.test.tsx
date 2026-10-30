@@ -207,6 +207,7 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
     useAppStore.setState({ bpmnImportWarnings: [] });
     useAppStore.getState().resetEngineLossy();
     const notify = vi.fn();
+    const update = vi.fn();
     const { result } = renderHook(() =>
       useBpmnImport({
         getModeler: () => ({}) as BpmnModeler,
@@ -216,7 +217,7 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
         clearRedo: noop,
         setRichGraph: noop,
         requestConfirmation: async () => true,
-        updateMessages: noop,
+        updateMessages: update,
         notifyCompletion: notify,
         setError: noop,
         setRenderError: noop,
@@ -224,7 +225,7 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
         setCompletion: noop,
       }),
     );
-    return { result, notify };
+    return { result, notify, update };
   }
 
   it('lists it with the other lost engine data, not as a plain skipped line, for an engine diagram', async () => {
@@ -243,6 +244,24 @@ describe('useBpmnImport importBpmn: what could not be kept', () => {
     const { engineLossy, bpmnImportWarnings } = useAppStore.getState();
     expect(engineLossy).toEqual([]);
     expect(bpmnImportWarnings.some((w) => w.includes('links to other files'))).toBe(true);
+  });
+
+  it('shows the chat summary in the interface language but sends English to the model', async () => {
+    const { result, update } = setup();
+    useAppStore.setState({ locale: 'id' });
+    try {
+      const plain = withImport(delegate.replace(/\s+camunda:\w+="[^"]*"/g, '').replace(/xmlns:camunda="[^"]*"/, ''));
+      await result.current.importBpmn(plain, 'plain.bpmn');
+      const [updater] = update.mock.calls[0] as [(prev: unknown[]) => { display: string; payload: string }[]];
+      const [message] = updater([]);
+      expect(message.display).toContain('diimpor');
+      expect(message.display).toContain('tautan ke file lain');
+      expect(message.payload).toContain('Imported plain.bpmn');
+      expect(message.payload).toContain('links to other files');
+      expect(message.payload).not.toMatch(/diimpor|Dilewati|tautan/);
+    } finally {
+      useAppStore.setState({ locale: 'en' });
+    }
   });
 
   it('starts the list over for the diagram that replaces the old one', async () => {
