@@ -106,6 +106,26 @@ async function generate(page: Page) {
   await expect(page.locator('.djs-element').first()).toBeVisible();
 }
 
+// Diagram shapes (pools and lanes aside) whose box overlaps a piece of chrome.
+async function shapesUnderChrome(page: Page): Promise<string[]> {
+  const rects = await measure(page);
+  const shapes = await page.evaluate(() =>
+    [...document.querySelectorAll('g.djs-shape')]
+      .map((el) => {
+        const box = el.querySelector('.djs-visual')?.getBoundingClientRect();
+        return { id: el.getAttribute('data-element-id') ?? '', x: box?.x ?? 0, y: box?.y ?? 0, w: box?.width ?? 0, h: box?.height ?? 0 };
+      })
+      .filter((shape) => shape.w > 0 && !/^(Participant|pool_|Pool_|Lane|lane_)/.test(shape.id)),
+  );
+  expect(shapes.length).toBeGreaterThan(0);
+  const under: string[] = [];
+  for (const shape of shapes)
+    for (const name of ['zoomToolbar', 'palette', 'promptCard', 'header', 'enginePill']) {
+      if (rects[name] && hit(shape, rects[name])) under.push(`${shape.id} under ${name}`);
+    }
+  return under;
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`layout at ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
@@ -190,26 +210,16 @@ for (const viewport of VIEWPORTS) {
       expect(await onTop(heading), 'panel heading is the top element at its centre').toBe(true);
     });
 
-    test('opening the properties panel re-fits the diagram clear of the toolbar and prompt card', async ({ page }) => {
+    test('opening the properties panel re-fits a diagram that would sit under the chrome', async ({ page }) => {
       await openApp(page);
       await generate(page);
+      // Zoom in until part of the diagram lies under the chrome, so the panel change has to fit it again.
+      for (let i = 0; i < 15 && (await shapesUnderChrome(page)).length === 0; i++) {
+        await page.getByTitle('Zoom In').click();
+      }
+      expect(await shapesUnderChrome(page), 'the zoomed diagram is under the chrome before the panel opens').not.toEqual([]);
       await openProperties(page);
-      const rects = await measure(page);
-      const shapes = await page.evaluate(() =>
-        [...document.querySelectorAll('g.djs-shape')]
-          .map((el) => {
-            const box = el.querySelector('.djs-visual')?.getBoundingClientRect();
-            return { id: el.getAttribute('data-element-id') ?? '', x: box?.x ?? 0, y: box?.y ?? 0, w: box?.width ?? 0, h: box?.height ?? 0 };
-          })
-          .filter((shape) => shape.w > 0 && !/^(Participant|pool_|Pool_|Lane|lane_)/.test(shape.id)),
-      );
-      expect(shapes.length).toBeGreaterThan(0);
-      const under: string[] = [];
-      for (const shape of shapes)
-        for (const name of ['zoomToolbar', 'palette', 'promptCard', 'header', 'enginePill']) {
-          if (rects[name] && hit(shape, rects[name])) under.push(`${shape.id} under ${name}`);
-        }
-      expect(under).toEqual([]);
+      expect(await shapesUnderChrome(page)).toEqual([]);
     });
 
     test('notices stack without overlapping each other or the chrome', async ({ page }) => {
@@ -306,4 +316,33 @@ test('the empty state sits above the prompt card and right of the palette with t
   expect(rects.promptCard).toBeTruthy();
   expect(hit({ x: example.x, y: example.y, w: example.width, h: example.height }, rects.promptCard)).toBe(false);
   expect(hit({ x: example.x, y: example.y, w: example.width, h: example.height }, rects.palette)).toBe(false);
+});
+
+test.describe('properties panel keeps the zoom the user chose', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('nothing under the chrome: zoom and position stay when the panel opens and closes', async ({ page }) => {
+    await openApp(page);
+    await generate(page);
+    // A smaller diagram, away from the chrome.
+    for (let i = 0; i < 2; i++) await page.getByTitle('Zoom Out').click();
+    const zoomLabel = page.getByTestId('zoom-toolbar').getByText(/^\d+%$/);
+    const probe = page.locator('g.djs-shape[data-element-id]:not([data-element-id^="Participant"]):not([data-element-id^="Lane"]) .djs-visual').first();
+    const read = async () => ({ zoom: await zoomLabel.innerText(), box: (await probe.boundingBox())! });
+    const before = await read();
+    expect(await shapesUnderChrome(page), 'precondition: nothing under the chrome').toEqual([]);
+
+    await openProperties(page);
+    expect(await shapesUnderChrome(page), 'nothing under the chrome with the panel open').toEqual([]);
+    const opened = await read();
+    expect(opened.zoom).toBe(before.zoom);
+    expect(Math.abs(opened.box.x - before.box.x)).toBeLessThan(1);
+    expect(Math.abs(opened.box.y - before.box.y)).toBeLessThan(1);
+
+    await page.getByRole('button', { name: 'Hide Properties Panel' }).click();
+    await page.waitForTimeout(700);
+    const closed = await read();
+    expect(closed.zoom).toBe(before.zoom);
+    expect(Math.abs(closed.box.x - before.box.x)).toBeLessThan(1);
+  });
 });

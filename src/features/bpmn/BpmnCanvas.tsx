@@ -17,7 +17,7 @@ import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
-import { fitCanvas } from './canvasSync';
+import { fitCanvas, refitIfCovered } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
 import { ExportLossyModal } from '@/components/ExportLossyModal';
@@ -69,7 +69,8 @@ export function BpmnCanvas() {
   );
 
   // The canvas area changes width when the properties panel slides in or out: once the slide ends,
-  // re-measure and fit again so no element ends up under the zoom toolbar.
+  // re-measure, and fit again only if an element ended up under the floating chrome; a zoom the user
+  // chose is kept otherwise.
   const lastPanelState = useRef(propertiesPanelCollapsed);
   useEffect(() => {
     if (lastPanelState.current === propertiesPanelCollapsed) return;
@@ -77,7 +78,7 @@ export function BpmnCanvas() {
     const timer = window.setTimeout(() => {
       if (!modelerRef.current || !canvasRef.current) return;
       canvasRef.current.resized();
-      fitCanvas(modelerRef.current);
+      refitIfCovered(modelerRef.current);
       updateZoomLevel();
     }, PANEL_SLIDE_MS);
     return () => window.clearTimeout(timer);
@@ -236,7 +237,7 @@ export function BpmnCanvas() {
         )}
 
         {/* Zoom Controls Toolbar */}
-        <div className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+        <div data-testid="zoom-toolbar" className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
           <button
             onClick={handleZoomIn}
             className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"

@@ -177,6 +177,42 @@ export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void
   if (box) canvas.viewbox(box);
 }
 
+// Floating chrome that sits over the canvas: palette, watermark, zoom toolbar, notices and chat.
+const CHROME_SELECTORS = [
+  '.djs-palette',
+  '.bjs-powered-by',
+  '[data-testid="zoom-toolbar"]',
+  '[data-testid="notice-stack"] > *',
+  '[data-testid="prompt-card"]',
+  '[data-testid="assistant-panel"]',
+];
+// Pools and lanes fill the whole drawing area, so they are not "an element under the chrome".
+const CONTAINER_TYPES = new Set(['bpmn:Participant', 'bpmn:Lane', 'bpmn:Process', 'bpmn:Collaboration']);
+
+const overlaps = (a: DOMRect, b: DOMRect) =>
+  a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+// After the canvas area changed size: fit again only when something of the diagram now lies under
+// the chrome. Otherwise the user's zoom and position stay. Returns whether it fitted.
+export function refitIfCovered(modeler: unknown): boolean {
+  const m = modeler as ModelerLike;
+  const canvas = service<{ getGraphics: (element: unknown) => Element | undefined }>(m, 'canvas');
+  const chrome = CHROME_SELECTORS.flatMap((selector) =>
+    [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()),
+  ).filter((rect) => rect.width > 0 && rect.height > 0);
+  const covered = (service<{ getAll: () => { type?: string }[] }>(m, 'elementRegistry'))
+    .getAll()
+    .filter((element) => element.type !== undefined && !CONTAINER_TYPES.has(element.type))
+    .some((element) => {
+      const gfx = canvas.getGraphics(element);
+      const rect = (gfx?.querySelector('.djs-visual') ?? gfx)?.getBoundingClientRect();
+      return !!rect && chrome.some((box) => overlaps(rect, box));
+    });
+  if (covered) fitCanvas(modeler);
+  return covered;
+}
+
 // Fail open: a broken validator must never block rendering.
 async function validateXml(
   m: ModelerLike,
