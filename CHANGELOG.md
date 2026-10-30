@@ -4,17 +4,48 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-10-31
+
+### Upgrade notice
+
+- **Your saved diagrams from v0.4.0 are migrated automatically the first time this version opens**, to the new first-class fields (documentation, messages, signals, errors, escalations and the rest). Rolling back to v0.4.0 afterwards still loads the diagrams, but v0.4.0 does not know the new root and reference fields, so those are not recognised there. Export a backup before upgrading if you may need to go back.
+
 ### Added
 
 - **Pick the engine of a diagram.** An "Engine" selector (None, Camunda 7, Camunda 8) sets what the diagram is written for, before or after it exists. The choice is written into the file as `modeler:executionPlatform`. Camunda 7 and 8 never convert into each other, and a Camunda diagram goes back to None only while it holds no engine settings of its own.
 - **An engine properties panel.** For a Camunda diagram, the canvas has the properties panel of that engine (implementation, task definition, assignment, extension properties and the rest), and the behaviours that keep its settings consistent. A diagram with no engine gets neither.
 - **Placeholders so a Camunda diagram deploys.** The app fills each empty required setting of a Camunda 7 or 8 diagram (job type or expression of a service task, script, timer, gateway conditions and default, the message, error, escalation or signal of an event, a correlation key, the executable flag, a history time to live) with a value that deploys, and a banner lists the steps that still use one. A value you or the model replaces stops counting, and switching back to None removes what the app filled in.
 - **More of BPMN is a field of the diagram, so the AI can read and edit it.** Documentation (`bpmn:documentation`) of steps, flows, lanes, pools and the process is the `description`, written into the exported file and sent to the model. New: messages, signals, errors and escalations (names and codes) with the events, send/receive tasks and message flows that point to them; script task code and language; non-interrupting event subprocess starts; a default flow out of a task or subprocess; the cancel event of a transaction; instantiating and parallel event-based gateways; the ad hoc subprocess.
+- **Diagnostics classify "Ops fallback" and eval runs are logged.** Internal; testers will not notice it.
 
 ### Changed
 
 - **A file with a multiple or parallel multiple event is no longer rejected.** The event is skipped, listed in the import summary, and the rest of the file is imported.
 - An event-based gateway that leads to anything other than a catch event or a receive task is now an error.
+- **Import failure and import warnings are written in plain language** (English and Indonesian) and name the element they are about, instead of showing a technical message.
+- **Indonesian text is fixed.** "Kosongkan Diagram", "Mesin" and the term "boundary event" are now translated or kept consistently.
+- Diagram libraries (diagram-js, CodeMirror) are aligned to one version each.
+
+### Fixed
+
+- **The Settings dialog no longer grows past its card.**
+- **The Save error is readable** in English and Indonesian, and a DeepSeek key that could not be verified now says so instead of failing silently.
+- **Panels no longer stack on each other.** The canvas has one overlay, so the Assistant panel, the prompt card, banners, toasts and notifications do not overlap and no longer cover the palette, the zoom toolbar, the header or the watermark.
+- **The Reset button can be clicked again**, and the title of the properties panel is no longer hidden.
+- **The diagram is fitted again only when an element is covered**, so it no longer jumps after every change.
+- **The API Error banner can be closed.**
+- **The Restore button is no longer red.**
+- **Editing an imported Camunda diagram no longer always falls back to a full render.** The change check ignored engine namespace declarations that nothing uses, which made every edit look like a large change.
+
+### Known limits
+
+- Placeholders were not deployed to a real Camunda engine; only the `camunda-compat` lint was run on them.
+- On Camunda 8, a service, send or business rule task that holds a placeholder waits for a job worker of type "placeholder", so it will not complete until you set a real job type.
+- The `scriptFormat` for Camunda 7 JUEL was not tried on an engine.
+- `isExecutable="false"` in an imported file is treated like an empty value.
+- The properties panel is in English only.
+- Three Camunda 8 files are still refused by the validation (an event subprocess with two starts, a link event with no name, a gateway with no flow). The message is now plain language.
+- After the migration, rolling back to v0.4.0 loads the diagrams, but the new root and reference fields are not recognised there.
 
 ## [0.4.0] — 2026-10-30
 
@@ -124,7 +155,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...v0.3.1
