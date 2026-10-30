@@ -17,7 +17,7 @@ type Stored = {
 };
 
 async function storedGraph(page: Page): Promise<Stored> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v1') || 'null').graph);
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
 }
 
 async function importFile(page: Page, file: string) {
@@ -229,7 +229,7 @@ test('reset after a Camunda diagram leaves a canvas that takes a plain one', asy
   await page.getByTitle('Reset Diagram').dispatchEvent('click');
   await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect.poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v1'))).toBeNull();
+  await expect.poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBeNull();
 
   await page.setInputFiles('input[type=file]', COVERAGE);
   await expect(page.locator('.djs-element[data-element-id="manual"]').first()).toBeVisible();
