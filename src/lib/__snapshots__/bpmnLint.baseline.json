@@ -1,0 +1,212 @@
+{
+ "c7/handwritten-business-rule-call-activity.bpmn": {
+  "source": {}
+ },
+ "c7/handwritten-events-listeners-data.bpmn": {
+  "source": {
+   "label-required [error]": 1
+  },
+  "renderExtra": {
+   "no-overlapping-elements [warn]": 2
+  }
+ },
+ "c7/instantiating-process.bpmn": {
+  "source": {
+   "label-required [error]": 2
+  }
+ },
+ "c7/invoice-approval-forms.bpmn": {
+  "source": {}
+ },
+ "c7/invoice-payment-events.bpmn": {
+  "source": {}
+ },
+ "c7/job-announcement.bpmn": {
+  "source": {
+   "fake-join [warn]": 1
+  }
+ },
+ "c7/loan-approval-delegate.bpmn": {
+  "source": {}
+ },
+ "c7/loan-granting.bpmn": {
+  "source": {
+   "label-required [error]": 6
+  }
+ },
+ "c7/message-start-process.bpmn": {
+  "source": {
+   "label-required [error]": 2
+  }
+ },
+ "c7/order-handling.bpmn": {
+  "source": {
+   "label-required [error]": 4
+  }
+ },
+ "c7/order-item-process.bpmn": {
+  "source": {
+   "label-required [error]": 4
+  }
+ },
+ "c7/parse-bpmn-process.bpmn": {
+  "source": {
+   "label-required [error]": 2
+  }
+ },
+ "c8/assignment-definition.bpmn": {
+  "source": {
+   "camunda-compat/implementation [error]": 1,
+   "camunda-compat/user-task-definition [warn]": 6,
+   "camunda-compat/zeebe-user-task [warn]": 6,
+   "end-event-required [error]": 1,
+   "no-disconnected [error]": 7,
+   "no-implicit-end [error]": 7,
+   "no-implicit-start [error]": 7,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/binding-type.bpmn": {
+  "source": {
+   "camunda-compat/zeebe-user-task [warn]": 2,
+   "end-event-required [error]": 1,
+   "label-required [error]": 6,
+   "no-disconnected [error]": 4,
+   "no-implicit-end [error]": 6,
+   "no-implicit-start [error]": 6,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/business-rule-called-decision.bpmn": {
+  "source": {
+   "camunda-compat/implementation [error]": 4,
+   "end-event-required [error]": 1,
+   "no-disconnected [error]": 4,
+   "no-implicit-end [error]": 4,
+   "no-implicit-start [error]": 4,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/error-root-element.bpmn": {
+  "source": {
+   "label-required [error]": 1,
+   "no-disconnected [error]": 5,
+   "no-implicit-end [error]": 3,
+   "no-implicit-start [error]": 3,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/escalation-root-element.bpmn": {
+  "source": {
+   "camunda-compat/escalation-boundary-event-attached-to-ref [error]": 2,
+   "label-required [error]": 1,
+   "no-disconnected [error]": 5,
+   "no-implicit-end [error]": 3,
+   "no-implicit-start [error]": 3,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/execution-listeners.bpmn": {
+  "source": {
+   "end-event-required [error]": 1,
+   "label-required [error]": 5,
+   "no-disconnected [error]": 7,
+   "no-implicit-end [error]": 6,
+   "no-implicit-start [error]": 5
+  },
+  "renderSkipped": "Semantic validation failed: Gateway_0j5ev99 gateway has no incoming flow; Gateway_0j5ev99 gateway has no outgoing flow"
+ },
+ "c8/extension-properties.bpmn": {
+  "source": {
+   "label-required [error]": 2
+  }
+ },
+ "c8/handwritten-user-task-listeners-data.bpmn": {
+  "source": {}
+ },
+ "c8/message-subscription.bpmn": {
+  "source": {
+   "camunda-compat/message-reference [error]": 2,
+   "camunda-compat/subscription [error]": 3,
+   "end-event-required [error]": 2,
+   "global [warn]": 1,
+   "label-required [error]": 9,
+   "no-disconnected [error]": 9,
+   "no-implicit-end [error]": 9,
+   "no-implicit-start [error]": 5
+  },
+  "renderSkipped": "Semantic validation failed: EventSubProcess_1 event subprocess needs exactly one start event, found 2"
+ },
+ "c8/multi-instance.bpmn": {
+  "source": {
+   "camunda-compat/implementation [error]": 6,
+   "camunda-compat/loop-characteristics [error]": 4,
+   "end-event-required [error]": 1,
+   "no-disconnected [error]": 6,
+   "no-implicit-end [error]": 6,
+   "no-implicit-start [error]": 6,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/properties-provider.bpmn": {
+  "source": {
+   "camunda-compat/called-element [error]": 1,
+   "camunda-compat/element-type [error]": 4,
+   "camunda-compat/error-reference [error]": 1,
+   "camunda-compat/escalation-reference [error]": 1,
+   "camunda-compat/implementation [error]": 6,
+   "camunda-compat/link-event [error]": 1,
+   "camunda-compat/loop-characteristics [error]": 7,
+   "camunda-compat/timer [error]": 4,
+   "camunda-compat/user-task-definition [warn]": 1,
+   "camunda-compat/zeebe-user-task [warn]": 1,
+   "label-required [error]": 7,
+   "link-event [error]": 2,
+   "no-disconnected [error]": 23,
+   "no-implicit-end [error]": 21,
+   "no-implicit-start [error]": 19,
+   "no-overlapping-elements [warn]": 6
+  },
+  "sourceXsd": "fail",
+  "renderSkipped": "Semantic validation failed: LinkEvent_1 is a link event without linkName"
+ },
+ "c8/script-task.bpmn": {
+  "source": {
+   "camunda-compat/implementation [error]": 4,
+   "end-event-required [error]": 1,
+   "no-disconnected [error]": 4,
+   "no-implicit-end [error]": 4,
+   "no-implicit-start [error]": 4,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/send-email.bpmn": {
+  "source": {
+   "camunda-compat/implementation [error]": 1,
+   "camunda-compat/zeebe-user-task [warn]": 1
+  }
+ },
+ "c8/signal-root-element.bpmn": {
+  "source": {
+   "no-disconnected [error]": 4,
+   "no-implicit-end [error]": 2,
+   "no-implicit-start [error]": 4,
+   "start-event-required [error]": 1
+  }
+ },
+ "c8/simple.bpmn": {
+  "source": {
+   "label-required [error]": 2
+  }
+ },
+ "c8/user-task-form-definition.bpmn": {
+  "source": {
+   "camunda-compat/zeebe-user-task [warn]": 1,
+   "end-event-required [error]": 1,
+   "no-disconnected [error]": 2,
+   "no-implicit-end [error]": 2,
+   "no-implicit-start [error]": 2,
+   "start-event-required [error]": 1
+  }
+ }
+}
