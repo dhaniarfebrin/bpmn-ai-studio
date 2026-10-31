@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
 import { FloatingResponsePanel } from './components/FloatingResponsePanel';
 import { FloatingPromptCard } from './components/FloatingPromptCard';
@@ -15,6 +15,8 @@ export function ChatWindow() {
   const t = useT();
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Whether the Assistant is in view: the completion toast repeats the reply only when it is not.
+  const [assistantOpen, setAssistantOpen] = useState(false);
   // The prompt box is disabled until the loading state commits, so a focus
   // call from the submit's finally block is a no-op; focus after the commit.
   // assistantBusy follows isLoading one render later and also disables the box.
@@ -54,6 +56,11 @@ export function ChatWindow() {
           <CompletionToast
             notice={state.completion}
             onDismiss={actions.dismissCompletion}
+            assistantOpen={assistantOpen}
+            onOpenAssistant={() => {
+              setAssistantOpen(true);
+              actions.dismissCompletion();
+            }}
           />
         </Notice>
       )}
@@ -80,6 +87,8 @@ export function ChatWindow() {
             messages={state.messages}
             isLoading={state.isLoading}
             progress={state.progress}
+            expanded={assistantOpen}
+            onExpandedChange={setAssistantOpen}
             onPickOption={(prompt, option) =>
               void actions.pickOption(prompt, option, focusInput)
             }

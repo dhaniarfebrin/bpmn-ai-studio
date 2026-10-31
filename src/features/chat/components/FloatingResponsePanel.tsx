@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import { ChatMessagesArea } from './ChatMessagesArea';
 import type { ChatMessage } from '../types';
@@ -9,11 +9,22 @@ interface FloatingResponsePanelProps {
   isLoading: boolean;
   progress?: string | null;
   onPickOption?: (prompt: string, option: string) => void;
+  /** Set by the owner when it needs to know, or change, whether the panel is open. */
+  expanded?: boolean;
+  onExpandedChange?: (open: boolean) => void;
 }
 
-export function FloatingResponsePanel({ messages, isLoading, progress, onPickOption }: FloatingResponsePanelProps) {
+export function FloatingResponsePanel({ messages, isLoading, progress, onPickOption, expanded: controlled, onExpandedChange }: FloatingResponsePanelProps) {
   const t = useT();
-  const [expanded, setExpanded] = useState(false);
+  const [ownExpanded, setOwnExpanded] = useState(false);
+  const expanded = controlled ?? ownExpanded;
+  const setExpanded = useCallback(
+    (open: boolean) => {
+      setOwnExpanded(open);
+      onExpandedChange?.(open);
+    },
+    [onExpandedChange],
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const prevLengthRef = useRef(0);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -27,7 +38,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress, onPickOpt
     if (!shouldExpand) return;
     const id = requestAnimationFrame(() => setExpanded(true));
     return () => cancelAnimationFrame(id);
-  }, [messages]);
+  }, [messages, setExpanded]);
 
   // Scroll to bottom when expanded + messages change.
   useEffect(() => {
@@ -47,7 +58,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress, onPickOpt
       <button
         ref={toggleRef}
         type="button"
-        onClick={() => setExpanded((open) => !open)}
+        onClick={() => setExpanded(!expanded)}
         className="chat-toggle pointer-events-auto flex h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white text-sm text-slate-700 shadow-md hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         data-testid="assistant-toggle"
         aria-expanded={expanded}

@@ -121,6 +121,10 @@ export const en = {
   'canvas.importFileLabel': 'Import BPMN file',
   'canvas.dismissWarnings': 'Dismiss import warnings',
   'canvas.moreWarnings': '+{n} more',
+  'issues.title': 'Issues ({n})',
+  'issues.collapse': 'Collapse issues',
+  'issues.expand': 'Expand issues',
+  'issues.import': 'Import warnings',
   'canvas.zoomIn': 'Zoom In',
   'canvas.zoomOut': 'Zoom Out',
   'canvas.fit': 'Fit to Screen',
@@ -193,7 +197,7 @@ export const en = {
   'chat.newlineHint': 'Enter to send, Shift+Enter for a new line',
   'chat.placeholderUnconfigured': 'Configure API key in settings first',
   'chat.send': 'Send prompt',
-  'chat.toastHint': 'Open the Assistant panel for details.',
+  'chat.toastView': 'View in Assistant',
   'chat.toastDismiss': 'Dismiss completion notification',
   'chat.imageTag': '[image: {name}]',
   'chat.progressElements': '{time} · {n} elements',
@@ -445,6 +449,7 @@ export const en = {
     'Using a shared computer? Turn this off, and clear the key when you are done.',
   'errors.imageNotShrunk': 'This image could not be shrunk and is larger than 4 MB. Try a screenshot or a smaller photo.',
   // S1: data safety, backup reminder
+  'backup.title': 'Backup recommended',
   'backup.reminder': 'Your diagrams are saved only in this browser. Download a backup.',
   'backup.open': 'Back up now',
   // C2: session cost across models

@@ -127,6 +127,10 @@ export const id: Record<keyof typeof en, string> = {
   'canvas.importFileLabel': 'Impor file BPMN',
   'canvas.dismissWarnings': 'Tutup peringatan impor',
   'canvas.moreWarnings': '+{n} lagi',
+  'issues.title': 'Masalah ({n})',
+  'issues.collapse': 'Ciutkan masalah',
+  'issues.expand': 'Bentangkan masalah',
+  'issues.import': 'Peringatan impor',
   'canvas.zoomIn': 'Perbesar',
   'canvas.zoomOut': 'Perkecil',
   'canvas.fit': 'Sesuaikan ke Layar',
@@ -199,7 +203,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.newlineHint': 'Enter untuk kirim, Shift+Enter untuk baris baru',
   'chat.placeholderUnconfigured': 'Atur API key di pengaturan dulu',
   'chat.send': 'Kirim perintah',
-  'chat.toastHint': 'Buka panel Asisten untuk melihat detailnya.',
+  'chat.toastView': 'Lihat di Asisten',
   'chat.toastDismiss': 'Tutup pemberitahuan selesai',
   'chat.imageTag': '[gambar: {name}]',
   'chat.progressElements': '{time} · {n} elemen',
@@ -460,6 +464,7 @@ export const id: Record<keyof typeof en, string> = {
     'Memakai komputer bersama? Matikan pilihan ini, lalu hapus key setelah selesai.',
   'errors.imageNotShrunk': 'Gambar ini tidak bisa diperkecil dan ukurannya lebih dari 4 MB. Coba screenshot atau foto yang lebih kecil.',
   // S1: data safety, backup reminder
+  'backup.title': 'Cadangan disarankan',
   'backup.reminder': 'Diagram Anda hanya tersimpan di browser ini. Unduh cadangan.',
   'backup.open': 'Cadangkan sekarang',
   // C2: session cost across models

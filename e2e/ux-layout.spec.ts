@@ -41,9 +41,12 @@ const SELECTORS = {
   importBanner: '[data-testid="import-banner"]',
   toast: '[data-testid="completion-toast"]',
   backupReminder: '[data-testid="backup-reminder"]',
+  issuesBanner: '[data-testid="issues-banner"]',
 } as const;
 
-const NOTICES = ['blockedAlert', 'placeholderSummary', 'importBanner', 'toast', 'backupReminder'];
+// Toasts scroll inside their stack; the issues card (import and placeholder sections) does not.
+const TOASTS = ['blockedAlert', 'toast', 'backupReminder'];
+const NOTICES = [...TOASTS, 'issuesBanner'];
 // What a notice may never cover: the canvas chrome and the chat.
 const FIXED_CHROME = ['palette', 'watermark', 'zoomToolbar', 'header', 'promptCard', 'assistant', 'assistantToggle'];
 
@@ -60,7 +63,7 @@ async function measure(page: Page): Promise<Named> {
     const box = await target.boundingBox();
     if (!box || box.width <= 0 || box.height <= 0) continue;
     let rect = { x: box.x, y: box.y, w: box.width, h: box.height };
-    if (NOTICES.includes(name) && stack) {
+    if (TOASTS.includes(name) && stack) {
       const x = Math.max(rect.x, stack.x);
       const y = Math.max(rect.y, stack.y);
       const right = Math.min(rect.x + rect.w, stack.x + stack.width);
@@ -329,17 +332,13 @@ for (const viewport of VIEWPORTS) {
       await shot(page, 'notices-full');
 
       const rects = await measure(page);
-      // The engine alert heads the stack, so it is always on screen; later notices may
+      // The engine alert heads the toast stack, so it is always on screen; later toasts may
       // sit below the fold of the stack when it is this full.
-      for (const name of ['blockedAlert', 'promptCard']) {
+      for (const name of ['blockedAlert', 'issuesBanner', 'promptCard']) {
         expect(rects[name], `${name} is visible`).toBeTruthy();
       }
       expect(overlaps(rects, NOTICES)).toEqual([]);
       expect(overlaps(rects, NOTICES, FIXED_CHROME)).toEqual([]);
-      for (const name of NOTICES) {
-        if (!rects[name]) continue;
-        expect(rects[name].y + rects[name].h, `${name} above the prompt card`).toBeLessThanOrEqual(rects.promptCard.y + 1);
-      }
       // A crowded stack scrolls; each notice, scrolled to, still takes clicks on its button.
       for (const button of [
         page.getByTestId('engine-target-blocked').getByRole('button'),
@@ -385,6 +384,32 @@ for (const viewport of VIEWPORTS) {
       await expect(error).toBeVisible();
       await page.getByTestId('prompt-card').getByRole('button', { name: 'Dismiss' }).click();
       await expect(error).toHaveCount(0);
+    });
+
+    test('document warnings share one issues card that folds, and the toast does not repeat the reply', async ({ page }) => {
+      await openApp(page);
+      await generate(page);
+      // The Assistant is open with the reply, so the toast says only what happened.
+      const toast = page.getByTestId('completion-toast');
+      await expect(toast).toBeVisible();
+      await expect(page.getByTestId('assistant-panel')).toBeVisible();
+      await expect(toast).not.toContainText('Open the Assistant panel');
+      await expect(toast.getByRole('button')).toHaveCount(1); // dismiss only
+
+      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+      const card = page.getByTestId('issues-banner');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('Issues (2)');
+      await expect(card.getByTestId('import-banner')).toBeVisible();
+      await expect(card.getByTestId('placeholder-summary')).toBeVisible();
+      await card.getByRole('button', { name: 'Collapse issues' }).click();
+      await expect(card.getByTestId('import-banner')).toBeHidden();
+      await expect(card.getByRole('button', { name: 'Expand issues' })).toHaveAttribute('aria-expanded', 'false');
+      await shot(page, 'issues-folded');
+      await card.getByRole('button', { name: 'Expand issues' }).click();
+      await expect(card.getByTestId('import-banner')).toBeVisible();
+      await page.getByRole('button', { name: 'Dismiss import warnings' }).click();
+      await expect(card).toContainText('Issues (1)');
     });
   });
 }

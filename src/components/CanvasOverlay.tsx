@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
-import { NoticeSlot } from '@/components/notices';
 import { useAppStore } from '@/store/useAppStore';
 
 /**
- * The floating layer over the canvas area (the properties panel is not part of it). Notices stack at
- * the top and the chat sits at the bottom of one column, so the two share the height instead of
- * overlapping. The side padding keeps both clear of the bpmn-js palette on the left;
+ * The floating layer over the canvas area (the properties panel is not part of it). The chat sits at
+ * the bottom of one column; notices have their own layers in the canvas area (components/notices).
+ * The side padding keeps the chat clear of the bpmn-js palette on the left;
  * the view cluster is part of the canvas and moves out of the dock's way on a narrow canvas (App.css).
  */
 export function CanvasOverlay({ children }: { children: ReactNode }) {
@@ -17,7 +16,6 @@ export function CanvasOverlay({ children }: { children: ReactNode }) {
       }`}
       data-testid="canvas-overlay"
     >
-      <NoticeSlot />
       {children}
     </div>
   );

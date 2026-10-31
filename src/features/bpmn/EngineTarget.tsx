@@ -5,7 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import { placeholderItems } from '@/lib/enginePlaceholders';
 import { graphTarget } from '@/lib/graphTarget';
-import { Notice } from '@/components/notices';
+import { IssueSection, Notice, NoticeCard } from '@/components/notices';
 import { useBpmnModeler, type TargetChangeResult } from './BpmnModelerContext';
 import { t, useT } from '@/i18n';
 
@@ -76,56 +76,45 @@ export function EngineTarget() {
         </span>
       </div>
 
-      {(blocked || items.length > 0) && (
+      {blocked && (
         <Notice order={1}>
-          <div className="flex w-full flex-col items-center gap-1">
-            {blocked && (
-              <div
-                role="alert"
-                className="flex w-full max-w-[440px] items-start gap-2 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900 shadow-sm"
-                data-testid="engine-target-blocked"
-              >
-                <div className="flex-1">
-                  <div className="font-medium">{t('target.blocked.title')}</div>
-                  <div>{blocked}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBlocked(null)}
-                  className="shrink-0 rounded px-1.5 leading-5 hover:bg-red-100"
-                  aria-label={t('target.blocked.dismiss')}
-                >
-                  &times;
-                </button>
-              </div>
-            )}
+          <NoticeCard
+            tone="error"
+            role="alert"
+            title={t('target.blocked.title')}
+            testId="engine-target-blocked"
+            dismissLabel={t('target.blocked.dismiss')}
+            onDismiss={() => setBlocked(null)}
+          >
+            {blocked}
+          </NoticeCard>
+        </Notice>
+      )}
 
-            {items.length > 0 && (
-              <div
-                className="w-full max-w-[440px] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm"
-                data-testid="placeholder-summary"
-              >
-                <div>{items.length === 1 ? t('placeholder.summaryOne') : t('placeholder.summary', { n: items.length })}</div>
-                <button
-                  type="button"
-                  onClick={() => setListOpen((open) => !open)}
-                  aria-expanded={listOpen}
-                  className="mt-0.5 underline hover:text-amber-950"
-                >
-                  {listOpen ? t('placeholder.hide') : t('placeholder.show')}
-                </button>
-                {listOpen && (
-                  <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4" data-testid="placeholder-list">
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        {item.name} ({item.kinds.map((kind) => t(`placeholder.kind.${kind}` as 'placeholder.kind.timer')).join(', ')})
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+      {items.length > 0 && (
+        <Notice slot="issue" order={2}>
+          <IssueSection
+            testId="placeholder-summary"
+            title={items.length === 1 ? t('placeholder.summaryOne') : t('placeholder.summary', { n: items.length })}
+          >
+            <button
+              type="button"
+              onClick={() => setListOpen((open) => !open)}
+              aria-expanded={listOpen}
+              className="mt-0.5 rounded font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              {listOpen ? t('placeholder.hide') : t('placeholder.show')}
+            </button>
+            {listOpen && (
+              <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4" data-testid="placeholder-list">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    {item.name} ({item.kinds.map((kind) => t(`placeholder.kind.${kind}` as 'placeholder.kind.timer')).join(', ')})
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </IssueSection>
         </Notice>
       )}
     </>

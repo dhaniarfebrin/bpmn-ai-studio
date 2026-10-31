@@ -107,6 +107,62 @@
   }
 }
 
+/* Notices belong to the canvas area: issues (document warnings) in one card at the top centre, toasts in a
+   column at the top right. The left inset keeps both clear of the bpmn-js palette (two columns when short).
+   On a narrow canvas the toasts sit under the issues card; from 88rem wide they move beside it. */
+.notice-layer {
+  top: 1rem;
+  right: 1rem;
+  left: 5.5rem;
+  /* Stays above the prompt card and the view cluster (which sits above the card on a narrow canvas);
+     a crowded toast column scrolls inside this box instead of growing over them. */
+  bottom: 12rem;
+}
+@media (max-height: 790px) {
+  .notice-layer {
+    left: 7.5rem;
+  }
+}
+.notice-issues {
+  max-width: 32.5rem;
+  flex-shrink: 0;
+}
+.notice-toasts {
+  max-width: 22.5rem;
+  min-height: 0;
+  max-height: 100%;
+  align-self: flex-end;
+}
+.notice-toasts:empty {
+  display: none;
+}
+@container canvas-area (min-width: 84rem) {
+  .notice-layer {
+    bottom: 9.5rem;
+  }
+}
+@container canvas-area (min-width: 88rem) {
+  .notice-toasts {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.notice-in {
+  animation: notice-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-in {
+    animation: none;
+  }
+}
+
 /* Wide canvas: the toggle shows its label and the panel and the slots grow. */
 @container canvas-overlay (min-width: 60rem) {
   .chat-dock {

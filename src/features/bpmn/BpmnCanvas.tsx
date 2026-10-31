@@ -15,7 +15,7 @@ import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
-import { Notice } from '@/components/notices';
+import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
 
@@ -199,38 +199,32 @@ export function BpmnCanvas() {
           aria-label={t('canvas.importFileLabel')}
         />
 
-        {/* Import warnings, in the notice stack */}
+        {/* Toasts and the issues card live in the canvas area, so they follow it when a sheet opens */}
+        <NoticeSlots />
+
+        {/* Import warnings, one section of the issues card */}
         {(bpmnImportWarnings.length > 0 || lossyLine) && (
-          <Notice order={3}>
-            <div
-              className="flex w-full items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm"
-              data-testid="import-banner"
+          <Notice slot="issue" order={1}>
+            <IssueSection
+              testId="import-banner"
+              title={t('issues.import')}
+              onDismiss={dismissBanner}
+              dismissLabel={t('canvas.dismissWarnings')}
             >
-              <div className="flex-1 space-y-0.5">
-                {lossyLine && (
-                  <div className="font-medium" data-testid="engine-lossy-warning">
-                    {lossyLine}
-                  </div>
-                )}
-                {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
-                  <div key={index} className="truncate">
-                    {warning}
-                  </div>
-                ))}
-                {bpmnImportWarnings.length > 3 && (
-                  <div className="text-amber-800">
-                    {t('canvas.moreWarnings', { n: bpmnImportWarnings.length - 3 })}
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={dismissBanner}
-                className="shrink-0 rounded px-1.5 leading-5 hover:bg-amber-100"
-                aria-label={t('canvas.dismissWarnings')}
-              >
-                &times;
-              </button>
-            </div>
+              {lossyLine && (
+                <div className="font-medium text-slate-800" data-testid="engine-lossy-warning">
+                  {lossyLine}
+                </div>
+              )}
+              {bpmnImportWarnings.slice(0, 3).map((warning, index) => (
+                <div key={index} className="truncate" title={warning}>
+                  {warning}
+                </div>
+              ))}
+              {bpmnImportWarnings.length > 3 && (
+                <div className="text-slate-500">{t('canvas.moreWarnings', { n: bpmnImportWarnings.length - 3 })}</div>
+              )}
+            </IssueSection>
           </Notice>
         )}
 
