@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_partial_c7" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.30.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.22.0">
+  <bpmn:signal id="Signal_nameless" />
+  <bpmn:message id="Message_nameless" />
+  <bpmn:error id="Error_codeless" />
+  <bpmn:process id="Process_partial_c7" isExecutable="true" camunda:historyTimeToLive="180">
+    <bpmn:startEvent id="S" name="Start">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="ServiceExternal" name="External task without a topic" camunda:type="external" camunda:topic="">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:scriptTask id="ScriptBlank" name="Script with a blank body">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+      <bpmn:script> </bpmn:script>
+    </bpmn:scriptTask>
+    <bpmn:intermediateCatchEvent id="CatchSignal" name="Go ahead">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:signalEventDefinition id="SignalEventDefinition_catch" signalRef="Signal_nameless" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="CatchMessage" name="Payment received">
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_catch" messageRef="Message_nameless" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:subProcess id="Validate" name="Validate">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:startEvent id="SubStart" name="Start validation">
+        <bpmn:outgoing>SubF1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:endEvent id="SubFail" name="Validation failed">
+        <bpmn:incoming>SubF1</bpmn:incoming>
+        <bpmn:errorEventDefinition id="ErrorEventDefinition_end" errorRef="Error_codeless" />
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="SubF1" sourceRef="SubStart" targetRef="SubFail" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="ValidationFailed" name="Validation failed" attachedToRef="Validate">
+      <bpmn:outgoing>F7</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_boundary" errorRef="Error_codeless" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="E" name="Done">
+      <bpmn:incoming>F6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="EFailed" name="Failed">
+      <bpmn:incoming>F7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="S" targetRef="ServiceExternal" />
+    <bpmn:sequenceFlow id="F2" sourceRef="ServiceExternal" targetRef="ScriptBlank" />
+    <bpmn:sequenceFlow id="F3" sourceRef="ScriptBlank" targetRef="CatchSignal" />
+    <bpmn:sequenceFlow id="F4" sourceRef="CatchSignal" targetRef="CatchMessage" />
+    <bpmn:sequenceFlow id="F5" sourceRef="CatchMessage" targetRef="Validate" />
+    <bpmn:sequenceFlow id="F6" sourceRef="Validate" targetRef="E" />
+    <bpmn:sequenceFlow id="F7" sourceRef="ValidationFailed" targetRef="EFailed" />
+  </bpmn:process>
+</bpmn:definitions>

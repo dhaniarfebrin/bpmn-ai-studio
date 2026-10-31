@@ -6,6 +6,8 @@ import type { ExecutionTarget } from './bpmnModdle';
 import { fillPlaceholders, MARKER, PLACEHOLDER, placeholderItems, stripPlaceholders } from './enginePlaceholders';
 import { withTarget } from './engineTarget';
 import { extMismatches } from './extDigest';
+import calledDecisionC8 from './fixtures/camunda/c8/business-rule-called-decision.bpmn?raw';
+import scriptTaskC8 from './fixtures/camunda/c8/script-task.bpmn?raw';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 
 const now = '2026-01-01T00:00:00.000Z';
@@ -577,7 +579,7 @@ describe('the filled diagram deploys-clean against camunda-compat', () => {
 
   it.each(['c7', 'c8'] as const)('%s: clean with the placeholders, not without', async (target) => {
     const filled = await buildDiagramXml(fillPlaceholders(full(target)).graph);
-    const clean = await validateBpmn(filled.xml, { xsd: filled.laidOut });
+    const clean = await validateBpmn(filled.xml);
     expect(clean.target).toBe(target);
     expect(errorsOf(clean)).toEqual([]);
 
@@ -590,5 +592,245 @@ describe('the filled diagram deploys-clean against camunda-compat', () => {
       const result = await validateBpmn(bare.xml, { xsd: false });
       expect(result.lint.some((l) => l.category === 'error')).toBe(true);
     }
+  });
+});
+
+describe('extensions that exist but are empty', () => {
+  const ext = (...extensions: Record<string, unknown>[]) => ({ ext: { extensions } as RichGraphElement['ext'] });
+  const entry = (g: RichGraph, id: string, type: string) => elementOf(g, id).ext?.extensions?.find((e) => e.$type === type);
+  const kindsOf = (g: RichGraph, id: string) => placeholderItems(g).find((i) => i.id === id)?.kinds;
+  const roundTrips = (g: RichGraph) => {
+    const filled = fillPlaceholders(g).graph;
+    expect(fillPlaceholders(filled).changed).toBe(false);
+    expect(stripPlaceholders(filled)).toEqual(g);
+  };
+
+  describe('c8', () => {
+    it('an empty zeebe:script is filled, a result name of the user stays', () => {
+      const empty = retarget(only('T', 'bpmn:ScriptTask', ext({ $type: 'zeebe:Script' })), 'c8');
+      expect(entry(fillPlaceholders(empty).graph, 'T', 'zeebe:Script')).toEqual({
+        $type: 'zeebe:Script',
+        expression: '=true',
+        resultVariable: 'placeholderResult',
+      });
+      expect(JSON.stringify(elementOf(fillPlaceholders(empty).graph, 'T').ext)).toContain('script.expression;script.resultVariable');
+      roundTrips(empty);
+
+      const partial = retarget(only('T', 'bpmn:ScriptTask', ext({ $type: 'zeebe:Script', resultVariable: 'myVar' })), 'c8');
+      const filled = fillPlaceholders(partial).graph;
+      expect(entry(filled, 'T', 'zeebe:Script')).toEqual({ $type: 'zeebe:Script', resultVariable: 'myVar', expression: '=true' });
+      expect(kindsOf(filled, 'T')).toEqual(['script']);
+      roundTrips(partial);
+    });
+
+    it('an empty zeebe:calledDecision is filled in place, the result name of the user stays', () => {
+      const empty = retarget(only('T', 'bpmn:BusinessRuleTask', ext({ $type: 'zeebe:CalledDecision' })), 'c8');
+      expect(entry(fillPlaceholders(empty).graph, 'T', 'zeebe:CalledDecision')).toEqual({
+        $type: 'zeebe:CalledDecision',
+        decisionId: 'placeholder',
+        resultVariable: 'placeholderResult',
+      });
+      roundTrips(empty);
+      const partial = retarget(only('T', 'bpmn:BusinessRuleTask', ext({ $type: 'zeebe:CalledDecision', resultVariable: 'mine' })), 'c8');
+      expect(entry(fillPlaceholders(partial).graph, 'T', 'zeebe:CalledDecision')).toEqual({
+        $type: 'zeebe:CalledDecision',
+        resultVariable: 'mine',
+        decisionId: 'placeholder',
+      });
+      roundTrips(partial);
+      const done = retarget(only('T', 'bpmn:BusinessRuleTask', ext({ $type: 'zeebe:CalledDecision', decisionId: 'd', resultVariable: 'r' })), 'c8');
+      expect(placeholderItems(fillPlaceholders(done).graph)).toEqual([]);
+      expect(entry(fillPlaceholders(done).graph, 'T', 'zeebe:CalledDecision')).toEqual({ $type: 'zeebe:CalledDecision', decisionId: 'd', resultVariable: 'r' });
+    });
+
+    it.each([
+      ['a service task', 'bpmn:ServiceTask', {}],
+      ['a script task run by a worker', 'bpmn:ScriptTask', {}],
+      ['a throwing message event', 'bpmn:IntermediateThrowEvent', { eventDefinition: 'message' }],
+    ] as const)('a task definition without a type, on %s, gets a type and keeps its retries', (_n, type, extra) => {
+      const base = retarget(only('T', type, { ...extra, ...ext({ $type: 'zeebe:TaskDefinition', retries: '5' }) }), 'c8');
+      const filled = fillPlaceholders(base).graph;
+      expect(entry(filled, 'T', 'zeebe:TaskDefinition')).toEqual({ $type: 'zeebe:TaskDefinition', retries: '5', type: 'placeholder' });
+      expect(kindsOf(filled, 'T')).toContain('implementation');
+      roundTrips(base);
+    });
+
+    it('strip takes out the filled attribute only, so a value of the user stays', () => {
+      const base = retarget(only('T', 'bpmn:ServiceTask', ext({ $type: 'zeebe:TaskDefinition', retries: '5' })), 'c8');
+      const stripped = stripPlaceholders(fillPlaceholders(base).graph);
+      expect(entry(stripped, 'T', 'zeebe:TaskDefinition')).toEqual({ $type: 'zeebe:TaskDefinition', retries: '5' });
+    });
+
+    it('a type the user wrote over the placeholder is not touched again and not stripped', () => {
+      const filled = fillPlaceholders(retarget(only('T', 'bpmn:ServiceTask', ext({ $type: 'zeebe:TaskDefinition' })), 'c8')).graph;
+      const edited: RichGraph = {
+        ...filled,
+        elements: filled.elements.map((e) =>
+          e.id === 'T' ? { ...e, ext: { ...e.ext, extensions: e.ext?.extensions?.map((x) => (x.$type === 'zeebe:TaskDefinition' ? { ...x, type: 'pay' } : x)) } } : e,
+        ),
+      };
+      expect(placeholderItems(edited)).toEqual([]);
+      expect(entry(stripPlaceholders(edited), 'T', 'zeebe:TaskDefinition')).toEqual({ $type: 'zeebe:TaskDefinition', type: 'pay' });
+      expect(fillPlaceholders(edited).changed).toBe(false);
+    });
+
+    it('a whitespace-only value counts as empty', () => {
+      const script = retarget(only('T', 'bpmn:ScriptTask', ext({ $type: 'zeebe:Script', expression: '  ', resultVariable: ' ' })), 'c8');
+      expect(entry(fillPlaceholders(script).graph, 'T', 'zeebe:Script')).toMatchObject({ expression: '=true', resultVariable: 'placeholderResult' });
+    });
+  });
+
+  describe('c7', () => {
+    it('an external task without a topic gets one; a class of the user is not touched', () => {
+      const base = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': 'external' } } });
+      const filled = fillPlaceholders(base).graph;
+      expect(elementOf(filled, 'T').ext?.props).toEqual({ 'camunda:type': 'external', 'camunda:topic': 'placeholder' });
+      expect(kindsOf(filled, 'T')).toEqual(['implementation']);
+      roundTrips(base);
+      const blank = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': 'external', 'camunda:topic': '  ', 'camunda:class': 'com.acme.Do' } } });
+      expect(elementOf(fillPlaceholders(blank).graph, 'T').ext?.props).toEqual({
+        'camunda:type': 'external',
+        'camunda:topic': 'placeholder',
+        'camunda:class': 'com.acme.Do',
+      });
+      const own = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': 'external', 'camunda:topic': 'pay' } } });
+      expect(elementOf(fillPlaceholders(own).graph, 'T').ext?.props).toEqual({ 'camunda:type': 'external', 'camunda:topic': 'pay' });
+      expect(placeholderItems(fillPlaceholders(own).graph)).toEqual([]);
+    });
+
+    it('a throwing message event with an external type and no topic gets a topic', () => {
+      const base = only('T', 'bpmn:IntermediateThrowEvent', {
+        eventDefinition: 'message',
+        ext: { nested: { 'eventDefinitions[0]': { props: { 'camunda:type': 'external' } } } },
+      });
+      const filled = fillPlaceholders(base).graph;
+      expect(elementOf(filled, 'T').ext?.nested?.['eventDefinitions[0]']?.props).toEqual({
+        'camunda:type': 'external',
+        'camunda:topic': 'placeholder',
+      });
+      roundTrips(base);
+    });
+
+    it('whitespace counts as empty: an expression, a script body, a history time to live, a condition, a timer', () => {
+      const svc = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:expression': '  ' } } });
+      expect(elementOf(fillPlaceholders(svc).graph, 'T').ext?.props).toEqual({ 'camunda:expression': '${true}' });
+      const scr = only('T', 'bpmn:ScriptTask', { script: '  ', scriptFormat: 'juel' });
+      expect(elementOf(fillPlaceholders(scr).graph, 'T')).toMatchObject({ script: '${true}', scriptFormat: 'juel' });
+      const proc = only('T', 'bpmn:UserTask');
+      proc.process.ext = { props: { isExecutable: true, 'camunda:historyTimeToLive': ' ' } };
+      expect(fillPlaceholders(proc).graph.process.ext?.props?.['camunda:historyTimeToLive']).toBe('180');
+      const tm = only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'timer', timer: { type: 'cycle', value: ' ' } });
+      expect(elementOf(fillPlaceholders(tm).graph, 'T').timer).toEqual({ type: 'duration', value: 'PT1M' });
+      const gw = graph(
+        [el('S', 'bpmn:StartEvent'), el('G', 'bpmn:ExclusiveGateway'), el('A', 'bpmn:UserTask'), el('B', 'bpmn:UserTask')],
+        [flow('f0', 'S', 'G'), flow('fa', 'G', 'A', { condition: ' ' }), flow('fb', 'G', 'B', { condition: '\t' })],
+        'c7',
+      );
+      const flows = Object.fromEntries(fillPlaceholders(gw).graph.flows.map((f) => [f.id, f]));
+      expect(flows.fa.condition).toBe('${false}');
+      expect(flows.fb).toMatchObject({ default: true });
+      expect(flows.fb.condition).toBeUndefined();
+    });
+  });
+
+  describe.each(['c7', 'c8'] as const)('%s roots that exist but are empty', (target) => {
+    const withRoot = (type: RichGraphElement['type'], kind: 'message' | 'signal' | 'error' | 'escalation', list: 'messages' | 'signals' | 'errors' | 'escalations') => {
+      const g = retarget(only('T', type, { name: 'Card Declined', eventDefinition: kind, ref: 'R1' }), target);
+      g[list] = [{ id: 'R1', name: '' }];
+      return g;
+    };
+
+    it.each([
+      ['message', 'messages'],
+      ['signal', 'signals'],
+    ] as const)('a %s root without a name is named after the element that points to it', (kind, list) => {
+      const base = withRoot('bpmn:IntermediateCatchEvent', kind, list);
+      const filled = fillPlaceholders(base).graph;
+      expect(filled[list]?.[0]).toMatchObject({ id: 'R1', name: 'Card Declined' });
+      expect(kindsOf(filled, 'T')).toContain(kind);
+      roundTrips(base);
+    });
+
+    it('keeps a name the root has', () => {
+      const base = withRoot('bpmn:IntermediateCatchEvent', 'message', 'messages');
+      base.messages = [{ id: 'R1', name: 'Mine' }];
+      expect(fillPlaceholders(base).graph.messages?.[0]).toMatchObject({ id: 'R1', name: 'Mine' });
+    });
+
+    it('a throwing error event gets the code of its root', () => {
+      const base = withRoot('bpmn:EndEvent', 'error', 'errors');
+      const filled = fillPlaceholders(base).graph;
+      expect(filled.errors?.[0]).toEqual({ id: 'R1', name: '', code: 'Card_Declined' });
+      roundTrips(base);
+    });
+
+    it('an escalation throw event gets a code too', () => {
+      const base = withRoot('bpmn:IntermediateThrowEvent', 'escalation', 'escalations');
+      expect(fillPlaceholders(base).graph.escalations?.[0].code).toBe('Card_Declined');
+      roundTrips(base);
+    });
+
+    it(target === 'c8' ? 'a catching error event gets the code (Zeebe needs it)' : 'a catching error event stays a catch-all', () => {
+      const base = withRoot('bpmn:BoundaryEvent', 'error', 'errors');
+      const filled = fillPlaceholders(base);
+      if (target === 'c8') expect(filled.graph.errors?.[0].code).toBe('Card_Declined');
+      else expect(filled.graph.errors?.[0].code).toBeUndefined();
+      expect(fillPlaceholders(filled.graph).changed).toBe(false);
+    });
+
+    it('a code a user or the model changed is its own: not reported, not stripped', () => {
+      const filled = fillPlaceholders(withRoot('bpmn:EndEvent', 'error', 'errors')).graph;
+      const edited: RichGraph = { ...filled, errors: filled.errors?.map((r) => ({ ...r, code: 'E42' })) };
+      expect(placeholderItems(edited)).toEqual([]);
+      expect(stripPlaceholders(edited).errors?.[0].code).toBe('E42');
+      expect(fillPlaceholders(edited).changed).toBe(false);
+    });
+  });
+
+  it('c7: a boundary catch and a throwing end on one error root: the throw fills the code', () => {
+    const base = graph(
+      [
+        el('S', 'bpmn:StartEvent'),
+        el('Sub', 'bpmn:SubProcess'),
+        el('Fail', 'bpmn:EndEvent', { name: 'Failed', eventDefinition: 'error', ref: 'Err', subprocessId: 'Sub' }),
+        el('B', 'bpmn:BoundaryEvent', { name: 'Failed', eventDefinition: 'error', ref: 'Err', attachedTo: 'Sub' }),
+        el('E', 'bpmn:EndEvent'),
+      ],
+      [flow('f1', 'S', 'Sub'), flow('f2', 'B', 'E')],
+      'c7',
+    );
+    base.errors = [{ id: 'Err', name: '' }];
+    expect(fillPlaceholders(base).graph.errors?.[0].code).toBe('Failed');
+  });
+
+  describe('through an export and an import', () => {
+    const cases = [
+      ['c8', () => retarget(only('T', 'bpmn:ScriptTask', ext({ $type: 'zeebe:Script', resultVariable: 'v' })), 'c8')],
+      ['c8', () => retarget(only('T', 'bpmn:ServiceTask', ext({ $type: 'zeebe:TaskDefinition', retries: '5' })), 'c8')],
+      ['c7', () => only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': 'external' } } })],
+    ] as const;
+
+    it.each(cases)('%s: fill, build, import: nothing differs and nothing is filled again', async (_t, make) => {
+      const filled = fillPlaceholders(make()).graph;
+      const { xml } = await buildDiagramXml(filled);
+      const { graph: imported } = await importBpmnXml(xml);
+      expect(extMismatches(imported, filled).filter((o) => o !== 'engine data docAttrs')).toEqual([]);
+      expect(placeholderItems(imported)).toEqual(placeholderItems(filled));
+      expect(fillPlaceholders(imported).changed).toBe(false);
+    });
+  });
+
+  describe('upstream fixtures with an empty extension', () => {
+    it.each([
+      ['script-task', scriptTaskC8, 'ScriptTask_2'],
+      ['business-rule-called-decision', calledDecisionC8, 'BusinessRuleTask_2'],
+    ])('c8 %s: the empty extension is filled and lint no longer reports it', async (_name, xml, id) => {
+      const { graph } = await importBpmnXml(xml);
+      const filled = fillPlaceholders(graph).graph;
+      expect(placeholderItems(filled).map((i) => i.id)).toContain(id);
+      const built = await buildDiagramXml(filled);
+      const result = await validateBpmn(built.xml);
+      expect(result.lint.filter((l) => l.rule.includes('implementation') && l.id === id)).toEqual([]);
+    });
   });
 });
