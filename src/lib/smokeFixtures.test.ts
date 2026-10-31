@@ -67,6 +67,12 @@ describe.each([
     expect(result.lint.filter((l) => /message-reference|signal-reference|error-reference|escalation-reference|implementation/.test(l.rule))).toEqual([]);
   });
 
+  it.runIf(target === 'c8')('c8: the business rule task sits on the default branch, so a run reaches it', async () => {
+    const { graph } = await importBpmnXml(xml);
+    const filled = fillPlaceholders(graph).graph;
+    expect(filled.flows.find((f) => f.to === 'RuleEmpty')?.default).toBe(true);
+  });
+
   it('round-trips: importing the filled export fills nothing more and keeps the markers', async () => {
     const { graph } = await importBpmnXml(xml);
     const filled = fillPlaceholders(graph).graph;

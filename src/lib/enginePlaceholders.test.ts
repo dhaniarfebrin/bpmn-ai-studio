@@ -11,6 +11,7 @@ import scriptTaskC8 from './fixtures/camunda/c8/script-task.bpmn?raw';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from './richGraphSchema';
 
 const now = '2026-01-01T00:00:00.000Z';
+const isBlankValue = (value: unknown) => typeof value === 'string' && value.trim() === '';
 
 const el = (id: string, type: RichGraphElement['type'], extra: Partial<RichGraphElement> = {}): RichGraphElement => ({
   id,
@@ -720,7 +721,7 @@ describe('extensions that exist but are empty', () => {
       proc.process.ext = { props: { isExecutable: true, 'camunda:historyTimeToLive': ' ' } };
       expect(fillPlaceholders(proc).graph.process.ext?.props?.['camunda:historyTimeToLive']).toBe('180');
       const tm = only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'timer', timer: { type: 'cycle', value: ' ' } });
-      expect(elementOf(fillPlaceholders(tm).graph, 'T').timer).toEqual({ type: 'duration', value: 'PT1M' });
+      expect(elementOf(fillPlaceholders(tm).graph, 'T').timer).toEqual({ type: 'cycle', value: 'R/PT1M' });
       const gw = graph(
         [el('S', 'bpmn:StartEvent'), el('G', 'bpmn:ExclusiveGateway'), el('A', 'bpmn:UserTask'), el('B', 'bpmn:UserTask')],
         [flow('f0', 'S', 'G'), flow('fa', 'G', 'A', { condition: ' ' }), flow('fb', 'G', 'B', { condition: '\t' })],
@@ -770,11 +771,13 @@ describe('extensions that exist but are empty', () => {
       roundTrips(base);
     });
 
-    it(target === 'c8' ? 'a catching error event gets the code (Zeebe needs it)' : 'a catching error event stays a catch-all', () => {
-      const base = withRoot('bpmn:BoundaryEvent', 'error', 'errors');
+    it.each([
+      ['error', 'errors', 'bpmn:BoundaryEvent'],
+      ['escalation', 'escalations', 'bpmn:BoundaryEvent'],
+    ] as const)('a catching %s event keeps a root without a code: it stays a catch-all', (kind, list, type) => {
+      const base = withRoot(type, kind, list);
       const filled = fillPlaceholders(base);
-      if (target === 'c8') expect(filled.graph.errors?.[0].code).toBe('Card_Declined');
-      else expect(filled.graph.errors?.[0].code).toBeUndefined();
+      expect(filled.graph[list]?.[0].code).toBeUndefined();
       expect(fillPlaceholders(filled.graph).changed).toBe(false);
     });
 
@@ -801,6 +804,89 @@ describe('extensions that exist but are empty', () => {
     );
     base.errors = [{ id: 'Err', name: '' }];
     expect(fillPlaceholders(base).graph.errors?.[0].code).toBe('Failed');
+  });
+
+  describe('review round 1', () => {
+    const timerOf = (g: RichGraph) => elementOf(g, 'T').timer;
+    const blankTimer = (type: 'duration' | 'cycle' | 'date', target: 'c7' | 'c8') =>
+      retarget(only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'timer', timer: { type, value: ' ' } }), target);
+
+    it.each([
+      ['duration', 'PT1M'],
+      ['cycle', 'R/PT1M'],
+      ['date', '2099-01-01T00:00:00Z'],
+    ] as const)('a blank %s timer keeps its type with a value of that type, and strip restores the type', (type, value) => {
+      for (const target of ['c7', 'c8'] as const) {
+        const base = blankTimer(type, target);
+        const filled = fillPlaceholders(base).graph;
+        expect(timerOf(filled)).toEqual({ type, value });
+        expect(kindsOf(filled, 'T')).toEqual(['timer']);
+        expect(fillPlaceholders(filled).changed).toBe(false);
+        expect(timerOf(stripPlaceholders(filled))?.type).toBe(type);
+        expect(isBlankValue(timerOf(stripPlaceholders(filled))?.value)).toBe(true);
+      }
+    });
+
+    it('an absent timer is still a duration and strip removes it', () => {
+      const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { eventDefinition: 'timer' }), 'c8');
+      const filled = fillPlaceholders(base).graph;
+      expect(timerOf(filled)).toEqual({ type: 'duration', value: 'PT1M' });
+      expect(timerOf(stripPlaceholders(filled))).toBeUndefined();
+    });
+
+    it('strip decides what is live before it changes anything: filled twice, stripped clean', () => {
+      const base = retarget(only('T', 'bpmn:IntermediateCatchEvent', { name: 'Reply', eventDefinition: 'message', ref: 'R1' }), 'c7');
+      base.messages = [{ id: 'R1', name: '' }];
+      const once = fillPlaceholders(base).graph;
+      expect(once.messages?.[0].name).toBe('Reply');
+      // The model drops the reference; the next fill finds the (now named) root again and adds its root token last.
+      const dropped: RichGraph = {
+        ...once,
+        elements: once.elements.map((e) => {
+          if (e.id !== 'T') return e;
+          const { ref: _ref, ...rest } = e;
+          void _ref;
+          return rest;
+        }),
+      };
+      const twice = fillPlaceholders(dropped).graph;
+      expect(elementOf(twice, 'T').ref).toBe('R1');
+      const stripped = stripPlaceholders(twice);
+      expect(elementOf(stripped, 'T').ref).toBeUndefined();
+      expect(stripped.messages).toEqual([{ id: 'R1', name: '' }]);
+      expect(elementOf(stripped, 'T').ext).toBeUndefined();
+    });
+
+    it.each(['External', ' EXTERNAL '])('c7: camunda:type=%j without a topic is an external task too', (type) => {
+      const base = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': type } } });
+      expect(elementOf(fillPlaceholders(base).graph, 'T').ext?.props).toEqual({ 'camunda:type': type, 'camunda:topic': 'placeholder' });
+    });
+
+    it('c7: blank implementation attributes are not left beside the placeholder expression', () => {
+      const base = only('T', 'bpmn:ServiceTask', { ext: { props: { 'camunda:type': ' ', 'camunda:class': '', 'camunda:retries': 'x' } } });
+      expect(elementOf(fillPlaceholders(base).graph, 'T').ext?.props).toEqual({ 'camunda:retries': 'x', 'camunda:expression': '${true}' });
+      const event = only('T', 'bpmn:IntermediateThrowEvent', {
+        eventDefinition: 'message',
+        ext: { nested: { 'eventDefinitions[0]': { props: { 'camunda:type': '' } } } },
+      });
+      expect(elementOf(fillPlaceholders(event).graph, 'T').ext?.nested?.['eventDefinitions[0]']?.props).toEqual({ 'camunda:expression': '${true}' });
+    });
+
+    it('c8: a multi-instance loop without an input collection gets one; a collection of the user stays', () => {
+      const loopExt = (entry: Record<string, unknown>) => ({ ext: { nested: { loopCharacteristics: { extensions: [{ $type: 'zeebe:LoopCharacteristics', ...entry }] } } } }) as Partial<RichGraphElement>;
+      const base = retarget(only('T', 'bpmn:ServiceTask', { loop: { type: 'parallel' }, ...loopExt({ inputElement: 'item' }) }), 'c8');
+      const loopEntry = (g: RichGraph) => elementOf(g, 'T').ext?.nested?.loopCharacteristics?.extensions?.[0];
+      const filled = fillPlaceholders(base).graph;
+      expect(loopEntry(filled)).toEqual({ $type: 'zeebe:LoopCharacteristics', inputElement: 'item', inputCollection: '=[]' });
+      expect(kindsOf(filled, 'T')).toContain('loop');
+      expect(fillPlaceholders(filled).changed).toBe(false);
+      expect(loopEntry(stripPlaceholders(filled))).toEqual({ $type: 'zeebe:LoopCharacteristics', inputElement: 'item' });
+      const own = retarget(only('T', 'bpmn:ServiceTask', { loop: { type: 'sequential' }, ...loopExt({ inputCollection: '=items' }) }), 'c8');
+      expect(loopEntry(fillPlaceholders(own).graph)).toEqual({ $type: 'zeebe:LoopCharacteristics', inputCollection: '=items' });
+      expect(kindsOf(fillPlaceholders(own).graph, 'T')).not.toContain('loop');
+      const standard = retarget(only('T', 'bpmn:ServiceTask', { loop: { type: 'standard' }, ...loopExt({}) }), 'c8');
+      expect(loopEntry(fillPlaceholders(standard).graph)).toEqual({ $type: 'zeebe:LoopCharacteristics' });
+    });
   });
 
   describe('through an export and an import', () => {

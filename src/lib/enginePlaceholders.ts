@@ -22,6 +22,7 @@ import type { RootListKey } from './rootElements';
  * snapshots whether the value it marks is engine data or a field of the graph.
  *
  * Tokens: `implementation`, `script`, `scriptFormat` (C7 language the app wrote), `timer`,
+ * `timer.<type>` (a timer that had a type but a blank value), `loop.inputCollection` (C8 multi-instance),
  * `implementation.type|decisionId|resultVariable|topic` and `script.expression|resultVariable` (one
  * attribute filled inside an engine element the user already had; strip removes only that attribute),
  * `message.name:<rootId>:<name>` and `error.code:<rootId>:<code>` (the same for a name or code of a
@@ -50,12 +51,15 @@ export const PLACEHOLDER = {
   c8: {
     jobType: 'placeholder',
     decisionId: 'placeholder',
+    inputCollection: '=[]',
     script: '=true',
     scriptResult: 'placeholderResult',
     condition: '=false',
     correlationKey: '="placeholder"',
   },
   timer: 'PT1M',
+  // A blank timer keeps its type, so each type needs a value of its own.
+  timerOf: { duration: 'PT1M', cycle: 'R/PT1M', date: '2099-01-01T00:00:00Z' },
 } as const;
 
 type Json = ExtObject[string];
@@ -66,6 +70,8 @@ type Engine = 'c7' | 'c8';
 // Empty, or only whitespace: an engine rejects both the same way.
 const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+
+const isExternal = (value: unknown): boolean => typeof value === 'string' && value.trim().toLowerCase() === 'external';
 
 const MARKER_TYPE = { c7: 'camunda:Properties', c8: 'zeebe:Properties' } as const;
 const MARKER_ITEM = { c7: ['values', 'camunda:Property'], c8: ['properties', 'zeebe:Property'] } as const;
@@ -146,6 +152,15 @@ const withoutField = (entry: ExtObject, field: string): ExtObject => {
   void _gone;
   return rest as ExtObject;
 };
+
+const LOOP_TYPE = 'zeebe:LoopCharacteristics';
+
+function mapLoopEntry(ext: Ext | undefined, fn: (entry: ExtObject) => ExtObject): Ext | undefined {
+  const body = ext?.nested?.loopCharacteristics;
+  if (!ext || !body) return ext;
+  const extensions = (body.extensions ?? []).map((e) => (e.$type === LOOP_TYPE ? fn(e) : e));
+  return { ...ext, nested: { ...ext.nested, loopCharacteristics: { ...body, extensions } } };
+}
 
 const dropExtension = (ext: Ext | undefined, type: string): Ext | undefined =>
   normalizeExt({ ...ext, extensions: (ext?.extensions ?? []).filter((e) => e.$type !== type) });
@@ -285,12 +300,21 @@ function fillExtensionFields(
   return blank.map((field) => fields[field].token);
 }
 
+// `ext` without the props of `names` that are present but blank.
+function withoutBlankProps(ext: Ext | undefined, names: string[], read: (ext: Ext | undefined, name: string) => unknown): Ext | undefined {
+  let next = ext;
+  for (const name of names) {
+    if (read(next, name) !== undefined && isBlank(read(next, name))) next = setProp(next, name, undefined);
+  }
+  return next;
+}
+
 const JOB_TYPE = { type: { value: PLACEHOLDER.c8.jobType, token: 'implementation.type' } };
 
 function fillImplementation(work: Work, element: RichGraphElement): void {
   const { ext } = element;
   if (work.target === 'c7') {
-    if (propOf(ext, 'camunda:type') === 'external') {
+    if (isExternal(propOf(ext, 'camunda:type'))) {
       // An external task is a job; it cannot deploy without a topic.
       if (!isBlank(propOf(ext, 'camunda:topic'))) return;
       patchElement(work, element.id, (e) => ({ ...e, ext: setProp(e.ext, 'camunda:topic', PLACEHOLDER.c7.topic) }));
@@ -301,7 +325,11 @@ function fillImplementation(work: Work, element: RichGraphElement): void {
       C7_IMPLEMENTATION_PROPS.some((name) => !isBlank(propOf(ext, name))) ||
       extensionOf(ext, 'camunda:Connector') !== undefined;
     if (has) return;
-    patchElement(work, element.id, (e) => ({ ...e, ext: setProp(e.ext, 'camunda:expression', PLACEHOLDER.c7.expression) }));
+    // A blank attribute left beside the expression (`camunda:type=""`) is still an attribute the engine reads.
+    patchElement(work, element.id, (e) => ({
+      ...e,
+      ext: setProp(withoutBlankProps(e.ext, C7_IMPLEMENTATION_PROPS, propOf), 'camunda:expression', PLACEHOLDER.c7.expression),
+    }));
   } else {
     const decision = extensionOf(ext, 'zeebe:CalledDecision');
     if (extensionOf(ext, 'zeebe:TaskDefinition') || decision) {
@@ -364,8 +392,20 @@ function fillScript(work: Work, element: RichGraphElement): void {
 
 function fillTimer(work: Work, element: RichGraphElement): void {
   if (element.timer && !isBlank(element.timer.value)) return;
-  patchElement(work, element.id, (e) => ({ ...e, timer: { type: 'duration', value: PLACEHOLDER.timer } }));
-  addTokens(work, element.id, ['timer']);
+  // A timer that exists with a blank value keeps the type the user chose; the token names it for strip.
+  const type = element.timer?.type ?? 'duration';
+  patchElement(work, element.id, (e) => ({ ...e, timer: { type, value: PLACEHOLDER.timerOf[type] } }));
+  addTokens(work, element.id, [element.timer ? `timer.${type}` : 'timer']);
+}
+
+// A C8 multi-instance loop needs a collection to loop over; the zeebe extension was there but had none.
+function fillLoop(work: Work, element: RichGraphElement): void {
+  if (work.target !== 'c8' || !element.loop || element.loop.type === 'standard') return;
+  const body = element.ext?.nested?.loopCharacteristics;
+  const entry = body?.extensions?.find((e) => e.$type === LOOP_TYPE);
+  if (!body || !entry || !isBlank(entry.inputCollection)) return;
+  patchElement(work, element.id, (e) => ({ ...e, ext: mapLoopEntry(e.ext, (old) => ({ ...old, inputCollection: PLACEHOLDER.c8.inputCollection })) }));
+  addTokens(work, element.id, ['loop.inputCollection']);
 }
 
 function fillGateway(work: Work, element: RichGraphElement): void {
@@ -430,8 +470,8 @@ function fillRootAttrs(work: Work, element: RichGraphElement, kind: RootKind, ro
     patch.name = label;
     tokens.push(`${kind}.name${enc(label)}`);
   }
-  // A Camunda 7 catch event with no code catches every error: only a throwing one needs it.
-  if (hasCode(kind) && isBlank(root.code) && (work.target === 'c8' || THROWING.has(element.type))) {
+  // A catch event whose root has no code catches every error or escalation: only a throwing one needs it.
+  if (hasCode(kind) && isBlank(root.code) && THROWING.has(element.type)) {
     patch.code = slug(label);
     tokens.push(`${kind}.code${enc(patch.code)}`);
   }
@@ -476,17 +516,20 @@ function fillRootReference(work: Work, element: RichGraphElement, kind: RootKind
 // A throwing message event is a job (C8) or an expression (C7): it needs an implementation like a service task.
 function fillThrowingMessage(work: Work, element: RichGraphElement): void {
   if (work.target === 'c7') {
-    if (nestedProp(element.ext, 'camunda:type') === 'external') {
+    if (isExternal(nestedProp(element.ext, 'camunda:type'))) {
       if (!isBlank(nestedProp(element.ext, 'camunda:topic'))) return;
       patchElement(work, element.id, (e) => ({ ...e, ext: setNestedProp(e.ext, 'camunda:topic', PLACEHOLDER.c7.topic) }));
       addTokens(work, element.id, ['implementation.topic']);
       return;
     }
     if (C7_EVENT_IMPLEMENTATION_PROPS.some((name) => !isBlank(nestedProp(element.ext, name)))) return;
-    patchElement(work, element.id, (e) => ({
-      ...e,
-      ext: setNestedProp(e.ext, 'camunda:expression', PLACEHOLDER.c7.expression),
-    }));
+    patchElement(work, element.id, (e) => {
+      let ext = e.ext;
+      for (const name of C7_EVENT_IMPLEMENTATION_PROPS) {
+        if (nestedProp(ext, name) !== undefined && isBlank(nestedProp(ext, name))) ext = setNestedProp(ext, name, undefined);
+      }
+      return { ...e, ext: setNestedProp(ext, 'camunda:expression', PLACEHOLDER.c7.expression) };
+    });
   } else {
     if (extensionOf(element.ext, 'zeebe:TaskDefinition')) {
       const filled = fillExtensionFields(work, element.id, 'zeebe:TaskDefinition', JOB_TYPE);
@@ -561,6 +604,7 @@ export function fillPlaceholders(source: RichGraph): PlaceholderFill {
       if (kind === 'message' && THROWING.has(element.type)) fillThrowingMessage(work, current(work, id));
     }
     if (element.eventDefinition === 'timer') fillTimer(work, current(work, id));
+    fillLoop(work, current(work, id));
   }
   return work.filled ? { graph: work.graph, changed: true } : { graph: source, changed: false };
 }
@@ -603,7 +647,14 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
     case 'scriptFormat':
       return element.scriptFormat === PLACEHOLDER.c7.scriptFormat;
     case 'timer':
-      return element.timer?.value === PLACEHOLDER.timer;
+      return field
+        ? element.timer?.type === field && element.timer.value === PLACEHOLDER.timerOf[field as keyof typeof PLACEHOLDER.timerOf]
+        : element.timer?.value === PLACEHOLDER.timer;
+    case 'loop':
+      return (
+        element.ext?.nested?.loopCharacteristics?.extensions?.find((e) => e.$type === LOOP_TYPE)?.inputCollection ===
+        PLACEHOLDER.c8.inputCollection
+      );
     case 'default':
       return graph.flows.some((flow) => flow.id === arg && flow.default === true);
     case 'condition': {
@@ -646,11 +697,10 @@ export function placeholderItems(graph: RichGraph): PlaceholderItem[] {
 
 // What an element's live tokens put there, taken out again, marker included. Roots whose `ref` left
 // with a token go into `released`: they are removed afterwards unless something else points at them.
-function stripElement(work: Work, element: RichGraphElement, released: Set<string>): RichGraphElement {
+function stripElement(work: Work, element: RichGraphElement, released: Set<string>, live: string[]): RichGraphElement {
   const { target } = work;
   const next: RichGraphElement = { ...element };
-  for (const token of tokensOf(element.ext, target)) {
-    if (!tokenActive(work.graph, target, element, token)) continue;
+  for (const token of live) {
     const [head, arg] = token.split(':');
     const [kind, field] = head.split('.');
     if (field && isRootKind(kind)) {
@@ -680,7 +730,11 @@ function stripElement(work: Work, element: RichGraphElement, released: Set<strin
     } else if (kind === 'scriptFormat') {
       delete next.scriptFormat;
     } else if (kind === 'timer') {
-      delete next.timer;
+      // A timer that was there with a blank value comes back with its type and a blank value.
+      if (field) next.timer = { type: field as 'duration' | 'cycle' | 'date', value: ' ' };
+      else delete next.timer;
+    } else if (kind === 'loop') {
+      next.ext = mapLoopEntry(next.ext, (entry) => withoutField(entry, 'inputCollection'));
     } else if (kind === 'default' || kind === 'condition') {
       const i = work.graph.flows.findIndex((flow) => flow.id === arg);
       if (i >= 0) {
@@ -715,7 +769,11 @@ export function stripPlaceholders(source: RichGraph): RichGraph {
   const work: Work = { graph: structuredClone(source), target, ids: new Set(), filled: false };
   const before = JSON.stringify(source);
   const released = new Set<string>();
-  work.graph.elements = source.elements.map((element) => stripElement(work, element, released));
+  // Which tokens are live is decided on the graph as given, before any strip changes it.
+  const live = source.elements.map((element) =>
+    tokensOf(element.ext, target).filter((token) => tokenActive(source, target, element, token)),
+  );
+  work.graph.elements = source.elements.map((element, i) => stripElement(work, element, released, live[i]));
 
   // Roots the app created for an element whose reference left, that nothing refers to any more, go too.
   const referenced = new Set<string | undefined>([

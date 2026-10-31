@@ -515,6 +515,7 @@ export const id: Record<keyof typeof en, string> = {
   'placeholder.kind.signal': 'nama sinyal',
   'placeholder.kind.condition': 'kondisi cabang',
   'placeholder.kind.default': 'cabang default',
+  'placeholder.kind.loop': 'koleksi yang diulang',
   // fix/ux-settings
   'settings.keyUnverified':
     'Key tersimpan, tetapi {provider} belum bisa memeriksanya sekarang, jadi model bawaan dipakai. Coba Tes koneksi nanti.',

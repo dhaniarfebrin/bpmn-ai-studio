@@ -27,11 +27,23 @@
       <bpmn:incoming>F3</bpmn:incoming>
       <bpmn:outgoing>F4</bpmn:outgoing>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="ServiceLoop" name="Loop without a collection">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="worker" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:outgoing>F4b</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics>
+        <bpmn:extensionElements>
+          <zeebe:loopCharacteristics inputElement="item" />
+        </bpmn:extensionElements>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
     <bpmn:intermediateThrowEvent id="ThrowMessage" name="Notify customer">
       <bpmn:extensionElements>
         <zeebe:taskDefinition />
       </bpmn:extensionElements>
-      <bpmn:incoming>F4</bpmn:incoming>
+      <bpmn:incoming>F4b</bpmn:incoming>
       <bpmn:outgoing>F5</bpmn:outgoing>
       <bpmn:messageEventDefinition id="MessageEventDefinition_throw" messageRef="Message_nameless" />
     </bpmn:intermediateThrowEvent>
@@ -40,8 +52,13 @@
       <bpmn:outgoing>F6</bpmn:outgoing>
       <bpmn:messageEventDefinition id="MessageEventDefinition_catch" messageRef="Message_nameless" />
     </bpmn:intermediateCatchEvent>
-    <bpmn:subProcess id="Validate" name="Validate">
+    <bpmn:exclusiveGateway id="Route" name="Which path?">
       <bpmn:incoming>F6</bpmn:incoming>
+      <bpmn:outgoing>F6a</bpmn:outgoing>
+      <bpmn:outgoing>F6b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:subProcess id="Validate" name="Validate">
+      <bpmn:incoming>F6a</bpmn:incoming>
       <bpmn:outgoing>F7</bpmn:outgoing>
       <bpmn:startEvent id="SubStart" name="Start validation">
         <bpmn:outgoing>SubF1</bpmn:outgoing>
@@ -60,10 +77,11 @@
       <bpmn:extensionElements>
         <zeebe:calledDecision />
       </bpmn:extensionElements>
-      <bpmn:incoming>F7</bpmn:incoming>
+      <bpmn:incoming>F6b</bpmn:incoming>
       <bpmn:outgoing>F9</bpmn:outgoing>
     </bpmn:businessRuleTask>
     <bpmn:endEvent id="E" name="Done">
+      <bpmn:incoming>F7</bpmn:incoming>
       <bpmn:incoming>F9</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="EFailed" name="Failed">
@@ -72,10 +90,13 @@
     <bpmn:sequenceFlow id="F1" sourceRef="S" targetRef="ScriptEmpty" />
     <bpmn:sequenceFlow id="F2" sourceRef="ScriptEmpty" targetRef="ScriptResultOnly" />
     <bpmn:sequenceFlow id="F3" sourceRef="ScriptResultOnly" targetRef="ServiceRetries" />
-    <bpmn:sequenceFlow id="F4" sourceRef="ServiceRetries" targetRef="ThrowMessage" />
+    <bpmn:sequenceFlow id="F4" sourceRef="ServiceRetries" targetRef="ServiceLoop" />
+    <bpmn:sequenceFlow id="F4b" sourceRef="ServiceLoop" targetRef="ThrowMessage" />
     <bpmn:sequenceFlow id="F5" sourceRef="ThrowMessage" targetRef="CatchMessage" />
-    <bpmn:sequenceFlow id="F6" sourceRef="CatchMessage" targetRef="Validate" />
-    <bpmn:sequenceFlow id="F7" sourceRef="Validate" targetRef="RuleEmpty" />
+    <bpmn:sequenceFlow id="F6" sourceRef="CatchMessage" targetRef="Route" />
+    <bpmn:sequenceFlow id="F6a" name="Check first" sourceRef="Route" targetRef="Validate" />
+    <bpmn:sequenceFlow id="F6b" name="Otherwise" sourceRef="Route" targetRef="RuleEmpty" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Validate" targetRef="E" />
     <bpmn:sequenceFlow id="F8" sourceRef="ValidationFailed" targetRef="EFailed" />
     <bpmn:sequenceFlow id="F9" sourceRef="RuleEmpty" targetRef="E" />
   </bpmn:process>
