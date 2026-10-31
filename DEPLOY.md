@@ -6,7 +6,7 @@ The app is a static Vite SPA. Testers bring their own AI provider key, so hostin
 
 | Branch | Purpose | Deployed |
 |---|---|---|
-| `main` | Development. Every merge runs CI. | No |
+| `main` | Development. Every push and pull request runs CI (build + lint). | No |
 | `release` | The stable version testers use. | Yes, Cloudflare Pages production |
 
 Day-to-day work lands on `main` (through feature branches). Testers only see a change after it is promoted to `release`:
@@ -82,6 +82,8 @@ bun run build
 bun run test
 bun run e2e
 ```
+
+CI checks only build and lint, so run this release check locally, or through the manual **Full tests** workflow in GitHub Actions, before promoting `release`.
 
 Then smoke-test the deployed URL in a private window:
 
