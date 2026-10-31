@@ -24,15 +24,20 @@ for (const viewport of [
       await page.waitForTimeout(700);
       await page.getByTitle('Fit to Screen').click();
 
-      const palette = await page.locator('.djs-palette').boundingBox();
-      const toolbar = await page.getByTitle('Zoom In').locator('xpath=..').boundingBox();
-      const canvas = await page.locator('.canvas-area').boundingBox();
-      const dock = await page.getByTestId('assistant-dock').boundingBox();
-      expect(palette && toolbar && canvas && dock).toBeTruthy();
-      // The Assistant (sheet, or the 48px rail when Properties took the screen below 1280px) is a column beside the canvas.
-      expect(canvas!.x, 'canvas starts right of the Assistant').toBeGreaterThanOrEqual(dock!.x + dock!.width - 1);
-      expect(toolbar!.x, 'view cluster inside the canvas').toBeGreaterThanOrEqual(canvas!.x);
-      expect(toolbar!.x + toolbar!.width, 'view cluster inside the canvas').toBeLessThanOrEqual(canvas!.x + canvas!.width);
+      const canvas = (await page.locator('.canvas-area').boundingBox())!;
+      // Every floating card that is showing: the Assistant (or its small card), the properties card, the top bar
+      // pills, the palette, the view cluster and the watermark. A fit keeps the diagram clear of all of them.
+      const cards = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-chrome], .djs-palette, .bjs-powered-by')]
+          .filter((el) => getComputedStyle(el).visibility !== 'hidden')
+          .map((el) => {
+            const box = el.getBoundingClientRect();
+            return { name: el.getAttribute('data-chrome') ?? el.className.toString().split(' ')[0], x: box.x, y: box.y, w: box.width, h: box.height };
+          })
+          .filter((card) => card.w > 0 && card.h > 0),
+      );
+      expect(cards.length).toBeGreaterThanOrEqual(5);
+      expect(cards.some((card) => card.name === 'right'), 'properties card is among them').toBe(true);
 
       const shapes = page.locator(
         'g.djs-shape:not([data-element-id^="Participant"]):not([data-element-id^="pool_"]):not([data-element-id^="Pool_"]):not([data-element-id^="Lane"])',
@@ -44,15 +49,13 @@ for (const viewport of [
         const id = await shape.getAttribute('data-element-id');
         const box = await shape.locator('.djs-visual').first().boundingBox();
         if (!box) continue;
-        expect(box.x, `${id} right of palette`).toBeGreaterThanOrEqual(palette!.x + palette!.width - 1);
-        expect(box.x, `${id} inside the canvas`).toBeGreaterThanOrEqual(canvas!.x - 1);
-        expect(box.x + box.width, `${id} inside the canvas`).toBeLessThanOrEqual(canvas!.x + canvas!.width + 1);
-        expect(box.y + box.height, `${id} inside the canvas`).toBeLessThanOrEqual(canvas!.y + canvas!.height + 1);
-        // The view cluster is a bottom-right pill: a shape clears it by sitting above or left of it.
-        expect(
-          box.y + box.height <= toolbar!.y + 1 || box.x + box.width <= toolbar!.x + 1,
-          `${id} clear of the view cluster`,
-        ).toBe(true);
+        expect(box.x, `${id} inside the canvas`).toBeGreaterThanOrEqual(canvas.x - 1);
+        expect(box.x + box.width, `${id} inside the canvas`).toBeLessThanOrEqual(canvas.x + canvas.width + 1);
+        expect(box.y + box.height, `${id} inside the canvas`).toBeLessThanOrEqual(canvas.y + canvas.height + 1);
+        for (const card of cards) {
+          const hit = box.x < card.x + card.w && box.x + box.width > card.x && box.y < card.y + card.h && box.y + box.height > card.y;
+          expect(hit, `${id} clear of the ${card.name} card`).toBe(false);
+        }
       }
     });
   });

@@ -61,7 +61,7 @@ function App() {
   }, [locale]);
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-slate-100">
+    <div className="relative h-screen w-full overflow-hidden bg-canvas">
       <BpmnModelerProvider>
         <NoticeProvider>
         <TopBar
@@ -72,16 +72,13 @@ function App() {
           onOpenFeedback={() => setFeedbackOpen(true)}
         />
 
-        {/* Assistant sheet (or its rail) | canvas, with the properties panel at the canvas's right edge */}
-        <main className="relative flex min-h-0 flex-1">
+        {/* A full-bleed canvas; the top bar, the Assistant, the palette, the properties panel and the view
+            cluster all float over it as rounded cards. */}
+        <main className="app-main absolute inset-0">
+          <Suspense fallback={<div className="h-full w-full bg-canvas" aria-label={t('app.loadingCanvas')} />}>
+            <BpmnCanvas />
+          </Suspense>
           <ChatWindow />
-          <div className="relative min-w-0 flex-1">
-            <div className="absolute inset-0">
-              <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
-                <BpmnCanvas />
-              </Suspense>
-            </div>
-          </div>
         </main>
         {FEEDBACK_URL && (
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />

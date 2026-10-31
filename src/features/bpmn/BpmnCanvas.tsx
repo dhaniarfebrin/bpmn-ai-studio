@@ -22,8 +22,8 @@ import { t, useT } from '@/i18n';
 const VIEW_BUTTON =
   'flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500';
 
-// The slower of the two slides: the properties panel below (duration-300); the Assistant dock takes 180ms.
-const SHEET_SLIDE_MS = 320;
+// Both cards fade and slide in about 200ms; wait a little longer, then re-check what the cards now cover.
+const SHEET_SLIDE_MS = 260;
 
 export function BpmnCanvas() {
   // Re-render on locale change; the module-level t reads the same locale.
@@ -187,9 +187,9 @@ export function BpmnCanvas() {
   useEffect(() => () => setCanvasActions(null), [setCanvasActions]);
 
   return (
-    <div className="relative h-full w-full flex overflow-hidden">
-      {/* Main Canvas Area */}
-      <div className="canvas-area flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
+    <div className="bpmn-root relative h-full w-full overflow-hidden" data-props-open={!propertiesPanelCollapsed}>
+      {/* Full-bleed canvas: the dotted grid shows around every floating card */}
+      <div className="canvas-area absolute inset-0 overflow-hidden">
         {/* The container for the BPMN canvas */}
         <div ref={containerRef} className="w-full h-full" />
         <input
@@ -235,7 +235,8 @@ export function BpmnCanvas() {
           data-testid="zoom-toolbar"
           role="toolbar"
           aria-label={t('canvas.viewControls')}
-          className="absolute bottom-4 right-24 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+          className="view-cluster absolute bottom-3 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/95 p-1 shadow-[0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur"
+          data-chrome="bottom"
         >
           <button
             onClick={handleZoomOut}
@@ -274,22 +275,16 @@ export function BpmnCanvas() {
         </div>
       </div>
 
-      {/* Official bpmn-js Properties Panel - Collapsible; the top bar holds its toggle. */}
+      {/* Official bpmn-js Properties Panel: a floating card on the right, scrollable inside; the top bar holds
+          its toggle. Hidden, it is out of the a11y tree and the layout measures skip it. */}
       <div
-        className={`
-          relative flex flex-col bg-white border-l border-slate-200 overflow-hidden
-          transition-all duration-300 ease-in-out
-          ${
-            propertiesPanelCollapsed
-              ? 'w-0 opacity-0 translate-x-full'
-              : 'w-80 opacity-100 translate-x-0'
-          }
-        `}
+        data-testid="properties-panel"
+        data-chrome="right"
+        className={`absolute bottom-3 right-3 top-16 z-20 flex w-[var(--right-w)] flex-col overflow-hidden rounded-card border border-hair bg-surface shadow-card transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
+          propertiesPanelCollapsed ? 'invisible translate-x-4 opacity-0' : 'visible translate-x-0 opacity-100'
+        }`}
       >
-        <div
-          ref={propertiesPanelRef}
-          className="w-80 min-h-0 flex-1 bg-white overflow-y-auto"
-        />
+        <div ref={propertiesPanelRef} className="min-h-0 w-full flex-1 overflow-y-auto bg-white" />
       </div>
 
       <ResetConfirmModal

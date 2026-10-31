@@ -6,7 +6,14 @@ export default {
   ],
   theme: {
     extend: {
+      // Studio Float tokens (src/index.css): the same values as CSS variables, for utility classes.
       colors: {
+        canvas: 'var(--canvas)',
+        surface: 'var(--surface)',
+        'surface-2': 'var(--surface-2)',
+        'surface-3': 'var(--surface-3)',
+        hair: 'var(--hair)',
+        'hair-2': 'var(--hair-2)',
         slate: {
           50: '#f8fafc',
           100: '#f1f5f9',
@@ -31,6 +38,22 @@ export default {
           800: '#3730a3',
           900: '#312e81',
         },
+      },
+      boxShadow: {
+        pill: 'var(--sh-pill)',
+        card: 'var(--sh-card)',
+        pop: 'var(--sh-pop)',
+      },
+      borderRadius: {
+        card: 'var(--r-card)',
+        nested: 'var(--r-nested)',
+        ctl: 'var(--r-ctl)',
+      },
+      transitionTimingFunction: {
+        float: 'var(--ease)',
+      },
+      transitionDuration: {
+        card: '200ms',
       },
     },
   },

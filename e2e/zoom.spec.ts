@@ -36,15 +36,13 @@ test('a long process opens at a readable zoom anchored at its start; Fit still s
   await expect(page.locator('g.djs-shape[data-element-id="t0"]').first()).toBeVisible();
 
   await expect.poll(() => zoomPercent(page)).toBe(60);
-  // The start of the process is on screen, clear of the palette on the left. The Assistant sheet is a column
-  // beside the canvas, so positions are measured from the canvas's own left edge.
-  const canvas = (await page.locator('.canvas-area').boundingBox())!;
+  // The start of the process is on screen, clear of the cards on the left (the Assistant card and the palette
+  // float over the full-bleed canvas) and anchored right after them.
   const palette = (await page.locator('.djs-palette').boundingBox())!;
   const start = await page.locator('g.djs-shape[data-element-id="s"]').first().boundingBox();
   expect(start).not.toBeNull();
   expect(start!.x).toBeGreaterThanOrEqual(palette.x + palette.width);
-  expect(start!.x - canvas.x).toBeGreaterThanOrEqual(80);
-  expect(start!.x - canvas.x).toBeLessThan(400);
+  expect(start!.x - (palette.x + palette.width)).toBeLessThan(300);
   // The end is off screen: the whole process does not fit at a readable size.
   const end = await page.locator('g.djs-shape[data-element-id="e"]').first().boundingBox();
   expect(end!.x).toBeGreaterThan(1280);

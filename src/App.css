@@ -1,174 +1,23 @@
-/* App styles */
-
-/* The Assistant dock: a left column in the main row. Open it is the sheet (conversation, composer docked at
-   its bottom); minimized it is a 48px rail. Its width animates, and the canvas next to it is re-measured
-   once the slide ends (BpmnCanvas). The sheet keeps its own width while the dock grows or shrinks, so its
-   content never re-wraps mid-slide. */
-.assistant-dock {
-  --sheet-w: 20rem;
+/* Shell: the slot variables every floating piece reads, and the canvas itself. A full-bleed canvas with cards
+   floating over it, 12px from the edges; the top clusters sit at the top and the slot cards start at 64px.
+   Widths and offsets come from the tokens in index.css (--edge, --gap, --top, --left-w, --right-w).
+   The pieces have their own files: styles/assistant.css (Assistant card, minimized pill, drawer),
+   styles/bpmn-chrome.css (palette, view pill, watermark, properties card skin), styles/notices.css (toasts, issues). */
+.app-main {
   --dock-ms: 180ms;
-  position: relative;
-  z-index: 20;
-  flex: none;
-  width: 3rem;
-  overflow: hidden;
-  background: #fff;
-  border-right: 1px solid rgb(226 232 240);
-  transition: width var(--dock-ms) ease;
-}
-@media (min-width: 80rem) {
-  .assistant-dock {
-    --sheet-w: 21.25rem;
-  }
-}
-@media (min-width: 90rem) {
-  .assistant-dock {
-    --sheet-w: 22.5rem;
-  }
-}
-@media (min-width: 105rem) {
-  .assistant-dock {
-    --sheet-w: 25rem;
-  }
-}
-.assistant-dock[data-open='true'] {
-  width: var(--sheet-w);
-}
-.assistant-sheet {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-  flex-direction: column;
-  width: calc(var(--sheet-w) - 1px);
-  background: #fff;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--dock-ms) ease, visibility 0s linear var(--dock-ms);
-}
-.assistant-dock[data-open='true'] .assistant-sheet {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity var(--dock-ms) ease;
-}
-.assistant-rail {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-  width: calc(3rem - 1px);
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  opacity: 1;
-  transition: opacity 120ms ease 60ms;
-}
-.assistant-dock[data-open='true'] .assistant-rail {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 80ms ease, visibility 0s linear 80ms;
 }
 
-/* Narrow (under 1024px): the dock stays a 48px rail and the sheet floats over the canvas as a drawer. */
-.assistant-scrim {
-  position: fixed;
-  inset: 3rem 0 0 0;
-  background: rgb(15 23 42 / 0.2);
-  animation: assistant-scrim-in var(--dock-ms) ease-out;
+/* The properties card on the right pushes the view pill, the watermark and the toasts left of it. */
+.bpmn-root {
+  --right-inset: 0px;
 }
-@keyframes assistant-scrim-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (max-width: 63.9375rem) {
-  .assistant-dock {
-    overflow: visible;
-  }
-  .assistant-dock[data-open='true'] {
-    width: 3rem;
-  }
-  .assistant-sheet {
-    width: min(22rem, calc(100vw - 3rem));
-    border-right: 1px solid rgb(226 232 240);
-    transform: translateX(-1rem);
-    transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease, visibility 0s linear var(--dock-ms);
-  }
-  .assistant-dock[data-open='true'] .assistant-sheet {
-    transform: none;
-    box-shadow: 0 8px 32px rgb(15 23 42 / 0.18);
-    transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .assistant-dock,
-  .assistant-sheet,
-  .assistant-rail,
-  .assistant-dock[data-open='true'] .assistant-sheet,
-  .assistant-dock[data-open='true'] .assistant-rail {
-    transition: none;
-  }
-  .assistant-scrim {
-    animation: none;
-  }
+.bpmn-root[data-props-open='true'] {
+  --right-inset: calc(var(--right-w) + var(--gap));
 }
 
-/* The canvas area is a size container: the toasts sit beside the issues card once it is wide enough. */
+/* The dotted canvas, full-bleed behind every card. */
 .canvas-area {
-  container: canvas-area / inline-size;
-}
-
-/* Notices belong to the canvas area: issues (document warnings) in one card at the top centre, toasts in a
-   column at the top right. The left inset keeps both clear of the bpmn-js palette (two columns when short).
-   On a narrow canvas the toasts sit under the issues card; from 88rem wide they move beside it. */
-.notice-layer {
-  top: 1rem;
-  right: 1rem;
-  left: 5.5rem;
-  /* Stays above the view cluster at the bottom right; a crowded toast column scrolls inside this box
-     instead of growing over it. */
-  bottom: 5rem;
-}
-@media (max-height: 790px) {
-  .notice-layer {
-    left: 7.5rem;
-  }
-}
-.notice-issues {
-  max-width: 32.5rem;
-  flex-shrink: 0;
-}
-.notice-toasts {
-  max-width: 22.5rem;
-  min-height: 0;
-  max-height: 100%;
-  align-self: flex-end;
-}
-.notice-toasts:empty {
-  display: none;
-}
-@container canvas-area (min-width: 88rem) {
-  .notice-toasts {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
-}
-@keyframes notice-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-.notice-in {
-  animation: notice-in 150ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .notice-in {
-    animation: none;
-  }
-}
-
-/* The bpmn.io watermark shares its baseline with the view cluster beside it. */
-.bjs-container .bjs-powered-by {
-  bottom: 26px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 20px 20px;
 }

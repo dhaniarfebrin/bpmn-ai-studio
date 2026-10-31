@@ -16,7 +16,7 @@ import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/
 import { t } from '@/i18n';
 import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, READABLE_MIN_SCALE, fitViewbox } from '@/lib/fitViewport';
-import type { Box } from '@/lib/fitViewport';
+import type { Box, Insets } from '@/lib/fitViewport';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
@@ -172,27 +172,51 @@ export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void
       (): { inner: Box; outer: { width: number; height: number } };
       (box: Box): void;
     };
+    getContainer?: () => Element;
   }>(modeler as ModelerLike, 'canvas');
   const { inner, outer } = canvas.viewbox();
-  const box = fitViewbox(inner, outer, { ...CANVAS_INSETS, left: leftInset() }, 1, minScale);
+  const box = fitViewbox(inner, outer, measureInsets(canvas.getContainer?.()), 1, minScale);
   if (box) canvas.viewbox(box);
 }
 
-// The palette folds into two columns on a short canvas and then reaches past the fixed left inset.
-function leftInset(): number {
-  const palette = document.querySelector('.djs-palette');
-  const host = palette?.parentElement;
-  if (!palette || !host) return CANVAS_INSETS.left;
-  const reach = palette.getBoundingClientRect().right - host.getBoundingClientRect().left;
-  return Math.max(CANVAS_INSETS.left, Math.ceil(reach) + 16);
+// The canvas is full-bleed and the app's chrome floats over it as cards (`data-chrome`: left = the Assistant
+// and the minimized button, right = the properties card, top = the top bar's pills, bottom = the view cluster),
+// plus the bpmn-js palette and the watermark. A fit keeps the diagram clear of whatever is showing now.
+const FIT_GAP = 16;
+const isShown = (el: Element) => {
+  const style = getComputedStyle(el);
+  return style.visibility !== 'hidden' && style.display !== 'none';
+};
+
+export function measureInsets(container: Element | undefined): Insets {
+  const area = container?.getBoundingClientRect();
+  if (!container || !area || !(area.width > 0) || !(area.height > 0)) return CANVAS_INSETS;
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const take = (el: Element, side: keyof Insets) => {
+    if (!isShown(el)) return;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    const reach =
+      side === 'left' ? r.right - area.left : side === 'right' ? area.right - r.left : side === 'top' ? r.bottom - area.top : area.bottom - r.top;
+    insets[side] = Math.max(insets[side], reach + FIT_GAP);
+  };
+  document.querySelectorAll('[data-chrome]').forEach((el) => take(el, el.getAttribute('data-chrome') as keyof Insets));
+  document.querySelectorAll('.djs-palette').forEach((el) => take(el, 'left'));
+  document.querySelectorAll('.bjs-powered-by').forEach((el) => take(el, 'bottom'));
+  // Never closer to an edge than the static floor for the notices at the top and the side margin.
+  return {
+    top: Math.max(insets.top, CANVAS_INSETS.top),
+    right: Math.max(insets.right, 32),
+    bottom: Math.max(insets.bottom, CANVAS_INSETS.bottom),
+    left: Math.max(insets.left, 32),
+  };
 }
 
-// Floating chrome that sits over the canvas: palette, watermark, view cluster and notices.
-// The Assistant sheet and the properties panel are columns beside the canvas, not over it.
+// Chrome that floats over the canvas: the cards (`data-chrome`), the palette, the watermark and the toasts.
 const CHROME_SELECTORS = [
+  '[data-chrome]',
   '.djs-palette',
   '.bjs-powered-by',
-  '[data-testid="zoom-toolbar"]',
   '[data-testid="notice-stack"] > *',
 ];
 // Pools and lanes fill the whole drawing area, so they are not "an element under the chrome".
@@ -208,7 +232,7 @@ export function refitIfCovered(modeler: unknown): boolean {
   const m = modeler as ModelerLike;
   const canvas = service<{ getGraphics: (element: unknown) => Element | undefined }>(m, 'canvas');
   const chrome = CHROME_SELECTORS.flatMap((selector) =>
-    [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()),
+    [...document.querySelectorAll(selector)].filter(isShown).map((el) => el.getBoundingClientRect()),
   ).filter((rect) => rect.width > 0 && rect.height > 0);
   const covered = (service<{ getAll: () => { type?: string }[] }>(m, 'elementRegistry'))
     .getAll()

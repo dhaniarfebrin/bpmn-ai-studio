@@ -1,0 +1,102 @@
+/* The Assistant dock: a floating card on the left (or a small card when minimized), and the scrim of the
+   narrow-screen drawer. Owned by the Assistant (AssistantSheet, Composer, chat components). */
+
+/* Where the palette starts, owned here because it depends on the Assistant: 16px right of the open card.
+   Minimized, it sits right of the small card for now; with the minimized pill (plan-3) it moves to the
+   edge, below the pill, by --palette-shift (the palette centres itself at 50% + the shift).
+   Under 1024px the Assistant is a drawer, so only the minimized value applies. */
+.app-main {
+  --palette-left: 4.5rem;
+  --palette-shift: 0px;
+}
+@media (min-width: 64rem) {
+  .app-main:has(.assistant-dock[data-open='true']) {
+    --palette-left: calc(var(--edge) + var(--left-w) + 16px);
+  }
+}
+
+/* The dock only positions its cards: it takes no clicks itself. */
+.assistant-dock {
+  position: absolute;
+  inset: var(--top) auto var(--edge) var(--edge);
+  z-index: 20;
+  width: var(--left-w);
+  pointer-events: none;
+}
+.assistant-sheet,
+.assistant-rail {
+  pointer-events: auto;
+  border: 1px solid rgb(226 232 240 / 0.8);
+  background: #fff;
+  box-shadow: 0 8px 30px rgb(15 23 42 / 0.1);
+}
+.assistant-sheet {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-0.75rem);
+  transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease, visibility 0s linear var(--dock-ms);
+}
+.assistant-dock[data-open='true'] .assistant-sheet {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease;
+}
+/* Minimized: a small floating card with two round buttons, like Stitch's chat button. */
+.assistant-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  opacity: 1;
+  transition: opacity 120ms ease 60ms;
+}
+.assistant-dock[data-open='true'] .assistant-rail {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms ease, visibility 0s linear 80ms;
+}
+
+/* Narrow (under 1024px): the Assistant card floats over the canvas, with a scrim. */
+.assistant-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 23 42 / 0.2);
+  pointer-events: auto;
+  animation: assistant-scrim-in var(--dock-ms) ease-out;
+}
+@keyframes assistant-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 63.9375rem) {
+  .assistant-dock {
+    width: min(22rem, calc(100vw - 1.5rem));
+  }
+  .assistant-dock[data-open='true'] .assistant-sheet {
+    box-shadow: 0 12px 40px rgb(15 23 42 / 0.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-sheet,
+  .assistant-rail,
+  .assistant-dock[data-open='true'] .assistant-sheet,
+  .assistant-dock[data-open='true'] .assistant-rail {
+    transition: none;
+  }
+  .assistant-scrim {
+    animation: none;
+  }
+}

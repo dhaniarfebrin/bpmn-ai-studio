@@ -33,8 +33,8 @@ const RAIL_BUTTON =
   'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 /**
- * The Assistant: a left column that holds the conversation with the composer docked at its bottom.
- * Minimized, it is a 48px rail with two buttons (open, ask). Below 1024px it is a drawer over the canvas.
+ * The Assistant: a floating card on the left that holds the conversation with the composer docked at its bottom.
+ * Minimized, it is a small floating card with two buttons (open, ask). Below 1024px it is a drawer over the canvas.
  */
 export function AssistantSheet({
   open,
@@ -77,7 +77,7 @@ export function AssistantSheet({
     >
       {narrow && open && <div className="assistant-scrim" onClick={close} aria-hidden="true" data-testid="assistant-scrim" />}
 
-      <nav className="assistant-rail" aria-label={t('chat.rail')} data-testid="assistant-rail">
+      <nav className="assistant-rail" aria-label={t('chat.rail')} data-testid="assistant-rail" data-chrome="left">
         <button
           ref={railOpenRef}
           type="button"
@@ -114,6 +114,7 @@ export function AssistantSheet({
         role="region"
         aria-label={t('chat.assistant')}
         data-testid="assistant-panel"
+        data-chrome="left"
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || event.defaultPrevented || forced) return;
           event.stopPropagation();
@@ -121,7 +122,7 @@ export function AssistantSheet({
         }}
         className="assistant-sheet"
       >
-        <header className="flex h-12 flex-shrink-0 items-center justify-between pl-4 pr-3">
+        <header className="flex h-12 flex-shrink-0 items-center justify-between pl-5 pr-3">
           <h2 className="text-[15px] font-semibold leading-6 text-slate-900">{t('chat.assistant')}</h2>
           {!forced && (
             <button

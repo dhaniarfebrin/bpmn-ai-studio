@@ -143,7 +143,7 @@ export function Composer({
       {/* One rounded container: borderless input on top, a row of small ghost controls underneath. */}
       <form
         onSubmit={onSubmit}
-        className="rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow focus-within:border-indigo-300 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.12)] motion-reduce:transition-none"
+        className="rounded-2xl border border-slate-200/80 bg-slate-50 transition-shadow focus-within:border-indigo-300 focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.12)] motion-reduce:transition-none"
       >
         {attachment && (
           <div className="px-3 pt-3">

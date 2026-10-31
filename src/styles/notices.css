@@ -1,0 +1,53 @@
+/* Notices belong to the canvas area: issues (document warnings) in one card at the top centre, toasts in a
+   column at the top right. Owned by the notice system (notices.tsx, IssuesChip, the toasts). */
+
+/* The canvas area is a size container: the toasts sit beside the issues card once it is wide enough. */
+.canvas-area {
+  container: canvas-area / inline-size;
+}
+
+/* The left inset keeps both clear of the bpmn-js palette (two columns when short).
+   On a narrow canvas the toasts sit under the issues card; from 88rem wide they move beside it. */
+.notice-layer {
+  top: 4rem;
+  right: calc(var(--right-inset, 0px) + 1rem);
+  /* Right of the palette, which itself sits right of the Assistant card. */
+  left: calc(var(--palette-left, 4rem) + 7.5rem);
+  /* Stays above the view cluster at the bottom right; a crowded toast column scrolls inside this box
+     instead of growing over it. */
+  bottom: 5rem;
+}
+.notice-issues {
+  max-width: 32.5rem;
+  flex-shrink: 0;
+}
+.notice-toasts {
+  max-width: 22.5rem;
+  min-height: 0;
+  max-height: 100%;
+  align-self: flex-end;
+}
+.notice-toasts:empty {
+  display: none;
+}
+@container canvas-area (min-width: 100rem) {
+  .notice-toasts {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.notice-in {
+  animation: notice-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-in {
+    animation: none;
+  }
+}

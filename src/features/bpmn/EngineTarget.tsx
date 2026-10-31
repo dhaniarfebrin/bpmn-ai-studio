@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { ChevronDown, CircleHelp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import { placeholderItems } from '@/lib/enginePlaceholders';
@@ -50,8 +50,9 @@ export function EngineTarget() {
 
   return (
     <>
-      <div className="flex items-center gap-2 text-sm" data-testid="engine-target">
-        <label htmlFor="engine-target-select" className="text-slate-500">
+      {/* Looks like the other cluster buttons: "Engine" in grey, the engine, a chevron; the native select fills the right part. */}
+      <div className="fl-btn gap-2 pr-0 pl-[10px] focus-within:shadow-[0_0_0_2px_var(--accent-2)]" data-testid="engine-target">
+        <label htmlFor="engine-target-select" className="text-slate-400" title={t('target.help')}>
           {t('target.label')}
         </label>
         <div className="relative">
@@ -61,7 +62,7 @@ export function EngineTarget() {
             disabled={assistantBusy || !canvasReady}
             onChange={(event) => void onChange(event)}
             title={assistantBusy ? t('canvas.lockedWhileBusy') : t(`target.hint.${current}`)}
-            className="h-8 appearance-none rounded-lg border border-transparent bg-transparent py-0 pl-2 pr-7 font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-8 cursor-pointer appearance-none border-0 bg-transparent py-0 pl-0 pr-8 [field-sizing:content] font-[inherit] text-[length:inherit] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             {TARGETS.map((target) => (
               <option key={target} value={target}>
@@ -69,11 +70,8 @@ export function EngineTarget() {
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
         </div>
-        <span title={t('target.help')} aria-label={t('target.help')} className="text-slate-400">
-          <CircleHelp className="h-4 w-4" />
-        </span>
       </div>
 
       {blocked && (

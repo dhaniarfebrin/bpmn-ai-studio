@@ -1,0 +1,63 @@
+/* The chrome drawn over the bpmn-js canvas: the palette pill, the view pill, the watermark, the properties card
+   skin, the context pad and the selection ring. Owned by the diagram canvas (BpmnCanvas). */
+
+/* The bpmn-js palette is a floating rounded pill: lighter icons, one size, ghost entries. */
+.app-main .djs-palette {
+  --palette-entry-color: rgb(71 85 105);
+  --palette-entry-hover-color: rgb(15 23 42);
+  --palette-separator-color: rgb(226 232 240);
+  top: 4rem;
+  left: var(--palette-left);
+  width: 3.5rem;
+  padding: 0.25rem 0.25rem 0.375rem;
+  border: 1px solid rgb(226 232 240 / 0.8);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
+  backdrop-filter: blur(8px);
+  transition: left var(--dock-ms) ease;
+}
+.app-main .djs-palette.two-column.open {
+  width: 6.25rem;
+}
+.app-main .djs-palette .entry {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0.125rem;
+  border-radius: 0.625rem;
+  font-size: 1.25rem;
+  line-height: 2.5rem;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.app-main .djs-palette .entry:hover {
+  background: rgb(241 245 249);
+}
+.app-main .djs-palette .highlighted-entry {
+  background: rgb(238 242 255);
+}
+.app-main .djs-palette .separator {
+  margin: 0.25rem 0.5rem;
+  padding-top: 0;
+}
+
+.view-cluster {
+  right: calc(var(--right-inset) + 6rem);
+  transition: right var(--dock-ms, 180ms) ease;
+}
+
+/* The bpmn.io watermark shares its baseline with the view cluster beside it. */
+.bpmn-root .bjs-container .bjs-powered-by {
+  /* bpmn-js positions the watermark inline, so these need !important */
+  bottom: 22px !important;
+  right: calc(var(--right-inset) + 15px) !important;
+  transition: right var(--dock-ms, 180ms) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-main .djs-palette,
+  .app-main .djs-palette .entry,
+  .view-cluster,
+  .bpmn-root .bjs-container .bjs-powered-by {
+    transition: none;
+  }
+}

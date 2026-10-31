@@ -5,21 +5,21 @@ import {
   Download,
   FileCode2,
   FileImage,
-  FolderOpen,
   ImageDown,
-  MessageSquareText,
+  MessageSquare,
   PanelRight,
   Settings,
   Upload,
 } from 'lucide-react';
+import { IssuesChip } from '@/components/IssuesChip';
 import { EngineTarget } from '@/features/bpmn/EngineTarget';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
-// One look for every control in the bar: 32px, ghost until hover, 16px icon.
-const BAR_BUTTON =
-  'inline-flex h-8 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-600';
+// The bar floats: each cluster is a pill on the canvas (hairline, soft shadow), not a bar across the screen.
+// Every control is an `fl-btn` (32px, ghost until hover, 16px icon); the look lives in styles/float.css.
+const PILL = 'fl-pill pointer-events-auto';
 const ICON = 'h-4 w-4 shrink-0';
 
 interface TopBarProps {
@@ -35,7 +35,21 @@ function Label({ children }: { children: ReactNode }) {
 }
 
 function Divider() {
-  return <div className="mx-1 h-4 w-px shrink-0 bg-slate-200" aria-hidden="true" />;
+  return <div className="fl-sep" aria-hidden="true" />;
+}
+
+// The app mark: a small indigo tile with a spark, as in the mockup.
+function Mark() {
+  return (
+    <div
+      className="ml-px mr-1 flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.15)]"
+      aria-hidden="true"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff">
+        <path d="M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3z" />
+      </svg>
+    </div>
+  );
 }
 
 function ExportMenu() {
@@ -72,7 +86,7 @@ function ExportMenu() {
         type="button"
         onClick={() => setOpen((value) => !value)}
         disabled={!canvasReady}
-        className={`${BAR_BUTTON} ${open ? 'bg-slate-100 text-slate-900' : ''}`}
+        className="fl-btn"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('topbar.export')}
@@ -80,13 +94,13 @@ function ExportMenu() {
       >
         <Download className={ICON} />
         <Label>{t('topbar.export')}</Label>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <ChevronDown className="-ml-0.5 h-3.5 w-3.5 shrink-0" />
       </button>
       {open && (
         <div
           role="menu"
           aria-label={t('topbar.export')}
-          className="absolute right-0 top-full z-40 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
+          className="absolute right-0 top-full z-40 mt-2 w-48 rounded-nested border border-hair bg-surface p-1 shadow-pop"
         >
           {items.map(({ label, icon: Icon, run }) => (
             <button
@@ -97,9 +111,9 @@ function ExportMenu() {
                 setOpen(false);
                 void run();
               }}
-              className="flex h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="flex h-8 w-full items-center gap-2 rounded-ctl px-2 text-left text-[13.5px] text-slate-600 hover:bg-surface-3 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              <Icon className={`${ICON} text-slate-500`} />
+              <Icon className={ICON} />
               {label}
             </button>
           ))}
@@ -109,7 +123,7 @@ function ExportMenu() {
   );
 }
 
-/** The solid top bar: document on the left (name, engine), file and app actions on the right. */
+/** The floating top clusters: the document on the left (name, engine, issues), file and app actions on the right. */
 export function TopBar({
   diagramName,
   feedbackEnabled,
@@ -125,70 +139,79 @@ export function TopBar({
 
   return (
     <header
-      className="relative z-[45] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4"
+      className="pointer-events-none absolute inset-x-0 top-0 z-[45] flex h-16 items-start justify-between gap-2 p-3"
       data-testid="app-header"
     >
-      {/* Takes what the right group leaves and clips there, so a phone-width bar never lets the engine picker cover a button. */}
-      <div className="-ml-1 flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden pl-1">
+      {/* Takes what the right pills leave and clips there, so a phone-width bar never lets the engine picker cover a button. */}
+      <div className={`${PILL} min-w-0 overflow-hidden`} data-chrome="top">
+        <Mark />
         <button
           type="button"
           onClick={onOpenDiagrams}
-          className={`${BAR_BUTTON} min-w-0 max-w-64 text-slate-800`}
+          className="fl-btn min-w-0 max-w-64"
           aria-label={t('app.openDiagrams')}
           title={t('app.openDiagrams')}
         >
-          <FolderOpen className={`${ICON} text-slate-500`} />
-          <span className="truncate">{diagramName}</span>
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <span className="truncate text-sm font-semibold text-slate-900">{diagramName}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
         </button>
         <Divider />
         <EngineTarget />
+        <IssuesChip />
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={canvasActions.openImport}
-          disabled={assistantBusy || !canvasReady}
-          className={BAR_BUTTON}
-          title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.import')}
-          aria-label={t('canvas.import')}
-        >
-          <Upload className={ICON} />
-          <Label>{t('topbar.import')}</Label>
-        </button>
-        <ExportMenu />
-        <Divider />
-        {feedbackEnabled && (
+      <div className="flex shrink-0 gap-2">
+        <div className={PILL} data-chrome="top">
           <button
             type="button"
-            onClick={onOpenFeedback}
-            className={BAR_BUTTON}
-            aria-label={t('feedback.open')}
-            title={t('feedback.open')}
+            onClick={canvasActions.openImport}
+            disabled={assistantBusy || !canvasReady}
+            className="fl-btn"
+            title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.import')}
+            aria-label={t('canvas.import')}
           >
-            <MessageSquareText className={ICON} />
+            <Upload className={ICON} />
+            <Label>{t('topbar.import')}</Label>
           </button>
-        )}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className={BAR_BUTTON}
-          aria-label={t('app.openSettings')}
-          title={t('app.openSettings')}
-        >
-          <Settings className={ICON} />
-        </button>
-        <button
-          type="button"
-          onClick={togglePropertiesPanel}
-          className={`${BAR_BUTTON} ${propertiesCollapsed ? '' : 'bg-slate-100 text-slate-900'}`}
-          title={propertiesCollapsed ? t('canvas.showProperties') : t('canvas.hideProperties')}
-          aria-label={propertiesCollapsed ? t('canvas.showPropertiesPanel') : t('canvas.hidePropertiesPanel')}
-        >
-          <PanelRight className={ICON} />
-          <Label>{t('topbar.properties')}</Label>
-        </button>
+          <ExportMenu />
+        </div>
+
+        <div className={PILL} data-chrome="top">
+          {feedbackEnabled && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              className="fl-btn icon"
+              aria-label={t('feedback.open')}
+              title={t('feedback.open')}
+            >
+              <MessageSquare className={ICON} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="fl-btn icon"
+            aria-label={t('app.openSettings')}
+            title={t('app.openSettings')}
+          >
+            <Settings className={ICON} />
+          </button>
+        </div>
+
+        <div className={PILL} data-chrome="top">
+          <button
+            type="button"
+            onClick={togglePropertiesPanel}
+            className={`fl-btn ${propertiesCollapsed ? '' : 'on'}`}
+            title={propertiesCollapsed ? t('canvas.showProperties') : t('canvas.hideProperties')}
+            aria-label={propertiesCollapsed ? t('canvas.showPropertiesPanel') : t('canvas.hidePropertiesPanel')}
+            aria-pressed={!propertiesCollapsed}
+          >
+            <PanelRight className={ICON} />
+            <Label>{t('topbar.properties')}</Label>
+          </button>
+        </div>
       </div>
     </header>
   );

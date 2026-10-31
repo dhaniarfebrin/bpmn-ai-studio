@@ -85,6 +85,14 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: t('canvas.hidePropertiesPanel') })).toBeTruthy();
   });
 
+  it('reports whether the properties panel is open on its toggle', () => {
+    mount();
+    const toggle = screen.getByRole('button', { name: t('canvas.showPropertiesPanel') });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: t('canvas.hidePropertiesPanel') }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('hides Feedback without a form link', () => {
     render(
       <BpmnModelerProvider>
