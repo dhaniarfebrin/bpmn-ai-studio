@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openApp, send, submit } from './helpers';
+import { MOCK_BASE_URL, chatLength, importCoverage, openApp, send, submit, waitAssistant } from './helpers';
 
 // Regression for the layout audit: floating chrome must never cover other chrome. Every check measures
 // real geometry (getBoundingClientRect / elementFromPoint), so a restyled overlay that overlaps fails.
@@ -35,6 +35,7 @@ const SELECTORS = {
   header: '[data-testid="app-header"]',
   promptCard: '[data-testid="prompt-card"]',
   assistant: '[data-testid="assistant-panel"]',
+  assistantToggle: '[data-testid="assistant-toggle"]',
   enginePill: '[data-testid="engine-target"] > div:first-child',
   blockedAlert: '[data-testid="engine-target-blocked"]',
   placeholderSummary: '[data-testid="placeholder-summary"]',
@@ -45,7 +46,7 @@ const SELECTORS = {
 
 const NOTICES = ['enginePill', 'blockedAlert', 'placeholderSummary', 'importBanner', 'toast', 'backupReminder'];
 // What a notice may never cover: the canvas chrome and the chat.
-const FIXED_CHROME = ['palette', 'watermark', 'zoomToolbar', 'header', 'promptCard', 'assistant'];
+const FIXED_CHROME = ['palette', 'watermark', 'zoomToolbar', 'header', 'promptCard', 'assistant', 'assistantToggle'];
 
 const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -100,6 +101,27 @@ async function openProperties(page: Page) {
   await page.waitForTimeout(700);
 }
 
+// The content box of the canvas overlay: where the chat lays itself out, inside the side padding.
+async function overlayContent(page: Page) {
+  return page.getByTestId('canvas-overlay').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return { left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight) };
+  });
+}
+
+// The composer footer must hold all its controls inside its own box.
+async function footerFits(page: Page) {
+  return page.getByTestId('composer-footer').evaluate((footer) => {
+    const box = footer.getBoundingClientRect();
+    const outside = [...footer.querySelectorAll('button, select')].filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5);
+    }).length;
+    return { overflow: footer.scrollWidth - footer.clientWidth, outside };
+  });
+}
+
 async function generate(page: Page) {
   await submit(page, 'Create a simple approval process');
   await expect(page.getByRole('button', { name: 'Collapse panel' })).toBeVisible();
@@ -140,10 +162,10 @@ for (const viewport of VIEWPORTS) {
         await shot(page, `assistant-${withProperties ? 'props' : 'plain'}`);
 
         const rects = await measure(page);
-        for (const name of ['assistant', 'promptCard', 'palette', 'zoomToolbar', 'watermark']) {
+        for (const name of ['assistant', 'assistantToggle', 'promptCard', 'palette', 'zoomToolbar', 'watermark']) {
           expect(rects[name], `${name} is visible`).toBeTruthy();
         }
-        expect(overlaps(rects, ['assistant', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
+        expect(overlaps(rects, ['assistant', 'assistantToggle', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
         expect(rects.promptCard.x, 'prompt card right of the palette').toBeGreaterThan(rects.palette.x + rects.palette.w);
         // The prompt card sits in the canvas area, not the viewport: it stays left of the toolbar.
         expect(rects.promptCard.x + rects.promptCard.w, 'prompt card left of the toolbar').toBeLessThan(rects.zoomToolbar.x);
@@ -152,6 +174,66 @@ for (const viewport of VIEWPORTS) {
         await expect.poll(() => onTop(page.locator('.djs-palette .entry').first())).toBe(true);
         await expect.poll(() => onTop(page.locator('.djs-palette .entry').last())).toBe(true);
         await expect.poll(() => onTop(page.getByRole('button', { name: 'Collapse panel' }))).toBe(true);
+      });
+
+      test(`composer stays centred and fixed, the assistant sits in the bottom-left corner, ${state}`, async ({ page }) => {
+        await openApp(page);
+        if (withProperties) await openProperties(page);
+        const card = page.getByTestId('prompt-card');
+        const box = async () => (await card.boundingBox())!;
+        const same = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => {
+          for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[key] - b[key]), key).toBeLessThanOrEqual(1);
+        };
+        const before = await box();
+        await expect(page.getByTestId('assistant-toggle')).toHaveCount(0);
+
+        await generate(page);
+        await shot(page, `composer-open-${withProperties ? 'props' : 'plain'}`);
+        const content = await overlayContent(page);
+        const rects = await measure(page);
+        const open = await box();
+        console.log(`[geometry ${viewport.width}x${viewport.height} ${withProperties ? 'props' : 'plain'}] card=${JSON.stringify(open)} toggle=${JSON.stringify(rects.assistantToggle)} panel=${JSON.stringify(rects.assistant)} content=${JSON.stringify(content)}`);
+
+        // a) centred in the overlay content box.
+        expect(Math.abs(open.x + open.width / 2 - (content.left + content.right) / 2), 'card centre vs overlay centre').toBeLessThanOrEqual(1);
+        // b) the same box before the first message, with the panel open and collapsed.
+        same(open, before);
+        // c) the toggle is in the corner, clear of the card.
+        expect(rects.assistantToggle, 'toggle is visible').toBeTruthy();
+        expect(rects.assistantToggle.x + rects.assistantToggle.w + 16, 'toggle clear of the card').toBeLessThanOrEqual(rects.promptCard.x);
+        expect(Math.abs(rects.assistantToggle.x - content.left), 'toggle at the left edge').toBeLessThanOrEqual(1);
+        // d) the open panel sits above the toggle and the card, at the same left edge.
+        expect(rects.assistant.y + rects.assistant.h, 'panel above the card').toBeLessThanOrEqual(Math.min(rects.promptCard.y, rects.assistantToggle.y));
+        expect(Math.abs(rects.assistant.x - content.left), 'panel at the left edge').toBeLessThanOrEqual(1);
+
+        // f) Escape collapses the panel, keeps the focus on the toggle and flips aria-expanded.
+        const toggle = page.getByTestId('assistant-toggle');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await page.getByRole('button', { name: 'Collapse panel' }).focus();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('assistant-panel')).toHaveCount(0);
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(toggle).toBeFocused();
+        await shot(page, `composer-closed-${withProperties ? 'props' : 'plain'}`);
+        same(await box(), before);
+        const closed = await measure(page);
+        expect(closed.assistantToggle.x + closed.assistantToggle.w + 16).toBeLessThanOrEqual(closed.promptCard.x);
+        expect(overlaps(closed, ['assistantToggle', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
+        await toggle.click();
+        await expect(page.getByTestId('assistant-panel')).toBeVisible();
+        same(await box(), before);
+      });
+
+      test(`composer footer holds its controls, ${state}`, async ({ page }) => {
+        await openApp(page);
+        await importCoverage(page);
+        await send(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+        await expect(page.getByTestId('prompt-card').getByRole('button', { name: /^Undo last AI change/ })).toBeVisible();
+        await expect(page.getByTestId('assistant-toggle')).toBeVisible();
+        if (withProperties) await openProperties(page);
+        const fit = await footerFits(page);
+        expect(fit.overflow, 'footer overflows its box').toBeLessThanOrEqual(0);
+        expect(fit.outside, 'footer controls outside its box').toBe(0);
       });
 
       test(`reset button is clickable, ${state}`, async ({ page }) => {
@@ -192,7 +274,7 @@ for (const viewport of VIEWPORTS) {
         });
         expect(covered, 'watermark points covered by another element').toBe(0);
         const rects = await measure(page);
-        expect(overlaps(rects, ['watermark'], ['promptCard', 'assistant', 'zoomToolbar', 'header'])).toEqual([]);
+        expect(overlaps(rects, ['watermark'], ['promptCard', 'assistant', 'assistantToggle', 'zoomToolbar', 'header'])).toEqual([]);
       });
     }
 
@@ -281,7 +363,7 @@ for (const viewport of VIEWPORTS) {
       expect(rects.importBanner, 'import banner is visible').toBeTruthy();
       expect(overlaps(rects, NOTICES)).toEqual([]);
       expect(overlaps(rects, NOTICES, FIXED_CHROME)).toEqual([]);
-      expect(overlaps(rects, ['assistant', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
+      expect(overlaps(rects, ['assistant', 'assistantToggle', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
     });
 
     test('dismiss controls are unambiguous and the API error banner can be closed', async ({ page }) => {
@@ -344,5 +426,48 @@ test.describe('properties panel keeps the zoom the user chose', () => {
     const closed = await read();
     expect(closed.zoom).toBe(before.zoom);
     expect(Math.abs(closed.box.x - before.box.x)).toBeLessThan(1);
+  });
+});
+
+test.describe('composer footer in Indonesian', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, locale: 'id-ID' });
+
+  test('holds its controls with the properties panel open', async ({ page }) => {
+    await page.addInitScript((baseUrl) => {
+      localStorage.setItem(
+        'bpmn-ai-storage',
+        JSON.stringify({
+          state: {
+            provider: 'router',
+            apiKey: 'test-key',
+            isConfigured: true,
+            hasAcknowledgedPrivacy: true,
+            propertiesPanelCollapsed: true,
+            availableModels: [],
+            routerBaseUrl: baseUrl,
+            routerModels: [{ id: 'mock', label: 'Mock' }],
+          },
+          version: 0,
+        }),
+      );
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }, MOCK_BASE_URL);
+    await page.goto('/');
+    const prompt = page.locator('textarea[placeholder^="Jelaskan"]');
+    await expect(prompt).toBeVisible();
+    await page.selectOption('#model-float', 'mock');
+    await importCoverage(page);
+    const before = await chatLength(page);
+    await prompt.fill("Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
+    await prompt.press('Enter');
+    await waitAssistant(page, before);
+    await expect(page.getByTestId('prompt-card').getByRole('button', { name: /^Batalkan perubahan AI/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Tampilkan Panel Properti' }).click();
+    await expect(page.locator('.bio-properties-panel').first()).toBeVisible();
+    await page.waitForTimeout(700);
+    const fit = await footerFits(page);
+    expect(fit.overflow, 'footer overflows its box').toBeLessThanOrEqual(0);
+    expect(fit.outside, 'footer controls outside its box').toBe(0);
   });
 });
