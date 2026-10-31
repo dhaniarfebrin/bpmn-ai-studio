@@ -90,7 +90,11 @@ export function EngineTarget() {
       )}
 
       {items.length > 0 && (
-        <Notice slot="issue" order={2}>
+        <Notice
+          slot="issue"
+          order={2}
+          label={items.length === 1 ? t('placeholder.chipOne') : t('placeholder.chip', { n: items.length })}
+        >
           <IssueSection
             testId="placeholder-summary"
             title={items.length === 1 ? t('placeholder.summaryOne') : t('placeholder.summary', { n: items.length })}
@@ -99,12 +103,12 @@ export function EngineTarget() {
               type="button"
               onClick={() => setListOpen((open) => !open)}
               aria-expanded={listOpen}
-              className="mt-0.5 rounded font-medium text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="issue-link"
             >
               {listOpen ? t('placeholder.hide') : t('placeholder.show')}
             </button>
             {listOpen && (
-              <ul className="mt-1 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-4" data-testid="placeholder-list">
+              <ul className="issue-list" data-testid="placeholder-list">
                 {items.map((item) => (
                   <li key={item.id}>
                     {item.name} ({item.kinds.map((kind) => t(`placeholder.kind.${kind}` as 'placeholder.kind.timer')).join(', ')})

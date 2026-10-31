@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
+import { IssuesChip } from './IssuesChip';
 import { IssueSection, Notice, NoticeCard, NoticeProvider, NoticeSlots } from './notices';
 
 afterEach(cleanup);
@@ -38,27 +39,65 @@ describe('notices', () => {
     expect(screen.getByRole('button', { name: 'Dismiss second' })).toBeDefined();
   });
 
-  it('hides the issues card when it has no sections and folds and unfolds it', () => {
+  it('hides the issues popover and chip when there are no sections, and the chip folds and unfolds the popover', () => {
     const { rerender } = render(
       <NoticeProvider>
+        <IssuesChip />
         <NoticeSlots />
       </NoticeProvider>,
     );
     expect(screen.getByTestId('issues-banner').hidden).toBe(true);
+    expect(screen.queryByTestId('issues-chip')).toBeNull();
 
     rerender(
       <NoticeProvider>
+        <IssuesChip />
         <NoticeSlots />
         <Notice slot="issue" order={1}>
           <IssueSection testId="issue-a" title="First" />
         </Notice>
       </NoticeProvider>,
     );
-    const toggle = screen.getByRole('button', { name: t('issues.collapse') });
+    const chip = screen.getByTestId('issues-chip');
+    expect(chip.textContent).toBe(t('issues.title', { n: 1 }));
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByTestId('issues-banner').hidden).toBe(false);
-    fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: t('issues.expand') }).getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: t('issues.collapse') }));
+    expect(screen.getByTestId('issues-banner').hidden).toBe(true);
+    expect(chip.getAttribute('aria-expanded')).toBe('false');
     // Folded, the section stays mounted so its own state survives.
     expect(screen.getByTestId('issue-a')).toBeDefined();
+    fireEvent.click(chip);
+    expect(screen.getByTestId('issues-banner').hidden).toBe(false);
+  });
+
+  it('names the chip after the only issue when that issue has a label, and opens the popover again for a new issue', () => {
+    const { rerender } = render(
+      <NoticeProvider>
+        <IssuesChip />
+        <NoticeSlots />
+        <Notice slot="issue" order={1} label="2 placeholders">
+          <IssueSection testId="issue-a" title="First" />
+        </Notice>
+      </NoticeProvider>,
+    );
+    expect(screen.getByTestId('issues-chip').textContent).toBe('2 placeholders');
+    fireEvent.click(screen.getByTestId('issues-chip'));
+    expect(screen.getByTestId('issues-banner').hidden).toBe(true);
+
+    rerender(
+      <NoticeProvider>
+        <IssuesChip />
+        <NoticeSlots />
+        <Notice slot="issue" order={1} label="2 placeholders">
+          <IssueSection testId="issue-a" title="First" />
+        </Notice>
+        <Notice slot="issue" order={2}>
+          <IssueSection testId="issue-b" title="Second" />
+        </Notice>
+      </NoticeProvider>,
+    );
+    expect(screen.getByTestId('issues-chip').textContent).toBe(t('issues.title', { n: 2 }));
+    expect(screen.getByTestId('issues-banner').hidden).toBe(false);
   });
 });

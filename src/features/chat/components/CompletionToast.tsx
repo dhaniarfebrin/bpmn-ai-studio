@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import type { CompletionNotice } from '../types';
-import { Button } from '@/components/ui/button';
-import { NoticeCard } from '@/components/notices';
+import { NoticeAction, NoticeCard } from '@/components/notices';
 import { useT } from '@/i18n';
 
 interface CompletionToastProps {
@@ -75,13 +74,11 @@ export function CompletionToast({ notice, onDismiss, assistantOpen = true, onOpe
       onDismiss={onDismiss}
       action={
         showReply && onOpenAssistant ? (
-          <Button size="sm" variant="secondary" className="h-8 rounded-lg" onClick={onOpenAssistant}>
-            {t('chat.toastView')}
-          </Button>
+          <NoticeAction onClick={onOpenAssistant}>{t('chat.toastView')}</NoticeAction>
         ) : undefined
       }
     >
-      {showReply && notice.detail && <p className="line-clamp-3">{notice.detail}</p>}
+      {showReply && notice.detail && <span className="snack-reply">{notice.detail}</span>}
     </NoticeCard>
   );
 }

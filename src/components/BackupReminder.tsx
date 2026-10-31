@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { checkBackupReminder, dismissBackupReminder } from '@/lib/backupReminder';
-import { Notice, NoticeCard } from '@/components/notices';
+import { Notice, NoticeAction, NoticeCard } from '@/components/notices';
 import { useT } from '@/i18n';
 
 /** Non-blocking nudge to download a backup; the data lives only in this browser. */
@@ -22,9 +21,7 @@ export function BackupReminder({ onOpenDiagrams }: { onOpenDiagrams: () => void 
           setShow(false);
         }}
         action={
-          <Button size="sm" className="h-8 rounded-lg" onClick={onOpenDiagrams}>
-            {t('backup.open')}
-          </Button>
+          <NoticeAction onClick={onOpenDiagrams}>{t('backup.open')}</NoticeAction>
         }
       >
         {t('backup.reminder')}

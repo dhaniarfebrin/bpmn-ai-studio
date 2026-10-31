@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openApp, send } from './helpers';
-import { C7_NOT_KEPT, C8_PLACEHOLDERS, FIXED_CHROME, NOTICES, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
+import { C7_NOT_KEPT, C8_PLACEHOLDERS, FIXED_CHROME, NOTICES, SELECTORS, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
 
 // Toasts and document issues: where they sit, that they cover nothing, and how they are dismissed.
 // Owned by the notice system (notices.tsx, IssuesChip, the toasts).
@@ -89,6 +89,64 @@ for (const viewport of VIEWPORTS) {
       await expect(error).toHaveCount(0);
     });
 
+    test('a toast is a snackbar at the bottom centre of the free canvas', async ({ page }) => {
+      await openApp(page);
+      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+      await expect(page.getByTestId('import-banner')).toBeVisible();
+      await page.getByLabel('Engine', { exact: true }).selectOption('c7');
+      const toast = page.getByTestId('engine-target-blocked');
+      await expect(toast).toBeVisible();
+      await page.waitForTimeout(300); // the entrance animation
+      const box = async (loc: ReturnType<typeof page.locator>) => (await loc.boundingBox())!;
+      let rect = await box(toast);
+      // The stack grows upward: its last snackbar is 12px above the bottom edge. 14px radius, clear of the view pill.
+      const lowest = await page
+        .getByTestId('notice-stack')
+        .evaluate((stack) => Math.max(...[...stack.children].map((el) => el.getBoundingClientRect().bottom)));
+      expect(Math.abs(viewport.height - lowest - 12)).toBeLessThan(1.5);
+      expect(await toast.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('14px');
+      const view = await box(page.locator(SELECTORS.zoomToolbar));
+      expect(rect.x + rect.width).toBeLessThanOrEqual(view.x);
+      const assistant = await box(page.getByTestId('assistant-panel'));
+      expect(rect.x).toBeGreaterThanOrEqual(assistant.x + assistant.width);
+
+      // With the Assistant minimized and no card on the right, it centres on the viewport.
+      await page.getByRole('button', { name: 'Collapse panel' }).click();
+      await page.waitForTimeout(500);
+      rect = await box(toast);
+      expect(Math.abs(rect.x + rect.width / 2 - viewport.width / 2)).toBeLessThan(1.5);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(view.x);
+      // Properties on the right: it keeps clear of that card.
+      await openProperties(page);
+      rect = await box(toast);
+      const props = await box(page.getByTestId('properties-panel'));
+      expect(rect.x + rect.width).toBeLessThanOrEqual(props.x);
+    });
+
+    test('the issues chip sits in the top-left cluster and its popover hangs under it', async ({ page }) => {
+      await openApp(page);
+      await expect(page.getByTestId('issues-chip')).toHaveCount(0);
+      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+      const chip = page.getByTestId('issues-chip');
+      const card = page.getByTestId('issues-banner');
+      await expect(chip).toBeVisible();
+      await expect(card).toBeVisible();
+      await page.waitForTimeout(300);
+      const header = (await page.getByTestId('app-header').locator('[data-chrome="top"]').first().boundingBox())!;
+      const c = (await chip.boundingBox())!;
+      const p = (await card.boundingBox())!;
+      // Inside the first pill, 26px high, warning colours.
+      expect(c.x).toBeGreaterThanOrEqual(header.x);
+      expect(c.x + c.width).toBeLessThanOrEqual(header.x + header.width);
+      expect(Math.round(c.height)).toBe(26);
+      expect(await chip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 246, 229)');
+      // The popover starts below the cluster, at the slot top, and not left of the chip.
+      expect(Math.round(p.y)).toBe(64);
+      expect(p.x).toBeGreaterThanOrEqual(c.x - 1);
+      expect(await card.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('14px');
+      await shot(page, 'issues-chip-popover');
+    });
+
     test('document warnings share one issues card that folds, and the toast does not repeat the reply', async ({ page }) => {
       await openApp(page);
       await generate(page);
@@ -105,11 +163,15 @@ for (const viewport of VIEWPORTS) {
       await expect(card).toContainText('Issues (2)');
       await expect(card.getByTestId('import-banner')).toBeVisible();
       await expect(card.getByTestId('placeholder-summary')).toBeVisible();
+      // The chip in the top-left cluster stands for the popover.
+      const chip = page.getByTestId('issues-chip');
+      await expect(chip).toHaveText('Issues (2)');
+      await expect(chip).toHaveAttribute('aria-expanded', 'true');
       await card.getByRole('button', { name: 'Collapse issues' }).click();
-      await expect(card.getByTestId('import-banner')).toBeHidden();
-      await expect(card.getByRole('button', { name: 'Expand issues' })).toHaveAttribute('aria-expanded', 'false');
+      await expect(card).toBeHidden();
+      await expect(chip).toHaveAttribute('aria-expanded', 'false');
       await shot(page, 'issues-folded');
-      await card.getByRole('button', { name: 'Expand issues' }).click();
+      await chip.click();
       await expect(card.getByTestId('import-banner')).toBeVisible();
       await page.getByRole('button', { name: 'Dismiss import warnings' }).click();
       await expect(card).toContainText('Issues (1)');

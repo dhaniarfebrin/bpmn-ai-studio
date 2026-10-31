@@ -1,41 +1,60 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, ChevronDown, CircleAlert, Info, TriangleAlert, X } from 'lucide-react';
+import { Check, CircleAlert, Info, TriangleAlert, X } from 'lucide-react';
 import { useT } from '@/i18n';
+import {
+  NoticeControlContext,
+  NoticeSlotContext,
+  useNoticeControl,
+  type SlotKind,
+  type Slots,
+} from './noticeContext';
 
 /*
  * One notice system for the canvas area.
- *  - Toasts: transient or action feedback (done, backup due, engine not changed). A column at the top
- *    right of the canvas, one card style (`NoticeCard`).
- *  - Issues: warnings about the document itself (import warnings, placeholders). One collapsible card
- *    at the top centre, one `IssueSection` per source, so they never pile up as separate banners.
- * Both layers belong to the canvas area, so they follow it when a sheet opens beside it.
+ *  - Toasts: transient or action feedback (done, backup due, engine not changed). Snackbars stacked at the
+ *    bottom centre of the free canvas, one card style (`NoticeCard`).
+ *  - Issues: warnings about the document itself (import warnings, placeholders). A chip in the top-left
+ *    cluster (`IssuesChip`) with a popover under it, one `IssueSection` per source, so they never pile up as
+ *    separate banners. The popover opens by itself when a new issue arrives; its x folds it back to the chip.
+ * Both layers belong to the canvas area, so they follow it when a card opens beside it.
  */
 
-type SlotKind = 'toast' | 'issue';
-type Slots = Record<SlotKind, HTMLElement | null>;
-
-// Where each layer lives. undefined: no provider (unit tests), so a notice renders inline.
-const NoticeSlotContext = createContext<Slots | undefined>(undefined);
-const NoticeControlContext = createContext<{
-  setSlot: (kind: SlotKind, slot: HTMLElement | null) => void;
-  registerIssue: () => () => void;
-  issueCount: number;
-}>({ setSlot: () => {}, registerIssue: () => () => {}, issueCount: 0 });
-
 export function NoticeProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [slots, setSlots] = useState<Slots>({ toast: null, issue: null });
-  const [issueCount, setIssueCount] = useState(0);
+  const [issues, setIssues] = useState<ReadonlyMap<number, string | undefined>>(() => new Map());
+  const [issuesOpen, setIssuesOpen] = useState(true);
+  const [chipLeft, setChipLeft] = useState(0);
+  const nextId = useRef(0);
   const setSlot = useCallback(
     (kind: SlotKind, slot: HTMLElement | null) => setSlots((prev) => (prev[kind] === slot ? prev : { ...prev, [kind]: slot })),
     [],
   );
-  const registerIssue = useCallback(() => {
-    setIssueCount((n) => n + 1);
-    return () => setIssueCount((n) => n - 1);
+  const registerIssue = useCallback((label?: string) => {
+    const id = nextId.current++;
+    setIssues((prev) => new Map(prev).set(id, label));
+    return () =>
+      setIssues((prev) => {
+        const next = new Map(prev);
+        next.delete(id);
+        return next;
+      });
   }, []);
-  const control = useMemo(() => ({ setSlot, registerIssue, issueCount }), [setSlot, registerIssue, issueCount]);
+  const issueCount = issues.size;
+  // A new issue opens a folded popover again, so a fresh warning is never hidden.
+  const [seen, setSeen] = useState(0);
+  if (issueCount !== seen) {
+    setSeen(issueCount);
+    if (issueCount > seen) setIssuesOpen(true);
+  }
+  const onlyLabel = issueCount === 1 ? [...issues.values()][0] : undefined;
+  const issueLabel = issueCount === 0 ? '' : (onlyLabel ?? t('issues.title', { n: issueCount }));
+  const control = useMemo(
+    () => ({ setSlot, registerIssue, issueCount, issueLabel, issuesOpen, setIssuesOpen, chipLeft, setChipLeft }),
+    [setSlot, registerIssue, issueCount, issueLabel, issuesOpen, chipLeft],
+  );
   return (
     <NoticeControlContext.Provider value={control}>
       <NoticeSlotContext.Provider value={slots}>{children}</NoticeSlotContext.Provider>
@@ -43,57 +62,63 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** The two notice layers, drawn inside the canvas area: issues at the top centre, toasts at the top right. */
+/** The two notice layers, drawn inside the canvas area: the issues popover under the chip, the snackbars at the bottom centre. */
 export function NoticeSlots() {
   const t = useT();
-  const { setSlot, issueCount } = useContext(NoticeControlContext);
+  const { setSlot, issueCount, issuesOpen, setIssuesOpen, chipLeft } = useNoticeControl();
   const setIssueSlot = useCallback((el: HTMLElement | null) => setSlot('issue', el), [setSlot]);
   const setToastSlot = useCallback((el: HTMLElement | null) => setSlot('toast', el), [setSlot]);
-  const [open, setOpen] = useState(true);
-  // A new issue opens a folded banner again, so a fresh warning is never hidden.
-  const [seen, setSeen] = useState(0);
-  if (issueCount !== seen) {
-    setSeen(issueCount);
-    if (issueCount > seen) setOpen(true);
-  }
 
   return (
-    <div className="notice-layer pointer-events-none absolute z-40 flex flex-col items-center gap-2">
+    <>
+      {/* Folded, the sections stay mounted so their own state (an open list) survives. */}
       <section
-        hidden={issueCount === 0}
+        hidden={issueCount === 0 || !issuesOpen}
         aria-label={t('issues.title', { n: issueCount })}
-        className="notice-in notice-issues pointer-events-auto w-full rounded-xl border border-slate-200/80 bg-white shadow-[0_4px_16px_rgba(15,23,42,0.10)]"
+        className="notice-in issues-pop"
+        style={{ '--issues-chip-left': `${chipLeft}px` } as CSSProperties}
         data-testid="issues-banner"
       >
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-label={open ? t('issues.collapse') : t('issues.expand')}
-          className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-        >
-          <TriangleAlert className="h-4 w-4 shrink-0 text-amber-600" />
-          <span className="flex-1 text-sm font-semibold text-slate-900">{t('issues.title', { n: issueCount })}</span>
-          <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
-        </button>
-        <div hidden={!open} className="divide-y divide-slate-100 border-t border-slate-100" ref={setIssueSlot} />
+        <header className="issues-pop-head">
+          <TriangleAlert className="issues-pop-icon" strokeWidth={1.75} />
+          <span className="issues-pop-title">{t('issues.title', { n: issueCount })}</span>
+          <button
+            type="button"
+            onClick={() => setIssuesOpen(false)}
+            aria-label={t('issues.collapse')}
+            title={t('issues.collapse')}
+            className="notice-x"
+          >
+            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        </header>
+        <div className="issues-pop-body" ref={setIssueSlot} />
       </section>
-      <div
-        ref={setToastSlot}
-        className="notice-toasts flex w-full flex-col gap-2 overflow-y-auto p-4 -m-4"
-        data-testid="notice-stack"
-      />
-    </div>
+      <div className="notice-layer pointer-events-none absolute z-40">
+        <div ref={setToastSlot} className="notice-toasts" data-testid="notice-stack" />
+      </div>
+    </>
   );
 }
 
 /** Puts a notice into its layer; `order` ranks it (lower first), whatever order the owners mount in. */
-export function Notice({ slot = 'toast', order, children }: { slot?: SlotKind; order: number; children: ReactNode }) {
+export function Notice({
+  slot = 'toast',
+  order,
+  label,
+  children,
+}: {
+  slot?: SlotKind;
+  order: number;
+  /** Issues only: the chip text while this is the only issue, e.g. "2 placeholders". */
+  label?: string;
+  children: ReactNode;
+}) {
   const slots = useContext(NoticeSlotContext);
-  const { registerIssue } = useContext(NoticeControlContext);
+  const { registerIssue } = useNoticeControl();
   const target = slots?.[slot] ?? null;
   const counted = slot === 'issue' && target !== null;
-  useEffect(() => (counted ? registerIssue() : undefined), [counted, registerIssue]);
+  useEffect(() => (counted ? registerIssue(label) : undefined), [counted, registerIssue, label]);
   if (slots === undefined) return <>{children}</>;
   if (target === null) return null;
   return createPortal(
@@ -107,13 +132,13 @@ export function Notice({ slot = 'toast', order, children }: { slot?: SlotKind; o
 export type NoticeTone = 'success' | 'info' | 'warning' | 'error';
 
 const TONE_ICON = {
-  success: { Icon: CheckCircle2, color: 'text-emerald-600' },
-  info: { Icon: Info, color: 'text-slate-500' },
-  warning: { Icon: TriangleAlert, color: 'text-amber-600' },
-  error: { Icon: CircleAlert, color: 'text-red-600' },
+  success: Check,
+  info: Info,
+  warning: TriangleAlert,
+  error: CircleAlert,
 } as const;
 
-/** The one toast card: tone icon, title, optional body and action, and a dismiss button. */
+/** The one snackbar: tone icon, title, optional body and action, and a dismiss button. */
 export function NoticeCard({
   tone,
   title,
@@ -133,40 +158,45 @@ export function NoticeCard({
   role?: 'status' | 'alert';
   testId: string;
 }) {
-  const { Icon, color } = TONE_ICON[tone];
+  const Icon = TONE_ICON[tone];
   return (
     <div
       role={role}
       aria-live={role === 'alert' ? 'assertive' : 'polite'}
       data-testid={testId}
-      className="notice-in flex w-full items-start gap-3 rounded-xl border border-slate-200/80 bg-white py-3 pl-4 pr-2 shadow-[0_4px_16px_rgba(15,23,42,0.10)]"
+      data-tone={tone}
+      className="notice-in snack"
     >
-      <Icon data-icon={tone} className={`mt-0.5 h-4 w-4 shrink-0 ${color}`} />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold leading-5 text-slate-900">{title}</p>
-        {children && <div className="mt-0.5 text-sm leading-5 text-slate-600">{children}</div>}
-        {action && <div className="mt-2">{action}</div>}
-      </div>
+      <Icon data-icon={tone} className="snack-icon" strokeWidth={1.75} />
+      {/* One flowing line as in the mockup ("Diagram updated · 3 changes"); a longer body wraps under it. */}
+      <p className="snack-text">
+        <span className="snack-title">{title}</span>
+        {children && <span className="snack-body">{children}</span>}
+      </p>
+      {action}
       <DismissButton onClick={onDismiss} label={dismissLabel} />
     </div>
   );
 }
 
-export function DismissButton({ onClick, label }: { onClick: () => void; label: string }) {
+/** The action of a snackbar: an accent text button, like "View in Assistant". */
+export function NoticeAction({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="-mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-    >
-      <X className="h-4 w-4" />
+    <button type="button" onClick={onClick} className="fl-btn snack-action">
+      {children}
     </button>
   );
 }
 
-/** One source of document warnings inside the issues card. */
+export function DismissButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="notice-x">
+      <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+    </button>
+  );
+}
+
+/** One source of document warnings inside the issues popover. */
 export function IssueSection({
   title,
   children,
@@ -181,9 +211,9 @@ export function IssueSection({
   testId: string;
 }) {
   return (
-    <div data-testid={testId} className="flex items-start gap-2 py-2.5 pl-4 pr-2">
-      <div className="min-w-0 flex-1 text-xs leading-5 text-slate-600">
-        <p className="text-sm font-medium leading-5 text-slate-900">{title}</p>
+    <div data-testid={testId} className="issue-section">
+      <div className="issue-section-text">
+        <p className="issue-section-title">{title}</p>
         {children}
       </div>
       {onDismiss && dismissLabel && <DismissButton onClick={onDismiss} label={dismissLabel} />}
