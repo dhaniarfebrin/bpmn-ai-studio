@@ -8,24 +8,24 @@ describe('fitViewbox', () => {
     const inner = { x: 0, y: 0, width: 4000, height: 1000 };
     const box = fitViewbox(inner, outer, CANVAS_INSETS)!;
     const s = outer.width / box.width;
-    expect((inner.x - box.x) * s).toBeGreaterThanOrEqual(87.5);
-    expect((inner.x + inner.width - box.x) * s).toBeLessThanOrEqual(1080.5);
+    expect((inner.x - box.x) * s).toBeGreaterThanOrEqual(CANVAS_INSETS.left - 0.5);
+    expect((inner.x + inner.width - box.x) * s).toBeLessThanOrEqual(outer.width - CANVAS_INSETS.right + 0.5);
   });
 
   it('keeps a tall diagram inside the free area vertically', () => {
     const inner = { x: 0, y: 0, width: 1000, height: 4000 };
     const box = fitViewbox(inner, outer, CANVAS_INSETS)!;
     const s = outer.height / box.height;
-    expect((inner.y - box.y) * s).toBeGreaterThanOrEqual(63.5);
-    expect((inner.y + inner.height - box.y) * s).toBeLessThanOrEqual(928.5);
+    expect((inner.y - box.y) * s).toBeGreaterThanOrEqual(CANVAS_INSETS.top - 0.5);
+    expect((inner.y + inner.height - box.y) * s).toBeLessThanOrEqual(outer.height - CANVAS_INSETS.bottom + 0.5);
   });
 
   it('keeps vertical bounds for a wide diagram too', () => {
     const inner = { x: 0, y: 0, width: 4000, height: 1000 };
     const box = fitViewbox(inner, outer, CANVAS_INSETS)!;
     const s = outer.height / box.height;
-    expect((inner.y - box.y) * s).toBeGreaterThanOrEqual(63.5);
-    expect((inner.y + inner.height - box.y) * s).toBeLessThanOrEqual(928.5);
+    expect((inner.y - box.y) * s).toBeGreaterThanOrEqual(CANVAS_INSETS.top - 0.5);
+    expect((inner.y + inner.height - box.y) * s).toBeLessThanOrEqual(outer.height - CANVAS_INSETS.bottom + 0.5);
   });
 
   it('does not zoom a small diagram past 1 and centres it in the free area', () => {
@@ -35,8 +35,8 @@ describe('fitViewbox', () => {
     expect(s).toBeLessThanOrEqual(1);
     const cx = (inner.x + inner.width / 2 - box.x) * s;
     const cy = (inner.y + inner.height / 2 - box.y) * s;
-    expect(Math.abs(cx - (88 + (1200 - 88 - 120) / 2))).toBeLessThan(1);
-    expect(Math.abs(cy - (64 + (1000 - 64 - 72) / 2))).toBeLessThan(1);
+    expect(Math.abs(cx - (CANVAS_INSETS.left + (outer.width - CANVAS_INSETS.left - CANVAS_INSETS.right) / 2))).toBeLessThan(1);
+    expect(Math.abs(cy - (CANVAS_INSETS.top + (outer.height - CANVAS_INSETS.top - CANVAS_INSETS.bottom) / 2))).toBeLessThan(1);
   });
 
   it('returns null for an empty diagram', () => {
@@ -46,7 +46,10 @@ describe('fitViewbox', () => {
 });
 
 describe('fitViewbox readable floor', () => {
-  const free = { w: 1200 - 88 - 120, h: 1000 - 64 - 72 };
+  const free = {
+    w: outer.width - CANVAS_INSETS.left - CANVAS_INSETS.right,
+    h: outer.height - CANVAS_INSETS.top - CANVAS_INSETS.bottom,
+  };
   const scaleOf = (box: { width: number }) => outer.width / box.width;
 
   it('shrinks to fit when the fit scale is above the floor', () => {

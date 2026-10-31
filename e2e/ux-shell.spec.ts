@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { openApp } from './helpers';
-import { VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
+import { openApp, send } from './helpers';
+import { C8_PLACEHOLDERS, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot } from './ux-helpers';
 
 // The shell: the full-bleed canvas, the top clusters, how the two slot cards share the screen, and that nothing
 // the shell owns covers other chrome. Owned by the shell (Stage A/C of the floating-card layout).
@@ -75,7 +75,11 @@ for (const viewport of VIEWPORTS) {
         expect(rects.rail, 'small card is visible').toBeTruthy();
         expect(rects.assistant, 'Assistant card is hidden').toBeUndefined();
         expect(overlaps(rects, ['rail', 'properties', 'header', 'palette', 'zoomToolbar', 'watermark'])).toEqual([]);
-        expect(rects.rail.w, 'small card is a button-sized square-ish card').toBeLessThanOrEqual(52);
+        // The minimized card is the horizontal pill at the top left, under the document pill.
+        expect(Math.abs(rects.rail.x - 12), 'pill sits 12px from the left').toBeLessThanOrEqual(1);
+        expect(Math.abs(rects.rail.y - 64), 'pill sits at the card top').toBeLessThanOrEqual(1);
+        expect(Math.abs(rects.rail.h - 44), 'pill is 44px tall').toBeLessThanOrEqual(1);
+        expect(rects.rail.w, 'pill is horizontal').toBeGreaterThan(rects.rail.h * 2);
         // The other way round: opening the Assistant hides Properties.
         await page.getByRole('button', { name: 'Expand assistant panel' }).click();
         await expect(page.getByTestId('assistant-panel')).toBeVisible();
@@ -92,7 +96,7 @@ for (const viewport of VIEWPORTS) {
     test('the top bar floats as pills on the canvas', async ({ page }) => {
       await openApp(page);
       await generate(page);
-      const bar = await page.locator('[data-chrome="top"]').evaluateAll((els) =>
+      const bar = await page.getByTestId('app-header').locator('[data-chrome="top"]').evaluateAll((els) =>
         els.map((el) => {
           const box = el.getBoundingClientRect();
           const style = getComputedStyle(el);
@@ -126,6 +130,68 @@ for (const viewport of VIEWPORTS) {
         await expect(entry).toBeVisible();
         expect(await onTop(entry), `${item} is the top element at its centre`).toBe(true);
       }
+    });
+
+    test('Fit keeps the diagram clear of every card in each state', async ({ page }) => {
+      await openApp(page);
+      await generate(page);
+      const fit = async (state: string) => {
+        await page.getByRole('button', { name: 'Fit to Screen' }).click();
+        await page.waitForTimeout(450);
+        expect(await shapesUnderChrome(page), `after Fit, ${state}`).toEqual([]);
+      };
+      await fit('Assistant open');
+      await openProperties(page);
+      await fit('Properties open');
+      // Below 1280px opening Properties already minimized the Assistant.
+      if (await page.getByRole('button', { name: 'Collapse panel' }).isVisible()) {
+        await page.getByRole('button', { name: 'Collapse panel' }).click();
+        await page.waitForTimeout(400);
+      }
+      await fit('Assistant minimized, Properties open');
+      await page.getByRole('button', { name: 'Hide Properties Panel' }).first().click();
+      await page.waitForTimeout(400);
+      await fit('Assistant minimized, Properties closed');
+    });
+
+    test('Fit keeps the diagram clear of the issues popover and the snackbar', async ({ page }) => {
+      await openApp(page);
+      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+      await expect(page.getByTestId('issues-banner')).toBeVisible();
+      await expect(page.getByTestId('completion-toast')).toBeVisible();
+      await page.waitForTimeout(400); // entrance animations
+      await page.getByRole('button', { name: 'Fit to Screen' }).click();
+      await page.waitForTimeout(450);
+      expect(await shapesUnderChrome(page), 'after Fit with the popover and the snackbar showing').toEqual([]);
+      const [popover, snackbar] = await Promise.all([
+        page.getByTestId('issues-banner').boundingBox(),
+        page.getByTestId('completion-toast').boundingBox(),
+      ]);
+      expect(popover!.height, 'the popover is really on screen').toBeGreaterThan(60);
+      expect(snackbar!.height, 'the snackbar is really on screen').toBeGreaterThan(30);
+    });
+
+    test('the empty canvas says where the diagram will appear, and the hint goes with the first diagram', async ({ page }) => {
+      await openApp(page);
+      const hint = page.getByTestId('canvas-hint');
+      await expect(hint).toBeVisible();
+      await expect(hint).toContainText('Your diagram will appear here');
+      // Inside the free canvas, clear of the cards, and the link opens the file chooser.
+      const box = (await hint.boundingBox())!;
+      const rects = await measure(page);
+      if (rects.assistant) expect(box.x, 'hint is right of the Assistant card').toBeGreaterThanOrEqual(rects.assistant.x + rects.assistant.w);
+      const chooser = page.waitForEvent('filechooser');
+      await hint.getByRole('button', { name: 'import a .bpmn file' }).click();
+      await chooser;
+      await generate(page);
+      await expect(hint).toBeHidden();
+    });
+
+    test('while the first diagram is drawn, the canvas says it is building', async ({ page }) => {
+      await openApp(page);
+      await send(page, 'Create a simple approval process mock-slow');
+      await expect(page.getByTestId('canvas-hint')).toContainText('Building your diagram');
+      await page.getByRole('button', { name: 'Cancel' }).click();
     });
   });
 }

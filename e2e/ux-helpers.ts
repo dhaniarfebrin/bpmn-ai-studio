@@ -129,31 +129,46 @@ export async function generate(page: Page) {
   await expect(page.locator('.djs-element').first()).toBeVisible();
 }
 
-// Diagram shapes (pools and lanes aside) whose box overlaps a piece of chrome.
+// Diagram shapes (pools and lanes aside) whose box overlaps a piece of chrome: every visible `data-chrome` element
+// (the pills, both cards, the view pill, the issues popover, the snackbars) and the palette.
 export async function shapesUnderChrome(page: Page): Promise<string[]> {
-  const rects = await measure(page);
-  const shapes = await page.evaluate(() =>
-    [...document.querySelectorAll('g.djs-shape')]
-      .map((el) => {
+  const { shapes, chrome } = await page.evaluate(() => {
+    const visible = (el: Element) => {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      return style.visibility !== 'hidden' && style.display !== 'none' && box.width > 0 && box.height > 0;
+    };
+    const rectOf = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x, y: box.y, w: box.width, h: box.height };
+    };
+    return {
+      shapes: [...document.querySelectorAll('g.djs-shape')].map((el) => {
         const box = el.querySelector('.djs-visual')?.getBoundingClientRect();
         return { id: el.getAttribute('data-element-id') ?? '', x: box?.x ?? 0, y: box?.y ?? 0, w: box?.width ?? 0, h: box?.height ?? 0 };
-      })
-      .filter((shape) => shape.w > 0 && !/^(Participant|pool_|Pool_|Lane|lane_)/.test(shape.id)),
-  );
-  expect(shapes.length).toBeGreaterThan(0);
+      }),
+      chrome: [...document.querySelectorAll('[data-chrome], .djs-palette')].filter(visible).map((el) => ({
+        name: el.getAttribute('data-testid') ?? el.getAttribute('data-chrome') ?? 'palette',
+        ...rectOf(el),
+      })),
+    };
+  });
+  const diagram = shapes.filter((shape) => shape.w > 0 && !/^(Participant|pool_|Pool_|Lane|lane_)/.test(shape.id));
+  expect(diagram.length).toBeGreaterThan(0);
   const under: string[] = [];
-  for (const shape of shapes)
-    for (const name of ['zoomToolbar', 'palette', 'header', 'assistant', 'rail', 'properties']) {
-      if (rects[name] && hit(shape, rects[name])) under.push(`${shape.id} under ${name}`);
+  for (const shape of diagram)
+    for (const card of chrome) {
+      if (hit(shape, card)) under.push(`${shape.id} under ${card.name}`);
     }
   return under;
 }
 
 // Pans the diagram sideways (wheel) until part of it lies under a piece of chrome. The canvas is full-bleed, so
-// zooming alone no longer gets there: the diagram grows around the centre of a free canvas.
+// zooming alone does not get there: the diagram grows around the centre of a free canvas. The wheel turns a third
+// down the canvas, clear of the view pill and the snackbar at the bottom edge.
 export async function pushUnderChrome(page: Page) {
   const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height - 24);
+  await page.mouse.move(width / 2, height / 3);
   for (let i = 0; i < 12 && (await shapesUnderChrome(page)).length === 0; i++) {
     await page.mouse.wheel(150, 0);
     await page.waitForTimeout(60);

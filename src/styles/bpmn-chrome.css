@@ -270,6 +270,46 @@
   transition: right var(--dock-ms, 180ms) ease;
 }
 
+/* The canvas and its cards are one stacking group: the pad (z 100) and popup (z 200) of bpmn-js stay above the cards
+   inside it, but never above a dialog or a menu outside it (a selected step's pad used to draw over a modal). */
+.bpmn-root {
+  isolation: isolate;
+}
+
+/* ---- Empty canvas hint (CanvasHint): centred in the free canvas between the cards, under the blank start event. ---- */
+.canvas-hint {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% + 40px);
+  right: var(--right-inset, 0px);
+  left: calc(var(--palette-left, var(--edge)) + 32px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-3);
+  text-align: center;
+}
+.canvas-hint-title {
+  font-size: 14px;
+}
+.canvas-hint-text {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.canvas-hint-link {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.canvas-hint-busy {
+  height: 44px;
+  gap: 10px;
+  padding: 0 16px 0 14px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
 /* ---- Properties card skin. The card (BpmnCanvas) holds the bpmn-js-properties-panel, themed through its own
    variables; its native header (element icon, type, name) becomes the card header, the close button sits in it. ---- */
 .props-card .bio-properties-panel {
@@ -394,6 +434,22 @@
   pointer-events: none;
 }
 
+/* Service task: the design's plain cog on the tile instead of the native task glyph (usePlaceholderFields sets data-bpmn-type). */
+.props-card .bio-properties-panel-header[data-bpmn-type='bpmn:ServiceTask'] .bio-properties-panel-header-icon {
+  position: relative;
+}
+.props-card .bio-properties-panel-header[data-bpmn-type='bpmn:ServiceTask'] .bio-properties-panel-header-icon svg {
+  visibility: hidden;
+}
+.props-card .bio-properties-panel-header[data-bpmn-type='bpmn:ServiceTask'] .bio-properties-panel-header-icon::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  background: var(--text-2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3Cpath d=%22M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1%22/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3Cpath d=%22M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1%22/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 /* Groups: 48px collapsed row, title 13.5/600 (open) or 500 grey (closed), hairline between groups. */
 .props-card .bio-properties-panel-group:last-child {
   border-bottom: 0;
@@ -451,6 +507,43 @@
 .props-card .bio-properties-panel-list.open {
   margin-bottom: 0;
   padding-bottom: 0;
+}
+
+/* Placeholder fields (placeholderFields.ts): an entry holding a placeholder gets an amber input, its group header a
+   "placeholder" chip before the dot and the chevron. */
+.props-card .bio-properties-panel-entry[data-placeholder] .bio-properties-panel-input,
+.props-card .bio-properties-panel-entry[data-placeholder] .bio-properties-panel-feel-editor-container {
+  border-color: #f5d08a;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.props-card .bio-properties-panel-entry[data-placeholder] .cm-editor,
+.props-card .bio-properties-panel-entry[data-placeholder] .cm-content {
+  background: transparent;
+  color: var(--warn);
+}
+.props-card .bio-properties-panel-group-header[data-placeholder-label] .bio-properties-panel-group-header-title {
+  flex: 1;
+}
+.props-card .bio-properties-panel-group-header[data-placeholder-label] .bio-properties-panel-group-header-buttons {
+  order: 2;
+}
+.props-card .bio-properties-panel-group-header[data-placeholder-label]::after {
+  content: attr(data-placeholder-label);
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 22px;
 }
 
 /* Fields: label 12.5/500 grey, 36px inputs on --surface-2, radius 10, indigo focus ring. */

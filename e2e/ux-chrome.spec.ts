@@ -1,21 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import path from 'node:path';
 import { importCoverage, openApp } from './helpers';
-import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot } from './ux-helpers';
+import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot } from './ux-helpers';
 
 // The chrome over the bpmn-js canvas: palette pill, view pill, watermark, properties card and its re-fit.
 // Owned by the diagram canvas (BpmnCanvas, styles/bpmn-chrome.css).
 // Related files: ux-shell (canvas, top clusters), ux-assistant, ux-notices.
 
-// Like pushUnderChrome (ux-helpers), but the wheel is turned at the middle of the canvas: the bottom edge now
-// holds the snackbar and the view pill, which would take the wheel events.
-async function panUnderChrome(page: Page) {
-  const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height / 2);
-  for (let i = 0; i < 12 && (await shapesUnderChrome(page)).length === 0; i++) {
-    await page.mouse.wheel(150, 0);
-    await page.waitForTimeout(60);
-  }
-}
+// A Camunda 8 service task with no job type: the import gives it a placeholder.
+const NO_JOB_TYPE = path.resolve('e2e/fixtures/service-task-no-jobtype.bpmn');
 
 for (const viewport of VIEWPORTS) {
   test.describe(`chrome at ${viewport.width}x${viewport.height}`, () => {
@@ -106,7 +99,7 @@ for (const viewport of VIEWPORTS) {
       await openApp(page);
       await generate(page);
       // Pan until part of the diagram lies under the chrome, so the panel change has to fit it again.
-      await panUnderChrome(page);
+      await pushUnderChrome(page);
       expect(await shapesUnderChrome(page), 'the panned diagram is under the chrome before the panel opens').not.toEqual([]);
       await openProperties(page);
       expect(await shapesUnderChrome(page)).toEqual([]);
@@ -179,20 +172,25 @@ test.describe('properties card, selection ring, context pad and popup menu', () 
     await expect(card).toBeHidden();
   });
 
-  test('groups and fields use the card skin', async ({ page }) => {
+  test('groups and fields use the card skin; General starts open', async ({ page }) => {
     await openApp(page);
     await importCoverage(page);
     await openProperties(page);
     await select(page, 'send');
     const skin = await page.locator('.props-card').evaluate((card) => {
-      const group = card.querySelector('.bio-properties-panel-group-header') as HTMLElement;
-      const title = group.querySelector('.bio-properties-panel-group-header-title') as HTMLElement;
-      return { rowHeight: Math.round(group.getBoundingClientRect().height), titleSize: getComputedStyle(title).fontSize };
+      const groups = [...card.querySelectorAll('.bio-properties-panel-group-header')] as HTMLElement[];
+      const folded = groups.find((header) => !header.classList.contains('open'))!;
+      const title = folded.querySelector('.bio-properties-panel-group-header-title') as HTMLElement;
+      return {
+        firstOpen: groups[0].classList.contains('open'),
+        rowHeight: Math.round(folded.getBoundingClientRect().height),
+        titleSize: getComputedStyle(title).fontSize,
+      };
     });
+    expect(skin.firstOpen, 'General is open without a click').toBe(true);
     expect(skin.rowHeight, 'collapsed group row').toBe(48);
     expect(skin.titleSize).toBe('13.5px');
-    // Open the first group: its inputs are 36px tall on --surface-2 with a 10px radius.
-    await page.locator('.props-card .bio-properties-panel-group-header').first().click();
+    // Its inputs are 36px tall on --surface-2 with a 10px radius.
     const input = page.locator('.props-card .bio-properties-panel-input').first();
     await expect(input).toBeVisible();
     const style = await input.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), radius: getComputedStyle(el).borderTopLeftRadius, bg: getComputedStyle(el).backgroundColor }));
@@ -201,6 +199,38 @@ test.describe('properties card, selection ring, context pad and popup menu', () 
     expect(style.bg).toBe('rgb(245, 246, 248)');
     await input.focus();
     expect(await input.evaluate((el) => getComputedStyle(el).boxShadow), 'focus ring').toContain('rgba(99, 102, 241, 0.2)');
+  });
+
+  test('a field that holds a placeholder is amber with a chip on its group, until it is replaced', async ({ page }) => {
+    await openApp(page);
+    await page.setInputFiles('input[type=file]', NO_JOB_TYPE);
+    await expect(page.locator('.djs-element').first()).toBeVisible();
+    await openProperties(page);
+    await select(page, 'Post');
+    const card = page.getByTestId('properties-panel');
+    const group = card.locator('[data-group-id="group-taskDefinition"]');
+    await expect(group.locator('.bio-properties-panel-group-header'), 'Task definition starts open').toHaveClass(/open/);
+    const entry = group.locator('[data-entry-id="taskDefinitionType"]');
+    await expect(entry).toHaveAttribute('data-placeholder', 'true');
+    const input = entry.locator('.cm-content, input').first();
+    const colours = await entry.locator('.bio-properties-panel-input, .bio-properties-panel-feel-editor-container').first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { bg: style.backgroundColor, border: style.borderTopColor };
+    });
+    expect(colours, 'amber field').toEqual({ bg: 'rgb(255, 246, 229)', border: 'rgb(245, 208, 138)' });
+    const chip = await group.locator('.bio-properties-panel-group-header').evaluate((el) => {
+      const style = getComputedStyle(el, '::after');
+      return { text: style.content, bg: style.backgroundColor, height: style.height };
+    });
+    expect(chip).toEqual({ text: '"placeholder"', bg: 'rgb(255, 246, 229)', height: '22px' });
+    // The id field and the other groups are not marked.
+    await expect(card.locator('[data-entry-id="name"]')).not.toHaveAttribute('data-placeholder', 'true');
+    // Typing a real job type clears the marks.
+    await input.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('post-update');
+    await expect(entry).not.toHaveAttribute('data-placeholder', 'true');
+    await expect(group.locator('.bio-properties-panel-group-header')).not.toHaveAttribute('data-placeholder-label', /.+/);
   });
 
   test('the selection ring is a 2px indigo round rectangle', async ({ page }) => {
@@ -212,6 +242,20 @@ test.describe('properties card, selection ring, context pad and popup menu', () 
       return { stroke: style.stroke, width: style.strokeWidth, rx: style.rx, visibility: style.visibility };
     });
     expect(ring).toEqual({ stroke: 'rgb(99, 102, 241)', width: '2px', rx: '14px', visibility: 'visible' });
+    // The ring sits 9 diagram units off the step (the design), not bpmn-js's 5, on every side.
+    const offsets = await page.evaluate(() => {
+      const gfx = document.querySelector('g.djs-shape[data-element-id="manual"]')!;
+      const rect = gfx.querySelector('.djs-outline')!;
+      const visual = gfx.querySelector('.djs-visual > rect')!;
+      const num = (el: Element, name: string) => Number(el.getAttribute(name));
+      return {
+        left: num(visual, 'x') - num(rect, 'x'),
+        top: num(visual, 'y') - num(rect, 'y'),
+        right: num(rect, 'x') + num(rect, 'width') - (num(visual, 'x') + num(visual, 'width')),
+        bottom: num(rect, 'y') + num(rect, 'height') - (num(visual, 'y') + num(visual, 'height')),
+      };
+    });
+    expect(offsets).toEqual({ left: 9, top: 9, right: 9, bottom: 9 });
   });
 
   test('the context pad is a pill of 28px entries, and the pad and its popup menu are not hidden under a card', async ({ page }) => {
@@ -244,5 +288,45 @@ test.describe('properties card, selection ring, context pad and popup menu', () 
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(900);
     expect(await onTop(popup), 'popup is the top element at its centre').toBe(true);
+  });
+
+  test('the context pad of a step at the Properties card edge draws above the card', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await openProperties(page);
+    await select(page, 'send');
+    const card = (await page.getByTestId('properties-panel').boundingBox())!;
+    // Pan the diagram right until the selected step's right edge is close to the card, so its pad reaches over it.
+    await page.mouse.move(500, 300);
+    for (let i = 0; i < 60; i++) {
+      const shape = (await page.locator('g.djs-shape[data-element-id="send"] .djs-visual').first().boundingBox())!;
+      if (shape.x + shape.width >= card.x - 30) break;
+      await page.mouse.wheel(-60, 0);
+      await page.waitForTimeout(40);
+    }
+    const pad = page.locator('.djs-context-pad.open');
+    await expect(pad).toBeVisible();
+    const padBox = (await pad.boundingBox())!;
+    expect(padBox.x + padBox.width, 'precondition: the pad reaches over the card').toBeGreaterThan(card.x + 10);
+    const entries = pad.locator('.entry');
+    for (let i = 0; i < (await entries.count()); i++) {
+      expect(await onTop(entries.nth(i)), `pad entry ${i} is drawn above the card`).toBe(true);
+    }
+  });
+
+  test('the context pad of a selected step does not draw over a dialog', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await select(page, 'send');
+    const entry = page.locator('.djs-context-pad.open .entry').first();
+    await expect(entry).toBeVisible();
+    const at = (await entry.boundingBox())!;
+    await page.getByRole('button', { name: 'Open diagrams' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const underPad = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.djs-context-pad'), {
+      x: at.x + at.width / 2,
+      y: at.y + at.height / 2,
+    });
+    expect(underPad, 'the dialog (or its overlay) is on top at the pad').toBe(false);
   });
 });

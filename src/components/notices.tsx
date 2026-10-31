@@ -76,6 +76,7 @@ export function NoticeSlots() {
         hidden={issueCount === 0 || !issuesOpen}
         aria-label={t('issues.title', { n: issueCount })}
         className="notice-in issues-pop"
+        data-chrome="top"
         style={{ '--issues-chip-left': `${chipLeft}px` } as CSSProperties}
         data-testid="issues-banner"
       >
@@ -165,6 +166,7 @@ export function NoticeCard({
       aria-live={role === 'alert' ? 'assertive' : 'polite'}
       data-testid={testId}
       data-tone={tone}
+      data-chrome="bottom"
       className="notice-in snack"
     >
       <Icon data-icon={tone} className="snack-icon" strokeWidth={1.75} />

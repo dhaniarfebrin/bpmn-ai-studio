@@ -6,6 +6,7 @@ import { graphTarget } from '@/lib/graphTarget';
 import { useAppStore } from '@/store/useAppStore';
 import type { DraftModeler } from './useCanvasDraft';
 import { BpmnImporterModule } from './BpmnImporterModule';
+import { OutlineOffsetModule } from './OutlineOffsetModule';
 import { engineModules } from './engineModules';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
@@ -53,10 +54,12 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         container,
         propertiesPanel: {
           parent: panelParent,
+          // General and the engine's task definition start open, as in the design; the other groups start folded.
+          layout: { groups: { general: { open: true }, taskDefinition: { open: true } } },
         },
         // The panel and the modeling behaviors follow the target: Camunda 7 and 8 add their own
         // property groups and clean-ups, plain BPMN keeps the standard provider only.
-        additionalModules: [...engineModules(target), BpmnImporterModule],
+        additionalModules: [...engineModules(target), BpmnImporterModule, OutlineOffsetModule],
         moddleExtensions: moddleExtensionsFor(target),
       });
 

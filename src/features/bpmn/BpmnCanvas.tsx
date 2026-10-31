@@ -15,8 +15,10 @@ import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
+import { CanvasHint } from './CanvasHint';
 import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
+import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
 
 const VIEW_BUTTON = 'fl-btn icon';
@@ -37,6 +39,7 @@ export function BpmnCanvas() {
     zoom,
     updateZoomLevel,
   } = useModelerLifecycle(attachDraft);
+  usePlaceholderFields(propertiesPanelRef, modelerRef);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -200,6 +203,8 @@ export function BpmnCanvas() {
           onChange={handleImportFile}
           aria-label={t('canvas.importFileLabel')}
         />
+
+        <CanvasHint containerRef={containerRef} onImport={() => fileInputRef.current?.click()} />
 
         {/* Toasts and the issues card live in the canvas area, so they follow it when a sheet opens */}
         <NoticeSlots />

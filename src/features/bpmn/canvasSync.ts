@@ -180,8 +180,9 @@ export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void
 }
 
 // The canvas is full-bleed and the app's chrome floats over it as cards (`data-chrome`: left = the Assistant
-// and the minimized button, right = the properties card, top = the top bar's pills, bottom = the view cluster),
-// plus the bpmn-js palette and the watermark. A fit keeps the diagram clear of whatever is showing now.
+// and the minimized pill, right = the properties card, top = the top bar's pills and the issues popover,
+// bottom = the view pill and the snackbars), plus the bpmn-js palette and the watermark. A fit keeps the
+// diagram clear of whatever is showing now; CANVAS_INSETS is the floor.
 const FIT_GAP = 16;
 const isShown = (el: Element) => {
   const style = getComputedStyle(el);
@@ -203,12 +204,11 @@ export function measureInsets(container: Element | undefined): Insets {
   document.querySelectorAll('[data-chrome]').forEach((el) => take(el, el.getAttribute('data-chrome') as keyof Insets));
   document.querySelectorAll('.djs-palette').forEach((el) => take(el, 'left'));
   document.querySelectorAll('.bjs-powered-by').forEach((el) => take(el, 'bottom'));
-  // Never closer to an edge than the static floor for the notices at the top and the side margin.
   return {
     top: Math.max(insets.top, CANVAS_INSETS.top),
-    right: Math.max(insets.right, 32),
+    right: Math.max(insets.right, CANVAS_INSETS.right),
     bottom: Math.max(insets.bottom, CANVAS_INSETS.bottom),
-    left: Math.max(insets.left, 32),
+    left: Math.max(insets.left, CANVAS_INSETS.left),
   };
 }
 

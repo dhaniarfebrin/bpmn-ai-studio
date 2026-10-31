@@ -1,21 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, importCoverage, openApp, send, waitAssistant } from './helpers';
-import { VIEWPORTS, footerFits, generate, hit, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
+import { VIEWPORTS, footerFits, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
 
 // The Assistant: its card (composer docked inside), the minimized state, the drawer under 1024px, keyboard,
 // motion and persistence. Owned by the Assistant (AssistantSheet, Composer, chat components).
 // Related files: ux-shell (canvas, top clusters), ux-chrome, ux-notices.
-
-// Pans the diagram with the wheel from the middle of the canvas (the bottom centre holds the snackbar) until part
-// of it lies under a piece of chrome.
-async function pushUnderChrome(page: Page) {
-  const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height / 3);
-  for (let i = 0; i < 12 && (await shapesUnderChrome(page)).length === 0; i++) {
-    await page.mouse.wheel(150, 0);
-    await page.waitForTimeout(60);
-  }
-}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`assistant at ${viewport.width}x${viewport.height}`, () => {
