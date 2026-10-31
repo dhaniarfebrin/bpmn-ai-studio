@@ -201,13 +201,16 @@ function shapeEl(shapeId: string, bpmnEl: string, b: Bounds, attrs = '') {
   return `      <bpmndi:BPMNShape id="${shapeId}" bpmnElement="${bpmnEl}"${attrs}>\n        <dc:Bounds x="${r(b.x)}" y="${r(b.y)}" width="${r(b.width)}" height="${r(b.height)}" />\n      </bpmndi:BPMNShape>`;
 }
 
-function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
-  const labelX = (sb.x + sb.width / 2 + tb.x + tb.width / 2) / 2;
-  const labelY = (sb.y + sb.height / 2 + tb.y + tb.height / 2) / 2;
+function edgeEl(edge: Edge, sb: Bounds, tb: Bounds, obstacles: Bounds[] = []) {
+  const route = edgeWaypoints(sb, tb, obstacles);
+  // The label sits on the middle segment of a bent route, and between the centres of a straight one.
+  const mid = route.length > 2 ? Math.floor((route.length - 1) / 2) : -1;
+  const labelX = mid < 0 ? (sb.x + sb.width / 2 + tb.x + tb.width / 2) / 2 : (route[mid].x + route[mid + 1].x) / 2;
+  const labelY = mid < 0 ? (sb.y + sb.height / 2 + tb.y + tb.height / 2) / 2 : (route[mid].y + route[mid + 1].y) / 2;
   const lbl = edge.label
     ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r(labelX - 30)}" y="${r(labelY - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
     : '';
-  const points = edgeWaypoints(sb, tb)
+  const points = route
     .map(p => `\n        <di:waypoint x="${p.x}" y="${p.y}" />`)
     .join('');
   return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${points}${lbl}\n      </bpmndi:BPMNEdge>`;
@@ -877,8 +880,18 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     ...graph.nodes.map(n => nodeShapeEl(n, bmap)),
   ].join('\n');
 
+  // A flow between two pools must not run through a third one: nothing lays it out again when
+  // the diagram has no process (black boxes only), so its static route goes around.
+  const poolBoundsById = new Map(graph.pools.flatMap(pool => (bmap.has(pool.id) ? [[pool.id, bmap.get(pool.id)!] as const] : [])));
   const edgesXml = edges
-    .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
+    .map(e => {
+      const sb = bmap.get(e.sourceId);
+      const tb = bmap.get(e.targetId);
+      if (!sb || !tb) return '';
+      const between = poolBoundsById.has(e.sourceId) && poolBoundsById.has(e.targetId);
+      const others = between ? [...poolBoundsById].filter(([id]) => id !== e.sourceId && id !== e.targetId).map(([, b]) => b) : [];
+      return edgeEl(e, sb, tb, others);
+    })
     .filter(Boolean).join('\n');
 
   return wrap(collab, processBlocks.join('\n'), collabId, shapes, edgesXml, rootExtras);

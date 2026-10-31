@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { getTemplate, listTemplates } from '@/features/chat/templates';
 import { validateBpmn } from '../../scripts/validate-bpmn.mjs';
 import { edgeWaypoints } from './diWaypoints';
+import { autoLayoutXml } from './autoLayout';
 import { graphToXml } from './graphToXml';
+import { polishLayout } from './polishLayout';
 import { normalizeRichGraph } from './richGraphNormalize';
 import { RichGraph } from './richGraphSchema';
 import { richGraphToRenderGraph } from './richGraphToRender';
@@ -128,6 +130,17 @@ describe('graphToXml writes edge waypoints', () => {
 
 describe('edgeWaypoints', () => {
   const box = (x: number, y: number, width = 100, height = 80) => ({ x, y, width, height });
+
+  it('goes around a shape on the way, on the right', () => {
+    const route = edgeWaypoints(box(0, 0), box(0, 400), [box(0, 200)]);
+    expect(route).toEqual([
+      { x: 100, y: 40 },
+      { x: 160, y: 40 },
+      { x: 160, y: 440 },
+      { x: 100, y: 440 },
+    ]);
+    expect(edgeWaypoints(box(0, 0), box(0, 200), [box(0, 400)])).toHaveLength(2);
+  });
 
   it('goes right-mid to left-mid for a target on the same row', () => {
     expect(edgeWaypoints(box(0, 0), box(200, 0))).toEqual([
@@ -280,5 +293,56 @@ describe('graphToXml child order, every element kind', () => {
   it('passes the XSD', async () => {
     const xml = render(kitchen);
     await expectXsdValid(xml);
+  });
+});
+
+// Black boxes only: nothing lays the diagram out, so the routes written by graphToXml are final.
+describe('pools without a process', () => {
+  const blackBoxes = graph({
+    process: { id: 'P', name: 'Partners', kind: 'collaboration' },
+    pools: [
+      { id: 'p_a', name: 'Customer', blackBox: true },
+      { id: 'p_b', name: 'Supplier', blackBox: true },
+      { id: 'p_c', name: 'Bank', blackBox: true },
+    ],
+    elements: [],
+    flows: [
+      { id: 'm1', from: 'p_a', to: 'p_b', kind: 'message', label: 'Order' },
+      { id: 'm2', from: 'p_b', to: 'p_c', kind: 'message', label: 'Payment' },
+      { id: 'm3', from: 'p_c', to: 'p_a', kind: 'message', label: 'Statement' },
+    ],
+  });
+
+  const shapes = (xml: string) =>
+    [...xml.matchAll(/<bpmndi:BPMNShape id="Shape_(\w+)"[^>]*>\s*<dc:Bounds x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)].map((m) => ({
+      id: m[1],
+      x: +m[2],
+      y: +m[3],
+      width: +m[4],
+      height: +m[5],
+    }));
+  const route = (xml: string, id: string) =>
+    [...(new RegExp(`<bpmndi:BPMNEdge id="Edge_${id}"[^>]*>([\\s\\S]*?)</bpmndi:BPMNEdge>`).exec(xml)?.[1] ?? '').matchAll(/<di:waypoint x="(\d+)" y="(\d+)"/g)].map((m) => ({ x: +m[1], y: +m[2] }));
+
+  it('routes a flow past the pool between its ends, and is valid DI', async () => {
+    const xml = render(blackBoxes);
+    expect(await diIssues(xml)).toEqual([]);
+    await expectXsdValid(xml);
+    const [, middle] = shapes(xml).sort((a, b) => a.y - b.y);
+    expect(shapes(xml)).toHaveLength(3);
+    for (const p of route(xml, 'm3')) {
+      expect(p.x >= middle!.x + middle!.width || p.y < middle!.y || p.y > middle!.y + middle!.height).toBe(true);
+    }
+    // The vertical stretch of the detour is clear of every pool.
+    const right = Math.max(...shapes(xml).map((s) => s.x + s.width));
+    const [, bendDown, bendUp] = route(xml, 'm3');
+    expect(bendDown.x).toBeGreaterThan(right);
+    expect(bendUp.x).toBeGreaterThan(right);
+  });
+
+  it('is laid out and polished in one go, so a second polish changes nothing', async () => {
+    const result = await autoLayoutXml(render(blackBoxes));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(await polishLayout(result.xml)).toBe(result.xml);
   });
 });

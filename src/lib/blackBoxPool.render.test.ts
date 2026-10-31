@@ -224,8 +224,12 @@ describe('black-box pools: a collaboration of black boxes only', () => {
     for (const graph of [imported, lone]) {
       const xml = graphToXml(richGraphToRenderGraph(normalizeRichGraph(graph).graph));
       const layout = await autoLayoutXml(xml);
-      expect(layout).toEqual({ ok: true, xml, warnings: [] });
-      expect(await validateLayoutXml(xml)).toEqual({ ok: true, issues: [] });
+      // The bands stay where they are; only the labels are polished, as for every laid-out diagram.
+      expect(layout.ok).toBe(true);
+      if (!layout.ok) continue;
+      expect(layout.warnings).toEqual([]);
+      expect((await participantShapes(layout.xml)).shapes).toEqual((await participantShapes(xml)).shapes);
+      expect(await validateLayoutXml(layout.xml)).toEqual({ ok: true, issues: [] });
     }
   });
 });
