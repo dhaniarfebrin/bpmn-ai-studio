@@ -229,19 +229,52 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     // Loose lanes join the first pool that can hold a process, never a black box.
     const defaultPoolId = (pools.find((pool) => !pool.blackBox) ?? pools[0]).id;
 
+    // A lane named like exactly one process pool belongs to that pool: models often
+    // describe each party as a lane and forget the poolId.
+    const poolKey = (name: string): string => name.trim().toLowerCase();
+    const poolByName = new Map<string, string | null>();
+    for (const pool of pools) {
+      if (pool.blackBox) continue;
+      const key = poolKey(pool.name);
+      poolByName.set(key, poolByName.has(key) ? null : pool.id);
+    }
+    const fallbackLanes = new Set<string>();
+
     for (const lane of lanes) {
-      if (lane.poolId === undefined) {
+      if (lane.poolId !== undefined && poolIds.has(lane.poolId)) continue;
+      const named = poolByName.get(poolKey(lane.name));
+      if (named) {
+        warnings.push({
+          code: 'pool-by-name',
+          message: `lane ${lane.id}: poolId ${lane.poolId ?? 'missing'}, assigned ${named} by name`,
+        });
+        lane.poolId = named;
+      } else if (lane.poolId === undefined) {
         lane.poolId = defaultPoolId;
+        fallbackLanes.add(lane.id);
         warnings.push({
           code: 'missing-pool',
           message: `lane ${lane.id}: no poolId, assigned ${defaultPoolId}`,
         });
-      } else if (!poolIds.has(lane.poolId)) {
+      } else {
         warnings.push({
           code: 'orphan-pool',
           message: `lane ${lane.id}: poolId ${lane.poolId} missing, assigned ${defaultPoolId}`,
         });
         lane.poolId = defaultPoolId;
+        fallbackLanes.add(lane.id);
+      }
+    }
+
+    // The fallback can leave another process pool with nothing in it; tell the user.
+    if (fallbackLanes.size > 0) {
+      const used = new Set(lanes.map((lane) => lane.poolId));
+      for (const pool of pools) {
+        if (pool.blackBox || used.has(pool.id)) continue;
+        warnings.push({
+          code: 'pool-emptied',
+          message: `pool ${pool.id}: no lane was assigned to it`,
+        });
       }
     }
 
@@ -282,8 +315,14 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
         !poolEndpoint(flow.to)
       ) {
         flow.kind = 'sequence';
+        // Both ends landed in one pool only because of the lane fallback: the model meant
+        // a message between parties, so this is a loss the user should hear about.
+        const viaFallback = [flow.from, flow.to].some((end) => {
+          const laneId = graph.elements.find((element) => element.id === end)?.laneId;
+          return laneId !== undefined && fallbackLanes.has(laneId);
+        });
         warnings.push({
-          code: 'message-same-pool',
+          code: viaFallback ? 'message-demoted' : 'message-same-pool',
           message: `flow ${flow.id}: message within pool ${fromPool} -> sequence`,
         });
       } else if (flow.kind !== 'message' && fromPool !== toPool) {

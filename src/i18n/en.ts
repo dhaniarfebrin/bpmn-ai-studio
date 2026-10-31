@@ -367,6 +367,12 @@ export const en = {
   'friendly.gatewayParallelNeedsInstantiate':
     '{subject} waits for all events, which only works when it starts the process, so the type was reset.',
 
+  // pool repairs shown after a generate or import
+  'friendly.messageDemoted':
+    'A message between two parties became a plain arrow because the model did not say which pool each lane belongs to. Ask for the pools again if you need message flows.',
+  'friendly.poolEmptied':
+    'Pool "{name}" is empty because the model did not say which pool its lanes belong to. Ask again with the lanes placed in their pools.',
+
   // feedback and small screens
   'feedback.open': 'Send feedback',
   'feedback.title': 'Send feedback',

@@ -1,3 +1,5 @@
+// Must stay first: it configures zod before any module builds a schema (see zodConfig.ts).
+import './lib/zodConfig'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
