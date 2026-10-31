@@ -1,5 +1,6 @@
 import { ARTIFACT_TYPES, isSubprocessType, type NodeType } from './graphSchema';
 import { CELL_SIZE, nodeBounds, type Bounds } from './coordSystem';
+import { edgeWaypoints } from './diWaypoints';
 
 const PAD = 50;
 const POOL_HEADER = 30; // left vertical strip
@@ -206,7 +207,10 @@ function edgeEl(edge: Edge, sb: Bounds, tb: Bounds) {
   const lbl = edge.label
     ? `\n        <bpmndi:BPMNLabel><dc:Bounds x="${r(labelX - 30)}" y="${r(labelY - 10)}" width="60" height="20" /></bpmndi:BPMNLabel>`
     : '';
-  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${lbl}\n      </bpmndi:BPMNEdge>`;
+  const points = edgeWaypoints(sb, tb)
+    .map(p => `\n        <di:waypoint x="${p.x}" y="${p.y}" />`)
+    .join('');
+  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${points}${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
 // Root-level definitions: one dataStore per reference, one category per group.
@@ -417,8 +421,12 @@ function emitSemantics(
     'bpmn:DataStoreReference': true,
   };
 
+  // The schema lists a scope's flow elements first, then its artifacts.
+  const isArtifact = (type: string) => type === 'bpmn:TextAnnotation' || type === 'bpmn:Group';
+
   const emitContainer = (container: string | null): string => {
     const out: string[] = [];
+    const artifacts: string[] = [];
     for (const n of nodes) {
       if (emitted.has(n.id) || containerId(n) !== container) continue;
       emitted.add(n.id);
@@ -432,13 +440,15 @@ function emitSemantics(
         xml = appendChild(xml, `<bpmn:script>${esc(n.script)}</bpmn:script>`);
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
-      xml = prependChildren(xml, flowRefs.get(n.id) ?? []);
-      // The documentation comes before incoming and outgoing.
+      // Schema order: documentation, categoryValueRef, then incoming and outgoing.
+      xml = prependChildren(xml, [...(cv ? [`<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`] : []), ...(flowRefs.get(n.id) ?? [])]);
       xml = prependChildren(xml, docChildren(n.description));
-      out.push(cv ? appendChild(xml, `<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`) : xml);
+      (isArtifact(n.type) ? artifacts : out).push(xml);
     }
-    for (const e of edges) if (flowContainer(e) === container) out.push(flowSemanticXml(e));
-    return out.join('\n');
+    for (const e of edges) {
+      if (flowContainer(e) === container) (e.kind === 'association' ? artifacts : out).push(flowSemanticXml(e));
+    }
+    return [...out, ...artifacts].join('\n');
   };
 
   return emitContainer(null);

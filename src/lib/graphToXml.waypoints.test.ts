@@ -1,0 +1,269 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { getTemplate, listTemplates } from '@/features/chat/templates';
+import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
+import { edgeWaypoints } from './diWaypoints';
+import { graphToXml } from './graphToXml';
+import { normalizeRichGraph } from './richGraphNormalize';
+import { RichGraph } from './richGraphSchema';
+import { richGraphToRenderGraph } from './richGraphToRender';
+import { diIssues } from './testing/diShape';
+
+const NOW = '2026-01-01T00:00:00.000Z';
+
+function graph(over: Record<string, unknown>) {
+  return RichGraph.parse({
+    version: 1,
+    description: 'd',
+    meta: { createdAt: NOW, updatedAt: NOW, originalPrompt: '', editHistory: [] },
+    process: { id: 'P', name: 'Process', kind: 'process' },
+    ...over,
+  });
+}
+
+const render = (g: RichGraph) => graphToXml(richGraphToRenderGraph(normalizeRichGraph(g).graph));
+
+const simple = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'Begin' },
+    { id: 'A', type: 'bpmn:UserTask', name: 'Check' },
+    { id: 'B', type: 'bpmn:Task', name: 'Late' },
+    { id: 'T', type: 'bpmn:BoundaryEvent', name: 'Timeout', attachedTo: 'A', eventDefinition: 'timer' },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'Done' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'A' },
+    { id: 'F2', from: 'A', to: 'E', label: 'ok' },
+    { id: 'F3', from: 'T', to: 'B' },
+    { id: 'F4', from: 'B', to: 'E' },
+  ],
+});
+
+const annotated = graph({
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'Begin' },
+    { id: 'A', type: 'bpmn:Task', name: 'Check' },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'Done' },
+    { id: 'N', type: 'bpmn:TextAnnotation', name: '', text: 'Note' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'A' },
+    { id: 'F2', from: 'A', to: 'E' },
+    { id: 'F3', from: 'N', to: 'A', kind: 'association' },
+  ],
+});
+
+const lanes = graph({
+  process: { id: 'P', name: 'Process', kind: 'collaboration' },
+  lanes: [
+    { id: 'L1', name: 'Sales', order: 0 },
+    { id: 'L2', name: 'Ops', order: 1 },
+  ],
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'Begin', laneId: 'L1' },
+    { id: 'A', type: 'bpmn:Task', name: 'Pack', laneId: 'L2' },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'Done', laneId: 'L1' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'A' },
+    { id: 'F2', from: 'A', to: 'E' },
+  ],
+});
+
+const pools = graph({
+  process: { id: 'P', name: 'Process', kind: 'collaboration' },
+  pools: [
+    { id: 'PA', name: 'Shop' },
+    { id: 'PB', name: 'Bank' },
+  ],
+  lanes: [
+    { id: 'LA', name: 'Clerk', order: 0, poolId: 'PA' },
+    { id: 'LB', name: 'Teller', order: 0, poolId: 'PB' },
+  ],
+  elements: [
+    { id: 'S', type: 'bpmn:StartEvent', name: 'Order', laneId: 'LA' },
+    { id: 'A', type: 'bpmn:SendTask', name: 'Ask', laneId: 'LA' },
+    { id: 'R', type: 'bpmn:ReceiveTask', name: 'Receive', laneId: 'LB' },
+    { id: 'E', type: 'bpmn:EndEvent', name: 'Paid', laneId: 'LB' },
+  ],
+  flows: [
+    { id: 'F1', from: 'S', to: 'A' },
+    { id: 'F2', from: 'R', to: 'E' },
+    { id: 'M1', from: 'A', to: 'R', kind: 'message' },
+  ],
+});
+
+describe('graphToXml writes edge waypoints', () => {
+  it.each([
+    ['simple', simple],
+    ['lanes', lanes],
+    ['two pools with a message flow', pools],
+  ])('%s: valid DI and XSD', async (_name, g) => {
+    const xml = render(g);
+    expect(xml).toContain('<di:waypoint');
+    expect(await diIssues(xml)).toEqual([]);
+    const result = await validateBpmn(xml);
+    expect(result.xsd.output).toBe('');
+  });
+
+  it('an association edge has waypoints', async () => {
+    const xml = render(annotated);
+    expect(xml).toMatch(/BPMNEdge id="Edge_F3"[^>]*>\s*<di:waypoint/);
+    expect(await diIssues(xml)).toEqual([]);
+  });
+
+  it('every bundled template is valid DI and XSD', async () => {
+    for (const { id } of listTemplates('en')) {
+      const xml = render(getTemplate(id, 'en'));
+      expect(await diIssues(xml), id).toEqual([]);
+      expect(errorsOf(await validateBpmn(xml)).filter((e) => e.startsWith('xsd:')), id).toEqual([]);
+    }
+  }, 60_000);
+});
+
+describe('edgeWaypoints', () => {
+  const box = (x: number, y: number, width = 100, height = 80) => ({ x, y, width, height });
+
+  it('goes right-mid to left-mid for a target on the same row', () => {
+    expect(edgeWaypoints(box(0, 0), box(200, 0))).toEqual([
+      { x: 100, y: 40 },
+      { x: 200, y: 40 },
+    ]);
+  });
+
+  it('adds an elbow at the mid X when the rows differ', () => {
+    expect(edgeWaypoints(box(0, 0), box(200, 100))).toEqual([
+      { x: 100, y: 40 },
+      { x: 150, y: 40 },
+      { x: 150, y: 140 },
+      { x: 200, y: 140 },
+    ]);
+  });
+
+  it('goes bottom to top when the columns overlap, top to bottom for a target above', () => {
+    expect(edgeWaypoints(box(0, 0), box(0, 200))).toEqual([
+      { x: 50, y: 80 },
+      { x: 50, y: 200 },
+    ]);
+    expect(edgeWaypoints(box(0, 200), box(40, 0))[0]).toEqual({ x: 50, y: 200 });
+  });
+
+  it('goes right to left for a target on the left', () => {
+    expect(edgeWaypoints(box(300, 0), box(0, 0))).toEqual([
+      { x: 300, y: 40 },
+      { x: 100, y: 40 },
+    ]);
+  });
+
+  it('loops a self edge and rounds the points', () => {
+    const loop = edgeWaypoints(box(0, 0), box(0, 0));
+    expect(loop.length).toBeGreaterThanOrEqual(2);
+    for (const p of edgeWaypoints(box(0.4, 0.4, 36, 36), box(100.6, 50.2, 36, 36))) {
+      expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true);
+    }
+  });
+});
+
+// The schema lists a process or subprocess's flow elements before its artifacts.
+describe('graphToXml child order', () => {
+  const rich = graph({
+    process: { id: 'P', name: 'Process', kind: 'collaboration' },
+    lanes: [{ id: 'L1', name: 'Sales', order: 0 }],
+    elements: [
+      { id: 'N0', type: 'bpmn:TextAnnotation', name: '', text: 'Process note' },
+      { id: 'S', type: 'bpmn:StartEvent', name: 'Begin', laneId: 'L1' },
+      { id: 'A', type: 'bpmn:ScriptTask', name: 'Calc', laneId: 'L1', loop: { type: 'sequential' }, group: 'Checks' },
+      { id: 'SP', type: 'bpmn:SubProcess', name: 'Pack', laneId: 'L1', group: 'Checks' },
+      { id: 'SPS', type: 'bpmn:StartEvent', name: 'In', subprocessId: 'SP' },
+      { id: 'SPT', type: 'bpmn:Task', name: 'Pick', subprocessId: 'SP' },
+      { id: 'N1', type: 'bpmn:TextAnnotation', name: '', text: 'Inner note', subprocessId: 'SP' },
+      { id: 'SPE', type: 'bpmn:EndEvent', name: 'Out', subprocessId: 'SP' },
+      { id: 'D', type: 'bpmn:DataObjectReference', name: 'Order' },
+      { id: 'E', type: 'bpmn:EndEvent', name: 'Done', laneId: 'L1' },
+      { id: 'G', type: 'bpmn:Group', name: 'Checks' },
+    ],
+    flows: [
+      { id: 'F1', from: 'S', to: 'A' },
+      { id: 'F2', from: 'A', to: 'SP' },
+      { id: 'F3', from: 'SP', to: 'E' },
+      { id: 'C1', from: 'SPS', to: 'SPT' },
+      { id: 'C2', from: 'SPT', to: 'SPE' },
+      { id: 'X1', from: 'N0', to: 'A', kind: 'association' },
+      { id: 'X2', from: 'N1', to: 'SPT', kind: 'association' },
+    ],
+  });
+
+  it('passes the XSD with annotations, associations and groups in a process and a subprocess', async () => {
+    const xml = render(rich);
+    const result = await validateBpmn(xml);
+    expect(result.xsd.output).toBe('');
+    expect(await diIssues(xml)).toEqual([]);
+  });
+
+  it('writes the artifacts after the flow elements', () => {
+    const xml = render(rich);
+    const process = /<bpmn:process[\s\S]*<\/bpmn:process>/.exec(xml)?.[0] ?? '';
+    expect(process.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(process.indexOf('<bpmn:textAnnotation id="N0"'));
+    const sub = /<bpmn:subProcess[\s\S]*<\/bpmn:subProcess>/.exec(xml)?.[0] ?? '';
+    expect(sub.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(sub.indexOf('<bpmn:textAnnotation id="N1"'));
+  });
+});
+
+describe('graphToXml child order, every element kind', () => {
+  const kitchen = graph({
+    process: { id: 'P', name: 'Process', kind: 'collaboration' },
+    description: 'd',
+    lanes: [
+      { id: 'L1', name: 'Sales', order: 0, description: 'Lane doc' },
+      { id: 'L2', name: 'Ops', order: 1 },
+    ],
+    messages: [{ id: 'Msg_1', name: 'Order' }],
+    signals: [{ id: 'Sig_1', name: 'Alarm' }],
+    errors: [{ id: 'Err_1', name: 'Fail', code: 'E1' }],
+    escalations: [{ id: 'Esc_1', name: 'Up', code: 'U1' }],
+    elements: [
+      { id: 'S', type: 'bpmn:StartEvent', name: 'Begin', laneId: 'L1', description: 'doc', eventDefinition: 'message', ref: 'Msg_1' },
+      { id: 'GW', type: 'bpmn:ExclusiveGateway', name: 'Ok?', laneId: 'L1', description: 'doc' },
+      { id: 'T', type: 'bpmn:UserTask', name: 'Check', laneId: 'L1', description: 'doc', loop: { type: 'standard', condition: 'x > 1', maximum: 3 }, group: 'Checks' },
+      { id: 'MI', type: 'bpmn:Task', name: 'Each', laneId: 'L2', loop: { type: 'parallel', cardinality: '3', completionCondition: 'done' } },
+      { id: 'SC', type: 'bpmn:ScriptTask', name: 'Calc', laneId: 'L2', script: 'x', scriptFormat: 'javascript', loop: { type: 'sequential' } },
+      { id: 'CA', type: 'bpmn:CallActivity', name: 'Call', laneId: 'L2', calledElement: 'Other', description: 'doc' },
+      { id: 'TR', type: 'bpmn:Transaction', name: 'Tx', laneId: 'L2', transaction: { method: '##Compensate' } },
+      { id: 'TS', type: 'bpmn:Task', name: 'In tx', subprocessId: 'TR' },
+      { id: 'AH', type: 'bpmn:AdHocSubProcess', name: 'Adhoc', laneId: 'L2' },
+      { id: 'AT', type: 'bpmn:Task', name: 'In adhoc', subprocessId: 'AH' },
+      { id: 'BE', type: 'bpmn:BoundaryEvent', name: 'Late', attachedTo: 'T', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1M' } },
+      { id: 'BE2', type: 'bpmn:BoundaryEvent', name: 'Err', attachedTo: 'SC', eventDefinition: 'error', ref: 'Err_1' },
+      { id: 'IT', type: 'bpmn:IntermediateThrowEvent', name: 'Alarm', laneId: 'L2', eventDefinition: 'signal', ref: 'Sig_1' },
+      { id: 'IC', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', laneId: 'L2', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1M' } },
+      { id: 'EG', type: 'bpmn:EventBasedGateway', name: '', laneId: 'L2' },
+      { id: 'DS', type: 'bpmn:DataStoreReference', name: 'Store' },
+      { id: 'DO', type: 'bpmn:DataObjectReference', name: 'Doc', group: 'Checks' },
+      { id: 'E', type: 'bpmn:EndEvent', name: 'Done', laneId: 'L1', eventDefinition: 'terminate' },
+      { id: 'N', type: 'bpmn:TextAnnotation', name: '', text: 'Note' },
+      { id: 'G', type: 'bpmn:Group', name: 'Checks' },
+    ],
+    flows: [
+      { id: 'F1', from: 'S', to: 'GW', description: 'flow doc' },
+      { id: 'F2', from: 'GW', to: 'T', label: 'yes', condition: 'ok', default: true },
+      { id: 'F3', from: 'GW', to: 'MI', label: 'no' },
+      { id: 'F4', from: 'T', to: 'SC' },
+      { id: 'F5', from: 'MI', to: 'SC' },
+      { id: 'F6', from: 'SC', to: 'CA' },
+      { id: 'F7', from: 'CA', to: 'TR' },
+      { id: 'F8', from: 'TR', to: 'AH' },
+      { id: 'F9', from: 'AH', to: 'IT' },
+      { id: 'F10', from: 'IT', to: 'EG' },
+      { id: 'F11', from: 'EG', to: 'IC' },
+      { id: 'F12', from: 'IC', to: 'E' },
+      { id: 'F13', from: 'BE', to: 'E' },
+      { id: 'F14', from: 'BE2', to: 'E' },
+      { id: 'A1', from: 'N', to: 'T', kind: 'association' },
+    ],
+  });
+
+  it('passes the XSD', async () => {
+    const xml = render(kitchen);
+    expect((await validateBpmn(xml)).xsd.output).toBe('');
+  });
+});
