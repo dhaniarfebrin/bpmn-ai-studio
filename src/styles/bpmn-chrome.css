@@ -1,61 +1,500 @@
 /* The chrome drawn over the bpmn-js canvas: the palette pill, the view pill, the watermark, the properties card
-   skin, the context pad and the selection ring. Owned by the diagram canvas (BpmnCanvas). */
+   skin, the context pad, the popup menu and the selection ring. Owned by the diagram canvas (BpmnCanvas).
+   Source of truth: .ai/tasks/composer-layout-ux/mockup/app-floating.html (+ floating-tokens.css). bpmn-js and the
+   properties panel are themed through their own CSS variables; a selector override is used only where a variable
+   does not exist. */
 
-/* The bpmn-js palette is a floating rounded pill: lighter icons, one size, ghost entries. */
+/* ---- bpmn-js theme variables: selection, context pad, popup, lasso. ---- */
+.bpmn-root .djs-parent {
+  --element-selected-outline-stroke-color: var(--accent-2);
+  --element-selected-outline-secondary-stroke-color: #a5b4fc;
+  --element-dragger-color: var(--accent-2);
+  --element-hover-outline-fill-color: var(--accent-2);
+  --bendpoint-fill-color: var(--accent-2);
+  --lasso-fill-color: var(--accent-ring);
+  --lasso-stroke-color: var(--accent-2);
+  --shape-attach-allowed-stroke-color: var(--accent-2);
+  --shape-resize-preview-stroke-color: var(--accent-2);
+  --resizer-fill-color: var(--accent-2);
+  --context-pad-entry-background-color: transparent;
+  --context-pad-entry-hover-background-color: var(--surface-3);
+  --popup-font-family: inherit;
+  --popup-font-size: 13.5px;
+  --popup-shadow-color: rgb(15 23 42 / 0.3);
+  --popup-border-color: var(--hair);
+  --popup-header-entry-selected-color: var(--accent);
+  --popup-header-font-weight: 600;
+  --popup-header-group-divider-color: var(--hair-2);
+  --popup-entry-hover-color: var(--surface-2);
+  --popup-entry-title-color: var(--text-3);
+  --popup-description-color: var(--text-3);
+  --popup-search-border-color: var(--hair-2);
+  --popup-search-focus-border-color: #a5b4fc;
+  --popup-search-focus-background-color: #fff;
+  --search-font-family: inherit;
+  --search-font-size: 13.5px;
+  --search-input-border-color: var(--hair-2);
+  --search-input-focus-border-color: #a5b4fc;
+  --search-input-focus-background-color: #fff;
+  --search-result-hover-background-color: var(--surface-2);
+  --search-preselected-background-color: var(--accent-soft);
+}
+
+/* ---- Selection ring: 2px indigo with a soft halo, round corners (mockup .sel / .selring). ---- */
+.bpmn-root .djs-element.selected .djs-outline {
+  rx: 14px;
+  ry: 14px;
+  filter: drop-shadow(0 0 3px var(--accent-ring));
+}
+/* The canvas fills the viewport, so the UA focus ring of the <svg> would frame the whole screen. */
+.bpmn-root .djs-container svg:focus,
+.bpmn-root .djs-container svg:focus-visible {
+  outline: none;
+}
+
+/* ---- Context pad: each group is a small pill beside the selected element (mockup hover-tools pill). ---- */
+.bpmn-root .djs-context-pad {
+  width: 96px;
+}
+.bpmn-root .djs-context-pad .group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 3px;
+  border: 1px solid var(--hair);
+  border-radius: 11px;
+  background: var(--surface-glass);
+  box-shadow: var(--sh-pill);
+  backdrop-filter: blur(14px) saturate(1.4);
+  pointer-events: all;
+}
+.bpmn-root .djs-context-pad .entry {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: 18px;
+  line-height: 28px;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.bpmn-root .djs-context-pad .entry:hover {
+  color: var(--text);
+}
+
+/* ---- Popup menu (Change element, Append ...): a floating nested card. ---- */
+.bpmn-root .djs-popup {
+  border-radius: var(--r-nested);
+  box-shadow: var(--sh-pop);
+}
+
+/* ---- Palette: a floating pill, vertically centred, 16px right of the Assistant card (mockup .palette). ----
+   Position: --palette-left and --palette-shift are owned by assistant.css (minimized card pushes it down). */
 .app-main .djs-palette {
-  --palette-entry-color: rgb(71 85 105);
-  --palette-entry-hover-color: rgb(15 23 42);
-  --palette-separator-color: rgb(226 232 240);
-  top: 4rem;
+  --palette-entry-color: #334155;
+  --palette-entry-hover-color: var(--text);
+  --palette-entry-selected-color: var(--text);
+  top: calc(50% + var(--palette-shift, 0px));
   left: var(--palette-left);
-  width: 3.5rem;
-  padding: 0.25rem 0.25rem 0.375rem;
-  border: 1px solid rgb(226 232 240 / 0.8);
-  border-radius: 1rem;
-  background: rgb(255 255 255 / 0.95);
-  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
-  backdrop-filter: blur(8px);
-  transition: left var(--dock-ms) ease;
+  transform: translateY(-50%);
+  z-index: 15;
+  width: 48px;
+  padding: 4px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--surface-glass);
+  box-shadow: var(--sh-pill);
+  backdrop-filter: blur(14px) saturate(1.4);
+  transition: left var(--dock-ms) ease, top var(--dock-ms) ease;
 }
 .app-main .djs-palette.two-column.open {
-  width: 6.25rem;
+  width: 86px;
 }
-.app-main .djs-palette .entry {
-  width: 2.5rem;
-  height: 2.5rem;
-  margin: 0.125rem;
-  border-radius: 0.625rem;
-  font-size: 1.25rem;
-  line-height: 2.5rem;
-  transition: background-color 120ms ease, color 120ms ease;
+.app-main .djs-palette .djs-palette-entries {
+  display: grid;
+  grid-template-columns: 38px;
+  justify-content: center;
+  gap: 2px;
 }
-.app-main .djs-palette .entry:hover {
-  background: rgb(241 245 249);
+.app-main .djs-palette.two-column .djs-palette-entries {
+  grid-template-columns: repeat(2, 38px);
 }
-.app-main .djs-palette .highlighted-entry {
-  background: rgb(238 242 255);
+.app-main .djs-palette .djs-palette-entries::after {
+  display: none;
+}
+/* bpmn-js wraps the entries in groups; the grid lays out the entries themselves. */
+.app-main .djs-palette .djs-palette-entries .group {
+  display: contents;
 }
 .app-main .djs-palette .separator {
-  margin: 0.25rem 0.5rem;
-  padding-top: 0;
+  grid-column: 1 / -1;
+  width: 22px;
+  height: 1px;
+  margin: 4px auto;
+  padding: 0;
+  border: 0;
+  background: var(--hair-2);
+}
+.app-main .djs-palette .entry {
+  display: flex;
+  float: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 36px;
+  margin: 0;
+  border-radius: 10px;
+  font-size: 20px;
+  line-height: 1;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.app-main .djs-palette .entry:hover,
+.app-main .djs-palette .highlighted-entry {
+  background: var(--surface-3);
+}
+.app-main .djs-palette .highlighted-entry {
+  color: var(--text) !important;
+}
+/* The mockup draws every entry as a 20px outline icon, 1.5px stroke, instead of the bpmn-font glyph. The
+   glyph is replaced by a mask so the icon follows the entry colour (hover, active tool); an entry without a
+   mapped icon keeps its font glyph. */
+.app-main .djs-palette .entry[data-action='hand-tool']::before,
+.app-main .djs-palette .entry[data-action='lasso-tool']::before,
+.app-main .djs-palette .entry[data-action='space-tool']::before,
+.app-main .djs-palette .entry[data-action='global-connect-tool']::before,
+.app-main .djs-palette .entry[data-action='create.start-event']::before,
+.app-main .djs-palette .entry[data-action='create.intermediate-event']::before,
+.app-main .djs-palette .entry[data-action='create.end-event']::before,
+.app-main .djs-palette .entry[data-action='create.exclusive-gateway']::before,
+.app-main .djs-palette .entry[data-action='create.task']::before,
+.app-main .djs-palette .entry[data-action='create.subprocess-expanded']::before,
+.app-main .djs-palette .entry[data-action='create.data-object']::before,
+.app-main .djs-palette .entry[data-action='create.data-store']::before,
+.app-main .djs-palette .entry[data-action='create.participant-expanded']::before,
+.app-main .djs-palette .entry[data-action='create.group']::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.app-main .djs-palette .entry[data-action='hand-tool']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8%22/%3E%3Cpath d=%22M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.3 16.8a2 2 0 0 1 2.8-2.9L8 15.6%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8%22/%3E%3Cpath d=%22M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-5.9-2.4L3.3 16.8a2 2 0 0 1 2.8-2.9L8 15.6%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='lasso-tool']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%224%22 width=%2216%22 height=%2216%22 rx=%222.5%22 stroke-dasharray=%223 2.6%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%224%22 y=%224%22 width=%2216%22 height=%2216%22 rx=%222.5%22 stroke-dasharray=%223 2.6%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='space-tool']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3v18%22 stroke-dasharray=%222 2%22/%3E%3Cpath d=%22M8 12H3m2-2-2 2 2 2M16 12h5m-2-2 2 2-2 2%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3v18%22 stroke-dasharray=%222 2%22/%3E%3Cpath d=%22M8 12H3m2-2-2 2 2 2M16 12h5m-2-2 2 2-2 2%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='global-connect-tool']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 19 19 5m0 0h-6m6 0v6%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 19 19 5m0 0h-6m6 0v6%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.start-event']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227.5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227.5%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.intermediate-event']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227.5%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%225.2%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227.5%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%225.2%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.end-event']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227%22 stroke-width=%223%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227%22 stroke-width=%223%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.exclusive-gateway']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.5 20.5 12 12 20.5 3.5 12z%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.5 20.5 12 12 20.5 3.5 12z%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.task']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%226%22 width=%2217%22 height=%2212%22 rx=%223%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%226%22 width=%2217%22 height=%2212%22 rx=%223%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.subprocess-expanded']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%226%22 width=%2217%22 height=%2212%22 rx=%223%22/%3E%3Cpath d=%22M10 15h4M12 13v4%22 stroke-width=%221.2%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%226%22 width=%2217%22 height=%2212%22 rx=%223%22/%3E%3Cpath d=%22M10 15h4M12 13v4%22 stroke-width=%221.2%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.data-object']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z%22/%3E%3Cpath d=%22M14 3.5V8h4.5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M14 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z%22/%3E%3Cpath d=%22M14 3.5V8h4.5%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.data-store']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cellipse cx=%2212%22 cy=%226%22 rx=%227%22 ry=%222.5%22/%3E%3Cpath d=%22M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6%22/%3E%3Cpath d=%22M5 9.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cellipse cx=%2212%22 cy=%226%22 rx=%227%22 ry=%222.5%22/%3E%3Cpath d=%22M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6%22/%3E%3Cpath d=%22M5 9.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.participant-expanded']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%226%22 width=%2218%22 height=%2212%22 rx=%221.5%22/%3E%3Cpath d=%22M7 6v12%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223%22 y=%226%22 width=%2218%22 height=%2212%22 rx=%221.5%22/%3E%3Cpath d=%22M7 6v12%22/%3E%3C/svg%3E");
+}
+.app-main .djs-palette .entry[data-action='create.group']::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%224.5%22 width=%2217%22 height=%2215%22 rx=%223.5%22 stroke-dasharray=%223 2.4%22/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%221.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Crect x=%223.5%22 y=%224.5%22 width=%2217%22 height=%2215%22 rx=%223.5%22 stroke-dasharray=%223 2.4%22/%3E%3C/svg%3E");
 }
 
+/* ---- View pill: zoom, fit, tidy (mockup .view.pill.round). ---- */
 .view-cluster {
-  right: calc(var(--right-inset) + 6rem);
+  right: calc(var(--right-inset) + var(--edge) + 84px);
   transition: right var(--dock-ms, 180ms) ease;
 }
+.view-cluster-zoom {
+  width: 42px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 
-/* The bpmn.io watermark shares its baseline with the view cluster beside it. */
+/* The bpmn.io watermark shares its baseline with the view pill beside it. It stays the bpmn.io logo (its licence
+   says it must not be changed), so only its position follows the mockup. */
 .bpmn-root .bjs-container .bjs-powered-by {
   /* bpmn-js positions the watermark inline, so these need !important */
-  bottom: 22px !important;
-  right: calc(var(--right-inset) + 15px) !important;
+  bottom: 16px !important;
+  right: calc(var(--right-inset) + var(--edge) + 14px) !important;
+  z-index: 15;
   transition: right var(--dock-ms, 180ms) ease;
+}
+
+/* ---- Properties card skin. The card (BpmnCanvas) holds the bpmn-js-properties-panel, themed through its own
+   variables; its native header (element icon, type, name) becomes the card header, the close button sits in it. ---- */
+.props-card .bio-properties-panel {
+  --font-family: inherit;
+  --text-base-color: var(--text);
+  --text-size-base: 13.5px;
+  --text-size-small: 12.5px;
+  --text-size-smallest: 11.5px;
+  --text-line-height: 20px;
+  --line-height-condensed: 17px;
+  --link-color: var(--accent);
+  --description-color: var(--text-2);
+  --description-code-background-color: var(--surface-2);
+  --description-code-border-color: var(--hair-2);
+  --placeholder-color: var(--text-3);
+  --placeholder-background-color: var(--surface);
+  --header-background-color: transparent;
+  --header-bottom-border-color: transparent;
+  --header-icon-fill-color: var(--text-2);
+  --group-background-color: var(--surface);
+  --group-bottom-border-color: var(--hair);
+  --sticky-group-background-color: var(--surface);
+  --sticky-group-bottom-border-color: var(--hair);
+  --arrow-fill-color: var(--text-3);
+  --arrow-hover-background-color: var(--surface-2);
+  --add-entry-fill-color: var(--text-2);
+  --add-entry-hover-background-color: var(--accent);
+  --list-entry-add-entry-empty-background-color: var(--accent);
+  --list-entry-add-entry-empty-hover-background-color: var(--accent-2);
+  --list-entry-add-entry-background-color: var(--accent);
+  --remove-entry-fill-color: var(--danger);
+  --remove-entry-hover-background-color: var(--danger-soft);
+  --dot-color: var(--text-3);
+  --dot-color-error: var(--danger);
+  --list-badge-background-color: var(--text-3);
+  --input-background-color: var(--surface-2);
+  --input-border-color: var(--hair);
+  --input-focus-background-color: #fff;
+  --input-focus-border-color: #a5b4fc;
+  --focus-outline-color: var(--accent-2);
+  --input-error-background-color: var(--danger-soft);
+  --input-error-border-color: var(--danger);
+  --input-error-focus-border-color: var(--danger);
+  --text-error-color: var(--danger);
+  --input-disabled-color: var(--text-3);
+  --input-disabled-background-color: var(--surface-2);
+  --input-disabled-border-color: var(--hair);
+  --toggle-switch-on-background-color: var(--accent);
+  --toggle-switch-off-background-color: var(--surface-3);
+  --feel-active-color: var(--accent);
+  --feel-inactive-color: var(--text-2);
+  --feel-hover-background-color: var(--surface-2);
+  --dropdown-item-hover-background-color: var(--surface-2);
+  --dropdown-separator-background-color: var(--hair-2);
+  position: relative;
+}
+
+/* Header: icon tile, type (sentence case), name; 52px of room on the right for the close button. */
+.props-card .bio-properties-panel-header {
+  position: relative;
+  flex: none;
+  gap: 12px;
+  max-height: none;
+  padding: 14px 52px 12px 16px;
+  overflow: visible;
+}
+.props-card .bio-properties-panel-header::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 20px;
+  background: linear-gradient(var(--surface), rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.props-card .bio-properties-panel-header-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--hair);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+.props-card .bio-properties-panel-header-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.props-card .bio-properties-panel-header-labels {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0;
+}
+.props-card .bio-properties-panel-header-type {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-transform: lowercase;
+}
+.props-card .bio-properties-panel-header-type::first-letter {
+  text-transform: uppercase;
+}
+.props-card .bio-properties-panel-header-label {
+  margin-top: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.props-card .bio-properties-panel::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 20px;
+  background: linear-gradient(rgb(255 255 255 / 0), var(--surface));
+  pointer-events: none;
+}
+
+/* Groups: 48px collapsed row, title 13.5/600 (open) or 500 grey (closed), hairline between groups. */
+.props-card .bio-properties-panel-group:last-child {
+  border-bottom: 0;
+}
+.props-card .bio-properties-panel-group-header {
+  height: auto;
+  min-height: 48px;
+  margin-bottom: 0;
+  padding: 14px 18px;
+}
+.props-card .bio-properties-panel-group-header.open {
+  padding-bottom: 12px;
+}
+.props-card .bio-properties-panel-group-header .bio-properties-panel-group-header-title {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.props-card .bio-properties-panel-group-header.open .bio-properties-panel-group-header-title {
+  color: var(--text);
+  font-weight: 600;
+}
+.props-card .bio-properties-panel-group-header-button {
+  height: 20px;
+  min-width: 20px;
+  margin: 0 0 0 4px;
+  line-height: 20px;
+}
+.props-card .bio-properties-panel-arrow {
+  min-width: 14px;
+}
+/* An empty list keeps its + next to where the chevron would be (the native 69px offset is for its hover label). */
+.props-card .bio-properties-panel-group-header.empty .bio-properties-panel-add-entry,
+.props-card .bio-properties-panel-group-header.empty .bio-properties-panel-add-entry:hover {
+  margin-right: 0;
+}
+.props-card .bio-properties-panel-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+.props-card .bio-properties-panel-dot {
+  margin: 0 8px 0 6px;
+}
+.props-card .bio-properties-panel-list-badge {
+  height: 20px;
+  min-width: 20px;
+  margin: 0 0 0 4px;
+  line-height: 20px;
+}
+.props-card .bio-properties-panel-group-entries.open {
+  padding: 0 18px 2px;
+}
+.props-card .bio-properties-panel-list.open {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* Fields: label 12.5/500 grey, 36px inputs on --surface-2, radius 10, indigo focus ring. */
+.props-card .bio-properties-panel-entry {
+  margin: 0 0 12px;
+}
+.props-card .bio-properties-panel-entry:last-child {
+  padding-bottom: 0;
+}
+.props-card .bio-properties-panel-label {
+  margin: 0 0 6px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.props-card .bio-properties-panel-input {
+  padding: 0 12px;
+  border-radius: var(--r-ctl);
+  font-size: 13.5px;
+  line-height: 34px;
+}
+.props-card input.bio-properties-panel-input[type='text'],
+.props-card input.bio-properties-panel-input[type='number'],
+.props-card select.bio-properties-panel-input {
+  height: 36px;
+}
+.props-card textarea.bio-properties-panel-input {
+  min-height: 36px;
+  padding: 7px 12px;
+  line-height: 20px;
+  /* One line like the mockup; it grows with its text where field-sizing exists, so no resize handle is drawn. */
+  field-sizing: content;
+  resize: none;
+}
+.props-card .bio-properties-panel-input:focus,
+.props-card .bio-properties-panel-input:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app-main .djs-palette,
   .app-main .djs-palette .entry,
+  .bpmn-root .djs-context-pad .entry,
   .view-cluster,
   .bpmn-root .bjs-container .bjs-powered-by {
     transition: none;

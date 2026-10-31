@@ -1,10 +1,21 @@
-import { expect, test } from '@playwright/test';
-import { openApp } from './helpers';
-import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot } from './ux-helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { importCoverage, openApp } from './helpers';
+import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot } from './ux-helpers';
 
 // The chrome over the bpmn-js canvas: palette pill, view pill, watermark, properties card and its re-fit.
 // Owned by the diagram canvas (BpmnCanvas, styles/bpmn-chrome.css).
 // Related files: ux-shell (canvas, top clusters), ux-assistant, ux-notices.
+
+// Like pushUnderChrome (ux-helpers), but the wheel is turned at the middle of the canvas: the bottom edge now
+// holds the snackbar and the view pill, which would take the wheel events.
+async function panUnderChrome(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  for (let i = 0; i < 12 && (await shapesUnderChrome(page)).length === 0; i++) {
+    await page.mouse.wheel(150, 0);
+    await page.waitForTimeout(60);
+  }
+}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`chrome at ${viewport.width}x${viewport.height}`, () => {
@@ -45,16 +56,36 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    test('the palette is a rounded pill with one entry size', async ({ page }) => {
+    test('the palette is a rounded pill with one entry size, vertically centred', async ({ page }) => {
       await openApp(page);
       await generate(page);
       const palette = await page.locator('.djs-palette').evaluate((el) => {
         const style = getComputedStyle(el);
         const entry = el.querySelector('.entry')!.getBoundingClientRect();
-        return { radius: parseFloat(style.borderTopLeftRadius), entry: Math.round(entry.width) };
+        const box = el.getBoundingClientRect();
+        return { radius: parseFloat(style.borderTopLeftRadius), entry: [Math.round(entry.width), Math.round(entry.height)], centre: box.y + box.height / 2 };
       });
-      expect(palette.radius, 'palette radius').toBeGreaterThanOrEqual(12);
-      expect(palette.entry, 'one entry size').toBe(40);
+      expect(palette.radius, 'palette radius').toBeGreaterThanOrEqual(16);
+      expect(palette.entry, 'one entry size').toEqual([38, 36]);
+      expect(Math.abs(palette.centre - viewport.height / 2), 'palette centred on the canvas').toBeLessThanOrEqual(2);
+      // The mapped entries draw the mockup's outline icon (a mask over the entry colour), not the bpmn-font glyph.
+      const masked = await page.locator('.djs-palette .entry').evaluateAll((entries) =>
+        entries.filter((el) => getComputedStyle(el, '::before').maskImage.startsWith('url(')).length,
+      );
+      expect(masked, 'palette entries with an outline icon').toBe(14);
+    });
+
+    test('the view pill and the watermark follow the mockup', async ({ page }) => {
+      await openApp(page);
+      await generate(page);
+      const pill = (await page.getByTestId('zoom-toolbar').boundingBox())!;
+      expect(pill.height, 'pill height').toBe(40);
+      expect(Math.round(viewport.height - (pill.y + pill.height)), 'pill 12px above the bottom edge').toBe(12);
+      const buttons = await page.getByTestId('zoom-toolbar').locator('button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+      expect(buttons, 'four 32px buttons').toEqual([32, 32, 32, 32]);
+      const watermark = (await page.locator('.bjs-powered-by').boundingBox())!;
+      expect(Math.abs(watermark.y + watermark.height / 2 - (pill.y + pill.height / 2)), 'watermark on the pill baseline').toBeLessThanOrEqual(8);
+      expect(watermark.x, 'watermark right of the pill').toBeGreaterThanOrEqual(pill.x + pill.width);
     });
 
     test('properties panel title is not covered by the header', async ({ page }) => {
@@ -75,7 +106,7 @@ for (const viewport of VIEWPORTS) {
       await openApp(page);
       await generate(page);
       // Pan until part of the diagram lies under the chrome, so the panel change has to fit it again.
-      await pushUnderChrome(page);
+      await panUnderChrome(page);
       expect(await shapesUnderChrome(page), 'the panned diagram is under the chrome before the panel opens').not.toEqual([]);
       await openProperties(page);
       expect(await shapesUnderChrome(page)).toEqual([]);
@@ -109,5 +140,109 @@ test.describe('properties panel keeps the zoom the user chose', () => {
     const closed = await read();
     expect(closed.zoom).toBe(before.zoom);
     expect(Math.abs(closed.box.x - before.box.x)).toBeLessThan(1);
+  });
+});
+
+test.describe('properties card, selection ring, context pad and popup menu', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  // Click the lower part of a task of the coverage diagram, so it is selected.
+  const select = async (page: Page, id: string) => {
+    const box = (await page.locator(`g.djs-shape[data-element-id="${id}"] .djs-visual`).first().boundingBox())!;
+    // Left of centre: an attached boundary event sits at the bottom middle of some tasks.
+    await page.mouse.click(box.x + 10, box.y + box.height / 2);
+    await expect(page.locator(`g.djs-shape[data-element-id="${id}"]`)).toHaveClass(/selected/);
+  };
+
+  test('the card header shows the selected element and a close button hides the card', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await openProperties(page);
+    await select(page, 'send');
+    const card = page.getByTestId('properties-panel');
+    const header = card.locator('.bio-properties-panel-header');
+    await expect(header.locator('.bio-properties-panel-header-label')).toHaveText('Send notice');
+    await expect(header.locator('.bio-properties-panel-header-type')).toHaveText('Send Task');
+    const tile = (await header.locator('.bio-properties-panel-header-icon').boundingBox())!;
+    expect([Math.round(tile.width), Math.round(tile.height)], 'icon tile').toEqual([36, 36]);
+    const geometry = await card.evaluate((el) => ({ radius: parseFloat(getComputedStyle(el).borderTopLeftRadius), width: el.getBoundingClientRect().width }));
+    expect(geometry.radius, 'card radius').toBe(20);
+    expect(geometry.width, 'card width at 1440').toBe(340);
+    // The close button is in the header's right edge and does what the top bar toggle does.
+    const close = card.getByRole('button', { name: 'Close properties' });
+    const closeBox = (await close.boundingBox())!;
+    const cardBox = (await card.boundingBox())!;
+    expect(Math.round(cardBox.x + cardBox.width - (closeBox.x + closeBox.width)), 'close button 10px inside the 1px border').toBe(11);
+    expect(await onTop(close), 'close button is the top element').toBe(true);
+    await close.click();
+    await expect(page.getByRole('button', { name: 'Show Properties Panel' })).toBeVisible();
+    await expect(card).toBeHidden();
+  });
+
+  test('groups and fields use the card skin', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await openProperties(page);
+    await select(page, 'send');
+    const skin = await page.locator('.props-card').evaluate((card) => {
+      const group = card.querySelector('.bio-properties-panel-group-header') as HTMLElement;
+      const title = group.querySelector('.bio-properties-panel-group-header-title') as HTMLElement;
+      return { rowHeight: Math.round(group.getBoundingClientRect().height), titleSize: getComputedStyle(title).fontSize };
+    });
+    expect(skin.rowHeight, 'collapsed group row').toBe(48);
+    expect(skin.titleSize).toBe('13.5px');
+    // Open the first group: its inputs are 36px tall on --surface-2 with a 10px radius.
+    await page.locator('.props-card .bio-properties-panel-group-header').first().click();
+    const input = page.locator('.props-card .bio-properties-panel-input').first();
+    await expect(input).toBeVisible();
+    const style = await input.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), radius: getComputedStyle(el).borderTopLeftRadius, bg: getComputedStyle(el).backgroundColor }));
+    expect(style.height, 'input height').toBe(36);
+    expect(style.radius).toBe('10px');
+    expect(style.bg).toBe('rgb(245, 246, 248)');
+    await input.focus();
+    expect(await input.evaluate((el) => getComputedStyle(el).boxShadow), 'focus ring').toContain('rgba(99, 102, 241, 0.2)');
+  });
+
+  test('the selection ring is a 2px indigo round rectangle', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await select(page, 'manual');
+    const ring = await page.locator('g.djs-shape[data-element-id="manual"] .djs-outline').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { stroke: style.stroke, width: style.strokeWidth, rx: style.rx, visibility: style.visibility };
+    });
+    expect(ring).toEqual({ stroke: 'rgb(99, 102, 241)', width: '2px', rx: '14px', visibility: 'visible' });
+  });
+
+  test('the context pad is a pill of 28px entries, and the pad and its popup menu are not hidden under a card', async ({ page }) => {
+    await openApp(page);
+    await importCoverage(page);
+    await openProperties(page);
+    await select(page, 'send');
+    const pad = page.locator('.djs-context-pad.open');
+    await expect(pad).toBeVisible();
+    const entries = pad.locator('.entry');
+    const count = await entries.count();
+    expect(count).toBeGreaterThan(3);
+    const group = await pad.locator('.group').first().evaluate((el) => ({ radius: getComputedStyle(el).borderTopLeftRadius, shadow: getComputedStyle(el).boxShadow !== 'none' }));
+    expect(group).toEqual({ radius: '11px', shadow: true });
+    for (let i = 0; i < count; i++) {
+      const entry = entries.nth(i);
+      const box = (await entry.boundingBox())!;
+      expect([Math.round(box.width), Math.round(box.height)], 'pad entry size').toEqual([28, 28]);
+      expect(await onTop(entry), `pad entry ${i} is not covered`).toBe(true);
+    }
+    await pad.locator('[data-action="replace"]').click();
+    const popup = page.locator('.djs-popup');
+    await expect(popup).toBeVisible();
+    expect(parseFloat(await popup.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)), 'popup radius').toBe(14);
+    const items = popup.locator('.entry');
+    expect(await items.count()).toBeGreaterThan(3);
+    expect(await onTop(items.first()), 'first popup item is not covered').toBe(true);
+    // The whole popup is in the viewport and is the top element at its centre (cards z 20, popup z 200).
+    const box = (await popup.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    expect(await onTop(popup), 'popup is the top element at its centre').toBe(true);
   });
 });

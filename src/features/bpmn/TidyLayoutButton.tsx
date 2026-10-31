@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { BrushCleaning } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { t, useT } from '@/i18n';
@@ -29,7 +28,21 @@ export function TidyLayoutButton({ className }: { className?: string }) {
       title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.tidy')}
       aria-label={t('canvas.tidy')}
     >
-      <BrushCleaning className="h-4 w-4" />
+      {/* The wand with sparkles of the mockup (i-tidy) */}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m4 20 11-11" />
+        <path d="m14 4 .8 1.8 1.8.8-1.8.8L14 9.2l-.8-1.8-1.8-.8 1.8-.8zM19 9l.6 1.3 1.4.7-1.4.6L19 13l-.6-1.4L17 11l1.4-.7z" />
+      </svg>
     </button>
   );
 }

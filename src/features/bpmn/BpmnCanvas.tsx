@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
@@ -19,8 +19,7 @@ import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
 
-const VIEW_BUTTON =
-  'flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500';
+const VIEW_BUTTON = 'fl-btn icon';
 
 // Both cards fade and slide in about 200ms; wait a little longer, then re-check what the cards now cover.
 const SHEET_SLIDE_MS = 260;
@@ -46,6 +45,7 @@ export function BpmnCanvas() {
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
+  const togglePropertiesPanel = useAppStore((state) => state.togglePropertiesPanel);
   const assistantSheetCollapsed = useAppStore((state) => state.assistantSheetCollapsed);
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
@@ -230,12 +230,12 @@ export function BpmnCanvas() {
           </Notice>
         )}
 
-        {/* View cluster: zoom and fit, bottom right next to the bpmn.io watermark */}
+        {/* View pill: zoom, fit and tidy, bottom right next to the bpmn.io watermark */}
         <div
           data-testid="zoom-toolbar"
           role="toolbar"
           aria-label={t('canvas.viewControls')}
-          className="view-cluster absolute bottom-3 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white/95 p-1 shadow-[0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur"
+          className="view-cluster fl-pill round absolute bottom-[var(--edge)] z-[15] px-1.5"
           data-chrome="bottom"
         >
           <button
@@ -244,12 +244,10 @@ export function BpmnCanvas() {
             title={t('canvas.zoomOut')}
             aria-label={t('canvas.zoomOut')}
           >
-            <ZoomOut className="h-4 w-4" />
+            <Minus size={16} strokeWidth={1.75} />
           </button>
 
-          <div className="min-w-[2.75rem] select-none text-center text-xs font-medium tabular-nums text-slate-600">
-            {Math.round(zoom * 100)}%
-          </div>
+          <div className="view-cluster-zoom select-none">{Math.round(zoom * 100)}%</div>
 
           <button
             onClick={handleZoomIn}
@@ -257,10 +255,10 @@ export function BpmnCanvas() {
             title={t('canvas.zoomIn')}
             aria-label={t('canvas.zoomIn')}
           >
-            <ZoomIn className="h-4 w-4" />
+            <Plus size={16} strokeWidth={1.75} />
           </button>
 
-          <div className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
+          <div className="fl-sep" aria-hidden="true" />
 
           <button
             onClick={handleZoomFit}
@@ -268,7 +266,7 @@ export function BpmnCanvas() {
             title={t('canvas.fit')}
             aria-label={t('canvas.fit')}
           >
-            <Maximize2 className="h-4 w-4" />
+            <Maximize2 size={16} strokeWidth={1.75} />
           </button>
 
           <TidyLayoutButton className={VIEW_BUTTON} />
@@ -280,11 +278,20 @@ export function BpmnCanvas() {
       <div
         data-testid="properties-panel"
         data-chrome="right"
-        className={`absolute bottom-3 right-3 top-16 z-20 flex w-[var(--right-w)] flex-col overflow-hidden rounded-card border border-hair bg-surface shadow-card transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
+        className={`props-card fl-card absolute bottom-[var(--edge)] right-[var(--edge)] top-[var(--top)] z-20 w-[var(--right-w)] transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
           propertiesPanelCollapsed ? 'invisible translate-x-4 opacity-0' : 'visible translate-x-0 opacity-100'
         }`}
       >
-        <div ref={propertiesPanelRef} className="min-h-0 w-full flex-1 overflow-y-auto bg-white" />
+        <button
+          type="button"
+          className="fl-btn icon absolute right-2.5 top-4 z-20"
+          onClick={togglePropertiesPanel}
+          title={t('canvas.hidePropertiesPanel')}
+          aria-label={t('canvas.closeProperties')}
+        >
+          <X size={16} strokeWidth={1.75} />
+        </button>
+        <div ref={propertiesPanelRef} className="relative flex min-h-0 w-full flex-1 flex-col" />
       </div>
 
       <ResetConfirmModal
