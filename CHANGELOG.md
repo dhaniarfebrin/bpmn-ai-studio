@@ -4,6 +4,23 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-11-01
+
+### Changed
+
+- **A new floating layout.** The diagram now fills the whole window, and everything else floats over it as rounded cards: the document pill (name, engine, issues) and the action pills (Import, Export, Feedback, Settings, Properties) at the top, the Assistant card on the left, the Properties card on the right, a slim tool palette, and the zoom controls at the bottom right. Fit keeps the diagram clear of every card.
+- **The Assistant is one card with the conversation and the prompt box inside it.** On an empty diagram it shows examples and templates. Minimize it to a small pill at the top left (with a dot when there is a new reply); **Ctrl/Cmd+K** opens it and puts the cursor in the prompt box, **Esc** minimizes it. Below 1280px wide only one of Assistant or Properties is open at a time, and on narrow screens the Assistant opens as a drawer.
+- **Replies are easier to read.** Answers use plain text with bullets, and what changed in the diagram is a short "N changes" list you can expand or collapse, instead of one long sentence. Clarifying options show as suggestions you can click.
+- **Notices are calmer.** Toasts are one-line messages at the bottom centre with "View in Assistant" when the Assistant is hidden. Import warnings and placeholder steps live behind an issues chip in the document pill ("N placeholders"), whose list opens by itself when something new comes in.
+- **The Properties card** opens General and Task definition first and marks a field still holding a placeholder in amber.
+- **Reset moved** to the diagram menu as "New blank diagram", so it is no longer next to the zoom buttons where its icon looked like undo.
+
+### Fixed
+
+- The Export menu could be hidden under a toast and not clicked.
+- On short screens the folded tool palette could cover the start of the diagram after Fit.
+- The element menu next to a selected shape could cover a dialog and swallow its clicks.
+
 ## [0.5.3] — 2026-11-01
 
 ### Fixed
@@ -190,7 +207,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...v0.5.1
