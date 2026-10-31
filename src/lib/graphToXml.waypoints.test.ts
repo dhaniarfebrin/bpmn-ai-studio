@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { getTemplate, listTemplates } from '@/features/chat/templates';
-import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
+import { validateBpmn } from '../../scripts/validate-bpmn.mjs';
 import { edgeWaypoints } from './diWaypoints';
 import { graphToXml } from './graphToXml';
 import { normalizeRichGraph } from './richGraphNormalize';
@@ -20,6 +20,12 @@ function graph(over: Record<string, unknown>) {
     ...over,
   });
 }
+
+// The XSD check needs xmllint; like the sibling lint tests, say nothing when it is not installed.
+const expectXsdValid = async (xml: string, label?: string) => {
+  const { xsd } = await validateBpmn(xml);
+  if (xsd.status !== 'skipped') expect(xsd.output, label).toBe('');
+};
 
 const render = (g: RichGraph) => graphToXml(richGraphToRenderGraph(normalizeRichGraph(g).graph));
 
@@ -102,8 +108,7 @@ describe('graphToXml writes edge waypoints', () => {
     const xml = render(g);
     expect(xml).toContain('<di:waypoint');
     expect(await diIssues(xml)).toEqual([]);
-    const result = await validateBpmn(xml);
-    expect(result.xsd.output).toBe('');
+    await expectXsdValid(xml);
   });
 
   it('an association edge has waypoints', async () => {
@@ -116,7 +121,7 @@ describe('graphToXml writes edge waypoints', () => {
     for (const { id } of listTemplates('en')) {
       const xml = render(getTemplate(id, 'en'));
       expect(await diIssues(xml), id).toEqual([]);
-      expect(errorsOf(await validateBpmn(xml)).filter((e) => e.startsWith('xsd:')), id).toEqual([]);
+      await expectXsdValid(xml, id);
     }
   }, 60_000);
 });
@@ -195,8 +200,7 @@ describe('graphToXml child order', () => {
 
   it('passes the XSD with annotations, associations and groups in a process and a subprocess', async () => {
     const xml = render(rich);
-    const result = await validateBpmn(xml);
-    expect(result.xsd.output).toBe('');
+    await expectXsdValid(xml);
     expect(await diIssues(xml)).toEqual([]);
   });
 
@@ -206,6 +210,17 @@ describe('graphToXml child order', () => {
     expect(process.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(process.indexOf('<bpmn:textAnnotation id="N0"'));
     const sub = /<bpmn:subProcess[\s\S]*<\/bpmn:subProcess>/.exec(xml)?.[0] ?? '';
     expect(sub.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(sub.indexOf('<bpmn:textAnnotation id="N1"'));
+    // Associations are artifacts too.
+    expect(process.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(process.indexOf('<bpmn:association id="X1"'));
+    expect(sub.lastIndexOf('<bpmn:sequenceFlow')).toBeLessThan(sub.indexOf('<bpmn:association id="X2"'));
+  });
+
+  it('puts categoryValueRef before incoming and outgoing', () => {
+    const task = /<bpmn:scriptTask id="A"[\s\S]*?<\/bpmn:scriptTask>/.exec(render(rich))?.[0] ?? '';
+    expect(task).toContain('<bpmn:categoryValueRef>');
+    expect(task.indexOf('<bpmn:categoryValueRef>')).toBeLessThan(task.indexOf('<bpmn:incoming>'));
+    expect(task.indexOf('<bpmn:incoming>')).toBeLessThan(task.indexOf('<bpmn:outgoing>'));
+    expect(task.indexOf('<bpmn:outgoing>')).toBeLessThan(task.indexOf('<bpmn:multiInstanceLoopCharacteristics'));
   });
 });
 
@@ -264,6 +279,6 @@ describe('graphToXml child order, every element kind', () => {
 
   it('passes the XSD', async () => {
     const xml = render(kitchen);
-    expect((await validateBpmn(xml)).xsd.output).toBe('');
+    await expectXsdValid(xml);
   });
 });

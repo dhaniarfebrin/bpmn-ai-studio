@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { getTemplate } from '@/features/chat/templates';
 import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
+import { clearDiagnostics, getDiagnostics } from './diagnostics';
 import { ensureEdgeWaypoints } from './diGuard';
 import { graphToXml } from './graphToXml';
 import { normalizeRichGraph } from './richGraphNormalize';
@@ -14,6 +15,8 @@ const stripWaypoints = (xml: string) => xml.replace(/\s*<di:waypoint [^>]*\/>/g,
 const fixture = (path: string) => readFileSync(join(process.cwd(), 'src/lib/fixtures/camunda', path), 'utf8');
 const template = () => graphToXml(richGraphToRenderGraph(normalizeRichGraph(getTemplate('leave-request', 'en')).graph));
 const count = (xml: string, re: RegExp) => xml.match(re)?.length ?? 0;
+
+beforeEach(() => clearDiagnostics());
 
 describe('ensureEdgeWaypoints', () => {
   it('returns valid XML as the same string', async () => {
@@ -55,5 +58,24 @@ describe('ensureEdgeWaypoints', () => {
     const junk = '<bpmndi:BPMNEdge id="e" />not xml';
     expect(await ensureEdgeWaypoints(junk)).toBe(junk);
     expect(await ensureEdgeWaypoints('')).toBe('');
+  });
+
+  it('records a diagnostic for an edge whose end has no shape, and repairs the rest', async () => {
+    const bare = stripWaypoints(template());
+    // Drop the shape of one flow target, so that flow cannot be routed.
+    const target = /<bpmn:sequenceFlow id="[^"]+" sourceRef="[^"]+" targetRef="([^"]+)"/.exec(bare)?.[1] ?? '';
+    const flow = /<bpmn:sequenceFlow id="([^"]+)" sourceRef="[^"]+" targetRef="[^"]+"/.exec(bare)?.[1] ?? '';
+    const orphaned = bare.replace(new RegExp(`\\s*<bpmndi:BPMNShape id="[^"]+" bpmnElement="${target}"[^>]*>[\\s\\S]*?</bpmndi:BPMNShape>`), '');
+    expect(orphaned).not.toBe(bare);
+    const fixed = await ensureEdgeWaypoints(orphaned);
+    expect(fixed).not.toBe(orphaned);
+    const warning = getDiagnostics().find((entry) => entry.message === 'Edge without waypoints left as is');
+    expect(warning?.level).toBe('warn');
+    expect(warning?.detail).toContain(flow);
+  });
+
+  it('records no diagnostic when every edge is repaired', async () => {
+    await ensureEdgeWaypoints(stripWaypoints(template()));
+    expect(getDiagnostics()).toEqual([]);
   });
 });

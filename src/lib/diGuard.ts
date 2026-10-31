@@ -52,6 +52,7 @@ export async function ensureEdgeWaypoints(xml: string): Promise<string> {
     const moddle = createModdle(detectTarget(xml)) as Moddle;
     const { rootElement } = await moddle.fromXML(xml);
     let changed = false;
+    const unresolved: string[] = [];
     for (const diagram of (rootElement.diagrams ?? []) as { plane?: { planeElement?: DiNode[] } }[]) {
       const elements = diagram.plane?.planeElement ?? [];
       const bounds = new Map<string, Bounds>();
@@ -63,10 +64,16 @@ export async function ensureEdgeWaypoints(xml: string): Promise<string> {
         const [source, target] = ends(el.bpmnElement);
         const sb = source?.id ? bounds.get(source.id) : undefined;
         const tb = target?.id ? bounds.get(target.id) : undefined;
-        if (!sb || !tb) continue;
+        if (!sb || !tb) {
+          unresolved.push(el.bpmnElement.id ?? '?');
+          continue;
+        }
         el.waypoint = edgeWaypoints(sb, tb).map(p => moddle.create('dc:Point', p));
         changed = true;
       }
+    }
+    if (unresolved.length > 0) {
+      recordDiagnostic('warn', 'Edge without waypoints left as is', `no shape at an end of: ${unresolved.join(', ')}`);
     }
     if (!changed) return xml;
     return (await moddle.toXML(rootElement, { format: true })).xml;
