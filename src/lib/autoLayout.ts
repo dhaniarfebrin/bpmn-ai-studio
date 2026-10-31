@@ -18,8 +18,9 @@ export async function autoLayoutXml(
   opts: { timeoutMs?: number } = {},
 ): Promise<AutoLayoutResult> {
   // bpmn-auto-layout rejects a collaboration without a process. Black boxes only is valid, and the
-  // renderer already stacks those bands in declared order, so there is nothing to lay out.
-  if (!/<bpmn:process[\s>]/.test(xml)) return { ok: true, xml, warnings: [] };
+  // renderer already stacks those bands in declared order, so there is nothing to lay out; the
+  // labels are still polished, like the laid-out XML below.
+  if (!/<bpmn:process[\s>]/.test(xml)) return { ok: true, xml: await polishLayout(xml), warnings: [] };
   let result = await layoutXml(xml, opts);
   // The library docks a flow into (or out of) the bottom middle of a step, which is where it also
   // puts the step's boundary events, and then finds no route. It puts escalation boundary events

@@ -1,4 +1,5 @@
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { ensureEdgeWaypoints } from '@/lib/diGuard';
 import { downloadBlob } from '@/lib/download';
 import { diagramFileName } from '@/lib/workspace';
 import { svgToPng } from '@/lib/exportPng';
@@ -13,7 +14,7 @@ export async function exportBpmn(modeler: ExportModeler) {
   try {
     const { xml } = await modeler.saveXML({ format: true });
     downloadBlob(
-      new Blob([xml ?? ''], { type: 'application/xml' }),
+      new Blob([await ensureEdgeWaypoints(xml ?? '')], { type: 'application/xml' }),
       diagramFileName('bpmn')
     );
   } catch (err: unknown) {

@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "description": "Smoke fixture: every engine placeholder kind (service and script task, throwing message, timer, message, signal, error), all left empty so the placeholders fill them.",
+  "meta": {
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "originalPrompt": "",
+    "editHistory": []
+  },
+  "process": {
+    "id": "Process_smoke",
+    "name": "Smoke engine coverage",
+    "kind": "process"
+  },
+  "elements": [
+    {
+      "id": "S",
+      "type": "bpmn:StartEvent",
+      "name": "Start"
+    },
+    {
+      "id": "T_prepare",
+      "type": "bpmn:ServiceTask",
+      "name": "Prepare order"
+    },
+    {
+      "id": "T_compute",
+      "type": "bpmn:ScriptTask",
+      "name": "Compute total"
+    },
+    {
+      "id": "N_notify",
+      "type": "bpmn:IntermediateThrowEvent",
+      "name": "Notify customer",
+      "eventDefinition": "message"
+    },
+    {
+      "id": "W_timer",
+      "type": "bpmn:IntermediateCatchEvent",
+      "name": "Wait one minute",
+      "eventDefinition": "timer"
+    },
+    {
+      "id": "M_pay",
+      "type": "bpmn:IntermediateCatchEvent",
+      "name": "Payment received",
+      "eventDefinition": "message"
+    },
+    {
+      "id": "G_sig",
+      "type": "bpmn:IntermediateCatchEvent",
+      "name": "Go ahead",
+      "eventDefinition": "signal"
+    },
+    {
+      "id": "Sub",
+      "type": "bpmn:SubProcess",
+      "name": "Validate"
+    },
+    {
+      "id": "SubS",
+      "type": "bpmn:StartEvent",
+      "name": "Start validation",
+      "subprocessId": "Sub"
+    },
+    {
+      "id": "Sub_check",
+      "type": "bpmn:ScriptTask",
+      "name": "Check",
+      "subprocessId": "Sub"
+    },
+    {
+      "id": "Sub_err",
+      "type": "bpmn:EndEvent",
+      "name": "Validation failed",
+      "subprocessId": "Sub",
+      "eventDefinition": "error"
+    },
+    {
+      "id": "E_ok",
+      "type": "bpmn:EndEvent",
+      "name": "Validated"
+    },
+    {
+      "id": "B_err",
+      "type": "bpmn:BoundaryEvent",
+      "name": "Validation failed",
+      "attachedTo": "Sub",
+      "eventDefinition": "error"
+    },
+    {
+      "id": "T_finish",
+      "type": "bpmn:ServiceTask",
+      "name": "Finish"
+    },
+    {
+      "id": "E",
+      "type": "bpmn:EndEvent",
+      "name": "Done"
+    }
+  ],
+  "flows": [
+    {
+      "id": "f1",
+      "from": "S",
+      "to": "T_prepare",
+      "kind": "sequence"
+    },
+    {
+      "id": "f2",
+      "from": "T_prepare",
+      "to": "T_compute",
+      "kind": "sequence"
+    },
+    {
+      "id": "f3",
+      "from": "T_compute",
+      "to": "N_notify",
+      "kind": "sequence"
+    },
+    {
+      "id": "f4",
+      "from": "N_notify",
+      "to": "W_timer",
+      "kind": "sequence"
+    },
+    {
+      "id": "f5",
+      "from": "W_timer",
+      "to": "M_pay",
+      "kind": "sequence"
+    },
+    {
+      "id": "f6",
+      "from": "M_pay",
+      "to": "G_sig",
+      "kind": "sequence"
+    },
+    {
+      "id": "f7",
+      "from": "G_sig",
+      "to": "Sub",
+      "kind": "sequence"
+    },
+    {
+      "id": "f8",
+      "from": "SubS",
+      "to": "Sub_check",
+      "kind": "sequence"
+    },
+    {
+      "id": "f9",
+      "from": "Sub_check",
+      "to": "Sub_err",
+      "kind": "sequence"
+    },
+    {
+      "id": "f10",
+      "from": "Sub",
+      "to": "E_ok",
+      "kind": "sequence"
+    },
+    {
+      "id": "f11",
+      "from": "B_err",
+      "to": "T_finish",
+      "kind": "sequence"
+    },
+    {
+      "id": "f12",
+      "from": "T_finish",
+      "to": "E",
+      "kind": "sequence"
+    }
+  ]
+}

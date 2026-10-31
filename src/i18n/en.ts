@@ -157,6 +157,7 @@ export const en = {
   'chat.assistant': 'Assistant',
   'chat.collapsePanel': 'Collapse panel',
   'chat.expandPanel': 'Expand assistant panel',
+  'chat.hidePanel': 'Hide assistant panel',
   'chat.apiError': 'API Error',
   'chat.renderWarning': 'Diagram Render Warning',
   'chat.cantSend': "Can't send",
@@ -178,7 +179,8 @@ export const en = {
   'chat.modelImages': 'images',
   'chat.modelDeprecated': 'deprecated',
   'chat.attachAria': 'Attach image',
-  'chat.placeholder': 'Describe a process in your own words… (Shift+Enter for a new line)',
+  'chat.placeholder': 'Describe a process in your own words…',
+  'chat.newlineHint': 'Enter to send, Shift+Enter for a new line',
   'chat.placeholderUnconfigured': 'Configure API key in settings first',
   'chat.send': 'Send prompt',
   'chat.toastHint': 'Open the Assistant panel for details.',
@@ -498,6 +500,7 @@ export const en = {
   'placeholder.kind.signal': 'signal name',
   'placeholder.kind.condition': 'branch condition',
   'placeholder.kind.default': 'default branch',
+  'placeholder.kind.loop': 'collection to loop over',
   // fix/ux-settings
   'settings.keyUnverified':
     'The key is saved, but {provider} could not check it right now, so the built-in models are used. Try Test connection later.',

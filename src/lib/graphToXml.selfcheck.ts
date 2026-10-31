@@ -143,7 +143,7 @@ const xmlLayoutA = graphToXml(richGraphToRenderGraph(richWith(2, 2, 1)));
 const xmlLayoutB = graphToXml(richGraphToRenderGraph(richWith(80, 60, 2)));
 assert(xmlLayoutA === xmlLayoutB, '3: layout values changed the XML');
 
-// Check 4: edges carry no waypoints; one BPMNEdge per flow; labels survive
+// Check 4: every edge carries 2+ waypoints ahead of its label; one BPMNEdge per flow; labels survive
 const gatewayGraph: RenderGraph = {
   processName: 'Process',
   hasCollaboration: false,
@@ -160,7 +160,12 @@ const gatewayGraph: RenderGraph = {
   ],
 };
 const gatewayXml = graphToXml(gatewayGraph);
-assert(!gatewayXml.includes('<di:waypoint'), '4: unexpected waypoint');
+for (const edge of gatewayXml.split('<bpmndi:BPMNEdge ').slice(1)) {
+  const body = edge.slice(0, edge.indexOf('</bpmndi:BPMNEdge>'));
+  assert(countMatches(body, /<di:waypoint /g) >= 2, '4: edge with fewer than 2 waypoints');
+  const label = body.indexOf('<bpmndi:BPMNLabel>');
+  assert(label === -1 || body.lastIndexOf('<di:waypoint ') < label, '4: waypoint after the label');
+}
 assert(countMatches(gatewayXml, /<bpmndi:BPMNEdge /g) === gatewayGraph.flows.length, '4: edge count mismatch');
 assert(gatewayXml.includes('<bpmndi:BPMNLabel>'), '4: labelled flow lost its BPMNLabel');
 

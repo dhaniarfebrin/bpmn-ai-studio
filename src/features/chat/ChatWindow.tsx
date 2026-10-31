@@ -63,7 +63,7 @@ export function ChatWindow() {
         onResolve={actions.resolveConfirmation}
       />
 
-      {/* Bottom of the canvas overlay: examples above, then the assistant panel beside (wide canvas) or above (narrow) the prompt card, so none covers another. */}
+      {/* Bottom of the canvas overlay: examples above, then the dock: the prompt card always centred, the assistant toggle in the bottom-left corner and its panel in a row above, so none covers another. */}
       <div className="pointer-events-none flex min-h-0 w-full flex-1 flex-col justify-end gap-2">
         {!hasGraph && !state.isLoading && (
           <EmptyState
@@ -75,7 +75,7 @@ export function ChatWindow() {
           />
         )}
 
-        <div className="chat-row">
+        <div className="chat-dock">
           <FloatingResponsePanel
             messages={state.messages}
             isLoading={state.isLoading}

@@ -68,9 +68,10 @@ function isConnection(el: unknown): el is ConnectionElement {
   );
 }
 
-// Fallback for edges that arrive without waypoints; auto-layout output already
-// carries them, so those connections are skipped below.
-export function layoutConnections(modeler: ModelerLike): void {
+// Routes the connections bpmn-js should lay out. Auto-layout output already carries waypoints,
+// so those connections are skipped; `all` routes every one (the grid fallback writes a static
+// route per edge that only keeps the XML valid).
+export function layoutConnections(modeler: ModelerLike, { all = false }: { all?: boolean } = {}): void {
   const connections = service<ElementRegistryLike>(modeler, 'elementRegistry')
     .getAll()
     .filter(isConnection)
@@ -79,10 +80,10 @@ export function layoutConnections(modeler: ModelerLike): void {
 
   const modeling = service<ModelingLike>(modeler, 'modeling');
   for (const connection of connections) {
-    // The importer invents a mid-to-mid route when the XML has no edge
-    // waypoints; only those connections need real routing.
+    // Without edge waypoints the importer invents a mid-to-mid route; those connections
+    // need real routing.
     const diWaypoints = connection.di?.waypoint;
-    if (Array.isArray(diWaypoints) && diWaypoints.length >= 2) continue;
+    if (!all && Array.isArray(diWaypoints) && diWaypoints.length >= 2) continue;
     try {
       modeling.layoutConnection(connection);
     } catch {
@@ -372,7 +373,7 @@ export async function renderToModeler(
   // layoutConnections' change events start draft saves before the XML is marked.
   await runProgrammaticRender(async () => {
     await m.importXML(xml);
-    layoutConnections(m);
+    layoutConnections(m, { all: xml === baseXml });
     fitCanvas(m);
     setBpmnImportWarnings(combinedWarnings);
     markProgrammaticCanvasXml(await readXml(m));

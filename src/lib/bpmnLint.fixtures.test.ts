@@ -35,13 +35,12 @@ const fixtures = [
 ];
 
 // What the app does with a file: import it, then build the diagram XML. `xml` is what the canvas
-// gets. A grid fallback has no edge waypoints (the canvas lays the edges out afterwards), so its
-// XSD result says nothing about the export and is left out.
+// gets, laid out or grid fallback.
 async function render(xml: string, name: string) {
   try {
     const { graph } = await importBpmnXml(xml, name);
     const built = await buildDiagramXml(graph);
-    return await validateBpmn(built.xml, { xsd: built.laidOut });
+    return await validateBpmn(built.xml);
   } catch (error) {
     return { skipped: (error instanceof Error ? error.message : String(error)).split('\n')[0] };
   }

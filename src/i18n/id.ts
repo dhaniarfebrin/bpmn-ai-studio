@@ -163,6 +163,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.assistant': 'Asisten',
   'chat.collapsePanel': 'Ciutkan panel',
   'chat.expandPanel': 'Buka panel asisten',
+  'chat.hidePanel': 'Sembunyikan panel asisten',
   'chat.apiError': 'Kesalahan API',
   'chat.renderWarning': 'Peringatan Tampilan Diagram',
   'chat.cantSend': 'Tidak bisa dikirim',
@@ -184,7 +185,8 @@ export const id: Record<keyof typeof en, string> = {
   'chat.modelImages': 'gambar',
   'chat.modelDeprecated': 'usang',
   'chat.attachAria': 'Lampirkan gambar',
-  'chat.placeholder': 'Jelaskan proses Anda dengan kata-kata sendiri… (Shift+Enter untuk baris baru)',
+  'chat.placeholder': 'Jelaskan proses Anda dengan kata-kata sendiri…',
+  'chat.newlineHint': 'Enter untuk kirim, Shift+Enter untuk baris baru',
   'chat.placeholderUnconfigured': 'Atur API key di pengaturan dulu',
   'chat.send': 'Kirim perintah',
   'chat.toastHint': 'Buka panel Asisten untuk melihat detailnya.',
@@ -513,6 +515,7 @@ export const id: Record<keyof typeof en, string> = {
   'placeholder.kind.signal': 'nama sinyal',
   'placeholder.kind.condition': 'kondisi cabang',
   'placeholder.kind.default': 'cabang default',
+  'placeholder.kind.loop': 'koleksi yang diulang',
   // fix/ux-settings
   'settings.keyUnverified':
     'Key tersimpan, tetapi {provider} belum bisa memeriksanya sekarang, jadi model bawaan dipakai. Coba Tes koneksi nanti.',
