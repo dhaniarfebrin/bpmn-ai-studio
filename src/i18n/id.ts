@@ -382,6 +382,12 @@ export const id: Record<keyof typeof en, string> = {
   'friendly.gatewayParallelNeedsInstantiate':
     '{subject} menunggu semua event, yang hanya bisa jika ia memulai proses, jadi tipenya dikembalikan.',
 
+  // perbaikan pool setelah generate atau impor
+  'friendly.messageDemoted':
+    'Pesan antar dua pihak berubah menjadi panah biasa karena model tidak menyebut tiap lane masuk pool mana. Minta pool-nya lagi kalau butuh message flow.',
+  'friendly.poolEmptied':
+    'Pool "{name}" kosong karena model tidak menyebut lane-nya masuk pool mana. Minta lagi dengan lane yang sudah ditempatkan di pool-nya.',
+
   // feedback dan layar kecil
   'feedback.open': 'Kirim masukan',
   'feedback.title': 'Kirim masukan',

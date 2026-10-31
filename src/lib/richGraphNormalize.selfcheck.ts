@@ -159,7 +159,7 @@ const missingPoolGraph = graph({
     { id: 'PB', name: 'B' },
   ],
   lanes: [
-    { id: 'L1', name: 'a', order: 0 },
+    { id: 'L1', name: 'front office', order: 0 },
     { id: 'L2', name: 'b', order: 1, poolId: 'PA' },
   ],
 });
@@ -167,7 +167,7 @@ const missingPoolResult = normalizeRichGraph(missingPoolGraph);
 assert.deepEqual(missingPoolResult.graph.lanes?.map((lane) => lane.poolId), ['PA', 'PA']);
 assert.deepEqual(
   missingPoolResult.warnings.map((warning) => warning.code),
-  ['kind-fix', 'missing-pool'],
+  ['kind-fix', 'missing-pool', 'pool-emptied'],
 );
 console.log('PASS missing-pool');
 
@@ -177,13 +177,13 @@ const orphanPoolGraph = graph({
     { id: 'PA', name: 'A' },
     { id: 'PB', name: 'B' },
   ],
-  lanes: [{ id: 'L1', name: 'a', order: 0, poolId: 'NOPE' }],
+  lanes: [{ id: 'L1', name: 'front office', order: 0, poolId: 'NOPE' }],
 });
 const orphanPoolResult = normalizeRichGraph(orphanPoolGraph);
 assert.equal(orphanPoolResult.graph.lanes?.[0].poolId, 'PA');
 assert.deepEqual(
   orphanPoolResult.warnings.map((warning) => warning.code),
-  ['kind-fix', 'orphan-pool'],
+  ['kind-fix', 'orphan-pool', 'pool-emptied'],
 );
 console.log('PASS orphan-pool');
 
@@ -251,6 +251,31 @@ assert.deepEqual(
   ['kind-fix', 'message-same-pool'],
 );
 console.log('PASS message-same-pool');
+
+// Rule 7: a lane without poolId joins the pool of the same name, so message flows survive.
+const byNameGraph = graph({
+  pools: [
+    { id: 'PA', name: 'Customer' },
+    { id: 'PB', name: 'Shop' },
+  ],
+  lanes: [
+    { id: 'L1', name: 'customer', order: 0 },
+    { id: 'L2', name: 'Shop', order: 0 },
+  ],
+  elements: [
+    { id: 'A', type: 'bpmn:Task', name: 'A', laneId: 'L1' },
+    { id: 'B', type: 'bpmn:Task', name: 'B', laneId: 'L2' },
+  ],
+  flows: [{ id: 'F1', from: 'A', to: 'B', kind: 'message' }],
+});
+const byNameResult = normalizeRichGraph(byNameGraph);
+assert.deepEqual(byNameResult.graph.lanes?.map((lane) => lane.poolId), ['PA', 'PB']);
+assert.equal(byNameResult.graph.flows[0].kind, 'message');
+assert.deepEqual(
+  byNameResult.warnings.map((warning) => warning.code),
+  ['kind-fix', 'pool-by-name', 'pool-by-name'],
+);
+console.log('PASS pool-by-name');
 
 // Rule 7: unresolvable endpoints leave flow kinds untouched.
 const noLanePoolGraph = graph({

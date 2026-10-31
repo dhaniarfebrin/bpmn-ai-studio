@@ -47,6 +47,7 @@ const COSMETIC_CODES = new Set([
   'kind-fix',
   'missing-pool',
   'orphan-pool',
+  'pool-by-name',
   'message-same-pool',
   'sequence-cross-pool',
   'boundary-lane',
@@ -92,6 +93,13 @@ export function friendlyNormalizeWarning(
         }),
         visible: true,
       };
+    case 'message-demoted':
+      return { text: t('friendly.messageDemoted'), visible: true };
+    case 'pool-emptied': {
+      const poolId = /^pool ([^:\s]+):/.exec(warning.message)?.[1] ?? '';
+      const poolName = graph?.pools?.find((pool) => pool.id === poolId)?.name || poolId;
+      return { text: t('friendly.poolEmptied', { name: poolName }), visible: true };
+    }
     case 'group-missing':
       return { text: t('friendly.groupMissing', { subject: subject() }), visible: true };
     case 'lane-parent-cycle':
