@@ -119,14 +119,13 @@ export function Composer({
     picker.click();
   };
 
-  const iconButton =
-    'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500';
+  const iconButton = 'fl-btn icon h-7 !w-7 flex-none';
 
   return (
-    <div className="flex-none px-3 pt-1" data-testid="prompt-card">
+    <div className="flex-none" data-testid="prompt-card">
       {/* Alert banners sit above the input as one quiet card */}
       {(error || renderError || blockedMessage) && (
-        <div className="mb-2 overflow-hidden rounded-xl border border-slate-200 [&>*:last-child]:border-b-0">
+        <div className="mx-3 mb-2 overflow-hidden rounded-nested border border-hair [&>*:last-child]:border-b-0">
           <AlertBanners
             error={error}
             renderError={renderError}
@@ -140,21 +139,18 @@ export function Composer({
         </div>
       )}
 
-      {/* One rounded container: borderless input on top, a row of small ghost controls underneath. */}
-      <form
-        onSubmit={onSubmit}
-        className="rounded-2xl border border-slate-200/80 bg-slate-50 transition-shadow focus-within:border-indigo-300 focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.12)] motion-reduce:transition-none"
-      >
+      {/* A nested card: borderless input on top, a row of small ghost controls underneath. */}
+      <form onSubmit={onSubmit} className="assistant-composer">
         {attachment && (
-          <div className="px-3 pt-3">
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-2.5 pr-1 text-xs text-slate-700">
+          <div className="pb-2">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-3 py-0.5 pl-2.5 pr-1 text-xs text-slate-600">
               <span className="truncate">{attachment.name}</span>
               <button
                 type="button"
                 onClick={onRemoveAttachment}
                 disabled={locked}
                 aria-label={t('chat.removeImage')}
-                className="rounded-full p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800 disabled:opacity-40"
+                className="rounded-full p-0.5 text-slate-500 hover:bg-hair-2 hover:text-slate-800 disabled:opacity-40"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -174,18 +170,20 @@ export function Composer({
               e.currentTarget.form?.requestSubmit();
             }
           }}
-          placeholder={isConfigured ? t('chat.placeholder') : t('chat.placeholderUnconfigured')}
+          placeholder={
+            !isConfigured ? t('chat.placeholderUnconfigured') : isLoading ? t('chat.working') : t('chat.placeholder')
+          }
           title={t('chat.newlineHint')}
           aria-describedby="composer-hint"
           disabled={!isConfigured || locked}
-          className="max-h-32 min-h-[2.75rem] resize-none overflow-y-auto rounded-2xl border-0 bg-transparent px-4 pb-1 pt-3 text-sm leading-6 text-slate-900 shadow-none placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-slate-500 disabled:opacity-100"
+          className="block max-h-32 min-h-[44px] resize-none overflow-y-auto rounded-none border-0 bg-transparent p-0 text-[14px] leading-normal text-slate-900 shadow-none placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-slate-500 disabled:opacity-100"
         />
         <span id="composer-hint" className="sr-only">
           {t('chat.newlineHint')}
         </span>
 
         {/* Footer: attach and model on the left; undo, redo and send on the right. */}
-        <div className="flex items-center gap-1 px-2 pb-2 pt-1" data-testid="composer-footer">
+        <div className="mt-1 flex items-center gap-1" data-testid="composer-footer">
           <button
             type="button"
             onClick={pickImage}
@@ -213,7 +211,7 @@ export function Composer({
                 onChange={(e) => setSelectedModel(e.target.value)}
                 disabled={locked}
                 title={selectedModelLabel}
-                className="h-8 w-full cursor-pointer appearance-none truncate rounded-full bg-transparent pl-3 pr-7 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent"
+                className="assistant-model"
               >
                 <option value="">{t('chat.defaultModel', { model: defaultModel })}</option>
                 {modelOptions.map(({ id, text }) => (
@@ -222,7 +220,7 @@ export function Composer({
                   </option>
                 ))}
               </select>
-              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-600" />
             </div>
           )}
           <div className="ml-auto flex flex-shrink-0 items-center gap-0.5">
@@ -233,10 +231,10 @@ export function Composer({
                 disabled={locked}
                 title={t('chat.undoTitle', { n: snapshotCount })}
                 aria-label={t('chat.undoAria', { n: snapshotCount })}
-                className="flex h-8 flex-shrink-0 items-center gap-1 rounded-full pl-2 pr-2.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500"
+                className="fl-btn h-7 gap-1.5 px-2 text-[12.5px]"
               >
-                <Undo2 className="h-4 w-4" />
-                <span className="text-xs font-medium tabular-nums">{snapshotCount}</span>
+                <Undo2 className="h-3.5 w-3.5" />
+                <span className="tabular-nums">{snapshotCount}</span>
               </button>
             )}
             {canRedo && (
@@ -251,35 +249,41 @@ export function Composer({
                 <Redo2 className="h-4 w-4" />
               </button>
             )}
-            {isLoading && (
+            {isLoading ? (
               <button
                 type="button"
                 onClick={onCancel}
-                className="ml-1 h-8 flex-shrink-0 rounded-full bg-slate-100 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                title={t('common.cancel')}
+                aria-label={t('common.cancel')}
+                className="assistant-send stop"
               >
-                {t('common.cancel')}
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" stroke="currentColor" strokeWidth={1.75} strokeLinejoin="round">
+                  <rect x="7" y="7" width="10" height="10" rx="2" />
+                </svg>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label={t('chat.send')}
+                title={t('chat.send')}
+                disabled={!isConfigured || (!input.trim() && !attachment) || locked}
+                className="assistant-send"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
               </button>
             )}
-            <button
-              type="submit"
-              aria-label={t('chat.send')}
-              title={t('chat.send')}
-              disabled={!isConfigured || (!input.trim() && !attachment) || locked}
-              className="ml-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </form>
 
       {/* A fixed-height meta line (tokens, cost), empty until the first request: the box never changes height. */}
-      <p className="flex h-7 items-center justify-center gap-x-2 truncate text-[11px] tabular-nums text-slate-400">
+      <p className="-mt-1.5 mb-2 flex h-[17px] items-center justify-center gap-x-1.5 truncate text-[11.5px] tabular-nums text-slate-400">
         {usageLabel && <span title={t('chat.usageTitle')}>{usageLabel}</span>}
+        {usageLabel && costLabel && <span aria-hidden="true">·</span>}
         {costLabel && <span title={t('chat.costTitle')}>{costLabel}</span>}
       </p>
       {modelListFallback && isConfigured && (
-        <p className="-mt-1 px-1 pb-2 text-[11px] leading-4 text-amber-700">{t('chat.modelListFallback')}</p>
+        <p className="-mt-1 px-4 pb-2 text-[11px] leading-4 text-amber-700">{t('chat.modelListFallback')}</p>
       )}
     </div>
   );

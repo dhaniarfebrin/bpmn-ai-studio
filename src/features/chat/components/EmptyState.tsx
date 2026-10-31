@@ -1,8 +1,14 @@
-import { CornerDownRight, Sparkles } from 'lucide-react';
+import { CornerDownRight } from 'lucide-react';
 import { getCurrentLocale, useT } from '@/i18n';
 import { listTemplates } from '../templates';
+import { SparkIcon } from './SparkIcon';
 
-const EXAMPLES = ['empty.example1', 'empty.example2', 'empty.example3'] as const;
+// Each example shows a short label; a pick puts the full prompt in the composer.
+const EXAMPLES = [
+  { prompt: 'empty.example1', label: 'empty.example1Label' },
+  { prompt: 'empty.example2', label: 'empty.example2Label' },
+  { prompt: 'empty.example3', label: 'empty.example3Label' },
+] as const;
 
 interface EmptyStateProps {
   onPick: (text: string) => void;
@@ -10,47 +16,55 @@ interface EmptyStateProps {
   onTemplate?: (id: string) => void;
 }
 
-const ROW =
-  'flex w-full items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-left transition-colors duration-150 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none';
+const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 
-/** First-run content of the Assistant sheet: examples to start from, then templates. */
+/** First-run content of the Assistant sheet: what to do, examples to start from, then templates. */
 export function EmptyState({ onPick, onTemplate }: EmptyStateProps) {
   const t = useT();
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
-      <section className="flex flex-col gap-3">
-        <h2 className="flex items-center gap-2 text-[15px] font-semibold leading-6 text-slate-900">
-          <Sparkles aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-indigo-500" />
-          {t('empty.heading')}
-        </h2>
-        <div className="flex flex-col gap-2">
-          {EXAMPLES.map((key) => {
-            const text = t(key);
-            return (
-              <button key={key} type="button" onClick={() => onPick(text)} className={ROW}>
-                <CornerDownRight aria-hidden="true" className="mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400" />
-                <span className="line-clamp-3 min-w-0 text-sm leading-5 text-slate-700">{text}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      {onTemplate && (
-        <section className="flex flex-col gap-3">
-          <h3 className="text-xs font-medium leading-5 text-slate-500">{t('templates.heading')}</h3>
-          <div className="flex flex-col gap-2">
-            {listTemplates(getCurrentLocale()).map((template) => (
-              <button key={template.id} type="button" onClick={() => onTemplate(template.id)} className={ROW}>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium leading-5 text-slate-900">{template.title}</span>
-                  <span className="mt-0.5 line-clamp-2 block text-xs leading-4 text-slate-500">{template.summary}</span>
-                </span>
-              </button>
-            ))}
+    <div className="assistant-scroll">
+      <div className="flex flex-col gap-[18px] px-[18px] pb-5 pt-1.5">
+        <div>
+          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <SparkIcon size={18} />
           </div>
+          <h2 className="text-[19px] font-semibold leading-normal tracking-[-0.015em] text-slate-900">{t('empty.heading')}</h2>
+          <p className="mt-1 text-[13.5px] leading-normal text-slate-600">{t('empty.hint')}</p>
+        </div>
+        <section className="flex flex-col gap-2">
+          <h3 className="fl-overline">{t('empty.try')}</h3>
+          {EXAMPLES.map(({ prompt, label }) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onPick(t(prompt))}
+              title={t(prompt)}
+              className={`flex w-full items-center gap-2.5 rounded-xl border border-hair bg-white px-3 py-[9px] text-left text-[13px] leading-normal text-slate-600 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none ${FOCUS}`}
+            >
+              <CornerDownRight aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+              <span className="min-w-0">{t(label)}</span>
+            </button>
+          ))}
         </section>
-      )}
-      <p className="text-xs leading-5 text-slate-500">{t('empty.hint')}</p>
+        {onTemplate && (
+          <section className="flex flex-col gap-2">
+            <h3 className="fl-overline">{t('templates.heading')}</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {listTemplates(getCurrentLocale()).map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  onClick={() => onTemplate(template.id)}
+                  className={`flex flex-col items-stretch justify-start rounded-xl border border-hair bg-white px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none ${FOCUS}`}
+                >
+                  <span className="block text-[13px] font-semibold leading-normal text-slate-900">{template.title}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs leading-[1.4] text-slate-400">{template.summary}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

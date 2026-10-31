@@ -15,7 +15,7 @@ const CUTI =
 afterEach(() => useAppStore.setState({ locale: 'en' }));
 
 describe('EmptyState', () => {
-  it('shows the heading, hint and three examples', () => {
+  it('shows the heading, lead and three examples', () => {
     render(<EmptyState onPick={() => {}} />);
     expect(screen.getByText(t('empty.heading'))).toBeDefined();
     expect(
@@ -24,10 +24,10 @@ describe('EmptyState', () => {
     expect(screen.getAllByRole('button')).toHaveLength(3);
   });
 
-  it.each(KEYS)('picks an example on click (%s)', (key) => {
+  it.each(KEYS)('shows a short label and picks the full example on click (%s)', (key) => {
     const onPick = vi.fn();
     render(<EmptyState onPick={onPick} />);
-    fireEvent.click(screen.getByRole('button', { name: t(key) }));
+    fireEvent.click(screen.getByRole('button', { name: t(`${key}Label`) }));
     expect(onPick).toHaveBeenCalledWith(t(key));
   });
 
@@ -45,7 +45,7 @@ describe('EmptyState', () => {
     render(<EmptyState onPick={() => {}} />);
     act(() => useAppStore.setState({ locale: 'id' }));
     expect(screen.getByText(t('empty.heading'))).toBeDefined();
-    expect(t('empty.heading')).toBe('Mulai dari sebuah contoh');
+    expect(t('empty.heading')).toBe('Proses apa yang ingin Anda petakan?');
   });
 
   describe('templates', () => {
@@ -73,7 +73,7 @@ describe('EmptyState', () => {
       useAppStore.setState({ locale: 'id' });
       render(<EmptyState onPick={() => {}} onTemplate={() => {}} />);
       expect(screen.getByText('Atau mulai dari template')).toBeDefined();
-      expect(screen.getByRole('button', { name: /^Pengajuan cuti/ })).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Pengajuan cuti(?!:)/ })).toBeDefined();
     });
   });
 });

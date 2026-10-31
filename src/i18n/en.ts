@@ -137,6 +137,7 @@ export const en = {
   'canvas.hideProperties': 'Hide Properties',
   'canvas.showPropertiesPanel': 'Show Properties Panel',
   'canvas.hidePropertiesPanel': 'Hide Properties Panel',
+  'canvas.closeProperties': 'Close properties',
   'canvas.renderFailed': 'Diagram could not be rendered: {message}',
   'canvas.importNeedsBpmn': 'Import failed: choose a .bpmn file',
   'canvas.importNotReady': 'Import failed: canvas is not ready yet',
@@ -147,9 +148,12 @@ export const en = {
   'workspace.resetHint': 'Clear the canvas of the open diagram and start over.',
 
   // empty state
-  'empty.heading': 'Start with an example',
-  'empty.hint':
-    'You can also import a .bpmn file with the upload button, or ask questions once a diagram exists.',
+  'empty.heading': 'What process do you want to map?',
+  'empty.hint': 'Describe it in your own words. I draw the BPMN diagram, and you keep refining it here.',
+  'empty.try': 'Try an example',
+  'empty.example1Label': 'Customer orders online, the warehouse ships, finance invoices',
+  'empty.example2Label': 'Pengajuan cuti: atasan menyetujui, HR untuk lebih dari 5 hari',
+  'empty.example3Label': 'IT incident escalated to an engineer after 4 hours',
   'empty.example1':
     'Customer places an order online. The warehouse packs and ships it. Finance sends the invoice. If the item is out of stock, notify the customer and cancel the order.',
   'empty.example2':
@@ -163,6 +167,7 @@ export const en = {
   'chat.greeting':
     "Hello! I'm your BPMN AI Assistant. Describe the business process you'd like to diagram, and I'll generate a BPMN model for you.",
   'chat.generating': 'Generating response...',
+  'chat.working': 'Working on it…',
   'chat.changesOne': '1 change',
   'chat.changesMany': '{n} changes',
   'chat.showAllChanges': 'Show all {n}',
@@ -507,6 +512,8 @@ export const en = {
     '{n} steps use a placeholder so the diagram can be deployed. Replace them before real use.',
   'placeholder.summaryOne':
     '1 step uses a placeholder so the diagram can be deployed. Replace it before real use.',
+  'placeholder.chip': '{n} placeholders',
+  'placeholder.chipOne': '1 placeholder',
   'placeholder.show': 'Show which',
   'placeholder.hide': 'Hide list',
   'placeholder.kind.implementation': 'what it runs',

@@ -48,7 +48,7 @@ describe('AssistantSheet', () => {
 
   it('offers examples instead of the conversation on an empty start', () => {
     renderSheet({ messages: [], showExamples: true, forced: true });
-    expect(screen.getByText('Start with an example')).toBeTruthy();
+    expect(screen.getByText('What process do you want to map?')).toBeTruthy();
     expect(screen.queryByText(/Hello! I'm your BPMN AI Assistant/)).toBeNull();
   });
 
@@ -68,7 +68,7 @@ describe('AssistantSheet', () => {
     expect(view.onClose).not.toHaveBeenCalled();
   });
 
-  it('shows a rail with open and Ask AI while minimized', () => {
+  it('shows a pill with open and Ask AI while minimized', () => {
     const view = renderSheet({ open: false, unread: true });
     expect(screen.getByTestId('assistant-dock').getAttribute('data-open')).toBe('false');
     fireEvent.click(view.container.querySelector('[aria-label="Expand assistant panel"]')!);

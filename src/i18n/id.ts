@@ -143,6 +143,7 @@ export const id: Record<keyof typeof en, string> = {
   'canvas.hideProperties': 'Sembunyikan Properti',
   'canvas.showPropertiesPanel': 'Tampilkan Panel Properti',
   'canvas.hidePropertiesPanel': 'Sembunyikan Panel Properti',
+  'canvas.closeProperties': 'Tutup properti',
   'canvas.renderFailed': 'Diagram tidak bisa ditampilkan: {message}',
   'canvas.importNeedsBpmn': 'Impor gagal: pilih file .bpmn',
   'canvas.importNotReady': 'Impor gagal: kanvas belum siap',
@@ -153,9 +154,12 @@ export const id: Record<keyof typeof en, string> = {
   'workspace.resetHint': 'Kosongkan kanvas diagram yang sedang dibuka dan mulai dari awal.',
 
   // empty state
-  'empty.heading': 'Mulai dari sebuah contoh',
-  'empty.hint':
-    'Anda juga bisa mengimpor file .bpmn (format standar diagram proses bisnis, atau BPMN) lewat tombol unggah, atau bertanya setelah diagram ada.',
+  'empty.heading': 'Proses apa yang ingin Anda petakan?',
+  'empty.hint': 'Jelaskan dengan kata-kata Anda sendiri. Saya menggambar diagram BPMN-nya, dan Anda menyempurnakannya di sini.',
+  'empty.try': 'Coba sebuah contoh',
+  'empty.example1Label': 'Pelanggan memesan online, gudang mengirim, keuangan menagih',
+  'empty.example2Label': 'Pengajuan cuti: atasan menyetujui, HR untuk lebih dari 5 hari',
+  'empty.example3Label': 'Insiden IT diteruskan ke engineer setelah 4 jam',
   'empty.example1':
     'Pelanggan memesan barang secara online. Gudang mengemas dan mengirimnya. Keuangan mengirim faktur. Jika barang habis, beri tahu pelanggan dan batalkan pesanan.',
   'empty.example2':
@@ -169,6 +173,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.greeting':
     'Halo! Saya asisten AI BPMN Anda. Ceritakan proses bisnis yang ingin Anda gambar, dan saya akan membuatkan diagram BPMN-nya.',
   'chat.generating': 'Sedang menyusun jawaban...',
+  'chat.working': 'Sedang dikerjakan…',
   'chat.changesOne': '1 perubahan',
   'chat.changesMany': '{n} perubahan',
   'chat.showAllChanges': 'Tampilkan semua {n}',
@@ -522,6 +527,8 @@ export const id: Record<keyof typeof en, string> = {
     '{n} langkah memakai placeholder agar bisa di-deploy; ganti sebelum dipakai sungguhan.',
   'placeholder.summaryOne':
     '1 langkah memakai placeholder agar bisa di-deploy; ganti sebelum dipakai sungguhan.',
+  'placeholder.chip': '{n} placeholder',
+  'placeholder.chipOne': '1 placeholder',
   'placeholder.show': 'Lihat yang mana',
   'placeholder.hide': 'Sembunyikan daftar',
   'placeholder.kind.implementation': 'yang dijalankan',

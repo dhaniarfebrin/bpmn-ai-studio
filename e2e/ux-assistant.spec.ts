@@ -1,10 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, importCoverage, openApp, send, waitAssistant } from './helpers';
-import { VIEWPORTS, footerFits, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
+import { VIEWPORTS, footerFits, generate, hit, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
 
 // The Assistant: its card (composer docked inside), the minimized state, the drawer under 1024px, keyboard,
 // motion and persistence. Owned by the Assistant (AssistantSheet, Composer, chat components).
 // Related files: ux-shell (canvas, top clusters), ux-chrome, ux-notices.
+
+// Pans the diagram with the wheel from the middle of the canvas (the bottom centre holds the snackbar) until part
+// of it lies under a piece of chrome.
+async function pushUnderChrome(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 3);
+  for (let i = 0; i < 12 && (await shapesUnderChrome(page)).length === 0; i++) {
+    await page.mouse.wheel(150, 0);
+    await page.waitForTimeout(60);
+  }
+}
 
 for (const viewport of VIEWPORTS) {
   test.describe(`assistant at ${viewport.width}x${viewport.height}`, () => {
@@ -94,7 +105,7 @@ for (const viewport of VIEWPORTS) {
       }
     }
 
-    test('minimizing leaves a small floating card with Open and Ask AI, and the palette moves over', async ({ page }) => {
+    test('minimizing leaves a small floating pill with Open and Ask AI, and the palette moves over', async ({ page }) => {
       await openApp(page);
       await generate(page);
       const canvas = page.locator('.canvas-area');
@@ -106,16 +117,18 @@ for (const viewport of VIEWPORTS) {
       await page.waitForTimeout(400);
       await shot(page, 'minimized');
       const rects = await measure(page);
-      expect(rects.rail, 'small card is visible').toBeTruthy();
-      expect(rects.rail.w, 'small card width').toBeLessThanOrEqual(52);
-      expect(rects.rail.h, 'small card is not a full-height rail').toBeLessThanOrEqual(120);
+      expect(rects.rail, 'pill is visible').toBeTruthy();
+      expect(Math.abs(rects.rail.h - 44), 'pill height').toBeLessThanOrEqual(1);
+      expect(rects.rail.w, 'pill is horizontal').toBeGreaterThan(rects.rail.h * 2);
+      expect(rects.rail.w, 'pill is not a bar').toBeLessThanOrEqual(240);
       expect(Math.abs(rects.rail.x - 12)).toBeLessThanOrEqual(1);
       expect(Math.abs(rects.rail.y - (rects.header.y + rects.header.h))).toBeLessThanOrEqual(1);
       // The canvas does not change: only the palette moves over to make use of the room.
       const box = (await canvas.boundingBox())!;
       expect(Math.abs(box.width - before.canvas.w)).toBeLessThanOrEqual(1);
       expect(rects.palette.x, 'palette moved left').toBeLessThan(before.palette.x - 100);
-      expect(rects.palette.x, 'palette right of the small card').toBeGreaterThanOrEqual(rects.rail.x + rects.rail.w + 8);
+      expect(Math.abs(rects.palette.x - 12), 'palette at the edge, under the pill').toBeLessThanOrEqual(2);
+      expect(rects.palette.y, 'palette starts below the pill').toBeGreaterThanOrEqual(rects.rail.y + rects.rail.h + 4);
       expect(overlaps(rects, ['rail', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
       await expect(page.getByRole('button', { name: 'Expand assistant panel' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Ask AI' })).toBeVisible();
@@ -180,10 +193,10 @@ test('first run at 1024px: the sheet holds the examples and the composer, and gi
   await openApp(page);
   const rects = await measure(page);
   expect(rects.assistant, 'sheet is open on first run').toBeTruthy();
-  const heading = page.getByRole('heading', { name: 'Start with an example' });
+  const heading = page.getByRole('heading', { name: 'What process do you want to map?' });
   await expect(heading).toBeVisible();
   // Examples and the composer are inside the sheet, clear of the palette and each other.
-  const example = page.getByRole('button', { name: /^Customer places an order online/ });
+  const example = page.getByRole('button', { name: /^Customer orders online/ });
   await expect(example).toBeVisible();
   const box = (await example.boundingBox())!;
   const exampleRect = { x: box.x, y: box.y, w: box.width, h: box.height };
@@ -203,6 +216,20 @@ test('first run at 1024px: the sheet holds the examples and the composer, and gi
   await expect(page.getByTestId('assistant-panel')).toBeVisible();
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeFocused();
   await expect(page.getByRole('button', { name: 'Show Properties Panel' })).toBeVisible();
+});
+
+test('while it works the composer says so and Send becomes a round Cancel button', async ({ page }) => {
+  await openApp(page);
+  await send(page, 'mock-slow Create a simple approval process.');
+  const working = page.locator('textarea[placeholder="Working on it…"]');
+  await expect(working).toBeDisabled();
+  const cancel = page.getByTestId('prompt-card').getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeVisible();
+  await expect(page.getByTestId('prompt-card').getByRole('button', { name: 'Send prompt' })).toHaveCount(0);
+  await expect(page.getByTestId('assistant-panel').getByRole('status')).toBeVisible();
+  await cancel.click();
+  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeEnabled({ timeout: 2_000 });
+  await expect(page.getByRole('button', { name: 'Send prompt' })).toBeVisible();
 });
 
 test('the card fades and slides in about 180ms, and not at all with reduced motion', async ({ page }) => {

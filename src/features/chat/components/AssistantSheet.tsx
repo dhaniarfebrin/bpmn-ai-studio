@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { MessageSquare, PanelLeftClose, Sparkles } from 'lucide-react';
+import { MessageSquare, PanelLeftClose } from 'lucide-react';
+import { SparkIcon } from './SparkIcon';
 import { ChatMessagesArea } from './ChatMessagesArea';
 import { EmptyState } from './EmptyState';
 import type { ChatMessage } from '../types';
@@ -29,12 +30,9 @@ interface AssistantSheetProps {
   children: ReactNode;
 }
 
-const RAIL_BUTTON =
-  'relative flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
-
 /**
  * The Assistant: a floating card on the left that holds the conversation with the composer docked at its bottom.
- * Minimized, it is a small floating card with two buttons (open, ask). Below 1024px it is a drawer over the canvas.
+ * Minimized, it is a small floating pill with two buttons (open, ask). Below 1024px it is a drawer over the canvas.
  */
 export function AssistantSheet({
   open,
@@ -77,35 +75,33 @@ export function AssistantSheet({
     >
       {narrow && open && <div className="assistant-scrim" onClick={close} aria-hidden="true" data-testid="assistant-scrim" />}
 
-      <nav className="assistant-rail" aria-label={t('chat.rail')} data-testid="assistant-rail" data-chrome="left">
+      <nav className="assistant-rail fl-pill" aria-label={t('chat.rail')} data-testid="assistant-rail" data-chrome="left">
         <button
           ref={railOpenRef}
           type="button"
           onClick={onOpen}
-          className={`${RAIL_BUTTON} text-slate-600 hover:bg-slate-100 hover:text-slate-900`}
+          className="fl-btn icon"
           aria-label={t('chat.expandPanel')}
           aria-expanded={open}
           aria-controls="assistant-panel-body"
           title={t('chat.expandPanel')}
         >
-          <MessageSquare className="h-4 w-4" />
+          <MessageSquare className="h-[18px] w-[18px]" />
           {unread && (
-            <span
-              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-indigo-600 ring-2 ring-white"
-              data-testid="assistant-unread"
-              role="img"
-              aria-label={t('chat.unread')}
-            />
+            <span className="assistant-unread" data-testid="assistant-unread" role="img" aria-label={t('chat.unread')} />
           )}
         </button>
+        <div className="fl-sep" aria-hidden="true" />
         <button
           type="button"
           onClick={onAskAi}
-          className={`${RAIL_BUTTON} bg-indigo-600 text-white hover:bg-indigo-700`}
+          className="fl-btn font-semibold text-[var(--accent)] hover:text-[var(--accent)]"
           aria-label={t('chat.askAi')}
           title={t('chat.askAiTitle', { key: shortcutLabel })}
         >
-          <Sparkles className="h-4 w-4" />
+          <SparkIcon />
+          {t('chat.askAi')}
+          <span className="fl-kbd">{shortcutLabel}</span>
         </button>
       </nav>
 
@@ -120,15 +116,15 @@ export function AssistantSheet({
           event.stopPropagation();
           close();
         }}
-        className="assistant-sheet"
+        className="assistant-sheet fl-card"
       >
-        <header className="flex h-12 flex-shrink-0 items-center justify-between pl-5 pr-3">
-          <h2 className="text-[15px] font-semibold leading-6 text-slate-900">{t('chat.assistant')}</h2>
+        <header className="flex h-[52px] flex-none items-center justify-between pl-[18px] pr-2.5">
+          <h2 className="fl-title text-slate-900">{t('chat.assistant')}</h2>
           {!forced && (
             <button
               type="button"
               onClick={close}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="fl-btn icon"
               aria-label={t('chat.collapsePanel')}
               title={t('chat.collapsePanel')}
             >
