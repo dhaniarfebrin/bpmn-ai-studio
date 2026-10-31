@@ -125,10 +125,11 @@ export function TopBar({
 
   return (
     <header
-      className="relative z-30 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4"
+      className="relative z-[45] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4"
       data-testid="app-header"
     >
-      <div className="flex min-w-0 items-center gap-1">
+      {/* Takes what the right group leaves and clips there, so a phone-width bar never lets the engine picker cover a button. */}
+      <div className="-ml-1 flex h-full min-w-0 flex-1 items-center gap-1 overflow-hidden pl-1">
         <button
           type="button"
           onClick={onOpenDiagrams}

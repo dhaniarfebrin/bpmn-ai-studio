@@ -6,7 +6,6 @@ import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { BackupReminder } from '@/components/BackupReminder';
-import { CanvasOverlay } from '@/components/CanvasOverlay';
 import { TopBar } from '@/components/TopBar';
 import { NoticeProvider } from '@/components/notices';
 import { useCloseTabGuard } from '@/components/useCloseTabGuard';
@@ -73,18 +72,16 @@ function App() {
           onOpenFeedback={() => setFeedbackOpen(true)}
         />
 
-        <main className="relative min-h-0 flex-1">
-          {/* Full-bleed canvas */}
-          <div className="absolute inset-0">
-            <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
-              <BpmnCanvas />
-            </Suspense>
+        {/* Assistant sheet (or its rail) | canvas, with the properties panel at the canvas's right edge */}
+        <main className="relative flex min-h-0 flex-1">
+          <ChatWindow />
+          <div className="relative min-w-0 flex-1">
+            <div className="absolute inset-0">
+              <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
+                <BpmnCanvas />
+              </Suspense>
+            </div>
           </div>
-
-          {/* Floating layer over the canvas area: notice stack on top, chat (response panel + prompt card) below */}
-          <CanvasOverlay>
-            <ChatWindow />
-          </CanvasOverlay>
         </main>
         {FEEDBACK_URL && (
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />

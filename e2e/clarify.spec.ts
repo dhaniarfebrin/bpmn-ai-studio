@@ -56,7 +56,8 @@ test('an ambiguous request asks which pool, and a picked option renames that poo
   // has no init script, so it boots from storage like a reload.
   const reloaded = await context.newPage();
   await reloaded.goto('/');
-  await reloaded.getByRole('button', { name: 'Expand assistant panel' }).click();
+  // The sheet is part of the page now: it is open after a reload and shows the stored conversation.
+  await expect(reloaded.getByTestId('assistant-panel')).toBeVisible();
   await expect(
     reloaded.getByRole('group', { name: 'Pick one to continue' }).getByRole('button'),
   ).toHaveText(['Customer', 'Supplier']);

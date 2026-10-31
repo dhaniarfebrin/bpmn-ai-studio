@@ -174,18 +174,26 @@ export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void
     };
   }>(modeler as ModelerLike, 'canvas');
   const { inner, outer } = canvas.viewbox();
-  const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, minScale);
+  const box = fitViewbox(inner, outer, { ...CANVAS_INSETS, left: leftInset() }, 1, minScale);
   if (box) canvas.viewbox(box);
 }
 
-// Floating chrome that sits over the canvas: palette, watermark, zoom toolbar, notices and chat.
+// The palette folds into two columns on a short canvas and then reaches past the fixed left inset.
+function leftInset(): number {
+  const palette = document.querySelector('.djs-palette');
+  const host = palette?.parentElement;
+  if (!palette || !host) return CANVAS_INSETS.left;
+  const reach = palette.getBoundingClientRect().right - host.getBoundingClientRect().left;
+  return Math.max(CANVAS_INSETS.left, Math.ceil(reach) + 16);
+}
+
+// Floating chrome that sits over the canvas: palette, watermark, view cluster and notices.
+// The Assistant sheet and the properties panel are columns beside the canvas, not over it.
 const CHROME_SELECTORS = [
   '.djs-palette',
   '.bjs-powered-by',
   '[data-testid="zoom-toolbar"]',
   '[data-testid="notice-stack"] > *',
-  '[data-testid="prompt-card"]',
-  '[data-testid="assistant-panel"]',
 ];
 // Pools and lanes fill the whole drawing area, so they are not "an element under the chrome".
 const CONTAINER_TYPES = new Set(['bpmn:Participant', 'bpmn:Lane', 'bpmn:Process', 'bpmn:Collaboration']);

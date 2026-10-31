@@ -45,7 +45,7 @@ describe('EmptyState', () => {
     render(<EmptyState onPick={() => {}} />);
     act(() => useAppStore.setState({ locale: 'id' }));
     expect(screen.getByText(t('empty.heading'))).toBeDefined();
-    expect(t('empty.heading')).toMatch(/^Jelaskan/);
+    expect(t('empty.heading')).toBe('Mulai dari sebuah contoh');
   });
 
   describe('templates', () => {

@@ -235,7 +235,7 @@ src/
       canvasSync.ts                # buildDiagramXml, renderToModeler, position capture/restore, fit
       highlightChanges.ts          # ai-changed canvas marker for what the assistant changed, changed-id mapping
     chat/
-      ChatWindow.tsx               # floating prompt card + response panel
+      ChatWindow.tsx               # Assistant sheet (left column) with the composer docked in it, minimized rail, Ctrl/Cmd+K
       chatHistoryStorage.ts        # last 50 messages per diagram
       downscaleImage.ts            # long side at most 1568 px, JPEG 0.85, falls back to the original
       imageAttachment.ts           # image validation (png/jpeg/webp, 20 MB) and reading
@@ -247,14 +247,15 @@ src/
       hooks/useElapsedProgress.ts  # elapsed seconds and streamed element count
       hooks/useAppliedCanvas.ts    # single owner of the graph/XML currently applied to the canvas
       hooks/useBootRender.ts       # renders the stored graph or manual draft on load
-      hooks/useModelSelection.ts   # model list and selected model for the prompt card
+      hooks/useModelSelection.ts   # model list and selected model for the composer
+      hooks/useAssistantSheet.ts   # open/minimized/drawer state, one-sheet rule below 1280px, unread dot
       submit/                      # React-free submit steps: reconcileCanvas (manual edits, name locks),
                                    # runModel (question/edit/generate/image + repair, clarify, scope freeze),
                                    # applyResult (no-change outcome, review gate, incremental or full apply, rollback),
                                    # healIfDiverged (state invariant heal after programmatic canvas changes),
                                    # applyImage (image-generated diagram), waitForModeler
       templates/                   # six bilingual process templates (JSON) + index.ts (listTemplates, getTemplate)
-      components/                  # prompt card, response panel, alert banners, empty state (examples, templates),
+      components/                  # AssistantSheet (+ rail), Composer, alert banners, empty state (examples, templates),
                                    # clarify option chips, completion toast, ConfirmDialog (review/discard/replace)
       types.ts
   components/
@@ -317,7 +318,7 @@ src/
     incrementalPlacement.ts        # anchor-relative placement and collision nudging
     containerIds.ts                # aligns re-imported pool/process ids to the reference graph
     exportPng.ts                   # SVG -> PNG
-    fitViewport.ts                 # fit inside the free area between floating chrome
+    fitViewport.ts                 # fit inside the free area between the canvas chrome
     graphSchema.ts                 # shared NodeType enum
     coordSystem.ts                 # logical grid -> pixel (CELL_SIZE=100)
   store/
@@ -363,7 +364,7 @@ e2e/
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
   placement.spec.ts               # new shapes land next to their source
   reset.spec.ts                   # reset, restore, edit history
-  canvas-chrome.spec.ts           # controls reachable, fit clear of floating chrome
+  canvas-chrome.spec.ts           # controls reachable, fit inside the canvas and clear of its chrome
   errors.spec.ts                  # plain-language provider errors, cancel, submit before canvas
   workspace.spec.ts               # multi-diagram isolation and rename
   export.spec.ts                  # PNG export, backup restore

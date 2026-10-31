@@ -1,3 +1,4 @@
+import { CornerDownRight, Sparkles } from 'lucide-react';
 import { getCurrentLocale, useT } from '@/i18n';
 import { listTemplates } from '../templates';
 
@@ -9,47 +10,47 @@ interface EmptyStateProps {
   onTemplate?: (id: string) => void;
 }
 
+const ROW =
+  'flex w-full items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-left transition-colors duration-150 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none';
+
+/** First-run content of the Assistant sheet: examples to start from, then templates. */
 export function EmptyState({ onPick, onTemplate }: EmptyStateProps) {
   const t = useT();
   return (
-    <div className="pointer-events-none mx-auto mb-6 flex min-h-0 w-full max-w-[640px] flex-col">
-      <div className="pointer-events-auto min-h-0 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
-        <h2 className="text-base font-semibold text-slate-900">{t('empty.heading')}</h2>
-        <div className="mt-3 space-y-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pb-6 pt-2 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
+      <section className="flex flex-col gap-3">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold leading-6 text-slate-900">
+          <Sparkles aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-indigo-500" />
+          {t('empty.heading')}
+        </h2>
+        <div className="flex flex-col gap-2">
           {EXAMPLES.map((key) => {
             const text = t(key);
             return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onPick(text)}
-                className="block w-full rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                {text}
+              <button key={key} type="button" onClick={() => onPick(text)} className={ROW}>
+                <CornerDownRight aria-hidden="true" className="mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400" />
+                <span className="line-clamp-3 min-w-0 text-sm leading-5 text-slate-700">{text}</span>
               </button>
             );
           })}
         </div>
-        {onTemplate && (
-          <>
-            <h3 className="mt-4 text-sm font-semibold text-slate-900">{t('templates.heading')}</h3>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {listTemplates(getCurrentLocale()).map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  onClick={() => onTemplate(template.id)}
-                  className="block rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:border-indigo-300 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <span className="block text-xs font-medium text-slate-900">{template.title}</span>
-                  <span className="mt-0.5 block text-xs text-slate-600">{template.summary}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        <p className="mt-3 text-xs text-slate-500">{t('empty.hint')}</p>
-      </div>
+      </section>
+      {onTemplate && (
+        <section className="flex flex-col gap-3">
+          <h3 className="text-xs font-medium leading-5 text-slate-500">{t('templates.heading')}</h3>
+          <div className="flex flex-col gap-2">
+            {listTemplates(getCurrentLocale()).map((template) => (
+              <button key={template.id} type="button" onClick={() => onTemplate(template.id)} className={ROW}>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium leading-5 text-slate-900">{template.title}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-xs leading-4 text-slate-500">{template.summary}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <p className="text-xs leading-5 text-slate-500">{t('empty.hint')}</p>
     </div>
   );
 }

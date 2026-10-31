@@ -147,7 +147,7 @@ export const en = {
   'workspace.resetHint': 'Clear the canvas of the open diagram and start over.',
 
   // empty state
-  'empty.heading': 'Describe a process in your own words',
+  'empty.heading': 'Start with an example',
   'empty.hint':
     'You can also import a .bpmn file with the upload button, or ask questions once a diagram exists.',
   'empty.example1':
@@ -171,7 +171,10 @@ export const en = {
   'chat.assistant': 'Assistant',
   'chat.collapsePanel': 'Collapse panel',
   'chat.expandPanel': 'Expand assistant panel',
-  'chat.hidePanel': 'Hide assistant panel',
+  'chat.rail': 'Assistant shortcuts',
+  'chat.askAi': 'Ask AI',
+  'chat.askAiTitle': 'Ask AI ({key})',
+  'chat.unread': 'New reply',
   'chat.apiError': 'API Error',
   'chat.renderWarning': 'Diagram Render Warning',
   'chat.cantSend': "Can't send",

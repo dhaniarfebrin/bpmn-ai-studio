@@ -13,8 +13,8 @@ export interface Insets {
 }
 
 // Screen space covered by floating chrome: palette (left), a side margin (right),
-// prompt card (bottom) and import warnings (top).
-export const CANVAS_INSETS: Insets = { top: 64, right: 120, bottom: 176, left: 88 };
+// the view cluster and watermark (bottom) and import warnings (top).
+export const CANVAS_INSETS: Insets = { top: 64, right: 120, bottom: 72, left: 88 };
 
 // Below this zoom the text of a diagram is hard to read.
 export const READABLE_MIN_SCALE = 0.6;

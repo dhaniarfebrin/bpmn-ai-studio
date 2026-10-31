@@ -69,6 +69,10 @@ function normalizeRichGraph(g: RichGraph): RichGraph {
   };
 }
 
+/** Below this viewport width (px) the Assistant sheet and the properties panel are never open together. */
+export const ONE_SHEET_BELOW = 1280;
+const isOneSheetViewport = () => typeof window !== 'undefined' && window.innerWidth < ONE_SHEET_BELOW;
+
 interface AppState {
   provider: ProviderId;
   apiKey: string;
@@ -80,6 +84,9 @@ interface AppState {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   propertiesPanelCollapsed: boolean;
+  /** The Assistant sheet is minimized to its rail. Kept per browser, like the properties panel. */
+  assistantSheetCollapsed: boolean;
+  setAssistantSheetCollapsed: (collapsed: boolean) => void;
   availableModels: ModelOption[];
   routerBaseUrl: string;
   routerModels: ModelOption[];
@@ -133,6 +140,13 @@ export const useAppStore = create<AppState>()(
       locale: detectLocale(),
       setLocale: (locale: Locale) => set({ locale }),
       propertiesPanelCollapsed: true,
+      assistantSheetCollapsed: false,
+      setAssistantSheetCollapsed: (collapsed: boolean) =>
+        set(() => ({
+          assistantSheetCollapsed: collapsed,
+          // Below this width the two sheets would leave the canvas too small: one at a time.
+          ...(!collapsed && isOneSheetViewport() ? { propertiesPanelCollapsed: true } : {}),
+        })),
       availableModels: [],
       routerBaseUrl: '',
       routerModels: [],
@@ -216,6 +230,7 @@ export const useAppStore = create<AppState>()(
       togglePropertiesPanel: () =>
         set((state) => ({
           propertiesPanelCollapsed: !state.propertiesPanelCollapsed,
+          ...(state.propertiesPanelCollapsed && isOneSheetViewport() ? { assistantSheetCollapsed: true } : {}),
         })),
     }),
     {

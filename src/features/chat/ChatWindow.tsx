@@ -1,22 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useChatLogic } from './hooks/useChatLogic';
-import { FloatingResponsePanel } from './components/FloatingResponsePanel';
-import { FloatingPromptCard } from './components/FloatingPromptCard';
+import { useAssistantSheet } from './hooks/useAssistantSheet';
+import { AssistantSheet } from './components/AssistantSheet';
+import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CompletionToast } from './components/CompletionToast';
-import { EmptyState } from './components/EmptyState';
 import { Notice } from '@/components/notices';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
 import { formatCost } from '@/lib/modelPricing';
 import { useT } from '@/i18n';
 
+const SHORTCUT_LABEL =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
+
 export function ChatWindow() {
   const t = useT();
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  // Whether the Assistant is in view: the completion toast repeats the reply only when it is not.
-  const [assistantOpen, setAssistantOpen] = useState(false);
   // The prompt box is disabled until the loading state commits, so a focus
   // call from the submit's finally block is a no-op; focus after the commit.
   // assistantBusy follows isLoading one render later and also disables the box.
@@ -31,6 +32,31 @@ export function ChatWindow() {
     inputRef.current?.focus();
   }, [state.isLoading, assistantBusy]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
+  const emptyStart = !hasGraph && state.messages.length === 0;
+  const sheet = useAssistantSheet({
+    emptyStart,
+    replies: state.messages.filter((message) => message.role === 'assistant').length,
+  });
+  // Opens the sheet and puts the cursor in the composer (Ctrl/Cmd+K, the rail's Ask AI button).
+  const [askTick, setAskTick] = useState(0);
+  const askAi = () => {
+    sheet.setOpen(true);
+    setAskTick((n) => n + 1);
+  };
+  const onShortcut = useEffectEvent(askAi);
+  useEffect(() => {
+    if (askTick > 0) inputRef.current?.focus();
+  }, [askTick]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      onShortcut();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
   const sessionCost = useAppStore((store) => store.sessionCost);
   const sessionUnpriced = useAppStore((store) => store.sessionUnpriced);
@@ -56,9 +82,9 @@ export function ChatWindow() {
           <CompletionToast
             notice={state.completion}
             onDismiss={actions.dismissCompletion}
-            assistantOpen={assistantOpen}
+            assistantOpen={sheet.open}
             onOpenAssistant={() => {
-              setAssistantOpen(true);
+              sheet.setOpen(true);
               actions.dismissCompletion();
             }}
           />
@@ -70,65 +96,59 @@ export function ChatWindow() {
         onResolve={actions.resolveConfirmation}
       />
 
-      {/* Bottom of the canvas overlay: examples above, then the dock: the prompt card always centred, the assistant toggle in the bottom-left corner and its panel in a row above, so none covers another. */}
-      <div className="pointer-events-none flex min-h-0 w-full flex-1 flex-col justify-end gap-2">
-        {!hasGraph && !state.isLoading && (
-          <EmptyState
-            onPick={(text) => {
-              actions.setInput(text);
-              inputRef.current?.focus();
-            }}
-            onTemplate={(id) => void actions.loadTemplate(id)}
-          />
-        )}
-
-        <div className="chat-dock">
-          <FloatingResponsePanel
-            messages={state.messages}
-            isLoading={state.isLoading}
-            progress={state.progress}
-            expanded={assistantOpen}
-            onExpandedChange={setAssistantOpen}
-            onPickOption={(prompt, option) =>
-              void actions.pickOption(prompt, option, focusInput)
-            }
-          />
-
-          <FloatingPromptCard
-            input={state.input}
-            setInput={actions.setInput}
-            selectedModel={state.selectedModel}
-            setSelectedModel={actions.setSelectedModel}
-            isLoading={state.isLoading}
-            progress={state.progress}
-            onCancel={actions.cancel}
-            isConfigured={state.isConfigured}
-            defaultModel={state.defaultModel}
-            availableModels={state.availableModels}
-            modelListFallback={state.modelsFromFallback}
-            snapshotCount={state.snapshotCount}
-            canRedo={state.canRedo}
-            usageLabel={usageLabel}
-            costLabel={costLabel}
-            onRestore={() => void actions.restorePrevious()}
-            onRedo={() => void actions.redoPrevious()}
-            onSubmit={handleSubmit}
-            inputRef={inputRef}
-            attachment={state.attachment}
-            vision={state.vision}
-            onAttach={actions.attachImage}
-            onRemoveAttachment={actions.removeAttachment}
-            error={state.error}
-            renderError={state.renderError}
-            blockedMessage={state.blockedMessage}
-            lastFailedInput={state.lastFailedInput}
-            onRetry={actions.handleRetry}
-            onDismissError={() => actions.setError(null)}
-            onDismissRenderError={handleDismissRenderError}
-            onDismissBlocked={() => actions.setBlockedMessage(null)}
-          />
-        </div>
-      </div>
+      <AssistantSheet
+        open={sheet.open}
+        forced={sheet.forced}
+        narrow={sheet.narrow}
+        unread={sheet.unread}
+        shortcutLabel={SHORTCUT_LABEL}
+        onOpen={() => sheet.setOpen(true)}
+        onClose={() => sheet.setOpen(false)}
+        onAskAi={askAi}
+        messages={state.messages}
+        isLoading={state.isLoading}
+        progress={state.progress}
+        showExamples={emptyStart && !state.isLoading}
+        onPickOption={(prompt, option) => void actions.pickOption(prompt, option, focusInput)}
+        onPickExample={(text) => {
+          actions.setInput(text);
+          inputRef.current?.focus();
+        }}
+        onTemplate={(id) => void actions.loadTemplate(id)}
+      >
+        <Composer
+          input={state.input}
+          setInput={actions.setInput}
+          selectedModel={state.selectedModel}
+          setSelectedModel={actions.setSelectedModel}
+          isLoading={state.isLoading}
+          onCancel={actions.cancel}
+          isConfigured={state.isConfigured}
+          defaultModel={state.defaultModel}
+          availableModels={state.availableModels}
+          modelListFallback={state.modelsFromFallback}
+          snapshotCount={state.snapshotCount}
+          canRedo={state.canRedo}
+          usageLabel={usageLabel}
+          costLabel={costLabel}
+          onRestore={() => void actions.restorePrevious()}
+          onRedo={() => void actions.redoPrevious()}
+          onSubmit={handleSubmit}
+          inputRef={inputRef}
+          attachment={state.attachment}
+          vision={state.vision}
+          onAttach={actions.attachImage}
+          onRemoveAttachment={actions.removeAttachment}
+          error={state.error}
+          renderError={state.renderError}
+          blockedMessage={state.blockedMessage}
+          lastFailedInput={state.lastFailedInput}
+          onRetry={actions.handleRetry}
+          onDismissError={() => actions.setError(null)}
+          onDismissRenderError={handleDismissRenderError}
+          onDismissBlocked={() => actions.setBlockedMessage(null)}
+        />
+      </AssistantSheet>
     </>
   );
 }

@@ -22,8 +22,8 @@ import { t, useT } from '@/i18n';
 const VIEW_BUTTON =
   'flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500';
 
-// Matches the width transition of the properties panel below (duration-300).
-const PANEL_SLIDE_MS = 320;
+// The slower of the two slides: the properties panel below (duration-300); the Assistant dock takes 180ms.
+const SHEET_SLIDE_MS = 320;
 
 export function BpmnCanvas() {
   // Re-render on locale change; the module-level t reads the same locale.
@@ -46,6 +46,7 @@ export function BpmnCanvas() {
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
+  const assistantSheetCollapsed = useAppStore((state) => state.assistantSheetCollapsed);
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
   const engineLossy = useAppStore((state) => state.engineLossy);
@@ -56,21 +57,22 @@ export function BpmnCanvas() {
     (state) => state.setBpmnImportWarnings
   );
 
-  // The canvas area changes width when the properties panel slides in or out: once the slide ends,
-  // re-measure, and fit again only if an element ended up under the floating chrome; a zoom the user
-  // chose is kept otherwise.
-  const lastPanelState = useRef(propertiesPanelCollapsed);
+  // The canvas area changes width when the properties panel or the Assistant sheet slides in or out:
+  // once the slide ends, re-measure, and fit again only if an element ended up under the floating
+  // chrome; a zoom the user chose is kept otherwise.
+  const lastSheetState = useRef({ propertiesPanelCollapsed, assistantSheetCollapsed });
   useEffect(() => {
-    if (lastPanelState.current === propertiesPanelCollapsed) return;
-    lastPanelState.current = propertiesPanelCollapsed;
+    const last = lastSheetState.current;
+    if (last.propertiesPanelCollapsed === propertiesPanelCollapsed && last.assistantSheetCollapsed === assistantSheetCollapsed) return;
+    lastSheetState.current = { propertiesPanelCollapsed, assistantSheetCollapsed };
     const timer = window.setTimeout(() => {
       if (!modelerRef.current || !canvasRef.current) return;
       canvasRef.current.resized();
       refitIfCovered(modelerRef.current);
       updateZoomLevel();
-    }, PANEL_SLIDE_MS);
+    }, SHEET_SLIDE_MS);
     return () => window.clearTimeout(timer);
-  }, [propertiesPanelCollapsed, canvasRef, modelerRef, updateZoomLevel]);
+  }, [propertiesPanelCollapsed, assistantSheetCollapsed, canvasRef, modelerRef, updateZoomLevel]);
 
   const handleZoomIn = () => {
     if (canvasRef.current) {
@@ -233,7 +235,7 @@ export function BpmnCanvas() {
           data-testid="zoom-toolbar"
           role="toolbar"
           aria-label={t('canvas.viewControls')}
-          className="view-cluster absolute bottom-4 right-24 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+          className="absolute bottom-4 right-24 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
         >
           <button
             onClick={handleZoomOut}

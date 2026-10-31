@@ -153,7 +153,7 @@ export const id: Record<keyof typeof en, string> = {
   'workspace.resetHint': 'Kosongkan kanvas diagram yang sedang dibuka dan mulai dari awal.',
 
   // empty state
-  'empty.heading': 'Jelaskan proses Anda dengan kata-kata sendiri',
+  'empty.heading': 'Mulai dari sebuah contoh',
   'empty.hint':
     'Anda juga bisa mengimpor file .bpmn (format standar diagram proses bisnis, atau BPMN) lewat tombol unggah, atau bertanya setelah diagram ada.',
   'empty.example1':
@@ -177,7 +177,10 @@ export const id: Record<keyof typeof en, string> = {
   'chat.assistant': 'Asisten',
   'chat.collapsePanel': 'Ciutkan panel',
   'chat.expandPanel': 'Buka panel asisten',
-  'chat.hidePanel': 'Sembunyikan panel asisten',
+  'chat.rail': 'Pintasan asisten',
+  'chat.askAi': 'Tanya AI',
+  'chat.askAiTitle': 'Tanya AI ({key})',
+  'chat.unread': 'Balasan baru',
   'chat.apiError': 'Kesalahan API',
   'chat.renderWarning': 'Peringatan Tampilan Diagram',
   'chat.cantSend': 'Tidak bisa dikirim',
