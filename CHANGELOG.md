@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-10-31
+
+### Changed
+
+- **Internal: faster CI.** CI now checks only build and lint, on pushes to `main` and on pull requests, in about a minute instead of 12 to 16. Unit and E2E tests run in the release check or in the manual "Full tests" workflow. The app itself is the same as 0.5.1; testers will not notice a difference.
+
 ## [0.5.1] — 2026-10-31
 
 ### Changed
@@ -177,7 +183,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...v0.4.0
