@@ -771,15 +771,23 @@ describe('extensions that exist but are empty', () => {
       roundTrips(base);
     });
 
-    it.each([
-      ['error', 'errors', 'bpmn:BoundaryEvent'],
-      ['escalation', 'escalations', 'bpmn:BoundaryEvent'],
-    ] as const)('a catching %s event keeps a root without a code: it stays a catch-all', (kind, list, type) => {
-      const base = withRoot(type, kind, list);
-      const filled = fillPlaceholders(base);
-      expect(filled.graph[list]?.[0].code).toBeUndefined();
+    it('a catching error event keeps a root without a code: it stays a catch-all', () => {
+      const filled = fillPlaceholders(withRoot('bpmn:BoundaryEvent', 'error', 'errors'));
+      expect(filled.graph.errors?.[0].code).toBeUndefined();
       expect(fillPlaceholders(filled.graph).changed).toBe(false);
     });
+
+    it(
+      target === 'c8'
+        ? 'a catching escalation event gets a code too: Zeebe never catches an escalation without one'
+        : 'a catching escalation event keeps a root without a code',
+      () => {
+        const filled = fillPlaceholders(withRoot('bpmn:BoundaryEvent', 'escalation', 'escalations'));
+        expect(filled.graph.escalations?.[0].code).toBe(target === 'c8' ? 'Card_Declined' : undefined);
+        expect(fillPlaceholders(filled.graph).changed).toBe(false);
+        expect(stripPlaceholders(filled.graph).escalations?.[0].code).toBeUndefined();
+      },
+    );
 
     it('a code a user or the model changed is its own: not reported, not stripped', () => {
       const filled = fillPlaceholders(withRoot('bpmn:EndEvent', 'error', 'errors')).graph;
@@ -918,5 +926,75 @@ describe('extensions that exist but are empty', () => {
       const result = await validateBpmn(built.xml);
       expect(result.lint.filter((l) => l.rule.includes('implementation') && l.id === id)).toEqual([]);
     });
+  });
+});
+
+describe('timers imported from XML with an empty definition', () => {
+  const wrap = (body: string, c8: boolean) => `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Defs" targetNamespace="http://bpmn.io/schema/bpmn" modeler:executionPlatform="${c8 ? 'Camunda Cloud' : 'Camunda Platform'}" modeler:executionPlatformVersion="${c8 ? '8.8.0' : '7.22.0'}">
+  <bpmn:process id="P" isExecutable="true">${body}</bpmn:process>
+</bpmn:definitions>`;
+  const process = `
+    <bpmn:startEvent id="S" name="Every"><bpmn:outgoing>f1</bpmn:outgoing><bpmn:timerEventDefinition><bpmn:timeCycle /></bpmn:timerEventDefinition></bpmn:startEvent>
+    <bpmn:serviceTask id="T" name="Work"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:boundaryEvent id="B" name="Too late" attachedToRef="T"><bpmn:outgoing>f4</bpmn:outgoing><bpmn:timerEventDefinition><bpmn:timeDate /></bpmn:timerEventDefinition></bpmn:boundaryEvent>
+    <bpmn:intermediateCatchEvent id="W" name="Wait"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing><bpmn:timerEventDefinition><bpmn:timeDuration /></bpmn:timerEventDefinition></bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="E" name="Done"><bpmn:incoming>f3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="E2" name="Late"><bpmn:incoming>f4</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="T" />
+    <bpmn:sequenceFlow id="f2" sourceRef="T" targetRef="W" />
+    <bpmn:sequenceFlow id="f3" sourceRef="W" targetRef="E" />
+    <bpmn:sequenceFlow id="f4" sourceRef="B" targetRef="E2" />`;
+  const timers = (g: RichGraph) => Object.fromEntries(g.elements.filter((e) => e.timer).map((e) => [e.id, e.timer]));
+
+  it('imports the type of each empty definition with a blank value', async () => {
+    const { graph } = await importBpmnXml(wrap(process, true));
+    expect(Object.fromEntries(Object.entries(timers(graph)).map(([id, t]) => [id, t?.type]))).toEqual({ S: 'cycle', B: 'date', W: 'duration' });
+    for (const t of Object.values(timers(graph))) expect(t?.value.trim()).toBe('');
+  });
+
+  it('a definition with a value wins over an empty sibling, and none at all stays without a timer', async () => {
+    const both = await importBpmnXml(
+      wrap(`<bpmn:startEvent id="S" name="Every"><bpmn:timerEventDefinition><bpmn:timeDate /><bpmn:timeCycle>R3/PT1H</bpmn:timeCycle></bpmn:timerEventDefinition></bpmn:startEvent>`, true),
+    );
+    expect(both.graph.elements[0].timer).toEqual({ type: 'cycle', value: 'R3/PT1H' });
+    const none = await importBpmnXml(wrap(`<bpmn:startEvent id="S" name="Every"><bpmn:timerEventDefinition /></bpmn:startEvent>`, true));
+    expect(none.graph.elements[0]).toMatchObject({ eventDefinition: 'timer' });
+    expect(none.graph.elements[0].timer).toBeUndefined();
+  });
+
+  it.each([true, false])('c8=%s: the filled timers keep their type, a start event never gets a duration, and it lints clean', async (c8) => {
+    const { graph } = await importBpmnXml(wrap(process, c8));
+    const filled = fillPlaceholders(graph).graph;
+    expect(timers(filled)).toEqual({
+      S: { type: 'cycle', value: 'R/PT1M' },
+      B: { type: 'date', value: '2099-01-01T00:00:00Z' },
+      W: { type: 'duration', value: 'PT1M' },
+    });
+    const built = await buildDiagramXml(filled);
+    expect(built.xml).toContain('<bpmn:timeCycle>R/PT1M</bpmn:timeCycle>');
+    expect(errorsOf(await validateBpmn(built.xml))).toEqual([]);
+    // Round trip: nothing more to fill, and strip brings the types back with blank values.
+    const { graph: again } = await importBpmnXml(built.xml);
+    expect(fillPlaceholders(again).changed).toBe(false);
+    expect(placeholderItems(again)).toEqual(placeholderItems(filled));
+    const stripped = timers(stripPlaceholders(filled));
+    expect(Object.fromEntries(Object.entries(stripped).map(([id, t]) => [id, t?.type]))).toEqual({ S: 'cycle', B: 'date', W: 'duration' });
+  });
+
+  it('a timer export and import without an engine keeps the type of an empty definition', async () => {
+    const { graph } = await importBpmnXml(wrap(process, true));
+    const plain = { ...graph, target: 'none' as const };
+    const { xml } = await buildDiagramXml(plain);
+    const { graph: again } = await importBpmnXml(xml);
+    expect(Object.fromEntries(Object.entries(timers(again)).map(([id, t]) => [id, t?.type]))).toEqual({ S: 'cycle', B: 'date', W: 'duration' });
+  });
+
+  it('an absent timer on a start event becomes a cycle, on other events a duration', () => {
+    const start = retarget(only('S2', 'bpmn:StartEvent', { eventDefinition: 'timer' }), 'c8');
+    const filled = fillPlaceholders(start).graph;
+    expect(elementOf(filled, 'S2').timer).toEqual({ type: 'cycle', value: 'R/PT1M' });
+    expect(placeholderItems(filled).find((i) => i.id === 'S2')?.kinds).toEqual(['timer']);
+    expect(elementOf(stripPlaceholders(filled), 'S2').timer).toBeUndefined();
   });
 });

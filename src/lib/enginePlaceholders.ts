@@ -393,7 +393,8 @@ function fillScript(work: Work, element: RichGraphElement): void {
 function fillTimer(work: Work, element: RichGraphElement): void {
   if (element.timer && !isBlank(element.timer.value)) return;
   // A timer that exists with a blank value keeps the type the user chose; the token names it for strip.
-  const type = element.timer?.type ?? 'duration';
+  // No timer at all: a start event cannot wait for a duration (C8 allows a date or a cycle), the rest can.
+  const type = element.timer?.type ?? (element.type === 'bpmn:StartEvent' ? 'cycle' : 'duration');
   patchElement(work, element.id, (e) => ({ ...e, timer: { type, value: PLACEHOLDER.timerOf[type] } }));
   addTokens(work, element.id, [element.timer ? `timer.${type}` : 'timer']);
 }
@@ -470,8 +471,10 @@ function fillRootAttrs(work: Work, element: RichGraphElement, kind: RootKind, ro
     patch.name = label;
     tokens.push(`${kind}.name${enc(label)}`);
   }
-  // A catch event whose root has no code catches every error or escalation: only a throwing one needs it.
-  if (hasCode(kind) && isBlank(root.code) && THROWING.has(element.type)) {
+  // A catch event whose root has no code catches every error: only a throwing one needs it. Zeebe 8
+  // does not do that for an escalation (it is never caught), so a C8 escalation root always gets one.
+  const needsCode = THROWING.has(element.type) || (work.target === 'c8' && kind === 'escalation');
+  if (hasCode(kind) && isBlank(root.code) && needsCode) {
     patch.code = slug(label);
     tokens.push(`${kind}.code${enc(patch.code)}`);
   }
@@ -649,7 +652,7 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
     case 'timer':
       return field
         ? element.timer?.type === field && element.timer.value === PLACEHOLDER.timerOf[field as keyof typeof PLACEHOLDER.timerOf]
-        : element.timer?.value === PLACEHOLDER.timer;
+        : Object.entries(PLACEHOLDER.timerOf).some(([type, value]) => element.timer?.type === type && element.timer.value === value);
     case 'loop':
       return (
         element.ext?.nested?.loopCharacteristics?.extensions?.find((e) => e.$type === LOOP_TYPE)?.inputCollection ===

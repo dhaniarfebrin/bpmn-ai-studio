@@ -34,13 +34,21 @@ export function parseEventDefinition(
     case 'bpmn:MessageEventDefinition':
       return { eventDefinition: 'message', ...refOf(definition, 'messageRef') };
     case 'bpmn:TimerEventDefinition': {
-      const duration = bodyText(ref(definition, 'timeDuration'));
-      const date = bodyText(ref(definition, 'timeDate'));
-      const cycle = bodyText(ref(definition, 'timeCycle'));
-      if (duration) return { eventDefinition: 'timer', timer: { type: 'duration', value: duration } };
-      if (date) return { eventDefinition: 'timer', timer: { type: 'date', value: date } };
-      if (cycle) return { eventDefinition: 'timer', timer: { type: 'cycle', value: cycle } };
-      return { eventDefinition: 'timer' };
+      // An empty <timeCycle/> still says which kind of timer it is: keep the type with a blank value
+      // (the schema wants a non-empty string), so a placeholder fills the right kind.
+      const present = (
+        [
+          ['duration', 'timeDuration'],
+          ['date', 'timeDate'],
+          ['cycle', 'timeCycle'],
+        ] as const
+      ).flatMap(([type, prop]) => {
+        const element = ref(definition, prop);
+        return element ? [{ type, body: bodyText(element) }] : [];
+      });
+      const chosen = present.find((candidate) => candidate.body) ?? present[0];
+      if (!chosen) return { eventDefinition: 'timer' };
+      return { eventDefinition: 'timer', timer: { type: chosen.type, value: chosen.body || ' ' } };
     }
     case 'bpmn:LinkEventDefinition':
       return { eventDefinition: 'link', linkName: text(definition, 'name') };

@@ -14,6 +14,11 @@ import { diIssues } from './testing/diShape';
 // Test-only diagrams the Camunda smoke deploy drives: one with every placeholder kind left empty,
 // and two handwritten ones whose engine extensions and roots exist but are empty.
 
+// The app writes the oldest engine version it promises (8.6, 7.20); the smoke runs on 8.8.5 and 7.22, so lint against those.
+const LATEST = { c7: '7.22.0', c8: '8.8.0' } as const;
+const asLatest = (xml: string, target: 'c7' | 'c8') =>
+  xml.replace(/(executionPlatformVersion=")[^"]*"/, `$1${LATEST[target]}"`);
+
 const notDocument = (owners: string[]) => owners.filter((owner) => owner !== 'engine data docAttrs');
 
 describe.each(['c7', 'c8'] as const)('engine-coverage on %s', (target) => {
@@ -25,7 +30,9 @@ describe.each(['c7', 'c8'] as const)('engine-coverage on %s', (target) => {
   it('is valid XML with valid DI and no lint error once filled', async () => {
     const { built } = await build();
     expect(await diIssues(built.xml)).toEqual([]);
-    expect(errorsOf(await validateBpmn(built.xml))).toEqual([]);
+    const result = await validateBpmn(asLatest(built.xml, target));
+    expect(result.config).toContain(target === 'c8' ? 'camunda-cloud-8-8' : 'camunda-platform-7-22');
+    expect(errorsOf(result)).toEqual([]);
   });
 
   it('has a placeholder for each kind it is meant to cover', async () => {
@@ -63,6 +70,7 @@ describe.each([
     const built = await buildDiagramXml(fillPlaceholders(graph).graph);
     expect(await diIssues(built.xml)).toEqual([]);
     const result = await validateBpmn(built.xml);
+    expect(result.config).toContain(target === 'c8' ? 'camunda-cloud-8-8' : 'camunda-platform-7-22');
     expect(errorsOf(result)).toEqual([]);
     expect(result.lint.filter((l) => /message-reference|signal-reference|error-reference|escalation-reference|implementation/.test(l.rule))).toEqual([]);
   });
