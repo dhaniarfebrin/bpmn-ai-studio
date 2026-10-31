@@ -4,6 +4,13 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-11-01
+
+### Fixed
+
+- **No more Content Security Policy error in the browser console.** The schema library tested whether it could compile code at startup, which the site's security policy reports as a violation. It now validates without that test; nothing you use changes.
+- **Message flows between pools are no longer lost silently.** When the model puts lanes in a process without saying which pool they belong to, the app now places each lane in the pool with the same name. Before, all lanes moved to the first pool, the other pool ended up empty and its message flows turned into ordinary sequence flows, so an exported file could miss them. If a message flow still has to be turned into a sequence flow, or a pool is left empty, the app now tells you.
+
 ## [0.5.2] — 2026-10-31
 
 ### Changed
@@ -183,7 +190,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...v0.5.0
