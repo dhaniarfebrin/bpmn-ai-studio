@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
 import type { Vision } from '@/lib/modelCatalog';
 import type { ModelOption } from '@/lib/providerModels';
-import { FloatingPromptCard } from './FloatingPromptCard';
+import { Composer } from './Composer';
 
 beforeEach(() => useAppStore.setState({ locale: 'en', assistantBusy: false }));
 afterEach(cleanup);
 
 function renderCard(vision: Vision, availableModels: ModelOption[] = [], blockedMessage: string | null = null) {
   return render(
-    <FloatingPromptCard
+    <Composer
       input=""
       setInput={vi.fn()}
       selectedModel=""
@@ -46,7 +46,7 @@ function renderCard(vision: Vision, availableModels: ModelOption[] = [], blocked
 
 const attach = () => screen.getByRole('button', { name: 'Attach image' }) as HTMLButtonElement;
 
-describe('FloatingPromptCard image attach by model', () => {
+describe('Composer image attach by model', () => {
   it('is enabled when the model takes images', () => {
     renderCard(true);
     expect(attach().disabled).toBe(false);
@@ -77,7 +77,7 @@ describe('FloatingPromptCard image attach by model', () => {
   });
 });
 
-describe('FloatingPromptCard blocked send', () => {
+describe('Composer blocked send', () => {
   it('titles the banner "Can\'t send", not as a render warning', () => {
     renderCard(false, [], 'The selected model (x) does not accept images.');
     expect(screen.getByText("Can't send")).toBeTruthy();

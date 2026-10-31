@@ -322,7 +322,6 @@ export function useChatLogic() {
         if (applyOutcome.changedIds?.length) {
           highlightRef.current = highlightChanges(modeler, applyOutcome.changedIds);
         }
-        if (applyOutcome.changedSummary) appendToReply(applyOutcome.changedSummary, '\n');
       }
     } catch (err) {
       // A cancel is not a failure: no error banner, no retry prompt.
@@ -337,6 +336,14 @@ export function useChatLogic() {
         setLastFailedInput(prompt);
       }
     } finally {
+      // A request cancelled before any reply: flag the question so the chat can say so.
+      if (controller.signal.aborted) {
+        updateMessages((prev) =>
+          prev.length > 0 && prev[prev.length - 1] === userMessage
+            ? [...prev.slice(0, -1), { ...userMessage, cancelled: true }]
+            : prev,
+        );
+      }
       stopProgress();
       abortRef.current = null;
       setIsLoading(false);

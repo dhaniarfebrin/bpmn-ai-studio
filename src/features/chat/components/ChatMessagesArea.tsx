@@ -1,79 +1,143 @@
-import { Loader } from 'lucide-react';
+import { Ban, CornerDownRight } from 'lucide-react';
+import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
+import { ChangeList } from './ChangeList';
+import { SparkIcon } from './SparkIcon';
 import { useT } from '@/i18n';
 
 interface ChatMessagesAreaProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  progress?: string | null;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onPickOption?: (prompt: string, option: string) => void;
 }
 
-export function ChatMessagesArea({ messages, isLoading, messagesEndRef, onPickOption }: ChatMessagesAreaProps) {
+const BULLET = /^\s*(?:[-*•])\s+/;
+
+// `**bold**` lead-ins read as emphasis; everything else stays literal text.
+function inline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+      <strong key={index} className="font-semibold">{part.slice(2, -2)}</strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+// Plain reply text, with "- item" lines shown as a bulleted list.
+function ReplyText({ text }: { text: string }) {
+  const blocks: { bullets: boolean; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    const bullets = BULLET.test(line);
+    const last = blocks[blocks.length - 1];
+    if (last && last.bullets === bullets && bullets) last.lines.push(line.replace(BULLET, ''));
+    else blocks.push({ bullets, lines: [bullets ? line.replace(BULLET, '') : line] });
+  }
+  return (
+    <div className="break-words [&>*+*]:mt-1.5">
+      {blocks.map((block, index) =>
+        block.bullets ? (
+          <ul key={index} className="list-disc pl-[18px]">
+            {block.lines.map((line, lineIndex) => (
+              <li key={lineIndex} className="my-[3px]">
+                {inline(line)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p key={index}>{inline(block.lines[0])}</p>
+        ),
+      )}
+    </div>
+  );
+}
+
+function AssistantRow({ children }: { children: React.ReactNode }) {
   const t = useT();
   return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-white">
-      {messages.length === 0 ? (
-        <div className="flex items-start gap-3">
-          <div className="flex-1 border-l-2 border-indigo-600 pl-3">
-            <p className="text-xs font-medium text-slate-600 mb-1">{t('chat.ai')}</p>
-            <p className="text-sm text-slate-700 leading-relaxed">{t('chat.greeting')}</p>
-          </div>
-        </div>
-      ) : (
-        messages.map((message, idx) => {
-          const isUser = message.role === 'user';
-          return (
-            <div key={idx} className={isUser ? 'flex justify-end' : 'flex items-start gap-3'}>
-              {isUser ? (
-                <div className="max-w-xs bg-indigo-100 rounded-lg px-3 py-2">
-                  <p className="text-xs font-medium text-indigo-900 mb-1 text-right">{t('chat.you')}</p>
-                  <p className="text-sm text-indigo-900 break-words whitespace-pre-wrap">
-                    {message.display}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex-1 border-l-2 border-indigo-600 pl-3">
-                  <p className="text-xs font-medium text-slate-600 mb-1">{t('chat.ai')}</p>
-                  <p className="text-sm text-slate-700 leading-relaxed break-words whitespace-pre-wrap">
-                    {message.display}
-                  </p>
-                  {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
-                  {message.clarify && (
-                    <div role="group" aria-label={t('chat.clarifyOptions')} className="mt-2 flex flex-wrap gap-2">
-                      {message.clarify.options.map((option, optionIndex) => (
-                        <button
-                          key={optionIndex}
-                          type="button"
-                          disabled={isLoading || !onPickOption || idx !== messages.length - 1}
-                          onClick={() => message.clarify && onPickOption?.(message.clarify.prompt, option)}
-                          className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50"
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
+    <div className="flex gap-2.5 text-[14px] leading-normal text-slate-800">
+      <span className="mt-px flex h-6 w-6 flex-none items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
+        <SparkIcon size={14} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="sr-only">{t('chat.ai')}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef, onPickOption }: ChatMessagesAreaProps) {
+  const t = useT();
+  return (
+    <div className="assistant-scroll">
+      <div className="flex flex-col gap-4 px-[18px] pb-5 pt-2">
+        {messages.length === 0 ? (
+          <AssistantRow>
+            <p>{t('chat.greeting')}</p>
+          </AssistantRow>
+        ) : (
+          messages.map((message, idx) => {
+            if (message.role === 'user') {
+              return (
+                <div key={idx} className="flex flex-col items-end gap-1.5">
+                  <div className="max-w-[86%] rounded-[16px_16px_6px_16px] border border-hair bg-surface-2 px-[13px] py-[9px] text-[14px] leading-normal text-slate-900">
+                    <span className="sr-only">{t('chat.you')}</span>
+                    <p className="whitespace-pre-wrap break-words">{message.display}</p>
+                  </div>
+                  {message.cancelled && (
+                    <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <Ban aria-hidden="true" className="h-3.5 w-3.5" />
+                      {t('chat.cancelled')}
+                    </p>
                   )}
                 </div>
-              )}
-            </div>
-          );
-        })
-      )}
+              );
+            }
+            return (
+              <Fragment key={idx}>
+                <AssistantRow>
+                  {message.display.trim() && <ReplyText text={message.display} />}
+                  {message.changes && message.changes.length > 0 && <ChangeList changes={message.changes} />}
+                </AssistantRow>
+                {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
+                {message.clarify && (
+                  <div role="group" aria-label={t('chat.clarifyOptions')} className="-mt-3.5 flex flex-col gap-2">
+                    {message.clarify.options.map((option, optionIndex) => (
+                      <button
+                        key={optionIndex}
+                        type="button"
+                        disabled={isLoading || !onPickOption || idx !== messages.length - 1}
+                        onClick={() => message.clarify && onPickOption?.(message.clarify.prompt, option)}
+                        className="flex w-full items-center gap-2.5 rounded-xl border border-hair bg-white px-3 py-[9px] text-left text-[13px] leading-normal text-slate-600 transition-colors duration-150 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50 motion-reduce:transition-none"
+                      >
+                        <CornerDownRight aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+                        <span className="min-w-0 break-words">{option}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
+            );
+          })
+        )}
 
-      {isLoading && (
-        <div className="flex items-start gap-3">
-          <div className="flex-1 border-l-2 border-indigo-600 pl-3">
-            <p className="text-xs font-medium text-slate-600 mb-1">{t('chat.ai')}</p>
-            <p className="text-sm text-slate-700 flex items-center gap-2">
-              <Loader className="w-3 h-3 animate-spin" />
+        {isLoading && (
+          <AssistantRow>
+            <p role="status" className="flex items-center gap-2.5 pt-0.5 text-[13.5px] text-slate-900">
+              <span className="flex h-5 w-5 flex-none items-center justify-center">
+                <span className="assistant-spin" aria-hidden="true" />
+              </span>
               <span>{t('chat.generating')}</span>
+              {progress && <span className="fl-meta">{progress}</span>}
             </p>
-          </div>
-        </div>
-      )}
-
-      <div ref={messagesEndRef} />
+          </AssistantRow>
+        )}
+      </div>
+      <div ref={messagesEndRef} aria-hidden="true" />
     </div>
   );
 }

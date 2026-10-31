@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { chatLength, openApp, send, submit, waitAssistant, exportAs } from './helpers';
 
 type Stored = {
   target?: string;
@@ -34,7 +34,7 @@ const engine = (page: Page) => page.getByLabel('Engine', { exact: true });
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   return readFile((await (await download).path()) as string, 'utf8');
 }
 
@@ -201,8 +201,8 @@ test('changing the process id in the panel is allowed, with a warning', async ({
   await engine(page).selectOption('c7');
   await expect.poll(async () => (await storedGraph(page)).target).toBe('c7');
   await openPanel(page);
-  // Empty canvas selects the process itself.
-  await page.locator('.djs-container').click({ position: { x: 300, y: 200 } });
+  // Empty canvas selects the process itself. The canvas is full-bleed, so aim between the cards, above the diagram.
+  await page.locator('.djs-container').click({ position: { x: 700, y: 150 } });
   const id = await field(page, 'General', 'ID');
   await id.fill('Process_renamed');
   await id.blur();

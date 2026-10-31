@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { chatLength, openApp, send, submit, waitAssistant, exportAs, resetDiagram } from './helpers';
 
 // A real Camunda 7 diagram: engine data on the process, a service task and the definitions.
 const C7 = path.resolve('src/lib/fixtures/camunda/c7/loan-approval-delegate.bpmn');
@@ -37,7 +37,7 @@ async function divergences(page: Page): Promise<string[]> {
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   return readFile((await (await download).path()) as string, 'utf8');
 }
 
@@ -119,7 +119,7 @@ test('settings the app could not keep are shown, and asked about once before an 
   await expect(banner).toContainText('links to other files');
 
   // Not dismissed: the export asks first, and cancelling downloads nothing.
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Export with missing settings?');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -127,7 +127,7 @@ test('settings the app could not keep are shown, and asked about once before an 
   await expect(banner).toBeVisible();
 
   // Export anyway: the file downloads, and the same loss is not announced again.
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   const download = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: 'Export anyway' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.bpmn$/);
@@ -226,8 +226,7 @@ test('reset after a Camunda diagram leaves a canvas that takes a plain one', asy
   await openApp(page);
   await importFile(page, C7);
 
-  await page.getByTitle('Reset Diagram').dispatchEvent('click');
-  await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
+  await resetDiagram(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBeNull();
 

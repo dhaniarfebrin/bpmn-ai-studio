@@ -6,11 +6,14 @@ const EXAMPLE =
 
 test('empty state offers examples and hides after the first diagram', async ({ page }) => {
   await openApp(page);
-  const example = page.getByRole('button', { name: EXAMPLE });
+  await expect(page.getByRole('heading', { name: 'What process do you want to map?' })).toBeVisible();
+  const example = page.getByTestId('assistant-panel').getByRole('button', { name: /^Customer orders online/ });
   await expect(example).toBeVisible();
   await example.click();
   const input = page.locator('textarea[placeholder^="Describe"]');
   await expect(input).toHaveValue(EXAMPLE);
   await submit(page, EXAMPLE);
-  await expect(page.getByText('Describe a process in your own words')).toBeHidden();
+  // The examples were in the sheet's empty state; with a diagram the conversation replaces them.
+  await expect(page.getByRole('heading', { name: 'What process do you want to map?' })).toBeHidden();
+  await expect(example).toBeHidden();
 });

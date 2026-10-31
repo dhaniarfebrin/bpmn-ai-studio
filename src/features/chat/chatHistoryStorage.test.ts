@@ -27,4 +27,34 @@ describe('chat history storage', () => {
     expect(messages.map((m) => m.display)).toEqual(['Which?', 'old', 'Empty']);
     for (const message of messages) expect(message).not.toHaveProperty('clarify');
   });
+
+  it('keeps the change list and the cancelled flag across a reload', () => {
+    const changes = [{ kind: 'added' as const, text: 'Added step "Check"' }];
+    saveChatMessages([
+      { role: 'user', display: 'slow', payload: 'slow', cancelled: true },
+      { role: 'assistant', display: 'Done', payload: 'Applied. Done', changes },
+    ]);
+    const [question, reply] = loadChatMessages();
+    expect(question.cancelled).toBe(true);
+    expect(reply.changes).toEqual(changes);
+  });
+
+  it('drops a malformed change list but keeps the message', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', changes: [{ kind: 'bogus', text: 'x' }] },
+        { role: 'assistant', display: 'b', payload: 'b', changes: [{ kind: 'added' }] },
+        { role: 'assistant', display: 'c', payload: 'c', changes: 'nope' },
+        { role: 'assistant', display: 'd', payload: 'd', changes: [] },
+        { role: 'assistant', display: 'e', payload: 'e', cancelled: true },
+      ]),
+    );
+    const messages = loadChatMessages();
+    expect(messages.map((m) => m.display)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    for (const message of messages) {
+      expect(message).not.toHaveProperty('changes');
+      expect(message).not.toHaveProperty('cancelled');
+    }
+  });
 });

@@ -1,12 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FloatingPromptCard } from './FloatingPromptCard';
+import { Composer } from './Composer';
 
 afterEach(cleanup);
 
 function renderCard(usageLabel: string | null, costLabel: string | null) {
   return render(
-    <FloatingPromptCard
+    <Composer
       input=""
       setInput={vi.fn()}
       selectedModel=""
@@ -40,7 +40,7 @@ function renderCard(usageLabel: string | null, costLabel: string | null) {
   );
 }
 
-describe('FloatingPromptCard session cost', () => {
+describe('Composer session cost', () => {
   it('shows the cost next to the token label with the approximation hint', () => {
     renderCard('150 tok', '≈ $0.05 this session');
     expect(screen.getByText('150 tok')).toBeTruthy();

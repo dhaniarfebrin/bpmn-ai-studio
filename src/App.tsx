@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FolderOpen, MessageSquareText, Settings } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { SettingsModal } from '@/components/SettingsModal';
 import { DiagramsModal } from '@/components/DiagramsModal';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { BackupReminder } from '@/components/BackupReminder';
-import { CanvasOverlay } from '@/components/CanvasOverlay';
+import { TopBar } from '@/components/TopBar';
 import { NoticeProvider } from '@/components/notices';
 import { useCloseTabGuard } from '@/components/useCloseTabGuard';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ChatWindow } from '@/features/chat/ChatWindow';
-import { BpmnModelerProvider } from '@/features/bpmn/BpmnModelerContext';
+import { BpmnModelerProvider, useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
 import { watchOtherTabs } from '@/lib/tabSync';
@@ -32,6 +32,12 @@ const FEEDBACK_URL: string = import.meta.env.VITE_FEEDBACK_URL ?? '';
 const BpmnCanvas = lazy(() =>
   import('@/features/bpmn/BpmnCanvas').then((module) => ({ default: module.BpmnCanvas })),
 );
+
+// Inside the modeler provider: the diagram menu starts a reset through the canvas.
+function DiagramsDialog(props: Omit<ComponentProps<typeof DiagramsModal>, 'onReset'>) {
+  const { canvasActions } = useBpmnModeler();
+  return <DiagramsModal {...props} onReset={canvasActions.requestReset} />;
+}
 
 function App() {
   const t = useT();
@@ -55,59 +61,32 @@ function App() {
   }, [locale]);
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-slate-100">
+    <div className="relative h-screen w-full overflow-hidden bg-canvas">
       <BpmnModelerProvider>
         <NoticeProvider>
-        {/* Full-bleed canvas */}
-        <div className="absolute inset-0">
-          <Suspense fallback={<div className="h-full w-full bg-slate-50" aria-label={t('app.loadingCanvas')} />}>
+        <TopBar
+          diagramName={diagramName}
+          feedbackEnabled={FEEDBACK_URL !== ''}
+          onOpenDiagrams={() => setDiagramsOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenFeedback={() => setFeedbackOpen(true)}
+        />
+
+        {/* A full-bleed canvas; the top bar, the Assistant, the palette, the properties panel and the view
+            cluster all float over it as rounded cards. */}
+        <main className="app-main absolute inset-0">
+          <Suspense fallback={<div className="h-full w-full bg-canvas" aria-label={t('app.loadingCanvas')} />}>
             <BpmnCanvas />
           </Suspense>
-        </div>
-
-        {/* Floating layer over the canvas area: notice stack on top, chat (response panel + prompt card) below */}
-        <CanvasOverlay>
           <ChatWindow />
-        </CanvasOverlay>
-
-        {/* Floating header — top-right: feedback, diagrams, settings */}
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-2" data-testid="app-header">
-          {FEEDBACK_URL && (
-            <button
-              type="button"
-              onClick={() => setFeedbackOpen(true)}
-              className="h-9 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-              aria-label={t('feedback.open')}
-            >
-              <MessageSquareText className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">{t('feedback.open')}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setDiagramsOpen(true)}
-            className="h-9 max-w-48 flex items-center gap-2 px-3 bg-white border border-slate-200 rounded-full shadow-md text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-            aria-label={t('app.openDiagrams')}
-          >
-            <FolderOpen className="w-4 h-4 shrink-0" />
-            <span className="truncate">{diagramName}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-            aria-label={t('app.openSettings')}
-          >
-            <Settings className="w-4 h-4" />
-          </button>
-        </div>
+        </main>
         {FEEDBACK_URL && (
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />
         )}
         <SmallScreenNotice />
         {/* Keyed on the dialog so the reminder re-checks after a backup is downloaded. */}
         <BackupReminder key={String(diagramsOpen)} onOpenDiagrams={() => setDiagramsOpen(true)} />
-        <DiagramsModal
+        <DiagramsDialog
           open={diagramsOpen}
           onOpenChange={setDiagramsOpen}
           onChanged={() => setDiagramName(getActiveDiagramName())}

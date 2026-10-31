@@ -1,0 +1,222 @@
+/* The Assistant dock: a floating card on the left (or a small pill when minimized), and the scrim of the
+   narrow-screen drawer. Owned by the Assistant (AssistantSheet, Composer, chat components). Look: the `fl-card`
+   and `fl-pill` primitives (float.css), numbers from .ai/tasks/composer-layout-ux/mockup/app-floating.html. */
+
+/* Where the palette starts, owned here because it depends on the Assistant: 16px right of the open card.
+   Minimized, it sits at the edge, below the pill: it centres itself at 50% + --palette-shift (mockup .s-min).
+   Under 1024px the Assistant is a drawer, so only the minimized values apply. */
+.app-main {
+  --palette-left: var(--edge);
+  --palette-shift: 26px;
+}
+@media (min-width: 64rem) {
+  .app-main:has(.assistant-dock[data-open='true']) {
+    --palette-left: calc(var(--edge) + var(--left-w) + 16px);
+    --palette-shift: 0px;
+  }
+}
+
+/* The dock only positions its cards: it takes no clicks itself. */
+.assistant-dock {
+  position: absolute;
+  inset: var(--top) auto var(--edge) var(--edge);
+  z-index: 20;
+  width: var(--left-w);
+  pointer-events: none;
+}
+/* The mockup's icons draw at 1.75, lucide's default is 2. */
+.assistant-dock svg.lucide {
+  stroke-width: 1.75;
+}
+.assistant-sheet {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-0.75rem);
+  transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease, visibility 0s linear var(--dock-ms);
+}
+.assistant-dock[data-open='true'] .assistant-sheet {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease;
+}
+/* Minimized: a horizontal pill at the top of the dock, [chat + unread dot | Ask AI + shortcut]. */
+.assistant-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 44px;
+  border-radius: 16px;
+  pointer-events: auto;
+  opacity: 1;
+  transition: opacity 120ms ease 60ms;
+}
+.assistant-dock[data-open='true'] .assistant-rail {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms ease, visibility 0s linear 80ms;
+}
+.assistant-rail .fl-btn {
+  height: 34px;
+}
+.assistant-rail .fl-btn.icon {
+  position: relative;
+  width: 34px;
+}
+.assistant-rail .fl-sep {
+  margin: 0 2px;
+}
+.assistant-unread {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* The conversation and the first-run content scroll under a 20px fade into the card (mockup .scroll). */
+.assistant-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+/* The composer: a nested card inside the card; it lifts to white with an accent ring while it has focus. */
+.assistant-composer {
+  margin: 0 12px 12px;
+  padding: 12px 12px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease);
+}
+.assistant-composer:focus-within {
+  background: #fff;
+  border-color: #c7d2fe;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.assistant-send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--text);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.assistant-send:hover:not(:disabled) {
+  background: #1e293b;
+}
+.assistant-send:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.assistant-send:disabled {
+  background: var(--surface-3);
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.assistant-send.stop {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.assistant-send.stop:hover {
+  background: var(--hair-2);
+}
+.assistant-model {
+  appearance: none;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  field-sizing: content;
+  transition: background var(--t-fast) var(--ease);
+}
+.assistant-model:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+.assistant-model:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.assistant-model:disabled {
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+
+/* Spinner of the working step (mockup .spin). */
+.assistant-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  border: 2px solid #c7d2fe;
+  border-top-color: var(--accent);
+  animation: assistant-spin 0.8s linear infinite;
+}
+@keyframes assistant-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Narrow (under 1024px): the Assistant card floats over the canvas, with a scrim. */
+.assistant-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 23 42 / 0.2);
+  pointer-events: auto;
+  animation: assistant-scrim-in var(--dock-ms) ease-out;
+}
+@keyframes assistant-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 63.9375rem) {
+  .assistant-dock {
+    width: min(22rem, calc(100vw - 1.5rem));
+  }
+  .assistant-dock[data-open='true'] .assistant-sheet {
+    box-shadow: var(--sh-pop);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-sheet,
+  .assistant-rail,
+  .assistant-dock[data-open='true'] .assistant-sheet,
+  .assistant-dock[data-open='true'] .assistant-rail,
+  .assistant-composer,
+  .assistant-send,
+  .assistant-model {
+    transition: none;
+  }
+  .assistant-scrim {
+    animation: none;
+  }
+  .assistant-spin {
+    animation: none;
+  }
+}

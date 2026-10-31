@@ -33,7 +33,7 @@ import {
   restructuredIds,
 } from '@/lib/layoutPolicy';
 import { nudgeNewShapes } from '@/lib/applyGraphOps/nudgeShapes';
-import { changedSummary, describeOps, summarizeOps } from '../opsSummary';
+import { changedSummary, describeChanges, describeOps, summarizeOps } from '../opsSummary';
 import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
 import { healIfDiverged } from './healIfDiverged';
@@ -314,13 +314,15 @@ export async function applyResult(
   const summary = edit
     ? changedSummary(edit.base, result, edit.ops, edit.containersChanged)
     : undefined;
-  // The reader sees the description (the caller appends the summary); the model is told what changed.
+  // The reader sees the description plus the change list; the model is told what changed.
+  const changes = edit ? describeChanges(edit.base, result, edit.ops, edit.containersChanged) : [];
   ctx.updateMessages((prev) => [
     ...prev,
     {
       role: 'assistant',
       display: tidied ? `${result.description}\n${t('chat.layoutTidied')}`.trim() : result.description,
       payload: appliedPayload(summary, result.description),
+      ...(changes.length > 0 && { changes }),
     },
   ]);
   ctx.notify({

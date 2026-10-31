@@ -3,7 +3,7 @@ import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph, RichGraphElement } from '@/lib/richGraphSchema';
-import { changedSummary, describeOps, summarizeOps } from './opsSummary';
+import { changedSummary, describeChanges, describeOps, summarizeOps } from './opsSummary';
 
 function graph(overrides: Partial<RichGraph> = {}): RichGraph {
   return {
@@ -99,6 +99,31 @@ describe('Indonesian', () => {
     const next = graph({ lanes: [{ id: 'lane_legal', name: 'Legal', order: 0 }] });
     expect(describeOps(graph(), next, [])).toEqual(['Menambah lane "Legal"']);
     expect(summarizeOps([])).toBe('hanya perubahan metadata');
+  });
+});
+
+describe('describeChanges', () => {
+  it('tags each change with its kind', () => {
+    const prev = graph({ elements: [task('old'), task('keep')] });
+    const next = graph({ elements: [task('new'), { ...task('keep'), name: 'Kept' }] });
+    const ops: GraphOp[] = [
+      createOp('new'),
+      { kind: 'remove-element', id: 'old' },
+      { kind: 'update-element', id: 'keep', patch: { name: 'Kept' } },
+    ];
+    expect(describeChanges(prev, next, ops, false).map((item) => item.kind)).toEqual(['added', 'removed', 'renamed']);
+  });
+
+  it('falls back to a generic line for a container-only change, and to nothing otherwise', () => {
+    expect(describeChanges(graph(), graph(), [], true)).toEqual([{ kind: 'other', text: 'Pool or lane layout' }]);
+    expect(describeChanges(graph(), graph(), [], false)).toEqual([]);
+  });
+
+  it('keeps every item; the cap belongs to describeOps', () => {
+    const ops = Array.from({ length: 12 }, (_, i) => createOp(`t${i}`));
+    const next = graph({ elements: ops.map((op) => (op.kind === 'create-element' ? op.element : task('x'))) });
+    expect(describeChanges(graph(), next, ops, false)).toHaveLength(12);
+    expect(describeOps(graph(), next, ops)).toHaveLength(9);
   });
 });
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useCallback, useMemo } from 'react';
+import { createContext, useContext, useRef, useCallback, useMemo, useState } from 'react';
 import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
@@ -13,6 +13,14 @@ export type TargetChangeResult = { ok: true } | { ok: false; reason: TargetSwitc
 export type TargetChanger = (target: ExecutionTarget) => Promise<TargetChangeResult>;
 // Reads manual canvas edits into the graph and gives new steps their placeholders.
 export type PlaceholderSyncer = () => Promise<void>;
+// File actions of the canvas, run from the top bar. The canvas owns the modeler and the dialogs they open.
+export interface CanvasActions {
+  openImport: () => void;
+  exportBpmn: () => Promise<void>;
+  exportSvg: () => Promise<void>;
+  exportPng: () => Promise<void>;
+  requestReset: () => void;
+}
 
 interface BpmnModelerContextType {
   getModeler: () => BpmnModeler | null;
@@ -30,6 +38,10 @@ interface BpmnModelerContextType {
   changeTarget: TargetChanger;
   setPlaceholderSyncer: (syncer: PlaceholderSyncer | null) => void;
   syncPlaceholders: PlaceholderSyncer;
+  setCanvasActions: (actions: CanvasActions | null) => void;
+  canvasActions: CanvasActions;
+  // True once the (lazy) canvas is mounted and has its modeler: what the top bar's controls need.
+  canvasReady: boolean;
 }
 
 const IMPORT_POLL_MS = 50;
@@ -44,6 +56,7 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   const retargeterRef = useRef<ModelerRetargeter | null>(null);
   const targetChangerRef = useRef<TargetChanger | null>(null);
   const placeholderSyncerRef = useRef<PlaceholderSyncer | null>(null);
+  const canvasActionsRef = useRef<CanvasActions | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
   
@@ -85,6 +98,23 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
     await placeholderSyncerRef.current?.();
   }, []);
 
+  const [canvasReady, setCanvasReady] = useState(false);
+  const setCanvasActions = useCallback((actions: CanvasActions | null) => {
+    canvasActionsRef.current = actions;
+    setCanvasReady(actions !== null);
+  }, []);
+
+  const canvasActions = useMemo<CanvasActions>(
+    () => ({
+      openImport: () => canvasActionsRef.current?.openImport(),
+      exportBpmn: async () => void (await canvasActionsRef.current?.exportBpmn()),
+      exportSvg: async () => void (await canvasActionsRef.current?.exportSvg()),
+      exportPng: async () => void (await canvasActionsRef.current?.exportPng()),
+      requestReset: () => canvasActionsRef.current?.requestReset(),
+    }),
+    [],
+  );
+
   const tidyLayout = useCallback(async () => {
     await tidierRef.current?.();
   }, []);
@@ -112,6 +142,9 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       changeTarget,
       setPlaceholderSyncer,
       syncPlaceholders,
+      setCanvasActions,
+      canvasActions,
+      canvasReady,
     }),
     [
       getModeler,
@@ -126,6 +159,9 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       changeTarget,
       setPlaceholderSyncer,
       syncPlaceholders,
+      setCanvasActions,
+      canvasActions,
+      canvasReady,
     ],
   );
 

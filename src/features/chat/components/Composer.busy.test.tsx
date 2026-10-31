@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
-import { FloatingPromptCard } from './FloatingPromptCard';
+import { Composer } from './Composer';
 
 beforeEach(() => useAppStore.setState({ locale: 'en', assistantBusy: false }));
 afterEach(() => {
@@ -11,7 +11,7 @@ afterEach(() => {
 
 function renderCard() {
   return render(
-    <FloatingPromptCard
+    <Composer
       input="hello"
       setInput={vi.fn()}
       selectedModel=""
@@ -53,7 +53,7 @@ const controls = () => [
 ];
 
 // The canvas toolbar's Tidy layout holds the assistant without a request running.
-describe('FloatingPromptCard while the assistant is busy', () => {
+describe('Composer while the assistant is busy', () => {
   it('is usable when nothing holds the assistant', () => {
     renderCard();
     expect(controls().map((control) => (control as HTMLButtonElement).disabled)).toEqual([

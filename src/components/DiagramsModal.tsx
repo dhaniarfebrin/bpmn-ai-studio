@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FilePlus2 } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import {
   Dialog,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/workspace';
 import { downloadBlob } from '@/lib/download';
 import { recordBackupDone } from '@/lib/backupReminder';
+import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
 interface DiagramsModalProps {
@@ -28,10 +30,13 @@ interface DiagramsModalProps {
   onOpenChange: (open: boolean) => void;
   /** Fires after a rename or non-reloading delete, so the header can re-read the name. */
   onChanged?: () => void;
+  /** Starts a reset of the open diagram (the caller asks for confirmation); the row is hidden without it. */
+  onReset?: () => void;
 }
 
-export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalProps) {
+export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: DiagramsModalProps) {
   const t = useT();
+  const assistantBusy = useAppStore((state) => state.assistantBusy);
   const [, setVersion] = useState(0);
   const refresh = () => {
     setVersion((v) => v + 1);
@@ -229,6 +234,26 @@ export function DiagramsModal({ open, onOpenChange, onChanged }: DiagramsModalPr
             aria-label={t('workspace.backupFile')}
           />
         </div>
+        {onReset && (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <p className="text-xs text-slate-500">{t('workspace.resetHint')}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 text-red-600 hover:text-red-700"
+              disabled={assistantBusy}
+              title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.reset')}
+              aria-label={t('canvas.reset')}
+              onClick={() => {
+                handleOpenChange(false);
+                onReset();
+              }}
+            >
+              <FilePlus2 className="mr-2 h-4 w-4" />
+              {t('canvas.reset')}
+            </Button>
+          </div>
+        )}
         {backupStatus && (
           <p role="status" className={`text-xs ${backupStatus.error ? 'text-red-600' : 'text-slate-600'}`}>
             {backupStatus.text}

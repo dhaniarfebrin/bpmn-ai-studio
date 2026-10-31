@@ -12,9 +12,10 @@ export interface Insets {
   left: number;
 }
 
-// Screen space covered by floating chrome: palette (left), zoom toolbar (right),
-// prompt card (bottom) and import warnings (top).
-export const CANVAS_INSETS: Insets = { top: 64, right: 120, bottom: 176, left: 88 };
+// The least space a diagram keeps from each edge of the canvas: the top pills, the view pill and the
+// snackbars at the bottom, a side margin. Floating cards are measured at fit time (see measureInsets) and
+// only ever add to this floor.
+export const CANVAS_INSETS: Insets = { top: 64, right: 32, bottom: 72, left: 32 };
 
 // Below this zoom the text of a diagram is hard to read.
 export const READABLE_MIN_SCALE = 0.6;

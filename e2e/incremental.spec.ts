@@ -18,13 +18,15 @@ test('preserves a manual shape move through an incremental apply', async ({ page
   expect(before).not.toBeNull();
   if (!before) return;
 
+  // The move is 60 x 70 in diagram units: the canvas width (and so the zoom) depends on the Assistant sheet.
+  const zoom = Number((await page.getByTestId('zoom-toolbar').getByText(/^\d+%$/).innerText()).replace('%', '')) / 100;
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await page.mouse.down();
   // A move that leaves room: the new task is placed without regard to existing edges, and an edge
   // through it would make the layout policy lay the diagram out afresh instead of keeping this move.
   await page.mouse.move(
-    before.x + before.width / 2 + 60,
-    before.y + before.height / 2 + 70,
+    before.x + before.width / 2 + 60 * zoom,
+    before.y + before.height / 2 + 70 * zoom,
     { steps: 12 },
   );
   await page.mouse.up();

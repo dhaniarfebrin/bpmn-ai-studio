@@ -1,126 +1,23 @@
-/* App styles */
-
-/* The floating layer over the canvas is a size container: the chat sizes itself to the canvas area,
-   which shrinks when the properties panel is open, not to the viewport. */
-.canvas-overlay {
-  container: canvas-overlay / inline-size;
+/* Shell: the slot variables every floating piece reads, and the canvas itself. A full-bleed canvas with cards
+   floating over it, 12px from the edges; the top clusters sit at the top and the slot cards start at 64px.
+   Widths and offsets come from the tokens in index.css (--edge, --gap, --top, --left-w, --right-w).
+   The pieces have their own files: styles/assistant.css (Assistant card, minimized pill, drawer),
+   styles/bpmn-chrome.css (palette, view pill, watermark, properties card skin), styles/notices.css (toasts, issues). */
+.app-main {
+  --dock-ms: 180ms;
 }
 
-/* Chat dock at the bottom of the canvas overlay: [toggle slot] [prompt card] [mirror slot]. The two
-   slots are equally wide, so the prompt card is always centred and its width depends only on the
-   overlay, never on the assistant panel or the chat state. The assistant lives in the bottom-left
-   corner: a round toggle in its slot, and its panel in a row of its own above the dock. */
-.chat-dock {
-  --slot: 2.75rem;
-  --gutter: 1.5rem;
-  display: grid;
-  /* Never shrinks: a crowded column squeezes the empty state above, not the card. */
-  flex: none;
-  align-items: end;
-  grid-template-columns: var(--slot) minmax(0, 1fr) var(--slot);
-  grid-template-rows: minmax(0, auto) auto;
-  grid-template-areas:
-    'panel panel .'
-    'toggle card .';
-  column-gap: var(--gutter);
+/* The properties card on the right pushes the view pill, the watermark and the toasts left of it. */
+.bpmn-root {
+  --right-inset: 0px;
 }
-.chat-panel {
-  grid-area: panel;
-  justify-self: start;
-  width: min(20rem, 100%);
-  min-height: 0;
-  margin-bottom: 0.5rem;
-}
-.chat-panel-body {
-  max-height: min(16rem, 35vh);
-}
-.chat-toggle {
-  grid-area: toggle;
-  justify-self: start;
-  align-self: end;
-  position: relative;
-  justify-content: center;
-  width: 2.5rem;
-  padding: 0;
-}
-.chat-toggle-chevron {
-  display: none;
-}
-.chat-toggle-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-/* Narrow: the count is a small badge on the icon, so the round toggle stays inside its slot. */
-.chat-toggle-count {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.375rem;
-  line-height: 1;
-  box-shadow: 0 0 0 2px #fff;
-}
-.chat-card {
-  grid-area: card;
-  justify-self: center;
-  width: 100%;
-  max-width: 45rem;
-  min-width: 0;
-  container: chat-card / inline-size;
-}
-.composer-label-text {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+.bpmn-root[data-props-open='true'] {
+  --right-inset: calc(var(--right-w) + var(--gap));
 }
 
-/* Wide canvas: the toggle shows its label and the panel and the slots grow. */
-@container canvas-overlay (min-width: 60rem) {
-  .chat-dock {
-    --slot: 9.5rem;
-  }
-  .chat-toggle {
-    width: auto;
-    padding-inline: 0.75rem;
-  }
-  .chat-toggle-chevron {
-    display: block;
-  }
-  .chat-toggle-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip: auto;
-  }
-  .chat-toggle-count {
-    position: static;
-    box-shadow: none;
-  }
-  .chat-panel-body {
-    max-height: min(28rem, 40vh);
-  }
-}
-
-.composer-wide-only {
-  display: none;
-}
-
-/* A compact card drops the wide-only footer text and the visible Model label. */
-@container chat-card (min-width: 32rem) {
-  .composer-wide-only {
-    display: inline;
-  }
-  .composer-label-text {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip: auto;
-  }
+/* The dotted canvas, full-bleed behind every card. */
+.canvas-area {
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
+  background-size: 20px 20px;
 }

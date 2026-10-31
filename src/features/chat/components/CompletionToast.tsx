@@ -1,16 +1,20 @@
 import { useEffect } from 'react';
-import { CheckCircle2, Info, X } from 'lucide-react';
 import type { CompletionNotice } from '../types';
+import { NoticeAction, NoticeCard } from '@/components/notices';
 import { useT } from '@/i18n';
 
 interface CompletionToastProps {
   notice: CompletionNotice | null;
   onDismiss: () => void;
+  /** The Assistant is in view, so the toast does not repeat its reply. Defaults to true. */
+  assistantOpen?: boolean;
+  /** Brings the Assistant into view; the toast offers it when the Assistant is not. */
+  onOpenAssistant?: () => void;
 }
 
 const AUTO_DISMISS_MS = 8000;
 
-export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
+export function CompletionToast({ notice, onDismiss, assistantOpen = true, onOpenAssistant }: CompletionToastProps) {
   const t = useT();
   useEffect(() => {
     if (!notice) return;
@@ -56,36 +60,26 @@ export function CompletionToast({ notice, onDismiss }: CompletionToastProps) {
 
   if (!notice) return null;
   // "Nothing changed" is not a success: no green check, a neutral info look.
-  const neutral = notice.kind === 'no-change';
+  const tone = notice.kind === 'no-change' ? 'info' : 'success';
+  // With the Assistant in view the reply is already there: say only what happened. With it out of view
+  // the toast carries the reply and a way to open it.
+  const showReply = !assistantOpen;
 
   return (
-    <div role="status" aria-live="polite" className="w-full" data-testid="completion-toast">
-      <div
-        className={`flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-lg ${neutral ? 'border-slate-200' : 'border-emerald-200'}`}
-      >
-        {neutral ? (
-          <Info data-icon="info" className="mt-0.5 h-5 w-5 flex-shrink-0 text-slate-500" />
-        ) : (
-          <CheckCircle2 data-icon="success" className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-900">{notice.title}</p>
-          {notice.detail && (
-            <p className="mt-0.5 max-h-10 overflow-hidden text-xs leading-relaxed text-slate-600">
-              {notice.detail}
-            </p>
-          )}
-          <p className="mt-1 text-[11px] text-slate-400">{t('chat.toastHint')}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label={t('chat.toastDismiss')}
-          className="flex-shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
+    <NoticeCard
+      tone={tone}
+      title={notice.title}
+      testId="completion-toast"
+      fullText={showReply && notice.detail ? `${notice.title} · ${notice.detail}` : undefined}
+      dismissLabel={t('chat.toastDismiss')}
+      onDismiss={onDismiss}
+      action={
+        showReply && onOpenAssistant ? (
+          <NoticeAction onClick={onOpenAssistant}>{t('chat.toastView')}</NoticeAction>
+        ) : undefined
+      }
+    >
+      {showReply && notice.detail && <span className="snack-reply">{notice.detail}</span>}
+    </NoticeCard>
   );
 }

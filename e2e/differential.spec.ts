@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FORCE_FULL_IMPORT_KEY, semanticMismatches } from '../src/lib/applyVerify';
 import { importBpmnXml } from '../src/lib/bpmnImport';
-import { FIXTURE, PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, send, waitAssistant } from './helpers';
+import { FIXTURE, PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, send, waitAssistant, exportAs } from './helpers';
 
 interface Scenario {
   name: string;
@@ -99,7 +99,7 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   await page.waitForTimeout(500);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export BPMN' }).click(),
+    exportAs(page, 'BPMN'),
   ]);
   const file = await download.path();
   const xml = fs.readFileSync(file, 'utf8');

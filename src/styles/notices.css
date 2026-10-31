@@ -1,0 +1,248 @@
+/* Notices belong to the canvas area. Toasts are snackbars stacked at the bottom centre of the free canvas;
+   document issues are a warning chip in the top-left cluster with a popover hanging under it.
+   Skin from mockup/floating-tokens.css (.snack, .chip.warn). Owned by the notice system (notices.tsx,
+   IssuesChip, the toasts); the primitives (fl-btn, fl-chip) come from float.css. */
+
+/* ---- Issues chip (inside the top-left pill) ---- */
+.issues-chip {
+  flex: none;
+  margin: 0 4px 0 2px;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: filter var(--t-fast) var(--ease);
+}
+.issues-chip:hover {
+  filter: brightness(0.96);
+}
+.issues-chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+/* ---- Issues popover: under the chip, never over the palette ---- */
+.issues-pop {
+  /* Left edge: the chip's, but clear of the palette pill that sits right of the Assistant card. */
+  --issues-x: max(var(--issues-chip-left, 0px), calc(var(--palette-left, 4rem) + 4.5rem));
+  position: absolute;
+  z-index: 40;
+  top: var(--top);
+  left: var(--issues-x);
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, calc(100% - var(--issues-x) - var(--right-inset, 0px) - var(--edge)));
+  /* Stays above the view pill at the bottom; a long list scrolls inside. */
+  max-height: calc(100% - var(--top) - 5rem);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-nested);
+  box-shadow: var(--sh-pop);
+  font-size: 13.5px;
+  color: var(--text);
+}
+.issues-pop[hidden] {
+  display: none;
+}
+.issues-pop-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+}
+.issues-pop-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--warn);
+}
+.issues-pop-title {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.issues-pop-body {
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--hair);
+}
+.issues-pop-body > * + * {
+  border-top: 1px solid var(--hair);
+}
+.issue-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 8px 10px 14px;
+}
+.issue-section-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+.issue-section-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text);
+}
+.issue-link {
+  margin-top: 2px;
+  border-radius: 6px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.issue-link:hover {
+  text-decoration: underline;
+}
+.issue-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.issue-list {
+  max-height: 10rem;
+  margin-top: 4px;
+  padding-left: 16px;
+  overflow-y: auto;
+  list-style: disc;
+}
+
+/* ---- Snackbars ---- */
+/* The stack's box is padded so the card shadow is not clipped by its own scroll; the layer's insets and
+   bottom make up for that padding. Left reserves the palette pill (right of the Assistant card), right the view pill;
+   with nothing open both sides reserve the same, so the snackbar centres on the viewport as in the mockup. */
+.notice-layer {
+  --snack-pad-x: 32px;
+  --snack-pad-bottom: 52px;
+  --snack-reserve: 19.5rem;
+  top: calc(var(--top) + 16px);
+  bottom: calc(var(--edge) - var(--snack-pad-bottom));
+  left: calc(
+    max(var(--palette-left, 4rem) + 4.25rem, var(--snack-reserve) - var(--right-inset, 0px)) - var(--snack-pad-x)
+  );
+  right: calc(var(--right-inset, 0px) + var(--snack-reserve) - var(--snack-pad-x));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.notice-toasts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 0;
+  max-height: 100%;
+  padding: 16px var(--snack-pad-x) var(--snack-pad-bottom);
+  overflow-y: auto;
+}
+.notice-toasts:empty {
+  display: none;
+}
+/* Each notice wrapper is as wide as its snackbar, so the stack centres it. */
+.notice-toasts > * {
+  max-width: min(48rem, 100%);
+}
+.snack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 8px 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  box-shadow: var(--sh-card);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.snack-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-3);
+}
+.snack[data-tone='success'] .snack-icon {
+  color: var(--ok);
+}
+.snack[data-tone='warning'] .snack-icon {
+  color: var(--warn);
+}
+.snack[data-tone='error'] .snack-icon {
+  color: var(--danger);
+}
+.snack-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 0;
+  /* One line, as in the mockup; a long detail ends in an ellipsis (the full text is the tooltip). */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snack-body {
+  margin-left: 0.5em;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.snack-body::before {
+  content: '\00b7\00a0';
+}
+.snack-action {
+  flex: none;
+  height: 30px;
+  color: var(--accent);
+}
+.snack-action:hover {
+  color: var(--accent);
+}
+
+/* Dismiss button, snackbars and issue sections: the mockup's 28px icon button with a 14px icon. */
+.notice-x {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  border-radius: var(--r-ctl);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.notice-x:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.notice-x:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.notice-in {
+  animation: notice-in var(--t-card) var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice-in {
+    animation: none;
+  }
+}

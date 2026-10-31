@@ -16,7 +16,7 @@ import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/
 import { t } from '@/i18n';
 import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { CANVAS_INSETS, READABLE_MIN_SCALE, fitViewbox } from '@/lib/fitViewport';
-import type { Box } from '@/lib/fitViewport';
+import type { Box, Insets } from '@/lib/fitViewport';
 
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
@@ -172,20 +172,52 @@ export function fitCanvas(modeler: unknown, minScale = READABLE_MIN_SCALE): void
       (): { inner: Box; outer: { width: number; height: number } };
       (box: Box): void;
     };
+    getContainer?: () => Element;
   }>(modeler as ModelerLike, 'canvas');
   const { inner, outer } = canvas.viewbox();
-  const box = fitViewbox(inner, outer, CANVAS_INSETS, 1, minScale);
+  const box = fitViewbox(inner, outer, measureInsets(canvas.getContainer?.()), 1, minScale);
   if (box) canvas.viewbox(box);
 }
 
-// Floating chrome that sits over the canvas: palette, watermark, zoom toolbar, notices and chat.
+// The canvas is full-bleed and the app's chrome floats over it as cards (`data-chrome`: left = the Assistant
+// and the minimized pill, right = the properties card, top = the top bar's pills and the issues popover,
+// bottom = the view pill and the snackbars), plus the bpmn-js palette and the watermark. A fit keeps the
+// diagram clear of whatever is showing now; CANVAS_INSETS is the floor.
+const FIT_GAP = 16;
+const isShown = (el: Element) => {
+  const style = getComputedStyle(el);
+  return style.visibility !== 'hidden' && style.display !== 'none';
+};
+
+export function measureInsets(container: Element | undefined): Insets {
+  const area = container?.getBoundingClientRect();
+  if (!container || !area || !(area.width > 0) || !(area.height > 0)) return CANVAS_INSETS;
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const take = (el: Element, side: keyof Insets) => {
+    if (!isShown(el)) return;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    const reach =
+      side === 'left' ? r.right - area.left : side === 'right' ? area.right - r.left : side === 'top' ? r.bottom - area.top : area.bottom - r.top;
+    insets[side] = Math.max(insets[side], reach + FIT_GAP);
+  };
+  document.querySelectorAll('[data-chrome]').forEach((el) => take(el, el.getAttribute('data-chrome') as keyof Insets));
+  document.querySelectorAll('.djs-palette').forEach((el) => take(el, 'left'));
+  document.querySelectorAll('.bjs-powered-by').forEach((el) => take(el, 'bottom'));
+  return {
+    top: Math.max(insets.top, CANVAS_INSETS.top),
+    right: Math.max(insets.right, CANVAS_INSETS.right),
+    bottom: Math.max(insets.bottom, CANVAS_INSETS.bottom),
+    left: Math.max(insets.left, CANVAS_INSETS.left),
+  };
+}
+
+// Chrome that floats over the canvas: the cards (`data-chrome`), the palette, the watermark and the toasts.
 const CHROME_SELECTORS = [
+  '[data-chrome]',
   '.djs-palette',
   '.bjs-powered-by',
-  '[data-testid="zoom-toolbar"]',
   '[data-testid="notice-stack"] > *',
-  '[data-testid="prompt-card"]',
-  '[data-testid="assistant-panel"]',
 ];
 // Pools and lanes fill the whole drawing area, so they are not "an element under the chrome".
 const CONTAINER_TYPES = new Set(['bpmn:Participant', 'bpmn:Lane', 'bpmn:Process', 'bpmn:Collaboration']);
@@ -200,7 +232,7 @@ export function refitIfCovered(modeler: unknown): boolean {
   const m = modeler as ModelerLike;
   const canvas = service<{ getGraphics: (element: unknown) => Element | undefined }>(m, 'canvas');
   const chrome = CHROME_SELECTORS.flatMap((selector) =>
-    [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()),
+    [...document.querySelectorAll(selector)].filter(isShown).map((el) => el.getBoundingClientRect()),
   ).filter((rect) => rect.width > 0 && rect.height > 0);
   const covered = (service<{ getAll: () => { type?: string }[] }>(m, 'elementRegistry'))
     .getAll()

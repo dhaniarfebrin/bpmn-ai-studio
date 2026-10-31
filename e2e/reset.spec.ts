@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { FIXTURE, importCoverage, openApp, submit } from './helpers';
+import { FIXTURE, importCoverage, openApp, submit, resetDiagram as confirmReset } from './helpers';
 
 async function resetDiagram(page: Page) {
-  await page.getByTitle('Reset Diagram').dispatchEvent('click');
-  await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
+  await confirmReset(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
     .poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2')))

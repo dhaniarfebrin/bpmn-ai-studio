@@ -1,9 +1,80 @@
 @import 'bpmn-js/dist/assets/diagram-js.css';
 @import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+/* Before the Tailwind layers, so a utility class can still adjust a primitive (padding, margin). */
+@import './styles/float.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Studio Float: one set of tokens for the diagram app and the form builder (source of truth for the mockups:
+   .ai/tasks/composer-layout-ux/mockup/floating-tokens.css). Everything on screen is a floating card or pill over
+   a full-bleed dotted canvas. */
+:root {
+  /* Surfaces */
+  --canvas: #f3f4f6;
+  --dot: rgba(15, 23, 42, 0.12);
+  --surface: #ffffff;
+  --surface-glass: rgba(255, 255, 255, 0.86);
+  --surface-2: #f5f6f8;
+  --surface-3: #eceef2;
+  --hair: rgba(15, 23, 42, 0.07);
+  --hair-2: rgba(15, 23, 42, 0.12);
+  /* Text */
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #94a3b8;
+  /* Accent and status */
+  --accent: #4f46e5;
+  --accent-2: #6366f1;
+  --accent-soft: #eef0ff;
+  --accent-ring: rgba(99, 102, 241, 0.2);
+  --ai-change: #ea580c;
+  --ok: #059669;
+  --ok-soft: #e8f7f1;
+  --warn: #b45309;
+  --warn-soft: #fff6e5;
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+  /* Shape */
+  --r-card: 20px;
+  --r-nested: 14px;
+  --r-ctl: 10px;
+  --r-chip: 8px;
+  --r-pill: 999px;
+  /* Elevation */
+  --sh-pill: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px -4px rgba(15, 23, 42, 0.08);
+  --sh-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 44px -14px rgba(15, 23, 42, 0.18);
+  --sh-pop: 0 24px 56px -14px rgba(15, 23, 42, 0.3);
+  /* Layout: distance from the viewport edge, between cards, where the slot cards start, slot widths */
+  --edge: 12px;
+  --gap: 12px;
+  --top: 64px;
+  --left-w: 360px;
+  --right-w: 340px;
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 120ms;
+  --t-card: 200ms;
+}
+@media (max-width: 1439px) {
+  :root {
+    --left-w: 340px;
+    --right-w: 320px;
+  }
+}
+@media (max-width: 1279px) {
+  :root {
+    --left-w: 320px;
+    --right-w: 320px;
+  }
+}
+@media (min-width: 1680px) {
+  :root {
+    --left-w: 400px;
+    --right-w: 360px;
+  }
+}
 
 * {
   @apply border-slate-200;

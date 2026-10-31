@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppStore } from '@/store/useAppStore';
+import type { ChatMessage } from '../types';
+import { ChatMessagesArea } from './ChatMessagesArea';
+
+beforeEach(() => useAppStore.setState({ locale: 'en' }));
+afterEach(cleanup);
+
+const ref = { current: null };
+const draw = (messages: ChatMessage[], extra: Partial<React.ComponentProps<typeof ChatMessagesArea>> = {}) =>
+  render(<ChatMessagesArea messages={messages} isLoading={false} messagesEndRef={ref} {...extra} />);
+
+const change = (n: number) => ({ kind: 'added' as const, text: `Added step "S${n}"` });
+
+describe('ChatMessagesArea', () => {
+  it('shows the greeting before any message', () => {
+    draw([]);
+    expect(screen.getByText(/BPMN AI Assistant/)).toBeTruthy();
+  });
+
+  it('keeps the You and AI labels for screen readers only', () => {
+    draw([
+      { role: 'user', display: 'hello', payload: 'hello' },
+      { role: 'assistant', display: 'hi', payload: 'hi' },
+    ]);
+    expect(screen.getByText('You').className).toContain('sr-only');
+    expect(screen.getByText('AI').className).toContain('sr-only');
+  });
+
+  it('renders dash lines as a list and **bold** as emphasis', () => {
+    draw([{ role: 'assistant', display: 'Plan:\n- **Intake**: collect\n- Review', payload: 'x' }]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('Intake').tagName).toBe('STRONG');
+    expect(screen.getByText('Plan:')).toBeTruthy();
+  });
+
+  it('shows 3 changes and reveals the rest on demand', () => {
+    draw([{ role: 'assistant', display: 'Done', payload: 'x', changes: [1, 2, 3, 4, 5].map(change) }]);
+    expect(screen.getByText('5 changes')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('uses the singular for one change and collapses the list', () => {
+    draw([{ role: 'assistant', display: 'Done', payload: 'x', changes: [change(1)] }]);
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    const header = screen.getByRole('button', { name: '1 change' });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('notes a cancelled request under the question', () => {
+    draw([{ role: 'user', display: 'slow one', payload: 'slow one', cancelled: true }]);
+    expect(screen.getByText('Cancelled.')).toBeTruthy();
+  });
+
+  it('lets only the latest clarify question take a pick', () => {
+    const onPick = vi.fn();
+    const clarify = (options: string[]): ChatMessage => ({
+      role: 'assistant',
+      display: 'Which?',
+      payload: 'Which?',
+      clarify: { prompt: 'rename', options },
+    });
+    draw([clarify(['Old']), { role: 'user', display: 'x', payload: 'x' }, clarify(['Customer'])], { onPickOption: onPick });
+    expect((screen.getByRole('button', { name: 'Old' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Customer' }));
+    expect(onPick).toHaveBeenCalledWith('rename', 'Customer');
+  });
+
+  it('shows the progress next to the generating line', () => {
+    draw([{ role: 'user', display: 'go', payload: 'go' }], { isLoading: true, progress: '3s' });
+    expect(screen.getByRole('status').textContent).toContain('Generating response');
+    expect(screen.getByRole('status').textContent).toContain('3s');
+  });
+});

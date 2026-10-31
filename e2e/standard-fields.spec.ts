@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { openApp, submit } from './helpers';
+import { openApp, submit, exportAs } from './helpers';
 
 // Standard BPMN fields are fields of the graph: documentation, a script, the roots that events point
 // to and the default flow of an activity come through an import, an in-place AI edit and an export.
@@ -20,7 +20,7 @@ const storedGraph = (page: Page): Promise<Stored> =>
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   return readFile((await (await download).path()) as string, 'utf8');
 }
 

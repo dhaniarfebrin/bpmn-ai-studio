@@ -12,6 +12,13 @@ async function lastReply(page: Page): Promise<string> {
   });
 }
 
+async function lastChanges(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+    return (chat[chat.length - 1]?.changes ?? []).map((item: { text: string }) => item.text);
+  });
+}
+
 async function dragStart(page: Page) {
   const box = await shape(page, 'start').boundingBox();
   expect(box).not.toBeNull();
@@ -44,7 +51,14 @@ test('an incremental edit marks what it added, names it in the reply, and a manu
   expect(arrowhead).toBe('rgb(234, 88, 12)');
   const reply = await lastReply(page);
   expect(reply).toContain('Added a Notify Legal service task.');
-  expect(reply).toMatch(/\nChanged: Added step "Notify Legal", Added connection from "Manual check" to "Notify Legal"$/);
+  // The change list is its own field, not text in the reply.
+  expect(reply).not.toContain('Changed:');
+  expect(await lastChanges(page)).toEqual([
+    'Added step "Notify Legal"',
+    'Added connection from "Manual check" to "Notify Legal"',
+  ]);
+  await expect(page.getByTestId('change-list').last()).toContainText('2 changes');
+  await expect(page.getByTestId('change-list').last()).toContainText('Added step "Notify Legal"');
 
   await dragStart(page);
   await expect(marked(page)).toHaveCount(0);
@@ -71,7 +85,7 @@ test('a pool added and then renamed is marked, and restore shows no marks', asyn
   await page.getByRole('dialog').getByRole('button', { name: 'Apply change' }).click();
   await waitAssistant(page, before);
   await expect(shape(page, 'pool_client')).toHaveClass(/ai-changed/);
-  expect(await lastReply(page)).toMatch(/\nChanged: .*Added pool "Client"/);
+  expect(await lastChanges(page)).toContain('Added pool "Client"');
 
   await submit(page, 'rename the pool Client to Customer');
   await expect(shape(page, 'pool_client')).toHaveClass(/ai-changed/);

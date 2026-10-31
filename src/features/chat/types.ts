@@ -1,9 +1,16 @@
+export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
+export type ChangeItem = { kind: ChangeKind; text: string };
+
 export type ChatMessage = {
   role: 'user' | 'assistant';
   display: string;
   payload: string;
   // An assistant question about an ambiguous request; each option resends the prompt.
   clarify?: { prompt: string; options: string[] };
+  // What an applied edit changed, for the reader only; the model gets `payload`.
+  changes?: ChangeItem[];
+  // A user request cancelled before any reply. UI only: it adds no chat line, so the model's history is unchanged.
+  cancelled?: boolean;
 };
 
 
