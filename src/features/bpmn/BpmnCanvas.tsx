@@ -60,18 +60,21 @@ export function BpmnCanvas() {
     (state) => state.setBpmnImportWarnings
   );
 
-  // The canvas area changes width when the properties panel or the Assistant sheet slides in or out:
-  // once the slide ends, re-measure, and fit again only if an element ended up under the floating
-  // chrome; a zoom the user chose is kept otherwise.
+  // The canvas area changes width when the properties panel or the Assistant sheet slides in or out. Once the slide
+  // ends, re-measure. The Assistant card minimizing or reopening fits the diagram to the free canvas, as the design
+  // shows; the properties card only fits again if an element ended up under the floating chrome, so a zoom the
+  // user chose is kept.
   const lastSheetState = useRef({ propertiesPanelCollapsed, assistantSheetCollapsed });
   useEffect(() => {
     const last = lastSheetState.current;
     if (last.propertiesPanelCollapsed === propertiesPanelCollapsed && last.assistantSheetCollapsed === assistantSheetCollapsed) return;
+    const assistantChanged = last.assistantSheetCollapsed !== assistantSheetCollapsed;
     lastSheetState.current = { propertiesPanelCollapsed, assistantSheetCollapsed };
     const timer = window.setTimeout(() => {
       if (!modelerRef.current || !canvasRef.current) return;
       canvasRef.current.resized();
-      refitIfCovered(modelerRef.current);
+      if (assistantChanged) fitCanvas(modelerRef.current);
+      else refitIfCovered(modelerRef.current);
       updateZoomLevel();
     }, SHEET_SLIDE_MS);
     return () => window.clearTimeout(timer);

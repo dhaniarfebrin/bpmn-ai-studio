@@ -149,10 +149,13 @@ export function NoticeCard({
   dismissLabel,
   role = 'status',
   testId,
+  fullText,
 }: {
   tone: NoticeTone;
   title: string;
   children?: ReactNode;
+  /** The whole message, shown as a tooltip when the line is cut short. */
+  fullText?: string;
   action?: ReactNode;
   onDismiss: () => void;
   dismissLabel: string;
@@ -171,7 +174,7 @@ export function NoticeCard({
     >
       <Icon data-icon={tone} className="snack-icon" strokeWidth={1.75} />
       {/* One flowing line as in the mockup ("Diagram updated · 3 changes"); a longer body wraps under it. */}
-      <p className="snack-text">
+      <p className="snack-text" title={fullText ?? (typeof children === 'string' ? `${title} · ${children}` : undefined)}>
         <span className="snack-title">{title}</span>
         {children && <span className="snack-body">{children}</span>}
       </p>

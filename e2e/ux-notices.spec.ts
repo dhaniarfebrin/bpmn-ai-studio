@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { openApp, send } from './helpers';
 import { C7_NOT_KEPT, C8_PLACEHOLDERS, FIXED_CHROME, NOTICES, SELECTORS, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
@@ -87,6 +88,25 @@ for (const viewport of VIEWPORTS) {
       await expect(error).toBeVisible();
       await page.getByTestId('prompt-card').getByRole('button', { name: 'Dismiss' }).click();
       await expect(error).toHaveCount(0);
+    });
+
+    test('a long message stays on one line, cut with an ellipsis, and the full text is the tooltip', async ({ page }) => {
+      await openApp(page);
+      const name = `${'a-very-long-diagram-name-'.repeat(4)}end.bpmn`;
+      // A first import gives the chat a message, so the Assistant can be minimized; then its replies show in the toast.
+      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+      await expect(page.getByTestId('completion-toast')).toBeVisible();
+      await page.getByRole('button', { name: 'Collapse panel' }).click();
+      await expect(page.getByTestId('assistant-panel')).toBeHidden();
+      await page.setInputFiles('input[type=file]', { name, mimeType: 'application/xml', buffer: fs.readFileSync(C8_PLACEHOLDERS) });
+      const toast = page.getByTestId('completion-toast');
+      await expect(toast).toBeVisible();
+      await page.waitForTimeout(400); // the entrance animation
+      const box = (await toast.boundingBox())!;
+      expect(Math.round(box.height), 'one line: the snackbar keeps its 44px').toBe(44);
+      const text = toast.locator('.snack-text');
+      expect(await text.evaluate((el) => el.scrollWidth > el.clientWidth), 'the line is cut, not wrapped').toBe(true);
+      expect(await text.getAttribute('title')).toContain(name);
     });
 
     test('a toast is a snackbar at the bottom centre of the free canvas', async ({ page }) => {

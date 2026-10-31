@@ -70,6 +70,7 @@ export function CompletionToast({ notice, onDismiss, assistantOpen = true, onOpe
       tone={tone}
       title={notice.title}
       testId="completion-toast"
+      fullText={showReply && notice.detail ? `${notice.title} · ${notice.detail}` : undefined}
       dismissLabel={t('chat.toastDismiss')}
       onDismiss={onDismiss}
       action={

@@ -165,6 +165,31 @@ for (const viewport of VIEWPORTS) {
       await expect(toast).toHaveCount(0);
     });
 
+    test('minimizing fits the diagram to the freed canvas, reopening keeps it clear of the card', async ({ page }) => {
+      await openApp(page);
+      await generate(page);
+      // The middle of the diagram's shapes on screen.
+      const centre = () =>
+        page.evaluate(() => {
+          const boxes = [...document.querySelectorAll('g.djs-shape .djs-visual')]
+            .map((el) => el.getBoundingClientRect())
+            .filter((box) => box.width > 0);
+          const left = Math.min(...boxes.map((box) => box.left));
+          const right = Math.max(...boxes.map((box) => box.right));
+          return (left + right) / 2;
+        });
+      const open = await centre();
+      await page.getByRole('button', { name: 'Collapse panel' }).click();
+      await page.waitForTimeout(700);
+      const minimized = await centre();
+      expect(minimized, 'the diagram moves left into the freed canvas').toBeLessThan(open - 40);
+      expect(await shapesUnderChrome(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Expand assistant panel' }).click();
+      await page.waitForTimeout(700);
+      expect(await shapesUnderChrome(page), 'nothing under the reopened card').toEqual([]);
+      expect(await centre(), 'the diagram is back to the right of the card').toBeGreaterThan(minimized + 40);
+    });
+
     test('minimizing the sheet re-fits a diagram that would sit under the chrome', async ({ page }) => {
       await openApp(page);
       await generate(page);

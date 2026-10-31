@@ -147,7 +147,7 @@
 }
 /* Each notice wrapper is as wide as its snackbar, so the stack centres it. */
 .notice-toasts > * {
-  max-width: min(36rem, 100%);
+  max-width: min(48rem, 100%);
 }
 .snack {
   display: flex;
@@ -186,13 +186,10 @@
   min-width: 0;
   margin: 0;
   padding: 9px 0;
-}
-/* A long reply stops at three lines. */
-.snack-text:has(.snack-reply) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  /* One line, as in the mockup; a long detail ends in an ellipsis (the full text is the tooltip). */
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .snack-body {
   margin-left: 0.5em;
