@@ -4,6 +4,28 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-10-31
+
+### Changed
+
+- **The prompt card stays in the middle at the bottom of the canvas.** It no longer moves after the first message or when the Assistant panel opens or closes. The text box is now on top; attach, a compact model picker, usage and **Undo AI change**/redo are in the row below it. The placeholder is shorter, and the Shift+Enter hint moves to a tooltip.
+- **The Assistant button and panel move to the bottom-left corner**, away from the prompt card. On a narrow canvas the button shows only its icon and the number of replies.
+
+### Fixed
+
+- **Exported diagrams deploy on Camunda again when automatic layout falls back.** Connections were written without waypoints, which Camunda 7 and 8 reject. Every connection now has waypoints, and older drafts are repaired on export.
+- **The file follows the BPMN schema order.** Text annotations, groups and associations come after the steps and flows, so a diagram with an annotation passes schema validation.
+- **Placeholders also fill engine settings that exist but are empty**: an empty Camunda 8 script, called decision, job type or multi-instance input collection, a Camunda 7 external task without a topic, a blank timer, gateway condition or history time to live, and a message, signal, error or escalation without a name or code. A value you set is never replaced.
+- **A catch event without an error code still catches every error.** Codes are filled only where an error or escalation is thrown, except Camunda 8 escalations, which always get one because Camunda 8 ignores an escalation catch without a code.
+- **An empty timer cycle or date keeps its type** when a file is imported, and a start event no longer gets a duration placeholder.
+- **Message flows between collapsed pools go around a pool in the way** instead of crossing it.
+
+### Known limits
+
+- Tried on Camunda 7.22 and Camunda 8.8.5, not on Camunda 8.6.
+- A Camunda 8 business rule task with a placeholder decision raises an incident when reached, until a decision with that id is deployed.
+- A Camunda 8 escalation thrown with one placeholder code is not caught by a catch event that points to a different escalation.
+
 ## [0.5.0] — 2026-10-31
 
 ### Upgrade notice
@@ -155,7 +177,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...v0.4.0
 [0.3.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...v0.3.2
