@@ -27,6 +27,28 @@ function withValidClarify(message: ChatMessage): ChatMessage {
   return { role: message.role, display: message.display, payload: message.payload };
 }
 
+const CHANGE_KINDS = ['added', 'removed', 'updated', 'renamed', 'other'];
+
+// Malformed extras are dropped; the message itself still loads.
+function withValidExtras(message: ChatMessage): ChatMessage {
+  const { changes, cancelled, ...rest } = message;
+  const validChanges =
+    Array.isArray(changes) &&
+    changes.length > 0 &&
+    changes.every(
+      (item) =>
+        typeof item === 'object' &&
+        item !== null &&
+        CHANGE_KINDS.includes(item.kind) &&
+        typeof item.text === 'string',
+    );
+  return {
+    ...rest,
+    ...(validChanges && { changes }),
+    ...(cancelled === true && message.role === 'user' && { cancelled }),
+  };
+}
+
 export function loadChatMessages(): ChatMessage[] {
   if (typeof localStorage === 'undefined') return [];
   try {
@@ -34,7 +56,7 @@ export function loadChatMessages(): ChatMessage[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isChatMessage).slice(-MAX_CHAT_MESSAGES).map(withValidClarify);
+    return parsed.filter(isChatMessage).slice(-MAX_CHAT_MESSAGES).map(withValidClarify).map(withValidExtras);
   } catch {
     return [];
   }

@@ -117,6 +117,20 @@ describe('assistantBusy', () => {
     expect(busy()).toBe(false);
   });
 
+  it('flags the unanswered question as cancelled without adding a chat line', async () => {
+    const { hook, pending } = await start(
+      (signal) =>
+        new Promise((resolve) => signal?.addEventListener('abort', () => resolve('late'))),
+    );
+    await act(async () => {
+      hook.result.current.actions.cancel();
+      await pending();
+    });
+    expect(hook.result.current.state.messages).toEqual([
+      { role: 'user', display: 'Who approves?', payload: 'Who approves?', cancelled: true },
+    ]);
+  });
+
   it('is false again after an error', async () => {
     let fail: (err: Error) => void = () => {};
     const { hook, pending } = await start(() => new Promise((_, reject) => (fail = reject)));

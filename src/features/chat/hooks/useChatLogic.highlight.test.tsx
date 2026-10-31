@@ -92,7 +92,7 @@ async function submit(result: { current: ReturnType<typeof useChatLogic> }, prom
 }
 
 describe('useChatLogic change highlight', () => {
-  it('highlights the changed ids and ends the reply with the summary on its own line', async () => {
+  it('highlights the changed ids and leaves the summary out of the reply text', async () => {
     vi.mocked(runModel).mockResolvedValue({ kind: 'graph', graph });
     const { result } = await mount();
 
@@ -100,19 +100,19 @@ describe('useChatLogic change highlight', () => {
 
     expect(highlightChanges).toHaveBeenCalledWith(modeler, ['start', 'flow_1']);
     const reply = result.current.state.messages.at(-1);
-    expect(reply?.display).toBe('Updated the review step\nChanged: Updated start "Begin"');
-    // Appending to the reply only touches what the reader sees; applyResult wrote the payload.
+    // The change list is a field of the message (set by applyResult), not text appended to it.
+    expect(reply?.display).toBe('Updated the review step');
     expect(reply?.payload).toBe('Updated the review step');
   });
 
-  it('puts the summary after the freeze note', async () => {
+  it('appends the freeze note to the reply', async () => {
     vi.mocked(runModel).mockResolvedValue({ kind: 'graph', graph, frozen: 2 });
     const { result } = await mount();
 
     await submit(result, 'Rename start');
 
     expect(result.current.state.messages.at(-1)?.display).toBe(
-      'Updated the review step Kept 2 other item(s) unchanged.\nChanged: Updated start "Begin"',
+      'Updated the review step Kept 2 other item(s) unchanged.',
     );
   });
 
@@ -127,7 +127,7 @@ describe('useChatLogic change highlight', () => {
     await submit(result, 'Rename start');
 
     expect(result.current.state.messages.at(-1)?.display).toBe(
-      'Kept 2 other item(s) unchanged.\nChanged: Updated start "Begin"',
+      'Kept 2 other item(s) unchanged.',
     );
   });
 

@@ -88,9 +88,6 @@ export function FloatingResponsePanel({ messages, isLoading, progress, onPickOpt
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-indigo-600" />
                 <span className="text-sm font-semibold text-slate-800">{t('chat.assistant')}</span>
-                {isLoading && progress && (
-                  <span className="whitespace-nowrap text-xs text-slate-400">{progress}</span>
-                )}
               </div>
               <button
                 type="button"
@@ -110,6 +107,7 @@ export function FloatingResponsePanel({ messages, isLoading, progress, onPickOpt
               <ChatMessagesArea
                 messages={messages}
                 isLoading={isLoading}
+                progress={progress}
                 messagesEndRef={messagesEndRef}
                 onPickOption={onPickOption}
               />

@@ -142,6 +142,11 @@ export const id: Record<keyof typeof en, string> = {
   'canvas.renderFailed': 'Diagram tidak bisa ditampilkan: {message}',
   'canvas.importNeedsBpmn': 'Impor gagal: pilih file .bpmn',
   'canvas.importNotReady': 'Impor gagal: kanvas belum siap',
+  'canvas.viewControls': 'Kontrol tampilan',
+  'topbar.import': 'Impor',
+  'topbar.export': 'Ekspor',
+  'topbar.properties': 'Properti',
+  'workspace.resetHint': 'Kosongkan kanvas diagram yang sedang dibuka dan mulai dari awal.',
 
   // empty state
   'empty.heading': 'Jelaskan proses Anda dengan kata-kata sendiri',
@@ -160,6 +165,11 @@ export const id: Record<keyof typeof en, string> = {
   'chat.greeting':
     'Halo! Saya asisten AI BPMN Anda. Ceritakan proses bisnis yang ingin Anda gambar, dan saya akan membuatkan diagram BPMN-nya.',
   'chat.generating': 'Sedang menyusun jawaban...',
+  'chat.changesOne': '1 perubahan',
+  'chat.changesMany': '{n} perubahan',
+  'chat.showAllChanges': 'Tampilkan semua {n}',
+  'chat.showFewerChanges': 'Ringkas',
+  'chat.cancelled': 'Dibatalkan.',
   'chat.assistant': 'Asisten',
   'chat.collapsePanel': 'Ciutkan panel',
   'chat.expandPanel': 'Buka panel asisten',

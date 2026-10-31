@@ -349,7 +349,12 @@ describe('applyResult change summary', () => {
     const summary = outcome.kind === 'applied' ? outcome.changedSummary : undefined;
     const updater = vi.mocked(ctx.updateMessages).mock.calls[0][0];
     expect(updater([])).toEqual([
-      { role: 'assistant', display: 'Order process', payload: `Applied. ${summary}` },
+      {
+        role: 'assistant',
+        display: 'Order process',
+        payload: `Applied. ${summary}`,
+        changes: [{ kind: 'renamed', text: 'Renamed start "Start" to "Begin"' }],
+      },
     ]);
   });
 

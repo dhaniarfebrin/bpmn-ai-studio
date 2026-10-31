@@ -136,6 +136,11 @@ export const en = {
   'canvas.renderFailed': 'Diagram could not be rendered: {message}',
   'canvas.importNeedsBpmn': 'Import failed: choose a .bpmn file',
   'canvas.importNotReady': 'Import failed: canvas is not ready yet',
+  'canvas.viewControls': 'View controls',
+  'topbar.import': 'Import',
+  'topbar.export': 'Export',
+  'topbar.properties': 'Properties',
+  'workspace.resetHint': 'Clear the canvas of the open diagram and start over.',
 
   // empty state
   'empty.heading': 'Describe a process in your own words',
@@ -154,6 +159,11 @@ export const en = {
   'chat.greeting':
     "Hello! I'm your BPMN AI Assistant. Describe the business process you'd like to diagram, and I'll generate a BPMN model for you.",
   'chat.generating': 'Generating response...',
+  'chat.changesOne': '1 change',
+  'chat.changesMany': '{n} changes',
+  'chat.showAllChanges': 'Show all {n}',
+  'chat.showFewerChanges': 'Show fewer',
+  'chat.cancelled': 'Cancelled.',
   'chat.assistant': 'Assistant',
   'chat.collapsePanel': 'Collapse panel',
   'chat.expandPanel': 'Expand assistant panel',
