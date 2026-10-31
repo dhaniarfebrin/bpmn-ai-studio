@@ -36,7 +36,6 @@ const SELECTORS = {
   promptCard: '[data-testid="prompt-card"]',
   assistant: '[data-testid="assistant-panel"]',
   assistantToggle: '[data-testid="assistant-toggle"]',
-  enginePill: '[data-testid="engine-target"] > div:first-child',
   blockedAlert: '[data-testid="engine-target-blocked"]',
   placeholderSummary: '[data-testid="placeholder-summary"]',
   importBanner: '[data-testid="import-banner"]',
@@ -44,7 +43,7 @@ const SELECTORS = {
   backupReminder: '[data-testid="backup-reminder"]',
 } as const;
 
-const NOTICES = ['enginePill', 'blockedAlert', 'placeholderSummary', 'importBanner', 'toast', 'backupReminder'];
+const NOTICES = ['blockedAlert', 'placeholderSummary', 'importBanner', 'toast', 'backupReminder'];
 // What a notice may never cover: the canvas chrome and the chat.
 const FIXED_CHROME = ['palette', 'watermark', 'zoomToolbar', 'header', 'promptCard', 'assistant', 'assistantToggle'];
 
@@ -142,7 +141,7 @@ async function shapesUnderChrome(page: Page): Promise<string[]> {
   expect(shapes.length).toBeGreaterThan(0);
   const under: string[] = [];
   for (const shape of shapes)
-    for (const name of ['zoomToolbar', 'palette', 'promptCard', 'header', 'enginePill']) {
+    for (const name of ['zoomToolbar', 'palette', 'promptCard', 'header']) {
       if (rects[name] && hit(shape, rects[name])) under.push(`${shape.id} under ${name}`);
     }
   return under;
@@ -167,8 +166,6 @@ for (const viewport of VIEWPORTS) {
         }
         expect(overlaps(rects, ['assistant', 'assistantToggle', 'promptCard', 'palette', 'zoomToolbar', 'watermark', 'header'])).toEqual([]);
         expect(rects.promptCard.x, 'prompt card right of the palette').toBeGreaterThan(rects.palette.x + rects.palette.w);
-        // The prompt card sits in the canvas area, not the viewport: it stays left of the toolbar.
-        expect(rects.promptCard.x + rects.promptCard.w, 'prompt card left of the toolbar').toBeLessThan(rects.zoomToolbar.x);
 
         await expect.poll(() => onTop(page.locator('textarea[placeholder^="Describe"]'))).toBe(true);
         await expect.poll(() => onTop(page.locator('.djs-palette .entry').first())).toBe(true);
@@ -240,7 +237,10 @@ for (const viewport of VIEWPORTS) {
         await openApp(page);
         await generate(page);
         if (withProperties) await openProperties(page);
-        const reset = page.getByTitle('Reset Diagram');
+        // Reset lives in the diagram menu, not in the toolbar.
+        await expect(page.getByTitle('Reset Diagram')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Open diagrams' }).click();
+        const reset = page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' });
         expect(await onTop(reset), 'reset button is the top element at its centre').toBe(true);
         await reset.click();
         await expect(page.getByRole('heading', { name: 'Reset Diagram' })).toBeVisible();
@@ -329,9 +329,9 @@ for (const viewport of VIEWPORTS) {
       await shot(page, 'notices-full');
 
       const rects = await measure(page);
-      // The pill and the engine alert head the stack, so they are always on screen; later notices may
+      // The engine alert heads the stack, so it is always on screen; later notices may
       // sit below the fold of the stack when it is this full.
-      for (const name of ['enginePill', 'blockedAlert', 'promptCard']) {
+      for (const name of ['blockedAlert', 'promptCard']) {
         expect(rects[name], `${name} is visible`).toBeTruthy();
       }
       expect(overlaps(rects, NOTICES)).toEqual([]);

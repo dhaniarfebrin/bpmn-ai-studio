@@ -12,7 +12,7 @@ export interface Insets {
   left: number;
 }
 
-// Screen space covered by floating chrome: palette (left), zoom toolbar (right),
+// Screen space covered by floating chrome: palette (left), a side margin (right),
 // prompt card (bottom) and import warnings (top).
 export const CANVAS_INSETS: Insets = { top: 64, right: 120, bottom: 176, left: 88 };
 

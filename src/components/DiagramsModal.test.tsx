@@ -47,4 +47,17 @@ describe('DiagramsModal', () => {
     const stored = JSON.parse(localStorage.getItem(BACKUP_REMINDER_KEY) ?? '{}');
     expect(Math.abs(stored.lastBackupAt - Date.now())).toBeLessThan(5_000);
   });
+
+  it('offers a reset only when the caller can start one, and closes before asking', () => {
+    const { rerender } = render(<DiagramsModal open onOpenChange={() => {}} />);
+    expect(screen.queryByRole('button', { name: t('canvas.reset') })).toBeNull();
+
+    const onReset = vi.fn();
+    const onOpenChange = vi.fn();
+    rerender(<DiagramsModal open onOpenChange={onOpenChange} onReset={onReset} />);
+    fireEvent.click(screen.getByRole('button', { name: t('canvas.reset') }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

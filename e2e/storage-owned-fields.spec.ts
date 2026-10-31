@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_BASE_URL } from './helpers';
+import { MOCK_BASE_URL, exportAs } from './helpers';
 
 // What a v0.4.0 browser holds for a Camunda 7 diagram with a message start event: the Message root in
 // `definitions.roots` and the reference in `ext`, a graph v0.4.0's own importer made of
@@ -20,7 +20,7 @@ const storedRecord = (page: Page): Promise<{ savedAt: string; graph: Stored }> =
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   return readFile((await (await download).path()) as string, 'utf8');
 }
 

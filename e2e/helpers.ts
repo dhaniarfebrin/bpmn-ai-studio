@@ -74,3 +74,20 @@ export async function submit(page: Page, text: string) {
   await send(page, text);
   await waitAssistant(page, before);
 }
+
+// Export lives in the top bar's Export menu: open it, then pick the format.
+export async function exportAs(page: Page, format: 'BPMN' | 'SVG' | 'PNG') {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('menuitem', { name: `Export ${format}` }).click();
+}
+
+// Reset lives in the diagram menu (the name in the top bar). `confirm` presses the dialog's own button too.
+export async function openResetConfirm(page: Page) {
+  await page.getByRole('button', { name: 'Open diagrams' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
+}
+
+export async function resetDiagram(page: Page) {
+  await openResetConfirm(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
+}

@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { importCoverage, openApp } from './helpers';
+import { importCoverage, openApp, exportAs } from './helpers';
 
 test('PNG export downloads a real PNG', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
 
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export PNG' }).click();
+  await exportAs(page, 'PNG');
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.png$/);
 

@@ -1,16 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import type { ChangeEvent } from 'react';
-import {
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  ChevronRight,
-  RotateCcw,
-  Download,
-  FileImage,
-  ImageDown,
-  Upload,
-} from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
@@ -25,10 +15,12 @@ import { lossySummary } from '@/lib/engineLossy';
 import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
-import { EngineTarget } from './EngineTarget';
 import { Notice } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { t, useT } from '@/i18n';
+
+const VIEW_BUTTON =
+  'flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-500';
 
 // Matches the width transition of the properties panel below (duration-300).
 const PANEL_SLIDE_MS = 320;
@@ -50,12 +42,11 @@ export function BpmnCanvas() {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
 
-  const { importBpmnFile, ensureModelerTarget, syncPlaceholders } = useBpmnModeler();
+  const { importBpmnFile, ensureModelerTarget, syncPlaceholders, setCanvasActions } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
   const clearRichGraph = useAppStore((state) => state.clearRichGraph);
-  const assistantBusy = useAppStore((state) => state.assistantBusy);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
   const engineLossy = useAppStore((state) => state.engineLossy);
   const markEngineLossySeen = useAppStore((state) => state.markEngineLossySeen);
@@ -63,9 +54,6 @@ export function BpmnCanvas() {
   const diagramTarget = useAppStore((state) => state.richGraph?.target);
   const setBpmnImportWarnings = useAppStore(
     (state) => state.setBpmnImportWarnings
-  );
-  const togglePropertiesPanel = useAppStore(
-    (state) => state.togglePropertiesPanel
   );
 
   // The canvas area changes width when the properties panel slides in or out: once the slide ends,
@@ -184,10 +172,22 @@ export function BpmnCanvas() {
     }
   }, [clearRichGraph, ensureModelerTarget, forgetSavedDraft, modelerRef, resetEngineLossy, updateZoomLevel]);
 
+  // The top bar runs these; the canvas keeps the modeler and the dialogs they open.
+  useEffect(() => {
+    setCanvasActions({
+      openImport: () => fileInputRef.current?.click(),
+      exportBpmn: handleExportBpmn,
+      exportSvg: handleExportSvg,
+      exportPng: handleExportPng,
+      requestReset: () => setIsResetModalOpen(true),
+    });
+  });
+  useEffect(() => () => setCanvasActions(null), [setCanvasActions]);
+
   return (
     <div className="relative h-full w-full flex overflow-hidden">
       {/* Main Canvas Area */}
-      <div className="flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
+      <div className="canvas-area flex-1 relative bg-slate-50 bg-dot-pattern overflow-hidden">
         {/* The container for the BPMN canvas */}
         <div ref={containerRef} className="w-full h-full" />
         <input
@@ -199,9 +199,7 @@ export function BpmnCanvas() {
           aria-label={t('canvas.importFileLabel')}
         />
 
-        <EngineTarget />
-
-        {/* Import warnings, in the notice stack under the engine card */}
+        {/* Import warnings, in the notice stack */}
         {(bpmnImportWarnings.length > 0 || lossyLine) && (
           <Notice order={3}>
             <div
@@ -236,95 +234,54 @@ export function BpmnCanvas() {
           </Notice>
         )}
 
-        {/* Zoom Controls Toolbar */}
-        <div data-testid="zoom-toolbar" className="absolute top-1/2 -translate-y-1/2 right-12 flex flex-col gap-2 bg-white rounded-lg shadow-lg border border-slate-200 p-2 z-10">
+        {/* View cluster: zoom and fit, bottom right next to the bpmn.io watermark */}
+        <div
+          data-testid="zoom-toolbar"
+          role="toolbar"
+          aria-label={t('canvas.viewControls')}
+          className="view-cluster absolute bottom-4 right-24 z-10 flex h-10 items-center gap-0.5 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_2px_8px_rgba(15,23,42,0.08)]"
+        >
           <button
-            onClick={handleZoomIn}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.zoomIn')}
+            onClick={handleZoomOut}
+            className={VIEW_BUTTON}
+            title={t('canvas.zoomOut')}
+            aria-label={t('canvas.zoomOut')}
           >
-            <ZoomIn className="w-5 h-5" />
+            <ZoomOut className="h-4 w-4" />
           </button>
 
-          <div className="flex items-center justify-center text-xs font-medium text-slate-600 px-2 py-1 border-t border-b border-slate-200 bg-slate-50 rounded">
+          <div className="min-w-[2.75rem] select-none text-center text-xs font-medium tabular-nums text-slate-600">
             {Math.round(zoom * 100)}%
           </div>
 
           <button
-            onClick={handleZoomOut}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.zoomOut')}
+            onClick={handleZoomIn}
+            className={VIEW_BUTTON}
+            title={t('canvas.zoomIn')}
+            aria-label={t('canvas.zoomIn')}
           >
-            <ZoomOut className="w-5 h-5" />
+            <ZoomIn className="h-4 w-4" />
           </button>
+
+          <div className="mx-1 h-4 w-px bg-slate-200" aria-hidden="true" />
 
           <button
             onClick={handleZoomFit}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900 border-t border-slate-200"
+            className={VIEW_BUTTON}
             title={t('canvas.fit')}
+            aria-label={t('canvas.fit')}
           >
-            <Maximize2 className="w-5 h-5" />
+            <Maximize2 className="h-4 w-4" />
           </button>
 
-          <TidyLayoutButton />
-
-          <div className="w-full h-px bg-slate-200 my-1"></div>
-
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={assistantBusy}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-            title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.import')}
-            aria-label={t('canvas.import')}
-          >
-            <Upload className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={handleExportBpmn}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.exportBpmn')}
-            aria-label={t('canvas.exportBpmn')}
-          >
-            <Download className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={handleExportSvg}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.exportSvg')}
-            aria-label={t('canvas.exportSvg')}
-          >
-            <FileImage className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={handleExportPng}
-            className="p-2.5 hover:bg-slate-100 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-slate-900"
-            title={t('canvas.exportPng')}
-            aria-label={t('canvas.exportPng')}
-          >
-            <ImageDown className="w-5 h-5" />
-          </button>
-
-          <div className="w-full h-px bg-slate-200 my-1"></div>
-
-          <button
-            onClick={() => setIsResetModalOpen(true)}
-            disabled={assistantBusy}
-            className="p-2.5 hover:bg-red-50 rounded-md transition-colors flex items-center justify-center text-slate-600 hover:text-red-600 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-slate-600"
-            title={assistantBusy ? t('canvas.lockedWhileBusy') : t('canvas.reset')}
-            aria-label={t('canvas.reset')}
-          >
-            <RotateCcw className="w-5 h-5" />
-          </button>
+          <TidyLayoutButton className={VIEW_BUTTON} />
         </div>
       </div>
 
-      {/* Official bpmn-js Properties Panel - Collapsible. The top strip belongs to the floating header. */}
+      {/* Official bpmn-js Properties Panel - Collapsible; the top bar holds its toggle. */}
       <div
         className={`
-          relative flex flex-col bg-white pt-14 border-l border-slate-200 overflow-hidden
+          relative flex flex-col bg-white border-l border-slate-200 overflow-hidden
           transition-all duration-300 ease-in-out
           ${
             propertiesPanelCollapsed
@@ -338,34 +295,6 @@ export function BpmnCanvas() {
           className="w-80 min-h-0 flex-1 bg-white overflow-y-auto"
         />
       </div>
-
-      {/* Toggle Button - Always visible */}
-      <button
-        onClick={togglePropertiesPanel}
-        className={`
-          absolute top-1/2 -translate-y-1/2
-          w-8 h-16 bg-white border border-slate-200 rounded-l-lg
-          hover:bg-slate-50 transition-colors
-          flex items-center justify-center
-          text-slate-600 hover:text-slate-900
-          shadow-md z-20
-          ${propertiesPanelCollapsed ? 'right-0' : 'right-80'}
-        `}
-        title={
-          propertiesPanelCollapsed ? t('canvas.showProperties') : t('canvas.hideProperties')
-        }
-        aria-label={
-          propertiesPanelCollapsed
-            ? t('canvas.showPropertiesPanel')
-            : t('canvas.hidePropertiesPanel')
-        }
-      >
-        <ChevronRight
-          className={`w-4 h-4 transition-transform duration-300 ${
-            propertiesPanelCollapsed ? 'rotate-0' : '-rotate-180'
-          }`}
-        />
-      </button>
 
       <ResetConfirmModal
         open={isResetModalOpen}

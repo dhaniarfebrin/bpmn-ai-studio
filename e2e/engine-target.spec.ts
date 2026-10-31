@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { chatLength, openApp, send, submit, waitAssistant, exportAs } from './helpers';
 
 type Stored = {
   target?: string;
@@ -34,7 +34,7 @@ const engine = (page: Page) => page.getByLabel('Engine', { exact: true });
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export BPMN' }).click();
+  await exportAs(page, 'BPMN');
   return readFile((await (await download).path()) as string, 'utf8');
 }
 

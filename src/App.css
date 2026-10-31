@@ -4,6 +4,14 @@
    which shrinks when the properties panel is open, not to the viewport. */
 .canvas-overlay {
   container: canvas-overlay / inline-size;
+  /* Clear of the bpmn-js palette. It folds into two columns when the canvas is shorter than ~730px,
+     which is the case from a 790px viewport down now that the top bar takes 48px. */
+  padding-left: 5.5rem;
+}
+@media (max-height: 790px) {
+  .canvas-overlay {
+    padding-left: 7.5rem;
+  }
 }
 
 /* Chat dock at the bottom of the canvas overlay: [toggle slot] [prompt card] [mirror slot]. The two
@@ -79,6 +87,26 @@
   white-space: nowrap;
 }
 
+/* The canvas area is a size container too: the view cluster sits at the bottom right beside the bpmn.io
+   watermark, and on a narrow canvas it moves up above the prompt card instead of crowding it. */
+.canvas-area {
+  container: canvas-area / inline-size;
+}
+.view-cluster {
+  transition: bottom 180ms ease, right 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-cluster {
+    transition: none;
+  }
+}
+@container canvas-area (max-width: 84rem) {
+  .view-cluster {
+    bottom: 8.5rem;
+    right: 1rem;
+  }
+}
+
 /* Wide canvas: the toggle shows its label and the panel and the slots grow. */
 @container canvas-overlay (min-width: 60rem) {
   .chat-dock {
@@ -123,4 +151,8 @@
     overflow: visible;
     clip: auto;
   }
+}
+/* The bpmn.io watermark shares its baseline with the view cluster beside it. */
+.bjs-container .bjs-powered-by {
+  bottom: 26px;
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openApp } from './helpers';
+import { openApp, resetDiagram } from './helpers';
 
 const heading = (page: Page) => page.getByRole('heading', { name: 'Or start from a template' });
 
@@ -62,8 +62,7 @@ test('without an API key, a template loads with its lanes and no model call', as
   expect(modelCalls).toEqual([]);
 
   // Reset returns to the empty canvas and the templates come back.
-  await page.getByTitle('Reset Diagram').dispatchEvent('click');
-  await page.getByRole('dialog').getByRole('button', { name: 'Reset Diagram' }).click();
+  await resetDiagram(page);
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toHaveCount(0);
 });
