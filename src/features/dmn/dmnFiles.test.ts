@@ -209,7 +209,7 @@ describe('exportDmn', () => {
 
   it('flushes the edits of the open editor first', async () => {
     const flush = vi.fn().mockResolvedValue(null);
-    useDmnStore.setState({ api: { open: vi.fn(), undo: vi.fn(), redo: vi.fn(), flush, setDecisionId: vi.fn() } });
+    useDmnStore.setState({ api: { open: vi.fn(), undo: vi.fn(), redo: vi.fn(), flush, setDecisionId: vi.fn(), deselect: vi.fn() } });
     saveDmn(FULL, 'none');
     await exportDmn();
     expect(flush).toHaveBeenCalled();

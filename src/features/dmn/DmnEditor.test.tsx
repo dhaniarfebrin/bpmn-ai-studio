@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
 import { getTemplate } from '@/features/chat/templates';
@@ -16,6 +16,9 @@ const fake = vi.hoisted(() => {
     destroyed = false;
     saved = '<definitions id="edited"/>';
     stackHandlers: (() => void)[] = [];
+    viewerHandlers = new Map<string, ((event: unknown) => void)[]>();
+    deselected: unknown[] = [];
+    shapes: Record<string, unknown> = {};
     undone = 0;
     views = [
       { type: 'drd', element: { $type: 'dmn:Definitions', id: 'defs', name: 'Defs' } },
@@ -27,9 +30,15 @@ const fake = vi.hoisted(() => {
     active: (typeof this.views)[number] | undefined;
     drgElement = [{ $type: 'dmn:Decision', id: 'risk', name: 'Risk' }];
     viewer = {
-      get: (name: string) => (name === 'commandStack' ? { undo: () => (this.undone += 1), redo: () => {}, canUndo: () => true, canRedo: () => false } : undefined),
-      on: (event: string, cb: () => void) => {
-        if (event === 'commandStack.changed') this.stackHandlers.push(cb);
+      get: (name: string) => {
+        if (name === 'commandStack') return { undo: () => (this.undone += 1), redo: () => {}, canUndo: () => true, canRedo: () => false };
+        if (name === 'selection') return { deselect: (element?: unknown) => this.deselected.push(element) };
+        if (name === 'elementRegistry') return { get: (id: string) => this.shapes[id] };
+        return undefined;
+      },
+      on: (event: string, cb: (event: unknown) => void) => {
+        if (event === 'commandStack.changed') this.stackHandlers.push(cb as () => void);
+        this.viewerHandlers.set(event, [...(this.viewerHandlers.get(event) ?? []), cb]);
       },
     };
     constructor(options: Record<string, unknown>) {
@@ -248,5 +257,133 @@ describe('DmnEditor', () => {
     act(() => modeler().stackHandlers.forEach((cb) => cb()));
     expect(reference.href).toBe('#risk');
     expect(useDmnStore.getState().removed).toBeNull();
+  });
+});
+
+// What the user picked in dmn-js, as chips: decisions and shapes on the diagram, rows and cells in a table, columns by header click.
+describe('DmnEditor selection', () => {
+  type Node = Record<string, unknown>;
+  function document_() {
+    const defs: Node = { $type: 'dmn:Definitions' };
+    const risk: Node = { $type: 'dmn:Decision', id: 'risk', name: 'Risk', $parent: defs };
+    const table: Node = { $type: 'dmn:DecisionTable', id: 'table', $parent: risk };
+    const input: Node = { $type: 'dmn:InputClause', id: 'in1', label: 'Score', $parent: table };
+    const output: Node = { $type: 'dmn:OutputClause', id: 'out1', name: 'level', $parent: table };
+    const rule1: Node = { $type: 'dmn:DecisionRule', id: 'r1', $parent: table };
+    const rule2: Node = { $type: 'dmn:DecisionRule', id: 'r2', $parent: table };
+    const cell: Node = { $type: 'dmn:UnaryTests', id: 'c1', text: '< 600', $parent: rule2 };
+    Object.assign(table, { input: [input], output: [output], rule: [rule1, rule2] });
+    risk.decisionLogic = table;
+    return { risk, table, cell, rule1, rule2, drg: [risk] };
+  }
+  const pick = (event: string, payload: unknown) => act(() => modeler().viewerHandlers.get(event)?.forEach((cb) => cb(payload)));
+  const selected = () => useDmnStore.getState().selected;
+
+  async function mountWith() {
+    const doc = document_();
+    const view = await mount();
+    modeler().drgElement = doc.drg as never;
+    await waitFor(() => expect(useDmnStore.getState().views).toHaveLength(2));
+    return { ...doc, ...view };
+  }
+
+  it('a decision picked on the diagram is a chip item, and none picked clears it', async () => {
+    const { risk } = await mountWith();
+    pick('selection.changed', { newSelection: [{ businessObject: risk }] });
+    expect(selected()).toEqual([{ id: 'risk', kind: 'decision', name: 'Risk' }]);
+    pick('selection.changed', { newSelection: [] });
+    expect(selected()).toEqual([]);
+  });
+
+  it('a table cell is its row, with the position of the row', async () => {
+    const { cell } = await mountWith();
+    pick('selection.changed', { selection: { id: 'c1', businessObject: cell } });
+    expect(selected()).toEqual([{ id: 'r2', kind: 'rule', name: '', decisionName: 'Risk', row: 2 }]);
+    pick('selection.changed', { selection: undefined });
+    expect(selected()).toEqual([]);
+  });
+
+  it('the name box of a table stands for the open decision', async () => {
+    await mountWith();
+    await act(async () => useDmnStore.getState().api!.open('risk'));
+    pick('selection.changed', { selection: { id: '__decisionProperties_name' } });
+    expect(selected()).toEqual([{ id: 'risk', kind: 'decision', name: 'Risk' }]);
+  });
+
+  it('a click on a column header picks that column and marks it; a cell then replaces it', async () => {
+    const { getByTestId, cell } = await mountWith();
+    const header = document.createElement('th');
+    header.dataset.colId = 'in1';
+    getByTestId('dmn-host').appendChild(header);
+    fireEvent.click(header);
+    expect(selected()).toEqual([{ id: 'in1', kind: 'input', name: 'Score', decisionName: 'Risk' }]);
+    expect(header.dataset.dmSelected).toBe('true');
+    pick('selection.changed', { selection: { id: 'c1', businessObject: cell } });
+    expect(selected().map((item) => item.id)).toEqual(['r2']);
+    expect(header.dataset.dmSelected).toBeUndefined();
+  });
+
+  it('an element that is not an item is not picked', async () => {
+    await mountWith();
+    pick('selection.changed', { newSelection: [{ businessObject: { $type: 'dmn:KnowledgeSource', id: 'ks' } }, {}] });
+    expect(selected()).toEqual([]);
+  });
+
+  it('shows a rename in the chip and drops a deleted row', async () => {
+    const { risk, table, rule2, cell } = await mountWith();
+    pick('selection.changed', { selection: { id: 'c1', businessObject: cell } });
+    risk.name = 'Risk level';
+    act(() => modeler().stackHandlers.forEach((handler) => handler()));
+    expect(selected()[0]).toMatchObject({ id: 'r2', decisionName: 'Risk level' });
+    table.rule = (table.rule as Node[]).filter((rule) => rule !== rule2);
+    act(() => modeler().stackHandlers.forEach((handler) => handler()));
+    expect(selected()).toEqual([]);
+  });
+
+  it('another view is another selection', async () => {
+    const { risk } = await mountWith();
+    pick('selection.changed', { newSelection: [{ businessObject: risk }] });
+    await act(async () => useDmnStore.getState().api!.open('risk'));
+    expect(selected()).toEqual([]);
+  });
+
+  it('a document replaced from outside (an AI change) clears it', async () => {
+    const { risk } = await mountWith();
+    pick('selection.changed', { newSelection: [{ businessObject: risk }] });
+    act(() => {
+      useDmnStore.getState().replaceXml('<definitions id="other"><decision id="risk"/></definitions>', 'none', 'risk');
+    });
+    await waitFor(() => expect(modeler().imported).toHaveLength(2));
+    await waitFor(() => expect(selected()).toEqual([]));
+  });
+
+  it('deselect takes a drawn item off the diagram, a row off the table, and a column only off the chips', async () => {
+    const { risk, cell, getByTestId } = await mountWith();
+    modeler().shapes = { risk: { id: 'shape_risk' } };
+    pick('selection.changed', { newSelection: [{ businessObject: risk }] });
+    act(() => useDmnStore.getState().api!.deselect('risk'));
+    expect(modeler().deselected).toEqual([{ id: 'shape_risk' }]);
+    expect(selected()).toEqual([]);
+
+    pick('selection.changed', { selection: { id: 'c1', businessObject: cell } });
+    act(() => useDmnStore.getState().api!.deselect('r2'));
+    expect(modeler().deselected).toEqual([{ id: 'shape_risk' }, undefined]);
+    expect(selected()).toEqual([]);
+
+    const header = document.createElement('th');
+    header.dataset.colId = 'in1';
+    getByTestId('dmn-host').appendChild(header);
+    fireEvent.click(header);
+    act(() => useDmnStore.getState().api!.deselect('in1'));
+    expect(modeler().deselected).toHaveLength(2);
+    expect(selected()).toEqual([]);
+    expect(header.dataset.dmSelected).toBeUndefined();
+  });
+
+  it('closing the workspace forgets the selection', async () => {
+    const { risk, unmount } = await mountWith();
+    pick('selection.changed', { newSelection: [{ businessObject: risk }] });
+    unmount();
+    expect(selected()).toEqual([]);
   });
 });

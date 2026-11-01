@@ -13,6 +13,8 @@ export type ChatMessage = {
   cancelled?: boolean;
   // User messages only: what was selected on the canvas when it was sent, as labels. No ids.
   selection?: string[];
+  // An assistant reply about decisions: the decision the "View table" button opens.
+  openDecision?: string;
 };
 
 

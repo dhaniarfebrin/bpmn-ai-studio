@@ -24,6 +24,7 @@ import {
   RICH_GRAPH_IMAGE_ADDENDUM,
   RICH_GRAPH_EDIT_PROMPT,
   RICH_GRAPH_INTENT_PROMPT,
+  RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
   RICH_GRAPH_OPS_PROMPT,
@@ -33,6 +34,7 @@ import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
 import { servedBy } from './servedBy';
 import { selectionBlock, type ResolvedSelection } from './selectionContext';
+import { parseRoute, ROUTE_FALLBACK, type RouteResult } from './routing/routeRequest';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -410,6 +412,56 @@ export async function determineIntent(
     return parsed.intent === 'talk' ? 'talk' : 'modify';
   } catch {
     return 'modify';
+  }
+}
+
+/** What the router is told besides the request: the decisions workspace and the decisions the diagram has. */
+export interface RouteContext {
+  workspaceOpen: boolean;
+  /** Names of the decisions, as the user sees them. */
+  decisionNames: string[];
+  /** What is selected in the Decisions workspace, as chip labels. */
+  selected?: string[];
+}
+
+const MAX_ROUTE_DECISIONS = 20;
+const MAX_ROUTE_SELECTED = 5;
+
+const quoted = (names: string[]) => names.map((name) => `"${flat(name).replace(/"/g, "'").slice(0, 60)}"`).join('; ');
+
+function routeContext(graph: RichGraphType | null, context: RouteContext): string {
+  const names = context.decisionNames.filter((name) => flat(name));
+  const lines = [
+    `Decisions workspace: ${context.workspaceOpen ? 'open' : 'closed'}`,
+    `Diagram: ${graph ? `${graph.elements.length} steps` : 'none yet'}`,
+    `Decisions: ${names.length > 0 ? `${quoted(names.slice(0, MAX_ROUTE_DECISIONS))}${names.length > MAX_ROUTE_DECISIONS ? `; +${names.length - MAX_ROUTE_DECISIONS} more` : ''}` : 'none'}`,
+  ];
+  const selected = (context.selected ?? []).filter((label) => flat(label)).slice(0, MAX_ROUTE_SELECTED);
+  if (selected.length > 0) lines.push(`Selected in the workspace: ${quoted(selected)}`);
+  return `\n\n[CONTEXT]\n${lines.join('\n')}`;
+}
+
+/**
+ * One router call: is the request a question or a change, and is it about the diagram, the decisions or both.
+ * A reply that cannot be read is `ROUTE_FALLBACK`; a failed call throws, and the caller falls back too.
+ */
+export async function routeModelRequest(
+  prompt: string,
+  graph: RichGraphType | null,
+  context: RouteContext,
+  customModel?: string,
+  opts?: { signal?: AbortSignal } & WithHistory,
+): Promise<RouteResult> {
+  const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
+  const content = `${routeContext(graph, context).trimStart()}${tail}${selectionFor(graph, opts?.selection)}\n\n[REQUEST]\n${prompt}`;
+  const { text } = await collectStream([{ role: 'user', content }], RICH_GRAPH_ROUTE_PROMPT, customModel, {
+    ...opts,
+    json: true,
+  });
+  try {
+    return parseRoute(JSON.parse(extractJson(text)));
+  } catch {
+    return ROUTE_FALLBACK;
   }
 }
 

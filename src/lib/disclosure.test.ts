@@ -34,8 +34,8 @@ describe('scrubInternal', () => {
   });
 
   it('replaces the decision tags, in square brackets only', () => {
-    expect(scrubInternal('From [DMN], [VARIABLES], [ problems ] and ［Decisions］ I read it.').text).toBe(
-      'From the decisions, the process variables, the checks and the decisions I read it.',
+    expect(scrubInternal('From [DMN], [VARIABLES], [ problems ], ［Decisions］ and [CONTEXT] I read it.').text).toBe(
+      'From the decisions, the process variables, the checks, the decisions and the screen I read it.',
     );
     for (const text of ['Decision Model and Notation (DMN) is a standard.', 'Fix the (problems) and the (decisions) you meet.', 'A DMN table has variables.']) {
       expect(scrubInternal(text).text).toBe(text);

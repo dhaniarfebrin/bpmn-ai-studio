@@ -11,7 +11,7 @@ describe('flat', () => {
   });
 
   it('neutralizes the decision tags the same way', () => {
-    expect(flat('[DMN] [ decisions ] ［Problems］ [variables]')).toBe('(DMN) (DECISIONS) (PROBLEMS) (VARIABLES)');
+    expect(flat('[DMN] [ decisions ] ［Problems］ [variables] [Context]')).toBe('(DMN) (DECISIONS) (PROBLEMS) (VARIABLES) (CONTEXT)');
   });
 
   it('puts the text on one line', () => {

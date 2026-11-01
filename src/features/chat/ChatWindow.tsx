@@ -35,7 +35,9 @@ export function ChatWindow() {
   const hasGraph = useAppStore((store) => store.richGraph !== null);
   // Decisions are a start too: the examples and the forced-open sheet of an empty first run would cover the
   // Decisions workspace, or tell someone who has decisions to start from nothing.
-  const hasDecisions = useDmnStore((store) => store.workspaceOpen || store.count > 0);
+  const workspaceOpen = useDmnStore((store) => store.workspaceOpen);
+  const decisionCount = useDmnStore((store) => store.count);
+  const hasDecisions = workspaceOpen || decisionCount > 0;
   const emptyStart = !hasGraph && state.messages.length === 0 && !hasDecisions;
   const sheet = useAssistantSheet({
     emptyStart,
@@ -142,7 +144,7 @@ export function ChatWindow() {
           attachment={state.attachment}
           vision={state.vision}
           onAttach={actions.attachImage}
-          selection={hasGraph ? state.selection : []}
+          selection={hasGraph || workspaceOpen ? state.selection : []}
           onDeselect={actions.deselect}
           onRemoveAttachment={actions.removeAttachment}
           error={state.error}

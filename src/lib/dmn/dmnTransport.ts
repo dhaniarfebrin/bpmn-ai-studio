@@ -7,6 +7,7 @@ import { flat } from '../promptText';
 import type { UIMessage } from '../providers';
 import { extractJson } from '../richGraphParse';
 import { servedBy } from '../servedBy';
+import { DmnChangeError } from './dmnChangeError';
 import { applyDmnOps, type ChangedIds, type CreatedId } from './dmnApply';
 import type { IdSource } from './dmnIds';
 import { type DmnElement, emptyDefinitions, parseDmn, serializeDmn } from './dmnModdle';
@@ -81,17 +82,7 @@ export type DmnChangeResult =
   | { kind: 'clarify'; question: string; options: string[]; summary: string }
   | { kind: 'unsupported'; reason: string; summary: string };
 
-/** `input`: the stored file is unusable. `invalid`: no usable reply. `apply`: the reply does not apply. `truncated`: the output limit. */
-export type DmnChangeErrorCode = 'input' | 'invalid' | 'apply' | 'truncated';
-
-export class DmnChangeError extends Error {
-  code: DmnChangeErrorCode;
-  constructor(code: DmnChangeErrorCode, message: string, cause?: unknown) {
-    super(message, { cause });
-    this.name = 'DmnChangeError';
-    this.code = code;
-  }
-}
+export { DmnChangeError, type DmnChangeErrorCode } from './dmnChangeError';
 
 /**
  * The `[DMN]` text. Up to `MAX_DETAILED_DECISIONS` decisions (and `MAX_PROJECTION_CHARS`) go in whole. Above

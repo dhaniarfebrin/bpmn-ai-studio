@@ -1,8 +1,9 @@
-import { Ban, CornerDownRight } from 'lucide-react';
+import { Ban, CornerDownRight, Table2 } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
 import { ChangeList } from './ChangeList';
 import { SparkIcon } from './SparkIcon';
+import { useDmnStore } from '@/features/dmn/dmnStore';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
 
@@ -15,6 +16,17 @@ interface ChatMessagesAreaProps {
 }
 
 const BULLET = /^\s*(?:[-*•])\s+/;
+
+// "View table": the Decisions workspace on the decision the reply is about.
+function openDecision(id: string) {
+  const store = useDmnStore.getState();
+  if (store.workspaceOpen) {
+    store.api?.open(id);
+    return;
+  }
+  useDmnStore.setState({ focusId: id });
+  store.openWorkspace();
+}
 
 // `**bold**` lead-ins read as emphasis; everything else stays literal text.
 function inline(text: string) {
@@ -122,6 +134,17 @@ export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef
                 <AssistantRow>
                   {message.display.trim() && <ReplyText text={message.display} />}
                   {message.changes && message.changes.length > 0 && <ChangeList changes={message.changes} />}
+                  {message.openDecision && (
+                    <button
+                      type="button"
+                      data-testid="chat-view-table"
+                      onClick={() => openDecision(message.openDecision as string)}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-hair bg-white px-2.5 py-1 text-[12.5px] text-slate-600 transition-colors duration-150 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none"
+                    >
+                      <Table2 aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+                      {t('dmn.chat.view')}
+                    </button>
+                  )}
                 </AssistantRow>
                 {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
                 {message.clarify && (

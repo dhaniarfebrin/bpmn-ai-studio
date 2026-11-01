@@ -11,6 +11,8 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { getActiveDiagramName, onTabStale } from '@/lib/workspace';
 import { isFormsWriteBlocked, loadForms } from '@/lib/forms/formStorage';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { useDmnStore } from '@/features/dmn/dmnStore';
+import { dmnChips } from '@/features/dmn/dmnChips';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { clarifyPayload } from '../conversationContext';
@@ -19,6 +21,8 @@ import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
+import { applyDecisions } from '../submit/applyDecisions';
+import { readDecisions } from '../submit/readDecisions';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
@@ -102,8 +106,21 @@ export function useChatLogic() {
   const provider = useAppStore((state) => state.provider);
   const richGraph = useAppStore((state) => state.richGraph);
   const resetEpoch = useAppStore((state) => state.resetEpoch);
+  // While the Decisions workspace is open the canvas is out of sight: the chips are what the user picked in dmn-js.
+  const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
+  const dmnSelected = useDmnStore((state) => state.selected);
   // What the composer shows as chips: the canvas selection, named as the user sees it.
-  const selectedChips = useMemo(() => selectionChips(canvasSelection, richGraph), [canvasSelection, richGraph]);
+  const selectedChips = useMemo(
+    () => (dmnWorkspaceOpen ? dmnChips(dmnSelected) : selectionChips(canvasSelection, richGraph)),
+    [dmnWorkspaceOpen, dmnSelected, canvasSelection, richGraph],
+  );
+  const deselect = useCallback(
+    (id: string) => {
+      if (dmnWorkspaceOpen) useDmnStore.getState().api?.deselect(id);
+      else selectionActions.deselect(id);
+    },
+    [dmnWorkspaceOpen, selectionActions],
+  );
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
   const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
@@ -225,8 +242,12 @@ export function useChatLogic() {
     }
 
     // Taken before any await: the canvas stays clickable while a request runs. An image replaces the diagram, so it sends none.
-    const picked = image ? [] : canvasSelection;
-    const pickedLabels = selectionChips(picked, richGraph).map((chip) => chip.label);
+    const dmnPicked = image || !dmnWorkspaceOpen ? [] : dmnSelected;
+    const picked = image || dmnWorkspaceOpen ? [] : canvasSelection;
+    const pickedLabels =
+      dmnPicked.length > 0
+        ? dmnChips(dmnPicked).map((chip) => chip.label)
+        : selectionChips(picked, richGraph).map((chip) => chip.label);
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = {
       role: 'user',
@@ -297,7 +318,10 @@ export function useChatLogic() {
         forms: { ...loadForms(), newer: isFormsWriteBlocked() },
         reviewIds: useFormsStore.getState().review?.order ?? [],
       };
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen });
+      // The image path replaces the diagram and never touches decisions.
+      const decisions = image ? undefined : await readDecisions(baseGraph, dmnPicked, screen.forms.forms, screen.diagramName);
+      if (controller.signal.aborted) return;
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -319,6 +343,17 @@ export function useChatLogic() {
       if (outcome.kind === 'answer') {
         say(outcome.text);
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
+        return;
+      }
+      if (outcome.kind === 'decisions') {
+        const decisionsOutcome = await applyDecisions(ctx, {
+          outcome,
+          baseXml: decisions?.xml ?? null,
+          target: decisions?.target ?? 'none',
+          graph: baseGraph,
+          replaceDiagram,
+        });
+        if (decisionsOutcome.kind === 'failed') fail(decisionsOutcome.renderError);
         return;
       }
       // `image` is always set here; if it were not, the result falls through to applyResult.
@@ -427,7 +462,7 @@ export function useChatLogic() {
       setInput,
       attachImage,
       removeAttachment,
-      deselect: selectionActions.deselect,
+      deselect,
       setSelectedModel,
       setError,
       setRenderError,

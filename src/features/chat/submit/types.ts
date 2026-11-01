@@ -1,4 +1,6 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import type { ExecutionTarget } from '@/lib/bpmnModdle';
+import type { DmnChangeResult } from '@/lib/dmn/dmnTransport';
 import type { FormsInput } from '@/lib/forms/formChatContext';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
@@ -25,6 +27,24 @@ export type ChatScreen = {
   forms: FormsInput;
   // Task ids with an AI draft that waits for Apply or Discard.
   reviewIds: string[];
+};
+
+// The decisions of the open diagram and the Decisions workspace, read when the request is sent. The router, the answer
+// call ([DECISIONS]) and the decision change call all work from this; none of them reads a store.
+export type ChatDecisions = {
+  // The stored decisions; null while the diagram has none.
+  xml: string | null;
+  target: ExecutionTarget;
+  workspaceOpen: boolean;
+  // Ids picked in the workspace (decision, row, column) and the chip labels the user sees for them.
+  selectedIds: string[];
+  selectedLabels: string[];
+  // Names of the decisions, and the names of the Business Rule Tasks that call each one (by decision id).
+  names: string[];
+  usedBy: Record<string, string[]>;
+  // Process variable names from the forms, so a new decision fits the process.
+  variables: string[];
+  diagramName: string;
 };
 
 // What the canvas shows, owned by useAppliedCanvas. Graph and XML can be
@@ -55,7 +75,9 @@ export type ModelOutcome =
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
   // frozen: how many out-of-scope items the freeze guard kept unchanged.
-  | { kind: 'graph'; graph: RichGraph; frozen?: number };
+  | { kind: 'graph'; graph: RichGraph; frozen?: number }
+  // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
+  | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string };
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries

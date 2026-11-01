@@ -6,7 +6,10 @@ import {
   explainRichGraph,
   proposeGraphOps,
   repairRichGraph,
+  routeModelRequest,
 } from '@/lib/llmTransport';
+import { DmnChangeError, dmnChangeMessage } from '@/lib/dmn/dmnChangeError';
+import { ROUTE_FALLBACK, shouldRoute, type RouteKind } from '@/lib/routing/routeRequest';
 import { scrubReply } from '@/lib/disclosure';
 import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
 import { screenBlock } from '@/lib/screenContext';
@@ -28,7 +31,7 @@ import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
 import { t } from '@/i18n';
-import type { ChatScreen, ModelOutcome, SubmitContext } from './types';
+import type { ChatDecisions, ChatScreen, ModelOutcome, SubmitContext } from './types';
 
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
@@ -158,6 +161,15 @@ function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null, extraN
     case 'graph':
     case 'image':
       return { ...outcome, graph: { ...outcome.graph, description: scrub(outcome.graph.description, outcome.graph) } };
+    case 'decisions':
+      return {
+        ...outcome,
+        result: {
+          ...outcome.result,
+          summary: scrub(outcome.result.summary),
+          ...(outcome.result.unsupported !== undefined && { unsupported: scrub(outcome.result.unsupported) }),
+        },
+      };
     default:
       return outcome;
   }
@@ -179,6 +191,72 @@ function screenContext(
     .join('\n\n');
 }
 
+const BRT = 'bpmn:BusinessRuleTask';
+
+// The Business Rule Tasks among the selected canvas items.
+function selectedBrtIds(graph: RichGraph | null, selection: ResolvedSelection | undefined): string[] {
+  if (!graph) return [];
+  return (selection?.refs ?? []).flatMap((ref) =>
+    ref.kind === 'element' && graph.elements.find((element) => element.id === ref.id)?.type === BRT ? [ref.id] : [],
+  );
+}
+
+// The [DECISIONS] block of an answer call. Best-effort: an unreadable file means an answer without the block.
+async function decisionsContext(decisions: ChatDecisions | undefined, prompt: string): Promise<string> {
+  if (!decisions?.xml) return '';
+  try {
+    const [{ parseDmn }, { decisionsBlock }, { resolveDmnSelection }] = await Promise.all([
+      import('@/lib/dmn/dmnModdle'),
+      import('@/lib/dmn/dmnChatContext'),
+      import('@/lib/dmn/dmnSelection'),
+    ]);
+    const { definitions } = await parseDmn(decisions.xml, decisions.target);
+    return decisionsBlock({
+      definitions,
+      target: decisions.target,
+      selection: decisions.workspaceOpen ? resolveDmnSelection(decisions.selectedIds, definitions, true) : undefined,
+      prompt,
+      usedBy: (id) => decisions.usedBy[id] ?? [],
+    });
+  } catch (err) {
+    recordDiagnostic('warn', 'Decisions context skipped', err instanceof Error ? err.message : String(err));
+    return '';
+  }
+}
+
+// A request about the decisions: one model call that returns the changed file. Applies nothing.
+async function changeDecisionsOutcome(
+  ctx: SubmitContext,
+  prompt: string,
+  history: string[],
+  decisions: ChatDecisions | undefined,
+  brtId: string | undefined,
+): Promise<ModelOutcome> {
+  const { changeDecisions } = await import('@/lib/dmn/dmnTransport');
+  let result: Awaited<ReturnType<typeof changeDecisions>>;
+  try {
+    result = await changeDecisions({
+      xml: decisions?.xml ?? null,
+      target: decisions?.target ?? 'none',
+      request: prompt,
+      selection: decisions?.workspaceOpen ? decisions.selectedIds : [],
+      variables: decisions?.variables,
+      history,
+      name: decisions?.diagramName,
+      model: ctx.model,
+      signal: ctx.signal,
+      onProgress: ctx.onProgress,
+    });
+  } catch (err) {
+    if (err instanceof DmnChangeError) throw new Error(dmnChangeMessage(err), { cause: err });
+    throw err;
+  }
+  if (ctx.signal.aborted) return { kind: 'cancelled' };
+  if (result.kind === 'clarify') return { kind: 'clarify', question: result.question, options: result.options };
+  if (result.kind === 'unsupported') return { kind: 'answer', text: result.reason };
+  return { kind: 'decisions', result, ...(brtId ? { brtId } : {}) };
+}
+
 // All model calls for one prompt: image draft, question answer, or
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
@@ -186,7 +264,10 @@ export async function runModel(
   args: Parameters<typeof runModelRaw>[1],
 ): Promise<ModelOutcome> {
   // Form labels are the user's text too: a label such as "Rich graph id" stays as written.
-  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph, formTexts(args.screen?.forms.forms ?? {}));
+  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph, [
+    ...formTexts(args.screen?.forms.forms ?? {}),
+    ...(args.decisions?.names ?? []),
+  ]);
 }
 
 async function runModelRaw(
@@ -198,6 +279,7 @@ async function runModelRaw(
     chat = [],
     selection,
     screen,
+    decisions,
   }: {
     prompt: string;
     image: ImageAttachment | null;
@@ -208,6 +290,8 @@ async function runModelRaw(
     selection?: ResolvedSelection;
     // What else the user sees (name, warnings, forms); only the answer call gets it.
     screen?: ChatScreen;
+    // The stored decisions and the Decisions workspace; the router, the answer call and the decision change read it.
+    decisions?: ChatDecisions;
   },
 ): Promise<ModelOutcome> {
   // Engine data an earlier, unapplied edit dropped is not this edit's to report.
@@ -216,10 +300,51 @@ async function runModelRaw(
   const history = conversationLines(chat, prompt);
 
   // Questions about an existing diagram should not mutate it, and a question on an empty canvas
-  // ("does it support DMN?") is not a request to draw one. Only route question-shaped prompts
-  // through the classifier, so edit commands keep their single model call.
+  // ("does it support DMN?") is not a request to draw one. A prompt with a signal for decisions, a Business Rule
+  // Task selected, or the Decisions workspace open takes one router call, which also tells a diagram request from a
+  // decisions request. Every other prompt keeps today's path: question-shaped ones go through the classifier,
+  // edit commands keep their single model call.
+  const questionShaped = looksLikeQuestion(prompt, baseGraph !== null);
+  const brtIds = selectedBrtIds(baseGraph, selection);
   let intent: 'modify' | 'talk' = 'modify';
-  if (looksLikeQuestion(prompt, baseGraph !== null)) {
+  let kind: RouteKind = 'bpmn';
+  let routed = false;
+  if (
+    shouldRoute({
+      prompt,
+      workspaceOpen: decisions?.workspaceOpen ?? false,
+      selectionHasBrt: brtIds.length > 0,
+      hasDecisions: Boolean(decisions?.xml),
+      questionShaped,
+    })
+  ) {
+    try {
+      const route = await routeModelRequest(
+        prompt,
+        baseGraph,
+        {
+          workspaceOpen: decisions?.workspaceOpen ?? false,
+          decisionNames: decisions?.names ?? [],
+          selected: decisions?.workspaceOpen ? decisions.selectedLabels : [],
+        },
+        ctx.model,
+        {
+          signal: ctx.signal,
+          history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
+          selection,
+        },
+      );
+      // An unreadable reply is a failed route: today's path decides.
+      if (route && route !== ROUTE_FALLBACK) {
+        routed = true;
+        ({ intent, kind } = route);
+      }
+    } catch (err) {
+      if (ctx.signal.aborted) throw err;
+      // Router failure must not block the request.
+    }
+  }
+  if (!routed && questionShaped) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -239,11 +364,15 @@ async function runModelRaw(
       signal: ctx.signal,
       history,
       selection,
-      context: screenContext(baseGraph, screen, selection, prompt),
+      context: [screenContext(baseGraph, screen, selection, prompt), await decisionsContext(decisions, prompt)]
+        .filter(Boolean)
+        .join('\n\n'),
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
     return { kind: 'answer', text: answer };
   }
+  // "both" (a process and the decisions behind it in one go) is the chain of the next step: until then it edits the diagram.
+  if (kind === 'dmn') return changeDecisionsOutcome(ctx, prompt, history, decisions, brtIds.length === 1 ? brtIds[0] : undefined);
 
   const fullEdit = () =>
     editRichGraph(baseGraph as RichGraph, prompt, ctx.model, {

@@ -28,6 +28,7 @@ const DMN_TAG_WORDS: Record<string, string> = {
   DECISIONS: 'the decisions',
   PROBLEMS: 'the checks',
   VARIABLES: 'the process variables',
+  CONTEXT: 'the screen',
 };
 
 // `addRule` reads as "add rule". Op names are camel case, so no ordinary word matches.
@@ -37,7 +38,7 @@ const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)]
   // Case, spaces, dashes, underscores, markdown marks and zero-width characters between the two words.
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
   [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION|SCREEN|FORMS)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
-  [/[[［]\s*(DMN|DECISIONS|PROBLEMS|VARIABLES)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase()]],
+  [/[[［]\s*(DMN|DECISIONS|PROBLEMS|VARIABLES|CONTEXT)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase()]],
   [/\b(?:add|rename|remove|set|update|move)(?:Decision|HitPolicy|InputData|Input|Output|Rule|Literal|Requirement)\b/g, (op) => readableOp(op)],
   [/\bdecisionId\b/g, 'decision'],
   [/\brequiredId\b/g, 'required item'],

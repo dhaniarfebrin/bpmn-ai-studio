@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
+import type { IdTargetKind } from '@/lib/dmn/dmnIds';
 import { countDmnSnapshots, loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -31,6 +32,20 @@ export interface DmnEditorApi {
   flush: () => Promise<string | null>;
   /** Changes the id of the open decision; false when the open view has no such editor. */
   setDecisionId: (id: string) => boolean;
+  /** Takes one item out of the selection (the X of its chip). */
+  deselect: (id: string) => void;
+}
+
+/** One item the user picked in dmn-js: a decision, an input data node, a rule row, an input or an output column. */
+export interface DmnSelected {
+  id: string;
+  kind: IdTargetKind;
+  /** The item's own name: decision or input data name, column label (else its expression or name). Empty when none. */
+  name: string;
+  /** The decision a row or column belongs to. */
+  decisionName?: string;
+  /** 1-based position of a rule row. */
+  row?: number;
 }
 
 export interface DmnNotice {
@@ -98,6 +113,9 @@ interface DmnState {
   canUndo: boolean;
   canRedo: boolean;
   setEditorState: (state: { views: DmnViewItem[]; activeId: string | null; canUndo: boolean; canRedo: boolean }) => void;
+  /** What the user picked in the editor, in order; the Assistant shows it as chips and sends it with the request. */
+  selected: DmnSelected[];
+  setSelected: (selected: DmnSelected[]) => void;
   /** Set while an editor instance is mounted. */
   api: DmnEditorApi | null;
   setApi: (api: DmnEditorApi | null) => void;
@@ -164,8 +182,13 @@ export const useDmnStore = create<DmnState>()((set, get) => ({
   canUndo: false,
   canRedo: false,
   setEditorState: ({ views, activeId, canUndo, canRedo }) => set({ views, activeId, canUndo, canRedo }),
+  selected: [],
+  // The same items again change nothing: dmn-js reports a selection more often than it changes.
+  setSelected: (selected) => {
+    if (JSON.stringify(selected) !== JSON.stringify(get().selected)) set({ selected });
+  },
   api: null,
-  setApi: (api) => set({ api }),
+  setApi: (api) => set({ api, ...(api ? {} : { selected: [] }) }),
   loadError: null,
   setLoadError: (loadError) => set({ loadError }),
   notice: null,

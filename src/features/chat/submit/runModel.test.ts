@@ -12,6 +12,7 @@ vi.mock('@/lib/llmTransport', () => ({
   explainRichGraph: vi.fn(),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
+  routeModelRequest: vi.fn(),
 }));
 
 import {

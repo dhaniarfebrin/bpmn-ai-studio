@@ -4,6 +4,7 @@ import zeebeDescriptor from 'zeebe-dmn-moddle/resources/zeebe.json' with { type:
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { decisionUsers, removedIds, retargetReferences } from './decisionUsage';
+import { pickedId, selectedItems, type Node } from './dmnSelected';
 import { currentDmnTarget, useDmnStore, type DmnViewItem, type DmnViewType } from './dmnStore';
 // dmn-js brings its own stylesheets; diagram-js.css is already loaded with bpmn-js (same diagram-js).
 import 'dmn-js/dist/assets/dmn-js-shared.css';
@@ -31,6 +32,11 @@ interface View {
 interface Viewer {
   get(name: string, strict?: boolean): unknown;
   on(event: string, callback: (event: unknown) => void): void;
+}
+// diagram-js reports `newSelection` (shapes); the decision table's table-js reports `selection` (one cell). Both carry a business object.
+interface SelectionChange {
+  newSelection?: { businessObject?: Node }[];
+  selection?: { id?: string; businessObject?: Node };
 }
 interface Stack {
   undo(): void;
@@ -128,6 +134,8 @@ export default function DmnEditor() {
   const knownRef = useRef(new Map<string, string>());
   // The id each element had when last looked at (see followIds).
   const seenIdsRef = useRef(new Map<Element, string>());
+  // The ids the user picked (a decision, a row, a column), in order; the store holds them as items for the chips.
+  const pickedRef = useRef<string[]>([]);
   const [ready, setReady] = useState(false);
   const revision = useDmnStore((s) => s.revision);
 
@@ -137,10 +145,44 @@ export default function DmnEditor() {
     let renaming = false;
     let timer: number | undefined;
     let observer: ResizeObserver | undefined;
+    const hostNode = hostRef.current;
 
     const store = () => useDmnStore.getState();
+    let lastActive: string | null = null;
+    // A picked column has no dmn-js selection to show it, so its header cell gets a mark of ours.
+    const markColumns = () => {
+      const host = hostRef.current;
+      if (!host) return;
+      const columns = new Set(store().selected.filter((item) => item.kind === 'input' || item.kind === 'output').map((item) => item.id));
+      host.querySelectorAll<HTMLElement>('th[data-col-id]').forEach((th) => {
+        if (columns.has(th.dataset.colId ?? '')) th.dataset.dmSelected = 'true';
+        else delete th.dataset.dmSelected;
+      });
+    };
+    // The picked ids, read again from the document: a rename shows in the chip, a deleted row drops out.
+    const commitPicked = (ids: string[]) => {
+      const items = selectedItems(modelerRef.current?.getDefinitions(), ids);
+      pickedRef.current = items.map((item) => item.id);
+      store().setSelected(items);
+      markColumns();
+    };
     const refresh = () => {
-      if (modelerRef.current) reportState(modelerRef.current);
+      const modeler = modelerRef.current;
+      if (!modeler) return;
+      reportState(modeler);
+      // Another view is another selection.
+      const active = modeler.getActiveView();
+      const activeId = active ? viewItem(active).id : null;
+      if (activeId !== lastActive) {
+        lastActive = activeId;
+        if (pickedRef.current.length > 0) commitPicked([]);
+      }
+    };
+
+    const onHostClick = (event: MouseEvent) => {
+      const header = (event.target as HTMLElement | null)?.closest('th[data-col-id]');
+      const id = header?.getAttribute('data-col-id');
+      if (id) commitPicked([id]);
     };
 
     const save = async (): Promise<string | null> => {
@@ -183,6 +225,7 @@ export default function DmnEditor() {
     const onChange = (modeler: Modeler, viewer: Viewer) => {
       dirty = true;
       refresh();
+      if (pickedRef.current.length > 0) commitPicked(pickedRef.current);
       watchRemovals(modeler, viewer, followIds(modeler, seenIdsRef.current));
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void save(), SAVE_DELAY_MS);
@@ -200,7 +243,17 @@ export default function DmnEditor() {
         modeler.on('views.changed', refresh);
         modeler.on<{ viewer: Viewer }>('viewer.created', ({ viewer }) => {
           viewer.on('commandStack.changed', () => onChange(modeler, viewer));
+          viewer.on('selection.changed', (event) => {
+            const { newSelection, selection } = event as SelectionChange;
+            const picked = newSelection
+              ? newSelection.map((shape) => pickedId(shape.businessObject))
+              // The name box of a decision table has no business object: it stands for the open decision.
+              : [selection?.id === '__decisionProperties_name' ? (modeler.getActiveView()?.element.id ?? null) : pickedId(selection?.businessObject)];
+            commitPicked([...new Set(picked.filter((id): id is string => id !== null))]);
+          });
         });
+        // A column header is not a dmn-js selection: one click picks it.
+        host.addEventListener('click', onHostClick);
         // dmn-js does not fit the diagram of requirements to its card: do it once it is drawn.
         modeler.on<{ view: View; error: unknown }>('import.render.complete', ({ view, error }) => {
           if (error || view.type !== 'drd') return;
@@ -222,6 +275,17 @@ export default function DmnEditor() {
               .getViews()
               .find((v) => (id === 'drd' ? v.type === 'drd' : v.element.id === id));
             if (view) void modeler.open(view).catch(() => undefined);
+          },
+          deselect: (id) => {
+            const viewer = modeler.getActiveViewer();
+            const selection = viewer?.get('selection', false) as
+              | { deselect(element?: unknown): void }
+              | undefined;
+            const shape = (viewer?.get('elementRegistry', false) as { get(id: string): unknown } | undefined)?.get(id);
+            // A drawn item is deselected on the diagram, a row on the table; a column is only ours.
+            if (shape) selection?.deselect(shape);
+            else if (selectedItems(modeler.getDefinitions(), [id])[0]?.kind === 'rule') selection?.deselect();
+            commitPicked(pickedRef.current.filter((picked) => picked !== id));
           },
           undo: () => activeStack(modeler)?.undo(),
           redo: () => activeStack(modeler)?.redo(),
@@ -264,6 +328,7 @@ export default function DmnEditor() {
       disposed = true;
       window.clearTimeout(timer);
       observer?.disconnect();
+      hostNode?.removeEventListener('click', onHostClick);
       const modeler = modelerRef.current;
       modelerRef.current = null;
       store().setApi(null);
@@ -306,6 +371,9 @@ export default function DmnEditor() {
         if (focus) await modeler.open(focus);
         knownRef.current = decisionMap(modeler);
         followIds(modeler, seenIdsRef.current);
+        // The document was replaced (an AI change, an undo): what was picked in the old one is not picked now.
+        pickedRef.current = [];
+        useDmnStore.getState().setSelected([]);
         reportState(modeler);
       } catch (err) {
         if (!cancelled) useDmnStore.getState().setLoadError(messageOf(err));

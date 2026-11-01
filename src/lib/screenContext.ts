@@ -41,6 +41,9 @@ const UI_NAMES: MessageKey[] = [
   'forms.walk.start',
   'forms.settings.lock',
   'forms.task.undoAi',
+  'dmn.topbar.decisions',
+  'dmn.tab.decision',
+  'dmn.ws.undoAi',
 ];
 
 const clip = (text: string): string =>

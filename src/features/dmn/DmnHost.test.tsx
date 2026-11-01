@@ -27,6 +27,7 @@ const api = () => ({
   redo: vi.fn(),
   flush: vi.fn().mockResolvedValue(null),
   setDecisionId: vi.fn().mockReturnValue(true),
+  deselect: vi.fn(),
 });
 
 beforeEach(() => {

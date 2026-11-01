@@ -120,6 +120,21 @@ function dmnReply(user) {
   };
 }
 
+// The router: `intent` is "talk" for a question or an explain request, else "modify"; `kind` is "dmn" when the request or the
+// open Decisions workspace is about decisions. Markers: `mock-both` answers "both", `mock-bpmn` answers "bpmn" even in the
+// workspace, `mock-route-garbage` answers text that is not JSON (the app falls back to its old path).
+function routeReply(user) {
+  const at = user.lastIndexOf('[REQUEST]\n');
+  const request = at >= 0 ? user.slice(at + 10) : user;
+  if (request.includes('mock-route-garbage')) return 'not json at all';
+  const talk = /\?|\b(explain|what|why|how|jelaskan|apa)\b/i.test(request) || /\bforms?\b/i.test(request);
+  const workspaceOpen = user.includes('Decisions workspace: open');
+  let kind = 'bpmn';
+  if (request.includes('mock-both')) kind = 'both';
+  else if (!request.includes('mock-bpmn') && (workspaceOpen || /\b(dmn|decisions?|decision tables?|rules?|rows?|columns?|tabel keputusan|aturan)\b/i.test(request))) kind = 'dmn';
+  return { intent: talk ? 'talk' : 'modify', kind, decisions: [] };
+}
+
 async function sendSlow(res, content) {
   res.writeHead(200, {
     'content-type': 'text/event-stream',
@@ -161,6 +176,7 @@ function seenFor(ns) {
 function kindOf(system) {
   if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('You design DMN decisions')) return 'dmn';
+  if (system.includes('route a modeling request')) return 'route';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
   if (system.includes('repair a BPMN RichGraph')) return 'repair';
@@ -459,6 +475,11 @@ const server = http.createServer(async (req, res) => {
     send(res, JSON.stringify(dmnReply(user)));
     return;
   }
+  if (kind === 'route') {
+    const reply = routeReply(user);
+    send(res, typeof reply === 'string' ? reply : JSON.stringify(reply));
+    return;
+  }
   if (system.includes('classify a user request')) {
     // A request about a form is "talk", as the router prompt says.
     const at = user.lastIndexOf('[REQUEST]\n');
@@ -477,6 +498,18 @@ const server = http.createServer(async (req, res) => {
       send(res, labels.length > 0
         ? `The form asks: ${labels.join('; ')}. Summary: ${summary} (from [FORMS])`
         : `No fields listed. Summary: ${summary} (from [FORMS])`);
+      return;
+    }
+    // `mock-decisions-echo`: answer from the [DECISIONS] block only, and name the block, so a test sees what reached the model.
+    if (user.includes('mock-decisions-echo')) {
+      const at = user.indexOf('\n\n[DECISIONS]\n');
+      const block = at < 0 ? '' : user.slice(at, user.indexOf('\n\n[QUESTION]'));
+      const names = [...block.matchAll(/^- "(.+?)":/gm)].map((match) => match[1]);
+      const rules = [...block.matchAll(/^\d+\. when .+$/gm)].map((match) => match[0]);
+      const selected = block.split('\n').find((line) => line.startsWith('Selected in the Decisions workspace')) ?? 'none';
+      send(res, names.length > 0
+        ? `Decisions: ${names.join('; ')}. Rules: ${rules.join(' / ') || 'not listed'}. ${selected} (from [DECISIONS])`
+        : 'No decisions listed (from [DECISIONS])');
       return;
     }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');

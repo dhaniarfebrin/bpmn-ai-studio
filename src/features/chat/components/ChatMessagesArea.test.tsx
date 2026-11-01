@@ -1,10 +1,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useAppStore } from '@/store/useAppStore';
 import type { ChatMessage } from '../types';
 import { ChatMessagesArea } from './ChatMessagesArea';
 
-beforeEach(() => useAppStore.setState({ locale: 'en' }));
+beforeEach(() => {
+  useAppStore.setState({ locale: 'en' });
+  useDmnStore.setState(useDmnStore.getInitialState());
+});
 afterEach(cleanup);
 
 const ref = { current: null };
@@ -90,5 +94,24 @@ describe('ChatMessagesArea', () => {
     expect(rows[0].textContent).toContain('ABC');
     expect(rows[0].textContent).toContain('+2');
     expect(rows[0].getAttribute('title')).toBe('A, B, C, D, E');
+  });
+
+  it('offers "View table" on a reply about a decision: opens the workspace on it', () => {
+    draw([{ role: 'assistant', display: 'Added the table.', payload: 'x', openDecision: 'fresh' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'View table' }));
+    expect(useDmnStore.getState()).toMatchObject({ workspaceOpen: true, focusId: 'fresh' });
+  });
+
+  it('with the workspace already open, "View table" opens the view in the editor', () => {
+    const open = vi.fn();
+    useDmnStore.setState({ workspaceOpen: true, api: { open, undo: vi.fn(), redo: vi.fn(), flush: vi.fn(), setDecisionId: vi.fn(), deselect: vi.fn() } });
+    draw([{ role: 'assistant', display: 'Changed the table.', payload: 'x', openDecision: 'risk' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'View table' }));
+    expect(open).toHaveBeenCalledWith('risk');
+  });
+
+  it('shows no "View table" on an ordinary reply', () => {
+    draw([{ role: 'assistant', display: 'Hi', payload: 'x' }]);
+    expect(screen.queryByRole('button', { name: 'View table' })).toBeNull();
   });
 });

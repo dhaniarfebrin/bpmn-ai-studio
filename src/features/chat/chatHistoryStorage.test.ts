@@ -73,4 +73,19 @@ describe('chat history storage', () => {
     expect(kept.selection).toEqual(['Review', 'HR']);
     for (const message of rest) expect(message).not.toHaveProperty('selection');
   });
+
+  it('keeps the decision a reply opens, and drops it from a user message or when it is not a text', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', openDecision: 'risk' },
+        { role: 'assistant', display: 'b', payload: 'b', openDecision: 3 },
+        { role: 'assistant', display: 'c', payload: 'c', openDecision: '' },
+        { role: 'user', display: 'd', payload: 'd', openDecision: 'risk' },
+      ]),
+    );
+    const [kept, ...rest] = loadChatMessages();
+    expect(kept.openDecision).toBe('risk');
+    for (const message of rest) expect(message).not.toHaveProperty('openDecision');
+  });
 });

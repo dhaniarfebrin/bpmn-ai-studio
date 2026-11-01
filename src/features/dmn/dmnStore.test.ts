@@ -112,3 +112,23 @@ describe('notices', () => {
     expect(useDmnStore.getState().notice).toBeNull();
   });
 });
+
+describe('selected', () => {
+  const item = { id: 'r2', kind: 'rule' as const, name: '', decisionName: 'Risk', row: 2 };
+
+  it('holds what the editor reports, and keeps the same array for the same items', () => {
+    useDmnStore.getState().setSelected([item]);
+    const first = useDmnStore.getState().selected;
+    expect(first).toEqual([item]);
+    useDmnStore.getState().setSelected([{ ...item }]);
+    expect(useDmnStore.getState().selected).toBe(first);
+  });
+
+  it('is forgotten when the editor goes away', () => {
+    const api = { open: vi.fn(), undo: vi.fn(), redo: vi.fn(), flush: vi.fn(), setDecisionId: vi.fn(), deselect: vi.fn() };
+    useDmnStore.getState().setApi(api);
+    useDmnStore.getState().setSelected([item]);
+    useDmnStore.getState().setApi(null);
+    expect(useDmnStore.getState().selected).toEqual([]);
+  });
+});

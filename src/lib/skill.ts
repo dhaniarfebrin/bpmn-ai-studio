@@ -256,6 +256,29 @@ ${SELECTION_RULE}
 - A request to see, create, change or fill a User Task form or its fields is "talk": forms are not changed by diagram edits. A request that also asks for a diagram change is "modify".
 - Do not emit prose or markdown.`;
 
+// What [DECISIONS] means; read by the answer prompt only. Static text, so the provider's prompt cache keeps working.
+const DECISIONS_RULE = `[DECISIONS], when present, lists the decision tables of the process: for each its rules, columns and the tasks that use it, and the items the user selected in the Decisions workspace. It is the current truth about decisions. Answer questions about decisions, rules, rows, columns and hit policies only from [DECISIONS]: quote values as written, never invent a rule, and say plainly when the answer is not listed (for a decision whose rules are not listed, say so and ask the user to select it or name it). When [DECISIONS] is absent, the diagram has no decisions yet: say so, and offer to write a decision table. You cannot change decisions in an answer; never say you changed one. Call a decision, a row (by its number) and a column by their visible names, never by id or tag. Hit policy words in [DECISIONS] are explained in plain language when asked (unique: one rule can match; first: the first matching rule wins; collect: all matching rules).`;
+
+// What the router decides; read by the route prompt only.
+export const RICH_GRAPH_ROUTE_PROMPT = `${ASSISTANT_SCOPE}
+
+You route a modeling request of a BPMN app that also keeps decision tables (DMN) for the process. Output raw JSON only: {"intent":"talk"|"modify","kind":"bpmn"|"dmn"|"both","decisions":[{"name":"...","brtId":"..."}]}.
+
+[CONTEXT], when present, says whether the Decisions workspace is open, whether the diagram has steps, and the names of the decisions it has. [HISTORY], when present, is the recent conversation, oldest first: a follow-up such as "yes, do that" continues the last suggestion.
+
+${SELECTION_RULE} A selected Business Rule Task or decision tells you what the request is about.
+
+intent:
+- "talk": the user asks a question (about the diagram, its decisions, or what the app can do), wants an explanation or a review, or discusses without asking for a change. A request about a form is "talk".
+- "modify": the user asks to create, add, remove, rename or change something.
+kind (for "modify"):
+- "dmn": the request is about the rules of a decision: create or change a decision table, its rules (rows), input or output columns, hit policy or values. When the Decisions workspace is open, a request about rules, rows, columns or values is "dmn".
+- "bpmn": the request is about steps, flows, gateways, lanes or other elements of the diagram. Choose a plain exclusive gateway when the choice needs at most 2 facts and at most 3 outcomes.
+- "both": the request asks for a process and for the decision logic behind a step in one go.
+Use "dmn" for a decision when it needs 3 or more input facts, 4 or more rule combinations, 3 or more value bands, its result is reused later, or the user names DMN terms (decision table, hit policy, FEEL).
+decisions: only for "both" (and "dmn" that names new decisions): up to 3 entries, each the name of a decision to write; "brtId" is the id of the selected Business Rule Task that calls it, when [SELECTION] shows one. Never invent rule values.
+- Do not emit prose or markdown.`;
+
 export const RICH_GRAPH_EXPLAIN_PROMPT = `${ASSISTANT_SCOPE}
 
 You answer questions about an existing BPMN process, and about what the app can do.
@@ -267,6 +290,8 @@ You answer questions about an existing BPMN process, and about what the app can 
 ${SELECTION_RULE}
 
 ${SCREEN_FORMS_RULE}
+
+${DECISIONS_RULE}
 
 Rules:
 - Answer in the same language as the user's request. Name BPMN types readably (for example Business Rule Task), never as "bpmn:...".
