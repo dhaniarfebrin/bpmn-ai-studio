@@ -90,11 +90,13 @@ export function useBpmnImport({
     ) => {
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
-      // The graph stored is the one the canvas draws, so a repair that changes an id reaches both.
-      const settled = settleGraph(source);
-      const filled = fillPlaceholders(settled.graph);
+      const filled = fillPlaceholders(source);
       const graph = filled.graph;
-      const target = filled.changed || settled.renamed ? undefined : builtTarget;
+      const target = filled.changed ? undefined : builtTarget;
+      // The canvas is drawn from `graph`, and its render reports the repairs it makes (the import banner), so it
+      // must get the graph as it came. What is stored is what that render makes of it, ids included.
+      const settled = settleGraph(graph, false);
+      const stored = settled.graph;
       const keepPositions = options.keepPositions === true && isArrangedByHand();
       const savedPositions = keepPositions ? captureCanvasPositions(modeler) : undefined;
       const previousXml = await readXml(modeler);
@@ -133,15 +135,15 @@ export function useBpmnImport({
       }
       // Only a successful render leaves a restore point.
       if (options.snapshot !== false) saveSnapshot(previousXml, previousGraph, label);
-      applied.commitGraph(graph);
+      applied.commitGraph(stored);
       applied.commitXml(await readXml(live));
       clearRedo();
       followTaskMoves(settled.taskMoves);
-      setRichGraph(graph);
+      setRichGraph(stored);
       clearCanvasDraft();
       // A fresh layout is the app's again, not the user's; kept positions stay the user's.
       if (!savedPositions) clearArrangedByHand();
-      await healIfDiverged(live, graph, applied, 'replace diagram');
+      await healIfDiverged(live, stored, applied, 'replace diagram');
     },
     [applied, clearRedo, ensureModelerTarget, getModeler, saveSnapshot, setRichGraph],
   );

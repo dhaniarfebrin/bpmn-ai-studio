@@ -87,8 +87,9 @@ export function useSnapshots({
   const applyRestoredState = useCallback(
     async (modeler: unknown, restored: Omit<RestorePoint, 'label'>, reason: string) => {
       // A restore point saved by an older build may hold a raw graph; its XML was drawn from the repaired one,
-      // so the graph put back must be the repaired one too.
-      const settled = settleGraph(restored.graph);
+      // so the graph put back must be the repaired one too. Only the stored graph is repaired: a render
+      // without XML still gets it as it came, and reports what it repairs.
+      const settled = settleGraph(restored.graph, false);
       const state = { ...restored, graph: settled.graph };
       const restoreOnto = async (target: unknown) => {
         const m = target as ModelerLike;
@@ -98,10 +99,10 @@ export function useSnapshots({
             await m.importXML(state.xml);
             restoredXml = true;
           } catch {
-            await renderToModeler(target, state.graph);
+            await renderToModeler(target, restored.graph);
           }
         } else {
-          await renderToModeler(target, state.graph);
+          await renderToModeler(target, restored.graph);
         }
         fitCanvas(m);
         const xml = await readXml(target);

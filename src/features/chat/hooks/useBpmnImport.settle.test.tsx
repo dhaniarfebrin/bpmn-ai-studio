@@ -27,7 +27,7 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe('useBpmnImport replaceDiagram stores what it draws', () => {
-  it('renders and stores the repaired ids, and moves the form of the renamed task', async () => {
+  it('stores and commits the repaired ids, draws from the graph as it came, and moves the form of the renamed task', async () => {
     saveForm(form([field('boxes')], 'pack_order'), 'Pack order');
     vi.mocked(readXml).mockResolvedValue('<xml/>');
     const noop = () => {};
@@ -54,9 +54,46 @@ describe('useBpmnImport replaceDiagram stores what it draws', () => {
     await result.current.replaceDiagram(colliding, 'Before template');
 
     const ids = (g: RichGraph) => g.elements.map((e) => e.id);
-    expect(ids(vi.mocked(renderToModeler).mock.calls[0][1])).toEqual(['pack_order_2']);
+    // The render repairs it (and reports it); the stored graph is what it draws.
+    expect(ids(vi.mocked(renderToModeler).mock.calls[0][1])).toEqual(['pack_order']);
     expect(ids(commitGraph.mock.calls[0][0])).toEqual(['pack_order_2']);
     expect(ids(setRichGraph.mock.calls[0][0])).toEqual(['pack_order_2']);
     expect(Object.keys(loadForms().forms)).toEqual(['pack_order_2']);
+  });
+
+  it('renders the graph as it came, so the render still reports what it repairs, and stores the repaired one', async () => {
+    vi.mocked(readXml).mockResolvedValue('<xml/>');
+    const noop = () => {};
+    const setRichGraph = vi.fn();
+    const { result } = renderHook(() =>
+      useBpmnImport({
+        getModeler: () => ({}) as BpmnModeler,
+        setBpmnImporter: noop,
+        applied: { graph: () => null, xml: () => null, commitApplied: vi.fn(), commitGraph: vi.fn(), commitXml: vi.fn() },
+        saveSnapshot: noop,
+        clearRedo: noop,
+        setRichGraph,
+        requestConfirmation: async () => true,
+        updateMessages: noop,
+        notifyCompletion: noop,
+        setError: noop,
+        setRenderError: noop,
+        setLastFailedInput: noop,
+        setCompletion: noop,
+      }),
+    );
+    // A send task that points at a signal: the repair removes the link and the import banner says so.
+    const wrongKind: RichGraph = {
+      ...colliding,
+      messages: undefined,
+      signals: [{ id: 'sig', name: 'Sig' }],
+      elements: [{ id: 'notify', type: 'bpmn:SendTask', name: 'Notify', laneId: 'L1', ref: 'sig' }],
+    };
+
+    await result.current.replaceDiagram(wrongKind, 'Before import');
+
+    // buildDiagramXml repairs and reports it; a graph repaired beforehand would report nothing.
+    expect(vi.mocked(renderToModeler).mock.calls[0][1].elements[0].ref).toBe('sig');
+    expect(setRichGraph.mock.calls[0][0].elements[0].ref).toBeUndefined();
   });
 });

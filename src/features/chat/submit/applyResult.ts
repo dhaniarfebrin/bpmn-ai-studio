@@ -17,7 +17,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { releaseHeldEngineLossy } from '@/lib/engineLossy';
-import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
+import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
   markProgrammaticCanvasXml,
@@ -316,7 +316,7 @@ export async function applyResult(
 
   // The incremental path leaves the list as it was, so it takes every note; a full render has set the
   // semantic ones itself and only lacks the repairs.
-  const notes = incrementalApplied ? syncWarnings : canvasReplaced ? normalizeNotes : [];
+  const notes = incrementalApplied ? syncWarnings : canvasReplaced ? collapseRepeats(normalizeNotes) : [];
   if (notes.length > 0) {
     const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
     setBpmnImportWarnings([

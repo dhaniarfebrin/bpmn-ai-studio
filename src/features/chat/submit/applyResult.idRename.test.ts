@@ -209,4 +209,30 @@ describe('applyResult stores what the canvas shows', () => {
     const stored = vi.mocked(sync.setRichGraph).mock.calls[0][0];
     expect(taskIds(stored)).toEqual(['pack_order_2']);
   });
+
+  it('shows the same repair once with its count on a full render', async () => {
+    const { ctx, sync } = setup(null);
+    const send = (id: string) => ({ id, type: 'bpmn:SendTask' as const, name: 'Notify', laneId: 'Lane_1', ref: 'sig' });
+    const result = colliding({
+      messages: undefined,
+      signals: [{ id: 'sig', name: 'Sig' }],
+      elements: [
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start', laneId: 'Lane_1' },
+        send('n1'),
+        send('n2'),
+        { id: 'end', type: 'bpmn:EndEvent', name: 'End', laneId: 'Lane_1' },
+      ],
+      flows: [
+        { id: 'f1', from: 'start', to: 'n1', kind: 'sequence' },
+        { id: 'f2', from: 'n1', to: 'n2', kind: 'sequence' },
+        { id: 'f3', from: 'n2', to: 'end', kind: 'sequence' },
+      ],
+    });
+
+    await applyResult(ctx, { prompt: 'make', baseGraph: null, result }, sync);
+
+    const warnings = useAppStore.getState().bpmnImportWarnings;
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/\(×2\)$/);
+  });
 });
