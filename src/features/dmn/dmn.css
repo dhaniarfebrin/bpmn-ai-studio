@@ -1,0 +1,545 @@
+/* Decisions workspace (dm-): a second mode on the same canvas, like the form workspace (forms.css, fw-). One card
+   holds dmn-js; the pills and the info card around it are the app's, on the shared tokens (src/index.css) and
+   primitives (styles/float.css).
+
+   Watermark rule (bpmn.io licence): the dmn-js card has no z-index, no transform and no filter, and nothing of the
+   app is placed over its bottom right corner, so the logo dmn-js draws there stays on top and fully visible. */
+
+/* ---------- The diagram yields ---------- */
+.bpmn-root[data-dmn-mode='true'] .canvas-area .djs-container {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--t-card) ease,
+    visibility 0s linear var(--t-card);
+}
+.bpmn-root[data-dmn-mode='true'] :is(.view-cluster, .props-card, .canvas-hint) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The bpmn-js watermark belongs to the hidden diagram: dmn-js draws its own in the card. Two would stack up there. */
+.bpmn-root[data-dmn-mode='true'] .canvas-area .bjs-container .bjs-powered-by {
+  visibility: hidden;
+}
+:root[data-dmn-mode='true'] [data-testid='app-header'] {
+  visibility: hidden;
+}
+/* The info card sits where the properties card does: the toasts keep left of it. */
+.app-main .bpmn-root[data-dmn-mode='true'] {
+  --right-inset: 0px;
+}
+@media (min-width: 80rem) {
+  .app-main .bpmn-root[data-dmn-mode='true'] {
+    --right-inset: calc(var(--right-w) + var(--gap));
+  }
+}
+
+/* ---------- Layout ---------- */
+.dm-root {
+  /* Left of the card: clear of the Assistant's folded pill, or of the Assistant when it is open. */
+  --dm-left: calc(var(--edge) + 236px);
+  --dm-right: var(--edge);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  outline: none;
+}
+@media (min-width: 64rem) {
+  .app-main:has(.assistant-dock[data-open='true']) .dm-root {
+    --dm-left: calc(var(--edge) + var(--left-w) + var(--gap));
+  }
+}
+@media (min-width: 80rem) {
+  .dm-root {
+    --dm-right: calc(var(--edge) + var(--right-w) + var(--gap));
+  }
+}
+/* Without a document there is no info card: the card takes its room. */
+.dm-root[data-empty] {
+  --dm-right: var(--edge);
+}
+@keyframes dm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.dm-tl,
+.dm-tr {
+  position: absolute;
+  top: var(--edge);
+  z-index: 46;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  animation: dm-in var(--t-card) var(--ease);
+}
+.dm-tl {
+  left: var(--edge);
+}
+.dm-tr {
+  right: var(--edge);
+}
+.dm-tl .fl-pill,
+.dm-tr .fl-pill {
+  height: 40px;
+}
+/* The folded Ask AI pill (the assistant dock, z-index 20) would cut the first rows of the picker, and .bpmn-root
+   isolates the whole workspace below the dock. While the menu is open, let the workspace take part in the dock's
+   stacking order and lift it over (same as the step menu of the form workspace). */
+.bpmn-root:has(.dm-tl .dm-menu) {
+  isolation: auto;
+}
+.dm-root:has(.dm-tl .dm-menu) {
+  z-index: 21;
+}
+
+.dm-card {
+  position: absolute;
+  top: var(--top);
+  bottom: var(--edge);
+  left: var(--dm-left);
+  right: var(--dm-right);
+  pointer-events: auto;
+}
+.dm-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.dm-loading {
+  margin: auto;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+
+.dm-info {
+  position: absolute;
+  top: var(--top);
+  right: var(--edge);
+  bottom: var(--edge);
+  z-index: 20;
+  display: none;
+  width: var(--right-w);
+  pointer-events: auto;
+  animation: dm-in var(--t-card) var(--ease);
+}
+@media (min-width: 80rem) {
+  .dm-info {
+    display: flex;
+  }
+}
+
+/* ---------- Pills ---------- */
+.dm-pick {
+  gap: 10px;
+}
+.dm-pick-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.15;
+  text-align: left;
+}
+.dm-pick-text b {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dm-pick-text span {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.dm-seg {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.dm-seg > button {
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+.dm-seg > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.dm-seg > button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.dm-done {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 14px;
+  box-shadow: var(--sh-pill);
+}
+.dm-banner {
+  position: absolute;
+  top: calc(var(--top) + 10px);
+  right: calc(var(--dm-right) + 12px);
+  z-index: 30;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--warn);
+  pointer-events: none;
+}
+
+/* ---------- Tiles and menus ---------- */
+.dm-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--hair);
+  color: var(--text-2);
+}
+.dm-tile.sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+.dm-tile.lg {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border-color: rgba(99, 102, 241, 0.25);
+  color: var(--accent);
+}
+.dm-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  width: 300px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-nested);
+  box-shadow: var(--sh-pop);
+}
+.dm-menu-right {
+  left: auto;
+  right: 0;
+}
+.dm-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.dm-menu button:hover,
+.dm-menu button[aria-current='true'] {
+  background: var(--surface-2);
+}
+.dm-menu button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.dm-menu-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.dm-menu-text span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.dm-menu-label {
+  padding: 8px 8px 4px;
+}
+.dm-menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hair);
+}
+.dm-menu button.dm-menu-new {
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.dm-issue {
+  padding: 7px 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* ---------- Empty and error states ---------- */
+.dm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+}
+.dm-empty p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.dm-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.dm-outline {
+  border: 1px solid var(--hair-2);
+}
+
+/* ---------- Info card ---------- */
+.dm-info-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px;
+}
+.dm-info-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-info-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.dm-sec {
+  padding: 14px 18px;
+  border-top: 1px solid var(--hair);
+}
+.dm-sec h3 {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.dm-sec p,
+.dm-sec li {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.dm-sec ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dm-facts {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.dm-facts dt {
+  color: var(--text-3);
+}
+.dm-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dm-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dm-id code,
+.dm-sec code {
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  color: var(--text);
+}
+.dm-mini {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--text-3);
+}
+.dm-id-input {
+  height: 32px;
+  padding: 0 4px 0 10px;
+  gap: 2px;
+}
+.dm-id-input[data-invalid='true'] {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.dm-id-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  color: inherit;
+}
+.dm-id-error {
+  margin: 6px 0 0 !important;
+  color: var(--danger) !important;
+}
+.dm-warn {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--warn-soft);
+  border: 1px solid rgba(180, 83, 9, 0.18);
+  border-radius: var(--r-ctl);
+}
+.dm-warn p {
+  margin: 0 0 8px;
+  color: var(--warn);
+}
+.dm-warn-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.dm-warn-actions .fl-btn {
+  height: 28px;
+}
+.dm-links li {
+  display: flex;
+}
+.dm-user {
+  align-items: center;
+  gap: 8px;
+}
+.dm-user svg {
+  flex: none;
+  color: var(--text-3);
+}
+.dm-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.dm-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dm-link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+.dm-link svg {
+  flex: none;
+  color: var(--text-3);
+}
+.dm-action {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  margin-bottom: 2px;
+}
+
+/* ---------- dmn-js in the Studio Float skin ---------- */
+.dm-card .bio-theme-parent {
+  --bio-surface: var(--surface);
+  --bio-surface-subtle: var(--surface-2);
+  --bio-surface-medium: var(--surface-3);
+  --bio-text: var(--text);
+  --bio-text-subtle: var(--text-2);
+  --bio-text-subtlest: var(--text-3);
+  --bio-border: var(--hair-2);
+  --bio-primary: var(--accent);
+  --bio-primary-hover: #4338ca;
+  --bio-focus: var(--accent-2);
+  --bio-focus-ring: var(--accent-ring);
+  --bio-canvas-accent: var(--accent-2);
+  --bio-radius-sm: 6px;
+  --bio-radius-md: 8px;
+  --bio-radius-lg: 10px;
+}
+.dm-card :is(.dmn-decision-table-container, .dmn-literal-expression-container, .dmn-boxed-expression-container) {
+  --decision-table-font-family: inherit;
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dm-tl,
+  .dm-tr,
+  .dm-info {
+    animation: none;
+  }
+}
+
+/* dmn-js keeps "View DRD" in the top left of a table or expression: the app leaves that corner to it. It only takes
+   the look of the other controls. */
+.dm-card .view-drd {
+  margin-bottom: 0;
+  padding: 12px 0 0 14px;
+}
+.dm-card .view-drd .view-drd-button {
+  padding: 6px 12px;
+  border-radius: var(--r-ctl);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.dm-card .view-drd .view-drd-button:hover {
+  color: var(--text);
+}

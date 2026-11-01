@@ -1,0 +1,297 @@
+import { useEffect, useRef, useState } from 'react';
+import camundaDescriptor from 'camunda-dmn-moddle/resources/camunda.json' with { type: 'json' };
+import zeebeDescriptor from 'zeebe-dmn-moddle/resources/zeebe.json' with { type: 'json' };
+import { useAppStore } from '@/store/useAppStore';
+import { useT } from '@/i18n';
+import { decisionUsers, removedIds, retargetReferences } from './decisionUsage';
+import { currentDmnTarget, useDmnStore, type DmnViewItem, type DmnViewType } from './dmnStore';
+// dmn-js brings its own stylesheets; diagram-js.css is already loaded with bpmn-js (same diagram-js).
+import 'dmn-js/dist/assets/dmn-js-shared.css';
+import 'dmn-js/dist/assets/dmn-js-drd.css';
+import 'dmn-js/dist/assets/dmn-js-decision-table.css';
+import 'dmn-js/dist/assets/dmn-js-decision-table-controls.css';
+import 'dmn-js/dist/assets/dmn-js-literal-expression.css';
+import 'dmn-js/dist/assets/dmn-js-boxed-expression.css';
+import 'dmn-js/dist/assets/dmn-js-boxed-expression-controls.css';
+import 'dmn-js/dist/assets/dmn-font/css/dmn-embedded.css';
+
+const SAVE_DELAY_MS = 500;
+
+/** The parts of dmn-js (and of the moddle elements it hands out) this editor reads. */
+interface Element {
+  $type: string;
+  id?: string;
+  name?: string;
+  decisionLogic?: { $type?: string; hitPolicy?: string; rule?: unknown[] };
+}
+interface View {
+  type: DmnViewType;
+  element: Element;
+}
+interface Viewer {
+  get(name: string, strict?: boolean): unknown;
+  on(event: string, callback: (event: unknown) => void): void;
+}
+interface Stack {
+  undo(): void;
+  redo(): void;
+  canUndo(): boolean;
+  canRedo(): boolean;
+}
+// The ambient declaration of dmn-js (src/types/dmn-js.d.ts) is minimal; this is the slice the editor reads.
+interface Modeler {
+  importXML(xml: string): Promise<unknown>;
+  saveXML(options: { format: boolean }): Promise<{ xml: string }>;
+  getDefinitions(): { drgElement?: Element[] } | undefined;
+  getViews(): View[];
+  getActiveView(): View | undefined;
+  getActiveViewer(): Viewer | undefined;
+  open(view: View): Promise<unknown>;
+  on<E = unknown>(event: string, callback: (event: E) => void): void;
+  destroy(): void;
+}
+
+const moddleExtensions = (target: 'none' | 'c7' | 'c8') =>
+  target === 'c7' ? { camunda: camundaDescriptor } : target === 'c8' ? { zeebe: zeebeDescriptor } : undefined;
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+function viewItem(view: View): DmnViewItem {
+  const { element } = view;
+  const logic = element.decisionLogic;
+  return {
+    id: view.type === 'drd' ? 'drd' : (element.id ?? ''),
+    type: view.type,
+    name: element.name ?? '',
+    ...(view.type === 'decisionTable'
+      ? { rules: logic?.rule?.length ?? 0, hitPolicy: logic?.hitPolicy ?? 'UNIQUE' }
+      : {}),
+  };
+}
+
+const activeStack = (modeler: Modeler | null) =>
+  modeler?.getActiveViewer()?.get('commandStack', false) as Stack | undefined;
+
+const decisionMap = (modeler: Modeler) =>
+  new Map(
+    (modeler.getDefinitions()?.drgElement ?? [])
+      .filter((element) => element.$type === 'dmn:Decision' && element.id)
+      .map((element) => [element.id as string, element.name ?? ''] as const),
+  );
+
+/** Tells the store what the modeler can open and whether undo and redo have anything to do. */
+function reportState(modeler: Modeler) {
+  const stack = activeStack(modeler);
+  const active = modeler.getActiveView();
+  useDmnStore.getState().setEditorState({
+    views: modeler.getViews().map(viewItem),
+    activeId: active ? viewItem(active).id : null,
+    canUndo: stack?.canUndo() ?? false,
+    canRedo: stack?.canRedo() ?? false,
+  });
+}
+
+/**
+ * Owns the dmn-js modeler of the Decisions workspace: loads dmn-js on first mount (its own chunk), shows the stored
+ * document, writes every change back (debounced), reports what it can open to the store, and is destroyed when the
+ * workspace closes. It binds no keyboard: the workspace handles undo and redo, and Escape leaves the workspace.
+ */
+export default function DmnEditor() {
+  const t = useT();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const modelerRef = useRef<Modeler | null>(null);
+  const importedRef = useRef(-1);
+  // Ids and names of the decisions as last seen: a decision missing from the next look was deleted.
+  const knownRef = useRef(new Map<string, string>());
+  const [ready, setReady] = useState(false);
+  const revision = useDmnStore((s) => s.revision);
+
+  useEffect(() => {
+    let disposed = false;
+    let dirty = false;
+    let renaming = false;
+    let timer: number | undefined;
+    let observer: ResizeObserver | undefined;
+
+    const store = () => useDmnStore.getState();
+    const refresh = () => {
+      if (modelerRef.current) reportState(modelerRef.current);
+    };
+
+    const save = async (): Promise<string | null> => {
+      const modeler = modelerRef.current;
+      if (!dirty || !modeler) return null;
+      dirty = false;
+      try {
+        const { xml } = await modeler.saveXML({ format: true });
+        if (!store().commitEdit(xml)) dirty = true;
+        return xml;
+      } catch (err) {
+        dirty = true;
+        store().setNotice({ tone: 'error', text: t('dmn.save.failed'), body: messageOf(err) });
+        return null;
+      }
+    };
+
+    // A decision deleted in the diagram while Business Rule Tasks link to it: say so and offer Undo (no rewrite).
+    const watchRemovals = (modeler: Modeler, viewer: Viewer | undefined) => {
+      const now = decisionMap(modeler);
+      const known = knownRef.current;
+      const gone = renaming ? [] : removedIds(known.keys(), now.keys());
+      knownRef.current = now;
+      if (gone.length === 0) return;
+      const graph = useAppStore.getState().richGraph;
+      const used = gone.filter((id) => decisionUsers(graph, id).length > 0);
+      if (used.length === 0) return;
+      const users = new Set(used.flatMap((id) => decisionUsers(graph, id).map((user) => user.id)));
+      const stack = viewer?.get('commandStack', false) as Stack | undefined;
+      store().setRemoved({
+        text: t(users.size === 1 ? 'dmn.removed.one' : 'dmn.removed.other', {
+          name: used.map((id) => known.get(id) || id).join(', '),
+          n: users.size,
+        }),
+        undo: () => stack?.undo(),
+      });
+    };
+
+    const onChange = (modeler: Modeler, viewer: Viewer) => {
+      dirty = true;
+      refresh();
+      watchRemovals(modeler, viewer);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void save(), SAVE_DELAY_MS);
+    };
+
+    void import('dmn-js/lib/Modeler')
+      .then(({ default: Dmn }) => {
+        const host = hostRef.current;
+        if (disposed || !host) return;
+        const modeler = new Dmn({
+          container: host,
+          moddleExtensions: moddleExtensions(currentDmnTarget()),
+        }) as unknown as Modeler;
+        modelerRef.current = modeler;
+        modeler.on('views.changed', refresh);
+        modeler.on<{ viewer: Viewer }>('viewer.created', ({ viewer }) => {
+          viewer.on('commandStack.changed', () => onChange(modeler, viewer));
+        });
+        // dmn-js does not fit the diagram of requirements to its card: do it once it is drawn.
+        modeler.on<{ view: View; error: unknown }>('import.render.complete', ({ view, error }) => {
+          if (error || view.type !== 'drd') return;
+          const canvas = modeler.getActiveViewer()?.get('canvas', false) as
+            | { zoom(level: string, center?: string): void }
+            | undefined;
+          canvas?.zoom('fit-viewport', 'auto');
+        });
+        // The card changes width when the Assistant opens or the window resizes: the diagram needs to know.
+        if (typeof ResizeObserver !== 'undefined') {
+          observer = new ResizeObserver(() =>
+            (modeler.getActiveViewer()?.get('canvas', false) as { resized(): void } | undefined)?.resized(),
+          );
+          observer.observe(host);
+        }
+        store().setApi({
+          open: (id) => {
+            const view = modeler
+              .getViews()
+              .find((v) => (id === 'drd' ? v.type === 'drd' : v.element.id === id));
+            if (view) void modeler.open(view).catch(() => undefined);
+          },
+          undo: () => activeStack(modeler)?.undo(),
+          redo: () => activeStack(modeler)?.redo(),
+          flush: async () => {
+            window.clearTimeout(timer);
+            return save();
+          },
+          setDecisionId: (id) => {
+            const view = modeler.getActiveView();
+            const viewer = modeler.getActiveViewer();
+            const modeling = viewer?.get('modeling', false) as
+              | { editDecisionTableId?(id: string): void; editDecisionId?(id: string): void }
+              | undefined;
+            if (!view || !modeling || (view.type !== 'decisionTable' && view.type !== 'literalExpression')) return false;
+            const from = view.element.id ?? '';
+            renaming = true;
+            try {
+              if (view.type === 'decisionTable') modeling.editDecisionTableId?.(id);
+              else modeling.editDecisionId?.(id);
+            } finally {
+              renaming = false;
+            }
+            retargetReferences(modeler.getDefinitions()?.drgElement, from, id);
+            knownRef.current = decisionMap(modeler);
+            dirty = true;
+            refresh();
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => void save(), SAVE_DELAY_MS);
+            return true;
+          },
+        });
+        setReady(true);
+      })
+      .catch((err: unknown) => {
+        if (!disposed) store().setLoadError(messageOf(err));
+      });
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      observer?.disconnect();
+      const modeler = modelerRef.current;
+      modelerRef.current = null;
+      store().setApi(null);
+      store().setEditorState({ views: [], activeId: null, canUndo: false, canRedo: false });
+      if (!modeler) return;
+      const destroy = () => {
+        try {
+          modeler.destroy();
+        } catch {
+          // Already torn down.
+        }
+      };
+      // Edits not written yet are written before the modeler goes.
+      if (dirty) {
+        void modeler
+          .saveXML({ format: true })
+          .then(({ xml }) => useDmnStore.getState().commitEdit(xml))
+          .catch(() => undefined)
+          .finally(destroy);
+      } else destroy();
+    };
+    // The modeler is created once; the document it shows is imported by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Show the stored document: on mount, and again whenever it was replaced from outside (import, new decision, undo).
+  useEffect(() => {
+    const modeler = modelerRef.current;
+    if (!ready || !modeler || importedRef.current === revision) return;
+    importedRef.current = revision;
+    const { xml, focusId } = useDmnStore.getState();
+    if (!xml) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        await modeler.importXML(xml);
+        if (cancelled) return;
+        useDmnStore.getState().setLoadError(null);
+        const focus = focusId ? modeler.getViews().find((v) => v.element.id === focusId) : undefined;
+        if (focus) await modeler.open(focus);
+        knownRef.current = decisionMap(modeler);
+        reportState(modeler);
+      } catch (err) {
+        if (!cancelled) useDmnStore.getState().setLoadError(messageOf(err));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, revision]);
+
+  return (
+    <>
+      <div ref={hostRef} className="dm-host" data-testid="dmn-host" data-status={ready ? 'ready' : 'loading'} />
+      {!ready && <div className="dm-loading">{t('dmn.ws.loading')}</div>}
+    </>
+  );
+}

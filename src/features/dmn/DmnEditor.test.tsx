@@ -1,0 +1,219 @@
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
+import { getTemplate } from '@/features/chat/templates';
+import { linkDecision } from '@/lib/dmn/decisionLink';
+import { resetPageState } from '@/lib/workspace';
+import { useAppStore } from '@/store/useAppStore';
+
+const fake = vi.hoisted(() => {
+  type Handler = (event: never) => void;
+  class FakeModeler {
+    static instances: FakeModeler[] = [];
+    options: Record<string, unknown>;
+    handlers = new Map<string, Handler[]>();
+    imported: string[] = [];
+    destroyed = false;
+    saved = '<definitions id="edited"/>';
+    stackHandlers: (() => void)[] = [];
+    undone = 0;
+    views = [
+      { type: 'drd', element: { $type: 'dmn:Definitions', id: 'defs', name: 'Defs' } },
+      {
+        type: 'decisionTable',
+        element: { $type: 'dmn:Decision', id: 'risk', name: 'Risk', decisionLogic: { hitPolicy: 'FIRST', rule: [{}, {}] } },
+      },
+    ];
+    active: (typeof this.views)[number] | undefined;
+    drgElement = [{ $type: 'dmn:Decision', id: 'risk', name: 'Risk' }];
+    viewer = {
+      get: (name: string) => (name === 'commandStack' ? { undo: () => (this.undone += 1), redo: () => {}, canUndo: () => true, canRedo: () => false } : undefined),
+      on: (event: string, cb: () => void) => {
+        if (event === 'commandStack.changed') this.stackHandlers.push(cb);
+      },
+    };
+    constructor(options: Record<string, unknown>) {
+      this.options = options;
+      FakeModeler.instances.push(this);
+    }
+    on(event: string, cb: Handler) {
+      this.handlers.set(event, [...(this.handlers.get(event) ?? []), cb]);
+    }
+    emit(event: string, data: unknown = {}) {
+      this.handlers.get(event)?.forEach((cb) => cb(data as never));
+    }
+    async importXML(xml: string) {
+      this.imported.push(xml);
+      this.emit('viewer.created', { viewer: this.viewer });
+      this.active = this.views[0];
+      this.emit('views.changed');
+      return { warnings: [] };
+    }
+    async open(view: (typeof this.views)[number]) {
+      this.active = view;
+      this.emit('views.changed');
+    }
+    async saveXML() {
+      return { xml: this.saved };
+    }
+    getDefinitions() {
+      return { drgElement: this.drgElement };
+    }
+    getViews() {
+      return this.views;
+    }
+    getActiveView() {
+      return this.active;
+    }
+    getActiveViewer() {
+      return this.viewer;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+  }
+  return { FakeModeler };
+});
+vi.mock('dmn-js/lib/Modeler', () => ({ default: fake.FakeModeler }));
+vi.mock('dmn-js/dist/assets/dmn-js-shared.css', () => ({}));
+
+import DmnEditor from './DmnEditor';
+import { useDmnStore } from './dmnStore';
+
+const XML = '<definitions id="d"><decision id="risk" name="Risk"/></definitions>';
+const modeler = () => fake.FakeModeler.instances.at(-1)!;
+
+beforeEach(() => {
+  localStorage.clear();
+  resetPageState();
+  fake.FakeModeler.instances.length = 0;
+  useAppStore.setState({ richGraph: null });
+  useDmnStore.setState(useDmnStore.getInitialState());
+  saveDmn(XML, 'none');
+  useDmnStore.getState().reload();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const mount = async () => {
+  const view = render(<DmnEditor />);
+  await waitFor(() => expect(modeler()?.imported.length).toBe(1));
+  return view;
+};
+
+describe('DmnEditor', () => {
+  it('mounts dmn-js in its own host, binds no keyboard, and shows the stored document', async () => {
+    const { getByTestId } = await mount();
+    const { options } = modeler();
+    expect(options.container).toBe(getByTestId('dmn-host'));
+    expect(Object.keys(options).filter((key) => /keyboard/i.test(key))).toEqual([]);
+    expect(options.common).toBeUndefined();
+    expect(modeler().imported[0]).toBe(XML);
+    await waitFor(() => expect(getByTestId('dmn-host').dataset.status).toBe('ready'));
+  });
+
+  it('gives the camunda package to a Camunda 7 document and nothing to plain DMN', async () => {
+    cleanup();
+    fake.FakeModeler.instances.length = 0;
+    saveDmn(XML, 'c7');
+    useDmnStore.getState().reload();
+    await mount();
+    expect(Object.keys(modeler().options.moddleExtensions as object)).toEqual(['camunda']);
+  });
+
+  it('tells the store what can be opened', async () => {
+    await mount();
+    await waitFor(() => expect(useDmnStore.getState().views).toHaveLength(2));
+    expect(useDmnStore.getState().views).toEqual([
+      { id: 'drd', type: 'drd', name: 'Defs' },
+      { id: 'risk', type: 'decisionTable', name: 'Risk', rules: 2, hitPolicy: 'FIRST' },
+    ]);
+    expect(useDmnStore.getState().activeId).toBe('drd');
+    expect(useDmnStore.getState().api).not.toBeNull();
+  });
+
+  it('opens a view on request', async () => {
+    await mount();
+    await act(async () => useDmnStore.getState().api!.open('risk'));
+    expect(useDmnStore.getState().activeId).toBe('risk');
+  });
+
+  it('writes a change to storage after a short pause', async () => {
+    await mount();
+    vi.useFakeTimers();
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    expect(loadDmn()?.xml).toBe(XML);
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(loadDmn()?.xml).toBe('<definitions id="edited"/>');
+    expect(useDmnStore.getState().xml).toBe('<definitions id="edited"/>');
+  });
+
+  it('writes pending edits before the modeler goes, and destroys it', async () => {
+    const { unmount } = await mount();
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    unmount();
+    await waitFor(() => expect(modeler().destroyed).toBe(true));
+    expect(loadDmn()?.xml).toBe('<definitions id="edited"/>');
+    expect(useDmnStore.getState().api).toBeNull();
+  });
+
+  it('destroys the modeler on unmount without edits', async () => {
+    const { unmount } = await mount();
+    unmount();
+    await waitFor(() => expect(modeler().destroyed).toBe(true));
+    expect(loadDmn()?.xml).toBe(XML);
+  });
+
+  it('shows the document again when it was replaced from outside', async () => {
+    await mount();
+    act(() => {
+      useDmnStore.getState().replaceXml('<definitions id="other"><decision id="risk"/></definitions>', 'none', 'risk');
+    });
+    await waitFor(() => expect(modeler().imported).toHaveLength(2));
+    expect(modeler().imported[1]).toContain('id="other"');
+    await waitFor(() => expect(useDmnStore.getState().activeId).toBe('risk'));
+  });
+
+  it('does not show the document again after its own save', async () => {
+    await mount();
+    vi.useFakeTimers();
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    await act(async () => vi.advanceTimersByTimeAsync(600));
+    expect(modeler().imported).toHaveLength(1);
+  });
+
+  it('flush writes at once and says what it wrote', async () => {
+    await mount();
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    await expect(useDmnStore.getState().api!.flush()).resolves.toBe('<definitions id="edited"/>');
+    await expect(useDmnStore.getState().api!.flush()).resolves.toBeNull();
+  });
+
+  it('offers Undo when a decision that a task uses is deleted in the diagram', async () => {
+    const base = { ...getTemplate('leave-request', 'en'), target: 'none' as const };
+    const task = base.elements.find((e) => e.type === 'bpmn:UserTask')!;
+    const converted = { ...base, elements: base.elements.map((e) => (e.id === task.id ? { ...e, type: 'bpmn:BusinessRuleTask' as const, name: 'Check risk' } : e)) };
+    const linked = linkDecision(converted, task.id, { decisionId: 'risk' });
+    if (!linked.ok) throw new Error('link failed');
+    useAppStore.setState({ richGraph: linked.graph });
+    await mount();
+    await waitFor(() => expect(useDmnStore.getState().views).toHaveLength(2));
+
+    modeler().drgElement = [];
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    const removed = useDmnStore.getState().removed!;
+    expect(removed.text).toContain('Risk');
+    removed.undo();
+    expect(modeler().undone).toBe(1);
+  });
+
+  it('stays quiet when the deleted decision is not used', async () => {
+    await mount();
+    await waitFor(() => expect(useDmnStore.getState().views).toHaveLength(2));
+    modeler().drgElement = [];
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    expect(useDmnStore.getState().removed).toBeNull();
+  });
+});

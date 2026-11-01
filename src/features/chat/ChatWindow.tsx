@@ -6,6 +6,7 @@ import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { CompletionToast } from './components/CompletionToast';
 import { Notice } from '@/components/notices';
+import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
 import { formatCost } from '@/lib/modelPricing';
@@ -32,7 +33,10 @@ export function ChatWindow() {
     inputRef.current?.focus();
   }, [state.isLoading, assistantBusy]);
   const hasGraph = useAppStore((store) => store.richGraph !== null);
-  const emptyStart = !hasGraph && state.messages.length === 0;
+  // Decisions are a start too: the examples and the forced-open sheet of an empty first run would cover the
+  // Decisions workspace, or tell someone who has decisions to start from nothing.
+  const hasDecisions = useDmnStore((store) => store.workspaceOpen || store.count > 0);
+  const emptyStart = !hasGraph && state.messages.length === 0 && !hasDecisions;
   const sheet = useAssistantSheet({
     emptyStart,
     replies: state.messages.filter((message) => message.role === 'assistant').length,

@@ -9,11 +9,13 @@ import {
   MessageSquare,
   PanelRight,
   Settings,
+  Table2,
   Upload,
 } from 'lucide-react';
 import { IssuesChip } from '@/components/IssuesChip';
 import { EngineTarget } from '@/features/bpmn/EngineTarget';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -32,6 +34,38 @@ interface TopBarProps {
 
 function Label({ children }: { children: ReactNode }) {
   return <span className="hidden lg:inline">{children}</span>;
+}
+
+// Opens the Decisions workspace; the badge counts the decisions of this diagram.
+function DecisionsButton() {
+  const t = useT();
+  const count = useDmnStore((state) => state.count);
+  const open = useDmnStore((state) => state.workspaceOpen);
+  useEffect(() => {
+    useDmnStore.getState().reload();
+  }, []);
+  const title = count === 0 ? t('dmn.topbar.decisions.new') : t('dmn.topbar.decisions.title');
+  return (
+    <button
+      type="button"
+      onClick={() => useDmnStore.getState().openWorkspace()}
+      className={`fl-btn ${open ? 'on' : ''}`}
+      title={title}
+      aria-label={t('dmn.topbar.decisions')}
+      data-testid="decisions-button"
+    >
+      <Table2 className={ICON} />
+      <Label>{t('dmn.topbar.decisions')}</Label>
+      {count > 0 && (
+        <span
+          className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-soft)] px-[5px] text-[11.5px] font-semibold leading-none text-[var(--accent)]"
+          data-testid="decisions-count"
+        >
+          {count}
+        </span>
+      )}
+    </button>
+  );
 }
 
 function Divider() {
@@ -57,6 +91,7 @@ function ExportMenu() {
   const { canvasActions, canvasReady } = useBpmnModeler();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const hasDecisions = useDmnStore((state) => state.xml !== null);
 
   useEffect(() => {
     if (!open) return;
@@ -75,9 +110,16 @@ function ExportMenu() {
   }, [open]);
 
   const items = [
-    { label: t('canvas.exportBpmn'), icon: FileCode2, run: canvasActions.exportBpmn },
-    { label: t('canvas.exportSvg'), icon: FileImage, run: canvasActions.exportSvg },
-    { label: t('canvas.exportPng'), icon: ImageDown, run: canvasActions.exportPng },
+    { label: t('canvas.exportBpmn'), icon: FileCode2, run: canvasActions.exportBpmn, disabled: false },
+    { label: t('canvas.exportSvg'), icon: FileImage, run: canvasActions.exportSvg, disabled: false },
+    { label: t('canvas.exportPng'), icon: ImageDown, run: canvasActions.exportPng, disabled: false },
+    {
+      label: t('dmn.export'),
+      icon: Table2,
+      // dmn-moddle loads when decisions are exported, not with the top bar.
+      run: () => import('@/features/dmn/dmnFiles').then((m) => m.exportDmn()),
+      disabled: !hasDecisions,
+    },
   ];
 
   return (
@@ -102,16 +144,17 @@ function ExportMenu() {
           aria-label={t('topbar.export')}
           className="absolute right-0 top-full z-40 mt-2 w-48 rounded-nested border border-hair bg-surface p-1 shadow-pop"
         >
-          {items.map(({ label, icon: Icon, run }) => (
+          {items.map(({ label, icon: Icon, run, disabled }) => (
             <button
               key={label}
               type="button"
               role="menuitem"
+              disabled={disabled}
               onClick={() => {
                 setOpen(false);
                 void run();
               }}
-              className="flex h-8 w-full items-center gap-2 rounded-ctl px-2 text-left text-[13.5px] text-slate-600 hover:bg-surface-3 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              className="flex h-8 w-full items-center gap-2 rounded-ctl px-2 text-left text-[13.5px] text-slate-600 hover:bg-surface-3 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
             >
               <Icon className={ICON} />
               {label}
@@ -158,6 +201,7 @@ export function TopBar({
         <Divider />
         <EngineTarget />
         <IssuesChip />
+        <DecisionsButton />
       </div>
 
       <div className="flex shrink-0 gap-2">
