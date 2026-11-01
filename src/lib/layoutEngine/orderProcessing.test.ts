@@ -32,3 +32,63 @@ describe('order processing layout', () => {
     expect(q.soft.bends).toBeLessThanOrEqual(6);
   });
 });
+
+// y of the middle of an element's shape.
+const centerY = (xml: string, id: string): number => {
+  const m = new RegExp(`bpmnElement="${id}"[^>]*>\\s*<dc:Bounds x="[\\d.-]+" y="([\\d.-]+)" width="[\\d.]+" height="([\\d.]+)"`).exec(xml);
+  return Number(m?.[1]) + Number(m?.[2]) / 2;
+};
+
+describe('main branch of a split', () => {
+  const graph = (flipFlows: boolean, rename?: (label: string) => string) => {
+    const g = RichGraph.parse(structuredClone(hand['order-processing-labelled']));
+    if (flipFlows) g.flows.splice(2, 2, g.flows[3], g.flows[2]);
+    if (rename) for (const f of g.flows) if (f.label) f.label = rename(f.label);
+    return g;
+  };
+
+  it.each([
+    ['Yes first', false],
+    ['No first', true],
+  ])('draws the positive branch straight and the negative one below, whichever is declared first (%s)', async (_, flip) => {
+    const { xml } = await renderCase(graph(flip));
+    // The default flag is on "No", as the app's templates do, yet "Yes" stays on the gateway row.
+    expect(centerY(xml, 'pack')).toBe(centerY(xml, 'gw'));
+    expect(centerY(xml, 'notify')).toBeGreaterThan(centerY(xml, 'gw'));
+    const q = await layoutQuality(xml);
+    expect(q.soft.mainBranchBent).toBe(0);
+    expect(q.soft.negativeUp).toBe(0);
+    expect(q.soft.crossings).toBeLessThanOrEqual(1);
+    expect(q.soft.excursions).toBe(0);
+    expect(q.soft.detours).toBe(0);
+  });
+
+  it('reads Indonesian labels', async () => {
+    const { xml } = await renderCase(graph(true, (label) => (label === 'Yes' ? 'Ya' : 'Tidak')));
+    expect(centerY(xml, 'pack')).toBe(centerY(xml, 'gw'));
+    expect(centerY(xml, 'notify')).toBeGreaterThan(centerY(xml, 'gw'));
+  });
+
+  it('reads the end events when the flows carry no label', async () => {
+    const g = graph(true);
+    for (const f of g.flows) {
+      delete f.label;
+      delete f.condition;
+    }
+    const { xml } = await renderCase(g);
+    // "Order cancelled" is negative; "Order completed" is not.
+    expect(centerY(xml, 'pack')).toBe(centerY(xml, 'gw'));
+    expect(centerY(xml, 'notify')).toBeGreaterThan(centerY(xml, 'gw'));
+  });
+
+  it('puts the rejection of the templates below the split', async () => {
+    const { getTemplate } = await import('../../features/chat/templates');
+    for (const [id, gateway, reject] of [
+      ['purchase-order', 'g_budget', 't_reject'],
+      ['leave-request', 'g_ok', 't_reject_mgr'],
+    ] as const) {
+      const { xml } = await renderCase(getTemplate(id, 'en'));
+      expect(centerY(xml, reject), `${id} ${reject}`).toBeGreaterThan(centerY(xml, gateway));
+    }
+  });
+});

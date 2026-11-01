@@ -66,9 +66,16 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
   `crossingPenalty`; running on the line of a flow with a shared end counts too), so one straight crossing
   wins over a loop and the fallback no longer ignores the other flows. Corpus: excursions 6 -> 2,
   bends 1719 -> 1701, crossings 110 -> 109; seed 157 trades 1 crossing for 2 bends and a shape hug.
-- `layout/BranchIntent.js` (new, with `BranchIntent.d.ts`): which branch of a split is the main one, read
-  from flow names, conditions and the end events a branch reaches (English and Indonesian). Used by the
-  layout quality metrics (`mainBranchBent`, `negativeUp`).
+- F7, main branch of a split (`layout/BranchIntent.js` new, with `BranchIntent.d.ts`; `layout/SemanticPolicy.js`):
+  upstream makes the BPMN default flow the straight branch of a split (else the first flow), which in the app's
+  templates is the negative branch. `classifyBranches` reads which branch is the main one from the flow name,
+  then its condition, then the end events the branch can reach (English and Indonesian lexicon). When it finds
+  one, `selectPrimaryEdge` takes it as the straight branch and the band walk puts every other branch below it
+  (`oneSided`), more positive first, as with a default flow. Without a signal, with a branch that ends in a
+  merge, or with branches that meet again before an end event, nothing changes (the row of a step that several
+  paths enter is set by the first of them, which left two branches on one row or two flows on one line). The layout quality metrics `mainBranchBent` and
+  `negativeUp` use the same classifier. Lanes still decide up and down when a branch target sits in another
+  lane.
 
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
 noting the upstream tag or commit they come from.
