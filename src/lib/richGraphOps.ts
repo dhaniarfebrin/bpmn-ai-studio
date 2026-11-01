@@ -10,6 +10,7 @@ import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
 import { dropOpaqueFromOp } from './richGraphStrip';
 import { reservedIds } from './containerIds';
+import { isNCName } from './extFormat';
 import { mergeOpaque } from './extMerge';
 import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
@@ -71,6 +72,11 @@ function parseScope(value: unknown): EditScope | undefined {
   if (!Array.isArray(elements) || !elements.every((id) => typeof id === 'string')) return undefined;
   if (typeof containers !== 'boolean') return undefined;
   return { elements, containers };
+}
+
+// An id the model invents is written into XML: it must be an XML name.
+function checkNewId(kind: string, id: string): void {
+  if (!isNCName(id)) fail(`${kind}: id "${id.slice(0, 40)}" is not a valid XML name.`);
 }
 
 function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): void {
@@ -182,6 +188,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-element': {
+        checkNewId(op.kind, op.element.id);
         if (elements.some((item) => item.id === op.element.id) || reserved.has(op.element.id)) {
           fail(`create-element: duplicate element ${op.element.id}`);
         }
@@ -195,6 +202,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-flow': {
+        checkNewId(op.kind, op.flow.id);
         if (flows.some((item) => item.id === op.flow.id) || reserved.has(op.flow.id)) {
           fail(`create-flow: duplicate flow ${op.flow.id}`);
         }
@@ -217,6 +225,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-pool': {
+        checkNewId(op.kind, op.pool.id);
         if (takenId(op.pool.id)) fail(`create-pool: duplicate id ${op.pool.id}`);
         pools.push(structuredClone(op.pool));
         next.process.kind = 'collaboration';
@@ -242,6 +251,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-lane': {
+        checkNewId(op.kind, op.lane.id);
         if (takenId(op.lane.id)) fail(`create-lane: duplicate id ${op.lane.id}`);
         if (op.lane.poolId !== undefined) findPool(op.kind, op.lane.poolId);
         if (op.lane.parentLaneId !== undefined) findLane(op.kind, op.lane.parentLaneId);

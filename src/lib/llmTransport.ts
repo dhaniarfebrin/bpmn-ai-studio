@@ -222,9 +222,17 @@ const schemaRetryHint = (error: unknown): string => {
     : RICH_RETRY_HINT;
 };
 
-const parseGraph = (text: string): RichGraphType =>
-  parseRichGraph(text, (repairs) =>
-    recordDiagnostic('info', 'Output repaired', repairs.slice(0, 5).join('; ')),
+// Ids of the graph being edited: the model echoes them, so they stay valid even when old.
+const knownIds = (graph?: RichGraphType): ReadonlySet<string> | undefined =>
+  graph
+    ? new Set([...graph.elements, ...graph.flows, ...(graph.lanes ?? []), ...(graph.pools ?? [])].map((item) => item.id))
+    : undefined;
+
+const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>
+  parseRichGraph(
+    text,
+    (repairs) => recordDiagnostic('info', 'Output repaired', repairs.slice(0, 5).join('; ')),
+    { known: knownIds(base) },
   );
 
 const TRUNCATION_HINT =
@@ -248,6 +256,7 @@ async function generateRichGraph(
   systemPrompt: string,
   customModel?: string,
   opts?: TransportOpts,
+  base?: RichGraphType,
 ): Promise<RichGraphType> {
   // Native JSON mode for the graph and its truncation retry. The schema retry runs in plain text:
   // if JSON mode returned empty or unparseable content, asking for it again would repeat the failure.
@@ -270,7 +279,7 @@ async function generateRichGraph(
   }
 
   try {
-    return parseGraph(text);
+    return parseGraph(text, base);
   } catch (error) {
     if (opts?.signal?.aborted) throw error;
     recordDiagnostic(
@@ -284,7 +293,7 @@ async function generateRichGraph(
       customModel,
       opts,
     );
-    return parseGraph(retry.text);
+    return parseGraph(retry.text, base);
   }
 }
 
@@ -340,7 +349,7 @@ export async function editRichGraph(
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   return withOpaque(
     current,
-    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts),
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts, current),
   );
 }
 
@@ -419,6 +428,6 @@ export async function repairRichGraph(
   ].join('\n');
   return withOpaque(
     graph,
-    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_REPAIR_PROMPT, customModel, opts),
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_REPAIR_PROMPT, customModel, opts, graph),
   );
 }

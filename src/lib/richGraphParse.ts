@@ -3,6 +3,7 @@ import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { repairRichGraphJson } from './richGraphRepair';
 import { dropOpaque } from './richGraphStrip';
+import { isNCName } from './extFormat';
 
 type SchemaIssue = ZodError['issues'][number];
 
@@ -133,8 +134,33 @@ export function preprocessRichGraph(raw: unknown): unknown {
   return obj;
 }
 
-/** `onRepair` hears the near-misses fixed before validation (see richGraphRepair). */
-export function parseRichGraph(text: string, onRepair?: (repairs: string[]) => void): RichGraphType {
+const ID_RULE = 'must be a valid XML name: letters, digits, "_", "." and "-" only, starting with a letter or "_"';
+
+/**
+ * Ids the model chose that cannot be written into XML: element, flow, lane and pool ids that are not
+ * XML names. Ids in `known` (the graph being edited) are exempt, so an older diagram keeps loading.
+ */
+export function invalidIdIssues(graph: RichGraphType, known?: ReadonlySet<string>): SchemaIssue[] {
+  const issues: SchemaIssue[] = [];
+  const lists = { elements: graph.elements, flows: graph.flows, lanes: graph.lanes ?? [], pools: graph.pools ?? [] };
+  for (const [key, list] of Object.entries(lists)) {
+    list.forEach((item, index) => {
+      if (isNCName(item.id) || known?.has(item.id)) return;
+      issues.push({ code: 'custom', path: [key, index, 'id'], message: ID_RULE, input: item.id });
+    });
+  }
+  return issues;
+}
+
+/**
+ * `onRepair` hears the near-misses fixed before validation (see richGraphRepair).
+ * `strictIds` is for the model's own output: ids it invents must be XML names (see invalidIdIssues).
+ */
+export function parseRichGraph(
+  text: string,
+  onRepair?: (repairs: string[]) => void,
+  strictIds?: { known?: ReadonlySet<string> },
+): RichGraphType {
   const json = extractJson(text);
   let raw: unknown;
   try {
@@ -155,6 +181,12 @@ export function parseRichGraph(text: string, onRepair?: (repairs: string[]) => v
     throw new ModelFormatError(result.error.message, {
       cause: result.error,
       issues: result.error.issues,
+    });
+  }
+  const badIds = strictIds ? invalidIdIssues(result.data, strictIds.known) : [];
+  if (badIds.length > 0) {
+    throw new ModelFormatError(`Invalid ids: ${badIds.map((issue) => String(issue.input)).slice(0, 5).join(', ')}`, {
+      issues: badIds,
     });
   }
   return result.data;
