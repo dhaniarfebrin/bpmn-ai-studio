@@ -3,7 +3,7 @@ import type { RichGraph } from './richGraphSchema';
 import { rootEntries } from './rootElements';
 
 // Ids the renderer writes itself, next to the ones RichGraph owns.
-const RENDERER_IDS = ['Definitions_1', 'Collaboration_1', 'BPMNDiagram_1', 'BPMNPlane_1'];
+export const RENDERER_IDS = ['Definitions_1', 'Collaboration_1', 'BPMNDiagram_1', 'BPMNPlane_1'];
 
 // What the renderer wrote before container ids were kept: the position of the process in the file.
 const POSITIONAL_PROCESS_ID = /^Process_\d+$/;
