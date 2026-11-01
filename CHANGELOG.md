@@ -4,6 +4,13 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-11-01
+
+### Fixed
+
+- The active option of a toggle or tab strip is now clearly marked (Edit / Preview, Properties / Form, Field / Validation / Logic, and the inspector's choice groups).
+- In the form workspace, the step menu no longer hides the number of the current step behind the Ask AI card.
+
 ## [0.7.0] — 2026-11-01
 
 ### Added
@@ -274,7 +281,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
