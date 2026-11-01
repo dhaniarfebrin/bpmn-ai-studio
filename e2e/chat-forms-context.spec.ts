@@ -45,7 +45,7 @@ test('lists the fields of the selected task from its form and never shows the bl
 
   const reply = await lastReply(page);
   for (const label of ['Full name', 'Leave type', 'Start date', 'End date', 'Reason']) expect(reply).toContain(label);
-  expect(reply).toContain('- "Work": form, 5 fields, AI draft, selected');
+  expect(reply).toContain('- "Work": form, 5 fields, written by AI, selected');
   expect(reply).not.toContain('[FORMS]');
   expect(reply).toContain('(from the forms)');
 });

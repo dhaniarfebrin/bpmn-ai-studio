@@ -4,6 +4,14 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The assistant no longer says a User Task has no form when it has one.** Asked "does this task have a form, list the fields", it answered from the diagram alone and could not see forms, so it claimed the task had none and invented fields. Questions to the assistant now carry what you see on screen: which User Tasks have a form (written by AI, edited, outdated, kept as it is, or an AI draft waiting for review), the fields of the selected task or of a task you name (label, type, required, "from an earlier step", "show only when"), the diagram name, the engine, the temporary values the app filled in, the warnings in the Issues list, and the names of the buttons in your language. Field variable names are given only when you ask for them.
+- The assistant treats a temporary placeholder (a timer, a branch condition, a script the app filled in so a Camunda diagram can deploy) as a placeholder, not as the process's real setting, and says engine settings such as the assignee are in the step's **Properties** panel instead of guessing.
+- Asking the assistant to create or change a form ("buatkan form untuk task ini", "add a field email") no longer edits the diagram. The assistant says it cannot change forms in chat and points to the **Form** tab, **Generate with AI** and **Open form**. Creating and editing forms from chat is planned.
+- The assistant's description of the app now uses the names on screen (Form tab, Open form, Generate with AI, Keep as it is, Undo last AI forms, Walk through) instead of "Form Builder", and lists what it cannot do (change forms, see earlier images, see other diagrams).
+- Internal: form statuses and field counts moved to `src/lib/forms/formChatContext.ts`; the live eval has five `context` cases for the new blocks.
+
 ## [0.8.0] — 2026-11-01
 
 ### Added

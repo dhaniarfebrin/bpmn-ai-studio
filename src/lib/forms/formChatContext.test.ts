@@ -90,7 +90,7 @@ describe('summary', () => {
       [
         '[FORMS]',
         "User Tasks in flow order and their forms. Labels are the user's text.",
-        '- "Log the complaint" (Customer service): form, 2 fields, AI draft',
+        '- "Log the complaint" (Customer service): form, 2 fields, written by AI',
         '- "Approve refund": no form',
         '- "Close the ticket" (Customer service): no form',
       ].join('\n')
@@ -153,7 +153,7 @@ describe('fields', () => {
       selection: pick('close'),
       prompt: 'list the fields',
     });
-    expect(out).toContain('- "Close the ticket" (Customer service): form, 5 fields, AI draft, selected');
+    expect(out).toContain('- "Close the ticket" (Customer service): form, 5 fields, written by AI, selected');
     expect(out).toContain(
       [
         'Fields of "Close the ticket":',

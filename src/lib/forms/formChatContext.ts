@@ -195,7 +195,7 @@ export function formsChatBlock({
     const state: string[] = [];
     if (form) {
       state.push('form', plural(countFields(form), 'field', 'fields'));
-      state.push(statusOf(form, false) === 'ai' ? 'AI draft' : 'edited');
+      state.push(statusOf(form, false) === 'ai' ? 'written by AI' : 'edited');
       if (stale.has(task.id)) state.push('outdated');
       if (form.meta.locked) state.push('kept as it is');
     } else if (task.id in kept) state.push('form exists (cannot be shown here)');

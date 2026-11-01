@@ -269,6 +269,16 @@ The "arranged by hand" flag follows the canvas: it is stored with each snapshot 
 
 Fix direction: replay "delete a step and reconnect around it" in place (reconnect before the removal), and warn before Tidy discards an unreadable canvas.
 
+### 22. Assistant context follow-ups (screen and forms) — P2
+
+The assistant now receives `[SCREEN]` and `[FORMS]` on its answer call (CHANGELOG, Unreleased). Open items from that audit, kept out of this round on the owner's decision:
+
+- **Hints are lost after a hand edit on the canvas.** Model-only hints (a lane's role and responsibilities, an element's `attributes` such as assignee, inputs and outputs) are not in the BPMN XML, so a hand edit re-imports the diagram without them (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/applyVerify.ts`). Answers about a role or an input can change between turns. The assistant is told these hints are drafting notes, not settings.
+- **Badge count and "N fields" can differ.** On the canvas a task badge showed 6 while the Form preview listed 5 fields (owner screenshot). Hypothesis, not verified: the badge counts fields hidden by "show only when" (`src/features/forms/taskRows.ts`, `useFormBadges.ts`).
+- **Chat cannot create or edit forms.** It reads them and points to the UI. Handing a request to the form generator with Apply or Discard (`startGeneration` takes a `request`) is the next round.
+- A canvas item the re-import skipped is dropped from `[SELECTION]` while its chip still shows (rare).
+- Eval evidence (DeepSeek flash, `ctx-*` cases in `eval/guardrails.json`): in the assignee case the model may still say that a drafting note exists, without the name; the placeholder case passed only after the model stated the value and then called it temporary.
+
 ## Suggested order
 
 1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)

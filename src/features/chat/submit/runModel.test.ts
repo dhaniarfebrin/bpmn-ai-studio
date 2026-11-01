@@ -629,7 +629,7 @@ describe('runModel forms and screen context', () => {
     expect(opts.context).toContain('[SCREEN]\nDiagram name: "Leave request". Engine: none (plain BPMN).');
     expect(opts.context).toContain('Warnings shown to the user: The branch No has no label.');
     expect(opts.context).toContain('[FORMS]');
-    expect(opts.context).toContain('- "Review": form, 1 field, AI draft, selected');
+    expect(opts.context).toContain('- "Review": form, 1 field, written by AI, selected');
     expect(opts.context).toContain('1. "Reason for leave" short text');
     expect(vi.mocked(determineIntent).mock.calls[0]![3]).not.toHaveProperty('context');
   });

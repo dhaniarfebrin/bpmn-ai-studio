@@ -138,7 +138,7 @@ describe('useChatLogic screen and forms context', () => {
     const opts = vi.mocked(explainRichGraph).mock.calls[0]![3]!;
     expect(opts.context).toContain('Diagram name: "Untitled diagram"');
     expect(opts.context).toContain('Warnings shown to the user: 2 items were skipped.');
-    expect(opts.context).toContain('- "Review": form, 1 field, AI draft, selected');
+    expect(opts.context).toContain('- "Review": form, 1 field, written by AI, selected');
     expect(opts.context).toContain('1. "Reason for the request" paragraph, required');
     // The submit still clears the popover.
     expect(useAppStore.getState().bpmnImportWarnings).toEqual([]);

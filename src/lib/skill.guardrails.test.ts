@@ -152,7 +152,9 @@ describe('forms and screen rules', () => {
     expect(explain).toContain('not a real setting');
     expect(explain).toContain('are not visible to you');
     expect(explain).toContain('"Properties" panel');
-    expect(explain).toContain('drafting notes, not settings shown on screen');
+    expect(explain).toContain('never state or repeat them as the step\'s assignee or settings');
+    expect(explain).toContain('say first that it is a temporary placeholder');
+    expect(explain).toContain('"written by AI" means the AI wrote it');
   });
 
   it('is read by the answer prompt only', () => {
