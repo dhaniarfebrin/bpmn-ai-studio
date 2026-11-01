@@ -88,6 +88,78 @@ describe('importWorkspace', () => {
   });
 });
 
+const DMN = 'bpmn-studio.dmn.v1';
+const dmnXml = '<definitions id="Defs_1" xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"><decision id="d1"/></definitions>';
+const dmnBackup = (member: unknown, richGraph: unknown = null, chat: unknown[] = []) =>
+  JSON.stringify({ app: 'bpmn-ai-studio', version: 2, exportedAt: 'x', diagrams: [{ name: 'D', richGraph, chat, dmn: member }] });
+const storedDmn = () => JSON.parse(localStorage.getItem(importedKey(DMN))!);
+
+describe('backup with decisions', () => {
+  it('exports the DMN record as a v1 member, with its target, and omits it when there is none', () => {
+    saveRichGraph(plain());
+    expect(JSON.parse(exportWorkspace()).version).toBe(2);
+    expect(JSON.parse(exportWorkspace()).diagrams[0].dmn).toBeUndefined();
+    localStorage.setItem(DMN, JSON.stringify({ version: 1, savedAt: 'a', xml: dmnXml, target: 'c8' }));
+    const exported = JSON.parse(exportWorkspace());
+    expect(exported.version).toBe(2);
+    expect(exported.diagrams[0].dmn).toEqual({ version: 1, xml: dmnXml, target: 'c8' });
+  });
+
+  it('round-trips a decisions-only diagram (no process, no chat) with its own target', () => {
+    localStorage.setItem(DMN, JSON.stringify({ version: 1, savedAt: 'a', xml: dmnXml, target: 'c7' }));
+    const exported = exportWorkspace();
+    localStorage.clear();
+    resetPageState();
+    expect(importWorkspace(exported)).toEqual({ imported: 1, skipped: 0 });
+    expect(storedDmn()).toMatchObject({ version: 1, xml: dmnXml, target: 'c7' });
+  });
+
+  it('round-trips a diagram with a process and decisions; the process target wins', () => {
+    saveRichGraph(withSlot());
+    localStorage.setItem(DMN, JSON.stringify({ version: 1, savedAt: 'a', xml: dmnXml, target: 'c8' }));
+    const exported = exportWorkspace();
+    localStorage.clear();
+    resetPageState();
+    importWorkspace(exported);
+    expect(JSON.parse(localStorage.getItem(importedKey(V2))!).graph).toEqual(withSlot());
+    expect(storedDmn()).toMatchObject({ xml: dmnXml, target: 'c7' });
+  });
+
+  it('imports an older-shaped member without a target as none', () => {
+    expect(importWorkspace(dmnBackup({ version: 1, xml: dmnXml }))).toEqual({ imported: 1, skipped: 0 });
+    expect(storedDmn().target).toBe('none');
+  });
+
+  it('keeps the graph and drops an unusable member (wrong version, not a DMN document, over the cap)', () => {
+    const big = `<definitions>${'x'.repeat(2_000_000)}</definitions>`;
+    for (const member of [{ version: 2, xml: dmnXml }, { version: 1, xml: '<bpmn/>' }, { version: 1, xml: big }, 'x']) {
+      expect(importWorkspace(dmnBackup(member, plain()))).toEqual({ imported: 1, skipped: 0 });
+      expect(localStorage.getItem(importedKey(DMN))).toBeNull();
+    }
+  });
+
+  it('skips an entry with an unusable member and nothing else', () => {
+    expect(importWorkspace(dmnBackup({ version: 1, xml: '<bpmn/>' }))).toEqual({ imported: 0, skipped: 1 });
+    expect(listDiagrams()).toHaveLength(1);
+  });
+
+  it('refuses to export when the decisions were written by a newer build', () => {
+    localStorage.setItem(DMN, JSON.stringify({ version: 2, xml: dmnXml, target: 'c7' }));
+    expect(() => exportWorkspace()).toThrow(t('storage.newerVersion'));
+  });
+
+  it('registers the DMN keys after the existing ones and removes them with the diagram', async () => {
+    expect(SCOPED_BASE_KEYS.slice(-2)).toEqual([DMN, 'bpmn-studio.dmnSnapshots.v1']);
+    const { deleteDiagram } = await import('./workspace');
+    const entry = createDiagram('Gone');
+    localStorage.setItem(scopedKey(DMN, entry.id), '1');
+    localStorage.setItem(scopedKey('bpmn-studio.dmnSnapshots.v1', entry.id), '1');
+    deleteDiagram(entry.id);
+    expect(localStorage.getItem(scopedKey(DMN, entry.id))).toBeNull();
+    expect(localStorage.getItem(scopedKey('bpmn-studio.dmnSnapshots.v1', entry.id))).toBeNull();
+  });
+});
+
 describe('multi-tab keys', () => {
   it('registers the v2 keys, after the v1 keys the backup code reads by position', () => {
     expect(SCOPED_BASE_KEYS.slice(0, 5)).toEqual([
