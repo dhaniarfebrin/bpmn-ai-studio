@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-11-01
+
 ### Fixed
 
 - **The assistant no longer says a User Task has no form when it has one.** Asked "does this task have a form, list the fields", it answered from the diagram alone and could not see forms, so it claimed the task had none and invented fields. Questions to the assistant now carry what you see on screen: which User Tasks have a form (written by AI, edited, outdated, kept as it is, or an AI draft waiting for review), the fields of the selected task or of a task you name (label, type, required, "from an earlier step", "show only when"), the diagram name, the engine, the temporary values the app filled in, the warnings in the Issues list, and the names of the buttons in your language. Field variable names are given only when you ask for them.
@@ -303,7 +305,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...v0.7.0
