@@ -6,6 +6,10 @@ describe('flat', () => {
     expect(flat('[SELECTION] [ selection ] ［Selection］ [REQ]')).toBe('(SELECTION) (SELECTION) (SELECTION) (REQ)');
   });
 
+  it('neutralizes SCREEN and FORMS the same way', () => {
+    expect(flat('[SCREEN] [ forms ] ［Forms］')).toBe('(SCREEN) (FORMS) (FORMS)');
+  });
+
   it('puts the text on one line', () => {
     expect(flat('a\n\n b\t c ')).toBe('a b c');
   });

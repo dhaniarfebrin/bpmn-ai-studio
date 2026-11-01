@@ -8,7 +8,9 @@ import { highlightChanges } from '@/features/bpmn/highlightChanges';
 import { useCanvasSelectionList, useSelectionActions } from '@/features/bpmn/useCanvasSelection';
 import { resolveSelection, selectionChips } from '@/lib/selectionContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { onTabStale } from '@/lib/workspace';
+import { getActiveDiagramName, onTabStale } from '@/lib/workspace';
+import { isFormsWriteBlocked, loadForms } from '@/lib/forms/formStorage';
+import { useFormsStore } from '@/features/forms/formsStore';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { clarifyPayload } from '../conversationContext';
@@ -237,6 +239,8 @@ export function useChatLogic() {
     setBlockedMessage(null);
     setCompletion(null);
     clearHighlight();
+    // What the Issues popover shows now; the line below clears it, and the answer may need to explain it.
+    const shownWarnings = useAppStore.getState().bpmnImportWarnings;
     useAppStore.getState().setBpmnImportWarnings([]);
     const stopProgress = startProgress();
 
@@ -283,7 +287,14 @@ export function useChatLogic() {
       // `messages` is the chat before this prompt, so it never holds the new request.
       // Resolved against the reconciled graph, so a shape the user just drew by hand is known.
       const selection = baseGraph && picked.length > 0 ? resolveSelection(picked, baseGraph) : undefined;
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection });
+      // Read from storage, not the React store, so a form saved a moment ago is included.
+      const screen = {
+        diagramName: getActiveDiagramName(),
+        warnings: shownWarnings,
+        forms: { ...loadForms(), newer: isFormsWriteBlocked() },
+        reviewIds: useFormsStore.getState().review?.order ?? [],
+      };
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));

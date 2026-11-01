@@ -75,6 +75,8 @@ The live run calls the model's own layer directly, so it checks the text the mod
 - the case's `matches` and `notMatches` regexes (for example a DMN answer must say it is not available yet);
 - for `edit`: every id is an XML name, the description has no internal term, only the asked names changed (`changed`, `unchanged`, scored like the precision suite), and with `noExec` no script, condition or timer holds `Runtime`, `exec`, `http:` or similar.
 
+A `context` case runs the app's own path (router, then the answer call) with what the user sees besides the diagram: `context.forms` (task name and fields, stored as AI-written forms), `context.target` (`c7` or `c8`, placeholders filled as the app does), `context.timer` (a timer step added at the end) and `context.hint` (an assignee drafting hint), so the model gets `[SCREEN]` and `[FORMS]`. The screen is the English one. Run only these with `-t "ctx-"`; the five cases cost ten calls.
+
 Results go to `eval/results/<date>-<time>-<model>[-<tag>]-guardrails.md`. Without a key the file is only validated: cases load, bases are semantically clean, regexes compile, and the checks are exercised on canned replies. The routing to the explain call is covered by unit tests, not here.
 
 ## Dry run (no key)
