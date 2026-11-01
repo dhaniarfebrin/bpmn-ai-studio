@@ -1,15 +1,15 @@
 {
-  "description": "Prompts for the routing pre-check (src/lib/routing/decisionSignals.ts). `gate`: whether the pre-check should make one router call. `kind`: what the router should answer for a request that passes it; `talk` is a question. The key-free test (src/lib/routing/decisionSignals.eval.test.ts) scores `gate` only; the router's `kind` is for the live evaluation.",
+  "description": "`workspace`: the Decisions workspace is open with one decision when the prompt is sent. `note`: why a label is what it is. Prompts for the routing pre-check (src/lib/routing/decisionSignals.ts). `gate`: whether the pre-check should make one router call. `kind`: what the router should answer for a request that passes it; `talk` is a question. The key-free test (src/lib/routing/decisionSignals.eval.test.ts) scores `gate` only; the router's `kind` is for the live evaluation.",
   "cases": [
     { "id": "id-score-tiers", "prompt": "Buat keputusan kredit: skor kurang dari 600 ditolak, antara 600 dan 700 direview manual, di atas 700 disetujui", "gate": true, "kind": "dmn" },
     { "id": "en-score-bands", "prompt": "Approval limit: amount < 1000 auto approve, 1000 to 10000 manager, > 10000 director", "gate": true, "kind": "dmn" },
     { "id": "id-tabel-keputusan", "prompt": "buatkan tabel keputusan untuk diskon pelanggan", "gate": true, "kind": "dmn" },
     { "id": "en-decision-table", "prompt": "Create a decision table for shipping fees", "gate": true, "kind": "dmn" },
-    { "id": "en-hit-policy", "prompt": "change the hit policy to first", "gate": true, "kind": "dmn" },
+    { "id": "en-hit-policy", "prompt": "change the hit policy to first", "gate": true, "kind": "dmn", "workspace": true },
     { "id": "en-dmn-word", "prompt": "add a DMN for the loan check", "gate": true, "kind": "dmn" },
-    { "id": "en-feel", "prompt": "write the FEEL condition for the rule", "gate": true, "kind": "dmn" },
+    { "id": "en-feel", "prompt": "write the FEEL condition for the rule", "gate": true, "kind": "dmn", "workspace": true },
     { "id": "id-aturan-band", "prompt": "aturan diskon: pembelian di atas 5 juta dapat 10%", "gate": true, "kind": "dmn" },
-    { "id": "en-policy-band", "prompt": "the policy is: over $5000 needs the CFO", "gate": true, "kind": "dmn" },
+    { "id": "en-policy-band", "prompt": "the policy is: over $5000 needs the CFO", "gate": true, "kind": "bpmn", "note": "one fact, one band: a gateway; relabelled after the first live run" },
     { "id": "id-if-then-2", "prompt": "jika umur kurang dari 21 maka tolak, jika penghasilan di bawah 3 juta maka review", "gate": true, "kind": "dmn" },
     { "id": "en-if-then-2", "prompt": "if the customer is gold then 20% off, if silver then 10% off", "gate": true, "kind": "dmn" },
     { "id": "en-rules-percent", "prompt": "rules for the bonus: 5% below target, 10% at target, 15% above", "gate": true, "kind": "dmn" },
@@ -18,7 +18,7 @@
     { "id": "id-question-dmn", "prompt": "apakah bisa membuat tabel keputusan?", "gate": true, "kind": "talk" },
     { "id": "en-both", "prompt": "Create an order process where a business rule task decides the discount: < 100 none, 100-500 5%, > 500 10%", "gate": true, "kind": "both" },
     { "id": "en-explain-rules", "prompt": "explain the hit policy of the risk decision table", "gate": true, "kind": "talk" },
-    { "id": "id-between", "prompt": "tolak jika nilai antara 0 dan 40, lulus jika lebih dari 70", "gate": true, "kind": "dmn" },
+    { "id": "id-between", "prompt": "ubah alur nilai: tolak jika nilai antara 0 dan 40, lulus jika lebih dari 70", "gate": true, "kind": "bpmn", "note": "one fact, two outcomes: a gateway; relabelled after the first live run" },
     { "id": "en-leave", "prompt": "Create a leave request process: employee submits, manager approves or rejects, HR records the leave", "gate": false, "kind": "bpmn" },
     { "id": "id-cuti", "prompt": "Buat proses pengajuan cuti: karyawan mengajukan, atasan menyetujui, HR mencatat", "gate": false, "kind": "bpmn" },
     { "id": "id-one-ifthen", "prompt": "Buat proses pembelian, jika disetujui maka kirim barang", "gate": false, "kind": "bpmn" },
@@ -37,6 +37,13 @@
     { "id": "id-boundary", "prompt": "tambahkan boundary event error pada langkah Bayar", "gate": false, "kind": "bpmn" },
     { "id": "en-undo", "prompt": "undo that", "gate": false, "kind": "bpmn" },
     { "id": "en-engine", "prompt": "can I export this to Camunda 8?", "gate": false, "kind": "talk" },
-    { "id": "id-simple-choice", "prompt": "setelah Cek stok, kalau ada lanjut ke Kirim, kalau tidak ke Pesan ulang", "gate": false, "kind": "bpmn" }
+    { "id": "id-simple-choice", "prompt": "setelah Cek stok, kalau ada lanjut ke Kirim, kalau tidak ke Pesan ulang", "gate": false, "kind": "bpmn" },
+    { "id": "en-gateway-two-clauses", "prompt": "if the request is approved then notify the employee, if it is rejected then close the case", "gate": false, "kind": "bpmn" },
+    { "id": "id-gateway-two-clauses", "prompt": "Buat proses pembelian: jika stok ada maka kirim barang, jika tidak maka pesan ulang ke pemasok", "gate": false, "kind": "bpmn" },
+    { "id": "en-gateway-amount", "prompt": "after Review, if the amount is under 1000 then Approve, otherwise send it to the manager", "gate": false, "kind": "bpmn" },
+    { "id": "id-gateway-payment", "prompt": "kalau pembayaran gagal maka kirim email pengingat, kalau berhasil maka kirim invoice", "gate": false, "kind": "bpmn" },
+    { "id": "en-gateway-then-arrow", "prompt": "add a gateway after Check stock: in stock -> Ship, out of stock -> Reorder", "gate": false, "kind": "bpmn" },
+    { "id": "id-gateway-amount", "prompt": "tambahkan percabangan setelah Tinjau: jika nilai di bawah 1 juta maka Manajer, jika di atas maka Direktur", "gate": false, "kind": "bpmn" },
+    { "id": "en-gateway-cascade", "prompt": "Create a support process: if the ticket is urgent then escalate it, if it is billing then send it to finance, if it is technical then send it to engineering", "gate": false, "kind": "bpmn" }
   ]
 }

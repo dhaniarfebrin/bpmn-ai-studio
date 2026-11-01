@@ -15,7 +15,10 @@ export interface DmnIssue {
   code: string;
   /** Elements the issue is about, most specific first. */
   ids: string[];
+  /** English, for the model, the CLI and the tests. */
   text: string;
+  /** The values `text` is built from, so the screen can write the same sentence in its own language (key `dmn.v.<code>`). */
+  params?: Record<string, string | number>;
 }
 
 // Pure XML NCName (letters, digits, `.`, `-`, `_`; no colon, no leading digit/dot/dash).
@@ -54,11 +57,11 @@ function structureIssues(definitions: DmnElement, elements: DmnElement[], issues
     if (typeof element.id !== 'string' || element.id === '') continue;
     seen.set(element.id, (seen.get(element.id) ?? 0) + 1);
     if (!NCNAME.test(element.id)) {
-      issues.push({ severity: 'error', code: 'invalid-id', ids: [element.id], text: `Id "${element.id}" is not a valid XML name (letters, digits, "." "-" "_"; no spaces, no leading digit).` });
+      issues.push({ severity: 'error', code: 'invalid-id', ids: [element.id], text: `Id "${element.id}" is not a valid XML name (letters, digits, "." "-" "_"; no spaces, no leading digit).`, params: { id: element.id } });
     }
   }
   for (const [id, count] of seen) {
-    if (count > 1) issues.push({ severity: 'error', code: 'duplicate-id', ids: [id], text: `Id "${id}" is used ${count} times.` });
+    if (count > 1) issues.push({ severity: 'error', code: 'duplicate-id', ids: [id], text: `Id "${id}" is used ${count} times.`, params: { id, n: count } });
   }
 
   const known = new Set(seen.keys());
@@ -73,6 +76,7 @@ function structureIssues(definitions: DmnElement, elements: DmnElement[], issues
       code: 'dangling-reference',
       ids: [decision?.id ?? owner?.id ?? definitions.id ?? '', href.slice(1)].filter(Boolean),
       text: `${decision ? `"${label(decision)}"` : 'A requirement'} points to "${href.slice(1)}", which is not in this file.`,
+      ...(decision ? { params: { name: label(decision), href: href.slice(1) } } : {}),
     });
   }
 
@@ -82,7 +86,7 @@ function structureIssues(definitions: DmnElement, elements: DmnElement[], issues
     const decision = table.$parent as DmnElement | undefined;
     const name = decision ? `"${label(decision)}"` : `Table ${table.id ?? ''}`;
     if (outputs === 0) {
-      issues.push({ severity: 'error', code: 'table-no-output', ids: [table.id ?? '', decision?.id ?? ''].filter(Boolean), text: `${name} has no output column.` });
+      issues.push({ severity: 'error', code: 'table-no-output', ids: [table.id ?? '', decision?.id ?? ''].filter(Boolean), text: `${name} has no output column.`, ...(decision ? { params: { name: label(decision) } } : {}) });
     }
     for (const rule of list(table, 'rule')) {
       const inputEntries = list(rule, 'inputEntry').length;
@@ -93,6 +97,7 @@ function structureIssues(definitions: DmnElement, elements: DmnElement[], issues
           code: 'entry-count',
           ids: [rule.id ?? '', table.id ?? ''].filter(Boolean),
           text: `${name}, rule ${rule.id ?? ''}: ${inputEntries} input and ${outputEntries} output cells, but the table has ${inputs} input and ${outputs} output columns.`,
+          ...(decision ? { params: { name: label(decision), rule: rule.id ?? '', inputEntries, outputEntries, inputs, outputs } } : {}),
         });
       }
     }
@@ -101,11 +106,23 @@ function structureIssues(definitions: DmnElement, elements: DmnElement[], issues
 
 type FeelContext = { variables: { name: string }[]; language: unknown };
 
+// Where a FEEL cell sits: the English words of the text, and the parts the screen words in its own language.
+type Where = { place: 'literal' | 'input' | 'inputCell' | 'outputCell' | 'body'; subject: string; label?: string; rule?: string };
+
+const whereText = ({ place, subject, label, rule }: Where): string =>
+  ({
+    literal: `"${subject}" literal expression`,
+    input: `"${subject}" input "${label}"`,
+    inputCell: `"${subject}" rule ${rule} input cell`,
+    outputCell: `"${subject}" rule ${rule} output cell`,
+    body: `"${subject}" body`,
+  })[place];
+
 function lintCell(
   element: DmnElement | undefined,
   dialect: 'expression' | 'unaryTests',
   context: FeelContext,
-  where: string,
+  where: Where,
   issues: DmnIssue[],
 ): void {
   const text = textOf(element);
@@ -118,7 +135,16 @@ function lintCell(
       severity: isError ? 'error' : 'warning',
       code: isError ? 'feel-syntax' : 'feel-lint',
       ids: [element.id ?? ''].filter(Boolean),
-      text: `${where}: ${message.message ?? 'FEEL problem'} in "${text}"${message.from === undefined ? '' : ` (position ${message.from})`}.`,
+      text: `${whereText(where)}: ${message.message ?? 'FEEL problem'} in "${text}"${message.from === undefined ? '' : ` (position ${message.from})`}.`,
+      params: {
+        place: where.place,
+        subject: where.subject,
+        label: where.label ?? '',
+        rule: where.rule ?? '',
+        message: message.message ?? 'FEEL problem',
+        cell: text,
+        at: message.from === undefined ? '' : String(message.from),
+      },
     });
   }
 }
@@ -130,15 +156,15 @@ function feelIssues(definitions: DmnElement, elements: DmnElement[], issues: Dmn
 
   const context: FeelContext = { variables, language: definitions.expressionLanguage };
   for (const decision of elements.filter((element) => element.$type === 'dmn:Decision')) {
-    const where = `"${label(decision)}"`;
+    const subject = label(decision);
     const logic = one(decision, 'decisionLogic');
     if (!logic) continue;
-    if (isLiteral(logic)) lintCell(logic, 'expression', context, `${where} literal expression`, issues);
+    if (isLiteral(logic)) lintCell(logic, 'expression', context, { place: 'literal', subject }, issues);
     if (!isDecisionTable(logic)) continue;
-    for (const input of list(logic, 'input')) lintCell(one(input, 'inputExpression'), 'expression', context, `${where} input "${label(input)}"`, issues);
+    for (const input of list(logic, 'input')) lintCell(one(input, 'inputExpression'), 'expression', context, { place: 'input', subject, label: label(input) }, issues);
     for (const rule of list(logic, 'rule')) {
-      for (const entry of list(rule, 'inputEntry')) lintCell(entry, 'unaryTests', context, `${where} rule ${rule.id ?? ''} input cell`, issues);
-      for (const entry of list(rule, 'outputEntry')) lintCell(entry, 'expression', context, `${where} rule ${rule.id ?? ''} output cell`, issues);
+      for (const entry of list(rule, 'inputEntry')) lintCell(entry, 'unaryTests', context, { place: 'inputCell', subject, rule: rule.id ?? '' }, issues);
+      for (const entry of list(rule, 'outputEntry')) lintCell(entry, 'expression', context, { place: 'outputCell', subject, rule: rule.id ?? '' }, issues);
     }
   }
 
@@ -148,7 +174,7 @@ function feelIssues(definitions: DmnElement, elements: DmnElement[], issues: Dmn
     const parameters = list(one(bkm, 'encapsulatedLogic')!, 'formalParameter')
       .filter((parameter) => parameter.name)
       .map((parameter) => ({ name: parameter.name as string }));
-    lintCell(body, 'expression', { ...context, variables: [...variables, ...parameters] }, `"${label(bkm)}" body`, issues);
+    lintCell(body, 'expression', { ...context, variables: [...variables, ...parameters] }, { place: 'body', subject: label(bkm) }, issues);
   }
 }
 
@@ -164,14 +190,15 @@ function engineIssues(target: ExecutionTarget, definitions: DmnElement, elements
           code: 'c7-history-ttl-missing',
           ids: [decision.id ?? ''].filter(Boolean),
           text: `"${label(decision)}" has no history time to live; Camunda 7 refuses to deploy it. Export adds camunda:historyTimeToLive="180".`,
+          params: { name: label(decision) },
         });
       }
     }
     for (const element of elements) {
       if (element.$type === 'dmn:BusinessKnowledgeModel') {
-        issues.push({ severity: 'warning', code: 'c7-bkm-not-executable', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" is a business knowledge model; Camunda 7 does not execute it.` });
+        issues.push({ severity: 'warning', code: 'c7-bkm-not-executable', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" is a business knowledge model; Camunda 7 does not execute it.`, params: { name: label(element) } });
       } else if (element.$type === 'dmn:DecisionService') {
-        issues.push({ severity: 'warning', code: 'c7-decision-service-not-executable', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" is a decision service; Camunda 7 does not execute it.` });
+        issues.push({ severity: 'warning', code: 'c7-decision-service-not-executable', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" is a decision service; Camunda 7 does not execute it.`, params: { name: label(element) } });
       } else if (isDecisionTable(element) && C7_UNSUPPORTED_HIT_POLICIES.has(element.hitPolicy as string)) {
         const decision = element.$parent as DmnElement | undefined;
         issues.push({
@@ -179,6 +206,7 @@ function engineIssues(target: ExecutionTarget, definitions: DmnElement, elements
           code: 'c7-hit-policy-unsupported',
           ids: [element.id ?? '', decision?.id ?? ''].filter(Boolean),
           text: `"${decision ? label(decision) : (element.id ?? 'Table')}" uses hit policy ${element.hitPolicy as string}, which Camunda 7 rejects.`,
+          params: { name: decision ? label(decision) : (element.id ?? 'Table'), policy: element.hitPolicy as string },
         });
       }
     }
@@ -193,12 +221,13 @@ function engineIssues(target: ExecutionTarget, definitions: DmnElement, elements
         code: 'c8-feel-only',
         ids: [element.id ?? definitions.id ?? ''].filter(Boolean),
         text: `Expression language "${element.expressionLanguage as string}" on ${element.id ?? element.$type}; Camunda 8 runs FEEL only.`,
+        params: { language: element.expressionLanguage as string, on: element.id ?? element.$type },
       });
     }
     if (element.$type === 'dmn:BusinessKnowledgeModel') {
       const body = bkmBody(element);
       if (body && !isLiteral(body)) {
-        issues.push({ severity: 'warning', code: 'c8-bkm-literal-only', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" has a ${body.$type.replace('dmn:', '')} body; Camunda 8 runs a literal expression in a business knowledge model only.` });
+        issues.push({ severity: 'warning', code: 'c8-bkm-literal-only', ids: [element.id ?? ''].filter(Boolean), text: `"${label(element)}" has a ${body.$type.replace('dmn:', '')} body; Camunda 8 runs a literal expression in a business knowledge model only.`, params: { name: label(element), body: body.$type.replace('dmn:', '') } });
       }
     }
   }

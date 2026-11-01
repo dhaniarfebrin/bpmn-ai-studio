@@ -545,21 +545,265 @@
   }
 }
 
-/* dmn-js keeps "View DRD" in the top left of a table or expression: the app leaves that corner to it. It only takes
-   the look of the other controls. */
+/* dmn-js puts a "View DRD" button in the top left of a table or expression. The DRD / Table pill of the workspace does
+   the same, so the button goes. The watermark (.bjs-powered-by) is a different element and stays as dmn-js draws it. */
 .dm-card .view-drd {
-  margin-bottom: 0;
-  padding: 12px 0 0 14px;
+  display: none;
 }
-.dm-card .view-drd .view-drd-button {
-  padding: 6px 12px;
+
+/* ---------- The decision table in the Studio Float skin ----------
+   dmn-js reads its colours and radii from the tokens set above; what follows is what tokens cannot say: type, spacing,
+   the head, hover, the focus ring and the hit policy control. The corners of the table round as one surface. */
+.dm-card .dmn-decision-table-container {
+  --dm-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --table-cell-border-color: var(--hair);
+  --table-head-border-color: var(--hair-2);
+  --table-head-separator-color: var(--hair-2);
+  --table-head-clause-color: var(--text-3);
+  --table-head-variable-color: var(--text-3);
+  --table-row-alternative-background-color: transparent;
+  --table-foot-add-rule-border-color: var(--hair);
+  --table-foot-add-rule-color: var(--text-3);
+  --table-foot-add-rule-hover-border-color: var(--hair);
+  --table-foot-add-rule-hover-color: var(--accent);
+  --add-column-icon-color: var(--accent);
+  --add-column-icon-background-color: var(--accent-soft);
+  --action-icon-hover-background-color: var(--accent);
+  --action-icon-hover-color: #fff;
+  --hit-policy-explanation-color: var(--text-3);
+  --table-border-radius: var(--r-nested);
+  padding: 4px 20px 64px;
+  font-size: 13px;
+  overflow: auto;
+}
+.dm-card .dmn-decision-table-container .tjs-container {
+  height: auto;
+  min-width: 0;
+}
+
+/* Name and hit policy: one quiet line above the table. */
+.dm-card .dmn-decision-table-container .decision-table-properties {
+  padding: 14px 2px 12px;
+  border: 0;
+  background: transparent;
+  gap: 2px;
+}
+.dm-card .dmn-decision-table-container .decision-table-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.dm-card .dmn-decision-table-container .decision-table-header-separator {
+  height: 20px;
+  margin: 0 14px;
+  border-left: 1px solid var(--hair-2);
+}
+.dm-card .dmn-decision-table-container .hit-policy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-input-select {
+  position: relative;
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-input {
+  min-width: 96px;
+  padding: 5px 28px 5px 10px;
+  border: 1px solid var(--hair-2);
   border-radius: var(--r-ctl);
+  background: var(--surface);
   font-size: 13px;
   font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--t-card) ease;
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-input:hover {
+  background: var(--surface-2);
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-input:focus-visible {
+  outline: none;
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.dm-card .dmn-decision-table-container .hit-policy .dms-input-select-icon {
+  right: 9px;
+  color: var(--text-3);
+}
+
+/* The table: a rounded surface with hairlines, a calm head, rows that answer the pointer. */
+.dm-card .dmn-decision-table-container .tjs-table-container {
+  border: 1px solid var(--hair-2);
+  border-radius: var(--r-nested);
+  background: var(--surface);
+}
+.dm-card .dmn-decision-table-container thead th {
+  padding: 10px 12px 11px;
+  border-bottom: 1px solid var(--hair-2);
+  background: var(--surface-2);
+  text-align: left;
+}
+.dm-card .dmn-decision-table-container thead th.index-column {
+  width: 48px;
+  padding: 0;
+}
+.dm-card .dmn-decision-table-container thead th.annotation {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.dm-card .dmn-decision-table-container thead .input-cell .clause,
+.dm-card .dmn-decision-table-container thead .output-cell .clause {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dm-card .dmn-decision-table-container thead .input-label,
+.dm-card .dmn-decision-table-container thead .input-expression,
+.dm-card .dmn-decision-table-container thead .output-label,
+.dm-card .dmn-decision-table-container thead .output-name {
+  margin: 3px 0 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dm-card .dmn-decision-table-container thead .input-variable,
+.dm-card .dmn-decision-table-container thead .output-variable {
+  font-size: 11.5px;
+  text-align: left;
+}
+.dm-card .dmn-decision-table-container thead th.output-cell {
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface-2));
+}
+.dm-card .dmn-decision-table-container th.input-cell + th.output-cell,
+.dm-card .dmn-decision-table-container td.input-cell + td.output-cell,
+.dm-card .dmn-decision-table-container tfoot td.input-cell + td.output-cell {
+  border-left: 1px solid var(--hair-2);
+}
+
+.dm-card .dmn-decision-table-container tbody td:not(:first-child) {
+  padding: 7px 12px;
+  vertical-align: top;
+}
+.dm-card .dmn-decision-table-container td.rule-index {
+  padding: 7px 10px 7px 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+.dm-card .dmn-decision-table-container td.cell .content-editable,
+.dm-card .dmn-decision-table-container td.cell .cm-editor {
+  font-family: var(--dm-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.dm-card .dmn-decision-table-container td.cell .content-editable:empty::before {
+  color: var(--text-3);
+}
+.dm-card .dmn-decision-table-container td.annotation {
   color: var(--text-2);
 }
-.dm-card .view-drd .view-drd-button:hover {
+/* A changed row (from the assistant) keeps its marks: hover only tints rows that are not marked. */
+.dm-card .dmn-decision-table-container tbody tr:not([data-dm-changed]):hover > td,
+.dm-card .dmn-decision-table-container tbody tr:not([data-dm-changed]):hover > td:first-child {
+  background: var(--surface-2);
+}
+/* The cell with the keyboard or the click: a ring on the cell itself, not a box around the text. */
+.dm-card .dmn-decision-table-container td.cell.selected,
+.dm-card .dmn-decision-table-container td.cell:focus-within {
+  background: var(--accent-soft) !important;
+  box-shadow: inset 0 0 0 2px var(--accent-2);
+}
+.dm-card .dmn-decision-table-container thead th.selected:not(.focussed) {
+  background: var(--accent-soft);
+}
+.dm-card .dmn-decision-table-container .edit-button:focus-visible,
+.dm-card .dmn-decision-table-container .action-icon:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-2);
+}
+
+/* The expression view takes the same type and surface: one rounded panel, a name, the FEEL text, the variable. */
+.dm-card .dmn-literal-expression-container {
+  --decision-properties-border-color: var(--hair-2);
+  --literal-expression-properties-border-color: var(--hair-2);
+  --textarea-border-color: var(--hair-2);
+  --panel-border-radius: var(--r-nested);
+  padding: 4px 20px 64px;
+  font-size: 13px;
+  overflow: auto;
+}
+.dm-card .dmn-literal-expression-container .decision-properties {
+  padding: 14px 2px 12px;
+  border: 0;
+  background: transparent;
+}
+.dm-card .dmn-literal-expression-container .decision-name {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text);
+}
+.dm-card .dmn-literal-expression-container .textarea {
+  padding: 14px 16px;
+  border-radius: var(--r-nested) var(--r-nested) 0 0;
+  font-size: 13px;
+}
+.dm-card .dmn-literal-expression-container .textarea .content-editable,
+.dm-card .dmn-literal-expression-container .textarea .cm-editor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.dm-card .dmn-literal-expression-container .literal-expression-properties {
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.dm-card .dmn-literal-expression-container .literal-expression-properties .dms-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.dm-card .dmn-literal-expression-container .variable-name-input {
+  border-radius: var(--r-ctl);
+}
+
+/* The list under the hit policy (and the type lists): the app's popover look. */
+.dm-card .dms-select-options {
+  --select-options-border-color: var(--hair-2);
+  --select-option-hover-background-color: var(--surface-2);
+  --select-option-selected-color: var(--accent);
+  padding: 4px;
+  font-size: 13px;
+  box-shadow: var(--sh-pop);
+}
+.dm-card .dms-select-options .option {
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+/* Add rule: the last row of the table, quiet until the pointer is on it. */
+.dm-card .dmn-decision-table-container tfoot td {
+  padding: 5px 12px;
+  background: var(--surface);
+}
+.dm-card .dmn-decision-table-container tfoot.add-rule:hover td {
+  background: var(--surface-2);
+}
+.dm-card .dmn-decision-table-container tfoot td.add-rule-add {
+  font-weight: 600;
+  color: var(--accent);
 }
 
 /* ---------- Decision tab of the Properties card (ft- and fe- classes of the forms panel carry the rest) ---------- */

@@ -6,6 +6,7 @@ import { linkIssues } from '@/lib/dmn/decisionLink';
 import type { DmnIssue } from '@/lib/dmn/dmnValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useT } from '@/i18n';
+import { dmnIssueText } from './dmnIssueText';
 import { useDmnStore, type DmnViewItem, type DmnViewType } from './dmnStore';
 
 export const VIEW_ICON: Record<DmnViewType, LucideIcon> = {
@@ -91,7 +92,7 @@ export function useDmnIssues(graph: RichGraph | null, views: DmnViewItem[]): Dmn
     const items: DmnIssueItem[] = validation.map((issue, i) => ({
       key: `${issue.code}-${issue.ids.join(',')}-${i}`,
       severity: issue.severity,
-      text: issue.text,
+      text: dmnIssueText(issue, t),
     }));
     if (graph) {
       const ids = views.filter((v) => v.type === 'decisionTable' || v.type === 'literalExpression').map((v) => v.id);

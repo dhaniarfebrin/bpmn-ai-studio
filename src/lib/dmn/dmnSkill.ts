@@ -27,7 +27,7 @@ Reply with ONE JSON object and nothing else:
 
 {"ops":[Op],"summary":string}
 
-"summary" is one or two sentences for the user: what changed, in the user's language, naming decisions as the user knows them. At most 60 ops, applied in order and all together: if one is wrong, none is applied.
+"summary" is required and never empty: one or two sentences for the user: what changed, in the user's language, naming decisions as the user knows them. At most 60 ops, applied in order and all together: if one is wrong, none is applied.
 
 Ops (ids are always copied from [DMN] or [SELECTION]; never invent the id of something that exists):
 - {"op":"addDecision","key"?,"name","table":Table | "literal":{"text","type"?,"variable"?},"requires"?:{"decisions":[id],"inputs":[id]}}: give exactly one of table and literal.

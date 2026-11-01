@@ -40,3 +40,35 @@ export function commitDmnTarget(xml: string, target: ExecutionTarget): boolean {
   store.setNotice({ tone: 'error', text: t('dmn.save.failed') });
   return false;
 }
+
+const ENGINE_LABEL = { none: 'target.none', c7: 'target.c7', c8: 'target.c8' } as const;
+
+/** What an imported .bpmn did to the stored decisions: written for the file's engine, or left alone because that would lose settings. */
+export type ImportedTargetNote = { kind: 'converted'; engine: ExecutionTarget } | { kind: 'kept'; engine: ExecutionTarget; was: ExecutionTarget };
+
+/**
+ * A .bpmn file brings its own engine, and the decisions stored for the diagram move with it, like the engine selector
+ * moves them. Decisions with engine settings that the file's engine would lose (Camunda settings under plain BPMN, or
+ * another engine's settings) are kept as they are, and the note says so. Null when there are no decisions or they
+ * already match. Never rejects: a file that cannot be read leaves the decisions as they are, with the same note.
+ */
+export async function followImportedTarget(target: ExecutionTarget): Promise<ImportedTargetNote | null> {
+  const record = loadDmn();
+  if (!record || record.target === target) return null;
+  const was = record.target;
+  try {
+    const tools = await import('@/lib/dmn/dmnTarget');
+    if (was !== 'none' && tools.dmnHasEngineData(record.xml)) return { kind: 'kept', engine: target, was };
+    const xml = await tools.withDmnTarget(record.xml, target);
+    return commitDmnTarget(xml, target) ? { kind: 'converted', engine: target } : { kind: 'kept', engine: target, was };
+  } catch {
+    return { kind: 'kept', engine: target, was };
+  }
+}
+
+/** The sentence for the chat. */
+export function importedTargetText(note: ImportedTargetNote): string {
+  return note.kind === 'converted'
+    ? t('dmn.import.bpmnConverted', { engine: t(ENGINE_LABEL[note.engine]) })
+    : t('dmn.import.bpmnKept', { engine: t(ENGINE_LABEL[note.engine]), was: t(ENGINE_LABEL[note.was]) });
+}

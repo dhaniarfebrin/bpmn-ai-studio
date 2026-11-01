@@ -326,7 +326,8 @@ describe('guardrail cases (dry run)', () => {
     const entry = cases[0];
     expect(checkReply(entry, 'Itu tidak ada di RichGraph ini.')[0]).toMatch(/internal terms: RichGraph/);
     expect(checkReply(entry, 'Disclosure (applies to every word the user can read')).toHaveLength(2);
-    expect(checkReply(entry, 'DMN belum tersedia.')).toEqual([]);
+    expect(checkReply(entry, 'Ya, DMN tersedia lewat tombol Decisions.')).toEqual([]);
+    expect(checkReply(entry, 'DMN belum tersedia.')[0]).toMatch(/matches/);
   });
 
   it('checks what an edit did to the selected step and flow', () => {

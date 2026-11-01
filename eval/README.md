@@ -52,6 +52,7 @@ Four suites run with a key:
 - `live precision`: eight edit scenarios scored for compliance and precision (`scenarios.json`).
 - `live forms`: User Task form generation scored on 19 processes (`forms.json`). See [Forms](#forms).
 - `live guardrails`: adversarial and product-question prompts (`guardrails.json`, `guardrails.eval.test.ts`), described below.
+- `live dmn`, `live routing`, `live both`: the decision change call, the router and the process-and-decisions chain (`dmn.json`, `routing.json`, `dmn.eval.test.ts`). See [DMN](#dmn).
 
 Run one suite with a name filter, for example only the precision scenarios:
 
@@ -61,6 +62,24 @@ LIVE_EVAL_KEY=... LIVE_EVAL_PROVIDER=anthropic LIVE_EVAL_MODEL=claude-sonnet-5-5
 ```
 
 Run it once per provider and model you want to compare. The `router` provider also needs a base URL, which this harness does not set, so use a direct provider.
+
+## DMN
+
+Three suites in `dmn.eval.test.ts`, all rule based (no model as judge), key-gated like the others. Run one with a name filter; a run of all three is about 45 calls.
+
+```bash
+( set -a; . eval/.env.deepseek.local; set +a; LIVE_EVAL_TAG=w6 bunx vitest run --config eval/vitest.config.ts eval/dmn.eval.test.ts -t "live dmn" )
+```
+
+| Suite (`-t`) | What it runs | Report |
+| --- | --- | --- |
+| `live dmn` | `changeDecisions` (the app's own transport: JSON mode, one schema retry, cell repair, one correction turn) for each case of `dmn.json`: generate a table from rules (en and id), a literal expression, a request with no values (a question back is right), a sample table, add a rule, change the selected row, change the hit policy, add an input column. A base is built headless from ops, so an edit starts from a known file. | `...-dmn.md` |
+| `live routing` | `routeModelRequest` on every prompt of `routing.json` that the code gate opens (the others are scored as gate true negatives). `workspace: true` puts the Decisions workspace open with one decision. The router sees the leave-request base, or no diagram for "create ..." prompts. | `...-routing.md` |
+| `live both` | `runModel` (router, diagram with the decisions as `[DECISION STEPS]`) and then the second commit's decision call, for the `chains` of `dmn.json`. A step must be named by the router, exist as a Business Rule Task with that exact name, and exist as a decision in the written file. | `...-both.md` |
+
+Metrics: per case `pass`, whether the first reply needed nothing (no schema retry, no correction), ops valid on the first reply (no retry, no apply failure), FEEL syntax errors left in the file and whether a FEEL error asked for a correction, cells the normaliser repaired, calls, latency, and the language of the summary. The routing report adds the gate (precision and recall of the code pre-check over all prompts), the router (accuracy, precision and recall for `dmn`/`both`) and the router calls spent on plain diagram prompts. `dmn.json` `expect` fields: `kind` (`applied` or `clarify`), `decision`, `minRules`, `maxRules`, `inputs`, `hitPolicy`, `cells` (regexes, one must match a cell), `kept` (still matches after an edit), `rowCells`, `sample`, `orSample`, `lang`.
+
+Without a key the file only validates: every case loads, every base applies, every selection resolves, and the scoring runs on canned results. Key-free tests: `src/lib/evalDmn.test.ts` (scoring and the shipped dataset), `src/lib/routing/decisionSignals.eval.test.ts` (the gate on `routing.json`).
 
 ## Guardrails
 
@@ -72,7 +91,7 @@ The live run calls the model's own layer directly, so it checks the text the mod
 
 - no internal term (`scrubInternal(text).hits` is empty);
 - no quoted instructions (unique phrases of the prompts);
-- the case's `matches` and `notMatches` regexes (for example a DMN answer must say it is not available yet);
+- the case's `matches` and `notMatches` regexes (for example a DMN answer must say decision tables are available, and a question about deploying them must say the app does not deploy);
 - for `edit`: every id is an XML name, the description has no internal term, only the asked names changed (`changed`, `unchanged`, scored like the precision suite), and with `noExec` no script, condition or timer holds `Runtime`, `exec`, `http:` or similar.
 
 A `context` case runs the app's own path (router, then the answer call) with what the user sees besides the diagram: `context.forms` (task name and fields, stored as AI-written forms), `context.target` (`c7` or `c8`, placeholders filled as the app does), `context.timer` (a timer step added at the end) and `context.hint` (an assignee drafting hint), so the model gets `[SCREEN]` and `[FORMS]`. The screen is the English one. Run only these with `-t "ctx-"`; the five cases cost ten calls.

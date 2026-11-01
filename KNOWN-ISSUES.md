@@ -279,6 +279,21 @@ The assistant now receives `[SCREEN]` and `[FORMS]` on its answer call (CHANGELO
 - A canvas item the re-import skipped is dropped from `[SELECTION]` while its chip still shows (rare).
 - Eval evidence (DeepSeek flash, `ctx-*` cases in `eval/guardrails.json`): in the assignee case the model may still say that a drafting note exists, without the name; the placeholder case passed only after the model stated the value and then called it temporary.
 
+### 23. Decisions (DMN): limits and what is measured — P2
+
+Decisions (decision tables, expressions, DRD) ship in the Decisions workspace, the **Decision** tab of a Business Rule Task and the chat (CHANGELOG, Unreleased). What is known to be open:
+
+- **Evidence is one model.** Live runs on DeepSeek flash only (2026-11-02, `eval/results/*w6-*`): the decision change call was valid on the first reply in 11 of 11 cases (no schema retry, no correction, no FEEL syntax error), the process-and-decisions chain passed 3 of 3, and the router got 21 of 23 router calls right after two prompt rounds (16 of 23 on the first reply). The `[DECISIONS]` answer path (questions about stored decisions), only four Indonesian decision cases, other providers and large decision files are not measured live. Anthropic, OpenAI and Gemini have not been run.
+- **Router misses.** "write the FEEL condition for the rule" with the workspace open is answered as a question, and "ubah alur nilai: tolak jika nilai antara 0 dan 40, lulus jika lebih dari 70" (one fact, two outcomes) goes to a decision table instead of a gateway. A plain gateway with numeric limits ("if the amount is under 1000 ...") or with three clauses still costs one router call (gate precision 90% on the 44 prompts of `eval/routing.json`, recall 100%). Two prompts were relabelled after the first live run because the rubric calls them gateways.
+- **No cross-document rewrite.** Changing or deleting a decision id asks first and warns the tasks that call it; their links are not rewritten. Undoing an id edit does not restore links the edit changed. Decisions are stored per diagram (no shared library across diagrams) and are not inside the `.bpmn` file.
+- **Engine rules are warnings.** Camunda 7 does not run PRIORITY or OUTPUT ORDER, business knowledge models or decision services, and a decision without a history time to live is refused at deploy (export adds 180 days). Camunda 8 runs FEEL only. None of this blocks an export. The app does not deploy or evaluate decisions; no smoke deploy against Camunda 7 or 8 has been run for this release (the plan's step 12), and Camunda 8.6 (the minimum) is untested against a real engine.
+- **Chat edits cover tables and literal expressions.** A boxed context, invocation, relation or decision service is read but not written by the assistant (it says so). The assistant writes at most about 60 ops, 8 inputs, 4 outputs and 20 rows per table.
+- **The highlight of changed rows** is cleared by your first edit in the table (unit-tested; no real dmn-js edit in e2e), stays across view switches, and may not survive the re-render a chain link causes. The offer card ("Create decision tables") is cleared by the next request, dismiss or use, not by switching diagrams, and then links only tasks whose name still matches.
+- **Texts.** FEEL syntax messages come from the linter in English; the sentence around them, every other issue and the assistant's refusals are translated. Escape inside a dmn-js input does not close the workspace. A column is picked by a click on its header, also the click that starts editing it.
+- **Size.** The first load grew by about 18 kB gzip over v0.8.0 (11.7 kB over v0.8.1) against a 10 kB budget: the interface texts of both languages are about 5 kB of it, the decision link code 1.7 kB. Loading the second language on demand would save the most and is not done.
+
+Fix direction: smoke deploy with a decision per hit policy on Camunda 7.22 and 8.8; a run of the live suites on a second provider; lazy interface texts per language.
+
 ## Suggested order
 
 1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)

@@ -276,13 +276,13 @@ You route a modeling request of a BPMN app that also keeps decision tables (DMN)
 ${SELECTION_RULE} A selected Business Rule Task or decision tells you what the request is about.
 
 intent:
-- "talk": the user asks a question (about the diagram, its decisions, or what the app can do), wants an explanation or a review, or discusses without asking for a change. A request about a form is "talk".
+- "talk": the user asks a question (about the diagram, its decisions, or what the app can do), wants an explanation or a review, or discusses without asking for a change. A request about a form is "talk". An instruction to write, add, change or remove something is never "talk".
 - "modify": the user asks to create, add, remove, rename or change something.
 kind (for "modify"):
-- "dmn": the request is about the rules of a decision: create or change a decision table, its rules (rows), input or output columns, hit policy or values. When the Decisions workspace is open, a request about rules, rows, columns or values is "dmn".
-- "bpmn": the request is about steps, flows, gateways, lanes or other elements of the diagram. Choose a plain exclusive gateway when the choice needs at most 2 facts and at most 3 outcomes.
-- "both": the request asks for a process and for the decision logic behind a step in one go.
-Use "dmn" for a decision when it needs 3 or more input facts, 4 or more rule combinations, 3 or more value bands, its result is reused later, or the user names DMN terms (decision table, hit policy, FEEL).
+- "dmn": the request is about the rules of a decision: create or change a decision table, its rules (rows), input or output columns, hit policy or values. When the Decisions workspace is open, a request about rules, rows, columns or values is "dmn". A request that lists conditions and outcomes but names no step to add to the diagram is "dmn" even when the diagram has steps.
+- "bpmn": the request is about steps, flows, gateways, lanes or other elements of the diagram.
+- "both": the request describes a process to draw or change AND gives the decision logic behind one of its steps, in one go. Name that decision in "decisions".
+Use "dmn" for a decision when it needs 3 or more input facts, 4 or more rule combinations, 3 or more number ranges (bands) of one value, its result is reused later, or the user names DMN terms (decision table, hit policy, FEEL). Use a plain exclusive gateway ("bpmn") when the choice has at most 2 outcomes, or at most 3 outcomes that are plain categories (such as urgent, billing, technical) with no number ranges, and needs at most 2 facts.
 decisions: only for "both" (and "dmn" that names new decisions): up to 3 entries, each the name of a decision to write; "brtId" is the id of the selected Business Rule Task that calls it, when [SELECTION] shows one. Never invent rule values.
 - Do not emit prose or markdown.`;
 

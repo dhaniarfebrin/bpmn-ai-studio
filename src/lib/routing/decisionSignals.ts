@@ -11,7 +11,7 @@ export interface DecisionSignals {
   ruleWords: number;
   /** Comparisons and ranges: "< 600", "lebih dari 5 juta", "between 10 and 20", "15%". */
   bands: number;
-  /** "if ... then" and "jika ... maka" clauses. */
+  /** "if ... then" and "jika ... maka" clauses. Two are a plain gateway (the live eval: 5 of 7 such prompts were wasted router calls); three are a hit. */
   ifThen: number;
   /** The prompt is worth a router call. */
   hit: boolean;
@@ -56,7 +56,7 @@ export function decisionSignals(prompt: string): DecisionSignals {
     dmnTerm ||
     bands >= 3 ||
     (bands >= 2 && CONDITIONAL.test(prompt)) ||
-    ifThen >= 2 ||
+    ifThen >= 3 ||
     (ruleWords >= 1 && (bands >= 1 || ifThen >= 1)) ||
     ruleWords >= 3;
   return { dmnTerm, ruleWords, bands, ifThen, hit };

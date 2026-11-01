@@ -1,6 +1,6 @@
 # Agent Architecture
 
-The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects `feat/future-development` as of 2026-10-28, after Tasks 2–17 and 19 landed.
+The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects `feat/future-development` as of 2026-10-28, after Tasks 2–17 and 19 landed; the DMN rows were added on `feat/dmn` on 2026-11-02.
 
 ## 1. North star
 
@@ -179,6 +179,8 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Component | Code | Status | Gap / next step |
 |---|---|---|---|
 | Task router (talk / modify / generate / image) | `useChatLogic.onSubmit`, `determineIntent` | 🟢 | Regex pre-filter plus classifier; fine |
+| Decision router (diagram / decisions / both) with a code gate | `routing/decisionSignals.ts`, `routing/routeRequest.ts`, `routeModelRequest`, `runModel.ts` | 🟢 | A pre-check without a model call decides whether to ask; one JSON router call replaces the classifier when it opens. Live (DeepSeek flash): 21 of 23 correct after two prompt rounds, gate precision 90% and recall 100% on 44 prompts; other providers not run |
+| Two-commit chain (process, then its decisions) with an offer fallback | `chainDecisions.ts`, `applyDecisions.ts`, `DmnHost.tsx` | 🟢 | 3 of 3 live; the second commit failing keeps the process and offers the tables again |
 | Fixed pipeline: ops plan → full edit → one bounded repair | `llmTransport.ts`, `richGraphOps.ts`, `repairIfInvalid` in `useChatLogic` | 🟢 | Pipeline, not a model-driven loop |
 | Verification gates: schema, semantic, layout, post-apply semantic | `richGraphSchema.ts`, `semanticValidate.ts`, `layoutValidate.ts`, `applyVerify.ts` | ✅ | — |
 | Transactions and recovery: snapshots, restore/redo, rollback, kill switch | `graphSnapshotStorage.ts`, `useChatLogic`, `applyVerify.ts` | ✅ | — |
@@ -200,13 +202,15 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Analysis tools (semantic checks, explain) | `semanticValidate.ts`, explain skill | 🟡 | No best-practice lint, no path or KPI analysis |
 | Typed tool interface for the model | `GraphOp` protocol (`graphDiff.ts`, `richGraphOps.ts`) | 🟡 | The ops JSON protocol is the seed; expose it as Zod-typed tools |
 | Workspace storage (multi-diagram) | `workspace.ts` + scoped storage modules | 🟢 local / ⛔ SaaS | localStorage; IndexedDB or server when quota warnings appear |
+| Decisions (DMN): model, link, validation, workspace | `src/lib/dmn/*`, `src/features/dmn/*` (dmn-js 18, dmn-moddle, FEEL lint) | 🟢 | Typed ops applied headless, per-engine target, Business Rule Task link, `validate:dmn`; no deploy or evaluation, no cross-diagram library; see KNOWN-ISSUES #23 |
 | External connectors (Camunda/Zeebe deploy, Jira, Confluence, Drive) | — | ⬜ | Add one only with a target user |
 
 ### L4 Brain
 
 | Component | Code | Status | Gap / next step |
 |---|---|---|---|
-| Skills (analyze, edit, ops, explain, repair, intent, image) | `skill.ts` | 🟡 | One file of strings: no versioning, no per-skill eval, no registry |
+| Skills (analyze, edit, ops, explain, repair, intent, image, route) | `skill.ts` | 🟡 | One file of strings: no versioning, no registry; the route and decision skills have a live eval (`eval/dmn.json`, `eval/routing.json`), the others only the precision scenarios |
+| Decision skill (typed ops over a JSON view) | `src/lib/dmn/dmnSkill.ts`, `dmnTransport.ts` | 🟢 | Static prompt per engine, one schema retry, one correction turn; first-reply validity 11 of 11 live on one model |
 | Domain knowledge (BPMN rules) | embedded in prompts and `semanticValidate.ts` | 🟡 | Not retrievable or extensible as data |
 | Working memory (current graph) | store `richGraph`, stripped state in prompts | ✅ | — |
 | Short-term memory (chat 50, edit history 20, `[HISTORY]` 5, canvas selection as `[SELECTION]`) | `chatHistoryStorage.ts`, `meta.editHistory`, `historyBlock`, `selectionContext.ts` | 🟢 | Local only |
@@ -223,7 +227,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Deterministic E2E with mock LLM | `e2e/*.spec.ts`, `e2e/mock-llm-server.mjs` | ✅ | — |
 | Differential tests (incremental vs full) and regression intake | `e2e/differential.spec.ts`, `e2e/fixtures/regressions/` | ✅ | — |
 | Unit tests and selfchecks | `src/**/*.test.ts`, `src/lib/*.selfcheck.ts` | ✅ | — |
-| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; not yet run live (deferred to the M1 release gate); no score history |
+| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; the DMN suites and the forms suites have run live on DeepSeek flash (`eval/results`, git-ignored); the corpus and precision suites are still deferred to the M1 release gate; no score history |
 | Observability | `diagnostics.ts` (local, coded) | 🟡 | No per-request trace of steps, tokens and latency; no telemetry |
 | Safety (trust boundaries, CSP, no model-owned coordinates) | import/backup/image validation, `public/_headers` | 🟢 | Prompt injection from imported files or images is not addressed |
 | Privacy (privacy gate, BYOK, local data) | `OnboardingGate.tsx` | 🟢 local / ⛔ SaaS | SaaS needs retention, DPA and PII handling |

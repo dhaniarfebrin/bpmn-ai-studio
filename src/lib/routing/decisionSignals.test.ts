@@ -31,10 +31,16 @@ describe('decisionSignals', () => {
     expect(decisionSignals('under 10 pay 1, under 20 pay 2, over 20 pay 3').hit).toBe(true);
   });
 
-  it('two if-then clauses are a hit, one is not', () => {
+  it('three if-then clauses are a hit, two or one are not (a plain gateway says that much)', () => {
     expect(decisionSignals('if gold then 20% off, if silver then 10% off').ifThen).toBe(2);
-    expect(decisionSignals('jika A maka B, jika C maka D').hit).toBe(true);
+    expect(decisionSignals('jika A maka B, jika C maka D').hit).toBe(false);
+    expect(decisionSignals('jika A maka B, jika C maka D, jika E maka F').hit).toBe(true);
     expect(decisionSignals('jika disetujui maka kirim barang').hit).toBe(false);
+  });
+
+  it('two if-then clauses with two bands are still a hit, through the bands', () => {
+    expect(decisionSignals('if gold then 20% off, if silver then 10% off').hit).toBe(true);
+    expect(decisionSignals('jika umur kurang dari 21 maka tolak, jika penghasilan di bawah 3 juta maka review').hit).toBe(true);
   });
 
   it('a rule word counts only with a band, an if-then or two more rule words', () => {

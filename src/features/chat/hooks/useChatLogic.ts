@@ -23,9 +23,7 @@ import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
-import { applyDecisions } from '../submit/applyDecisions';
 import { readDecisions } from '../submit/readDecisions';
-import { runDecisionChain, stepNames } from '../submit/chainDecisions';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
@@ -365,6 +363,8 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'decisions') {
+        // Only a request about decisions needs these: they load with it, not with the page.
+        const { applyDecisions } = await import('../submit/applyDecisions');
         const decisionsOutcome = await applyDecisions(ctx, {
           outcome,
           baseXml: decisions?.xml ?? null,
@@ -411,6 +411,7 @@ export function useChatLogic() {
       }
       // "both": the diagram is stored, now its decisions. A failure here keeps the diagram and offers the decisions again.
       if ((applyOutcome.kind === 'applied' || applyOutcome.kind === 'no-change') && outcome.kind === 'graph' && outcome.chain && decisions) {
+        const { runDecisionChain, stepNames } = await import('../submit/chainDecisions');
         await runDecisionChain(ctx, {
           prompt,
           steps: outcome.chain,
