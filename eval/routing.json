@@ -1,5 +1,5 @@
 {
-  "description": "`workspace`: the Decisions workspace is open with one decision when the prompt is sent. `note`: why a label is what it is. Prompts for the routing pre-check (src/lib/routing/decisionSignals.ts). `gate`: whether the pre-check should make one router call. `kind`: what the router should answer for a request that passes it; `talk` is a question. The key-free test (src/lib/routing/decisionSignals.eval.test.ts) scores `gate` only; the router's `kind` is for the live evaluation.",
+  "description": "`workspace`: the Decisions workspace is open with one decision when the prompt is sent. `note`: why a label is what it is. Prompts for the routing pre-check (src/lib/routing/decisionSignals.ts). `gate`: whether the pre-check should make one router call. `kind`: what the router should answer for a request that passes it; `talk` is a question. The key-free test (src/lib/routing/decisionSignals.eval.test.ts) scores `gate` only; the router's `kind` is for the live evaluation. `form` (cases about forms only): `gate` is whether the forms pre-check (src/lib/routing/formSignals.ts and the open form workspace) should open; `action`, `all` and `tasks` are what a `form` verdict should say; `workspace` is the task whose form is open in the form workspace, `fields` the labels picked there, `selectedTask` a User Task selected on the canvas, `hasForm` the tasks that already have a form. The form cases are scored by formEdit.eval.test.ts; the DMN suite only reaches them when its own gate opens.",
   "cases": [
     { "id": "id-score-tiers", "prompt": "Buat keputusan kredit: skor kurang dari 600 ditolak, antara 600 dan 700 direview manual, di atas 700 disetujui", "gate": true, "kind": "dmn" },
     { "id": "en-score-bands", "prompt": "Approval limit: amount < 1000 auto approve, 1000 to 10000 manager, > 10000 director", "gate": true, "kind": "dmn" },
@@ -32,7 +32,7 @@
     { "id": "id-explain", "prompt": "jelaskan alur proses ini", "gate": false, "kind": "talk" },
     { "id": "en-policy-word", "prompt": "add a step where HR checks the company policy", "gate": false, "kind": "bpmn" },
     { "id": "id-kategori-word", "prompt": "tambah langkah untuk memilih kategori tiket", "gate": false, "kind": "bpmn" },
-    { "id": "en-form", "prompt": "add a field for the amount to the request form", "gate": false, "kind": "talk" },
+    { "id": "en-form", "prompt": "add a field for the amount to the request form", "gate": false, "kind": "form", "note": "was talk before chat edited forms; the router now reads it as a form change", "form": { "gate": true, "action": "change" } },
     { "id": "en-subprocess", "prompt": "group the shipping steps into a subprocess", "gate": false, "kind": "bpmn" },
     { "id": "id-boundary", "prompt": "tambahkan boundary event error pada langkah Bayar", "gate": false, "kind": "bpmn" },
     { "id": "en-undo", "prompt": "undo that", "gate": false, "kind": "bpmn" },
@@ -44,6 +44,16 @@
     { "id": "id-gateway-payment", "prompt": "kalau pembayaran gagal maka kirim email pengingat, kalau berhasil maka kirim invoice", "gate": false, "kind": "bpmn" },
     { "id": "en-gateway-then-arrow", "prompt": "add a gateway after Check stock: in stock -> Ship, out of stock -> Reorder", "gate": false, "kind": "bpmn" },
     { "id": "id-gateway-amount", "prompt": "tambahkan percabangan setelah Tinjau: jika nilai di bawah 1 juta maka Manajer, jika di atas maka Direktur", "gate": false, "kind": "bpmn" },
-    { "id": "en-gateway-cascade", "prompt": "Create a support process: if the ticket is urgent then escalate it, if it is billing then send it to finance, if it is technical then send it to engineering", "gate": false, "kind": "bpmn" }
+    { "id": "en-gateway-cascade", "prompt": "Create a support process: if the ticket is urgent then escalate it, if it is billing then send it to finance, if it is technical then send it to engineering", "gate": false, "kind": "bpmn" },
+    { "id": "en-form-create-one", "prompt": "Create a form for the Review Request step", "gate": false, "kind": "form", "form": { "gate": true, "action": "create", "tasks": ["Review Request"], "hasForm": ["Submit Leave Form"] } },
+    { "id": "id-form-create-all", "prompt": "buatkan form untuk semua user task", "gate": false, "kind": "form", "form": { "gate": true, "action": "create", "all": true } },
+    { "id": "id-form-require-selected", "prompt": "jadikan field ini wajib diisi", "gate": false, "kind": "form", "note": "no form word: the open workspace with a picked field opens the gate", "form": { "gate": true, "action": "change", "workspace": "Isi Form Cuti", "fields": ["Alasan cuti"], "hasForm": ["Isi Form Cuti", "Tinjau Pengajuan"] } },
+    { "id": "en-form-remove-named", "prompt": "remove the Reason field from the leave form", "gate": false, "kind": "form", "form": { "gate": true, "action": "change", "tasks": ["Submit Leave Form"], "hasForm": ["Submit Leave Form"] } },
+    { "id": "id-form-reorder", "prompt": "pindahkan Tanggal selesai ke atas Tanggal mulai", "gate": false, "kind": "form", "note": "no form word: the open workspace opens the gate", "form": { "gate": true, "action": "change", "workspace": "Isi Form Cuti", "hasForm": ["Isi Form Cuti", "Tinjau Pengajuan"] } },
+    { "id": "en-form-dropdown", "prompt": "make Department a dropdown with Finance, HR and Sales", "gate": false, "kind": "form", "note": "field words with a User Task selected open the gate", "form": { "gate": true, "action": "change", "selectedTask": "Submit Leave Form", "hasForm": ["Submit Leave Form"] } },
+    { "id": "id-form-showif", "prompt": "tampilkan alasan penolakan hanya jika keputusan ditolak", "gate": false, "kind": "form", "form": { "gate": true, "action": "change", "selectedTask": "Tinjau Pengajuan", "hasForm": ["Tinjau Pengajuan"] } },
+    { "id": "en-form-question", "prompt": "does the leave form have an email field?", "gate": false, "kind": "talk", "form": { "gate": true, "hasForm": ["Submit Leave Form"] } },
+    { "id": "en-form-workspace-required", "prompt": "make this required", "gate": false, "kind": "form", "form": { "gate": true, "action": "change", "workspace": "Submit Leave Form", "fields": ["Reason"], "hasForm": ["Submit Leave Form", "Review Request"] } },
+    { "id": "id-form-rename-var", "prompt": "ubah nama variabel field Tanggal mulai jadi startDate", "gate": false, "kind": "form", "form": { "gate": true, "action": "change", "workspace": "Isi Form Cuti", "fields": ["Tanggal mulai"], "hasForm": ["Isi Form Cuti", "Tinjau Pengajuan"] } }
   ]
 }

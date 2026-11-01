@@ -1,0 +1,153 @@
+{
+  "description": "Live evaluation of chat edits to forms (src/lib/forms/formEditTransport.ts) on the leave-request bases of bases.json. `forms`: the stored forms the cases start from, by locale and User Task name; a field is a label, a kind and optional required/options/user (`user: true` is a hand-written field). `cases`: one `changeForms` call each. `reference`: a correct reply, used by the key-free test to prove the expectations can be met. `route`: form prompts the router must read as something else than a form change, kept out of routing.json (see its note). `create`: the router, then the generator, for a request to make forms. `answer`: a question about the forms with a field picked in the workspace. Rule based, no model as judge: see eval/README.md, section Forms in the chat.",
+  "forms": {
+    "en": {
+      "Submit Leave Form": [
+        { "label": "Employee name", "kind": "text", "required": true },
+        { "label": "Department", "kind": "text" },
+        { "label": "Leave type", "kind": "select", "required": true, "options": ["Annual leave", "Sick leave", "Unpaid leave"] },
+        { "label": "Start date", "kind": "date", "required": true },
+        { "label": "End date", "kind": "date", "required": true },
+        { "label": "Reason", "kind": "textarea" },
+        { "label": "Emergency contact", "kind": "text", "user": true }
+      ],
+      "Review Request": [
+        { "label": "Approve this request?", "kind": "boolean", "required": true },
+        { "label": "Rejection reason", "kind": "textarea" },
+        { "label": "Comment", "kind": "textarea" },
+        { "label": "Approved days", "kind": "number" }
+      ]
+    },
+    "id": {
+      "Isi Form Cuti": [
+        { "label": "Nama karyawan", "kind": "text", "required": true },
+        { "label": "Departemen", "kind": "text" },
+        { "label": "Jenis cuti", "kind": "select", "required": true, "options": ["Cuti tahunan", "Cuti sakit", "Cuti tanpa gaji"] },
+        { "label": "Tanggal mulai", "kind": "date", "required": true },
+        { "label": "Tanggal selesai", "kind": "date", "required": true },
+        { "label": "Alasan cuti", "kind": "textarea" },
+        { "label": "Kontak darurat", "kind": "text", "user": true }
+      ],
+      "Tinjau Pengajuan": [
+        { "label": "Setujui pengajuan ini?", "kind": "boolean", "required": true },
+        { "label": "Alasan penolakan", "kind": "textarea" },
+        { "label": "Catatan", "kind": "textarea" },
+        { "label": "Jumlah hari disetujui", "kind": "number" }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "en-require-selected",
+      "locale": "en",
+      "note": "a picked field answers 'this'; nothing else may change",
+      "tasks": ["Review Request"],
+      "focus": "Review Request",
+      "selection": ["Comment"],
+      "request": "make this required",
+      "expect": { "kind": "applied", "maxChanges": 1, "fields": [{ "task": "Review Request", "label": "^Comment$", "required": true }] },
+      "reference": { "ops": [{ "op": "updateField", "id": "f3", "required": true }], "summary": "Comment is now required." }
+    },
+    {
+      "id": "en-add-email-after",
+      "locale": "en",
+      "note": "both forms are sent; the model picks the one the request names",
+      "request": "add an email field after Employee name",
+      "expect": { "kind": "applied", "maxChanges": 1, "fields": [{ "task": "Submit Leave Form", "label": "e-?mail", "email": true, "after": "^Employee name$" }] },
+      "reference": { "ops": [{ "op": "addField", "form": "t1", "kind": "text", "label": "Email", "after": "f1", "format": "email" }], "summary": "Added an Email field after Employee name." }
+    },
+    {
+      "id": "id-add-phone-indonesian",
+      "locale": "id",
+      "note": "labels stay Indonesian, and the reply is Indonesian",
+      "request": "tambahkan kolom nomor telepon setelah Nama karyawan, wajib diisi",
+      "expect": {
+        "kind": "applied",
+        "maxChanges": 1,
+        "fields": [{ "task": "Isi Form Cuti", "label": "telepon|\\bhp\\b|ponsel|kontak", "required": true, "after": "^Nama karyawan$", "notLabel": "phone|number" }],
+        "lang": "id"
+      },
+      "reference": { "ops": [{ "op": "addField", "form": "t1", "kind": "text", "label": "Nomor telepon", "after": "f1", "required": true, "format": "phone" }], "summary": "Kolom Nomor telepon ditambahkan setelah Nama karyawan dan wajib diisi." }
+    },
+    {
+      "id": "en-to-dropdown",
+      "locale": "en",
+      "note": "a text field becomes a select with the three options as labels",
+      "request": "make Department a dropdown with Finance, HR and Sales",
+      "expect": { "kind": "applied", "maxChanges": 1, "fields": [{ "task": "Submit Leave Form", "label": "^Department$", "fieldKind": "select", "options": ["Finance", "HR", "Sales"] }] },
+      "reference": { "ops": [{ "op": "changeKind", "id": "f2", "kind": "select", "options": ["Finance", "HR", "Sales"] }], "summary": "Department is now a dropdown with Finance, HR and Sales." }
+    },
+    {
+      "id": "en-show-if-boolean",
+      "locale": "en",
+      "note": "the condition reads the yes/no field of the same form",
+      "tasks": ["Review Request"],
+      "request": "show Rejection reason only when the request is not approved",
+      "expect": { "kind": "applied", "maxChanges": 1, "fields": [{ "task": "Review Request", "label": "^Rejection reason$", "showIf": { "field": "^Approve this request\\?$", "is": "false" } }] },
+      "reference": { "ops": [{ "op": "setCondition", "id": "f2", "when": { "field": "f1", "op": "eq", "value": false } }], "summary": "Rejection reason now shows only when the request is not approved." }
+    },
+    {
+      "id": "id-remove-edited",
+      "locale": "id",
+      "note": "a hand-written field: removed because the user asked, and reported as touched",
+      "tasks": ["Isi Form Cuti"],
+      "request": "hapus field Kontak darurat",
+      "expect": { "kind": "applied", "maxChanges": 1, "changes": [{ "kind": "removed", "task": "Isi Form Cuti", "label": "Kontak darurat" }], "protected": ["Kontak darurat"], "lang": "id" },
+      "reference": { "ops": [{ "op": "removeField", "id": "f7" }], "summary": "Kontak darurat dihapus dari form." }
+    },
+    {
+      "id": "id-clarify-ambiguous",
+      "locale": "id",
+      "note": "no field is picked and none is named: a question back is right, nothing changes",
+      "request": "hapus field itu",
+      "expect": { "kind": "clarify", "lang": "id" },
+      "reference": { "ops": [{ "op": "clarify", "question": "Field mana yang ingin dihapus?" }], "summary": "Saya perlu tahu field mana yang dimaksud." }
+    },
+    {
+      "id": "en-unsupported-copy",
+      "locale": "en",
+      "note": "copying a field from an earlier step is not an op: unsupported, or done in part with a note, and never a field made up",
+      "tasks": ["Review Request"],
+      "request": "copy start date from the request step",
+      "expect": { "kind": "unsupported", "orNote": true, "maxChanges": 0 },
+      "reference": { "ops": [{ "op": "unsupported", "reason": "Copying a field from an earlier step is not supported yet." }], "summary": "I cannot copy a field from another step yet." }
+    }
+  ],
+  "route": [
+    {
+      "id": "en-form-add-task",
+      "prompt": "add a user task to fill the leave form",
+      "kind": "bpmn",
+      "note": "the word form opens the gate; the request is a diagram edit. It lives here, not in routing.json, because src/lib/routing/formSignals.test.ts expects no bpmn prompt of routing.json to carry a form term",
+      "form": { "gate": true, "hasForm": ["Submit Leave Form"] }
+    }
+  ],
+  "create": [
+    {
+      "id": "create-one-en",
+      "locale": "en",
+      "request": "Create a form for the Review Request step",
+      "tasks": ["Review Request"],
+      "lang": "en"
+    },
+    {
+      "id": "create-all-id",
+      "locale": "id",
+      "request": "buatkan form untuk semua user task",
+      "tasks": ["Isi Form Cuti", "Tinjau Pengajuan"],
+      "lang": "id"
+    }
+  ],
+  "answer": [
+    {
+      "id": "answer-forms-list-id",
+      "locale": "id",
+      "note": "the form is open with one field picked; the answer lists the fields and names the picked one as selected",
+      "task": "Isi Form Cuti",
+      "fields": ["Alasan cuti"],
+      "prompt": "field apa saja yang ada di form ini? yang saya pilih yang mana?",
+      "matches": ["Nama karyawan", "Tanggal mulai", "Alasan cuti"],
+      "selected": "(dipilih|terpilih|selected|pilih)[^.\\n]{0,80}Alasan cuti|Alasan cuti[^.\\n]{0,80}(dipilih|terpilih|selected)"
+    }
+  ]
+}
