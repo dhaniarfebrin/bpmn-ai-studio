@@ -10,6 +10,7 @@ import {
   segmentEntersRect,
   collinearOverlap,
   segmentsProperlyCross,
+  endpointOnSegment,
   getShapeExtents,
   routeLength,
   manhattan
@@ -19,6 +20,9 @@ import { gatewayRoutes, overlapsRouted } from './GatewayDocks.js';
 // Preferred fractional x-offsets (in that order) when searching for a clear
 // vertical rejoin dock along a target's width.
 const CLEAR_DOCK_X_FRACTIONS = [ 0.5, 0.25, 0.75 ];
+
+// Fork (F6): see the fallback visibility search in routeConnection.
+const CROSSING_COST = 100;
 
 export function routeConnection(flow, source, target, shapes, routedConnections, policy) {
   if (flow.sourceRef === flow.targetRef) {
@@ -256,8 +260,26 @@ export function routeConnection(flow, source, target, shapes, routedConnections,
     return preferred;
   }
 
-  const route = visibilityRoute(start, end, shapes, flow.sourceRef, flow.targetRef, routedConnections) ||
-    visibilityRoute(start, end, shapes, flow.sourceRef, flow.targetRef, []);
+  // Fork (F6): the shortest route that crosses no flow already routed, kept unless it is a forward
+  // route that leaves the rows of its shapes and touches the end of another flow (it reads as a
+  // crossing and as a loop). Then, and when no such route exists, the shortest route over length
+  // plus CROSSING_COST per crossing: one straight crossing instead of a way round. The upstream
+  // fallback took a route that ignored the other flows altogether.
+  const clearRoute = visibilityRoute(start, end, shapes, flow.sourceRef, flow.targetRef, routedConnections);
+  const route = clearRoute &&
+    !(!isBack && leavesSpan(clearRoute, source, target) && touchesRouted(clearRoute, flow, routedConnections))
+    ? clearRoute
+    : visibilityRoute(
+      start,
+      end,
+      shapes,
+      flow.sourceRef,
+      flow.targetRef,
+      routedConnections,
+      ROUTE_OBSTACLE_INSET,
+      true,
+      CROSSING_COST
+    ) || clearRoute || visibilityRoute(start, end, shapes, flow.sourceRef, flow.targetRef, []);
 
   if (route) {
     return route;
@@ -314,6 +336,23 @@ export function routeConnection(flow, source, target, shapes, routedConnections,
   }
 
   return perimeterRoute;
+}
+
+// A route that goes more than two routing margins above or below both shapes.
+function leavesSpan(route, source, target) {
+  const top = Math.min(source.y, target.y) - 2 * ROUTING_MARGIN;
+  const bottom = Math.max(source.y + source.height, target.y + target.height) + 2 * ROUTING_MARGIN;
+
+  return route.some(routePoint => routePoint.y < top || routePoint.y > bottom);
+}
+
+// A route with a segment through the end or a bend of another routed flow (not one that shares an
+// endpoint with it).
+function touchesRouted(route, flow, routedConnections) {
+  return toSegments(route).some(([ a, b ]) => routedConnections.some(connection => {
+    return !sharesEndpointChannel(connection.flow, flow.sourceRef, flow.targetRef) &&
+      toSegments(connection.points).some(([ c, d ]) => endpointOnSegment(a, b, c, d));
+  }));
 }
 
 function routeSelfLoop(flow, source, target, shapes) {
@@ -674,7 +713,8 @@ export function visibilityRoute(
     targetElement,
     routedConnections,
     obstacleInset = ROUTE_OBSTACLE_INSET,
-    allowPerpendicularCrossings = false) {
+    allowPerpendicularCrossings = false,
+    crossingPenalty = 0) {
   const extents = getShapeExtents(shapes);
   const xs = new Set([ start.x, end.x, extents.minX - ROUTING_MARGIN, extents.maxX + ROUTING_MARGIN ]);
   const ys = new Set([ start.y, end.y, extents.minY - ROUTING_MARGIN, extents.maxY + ROUTING_MARGIN ]);
@@ -756,7 +796,11 @@ export function visibilityRoute(
         continue;
       }
 
-      const candidate = distance[current] + manhattan(points[current], points[next]) + VISIBILITY_GRAPH_TURN_PENALTY;
+      const crossed = crossingPenalty
+        ? segmentIsClear.crossings(points[current], points[next]) * crossingPenalty
+        : 0;
+      const candidate = distance[current] + manhattan(points[current], points[next]) +
+        VISIBILITY_GRAPH_TURN_PENALTY + crossed;
 
       if (candidate < distance[next]) {
         distance[next] = candidate;
@@ -800,7 +844,7 @@ function createVisibilitySegmentChecker(
     };
   });
 
-  return (a, b) => {
+  const check = (a, b) => {
     if (a.x === b.x && a.y === b.y) {
       return false;
     }
@@ -816,6 +860,17 @@ function createVisibilitySegmentChecker(
       });
     });
   };
+
+  // Crossings of a segment with the routed flows (a touch of another flow's end, or running on the
+  // line of a flow that shares an end with this one, counts as one), for the crossing penalty.
+  check.crossings = (a, b) => connections.reduce((count, connection) => {
+    return count + connection.segments.filter(([ c, d ]) => {
+      return segmentsProperlyCross(a, b, c, d) ||
+        (connection.sharedEndpoint ? collinearOverlap(a, b, c, d) : endpointOnSegment(a, b, c, d));
+    }).length;
+  }, 0);
+
+  return check;
 }
 
 function indexVisibilityPoints(points) {

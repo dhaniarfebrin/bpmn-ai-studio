@@ -356,6 +356,7 @@ export const en = {
   'semantic.linkCrossPool': 'link {name} pairs events in different pools ({from} -> {to})',
   'semantic.gatewayNoIn': '{id} gateway has no incoming flow',
   'semantic.gatewayNoOut': '{id} gateway has no outgoing flow',
+  'semantic.unlabeledBranch': '{id} gateway has {n} outgoing flow(s) without a label',
   'semantic.eventGatewayTarget':
     '{id} event-based gateway leads to {target}; it must lead to a catch event or a receive task',
   'semantic.eventGatewayInstantiate': '{id} event-based gateway starts the process but has an incoming flow',

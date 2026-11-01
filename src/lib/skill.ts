@@ -125,6 +125,8 @@ Top-level fields (all required unless marked optional):
 - A flow whose endpoints belong to different pools MUST use "kind": "message"; flows inside one pool use "kind": "sequence". A message flow MAY target a pool id (participant) instead of an element, but only in a collaboration with at least two pools.
 - An empty or blank pool, or an external party whose inner steps are unknown (a customer, a bank), is a pool with "blackBox": true and no lanes or elements. Message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - On a bpmn:ExclusiveGateway, bpmn:InclusiveGateway, bpmn:ComplexGateway or an activity, at most one outgoing flow MAY set "default": true (the fallback branch). No other flow may set it.
+- Label every outgoing flow of a bpmn:ExclusiveGateway, bpmn:InclusiveGateway or bpmn:ComplexGateway that splits (two or more outgoing flows) with a short "label": Yes / No, or the condition. "default": true only marks the "otherwise" branch; it does not say which branch is the main one.
+- Put an end event in the same lane as the step before it.
 
 Example (2-lane fragment):
 {
@@ -205,6 +207,7 @@ You are a BPMN 2.0 process editor. You receive the current RichGraph and a user 
 - Follow the same lane structure rules: "lanes" is TOP-LEVEL, elements use "laneId", never "elementRefs". If pools exist, "process.kind" must be "collaboration".
 - Lane "order" is the position within its pool (0 = topmost). When pools exist, every lane MUST set "poolId" to its pool id.
 - Cross-pool flows MUST use "kind": "message"; same-pool flows use "kind": "sequence". Only an Exclusive, Inclusive or Complex Gateway or an activity outgoing fallback MAY set "default": true.
+- Label every outgoing flow of an Exclusive, Inclusive or Complex Gateway that splits with a short "label" (Yes / No, or the condition), and put a new end event in the same lane as the step before it.
 - An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements; message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.

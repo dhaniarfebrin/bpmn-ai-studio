@@ -3056,5 +3056,304 @@
     "kind": "sequence"
    }
   ]
+ },
+ "order-processing-lanes": {
+  "version": 1,
+  "description": "Order processing",
+  "meta": {
+   "createdAt": "2026-11-01T00:00:00Z",
+   "updatedAt": "2026-11-01T00:00:00Z",
+   "originalPrompt": "order processing",
+   "editHistory": []
+  },
+  "process": {
+   "id": "p",
+   "name": "Order Processing",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "pool",
+    "name": "Order Processing"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_c",
+    "name": "Customer",
+    "order": 0,
+    "poolId": "pool"
+   },
+   {
+    "id": "l_w",
+    "name": "Warehouse",
+    "order": 1,
+    "poolId": "pool"
+   },
+   {
+    "id": "l_f",
+    "name": "Finance",
+    "order": 2,
+    "poolId": "pool"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Order received",
+    "laneId": "l_c"
+   },
+   {
+    "id": "place",
+    "type": "bpmn:UserTask",
+    "name": "Place order",
+    "laneId": "l_c"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Item in stock?",
+    "laneId": "l_w"
+   },
+   {
+    "id": "pack",
+    "type": "bpmn:UserTask",
+    "name": "Pack and ship",
+    "laneId": "l_w"
+   },
+   {
+    "id": "notify",
+    "type": "bpmn:SendTask",
+    "name": "Notify customer",
+    "laneId": "l_w"
+   },
+   {
+    "id": "cancel",
+    "type": "bpmn:UserTask",
+    "name": "Cancel order",
+    "laneId": "l_w"
+   },
+   {
+    "id": "end_c",
+    "type": "bpmn:EndEvent",
+    "name": "Order cancelled",
+    "laneId": "l_w"
+   },
+   {
+    "id": "invoice",
+    "type": "bpmn:SendTask",
+    "name": "Send invoice",
+    "laneId": "l_f"
+   },
+   {
+    "id": "end_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Order completed",
+    "laneId": "l_w"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "start",
+    "to": "place",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "place",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f_yes",
+    "from": "gw",
+    "to": "pack",
+    "kind": "sequence",
+    "default": true
+   },
+   {
+    "id": "f_no",
+    "from": "gw",
+    "to": "notify",
+    "kind": "sequence"
+   },
+   {
+    "id": "f5",
+    "from": "pack",
+    "to": "invoice",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "invoice",
+    "to": "end_ok",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "notify",
+    "to": "cancel",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "cancel",
+    "to": "end_c",
+    "kind": "sequence"
+   }
+  ]
+ },
+ "order-processing-labelled": {
+  "version": 1,
+  "description": "Order processing",
+  "meta": {
+   "createdAt": "2026-11-01T00:00:00Z",
+   "updatedAt": "2026-11-01T00:00:00Z",
+   "originalPrompt": "order processing",
+   "editHistory": []
+  },
+  "process": {
+   "id": "p",
+   "name": "Order Processing",
+   "kind": "collaboration"
+  },
+  "pools": [
+   {
+    "id": "pool",
+    "name": "Order Processing"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "l_c",
+    "name": "Customer",
+    "order": 0,
+    "poolId": "pool"
+   },
+   {
+    "id": "l_w",
+    "name": "Warehouse",
+    "order": 1,
+    "poolId": "pool"
+   },
+   {
+    "id": "l_f",
+    "name": "Finance",
+    "order": 2,
+    "poolId": "pool"
+   }
+  ],
+  "elements": [
+   {
+    "id": "start",
+    "type": "bpmn:StartEvent",
+    "name": "Order received",
+    "laneId": "l_c"
+   },
+   {
+    "id": "place",
+    "type": "bpmn:UserTask",
+    "name": "Place order",
+    "laneId": "l_c"
+   },
+   {
+    "id": "gw",
+    "type": "bpmn:ExclusiveGateway",
+    "name": "Item in stock?",
+    "laneId": "l_w"
+   },
+   {
+    "id": "pack",
+    "type": "bpmn:UserTask",
+    "name": "Pack and ship",
+    "laneId": "l_w"
+   },
+   {
+    "id": "notify",
+    "type": "bpmn:SendTask",
+    "name": "Notify customer",
+    "laneId": "l_w"
+   },
+   {
+    "id": "cancel",
+    "type": "bpmn:UserTask",
+    "name": "Cancel order",
+    "laneId": "l_w"
+   },
+   {
+    "id": "end_c",
+    "type": "bpmn:EndEvent",
+    "name": "Order cancelled",
+    "laneId": "l_w"
+   },
+   {
+    "id": "invoice",
+    "type": "bpmn:SendTask",
+    "name": "Send invoice",
+    "laneId": "l_f"
+   },
+   {
+    "id": "end_ok",
+    "type": "bpmn:EndEvent",
+    "name": "Order completed",
+    "laneId": "l_f"
+   }
+  ],
+  "flows": [
+   {
+    "id": "f1",
+    "from": "start",
+    "to": "place",
+    "kind": "sequence"
+   },
+   {
+    "id": "f2",
+    "from": "place",
+    "to": "gw",
+    "kind": "sequence"
+   },
+   {
+    "id": "f_yes",
+    "from": "gw",
+    "to": "pack",
+    "kind": "sequence",
+    "label": "Yes"
+   },
+   {
+    "id": "f_no",
+    "from": "gw",
+    "to": "notify",
+    "kind": "sequence",
+    "label": "No",
+    "condition": "${!inStock}",
+    "default": true
+   },
+   {
+    "id": "f5",
+    "from": "pack",
+    "to": "invoice",
+    "kind": "sequence"
+   },
+   {
+    "id": "f6",
+    "from": "invoice",
+    "to": "end_ok",
+    "kind": "sequence"
+   },
+   {
+    "id": "f7",
+    "from": "notify",
+    "to": "cancel",
+    "kind": "sequence"
+   },
+   {
+    "id": "f8",
+    "from": "cancel",
+    "to": "end_c",
+    "kind": "sequence"
+   }
+  ]
  }
 }

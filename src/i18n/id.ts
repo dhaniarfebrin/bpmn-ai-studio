@@ -366,6 +366,7 @@ export const id: Record<keyof typeof en, string> = {
   'semantic.linkCrossPool': 'Link {name} menghubungkan event di pool yang berbeda ({from} -> {to})',
   'semantic.gatewayNoIn': 'Gateway {id} belum punya alur masuk',
   'semantic.gatewayNoOut': 'Gateway {id} belum punya alur keluar',
+  'semantic.unlabeledBranch': 'Gateway {id} punya {n} alur keluar tanpa label',
   'semantic.eventGatewayTarget':
     'Event-based gateway {id} mengarah ke {target}; harus mengarah ke catch event atau receive task',
   'semantic.eventGatewayInstantiate': 'Event-based gateway {id} memulai proses tetapi punya alur masuk',

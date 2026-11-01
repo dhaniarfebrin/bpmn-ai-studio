@@ -1,5 +1,6 @@
 import { BpmnModdle } from 'bpmn-moddle';
 import { validateLayoutXml } from './layoutValidate';
+import { measureBranches } from './layoutQuality/branches';
 import { measureEdges } from './layoutQuality/edges';
 import { bendsOf, contains, crossings, inflate, midX, midY, overlaps, routeHits, type Box, type Pt } from './polishLayout/geometry';
 import { branchSegment } from './polishLayout/branchLabels';
@@ -43,6 +44,10 @@ export interface LayoutQuality {
     shapeHugs: number;
     sameSideFlows: number;
     detours: number;
+    excursions: number;
+    mainBranchBent: number;
+    negativeUp: number;
+    labelOutsideContainer: number;
   };
   area: number;
   // One line per hard defect: "<metric> <ids>".
@@ -216,7 +221,7 @@ function measureLabels(plane: Plane, q: LayoutQuality): void {
   }
 }
 
-function measurePlane(plane: Plane, owner: Map<string, string>, parents: Map<string, string>, q: LayoutQuality): void {
+function measurePlane(plane: Plane, defs: El, owner: Map<string, string>, parents: Map<string, string>, q: LayoutQuality): void {
   const flag = (metric: keyof LayoutQuality['hard'], detail: string) => {
     q.hard[metric] += 1;
     q.defects.push(`${metric} ${detail}`);
@@ -277,6 +282,17 @@ function measurePlane(plane: Plane, owner: Map<string, string>, parents: Map<str
   }
 
   measureLabels(plane, q);
+  measureBranches(plane, defs, (edge) => edgeObstacles(plane, edge), q);
+
+  // A shape or sequence flow name that is not inside the pool of the shape it belongs to (message
+  // flow names sit between pools on purpose).
+  const sequenceSource = new Map(plane.edges.filter((e) => e.el.$type === 'bpmn:SequenceFlow').map((e) => [e.id, e.source?.id ?? '']));
+  for (const [id, box] of labelBoxes(plane)) {
+    const pool = byId.get(owner.get(sequenceSource.get(id) ?? id) ?? '');
+    if (!pool || within(box, pool.box, LANE_TOLERANCE)) continue;
+    q.soft.labelOutsideContainer += 1;
+    q.notes.push(`labelOutsideContainer ${id} ${pool.id}`);
+  }
 
   // Lanes are checked by validateLayoutXml; here every node of a pool's process must sit in the pool.
   for (const s of shapes) {
@@ -328,6 +344,10 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
       shapeHugs: 0,
       sameSideFlows: 0,
       detours: 0,
+      excursions: 0,
+      mainBranchBent: 0,
+      negativeUp: 0,
+      labelOutsideContainer: 0,
     },
     area: 0,
     defects: [],
@@ -336,7 +356,7 @@ export async function layoutQuality(xml: string): Promise<LayoutQuality> {
   const { rootElement: defs } = await new BpmnModdle().fromXML(xml);
   const owner = poolOfNode(defs);
   const parents = containerParents(defs);
-  for (const plane of readPlanes(defs)) measurePlane(plane, owner, parents, q);
+  for (const plane of readPlanes(defs)) measurePlane(plane, defs, owner, parents, q);
   for (const issue of (await validateLayoutXml(xml)).issues) {
     const metric = issue.code === 'node-outside-lane' ? 'nodeOutsideLane' : issue.code === 'participant-order' ? 'participantOrder' : undefined;
     if (!metric) continue;

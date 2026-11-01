@@ -56,6 +56,27 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
     gap between pools come first, and drops spots within `EXTERNAL_LABEL_CLEARANCE` of a pool or
     lane border (all candidates when none qualifies).
 
+- F6, routing fallback (`layout/SequenceFlowRouter.js`, `layout/LayoutUtil.js`): upstream took the shortest
+  crossing-free route and, when none existed, a route that ignored the flows already routed. Now the
+  crossing-free route is kept unless it is a forward route that leaves the rows of its two shapes by more than
+  two routing margins and touches the end or a bend of another flow (`leavesSpan`, `touchesRouted`,
+  `endpointOnSegment`: a touch that `segmentsProperlyCross` does not count but that draws as a crossing and,
+  with the excursion, as a loop). In that case, and when no crossing-free route exists, the visibility search
+  takes the shortest route over length plus 100 px per crossing or touch (`visibilityRoute` takes
+  `crossingPenalty`; running on the line of a flow with a shared end counts too), so one straight crossing
+  wins over a loop and the fallback no longer ignores the other flows. Corpus: excursions 6 -> 2,
+  bends 1719 -> 1701, crossings 110 -> 109; seed 157 trades 1 crossing for 2 bends and a shape hug.
+- F7, main branch of a split (`layout/BranchIntent.js` new, with `BranchIntent.d.ts`; `layout/SemanticPolicy.js`):
+  upstream makes the BPMN default flow the straight branch of a split (else the first flow), which in the app's
+  templates is the negative branch. `classifyBranches` reads which branch is the main one from the flow name,
+  then its condition, then the end events the branch can reach (English and Indonesian lexicon). When it finds
+  one, `selectPrimaryEdge` takes it as the straight branch and the band walk puts every other branch below it
+  (`oneSided`), more positive first, as with a default flow. Without a signal, with a branch that ends in a
+  merge, or with branches that meet again before an end event, nothing changes (the row of a step that several
+  paths enter is set by the first of them, which left two branches on one row or two flows on one line). The layout quality metrics `mainBranchBent` and
+  `negativeUp` use the same classifier. Lanes still decide up and down when a branch target sits in another
+  lane.
+
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
 noting the upstream tag or commit they come from.
 

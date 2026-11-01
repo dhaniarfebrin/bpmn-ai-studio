@@ -187,6 +187,11 @@ export function friendlyIssue(
     case 'degenerate-gateway':
       if (id) text = t('semantic.degenerateGateway', { id: label });
       break;
+    case 'unlabeled-branch': {
+      const n = /has (\d+) of /.exec(issue.message)?.[1];
+      if (id && n) text = t('semantic.unlabeledBranch', { id: label, n });
+      break;
+    }
     case 'gateway-no-in':
       if (id) text = t('semantic.gatewayNoIn', { id: label });
       break;

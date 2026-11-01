@@ -1,5 +1,6 @@
 import { is } from '../di/DiUtil.js';
 import { hasEventDefinition } from './BpmnUtil.js';
+import { classifyBranches } from './BranchIntent.js';
 
 const EDGE_PRIORITY = {
   SPINE: 0,
@@ -534,6 +535,13 @@ function assignSemanticBands(
       .filter(edge => !backEdges.has(edge))
       .sort((a, b) => edgeIndex.get(a) - edgeIndex.get(b));
     const primary = candidates.find(edge => straightEdges.has(edge)) || candidates[0];
+    const intent = branchIntent(node, candidates, outgoing);
+    // Fork (F7): when the branches say which one is main, every other branch goes down, the more
+    // positive ones first.
+    const others = intent.classified
+      ? candidates.filter(edge => edge !== primary)
+        .sort((a, b) => intent.ordered.indexOf(a) - intent.ordered.indexOf(b))
+      : candidates.filter(edge => edge !== primary);
 
     if (primary) {
       visit(primary.targetRef, band, component);
@@ -541,12 +549,8 @@ function assignSemanticBands(
 
     let branchIndex = 0;
 
-    for (const edge of candidates) {
-      if (edge === primary) {
-        continue;
-      }
-
-      const oneSided = Boolean(node.default);
+    for (const edge of others) {
+      const oneSided = Boolean(node.default) || intent.classified;
       const outwardDirection = oneSided && band !== 0 ? Math.sign(band) : 1;
       const offset = branchOffset(branchIndex++, oneSided) * outwardDirection;
 
@@ -605,8 +609,64 @@ function selectPrimaryEdge(
   });
   const preferred = endReaching.length ? endReaching : candidates;
 
-  return preferred.find(edge => edge === defaultEdge) ||
-    [ ...preferred ].sort((a, b) => edgeOrder.get(a) - edgeOrder.get(b))[0];
+  const ordered = [ ...preferred ].sort((a, b) => edgeOrder.get(a) - edgeOrder.get(b));
+  // Fork (F7): the branch the flow text and the end events name as the main one wins over the
+  // default flow, which only says "otherwise" and is often the negative branch.
+  const intent = branchIntent(node, ordered, outgoing);
+
+  if (intent.classified) {
+    return intent.main;
+  }
+
+  return preferred.find(edge => edge === defaultEdge) || ordered[0];
+}
+
+// Fork (F7): the main branch of a split, when its flow text and end events name one, no branch ends
+// in a merge and the branches never meet again (a step that several paths enter has its row set by
+// the first of them, which can leave two branches on one row or two flows on one line).
+function branchIntent(node, edges, outgoing) {
+  const intent = classifyBranches(node, edges, branchNode => outgoing.get(branchNode) || []);
+
+  const merge = edges.some(edge => (edge.targetRef.incoming || []).length > 1);
+
+  return intent.classified && !merge && !branchesMeet(node, edges, outgoing) ? intent : { classified: false };
+}
+
+// Do two branches reach one step again (an end event, which closes a branch, does not count)?
+function branchesMeet(split, edges, outgoing) {
+  const reached = new Set();
+
+  for (const edge of edges) {
+    const seen = new Set([ split ]);
+    const pending = [ edge.targetRef ];
+
+    while (pending.length) {
+      const next = pending.pop();
+
+      if (seen.has(next)) {
+        continue;
+      }
+
+      seen.add(next);
+
+      if (is(next, 'bpmn:EndEvent')) {
+        continue;
+      }
+
+      if (reached.has(next)) {
+        return true;
+      }
+
+      for (const flow of outgoing.get(next) || []) {
+        pending.push(flow.targetRef);
+      }
+    }
+
+    seen.delete(split);
+    seen.forEach(reachedNode => reached.add(reachedNode));
+  }
+
+  return false;
 }
 
 function canReachEndEvent(node, outgoing, path) {

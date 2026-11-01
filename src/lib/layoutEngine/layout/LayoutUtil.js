@@ -248,6 +248,18 @@ export function collinearOverlap(a, b, c, d) {
   return Math.min(aEnd, cEnd) - Math.max(aStart, cStart) > 0;
 }
 
+// Fork (F6): an end of the orthogonal segment c-d lies strictly inside a-b, a touch that
+// segmentsProperlyCross does not count but that draws as a crossing or a merge.
+export function endpointOnSegment(a, b, c, d) {
+  return [ c, d ].some(p => {
+    if (a.x === b.x && p.x === a.x) {
+      return p.y > Math.min(a.y, b.y) && p.y < Math.max(a.y, b.y);
+    }
+
+    return a.y === b.y && p.y === a.y && p.x > Math.min(a.x, b.x) && p.x < Math.max(a.x, b.x);
+  });
+}
+
 export function segmentsProperlyCross(a, b, c, d) {
   const abC = segmentDirection(a, b, c);
   const abD = segmentDirection(a, b, d);

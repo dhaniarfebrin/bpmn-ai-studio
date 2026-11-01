@@ -8,6 +8,14 @@ const GATEWAY_TYPES: Record<string, true> = {
   'bpmn:EventBasedGateway': true,
 };
 
+// Splits that choose a branch by a condition. Their branches name the choice (Yes / No, the
+// condition); the layout also reads those names to tell the main branch from the others.
+const LABELLED_SPLITS: Record<string, true> = {
+  'bpmn:ExclusiveGateway': true,
+  'bpmn:InclusiveGateway': true,
+  'bpmn:ComplexGateway': true,
+};
+
 export function checkGateways(ctx: RuleContext): void {
   const { issues, elements, flows, elementById } = ctx;
 
@@ -43,6 +51,19 @@ export function checkGateways(ctx: RuleContext): void {
         issues.push(
           issue('event-gateway-instantiate', 'error', `${element.id} event-based gateway instantiates the process but has an incoming flow`, {
             elementId: element.id,
+          }),
+        );
+      }
+    }
+    if (LABELLED_SPLITS[element.type] && outgoing >= 2) {
+      const unlabeled = flows.filter(
+        (flow) => flow.from === element.id && flow.kind !== 'association' && !(flow.label ?? '').trim(),
+      );
+      if (unlabeled.length > 0) {
+        issues.push(
+          issue('unlabeled-branch', 'warning', `${element.id} gateway has ${unlabeled.length} of ${outgoing} outgoing flows without a label`, {
+            elementId: element.id,
+            flowId: unlabeled[0].id,
           }),
         );
       }

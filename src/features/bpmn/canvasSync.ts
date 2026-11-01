@@ -314,8 +314,10 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
     .filter((warning) => warning.visible)
     .map((warning) => warning.text);
   const semanticIssues = validateGraphSemantics(normalized);
+  // A missing branch label is a style note for what the assistant wrote (applyResult tells the user);
+  // it stays out of the issues of every import and re-render.
   const semanticWarnings = semanticIssues
-    .filter((issue) => issue.severity === 'warning')
+    .filter((issue) => issue.severity === 'warning' && issue.code !== 'unlabeled-branch')
     .map((issue) => friendlyIssue(issue, normalized));
   const semanticErrors = semanticIssues.filter((issue) => issue.severity === 'error');
   const { setBpmnImportWarnings } = useAppStore.getState();

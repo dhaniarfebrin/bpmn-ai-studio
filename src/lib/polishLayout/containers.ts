@@ -14,6 +14,8 @@ import { list, type El, type Moddle } from './model';
 export const HEADER = 30;
 export const CLEAR = 4;
 export const MIN_LANE = 120;
+// Room kept between a label and the right edge of its pool.
+const LABEL_MARGIN = 8;
 
 // Lane id -> id of its parent lane or pool.
 export function containerParents(defs: El): Map<string, string> {
@@ -84,12 +86,15 @@ function fitPlane(plane: El, parents: Map<string, string>): boolean {
 
   // Everything a header strip must stay clear of: shapes, labels and the bends of flows.
   const items: Item[] = [];
+  const labels: Box[] = [];
   for (const pe of planeElements) {
     const type = (pe.bpmnElement as El | undefined)?.$type;
     if (!type || containers.has(pe) || type === 'bpmn:Group') continue;
     if (pe.bounds) items.push({ box: box(pe), pe });
     const label = labelBox(pe);
     if (label) items.push({ box: label, pe });
+    // Message flow names sit between pools on purpose.
+    if (label && type !== 'bpmn:MessageFlow') labels.push(label);
     if (type === 'bpmn:MessageFlow') continue;
     for (const w of list(pe, 'waypoint')) items.push({ box: { x: w.x as number, y: w.y as number, width: 0, height: 0 }, pe });
   }
@@ -107,7 +112,9 @@ function fitPlane(plane: El, parents: Map<string, string>): boolean {
   }
 
   const x = Math.min(...left.values());
-  const r = Math.max(...pools.map((pe) => box(pe).x + box(pe).width));
+  // A label that runs past the right edge of the pool it starts in widens every pool to hold it.
+  const labelEdge = labels.filter((b) => pools.some((c) => midY(b) >= box(c).y && midY(b) <= bottom(box(c)) && b.x >= box(c).x && b.x < box(c).x + box(c).width)).map((b) => Math.ceil(b.x + b.width + LABEL_MARGIN));
+  const r = Math.max(...pools.map((pe) => box(pe).x + box(pe).width), ...labelEdge);
   // A message flow routed round the left of all pools keeps its distance from the new left edge.
   const shift = Math.min(...pools.map((pe) => box(pe).x)) - x;
   if (shift > 0) {
