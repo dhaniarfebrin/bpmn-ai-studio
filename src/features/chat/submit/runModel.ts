@@ -7,6 +7,7 @@ import {
   proposeGraphOps,
   repairRichGraph,
 } from '@/lib/llmTransport';
+import { scrubReply } from '@/lib/disclosure';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
@@ -128,9 +129,41 @@ async function draftFromImage(
   return { kind: 'image', graph: adoptPendingTarget(generated) };
 }
 
+// Names the user gave things: a term that is one of them is not an internal leak.
+function graphNames(graph: RichGraph | null): string[] {
+  if (!graph) return [];
+  return [graph.process, ...graph.elements, ...(graph.lanes ?? []), ...(graph.pools ?? [])]
+    .map((item) => item.name)
+    .filter((name): name is string => typeof name === 'string');
+}
+
+// Every word the model wrote for the user passes the disclosure filter before anything stores or shows it.
+function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null): ModelOutcome {
+  const scrub = (text: string, graph: RichGraph | null = null) =>
+    scrubReply(text, [...graphNames(baseGraph), ...graphNames(graph)]);
+  switch (outcome.kind) {
+    case 'answer':
+      return { ...outcome, text: scrub(outcome.text) };
+    case 'clarify':
+      return { ...outcome, question: scrub(outcome.question), options: outcome.options.map((option) => scrub(option)) };
+    case 'graph':
+    case 'image':
+      return { ...outcome, graph: { ...outcome.graph, description: scrub(outcome.graph.description, outcome.graph) } };
+    default:
+      return outcome;
+  }
+}
+
 // All model calls for one prompt: image draft, question answer, or
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
+  ctx: SubmitContext,
+  args: Parameters<typeof runModelRaw>[1],
+): Promise<ModelOutcome> {
+  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph);
+}
+
+async function runModelRaw(
   ctx: SubmitContext,
   {
     prompt,
