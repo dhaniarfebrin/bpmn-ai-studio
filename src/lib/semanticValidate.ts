@@ -47,7 +47,7 @@ export interface SemanticGraph {
     instantiate?: boolean;
     isInterrupting?: boolean;
   }[];
-  flows: { id: string; from: string; to: string; kind?: string; ref?: string }[];
+  flows: { id: string; from: string; to: string; kind?: string; label?: string; ref?: string }[];
   // Root elements `ref` points to.
   messages?: { id: string }[];
   signals?: { id: string }[];

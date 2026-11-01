@@ -573,7 +573,17 @@ exports[`semantic validation characterization > pins issues for every selfcheck 
 
 exports[`semantic validation characterization > pins issues for fixture black-boxes-only.bpmn 1`] = `[]`;
 
-exports[`semantic validation characterization > pins issues for fixture coverage-valid.bpmn 1`] = `[]`;
+exports[`semantic validation characterization > pins issues for fixture coverage-valid.bpmn 1`] = `
+[
+  {
+    "code": "unlabeled-branch",
+    "elementId": "gateway",
+    "flowId": "f3",
+    "message": "gateway gateway has 2 of 2 outgoing flows without a label",
+    "severity": "warning",
+  },
+]
+`;
 
 exports[`semantic validation characterization > pins issues for fixture event-subprocess.bpmn 1`] = `[]`;
 
