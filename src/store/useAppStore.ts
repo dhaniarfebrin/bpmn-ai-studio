@@ -107,6 +107,13 @@ interface AppState {
   sessionCost: number;
   /** True once any call had no verified price, so `sessionCost` leaves it out. */
   sessionUnpriced: boolean;
+  /** User Task whose form is open in the form editor, or null. Not persisted: it follows the open diagram. */
+  activeFormTaskId: string | null;
+  /** Switching the form also clears the field selection, which belongs to the old form. */
+  setActiveFormTaskId: (taskId: string | null) => void;
+  /** Field selected in the open form (stable field id, never an index), or null. Not persisted. */
+  selectedFieldId: string | null;
+  setSelectedFieldId: (fieldId: string | null) => void;
   assistantBusy: boolean;
   setAssistantBusy: (busy: boolean) => void;
   /** `model` is the call's own provider and model, so a later model switch does not reprice it. */
@@ -179,6 +186,13 @@ export const useAppStore = create<AppState>()(
       sessionOutput: 0,
       sessionCost: 0,
       sessionUnpriced: false,
+      activeFormTaskId: null,
+      setActiveFormTaskId: (taskId: string | null) =>
+        set((state) =>
+          state.activeFormTaskId === taskId ? {} : { activeFormTaskId: taskId, selectedFieldId: null }
+        ),
+      selectedFieldId: null,
+      setSelectedFieldId: (fieldId: string | null) => set({ selectedFieldId: fieldId }),
       assistantBusy: false,
       setAssistantBusy: (busy: boolean) => set({ assistantBusy: busy }),
       recordUsage: (usage: UsageTotals, model) =>
@@ -225,7 +239,7 @@ export const useAppStore = create<AppState>()(
       },
       clearRichGraph: () => {
         clearStoredRichGraph();
-        set({ richGraph: null, pendingTarget: 'none' });
+        set({ richGraph: null, pendingTarget: 'none', activeFormTaskId: null, selectedFieldId: null });
       },
       togglePropertiesPanel: () =>
         set((state) => ({
@@ -270,9 +284,13 @@ export const useAppStore = create<AppState>()(
           recordUsage: _ru,
           assistantBusy: _ab,
           setAssistantBusy: _sab,
+          activeFormTaskId: _aft,
+          setActiveFormTaskId: _saft,
+          selectedFieldId: _sf,
+          setSelectedFieldId: _ssf,
           ...rest
         } = state;
-        void _r; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab;
+        void _r; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab; void _aft; void _saft; void _sf; void _ssf;
         return rest;
       },
     }

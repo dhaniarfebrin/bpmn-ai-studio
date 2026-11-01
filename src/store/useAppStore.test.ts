@@ -336,3 +336,40 @@ describe('rememberKey across tabs', () => {
     expect(fresh.getState().isConfigured).toBe(true);
   });
 });
+
+describe('form editor state', () => {
+  beforeEach(() => useAppStore.setState({ activeFormTaskId: null, selectedFieldId: null }));
+
+  it('starts with no form open and no field selected', () => {
+    expect(useAppStore.getState().activeFormTaskId).toBeNull();
+    expect(useAppStore.getState().selectedFieldId).toBeNull();
+  });
+
+  it('switching the form clears the field selection, re-opening the same form keeps it', () => {
+    const { setActiveFormTaskId, setSelectedFieldId } = useAppStore.getState();
+    setActiveFormTaskId('T1');
+    setSelectedFieldId('f1');
+    setActiveFormTaskId('T1');
+    expect(useAppStore.getState().selectedFieldId).toBe('f1');
+    setActiveFormTaskId('T2');
+    expect(useAppStore.getState().activeFormTaskId).toBe('T2');
+    expect(useAppStore.getState().selectedFieldId).toBeNull();
+  });
+
+  it('is reset when the diagram is cleared', () => {
+    useAppStore.setState({ richGraph: graph(), activeFormTaskId: 'T1', selectedFieldId: 'f1' });
+    useAppStore.getState().clearRichGraph();
+    expect(useAppStore.getState().activeFormTaskId).toBeNull();
+    expect(useAppStore.getState().selectedFieldId).toBeNull();
+  });
+
+  it('is never persisted', () => {
+    useAppStore.getState().setActiveFormTaskId('T1');
+    useAppStore.getState().setSelectedFieldId('f1');
+    useAppStore.getState().setApiKey('k');
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state).not.toHaveProperty('activeFormTaskId');
+    expect(stored.state).not.toHaveProperty('selectedFieldId');
+    expect(stored.state).not.toHaveProperty('setActiveFormTaskId');
+  });
+});

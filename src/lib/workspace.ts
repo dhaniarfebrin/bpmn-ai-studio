@@ -1,7 +1,17 @@
+import { emptyForms, formsFromParts, readFormsRecord, serializeFormsRecord } from './forms/formRecord';
 import { migrateOwnedFields } from './migrateOwnedFields';
 import { RichGraph } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
-import { GRAPH_KEY_V1, GRAPH_KEY_V2, SNAPSHOT_KEY_V1, SNAPSHOT_KEY_V2, readGraph, writeGraph } from './storageSchema';
+import {
+  FORMS_KEY_V1,
+  FORM_SNAPSHOT_KEY_V1,
+  GRAPH_KEY_V1,
+  GRAPH_KEY_V2,
+  SNAPSHOT_KEY_V1,
+  SNAPSHOT_KEY_V2,
+  readGraph,
+  writeGraph,
+} from './storageSchema';
 import { t } from '../i18n';
 
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
@@ -23,6 +33,8 @@ export const SCOPED_BASE_KEYS = [
   'bpmn-studio.arranged.v1',
   GRAPH_KEY_V2,
   SNAPSHOT_KEY_V2,
+  FORMS_KEY_V1,
+  FORM_SNAPSHOT_KEY_V1,
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
@@ -191,9 +203,10 @@ function readJson(key: string): unknown {
   }
 }
 
-// Backups carry graph, chat, the manual canvas draft (only when it belongs to the saved graph
+// Backups carry graph, chat, the User Task forms (optional `forms` member; an importer without form
+// support ignores it), the manual canvas draft (only when it belongs to the saved graph
 // revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
-// exported on its own. Snapshots are per-session scratch. Throws when a diagram was written by a newer
+// exported on its own. Snapshots (graph and form) are per-session scratch. Throws when a diagram was written by a newer
 // build, so a backup never silently leaves it out.
 export function exportWorkspace(): string {
   const port = getStoragePort();
@@ -207,7 +220,11 @@ export function exportWorkspace(): string {
       typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === graph?.meta.updatedAt
         ? draft.xml
         : undefined;
-    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml };
+    const stored = port ? readFormsRecord(port, scopedKey(FORMS_KEY_V1, d.id)) : null;
+    // A form a newer build wrote cannot be written out by this build: refuse, like a newer graph.
+    if (stored && (stored.newer || stored.newerForms.length > 0)) throw new Error(t('storage.newerVersion'));
+    const forms = stored && Object.keys(stored.forms).length > 0 ? { version: 1, forms: stored.forms, names: stored.names } : undefined;
+    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms };
   });
   return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION_V2, exportedAt: new Date().toISOString(), diagrams });
 }
@@ -217,6 +234,16 @@ function isChatMessage(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const { role, display, payload } = value as Record<string, unknown>;
   return (role === 'user' || role === 'assistant') && typeof display === 'string' && typeof payload === 'string';
+}
+
+const MAX_IMPORT_FORMS = 2_000_000; // chars of one diagram's forms; a larger set is dropped, the graph still imports
+// The `forms` member of a backup entry, checked like a stored record: unreadable or newer forms are dropped.
+function importedFormsOf(value: unknown) {
+  if (typeof value !== 'object' || value === null) return emptyForms();
+  const { version, forms, names } = value as Record<string, unknown>;
+  if (version !== 1 || JSON.stringify(forms ?? null).length > MAX_IMPORT_FORMS) return emptyForms();
+  const read = formsFromParts(forms, names);
+  return { forms: read.forms, names: read.names, kept: {} };
 }
 
 const MAX_IMPORT_CHAT = 50; // matches MAX_CHAT_MESSAGES in chatHistoryStorage.ts
@@ -244,7 +271,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat, canvasXml } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const { name, richGraph, chat, canvasXml, forms } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const parsed = richGraph == null ? null : RichGraph.safeParse(richGraph);
     // A backup of v0.4.0 holds graphs in the older shape; they are stored in the first-class one.
     const graph = parsed?.success ? { success: true as const, data: migrateOwnedFields(parsed.data) } : parsed;
@@ -260,6 +287,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       scopedKey(CHAT_KEY, entry.id),
       scopedKey(DRAFT_KEY, entry.id),
       scopedKey(ARRANGED_KEY, entry.id),
+      scopedKey(FORMS_KEY_V1, entry.id),
     ];
     let ok = !!storage;
     try {
@@ -275,6 +303,9 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       // The flag only means something next to the draft that holds the positions: boot draws a
       // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
       if (storage?.get(keys[2])) storage.set(keys[3], '1');
+      const importedForms = importedFormsOf(forms);
+      if (Object.keys(importedForms.forms).length > 0)
+        storage?.set(keys[4], serializeFormsRecord(importedForms, new Date().toISOString()));
     } catch {
       ok = false;
     }
