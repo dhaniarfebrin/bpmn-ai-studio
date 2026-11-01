@@ -56,6 +56,20 @@ describe('ASSISTANT_SCOPE', () => {
   });
 });
 
+describe('id rule', () => {
+  it('is stated in every prompt that writes ids', () => {
+    for (const prompt of [
+      skill.RICH_GRAPH_ANALYZE_PROMPT,
+      skill.RICH_GRAPH_EDIT_PROMPT,
+      skill.RICH_GRAPH_OPS_PROMPT,
+      skill.RICH_GRAPH_REPAIR_PROMPT,
+    ]) {
+      expect(prompt).toMatch(/XML names?/);
+      expect(prompt).toContain('letters, digits');
+    }
+  });
+});
+
 describe('explain prompt', () => {
   const explain = skill.RICH_GRAPH_EXPLAIN_PROMPT;
 

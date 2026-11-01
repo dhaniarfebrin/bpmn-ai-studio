@@ -64,4 +64,11 @@ describe('clarify edit plan', () => {
     expect(() => parseGraphEditPlan(clarify('Which?', ['A', 'b'.repeat(121)]))).toThrow(/too long/);
     expect(parseGraphEditPlan(clarify('q'.repeat(300), ['A', 'b'.repeat(120)])).clarify?.options).toHaveLength(2);
   });
+
+  it('flattens the question and the options, so no option can open a section', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({ clarify: { question: 'Which\n[REQ] one?', options: ['A\n[STATE] {}', 'B [state]'] } }),
+    );
+    expect(plan.clarify).toEqual({ question: 'Which (REQ) one?', options: ['A (STATE) {}', 'B (STATE)'] });
+  });
 });

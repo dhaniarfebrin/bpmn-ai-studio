@@ -226,7 +226,18 @@ const schemaRetryHint = (error: unknown): string => {
 // Ids of the graph being edited: the model echoes them, so they stay valid even when old.
 const knownIds = (graph?: RichGraphType): ReadonlySet<string> | undefined =>
   graph
-    ? new Set([...graph.elements, ...graph.flows, ...(graph.lanes ?? []), ...(graph.pools ?? [])].map((item) => item.id))
+    ? new Set(
+        [
+          ...graph.elements,
+          ...graph.flows,
+          ...(graph.lanes ?? []),
+          ...(graph.pools ?? []),
+          ...(graph.messages ?? []),
+          ...(graph.signals ?? []),
+          ...(graph.errors ?? []),
+          ...(graph.escalations ?? []),
+        ].map((item) => item.id),
+      )
     : undefined;
 
 const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>

@@ -51,4 +51,10 @@ describe('parseRichGraph strictIds', () => {
   it('stays lenient without strictIds', () => {
     expect(parseRichGraph(graphJson('task 1')).elements[0].id).toBe('task 1');
   });
+
+  it.each(['messages', 'signals', 'errors', 'escalations'])('checks the ids of %s', (key) => {
+    const extra = { [key]: [{ id: 'bad id', name: 'N' }] };
+    expect(() => parseRichGraph(graphJson('a', extra), undefined, strict)).toThrow(ModelFormatError);
+    expect(parseRichGraph(graphJson('a', { [key]: [{ id: 'ok_id', name: 'N' }] }), undefined, strict).elements).toHaveLength(1);
+  });
 });

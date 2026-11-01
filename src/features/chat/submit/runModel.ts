@@ -29,10 +29,16 @@ import type { ModelOutcome, SubmitContext } from './types';
 const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
 const QUESTION_RE =
-  /\b(what|why|how|explain|describe|who|when|where|which|do you|does|apa|apakah|bisakah|dukung|mendukung|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
+  /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
 
-function looksLikeQuestion(prompt: string): boolean {
-  return prompt.includes('?') || QUESTION_RE.test(prompt);
+// On an empty canvas a generic question word ("describe", "when", "apa") starts a description of a
+// process to draw, so only a question mark or a question about the app itself counts.
+const APP_QUESTION_RE =
+  /\b(support|supports|supported|dukung|mendukung|export|ekspor|dmn|camunda|form builder|can i|can you|do you|does it|apakah|bisakah)\b/i;
+
+function looksLikeQuestion(prompt: string, hasDiagram: boolean): boolean {
+  if (prompt.includes('?')) return true;
+  return hasDiagram ? QUESTION_RE.test(prompt) : APP_QUESTION_RE.test(prompt);
 }
 
 function semanticErrors(graph: RichGraph) {
@@ -129,12 +135,12 @@ async function draftFromImage(
   return { kind: 'image', graph: adoptPendingTarget(generated) };
 }
 
-// Names the user gave things: a term that is one of them is not an internal leak.
+// Text the user wrote into the diagram: a term inside it is not an internal leak.
 function graphNames(graph: RichGraph | null): string[] {
   if (!graph) return [];
-  return [graph.process, ...graph.elements, ...(graph.lanes ?? []), ...(graph.pools ?? [])]
-    .map((item) => item.name)
-    .filter((name): name is string => typeof name === 'string');
+  const named = [graph.process, ...graph.elements, ...(graph.lanes ?? []), ...(graph.pools ?? [])].map((item) => item.name);
+  const written = [...graph.flows.map((flow) => flow.label), ...graph.elements.map((element) => element.text)];
+  return [...named, ...written].filter((text): text is string => typeof text === 'string');
 }
 
 // Every word the model wrote for the user passes the disclosure filter before anything stores or shows it.
@@ -187,7 +193,7 @@ async function runModelRaw(
   // ("does it support DMN?") is not a request to draw one. Only route question-shaped prompts
   // through the classifier, so edit commands keep their single model call.
   let intent: 'modify' | 'talk' = 'modify';
-  if (looksLikeQuestion(prompt)) {
+  if (looksLikeQuestion(prompt, baseGraph !== null)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,

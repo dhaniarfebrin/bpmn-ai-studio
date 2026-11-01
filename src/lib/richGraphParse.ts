@@ -137,12 +137,21 @@ export function preprocessRichGraph(raw: unknown): unknown {
 const ID_RULE = 'must be a valid XML name: letters, digits, "_", "." and "-" only, starting with a letter or "_"';
 
 /**
- * Ids the model chose that cannot be written into XML: element, flow, lane and pool ids that are not
- * XML names. Ids in `known` (the graph being edited) are exempt, so an older diagram keeps loading.
+ * Ids the model chose that cannot be written into XML: element, flow, lane, pool and root-element
+ * (message, signal, error, escalation) ids that are not XML names. Ids in `known` (the graph being edited) are exempt, so an older diagram keeps loading.
  */
 export function invalidIdIssues(graph: RichGraphType, known?: ReadonlySet<string>): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
-  const lists = { elements: graph.elements, flows: graph.flows, lanes: graph.lanes ?? [], pools: graph.pools ?? [] };
+  const lists = {
+    elements: graph.elements,
+    flows: graph.flows,
+    lanes: graph.lanes ?? [],
+    pools: graph.pools ?? [],
+    messages: graph.messages ?? [],
+    signals: graph.signals ?? [],
+    errors: graph.errors ?? [],
+    escalations: graph.escalations ?? [],
+  };
   for (const [key, list] of Object.entries(lists)) {
     list.forEach((item, index) => {
       if (isNCName(item.id) || known?.has(item.id)) return;

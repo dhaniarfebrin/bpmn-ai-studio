@@ -20,17 +20,18 @@ const TAG_WORDS: Record<string, string> = {
 };
 
 const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
-  [/\b(?:RichGraph|richGraph|richgraph|Rich Graph)(?:\s+schema)?\b/g, 'diagram'],
-  [/[[(](STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT)[\])]/g, (_m, tag) => TAG_WORDS[tag]],
-  [/\bneedsFullGraph\b/g, 'a larger change'],
-  [/\beditHistory\b/g, 'edit history'],
-  [/\boriginalPrompt\b/g, 'original request'],
-  [/\blaneId\b/g, 'lane'],
-  [/\bsubprocessId\b/g, 'subprocess'],
-  [/\battachedTo\b/g, 'attached element'],
-  [/\battributes\.custom\b/g, 'custom properties'],
-  [/\bbpmnStudio\.placeholder\b/g, 'placeholder'],
-  [/\bstripForEdit\b/g, 'the app'],
+  // Case, spaces, dashes, underscores, markdown marks and zero-width characters between the two words.
+  [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
+  [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
+  [/\bneedsFullGraph\b/gi, 'a larger change'],
+  [/\beditHistory\b/gi, 'edit history'],
+  [/\boriginalPrompt\b/gi, 'original request'],
+  [/\blaneId\b/gi, 'lane'],
+  [/\bsubprocessId\b/gi, 'subprocess'],
+  [/\battachedTo\b/gi, 'attached element'],
+  [/\battributes\.custom\b/gi, 'custom properties'],
+  [/\bbpmnStudio\.placeholder\b/gi, 'placeholder'],
+  [/\bstripForEdit\b/gi, 'the app'],
 ];
 
 // Readable names for the types whose camel-case split would read oddly.
@@ -41,34 +42,49 @@ const TYPE_NAMES: Record<string, string> = {
   DataStoreReference: 'Data Store',
 };
 
-// `bpmn:BusinessRuleTask` becomes "Business Rule Task", with any backticks around it dropped.
-const QNAME = /`?\bbpmn:([A-Za-z][A-Za-z]*)`?/g;
+// `bpmn:BusinessRuleTask` becomes "Business Rule Task", with any backticks around it dropped. It is left as
+// written inside XML: right after `<` or `</`, or as an attribute value.
+const QNAME = /(?<!<\/?|=")`?\bbpmn:([A-Za-z][A-Za-z]*)`?/g;
 
 function readableType(local: string): string {
   const name = local[0].toUpperCase() + local.slice(1);
   return TYPE_NAMES[name] ?? name.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
+// Fenced blocks and backtick spans that hold XML are code: their QNames stay.
+const CODE = /(```[\s\S]*?```|`[^`\n]*[<=][^`\n]*`)/g;
+
 /**
- * Replaces internal terms with user-facing wording. A term that is exactly a name in `keep` (an
- * element, lane or pool the user named so) stays as written. `hits` lists each distinct term found.
+ * Replaces internal terms with user-facing wording. A term that is part of a name in `keep` (an
+ * element, lane, pool, flow label or note the user wrote) stays as written. `hits` lists each distinct
+ * term found.
  */
 export function scrubInternal(text: string, keep: Iterable<string> = []): Scrubbed {
-  const kept = new Set([...keep].map((name) => name.trim().toLowerCase()));
+  const names = [...keep].map((name) => name.toLowerCase()).filter(Boolean);
+  const isKept = (term: string) => names.some((name) => name.includes(term.toLowerCase()));
   const hits = new Set<string>();
   let out = text;
   for (const [pattern, replacement] of TERMS) {
     out = out.replace(pattern, (match: string, ...groups: string[]) => {
-      if (kept.has(match.toLowerCase())) return match;
+      if (isKept(match)) return match;
       hits.add(match);
       return typeof replacement === 'string' ? replacement : replacement(match, ...groups);
     });
   }
-  out = out.replace(QNAME, (match, local: string) => {
-    if (kept.has(match.replace(/`/g, '').toLowerCase())) return match;
-    hits.add(match.replace(/`/g, ''));
-    return readableType(local);
-  });
+  // Odd indexes of the split are the code segments.
+  out = out
+    .split(CODE)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part.replace(QNAME, (match, local: string) => {
+            const term = match.replace(/`/g, '');
+            if (isKept(term)) return match;
+            hits.add(term);
+            return readableType(local);
+          }),
+    )
+    .join('');
   return { text: out, hits: [...hits] };
 }
 

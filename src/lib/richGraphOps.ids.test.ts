@@ -40,4 +40,9 @@ describe('applyGraphEditPlan new ids', () => {
     });
     expect(next.elements.map((el) => el.id)).toContain('t2');
   });
+
+  it('rejects a numeric id as a plan error, not a TypeError', () => {
+    const plan = { ops: [{ kind: 'create-element', element: { id: 5, type: 'bpmn:Task', name: 'T' } }] } as never;
+    expect(() => applyGraphEditPlan(base, plan)).toThrow(PlanApplyError);
+  });
 });

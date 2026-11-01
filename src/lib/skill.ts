@@ -168,6 +168,7 @@ Compact example (no coordinates):
 - "meta.createdAt" and "meta.updatedAt": current UTC ISO 8601 timestamp.
 - "meta.editHistory": empty array [] for a new diagram.
 - All ids must be unique across elements + flows + lanes + pools.
+- Ids are XML names: start with a letter or "_", then only letters, digits, "_", "." or "-" (no spaces, quotes or colons), e.g. "task_review", "flow_1".
 - kind uses lowercase: "sequence", "message" or "association" (association: data object, data store, annotation).
 - Do not output "layout": deterministic placement is applied after parsing.
 - Compact output: the response is capped at 8192 output tokens. Omit "description" and "attributes" unless essential; use short ids and names; do not emit "layout". Compress wording only — the JSON MUST stay schema-valid and must keep every process step, event, flow and artifact you identified.
@@ -207,6 +208,7 @@ You are a BPMN 2.0 process editor. You receive the current RichGraph and a user 
 - An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements; message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - Do not output "layout"; placement is deterministic.
 - All ids must be unique across elements + flows + lanes + pools.
+- Ids are XML names: start with a letter or "_", then only letters, digits, "_", "." or "-" (no spaces, quotes or colons).
 - Supported element types include bpmn:ManualTask, bpmn:SendTask, bpmn:ReceiveTask, bpmn:BusinessRuleTask, bpmn:InclusiveGateway, bpmn:ComplexGateway, bpmn:EventBasedGateway, bpmn:IntermediateThrowEvent, bpmn:IntermediateCatchEvent, bpmn:DataObjectReference, bpmn:DataStoreReference, bpmn:TextAnnotation, bpmn:Group, bpmn:SubProcess, bpmn:Transaction, bpmn:AdHocSubProcess, bpmn:CallActivity and bpmn:BoundaryEvent. Event subprocesses are bpmn:SubProcess with "triggeredByEvent": true; "isInterrupting": false makes their start non-interrupting. Events use the definitions listed above; timer events may set "timer", conditional events set "attributes.condition", and tasks/subprocesses may set "loop". A compensation handler sets "isForCompensation": true.
 - Keep each "description" (BPMN documentation) and "script" (bpmn:ScriptTask, with "scriptFormat") from [STATE] unless the request changes it.
 - "ref" names a "messages", "signals", "errors" or "escalations" entry ({ "id", "name", "code"? }) of the matching kind; it must exist in the output (keep [STATE]'s). Set on message/signal/error/escalation events, send/receive tasks and message flows.
@@ -265,7 +267,7 @@ You receive:
 [STATE] the current RichGraph
 [ERRORS] the semantic errors that blocked rendering
 
-Fix only what is required to clear the errors. Preserve every existing element and flow unless it is the direct cause of an error. Preserve ids, lanes, pools, artifacts and descriptions. Do not add new features, coordinates, or layout. Keep the graph valid under the same RichGraph rules and output the complete graph.`;
+Fix only what is required to clear the errors. Preserve every existing element and flow unless it is the direct cause of an error. Preserve ids, lanes, pools, artifacts and descriptions; any id you add is an XML name (a letter or "_" first, then letters, digits, "_", "." or "-"). Do not add new features, coordinates, or layout. Keep the graph valid under the same RichGraph rules and output the complete graph.`;
 
 export const RICH_GRAPH_OPS_PROMPT = `${ASSISTANT_SCOPE}
 
@@ -303,7 +305,7 @@ Return one of these shapes:
 
 Rules:
 - Write the "description" in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:..." in that text.
-- Preserve existing ids. Generate unique short ids for new elements/flows/pools/lanes.
+- Preserve existing ids. Generate unique short ids for new elements/flows/pools/lanes; an id is an XML name: start with a letter or "_", then only letters, digits, "_", "." or "-" (no spaces, quotes or colons).
 - Only include changed fields in "patch". Process patches may only set "name"; pool patches may only set "name" and "blackBox"; lane patches may only set "name", "order", "poolId" and "parentLaneId".
 - An empty or blank pool, or an external party whose inner steps are unknown, is a pool with "blackBox": true and no lanes or elements, e.g. {"kind":"create-pool","pool":{"id":"pool_client","name":"Client","blackBox":true}}. Message flows reach it by its pool id. The pool of the main process stays a normal pool.
 - A new element must have id, type, name and laneId when the graph has lanes.

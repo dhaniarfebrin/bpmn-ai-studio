@@ -11,6 +11,7 @@ import { extractJson } from './richGraphParse';
 import { dropOpaqueFromOp } from './richGraphStrip';
 import { reservedIds } from './containerIds';
 import { isNCName } from './extFormat';
+import { flat } from './promptText';
 import { mergeOpaque } from './extMerge';
 import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
@@ -75,8 +76,8 @@ function parseScope(value: unknown): EditScope | undefined {
 }
 
 // An id the model invents is written into XML: it must be an XML name.
-function checkNewId(kind: string, id: string): void {
-  if (!isNCName(id)) fail(`${kind}: id "${id.slice(0, 40)}" is not a valid XML name.`);
+function checkNewId(kind: string, id: unknown): void {
+  if (typeof id !== 'string' || !isNCName(id)) fail(`${kind}: id "${String(id).slice(0, 40)}" is not a valid XML name.`);
 }
 
 function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): void {
@@ -101,17 +102,19 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   if (record.clarify != null) {
     const { question, options } = record.clarify as Record<string, unknown>;
     const choices = Array.isArray(options)
-      ? [...new Set(options.map((option) => (typeof option === 'string' ? option.trim() : '')))]
+      ? [...new Set(options.map((option) => (typeof option === 'string' ? flat(option) : '')))]
       : [];
+    // One line each, and no tag in them: an option comes back as part of the next request.
+    const asked = typeof question === 'string' ? flat(question) : '';
     const valid =
-      typeof question === 'string' && question.trim() !== '' &&
+      asked !== '' &&
       choices.length >= 2 && choices.length <= 4 && !choices.includes('');
     if (!valid) failFormat('Edit plan "clarify" needs a question and 2-4 distinct options.');
     // The options come back as the next request, so they stay short.
-    if (question.trim().length > CLARIFY_QUESTION_MAX || choices.some((choice) => choice.length > CLARIFY_OPTION_MAX)) {
+    if (asked.length > CLARIFY_QUESTION_MAX || choices.some((choice) => choice.length > CLARIFY_OPTION_MAX)) {
       failFormat(`Edit plan "clarify" is too long: question up to ${CLARIFY_QUESTION_MAX}, options up to ${CLARIFY_OPTION_MAX} characters.`);
     }
-    return { clarify: { question: question.trim(), options: choices } };
+    return { clarify: { question: asked, options: choices } };
   }
   if (record.needsFullGraph === true) {
     const scope = parseScope(record.scope);

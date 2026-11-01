@@ -91,6 +91,28 @@ describe('runModel without a diagram', () => {
     expect(explainRichGraph).not.toHaveBeenCalled();
   });
 
+  it.each([
+    'Describe the purchase order process: the clerk files it, the manager approves',
+    'Jelaskan proses cuti: karyawan mengajukan, atasan menyetujui',
+    'When both approvals finish, the order ships. Where it fails, escalate.',
+    'Buat proses onboarding. Siapa yang menyetujui: HR.',
+  ])('generates without the classifier for a described process: %s', async (prompt) => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    const outcome = await runModel(context(), { prompt, image: null, baseGraph: null });
+    expect(outcome.kind).toBe('graph');
+    expect(determineIntent).not.toHaveBeenCalled();
+  });
+
+  it.each(['does it support DMN', 'Can I export to PDF', 'apakah bisa pakai Camunda 8', 'is there a form builder?', 'what is this?'])(
+    'asks the classifier on an empty canvas for a clear question: %s',
+    async (prompt) => {
+      vi.mocked(determineIntent).mockResolvedValue('talk');
+      vi.mocked(explainRichGraph).mockResolvedValue('Not available yet.');
+      const outcome = await runModel(context(), { prompt, image: null, baseGraph: null });
+      expect(outcome.kind).toBe('answer');
+    },
+  );
+
   it('keeps one model call for a plain generate prompt', async () => {
     vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
     const outcome = await runModel(context(), { prompt: 'buat proses cuti karyawan', image: null, baseGraph: null });

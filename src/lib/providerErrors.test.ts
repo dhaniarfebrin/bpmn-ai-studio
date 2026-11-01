@@ -103,4 +103,9 @@ describe('friendlyProviderError', () => {
     expect(text).toBe("The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.");
     expect(text).not.toContain('one change at a time');
   });
+
+  it('keeps an unknown error message but not the internal terms in it', () => {
+    expect(friendlyProviderError(new Error('stripForEdit: invalid field laneId'), P)).toBe('the app: invalid field lane');
+    expect(friendlyProviderError(new Error('Something odd'), P)).toBe('Something odd');
+  });
 });

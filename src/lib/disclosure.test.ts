@@ -76,6 +76,39 @@ describe('scrubInternal', () => {
   });
 });
 
+describe('scrubInternal evasion and code', () => {
+  it.each(['RICHGRAPH', 'Richgraph', 'rich graph', 'Rich-Graph', 'rich_graph', 'Rich**Graph', 'Rich\u200bGraph', 'RichGraph schema'])(
+    'replaces the spelling %j',
+    (spelling) => {
+      expect(scrubInternal(`in the ${spelling} here`).text).toBe('in the diagram here');
+    },
+  );
+
+  it.each(['[state]', '[ STATE ]', '(State)', '［STATE］'])('replaces the tag %j', (tag) => {
+    expect(scrubInternal(`see ${tag} now`).text).toBe('see the diagram now');
+  });
+
+  it('keeps QNames inside XML snippets and fenced blocks', () => {
+    const xml = '<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${x}</bpmn:conditionExpression>';
+    expect(scrubInternal(xml)).toEqual({ text: xml, hits: [] });
+    const fenced = 'Use:\n```xml\n<bpmn:task id="a" type="bpmn:Task"/>\n```\nand a bpmn:UserTask in prose.';
+    expect(scrubInternal(fenced).text).toBe('Use:\n```xml\n<bpmn:task id="a" type="bpmn:Task"/>\n```\nand a User Task in prose.');
+    expect(scrubInternal('as `<bpmn:serviceTask id="x"/>` shows').text).toBe('as `<bpmn:serviceTask id="x"/>` shows');
+  });
+
+  it('still rewrites a QName in a plain backtick span in prose', () => {
+    expect(scrubInternal('a `bpmn:BusinessRuleTask` here').text).toBe('a Business Rule Task here');
+  });
+
+  it('keeps a term that is part of a name the user wrote', () => {
+    expect(scrubInternal('The step Purchase (REQUEST) comes next.', ['Purchase (REQUEST)'])).toEqual({
+      text: 'The step Purchase (REQUEST) comes next.',
+      hits: [],
+    });
+    expect(scrubInternal('Note: see [STATE] first.', ['Note: see [STATE] first, then go on']).hits).toEqual([]);
+  });
+});
+
 describe('scrubReply', () => {
   beforeEach(() => clearDiagnostics());
 

@@ -96,4 +96,14 @@ describe('runModel disclosure filter', () => {
     expect(outcome).toEqual({ kind: 'answer', text: 'The lane laneId owns the review.' });
     expect(getDiagnostics()).toEqual([]);
   });
+
+  it('does not touch a term inside a flow label or a note', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('The branch "Pay (REQUEST)" leads on; the note says see [STATE].');
+    const base = graph();
+    base.flows[0] = { ...base.flows[0], label: 'Pay (REQUEST)' };
+    base.elements.push({ id: 'n1', type: 'bpmn:TextAnnotation', name: 'Note', text: 'see [STATE]' });
+    const outcome = await runModel(context(), { prompt: 'what happens?', image: null, baseGraph: base });
+    expect(outcome).toEqual({ kind: 'answer', text: 'The branch "Pay (REQUEST)" leads on; the note says see [STATE].' });
+  });
 });
