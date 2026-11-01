@@ -1,0 +1,83 @@
+import { create } from 'zustand';
+import { loadForms, countFormSnapshots } from '@/lib/forms/formStorage';
+import type { Reattached } from '@/lib/forms/formStorage';
+import type { DraftTask } from '@/lib/forms/formDraft';
+import type { MergeResult } from '@/lib/forms/formMerge';
+import type { FormProgress, FormsProposal } from '@/lib/forms/formTransport';
+import type { FormIssue } from '@/lib/forms/formValidate';
+import type { FormSpec } from '@/lib/forms/formSpec';
+
+export type FormsTab = 'properties' | 'form';
+export type WorkspaceView = 'overview' | 'preview';
+
+/** A generation in flight: what the model has written so far (ghost cards) and where it is. */
+export interface GenState {
+  /** User Tasks being written, in flow order. */
+  taskIds: string[];
+  phase: FormProgress['phase'];
+  tasksTotal: number;
+  tasksDone: number;
+  fieldsDone: number;
+  draft: DraftTask[];
+  error: string | null;
+}
+
+/** A finished generation waiting for Apply or Discard. Nothing is stored until Apply. */
+export interface ReviewState {
+  /** Task ids with a proposed form, in flow order. */
+  order: string[];
+  results: Record<string, MergeResult>;
+  names: Record<string, string>;
+  failed: FormsProposal['failed'];
+  skipped: FormsProposal['skipped'];
+  issues: FormIssue[];
+}
+
+interface FormsState {
+  tab: FormsTab;
+  setTab: (tab: FormsTab) => void;
+  workspaceOpen: boolean;
+  view: WorkspaceView;
+  setView: (view: WorkspaceView) => void;
+  openWorkspace: () => void;
+  closeWorkspace: () => void;
+  /** Stored forms of the open diagram by task id; `reloadForms` re-reads them after a write. */
+  forms: Record<string, FormSpec>;
+  snapshotCount: number;
+  reloadForms: () => void;
+  gen: GenState | null;
+  setGen: (gen: GenState | null) => void;
+  review: ReviewState | null;
+  setReview: (review: ReviewState | null) => void;
+  reattached: Reattached[];
+  setReattached: (items: Reattached[]) => void;
+  /** The one-click offer after the first diagram is showing. */
+  offer: boolean;
+  setOffer: (offer: boolean) => void;
+  /** An action refused or failed, shown once in the Form tab and the workspace. */
+  notice: string | null;
+  setNotice: (message: string | null) => void;
+}
+
+export const useFormsStore = create<FormsState>()((set) => ({
+  tab: 'properties',
+  setTab: (tab) => set({ tab }),
+  workspaceOpen: false,
+  view: 'overview',
+  setView: (view) => set({ view }),
+  openWorkspace: () => set({ workspaceOpen: true }),
+  closeWorkspace: () => set({ workspaceOpen: false }),
+  forms: {},
+  snapshotCount: 0,
+  reloadForms: () => set({ forms: loadForms().forms, snapshotCount: countFormSnapshots() }),
+  gen: null,
+  setGen: (gen) => set({ gen }),
+  review: null,
+  setReview: (review) => set({ review }),
+  reattached: [],
+  setReattached: (reattached) => set({ reattached }),
+  offer: false,
+  setOffer: (offer) => set({ offer }),
+  notice: null,
+  setNotice: (notice) => set({ notice }),
+}));

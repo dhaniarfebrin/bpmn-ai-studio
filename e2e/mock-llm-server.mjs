@@ -25,6 +25,62 @@ function send(res, content) {
   res.end('data: [DONE]\n\n');
 }
 
+// Forms: a reply for the User Tasks the outline lists (`T1 <id> "<name>"`), narrowed to the `[WRITE]` ids. The first
+// task asks for the applicant's data; later tasks show it and decide. A process whose text holds `mock-forms-slow` is
+// answered in small pieces with pauses, so a test can see the draft being written.
+function formsReply(user) {
+  const outline = [...user.matchAll(/^T\d+ (\S+) "(.*)"/gm)].map((match) => ({ id: match[1], name: match[2] }));
+  const write = user.match(/^\[WRITE\] (.+)$/m)?.[1].split(',').map((id) => id.trim());
+  const targets = outline.filter((task) => !write || write.includes(task.id));
+  const forms = targets.map((task) => {
+    const first = outline[0]?.id === task.id;
+    const fields = first
+      ? [
+          { key: 'fullName', kind: 'text', label: 'Full name', required: true, placeholder: 'e.g. Rina Wijaya' },
+          { key: 'leaveType', kind: 'select', label: 'Leave type', required: true, options: [{ value: 'annual', label: 'Annual' }, { value: 'sick', label: 'Sick' }, { value: 'other', label: 'Other' }] },
+          { key: 'startDate', kind: 'date', label: 'Start date', required: true, width: 'half' },
+          { key: 'endDate', kind: 'date', label: 'End date', required: true, width: 'half' },
+          { key: 'reason', kind: 'textarea', label: 'Reason', showIf: { field: 'leaveType', op: 'eq', value: 'other' } },
+        ]
+      : [
+          { key: 'fullName', kind: 'display', label: 'Full name' },
+          { key: 'approved', kind: 'boolean', label: 'Approve this request?', required: true },
+          { key: 'managerNote', kind: 'textarea', label: 'Note', showIf: { field: 'approved', op: 'eq', value: false } },
+        ];
+    return { taskId: task.id, fields };
+  });
+  return {
+    variables: [
+      { key: 'fullName', type: 'text', label: 'Full name' },
+      { key: 'leaveType', type: 'enum', label: 'Leave type' },
+      { key: 'startDate', type: 'date', label: 'Start date' },
+      { key: 'endDate', type: 'date', label: 'End date' },
+      { key: 'reason', type: 'text', label: 'Reason' },
+      { key: 'approved', type: 'boolean', label: 'Approved' },
+      { key: 'managerNote', type: 'text', label: 'Note' },
+    ],
+    forms,
+  };
+}
+
+async function sendSlow(res, content) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'content-type, authorization',
+  });
+  const size = Math.ceil(content.length / 10);
+  for (let at = 0; at < content.length; at += size) {
+    res.write(chunk({ role: 'assistant', content: content.slice(at, at + size) }));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  res.write(
+    `data: ${JSON.stringify({ ...BASE, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 400, completion_tokens: 200, total_tokens: 600 } })}\n\n`,
+  );
+  res.end('data: [DONE]\n\n');
+}
+
 function readBody(req) {
   return new Promise((resolve) => {
     let body = '';
@@ -46,6 +102,7 @@ function seenFor(ns) {
 }
 
 function kindOf(system) {
+  if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
   if (system.includes('repair a BPMN RichGraph')) return 'repair';
@@ -334,6 +391,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (thread.includes('mock-slow')) await new Promise((resolve) => setTimeout(resolve, 10_000));
 
+  if (kind === 'forms') {
+    const reply = JSON.stringify(formsReply(user));
+    if (user.includes('mock-forms-slow')) await sendSlow(res, reply);
+    else send(res, reply);
+    return;
+  }
   if (system.includes('classify a user request')) {
     send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
     return;
