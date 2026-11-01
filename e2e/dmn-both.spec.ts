@@ -42,10 +42,11 @@ test('the process is stored, then its two decisions are written and linked by na
   expect((await count(request, true)).sequence).toEqual(['route', 'analyze', 'dmn']);
   const xml = await stored(page);
   expect(xml).toContain('Credit risk');
+  // The decisions are stored before the links are drawn and the reply is posted.
+  await expect.poll(async () => (await chat(page)).at(-1)!.display).toContain('Linked "Fee tier" to the decision.');
   const reply = (await chat(page)).at(-1)!.display;
   expect(reply).toContain('Added 2 decisions.');
   expect(reply).toContain('Linked "Credit risk" to the decision.');
-  expect(reply).toContain('Linked "Fee tier" to the decision.');
   await expect(page.getByTestId('dmn-offer')).toHaveCount(0);
 });
 
@@ -67,9 +68,10 @@ test('a failed second commit keeps the process and offers the decisions; Create 
   // No router call, no new diagram: only the decisions call.
   expect((await count(request, true)).sequence).toEqual(['dmn']);
   await expect(page.getByTestId('dmn-offer')).toHaveCount(0);
+  // The decisions are stored before the links are drawn and the reply is posted.
+  await expect.poll(async () => (await chat(page)).at(-1)!.display).toContain('Linked "Fee tier" to the decision.');
   const reply = (await chat(page)).at(-1)!.display;
   expect(reply).toContain('Linked "Credit risk" to the decision.');
-  expect(reply).toContain('Linked "Fee tier" to the decision.');
 });
 
 test('a plain prompt on an empty canvas costs one call and writes no decisions', async ({ page, request }) => {
