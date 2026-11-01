@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Switching the engine no longer marks forms "Outdated".** Switching a diagram from None to Camunda and back made the forms of User Tasks followed by a decision gateway show "The process changed since this form was written". The temporary condition the app puts on a branch without a label counted as a change to the branch. Only real changes (names, lanes, earlier steps, gateway names, branch labels and targets, a condition you wrote) mark a form outdated now, and forms written before this fix keep their status.
+
 ## [0.8.1] — 2026-11-01
 
 ### Fixed

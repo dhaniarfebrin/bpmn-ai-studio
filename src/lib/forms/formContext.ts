@@ -1,3 +1,4 @@
+import { PLACEHOLDER } from '../enginePlaceholders';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '../richGraphSchema';
 
 /**
@@ -56,6 +57,11 @@ export interface FormContext {
   gatewayTasks: ReadonlySet<string>;
   /** Hash of each task's own context plus its neighbours. */
   hashes: Readonly<Record<string, string>>;
+  /**
+   * The hash an earlier version wrote, which read an engine placeholder condition as a branch label.
+   * Only `staleTaskIds` reads it, so a form stored with that hash is not flagged.
+   */
+  legacyHashes: Readonly<Record<string, string>>;
   /** The static block of the user message: process header and every User Task. */
   outline: string;
 }
@@ -77,6 +83,12 @@ const RECENT_REQUESTS = 3;
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 /** Same shape as an XML NCName, minus its rarer characters, and bounded. */
 const SAFE_ID_RE = /^[\p{L}_][\p{L}\p{N}_.-]{0,199}$/u;
+
+const PLACEHOLDER_CONDITIONS = new Set<string>([PLACEHOLDER.c7.condition, PLACEHOLDER.c8.condition]);
+
+/** A branch condition the app filled in so an engine diagram can deploy; the process itself does not say it. */
+const isPlaceholderCondition = (condition: string | undefined) =>
+  condition !== undefined && PLACEHOLDER_CONDITIONS.has(condition);
 
 const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
 
@@ -192,7 +204,7 @@ export function buildFormContext(graph: RichGraph, opts: ContextOptions = {}): F
       id: g.id,
       name: g.name,
       branches: (out.get(g.id) ?? []).map((f) => ({
-        label: f.label ?? f.condition ?? '?',
+        label: f.label ?? (isPlaceholderCondition(f.condition) ? undefined : f.condition) ?? '?',
         target: f.to,
       })),
     }));
@@ -222,24 +234,31 @@ export function buildFormContext(graph: RichGraph, opts: ContextOptions = {}): F
 
   const nameOf = (id: string) => els.get(id)?.name ?? id;
   const hashes: Record<string, string> = {};
-  for (const t of tasks)
-    hashes[t.id] = fnv1a(
-      JSON.stringify([
-        t.id,
-        t.name,
-        t.description ?? '',
-        t.lane ?? '',
-        t.role ?? '',
-        t.pool ?? '',
-        t.assignee ?? '',
-        t.inputs ?? [],
-        t.outputs ?? [],
-        t.loop ?? '',
-        t.boundary,
-        t.upstream.map((id) => [id, nameOf(id)]),
-        t.gateways.map((g) => [g.id, g.name, g.branches.map((b) => [b.label, b.target])]),
-      ])
+  const legacyHashes: Record<string, string> = {};
+  for (const t of tasks) {
+    const hashOf = (branches: (g: GatewayRef) => unknown) =>
+      fnv1a(
+        JSON.stringify([
+          t.id,
+          t.name,
+          t.description ?? '',
+          t.lane ?? '',
+          t.role ?? '',
+          t.pool ?? '',
+          t.assignee ?? '',
+          t.inputs ?? [],
+          t.outputs ?? [],
+          t.loop ?? '',
+          t.boundary,
+          t.upstream.map((id) => [id, nameOf(id)]),
+          t.gateways.map((g) => [g.id, g.name, branches(g)]),
+        ])
+      );
+    hashes[t.id] = hashOf((g) => g.branches.map((b) => [b.label, b.target]));
+    legacyHashes[t.id] = hashOf((g) =>
+      (out.get(g.id) ?? []).map((f) => [f.label ?? f.condition ?? '?', f.to])
     );
+  }
 
   const ctx: FormContext = {
     lang,
@@ -250,6 +269,7 @@ export function buildFormContext(graph: RichGraph, opts: ContextOptions = {}): F
     ancestors: Object.fromEntries(tasks.map((t) => [t.id, t.ancestors])),
     gatewayTasks: new Set(tasks.filter((t) => t.gateways.length > 0).map((t) => t.id)),
     hashes,
+    legacyHashes,
     outline: '',
   };
 
@@ -309,13 +329,13 @@ export function contextHash(ctx: FormContext, taskId: string): string | undefine
   return ctx.hashes[taskId];
 }
 
-/** Task ids whose stored `meta.contextHash` differs from the current one. A form without a hash is not stale. */
+/** Task ids whose stored `meta.contextHash` differs from the current one (or the one an earlier version wrote). A form without a hash is not stale. */
 export function staleTaskIds(
   ctx: FormContext,
   forms: Readonly<Record<string, { meta: { contextHash?: string } }>>
 ): string[] {
   return ctx.taskIds.filter((id) => {
     const stored = forms[id]?.meta.contextHash;
-    return stored !== undefined && stored !== ctx.hashes[id];
+    return stored !== undefined && stored !== ctx.hashes[id] && stored !== ctx.legacyHashes[id];
   });
 }
