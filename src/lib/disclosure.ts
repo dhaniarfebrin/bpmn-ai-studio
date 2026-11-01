@@ -22,10 +22,26 @@ const TAG_WORDS: Record<string, string> = {
   FORMS: 'the forms',
 };
 
+// Tags of the decision (DMN) requests. Square brackets only, never "(DMN)" or "(decisions)": those read as ordinary prose.
+const DMN_TAG_WORDS: Record<string, string> = {
+  DMN: 'the decisions',
+  DECISIONS: 'the decisions',
+  PROBLEMS: 'the checks',
+  VARIABLES: 'the process variables',
+};
+
+// `addRule` reads as "add rule". Op names are camel case, so no ordinary word matches.
+const readableOp = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+
 const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
   // Case, spaces, dashes, underscores, markdown marks and zero-width characters between the two words.
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
   [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION|SCREEN|FORMS)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
+  [/[[［]\s*(DMN|DECISIONS|PROBLEMS|VARIABLES)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase()]],
+  [/\b(?:add|rename|remove|set|update|move)(?:Decision|HitPolicy|InputData|Input|Output|Rule|Literal|Requirement)\b/g, (op) => readableOp(op)],
+  [/\bdecisionId\b/g, 'decision'],
+  [/\brequiredId\b/g, 'required item'],
+  [/\bhitPolicy\b/g, 'hit policy'],
   [/\bneedsFullGraph\b/gi, 'a larger change'],
   [/\beditHistory\b/gi, 'edit history'],
   [/\boriginalPrompt\b/gi, 'original request'],

@@ -10,6 +10,10 @@ describe('flat', () => {
     expect(flat('[SCREEN] [ forms ] ［Forms］')).toBe('(SCREEN) (FORMS) (FORMS)');
   });
 
+  it('neutralizes the decision tags the same way', () => {
+    expect(flat('[DMN] [ decisions ] ［Problems］ [variables]')).toBe('(DMN) (DECISIONS) (PROBLEMS) (VARIABLES)');
+  });
+
   it('puts the text on one line', () => {
     expect(flat('a\n\n b\t c ')).toBe('a b c');
   });

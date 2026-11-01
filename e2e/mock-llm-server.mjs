@@ -63,6 +63,63 @@ function formsReply(user) {
   };
 }
 
+// DMN: ops for the `[DMN]` view the message carries, picked by what `[REQ]` and `[SELECTION]` say. Markers in the request:
+// `mock-dmn-clarify` asks a question, `mock-dmn-unsupported` refuses, `mock-dmn-bad` first points a row that does not exist
+// and, once the message holds `[PROBLEMS]`, answers well. A selected decision, row or column plus "rename", "change",
+// "update" or "make" edits it. Anything else adds a table named after `called 'X'`, else "Approval level".
+function dmnReply(user) {
+  const at = user.lastIndexOf('[REQ]\n');
+  const request = at >= 0 ? user.slice(at + 6) : user;
+  let view = { decisions: [] };
+  try { view = JSON.parse(user.match(/^\[DMN\]\n(.+)$/m)?.[1] ?? '{}'); } catch { /* an empty view */ }
+  const selected = [...user.matchAll(/^- (decision|inputData|rule|input|output) (\S+) (?:"[^"]*")?(?: of decision (\S+))?/gm)]
+    .map((match) => ({ kind: match[1], id: match[2], decisionId: match[3] }));
+  const outputsOf = (decisionId) => view.decisions?.find((decision) => decision.id === decisionId)?.table?.outputs?.length ?? 1;
+
+  if (request.includes('mock-dmn-clarify')) {
+    return { ops: [{ op: 'clarify', question: 'Which amount limit should the decision use?', options: ['1000', '5000'] }], summary: '' };
+  }
+  if (request.includes('mock-dmn-unsupported')) {
+    return { ops: [{ op: 'unsupported', reason: 'Decision services cannot be made here.' }], summary: '' };
+  }
+  if (request.includes('mock-dmn-bad') && !user.includes('[PROBLEMS]')) {
+    return { ops: [{ op: 'updateRule', id: 'Rule_missing', then: ['"x"'] }], summary: 'Changed a row.' };
+  }
+  const pick = (kind) => selected.find((item) => item.kind === kind);
+  const rule = pick('rule');
+  const column = pick('input') ?? pick('output');
+  const decision = pick('decision');
+  if (rule && /\b(change|update|set|make)\b/i.test(request)) {
+    const then = Array.from({ length: outputsOf(rule.decisionId) }, () => '"manual review"');
+    return { ops: [{ op: 'updateRule', id: rule.id, then }], summary: 'Changed the selected row.' };
+  }
+  if (column && /\b(rename|label)\b/i.test(request)) {
+    return { ops: [{ op: column.kind === 'input' ? 'updateInput' : 'updateOutput', id: column.id, label: 'Renamed column' }], summary: 'Renamed the selected column.' };
+  }
+  if (decision && /\brename\b/i.test(request)) {
+    const name = request.match(/\bto ['"]?([^'"\n]+)/i)?.[1]?.trim() || 'Renamed decision';
+    return { ops: [{ op: 'renameDecision', id: decision.id, name }], summary: `Renamed the decision to ${name}.` };
+  }
+  const name = request.match(/called ['"]([^'"]+)['"]/)?.[1] ?? 'Approval level';
+  return {
+    ops: [{
+      op: 'addDecision',
+      name,
+      table: {
+        hitPolicy: 'UNIQUE',
+        inputs: [{ label: 'Amount', expr: 'amount', type: 'number' }],
+        outputs: [{ label: 'Approval', name: 'approval', type: 'string' }],
+        rules: [
+          { when: ['< 1000'], then: ['"auto"'] },
+          { when: ['[1000..10000]'], then: ['"manager"'] },
+          { when: ['> 10000'], then: ['"director"'] },
+        ],
+      },
+    }],
+    summary: `Added the ${name} decision.`,
+  };
+}
+
 async function sendSlow(res, content) {
   res.writeHead(200, {
     'content-type': 'text/event-stream',
@@ -103,6 +160,7 @@ function seenFor(ns) {
 
 function kindOf(system) {
   if (system.includes('You design the data-entry forms')) return 'forms';
+  if (system.includes('You design DMN decisions')) return 'dmn';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
   if (system.includes('repair a BPMN RichGraph')) return 'repair';
@@ -395,6 +453,10 @@ const server = http.createServer(async (req, res) => {
     const reply = JSON.stringify(formsReply(user));
     if (user.includes('mock-forms-slow')) await sendSlow(res, reply);
     else send(res, reply);
+    return;
+  }
+  if (kind === 'dmn') {
+    send(res, JSON.stringify(dmnReply(user)));
     return;
   }
   if (system.includes('classify a user request')) {
