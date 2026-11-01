@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-11-01
+
 ### Added
 
 - **Selection as context.** Select steps, flows, lanes or pools on the canvas and the assistant works on exactly those: "rename this to Approve", "add an approval after this", "delete this" or "what does this step do?". The selected items show as chips above the prompt box (the X deselects on the canvas), the box says it is waiting for a request about them, and a sent message shows what it was about. An applied edit clears the selection.
@@ -293,7 +295,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...v0.6.4
