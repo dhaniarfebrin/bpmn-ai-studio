@@ -3,7 +3,7 @@ import { MOCK_BASE_URL, chatLength, openApp, send, waitAssistant } from './helpe
 import { generate } from './ux-helpers';
 
 // The chat sees the stored forms: it lists the fields of the selected task, never shows the block tag, and a
-// request to change a form is answered without touching the diagram.
+// request to change a form changes the form without touching the diagram.
 // Run with `E2E_PORT=5290 MOCK_LLM_PORT=4490 bunx playwright test e2e/chat-forms-context.spec.ts`.
 
 const mockBase = MOCK_BASE_URL.replace(/\/v1$/, '');
@@ -50,21 +50,24 @@ test('lists the fields of the selected task from its form and never shows the bl
   expect(reply).toContain('(from the forms)');
 });
 
-test('a request to add a field is answered in chat and changes nothing', async ({ page }) => {
+test('a request to add a field changes the form and never the diagram', async ({ page }) => {
   await withForm(page);
   await task(page).click();
   await page.request.get(`${mockBase}/__count?reset=1`);
   const elements = await page.locator('.djs-element').count();
 
-  await ask(page, 'tambah field email di form ini');
+  await ask(page, 'tambah field email di form ini mock-form-add');
 
+  // The router sends it to the form change: no classifier, no answer call, no diagram edit.
   const { counts } = await mockCounts(page);
-  expect(counts.classify).toBe(1);
-  expect(counts.explain).toBe(1);
+  expect(counts.route).toBe(1);
+  expect(counts.formEdit).toBe(1);
+  expect(counts.classify ?? 0).toBe(0);
+  expect(counts.explain ?? 0).toBe(0);
   expect(counts.ops ?? 0).toBe(0);
   expect(counts.edit ?? 0).toBe(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.locator('.djs-element').count()).toBe(elements);
   await expect(task(page).locator('text').first()).toContainText('Work');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null').forms.task.fields.length)).toBe(5);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null').forms.task.fields.length)).toBe(6);
 });

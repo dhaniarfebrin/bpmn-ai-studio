@@ -143,21 +143,96 @@ function dmnReply(user) {
   };
 }
 
+// Form changes: typed ops for the `[FORM]` view the message carries, picked by a marker in `[REQ]`. Ids are the aliases of the
+// view (f1, f2, ...; t1). The field the user picked is the first `field f2 "Label" of form t1` line of `[SELECTION]`; a line
+// `form t1 "Task" (open ...)` only names the form. Markers: `mock-form-add` adds a required Email field after the picked
+// field (last without one), `mock-form-require` makes the picked field required, `mock-form-remove` removes the picked
+// field (else "Reason"), `mock-form-dropdown` turns the picked field (else the first text field) into a dropdown with 3
+// options, `mock-form-showif` shows the picked field (else "End date") only when the first dropdown or yes/no field of
+// the form has its second option (true), `mock-form-clarify` asks a question, `mock-form-unsupported` refuses, `mock-form-bad`
+// first points a field that does not exist and, once the message holds `[PROBLEMS]`, adds the Email field. Any other
+// request asks which field is meant, as the real model does when nothing says.
+function formEditReply(user) {
+  const at = user.lastIndexOf('[REQ]\n');
+  const request = at >= 0 ? user.slice(at + 6) : user;
+  let view = { forms: [] };
+  try { view = JSON.parse(user.match(/^\[FORM\]\n(.+)$/m)?.[1] ?? '{}'); } catch { /* an empty view */ }
+  const from = user.indexOf('[SELECTION]\n');
+  const block = from < 0 ? '' : user.slice(from + 12).split('\n\n')[0];
+  const picked = [...block.matchAll(/^field (\S+) "(.*)" of form (\S+)$/gm)].map((match) => ({ id: match[1], form: match[3] }));
+  const open = block.match(/^form (\S+) "/m)?.[1];
+  const form = view.forms?.find((entry) => entry.form === (picked[0]?.form ?? open)) ?? view.forms?.[0];
+  const fields = form?.fields ?? [];
+  const target = picked[0] ? fields.find((field) => field.id === picked[0].id) : undefined;
+  const byLabel = (label) => fields.find((field) => field.label === label);
+  const ask = (question) => ({ ops: [{ op: 'clarify', question, options: fields.slice(0, 3).map((field) => field.label) }], summary: '' });
+
+  if (request.includes('mock-form-clarify')) return ask('Which field do you mean?');
+  if (request.includes('mock-form-unsupported')) {
+    return { ops: [{ op: 'unsupported', reason: 'Copying a field from an earlier step is not possible here.' }], summary: '' };
+  }
+  if (request.includes('mock-form-bad') && !user.includes('[PROBLEMS]')) {
+    return { ops: [{ op: 'updateField', id: 'f99', required: true }], summary: 'Changed a field.' };
+  }
+  if (request.includes('mock-form-require')) {
+    if (!target) return ask('Which field should be required?');
+    return { ops: [{ op: 'updateField', id: target.id, required: true }], summary: `"${target.label}" is now required.` };
+  }
+  if (request.includes('mock-form-remove')) {
+    const doomed = target ?? byLabel('Reason');
+    if (!doomed) return ask('Which field should I remove?');
+    return { ops: [{ op: 'removeField', id: doomed.id }], summary: `Removed "${doomed.label}".` };
+  }
+  if (request.includes('mock-form-dropdown')) {
+    const field = target ?? fields.find((entry) => entry.kind === 'text');
+    if (!field) return ask('Which field should become a dropdown?');
+    return { ops: [{ op: 'changeKind', id: field.id, kind: 'select', options: ['Staff', 'Contractor', 'Intern'] }], summary: `"${field.label}" is now a dropdown.` };
+  }
+  if (request.includes('mock-form-showif')) {
+    const field = target ?? byLabel('End date');
+    const ref = fields.find((entry) => (entry.kind === 'select' || entry.kind === 'boolean') && entry.id !== field?.id);
+    if (!field || !ref) return ask('Which field should be shown only sometimes?');
+    const value = ref.kind === 'boolean' ? true : ref.options?.[1];
+    return { ops: [{ op: 'setCondition', id: field.id, when: { field: ref.id, op: 'eq', value } }], summary: `"${field.label}" is shown only when "${ref.label}" is set.` };
+  }
+  if (request.includes('mock-form-add') || request.includes('mock-form-bad')) {
+    if (!form) return ask('Which form should get the field?');
+    return {
+      ops: [{ op: 'addField', form: form.form, kind: 'text', label: 'Email', ...(target ? { after: target.id } : {}), required: true, format: 'email' }],
+      summary: target ? `Added a required Email field after "${target.label}".` : 'Added a required Email field.',
+    };
+  }
+  return ask('Which field do you mean?');
+}
+
 // The router: `intent` is "talk" for a question or an explain request, else "modify"; `kind` is "dmn" when the request or the
 // open Decisions workspace is about decisions. Markers: `mock-both` answers "both", `mock-bpmn` answers "bpmn" even in the
-// workspace, `mock-route-garbage` answers text that is not JSON (the app falls back to its old path).
+// workspace, `mock-route-garbage` answers text that is not JSON (the app falls back to its old path). `kind` is "form" for
+// a `mock-form-*` marker (`mock-form-create` makes the action "create", `mock-form-all` sets "all") and when the form workspace
+// is open; a form word alone, with no marker, is still a question.
 function routeReply(user) {
   const at = user.lastIndexOf('[REQUEST]\n');
   const request = at >= 0 ? user.slice(at + 10) : user;
   if (request.includes('mock-route-garbage')) return 'not json at all';
-  const talk = /\?|\b(explain|what|why|how|jelaskan|apa)\b/i.test(request) || /\bforms?\b/i.test(request);
+  // `mock-form-*` is a request about a form, and a request to change something even when it says "form". Without a
+  // marker, a form word makes it a question.
+  const formMarker = /mock-form-/.test(request) && !request.includes('mock-bpmn');
+  // The word "forms" inside another marker (`mock-forms-slow`) is no form word: that prompt creates a diagram.
+  const plain = request.replace(/mock-[a-z0-9-]+/g, '');
+  const talk = !formMarker && (/\?|\b(explain|what|why|how|jelaskan|apa)\b/i.test(request) || /\bforms?\b/i.test(plain));
   const workspaceOpen = user.includes('Decisions workspace: open');
+  const formWorkspaceOpen = user.includes('Form workspace: open');
   let kind = 'bpmn';
   if (request.includes('mock-both')) kind = 'both';
+  else if (formMarker) kind = 'form';
   else if (!request.includes('mock-bpmn') && (workspaceOpen || /\b(dmn|decisions?|decision tables?|rules?|rows?|columns?|tabel keputusan|aturan)\b/i.test(request))) kind = 'dmn';
+  else if (formWorkspaceOpen && !request.includes('mock-bpmn')) kind = 'form';
   // `both` names the decisions the request puts in quotes ("Credit risk"), as the router prompt asks.
   const decisions = kind === 'both' ? [...request.matchAll(/"([^"]+)"/g)].slice(0, 3).map((match) => ({ name: match[1] })) : [];
-  return { intent: talk ? 'talk' : 'modify', kind, decisions };
+  const form = kind === 'form'
+    ? { action: request.includes('mock-form-create') ? 'create' : 'change', tasks: [], all: request.includes('mock-form-all') }
+    : undefined;
+  return { intent: talk ? 'talk' : 'modify', kind, decisions, ...(form ? { form } : {}) };
 }
 
 async function sendSlow(res, content) {
@@ -199,6 +274,7 @@ function seenFor(ns) {
 }
 
 function kindOf(system) {
+  if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('You design DMN decisions')) return 'dmn';
   if (system.includes('route a modeling request')) return 'route';
@@ -494,6 +570,10 @@ const server = http.createServer(async (req, res) => {
     const reply = JSON.stringify(formsReply(user));
     if (user.includes('mock-forms-slow')) await sendSlow(res, reply);
     else send(res, reply);
+    return;
+  }
+  if (kind === 'formEdit') {
+    send(res, JSON.stringify(formEditReply(user)));
     return;
   }
   if (kind === 'dmn') {
