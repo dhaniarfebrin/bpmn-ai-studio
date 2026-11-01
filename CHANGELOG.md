@@ -4,6 +4,16 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-11-01
+
+### Fixed
+
+- **The screen no longer jumps up after a reply.** When a new message scrolled into view in the Assistant, the whole canvas could shift up by about 40px, so the issues list and the floating cards slid over the top bar. The conversation now scrolls on its own and the canvas stays still.
+
+### Changed
+
+- **Internal: the end-to-end tests run in about 2 minutes instead of 9.** They now run in parallel against a production build; the app itself does not change.
+
 ## [0.6.0] — 2026-11-01
 
 ### Changed
@@ -207,7 +217,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...v0.5.2
