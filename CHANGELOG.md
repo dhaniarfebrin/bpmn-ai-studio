@@ -4,6 +4,19 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.3] — 2026-11-01
+
+### Fixed
+
+- **A provider whose credit or quota is used up now says so at once.** Before, the app retried up to six times and then showed a misleading rate-limit message. An exhausted OpenAI or Gemini quota and a low Anthropic credit balance now show the balance message, and an invalid Gemini key is reported as a rejected key.
+- **Retries no longer send an empty assistant turn**, which some providers reject.
+- A temporarily overloaded provider (HTTP 529) is retried.
+
+### Changed
+
+- Diagnostics name the provider and model behind each retry or fallback.
+- Internal: live evaluations keep every run with its raw replies and a health summary, ready for measuring more providers.
+
 ## [0.6.2] — 2026-11-01
 
 ### Security
@@ -231,7 +244,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
