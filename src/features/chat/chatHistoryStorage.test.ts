@@ -57,4 +57,20 @@ describe('chat history storage', () => {
       expect(message).not.toHaveProperty('cancelled');
     }
   });
+
+  it('keeps the selection labels of a user message, and drops a malformed list or one on a reply', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'user', display: 'a', payload: 'a', selection: ['Review', 'HR'] },
+        { role: 'user', display: 'b', payload: 'b', selection: ['Review', 3] },
+        { role: 'user', display: 'c', payload: 'c', selection: [] },
+        { role: 'user', display: 'd', payload: 'd', selection: 'Review' },
+        { role: 'assistant', display: 'e', payload: 'e', selection: ['Review'] },
+      ]),
+    );
+    const [kept, ...rest] = loadChatMessages();
+    expect(kept.selection).toEqual(['Review', 'HR']);
+    for (const message of rest) expect(message).not.toHaveProperty('selection');
+  });
 });

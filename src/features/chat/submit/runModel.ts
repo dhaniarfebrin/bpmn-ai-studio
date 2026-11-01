@@ -21,6 +21,7 @@ import { servedBy } from '@/lib/servedBy';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import type { ResolvedSelection } from '@/lib/selectionContext';
 import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
@@ -175,12 +176,15 @@ async function runModelRaw(
     image,
     baseGraph,
     chat = [],
+    selection,
   }: {
     prompt: string;
     image: ImageAttachment | null;
     baseGraph: RichGraph | null;
     // The conversation before this prompt; the model gets it as [HISTORY].
     chat?: ChatMessage[];
+    // What the user selected on the canvas, resolved against `baseGraph`; the edit and answer calls get it as [SELECTION].
+    selection?: ResolvedSelection;
   },
 ): Promise<ModelOutcome> {
   // Engine data an earlier, unapplied edit dropped is not this edit's to report.
@@ -200,6 +204,7 @@ async function runModelRaw(
           budget: ROUTER_TAIL_CHARS,
           maxLines: ROUTER_TAIL_MESSAGES,
         }),
+        selection,
       });
     } catch (err) {
       if (ctx.signal.aborted) throw err;
@@ -210,6 +215,7 @@ async function runModelRaw(
     const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       history,
+      selection,
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
     return { kind: 'answer', text: answer };
@@ -220,6 +226,7 @@ async function runModelRaw(
       signal: ctx.signal,
       onProgress: ctx.onProgress,
       history,
+      selection,
     });
 
   let result: RichGraph;
@@ -236,6 +243,7 @@ async function runModelRaw(
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
         signal: ctx.signal,
         history,
+        selection,
       });
       if (plan.clarify) {
         if (ctx.signal.aborted) return { kind: 'cancelled' };

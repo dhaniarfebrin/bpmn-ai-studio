@@ -11,6 +11,8 @@ export type ChatMessage = {
   changes?: ChangeItem[];
   // A user request cancelled before any reply. UI only: it adds no chat line, so the model's history is unchanged.
   cancelled?: boolean;
+  // User messages only: what was selected on the canvas when it was sent, as labels. No ids.
+  selection?: string[];
 };
 
 

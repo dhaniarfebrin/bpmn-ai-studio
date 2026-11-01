@@ -51,7 +51,12 @@ export function useCanvasSelectionList(): CanvasSelected[] {
     (notify: () => void) => {
       const modeler = getModeler();
       if (!modeler) return () => {};
-      const bus = modeler.get<Bus>('eventBus');
+      let bus: Bus;
+      try {
+        bus = modeler.get<Bus>('eventBus');
+      } catch {
+        return () => {};
+      }
       // `elements.changed` follows a rename on the canvas, so a chip never shows a stale name.
       const events = ['selection.changed', 'import.done', 'elements.changed'];
       for (const event of events) bus.on(event, notify);
