@@ -73,7 +73,7 @@ describe('id rule', () => {
 
 describe('selection rule', () => {
   it('is named in the disclosure list', () => {
-    expect(skill.ASSISTANT_SCOPE).toContain('QUESTION, SELECTION)');
+    expect(skill.ASSISTANT_SCOPE).toContain('QUESTION, SELECTION, SCREEN, FORMS)');
   });
 
   it('is stated in the prompts that read [SELECTION], with the deixis words and the named-items rule', () => {
@@ -121,6 +121,56 @@ describe('explain prompt', () => {
   it('tells apart same-named elements without ids', () => {
     expect(explain).toContain('never by id');
     expect(explain).not.toContain('mention an id only when');
+  });
+});
+
+describe('forms and screen rules', () => {
+  const explain = skill.RICH_GRAPH_EXPLAIN_PROMPT;
+
+  it('makes [FORMS] the current truth over [HISTORY] and forbids a false "no form"', () => {
+    expect(explain).toContain('[FORMS], when present');
+    expect(explain).toContain('current truth about forms, over [HISTORY]');
+    expect(explain).toContain('Never say a User Task has no form unless [FORMS] says "no form"');
+    expect(explain).toContain('never invent fields');
+    expect(explain).toContain('When [FORMS] is absent, you cannot see the forms');
+  });
+
+  it('points to the exact UI names and never offers to change a form', () => {
+    expect(explain).toContain('You cannot create or change forms in this chat, so never offer to');
+    for (const name of ['"Form" tab', '"Generate with AI"', '"Regenerate with AI"', '"Open form"'])
+      expect(explain).toContain(name);
+    expect(explain).not.toContain('Form Builder');
+  });
+
+  it('gives variable names only on request', () => {
+    expect(explain).toContain("variable name (the name in parentheses) only when the user asks for it");
+  });
+
+  it('marks placeholders as placeholders and keeps engine settings out of reach', () => {
+    expect(explain).toContain('[SCREEN], when present');
+    expect(explain).toContain('is a placeholder the app filled in');
+    expect(explain).toContain('not a real setting');
+    expect(explain).toContain('are not visible to you');
+    expect(explain).toContain('"Properties" panel');
+    expect(explain).toContain('drafting notes, not settings shown on screen');
+  });
+
+  it('is read by the answer prompt only', () => {
+    for (const prompt of [
+      skill.RICH_GRAPH_INTENT_PROMPT,
+      skill.RICH_GRAPH_OPS_PROMPT,
+      skill.RICH_GRAPH_EDIT_PROMPT,
+      skill.RICH_GRAPH_ANALYZE_PROMPT,
+      skill.RICH_GRAPH_REPAIR_PROMPT,
+    ]) {
+      expect(prompt).not.toContain('[FORMS], when present');
+      expect(prompt).not.toContain('[SCREEN], when present');
+    }
+  });
+
+  it('tells the router that form requests are "talk" unless they also change the diagram', () => {
+    expect(skill.RICH_GRAPH_INTENT_PROMPT).toContain('A request to see, create, change or fill a User Task form or its fields is "talk"');
+    expect(skill.RICH_GRAPH_INTENT_PROMPT).toContain('A request that also asks for a diagram change is "modify"');
   });
 });
 
@@ -194,10 +244,17 @@ describe('product facts match the app', () => {
     expect(listTemplates('en')).toHaveLength(6);
   });
 
-  it('says DMN is not available yet and the Form Builder is available', () => {
+  it('says DMN is not available yet and User Task forms are available', () => {
     expect(facts).toContain('dmn is not available yet');
-    expect(facts).toContain('form builder is available');
-    expect(facts).not.toContain('form builder is not available');
+    expect(facts).toContain('user task forms are available');
+    expect(facts).not.toContain('forms are not available');
+  });
+
+  it('names the forms controls as the screen does and says the chat cannot change forms', () => {
+    for (const name of ['"form" tab', 'open form', 'generate with ai', 'keep as it is', 'undo last ai forms', 'walk through'])
+      expect(facts).toContain(name);
+    expect(facts).not.toContain('the form builder is');
+    expect(facts).toContain('cannot create or change forms itself');
   });
 
   it('describes User Task forms without internals', () => {
