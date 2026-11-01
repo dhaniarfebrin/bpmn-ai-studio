@@ -248,8 +248,12 @@ export function historyBlock(graph: RichGraphType, limit = 5): string {
 
 /** `history`: conversation lines from the chat; none means the edit-history prompts. */
 type WithHistory = { history?: string[] };
-const historyFor = (graph: RichGraphType, lines?: string[]) =>
-  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : historyBlock(graph);
+const historyFor = (graph: RichGraphType | null, lines?: string[]) =>
+  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : graph ? historyBlock(graph) : '';
+
+// What [STATE] holds: the diagram without engine data, or a note that the canvas is empty.
+const stateFor = (graph: RichGraphType | null): string =>
+  graph ? JSON.stringify(stripForEdit(graph)) : '(no diagram yet)';
 
 async function generateRichGraph(
   messages: UIMessage[],
@@ -356,13 +360,13 @@ export async function editRichGraph(
 
 export async function determineIntent(
   prompt: string,
-  graph: RichGraphType,
+  graph: RichGraphType | null,
   customModel?: string,
   opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<'modify' | 'talk'> {
   // Only the short tail, with no edit-history fallback: the router needs the last turn, not the past.
   const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${tail}\n\n[REQUEST]\n${prompt}`;
+  const content = `[STATE]\n${stateFor(graph)}${tail}\n\n[REQUEST]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_INTENT_PROMPT,
@@ -378,12 +382,12 @@ export async function determineIntent(
 }
 
 export async function explainRichGraph(
-  graph: RichGraphType,
+  graph: RichGraphType | null,
   question: string,
   customModel?: string,
   opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<string> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
+  const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,

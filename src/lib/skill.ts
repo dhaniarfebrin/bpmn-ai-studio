@@ -231,7 +231,8 @@ You classify a user request against an existing BPMN diagram. Output raw JSON on
 [HISTORY], when present, is the recent conversation, oldest first. Use it to read follow-ups: "yes, do that" after a suggestion is "modify".
 
 - "talk": the user asks a question (about the diagram, or about what the app can do), requests an explanation, wants a review, or discusses the process without asking for a diagram change.
-- "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram.
+- "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram, or to create one.
+- When [STATE] says there is no diagram yet, only a question or a request for information is "talk"; a request to create or draw a process is "modify".
 - A question that explicitly requests a diagram change is "modify".
 - Do not emit prose or markdown.`;
 

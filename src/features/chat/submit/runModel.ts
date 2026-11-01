@@ -29,7 +29,7 @@ import type { ModelOutcome, SubmitContext } from './types';
 const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 
 const QUESTION_RE =
-  /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
+  /\b(what|why|how|explain|describe|who|when|where|which|do you|does|apa|apakah|bisakah|dukung|mendukung|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
 
 function looksLikeQuestion(prompt: string): boolean {
   return prompt.includes('?') || QUESTION_RE.test(prompt);
@@ -183,11 +183,11 @@ async function runModelRaw(
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
   const history = conversationLines(chat, prompt);
 
-  // Questions about an existing diagram should not mutate it. Only route
-  // question-shaped prompts through the classifier, so edit commands keep
-  // their single model call.
+  // Questions about an existing diagram should not mutate it, and a question on an empty canvas
+  // ("does it support DMN?") is not a request to draw one. Only route question-shaped prompts
+  // through the classifier, so edit commands keep their single model call.
   let intent: 'modify' | 'talk' = 'modify';
-  if (baseGraph && looksLikeQuestion(prompt)) {
+  if (looksLikeQuestion(prompt)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -201,7 +201,7 @@ async function runModelRaw(
       // Router failure must not block the edit path.
     }
   }
-  if (intent === 'talk' && baseGraph) {
+  if (intent === 'talk') {
     const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       history,

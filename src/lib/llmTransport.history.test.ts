@@ -97,4 +97,14 @@ describe('conversation history in model calls', () => {
     expect(sent()).not.toContain('[HISTORY]');
     expect(sent()).not.toContain('old prompt');
   });
+
+  it('explain and intent send a note instead of a diagram when there is none', async () => {
+    streamText.mockResolvedValue(reply('An answer.'));
+    await explainRichGraph(null, 'apakah support DMN?');
+    expect(sent()).toBe('[STATE]\n(no diagram yet)\n\n[QUESTION]\napakah support DMN?');
+    streamText.mockReset();
+    streamText.mockResolvedValue(reply('{"intent":"talk"}'));
+    await determineIntent('apakah support DMN?', null);
+    expect(sent()).toBe('[STATE]\n(no diagram yet)\n\n[REQUEST]\napakah support DMN?');
+  });
 });
