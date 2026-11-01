@@ -42,6 +42,28 @@ describe('scrubInternal', () => {
     }
   });
 
+  it('replaces the form tag, in square brackets only', () => {
+    expect(scrubInternal('From [FORM], [ form ] and ［Form］ I read it.').text).toBe('From the form, the form and the form I read it.');
+    expect(scrubInternal('Fill the (form) and open the form.').text).toBe('Fill the (form) and open the form.');
+  });
+
+  it('replaces the form op names and showIf with plain words', () => {
+    expect(scrubInternal('I used addField, updateField, changeKind, removeField, moveField, setCondition and updateForm with showIf.').text).toBe(
+      'I used add field, update field, change kind, remove field, move field, set condition and update form with show only when.',
+    );
+    expect(scrubInternal('addField').hits).toEqual(['addField']);
+  });
+
+  it('leaves ordinary words about fields and forms alone', () => {
+    for (const text of ['Add a field, update the field, change the kind, move it and set a condition.', 'Update the form and show it only when needed.']) {
+      expect(scrubInternal(text).text).toBe(text);
+    }
+  });
+
+  it('keeps a form op word that is part of a field label', () => {
+    expect(scrubInternal('The addField label stays.', ['addField label']).text).toBe('The addField label stays.');
+  });
+
   it('turns the decision steps tag into words', () => {
     expect(scrubInternal('I used [DECISION STEPS] and [ decision  steps ].').text).toBe('I used the decisions and the decisions.');
   });
