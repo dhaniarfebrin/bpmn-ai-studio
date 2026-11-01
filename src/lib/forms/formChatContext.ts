@@ -46,6 +46,8 @@ export interface FormsBlockInput {
   /** Task ids with an AI draft that waits for Apply or Discard. */
   reviewIds?: readonly string[];
   selection?: ResolvedSelection;
+  /** The form open in the workspace: it is always listed with its fields; the picked fields read "selected". */
+  focus?: { taskId: string; fieldIds: readonly string[] };
   prompt: string;
 }
 
@@ -102,7 +104,8 @@ function fieldLine(
   field: Field,
   form: FormSpec,
   sourceName: (id: string) => string | undefined,
-  keys: boolean
+  keys: boolean,
+  picked: boolean
 ): string {
   let line = `${n}. "${oneLine(field.label, 80)}" ${KIND_WORDS[field.kind]}`;
   if (field.kind === 'display') {
@@ -112,6 +115,7 @@ function fieldLine(
   const flags: string[] = [];
   if (field.required) flags.push('required');
   if (field.readOnly) flags.push('read-only');
+  if (picked) flags.push('selected');
   if (flags.length) line += `, ${flags.join(', ')}`;
   if (field.options?.length) {
     const shown = field.options.slice(0, MAX_OPTIONS).map((o) => oneLine(o.label, 40));
@@ -128,18 +132,35 @@ function fieldLine(
   return line;
 }
 
-function detailOf(task: TaskContext, form: FormSpec, graph: RichGraph, keys: boolean): string[] {
+function detailOf(
+  task: TaskContext,
+  form: FormSpec,
+  graph: RichGraph,
+  keys: boolean,
+  pickedIds: ReadonlySet<string>
+): string[] {
   const nameOf = (id: string) => graph.elements.find((e) => e.id === id)?.name || undefined;
   const lines = [`Fields of "${oneLine(task.name, 80)}":`];
   // Dividers and notes collect nothing; a section is listed as a heading and is not numbered.
   const fields = form.fields.filter((f) => f.kind !== 'divider' && f.kind !== 'info');
   let n = 0;
   for (const field of fields.slice(0, MAX_FIELDS)) {
-    if (field.kind === 'section') lines.push(`section: "${oneLine(field.label, 80)}"`);
-    else lines.push(fieldLine((n += 1), field, form, nameOf, keys));
+    const picked = pickedIds.has(field.id);
+    if (field.kind === 'section')
+      lines.push(`section: "${oneLine(field.label, 80)}"${picked ? ', selected' : ''}`);
+    else lines.push(fieldLine((n += 1), field, form, nameOf, keys, picked));
   }
   if (fields.length > MAX_FIELDS) lines.push(`(${fields.length - MAX_FIELDS} more fields not listed)`);
   return lines;
+}
+
+/** User Tasks whose name appears in the prompt (words only, case and accents ignored), in flow order. */
+export function tasksNamedIn<T extends { name: string }>(tasks: readonly T[], prompt: string): T[] {
+  const text = words(prompt);
+  return tasks.filter((task) => {
+    const name = words(task.name);
+    return name.trim() !== '' && text.includes(name);
+  });
 }
 
 /** Tasks whose fields are sent: the selected User Tasks, else the ones named in the request, else all on a forms question. */
@@ -152,11 +173,7 @@ function targets(
   const picked = tasks.filter((task) => selected.has(task.id));
   if (picked.length > 0)
     return { ids: new Set(picked.slice(0, MAX_DETAIL_TASKS).map((task) => task.id)), all: false };
-  const text = words(prompt);
-  const named = tasks.filter((task) => {
-    const name = words(task.name);
-    return name.trim() !== '' && text.includes(name);
-  });
+  const named = tasksNamedIn(tasks, prompt);
   if (named.length > 0)
     return { ids: new Set(named.slice(0, MAX_DETAIL_TASKS).map((task) => task.id)), all: false };
   return { ids: new Set(), all: FORM_RE.test(prompt) };
@@ -178,6 +195,7 @@ export function formsChatBlock({
   stored,
   reviewIds = [],
   selection,
+  focus,
   prompt,
 }: FormsBlockInput): string {
   if (stored.newer) return '';
@@ -208,13 +226,21 @@ export function formsChatBlock({
     lines.push(`(+${ctx.tasks.length - MAX_SUMMARY_TASKS} more User Tasks)`);
 
   const { ids, all } = targets(ctx.tasks, selection, prompt);
+  if (focus) ids.add(focus.taskId);
+  const focusFields = new Set(focus?.fieldIds ?? []);
   const keys = KEYS_RE.test(prompt);
   let used = 0;
   let omitted = 0;
   for (const task of ctx.tasks) {
     const form = stored.forms[task.id];
     if (!form || !(all || ids.has(task.id))) continue;
-    const detail = detailOf(task, form, graph, keys);
+    const detail = detailOf(
+      task,
+      form,
+      graph,
+      keys,
+      task.id === focus?.taskId ? focusFields : new Set()
+    );
     const size = detail.join('\n').length;
     if (used + size > MAX_DETAIL_CHARS) {
       omitted += 1;
