@@ -14,10 +14,11 @@ LIVE_EVAL_KEY=<api key> LIVE_EVAL_PROVIDER=<provider> LIVE_EVAL_MODEL=<model> bu
 | `LIVE_EVAL_PROVIDER` | `openai`, `anthropic`, `gemini`, `deepseek` or `router` | `deepseek` |
 | `LIVE_EVAL_MODEL` | Model id | the provider's default model |
 
-Two suites run with a key:
+Three suites run with a key:
 
 - `live corpus`: six generation prompts with structural invariants (`corpus.json`).
 - `live precision`: eight edit scenarios scored for compliance and precision (`scenarios.json`).
+- `live forms`: User Task form generation scored on 19 processes (`forms.json`). See [Forms](#forms).
 
 Run one suite with a name filter, for example only the precision scenarios:
 
@@ -98,3 +99,62 @@ The summary under the table gives route counts, a count per class, calls per edi
 ## Results
 
 Each run writes `eval/results/<date>-<model>.md` (git-ignored), one table with a row per step and the summary. The corpus suite writes `<date>-<model>-corpus.md`: one row per prompt with calls, tokens, latency and the counts of semantic and layout issues. A second run with the same model on the same day overwrites the file. Metric misses are reported, not failed: only a provider or transport error fails a scenario, and it skips the rest of that scenario's chain.
+
+## Forms
+
+`live forms` runs `generateForms` (`src/lib/forms/formTransport.ts`) once per case, with the app's own prompt, batching, JSON mode, retry and consistency fixes. It writes no storage. Nothing is judged by a model: every metric is a rule over the generated forms.
+
+```bash
+LIVE_EVAL_KEY=... LIVE_EVAL_PROVIDER=deepseek bun run eval:live -t "live forms"
+```
+
+About 20 model calls per run: one per case, two for the 18-task case, one more for each retry. No key: `bun run eval:live -t "forms cases"` loads and validates the dataset and scores every case against an empty run. Scoring tests that need no key: `src/lib/evalForms.test.ts` (part of `bun run test`, also validates the shipped `forms.json`).
+
+### Dataset (`forms.json`)
+
+19 cases: the 6 templates in `en` and `id` (28 User Tasks each), the two leave-request bases from `bases.json`, and 5 edge processes (`edge-*`): no User Task (no call, no form), prompt injection in names and descriptions, a task id with spaces and brackets (gets no form), Japanese names (`lang: ja`) and 18 User Tasks (more than one batch). The 18-task graph is built in code (`syntheticGraph`).
+
+A case names one process (`template`, `base`, `graph` or `synthetic`) and its expectations:
+
+```json
+{ "id": "leave-request-id", "locale": "id", "template": "leave-request",
+  "expect": {
+    "t_form":   { "concepts": [["startdate", "mulai"], ["days", "durasi"]] },
+    "t_review": { "display": [["startdate", "mulai"]] },
+    "t_hr":     { "decision": false } },
+  "gatewayVars": { "g_long": ["days", "durasi"] },
+  "shared": [["startdate", "mulai"]] }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `expect.<taskId>.concepts` | Fields the form must have. A concept is a list of synonyms; it is met when any is part of a field's key or label (case, spaces and punctuation ignored). Synonyms cover both languages. |
+| `expect.<taskId>.display` | The same, but the field must be a `display` field. |
+| `expect.<taskId>.decision` | A task before a decision gateway needs a decision field. `false` waives it, `true` asks for one on a task with no gateway. |
+| `gatewayVars` | By gateway id: synonyms of the quantity it asks about. An input field with it must exist in the task before the gateway or in a task above it. |
+| `shared` | Concepts that are one piece of data wherever they appear. |
+| `noForm`, `formCount`, `forbid` | Edge checks: tasks that must get no form, the exact form count, text that must not appear in any key, label, help or option. |
+
+The synonym lists are loose on purpose, so a meet is a lower bound on how often the model got the idea, not a grade of its wording. Keep a synonym specific: a word like `date` or `note` matches too many fields.
+
+### Metrics
+
+| Metric | Definition |
+| --- | --- |
+| `validFirst` | First attempts (one per batch) whose raw reply passes JSON parse and the strict zod schema untouched, as in the F-0 spike. Counted per call and per case. |
+| `usableFirst` | First attempts that needed no retry: the app's normalizer repaired what it could. |
+| `validAfterRetry` | Cases where every User Task got a form and none failed. |
+| `coverage` | User Tasks with a form, over all User Tasks that can have one. |
+| `conceptRecall`, `displayRecall` | Expected concepts and display fields found. |
+| `decisionCoverage` | Tasks before a decision gateway with a writable boolean, select or radio field. |
+| `gatewayVarRecall` | Gateway quantities collected at or above the task before the gateway. |
+| `displayFromUpstream` | `display` fields whose key an earlier task's form defines. |
+| `keyConsistency` | `shared` concepts used by two or more forms that share one key. |
+| `keyLang` | Keys (fields and variables) with no Indonesian word in them. A word list, so a miss in other languages is not seen. |
+| type conflicts | `keyTypeConflict` issues of `validateForms` on the whole proposal. |
+| `droppedFields` | `Form field dropped` and `Form variable dropped` diagnostics. A repair at warn level (key normalized, property dropped) is counted apart as `repairs`. |
+| tokens, cache, latency | From the store usage of every call, and wall time per case. |
+
+The report ends with the causes of strict failures (zod path, code and the value written), most frequent first. `strict first` is a measure of the prompt and schema together. A low value with a high `usableFirst` means the model slips on something the normalizer fixes every time.
+
+Results go to `eval/results/<date>-<model>-forms.md`. As with the other suites, metric misses are reported, not failed. A provider or transport error fails a case.

@@ -5,6 +5,9 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import corpus from './corpus.json';
 import basesJson from './bases.json';
 import scenariosJson from './scenarios.json';
+import formsJson from './forms.json';
+import { caseGraph, renderForms, scoreCase, validateFormsCases } from './forms';
+import type { CollectCall, FormsRow } from './forms';
 import {
   ROUTE_CALLS,
   deriveStats,
@@ -28,10 +31,13 @@ import { autoLayoutXml } from '@/lib/autoLayout';
 import { validateLayoutXml } from '@/lib/layoutValidate';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
+import { buildFormContext } from '@/lib/forms/formContext';
+import { FormGenerationError, generateForms } from '@/lib/forms/formTransport';
 import type { ProviderId } from '@/lib/providers';
 
 // Records which transport functions the app calls, in order, without changing what they do.
-const routeTrace = vi.hoisted(() => ({ calls: [] as string[] }));
+// It also keeps the reply of every `collectStream` call, which the forms eval scores.
+const routeTrace = vi.hoisted(() => ({ calls: [] as string[], collect: [] as CollectCall[] }));
 vi.mock('@/lib/llmTransport', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return Object.fromEntries(
@@ -40,7 +46,14 @@ vi.mock('@/lib/llmTransport', async (importOriginal) => {
       typeof value === 'function'
         ? (...args: unknown[]) => {
             routeTrace.calls.push(name);
-            return (value as (...a: unknown[]) => unknown)(...args);
+            const result = (value as (...a: unknown[]) => unknown)(...args);
+            if (name !== 'collectStream') return result;
+            const started = Date.now();
+            const json = !!(args[3] as { json?: boolean } | undefined)?.json;
+            return (result as Promise<{ text: string; finishReason?: string }>).then((reply) => {
+              routeTrace.collect.push({ json, text: reply.text, finishReason: reply.finishReason, ms: Date.now() - started });
+              return reply;
+            });
           }
         : value,
     ]),
@@ -262,5 +275,82 @@ describe.skipIf(!!key)('precision scenarios (dry run, no key)', () => {
     expect(out.steps).toHaveLength(scenario.steps.length);
     for (const step of out.steps) expect(step.metrics?.precision.touched).toBe(0);
     expect(renderResults({ provider, model: 'dry-run', date: 'dry' }, [out])).toContain(scenario.id);
+  });
+});
+
+// ---- forms -----------------------------------------------------------------
+
+// Fails at load on a malformed case, with or without a key.
+const formCases = validateFormsCases(formsJson, bases);
+
+// Metric misses are reported in eval/results, not failed: this measures a model, it does not gate it.
+// A provider or transport error fails a case. A model that gives no usable form at all is a metric (coverage 0).
+describe.skipIf(!key)('live forms', () => {
+  const rows: FormsRow[] = [];
+
+  afterAll(() => {
+    if (rows.length) writeResults('-forms', (head) => renderForms(head, rows));
+  });
+
+  it.each(formCases)('$id', async (c) => {
+    configureStore();
+    const graph = caseGraph(c, bases);
+    routeTrace.collect.length = 0;
+    const { usages, stop } = watchUsage();
+    const diagnostics: DiagnosticEntry[] = [];
+    const stopDiagnostics = subscribeDiagnostics(() => {
+      const all = getDiagnostics();
+      diagnostics.push(all[all.length - 1]);
+    });
+    const started = Date.now();
+    let proposal: Awaited<ReturnType<typeof generateForms>> | undefined;
+    let error: unknown;
+    try {
+      proposal = await generateForms(graph, { model, lang: c.lang ?? c.locale });
+    } catch (e) {
+      error = e;
+    } finally {
+      stop();
+      stopDiagnostics();
+    }
+    const ms = Date.now() - started;
+    const noUsableForm = error instanceof FormGenerationError;
+    const ctx = proposal?.context ?? buildFormContext(graph, { lang: c.lang ?? c.locale });
+    const score = scoreCase(c, {
+      ctx,
+      forms: proposal?.results.map((r) => r.merge.spec) ?? [],
+      variables: proposal?.variables ?? [],
+      issues: proposal?.issues ?? [],
+      diagnostics: [...(proposal?.diagnostics ?? []), ...diagnostics.filter((d) => d.message.startsWith('Form '))],
+      failed: proposal?.failed.length ?? ctx.taskIds.length,
+      calls: [...routeTrace.collect],
+      usages,
+      ms,
+      error: error && !noUsableForm ? String(error instanceof Error ? error.message : error) : undefined,
+    });
+    rows.push({ ...score, ms });
+    console.log(
+      JSON.stringify({
+        id: c.id,
+        ms,
+        forms: `${score.formed}/${score.tasks}`,
+        strictFirst: `${score.strictFirst}/${score.firstCalls}`,
+        retries: score.retries,
+      }),
+    );
+    expect(error && !noUsableForm ? error : undefined, 'provider or transport failure').toBeUndefined();
+  });
+});
+
+// No key: load every case, build its context and score it against an empty run.
+describe.skipIf(!!key)('forms cases (dry run, no key)', () => {
+  it.each(formCases)('$id', (c) => {
+    const ctx = buildFormContext(caseGraph(c, bases), { lang: c.lang ?? c.locale });
+    const score = scoreCase(c, {
+      ctx, forms: [], variables: [], issues: [], diagnostics: [], failed: 0, calls: [], usages: [], ms: 0,
+    });
+    expect(score.tasks).toBe(ctx.taskIds.length);
+    expect(score.formed).toBe(0);
+    expect(renderForms({ provider, model: 'dry-run', date: 'dry' }, [{ ...score, ms: 0 }])).toContain(c.id);
   });
 });
