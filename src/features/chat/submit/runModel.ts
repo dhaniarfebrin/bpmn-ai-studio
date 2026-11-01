@@ -7,6 +7,7 @@ import {
   proposeGraphOps,
   repairRichGraph,
 } from '@/lib/llmTransport';
+import { scrubReply } from '@/lib/disclosure';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
@@ -16,6 +17,7 @@ import { fillPlaceholders } from '@/lib/enginePlaceholders';
 import { adoptPendingTarget } from '@/lib/engineTarget';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { servedBy } from '@/lib/servedBy';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -30,8 +32,14 @@ const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
 
-function looksLikeQuestion(prompt: string): boolean {
-  return prompt.includes('?') || QUESTION_RE.test(prompt);
+// On an empty canvas a generic question word ("describe", "when", "apa") starts a description of a
+// process to draw, so only a question mark or a question about the app itself counts.
+const APP_QUESTION_RE =
+  /\b(support|supports|supported|dukung|mendukung|export|ekspor|dmn|camunda|form builder|can i|can you|do you|does it|apakah|bisakah)\b/i;
+
+function looksLikeQuestion(prompt: string, hasDiagram: boolean): boolean {
+  if (prompt.includes('?')) return true;
+  return hasDiagram ? QUESTION_RE.test(prompt) : APP_QUESTION_RE.test(prompt);
 }
 
 function semanticErrors(graph: RichGraph) {
@@ -41,11 +49,11 @@ function semanticErrors(graph: RichGraph) {
 }
 
 // Records why the ops route fell back. Instrumentation only: it must never change the fallback.
-function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph): void {
+function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph, model: string): void {
   try {
     const baseIssues = semanticErrors(baseGraph).map((issue) => issue.message);
     const cls = classifyOpsFallback(err, phase, baseIssues);
-    recordDiagnostic('warn', 'Ops fallback', describeOpsFallback(cls, err));
+    recordDiagnostic('warn', 'Ops fallback', `${describeOpsFallback(cls, err)} [${servedBy(model)}]`);
   } catch {
     // Diagnostics are best-effort.
   }
@@ -128,9 +136,41 @@ async function draftFromImage(
   return { kind: 'image', graph: adoptPendingTarget(generated) };
 }
 
+// Text the user wrote into the diagram: a term inside it is not an internal leak.
+function graphNames(graph: RichGraph | null): string[] {
+  if (!graph) return [];
+  const named = [graph.process, ...graph.elements, ...(graph.lanes ?? []), ...(graph.pools ?? [])].map((item) => item.name);
+  const written = [...graph.flows.map((flow) => flow.label), ...graph.elements.map((element) => element.text)];
+  return [...named, ...written].filter((text): text is string => typeof text === 'string');
+}
+
+// Every word the model wrote for the user passes the disclosure filter before anything stores or shows it.
+function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null): ModelOutcome {
+  const scrub = (text: string, graph: RichGraph | null = null) =>
+    scrubReply(text, [...graphNames(baseGraph), ...graphNames(graph)]);
+  switch (outcome.kind) {
+    case 'answer':
+      return { ...outcome, text: scrub(outcome.text) };
+    case 'clarify':
+      return { ...outcome, question: scrub(outcome.question), options: outcome.options.map((option) => scrub(option)) };
+    case 'graph':
+    case 'image':
+      return { ...outcome, graph: { ...outcome.graph, description: scrub(outcome.graph.description, outcome.graph) } };
+    default:
+      return outcome;
+  }
+}
+
 // All model calls for one prompt: image draft, question answer, or
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
+  ctx: SubmitContext,
+  args: Parameters<typeof runModelRaw>[1],
+): Promise<ModelOutcome> {
+  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph);
+}
+
+async function runModelRaw(
   ctx: SubmitContext,
   {
     prompt,
@@ -150,11 +190,11 @@ export async function runModel(
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
   const history = conversationLines(chat, prompt);
 
-  // Questions about an existing diagram should not mutate it. Only route
-  // question-shaped prompts through the classifier, so edit commands keep
-  // their single model call.
+  // Questions about an existing diagram should not mutate it, and a question on an empty canvas
+  // ("does it support DMN?") is not a request to draw one. Only route question-shaped prompts
+  // through the classifier, so edit commands keep their single model call.
   let intent: 'modify' | 'talk' = 'modify';
-  if (baseGraph && looksLikeQuestion(prompt)) {
+  if (looksLikeQuestion(prompt, baseGraph !== null)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -168,7 +208,7 @@ export async function runModel(
       // Router failure must not block the edit path.
     }
   }
-  if (intent === 'talk' && baseGraph) {
+  if (intent === 'talk') {
     const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       history,
@@ -216,7 +256,7 @@ export async function runModel(
       }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
-      recordOpsFallback(err, phase, baseGraph);
+      recordOpsFallback(err, phase, baseGraph, ctx.model);
       // Invalid ops, a structural request or a provider failure falls back
       // to the full-state edit path. The plan is never partially applied.
       result = await fullEdit();

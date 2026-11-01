@@ -4,6 +4,33 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.3] — 2026-11-01
+
+### Fixed
+
+- **A provider whose credit or quota is used up now says so at once.** Before, the app retried up to six times and then showed a misleading rate-limit message. An exhausted OpenAI or Gemini quota and a low Anthropic credit balance now show the balance message, and an invalid Gemini key is reported as a rejected key.
+- **Retries no longer send an empty assistant turn**, which some providers reject.
+- A temporarily overloaded provider (HTTP 529) is retried.
+
+### Changed
+
+- Diagnostics name the provider and model behind each retry or fallback.
+- Internal: live evaluations keep every run with its raw replies and a health summary, ready for measuring more providers.
+
+## [0.6.2] — 2026-11-01
+
+### Security
+
+- **Element ids from the model can no longer inject XML.** An id the model invents is now escaped wherever it is written and must be a valid XML name; a reply with a bad id is retried once. Before, a crafted id could smuggle an attribute such as `camunda:class` into the exported file.
+- **Text in your diagram, imported files and earlier messages is treated as data, not instructions.** Block markers inside names, documentation, history and clarify options are neutralised, and over-long clarify options are rejected.
+
+### Changed
+
+- **The assistant stays on topic and speaks your language, not ours.** It answers about BPMN, DMN as a standard, your diagram and the app's features, politely declines other topics, and uses readable type names ("Business Rule Task"). It no longer mentions internal names of the app's data or prompts.
+- **Questions about the app get a real answer.** "Do you support DMN?" or "Can I export to PDF?" is answered from a short product sheet (DMN and the Form Builder are not available yet; export is BPMN, SVG, PNG and the JSON backup), also on an empty canvas, instead of drawing a diagram.
+- **AI changes to code on a Camunda diagram are flagged.** When the AI sets a script, a flow condition, a loop expression, a called process or a timer value, the change list starts with "Review before deploying". Values the app fills in as placeholders are not counted.
+- A failed render after an AI edit now shows a plain message; the technical detail is in Diagnostics.
+
 ## [0.6.1] — 2026-11-01
 
 ### Fixed
@@ -217,7 +244,9 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3

@@ -16,7 +16,7 @@ import {
 } from '../src/lib/forms/formSpec';
 import type { FormIssue } from '../src/lib/forms/formValidate';
 import type { UsageTotals } from '../src/lib/usage';
-import type { Locale } from './precision';
+import { renderHealth, type Locale, type RunHead, type RunHealth } from './precision';
 
 // Pure scoring for the live forms eval. No provider, no I/O: src/lib/evalForms.test.ts runs
 // without a key. Metrics are rule based (no LLM judge): see eval/README.md.
@@ -682,16 +682,12 @@ export interface FormsRow extends CaseScore {
   ms: number;
 }
 
-export interface FormsHead {
-  provider: string;
-  model: string;
-  date: string;
-  /** Hash of the system prompt the run used, and a free label for the arm. */
+export interface FormsHead extends RunHead {
+  /** Hash of the system prompt the run used. */
   promptHash?: string;
-  tag?: string;
 }
 
-export function renderForms(head: FormsHead, rows: FormsRow[]): string {
+export function renderForms(head: FormsHead, rows: FormsRow[], health?: RunHealth): string {
   const total = (pick: (s: CaseScore) => Ratio) => {
     const r = joined(rows, pick);
     return `${cell(r)} (${pct(r)})`;
@@ -720,6 +716,7 @@ export function renderForms(head: FormsHead, rows: FormsRow[]): string {
     `# Forms eval: ${head.provider} / ${head.model} (${head.date})${head.tag ? ` [${head.tag}]` : ''}`,
     ...(head.promptHash ? ['', `prompt ${head.promptHash}`] : []),
     '',
+    ...renderHealth(health),
     '| case | tasks | forms | fields | strict first | retries | concepts | display | decision | gateway vars | display src | key reuse | type conflicts | key lang | dropped | edge | tokens in/cached/out | ms |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(

@@ -134,7 +134,7 @@ function flowsToEdges(graph: RenderGraph): Edge[] {
 }
 
 function participantXml(id: string, name: string, processRef: string | undefined, description?: string): string {
-  const head = `    <bpmn:participant id="${id}" name="${esc(name)}"${processRef ? ` processRef="${processRef}"` : ''}`;
+  const head = `    <bpmn:participant id="${esc(id)}" name="${esc(name)}"${processRef ? ` processRef="${esc(processRef)}"` : ''}`;
   const doc = docChildren(description);
   return doc.length ? `${head}>\n      ${doc[0]}\n    </bpmn:participant>` : `${head} />`;
 }
@@ -150,7 +150,7 @@ function r(n: number) { return Math.round(n); }
 
 function processXml(id: string, semantics: string, flows: string, description?: string): string {
   const doc = docChildren(description).map((child) => `    ${child}`);
-  return `  <bpmn:process id="${id}" isExecutable="false">
+  return `  <bpmn:process id="${esc(id)}" isExecutable="false">
 ${[...doc, semantics, flows].filter(Boolean).join('\n')}
   </bpmn:process>`;
 }
@@ -167,21 +167,21 @@ function buildLaneSetXml(
     const indent = '      '.repeat(depth + 1);
     const refs = [
       ...docChildren(lane.description),
-      ...(laneNodeMap.get(lane.id) ?? []).map(nodeId => `<bpmn:flowNodeRef>${nodeId}</bpmn:flowNodeRef>`),
+      ...(laneNodeMap.get(lane.id) ?? []).map(nodeId => `<bpmn:flowNodeRef>${esc(nodeId)}</bpmn:flowNodeRef>`),
     ]
       .map(child => `${indent}  ${child}`)
       .join('\n');
     const children = sortedLanes.filter(child => child.parentLaneId === lane.id);
     const childXml = children.length
-      ? `\n${indent}  <bpmn:childLaneSet id="LaneSet_${lane.id}">\n${children
+      ? `\n${indent}  <bpmn:childLaneSet id="LaneSet_${esc(lane.id)}">\n${children
           .map(child => renderLane(child, depth + 1))
           .join('\n')}\n${indent}  </bpmn:childLaneSet>`
       : '';
-    return `${indent}<bpmn:lane id="${lane.id}"${lane.name ? ` name="${esc(lane.name)}"` : ''}>${refs ? `\n${refs}` : ''}${childXml}\n${indent}</bpmn:lane>`;
+    return `${indent}<bpmn:lane id="${esc(lane.id)}"${lane.name ? ` name="${esc(lane.name)}"` : ''}>${refs ? `\n${refs}` : ''}${childXml}\n${indent}</bpmn:lane>`;
   };
   const roots = sortedLanes.filter((lane) => lane.parentLaneId === undefined);
   return [
-    `    <bpmn:laneSet id="${id}">`,
+    `    <bpmn:laneSet id="${esc(id)}">`,
     ...roots.map(lane => renderLane(lane, 0)),
     `    </bpmn:laneSet>`,
   ].join('\n');
@@ -198,7 +198,7 @@ function poolBoundsFor(bs: Bounds[]): Bounds {
 }
 
 function shapeEl(shapeId: string, bpmnEl: string, b: Bounds, attrs = '') {
-  return `      <bpmndi:BPMNShape id="${shapeId}" bpmnElement="${bpmnEl}"${attrs}>\n        <dc:Bounds x="${r(b.x)}" y="${r(b.y)}" width="${r(b.width)}" height="${r(b.height)}" />\n      </bpmndi:BPMNShape>`;
+  return `      <bpmndi:BPMNShape id="${esc(shapeId)}" bpmnElement="${esc(bpmnEl)}"${attrs}>\n        <dc:Bounds x="${r(b.x)}" y="${r(b.y)}" width="${r(b.width)}" height="${r(b.height)}" />\n      </bpmndi:BPMNShape>`;
 }
 
 function edgeEl(edge: Edge, sb: Bounds, tb: Bounds, obstacles: Bounds[] = []) {
@@ -213,7 +213,7 @@ function edgeEl(edge: Edge, sb: Bounds, tb: Bounds, obstacles: Bounds[] = []) {
   const points = route
     .map(p => `\n        <di:waypoint x="${p.x}" y="${p.y}" />`)
     .join('');
-  return `      <bpmndi:BPMNEdge id="Edge_${edge.id}" bpmnElement="${edge.id}">${points}${lbl}\n      </bpmndi:BPMNEdge>`;
+  return `      <bpmndi:BPMNEdge id="Edge_${esc(edge.id)}" bpmnElement="${esc(edge.id)}">${points}${lbl}\n      </bpmndi:BPMNEdge>`;
 }
 
 // Root-level definitions: one dataStore per reference, one category per group.
@@ -227,9 +227,9 @@ function rootExtrasXml(nodes: RenderGraph['nodes'], roots: RenderGraph['roots'])
   for (const root of roots?.escalations ?? []) out.push(named('escalation', root, refAttr('escalationCode', root.code)));
   for (const n of nodes) {
     if (n.type === 'bpmn:DataStoreReference') {
-      out.push(`  <bpmn:dataStore id="DataStore_${n.id}"${n.name ? ` name="${esc(n.name)}"` : ''} />`);
+      out.push(`  <bpmn:dataStore id="DataStore_${esc(n.id)}"${n.name ? ` name="${esc(n.name)}"` : ''} />`);
     } else if (n.type === 'bpmn:Group') {
-      out.push(`  <bpmn:category id="Category_${n.id}"><bpmn:categoryValue id="CategoryValue_${n.id}" value="${esc(n.name ?? n.id)}" /></bpmn:category>`);
+      out.push(`  <bpmn:category id="Category_${esc(n.id)}"><bpmn:categoryValue id="CategoryValue_${esc(n.id)}" value="${esc(n.name ?? n.id)}" /></bpmn:category>`);
     }
   }
   return out.join('\n');
@@ -267,25 +267,25 @@ function prependChildren(el: string, children: string[]): string {
 function eventDefinitionXml(n: RenderGraph['nodes'][number]): string {
   if (!n.eventDefinition) return '';
   if (n.eventDefinition === 'link') {
-    return `<bpmn:linkEventDefinition id="LinkDef_${n.id}" name="${esc(n.linkName ?? n.name ?? '')}" />`;
+    return `<bpmn:linkEventDefinition id="LinkDef_${esc(n.id)}" name="${esc(n.linkName ?? n.name ?? '')}" />`;
   }
   if (n.eventDefinition === 'timer') {
-    if (!n.timer) return `<bpmn:timerEventDefinition id="TimerDef_${n.id}" />`;
+    if (!n.timer) return `<bpmn:timerEventDefinition id="TimerDef_${esc(n.id)}" />`;
     const tag =
       n.timer.type === 'duration'
         ? 'timeDuration'
         : n.timer.type === 'date'
           ? 'timeDate'
           : 'timeCycle';
-    return `<bpmn:timerEventDefinition id="TimerDef_${n.id}"><bpmn:${tag}>${esc(n.timer.value)}</bpmn:${tag}></bpmn:timerEventDefinition>`;
+    return `<bpmn:timerEventDefinition id="TimerDef_${esc(n.id)}"><bpmn:${tag}>${esc(n.timer.value)}</bpmn:${tag}></bpmn:timerEventDefinition>`;
   }
   if (n.eventDefinition === 'conditional') {
-    return `<bpmn:conditionalEventDefinition id="ConditionalDef_${n.id}"><bpmn:condition xsi:type="bpmn:tFormalExpression">${esc(n.condition ?? '')}</bpmn:condition></bpmn:conditionalEventDefinition>`;
+    return `<bpmn:conditionalEventDefinition id="ConditionalDef_${esc(n.id)}"><bpmn:condition xsi:type="bpmn:tFormalExpression">${esc(n.condition ?? '')}</bpmn:condition></bpmn:conditionalEventDefinition>`;
   }
   const refName = { message: 'messageRef', signal: 'signalRef', error: 'errorRef', escalation: 'escalationRef' }[
     n.eventDefinition as string
   ];
-  return `<bpmn:${n.eventDefinition}EventDefinition id="${n.eventDefinition}Def_${n.id}"${refName ? refAttr(refName, n.ref) : ''} />`;
+  return `<bpmn:${n.eventDefinition}EventDefinition id="${n.eventDefinition}Def_${esc(n.id)}"${refName ? refAttr(refName, n.ref) : ''} />`;
 }
 
 function loopXml(loop: NonNullable<RenderGraph['nodes'][number]['loop']>): string {
@@ -312,21 +312,21 @@ function loopXml(loop: NonNullable<RenderGraph['nodes'][number]['loop']>): strin
 function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string): string {
   const name = n.name ? ` name="${esc(n.name)}"` : '';
   if (n.type === 'bpmn:DataObjectReference') {
-    return `    <bpmn:dataObjectReference id="${n.id}"${name} dataObjectRef="DataObject_${n.id}" />\n    <bpmn:dataObject id="DataObject_${n.id}" />`;
+    return `    <bpmn:dataObjectReference id="${esc(n.id)}"${name} dataObjectRef="DataObject_${esc(n.id)}" />\n    <bpmn:dataObject id="DataObject_${esc(n.id)}" />`;
   }
   if (n.type === 'bpmn:BoundaryEvent') {
-    const attrs = ` id="${n.id}"${name}${n.attachedTo ? ` attachedToRef="${n.attachedTo}"` : ''} cancelActivity="${n.cancelActivity === false ? 'false' : 'true'}"`;
+    const attrs = ` id="${esc(n.id)}"${name}${n.attachedTo ? ` attachedToRef="${esc(n.attachedTo)}"` : ''} cancelActivity="${n.cancelActivity === false ? 'false' : 'true'}"`;
     if (!n.eventDefinition) return `    <bpmn:boundaryEvent${attrs} />`;
     return `    <bpmn:boundaryEvent${attrs}>\n      ${eventDefinitionXml(n)}\n    </bpmn:boundaryEvent>`;
   }
   if (n.type === 'bpmn:TextAnnotation') {
-    return `    <bpmn:textAnnotation id="${n.id}">\n      <bpmn:text>${esc(n.text ?? n.name ?? '')}</bpmn:text>\n    </bpmn:textAnnotation>`;
+    return `    <bpmn:textAnnotation id="${esc(n.id)}">\n      <bpmn:text>${esc(n.text ?? n.name ?? '')}</bpmn:text>\n    </bpmn:textAnnotation>`;
   }
   if (n.type === 'bpmn:DataStoreReference') {
-    return `    <bpmn:dataStoreReference id="${n.id}"${name} dataStoreRef="DataStore_${n.id}" />`;
+    return `    <bpmn:dataStoreReference id="${esc(n.id)}"${name} dataStoreRef="DataStore_${esc(n.id)}" />`;
   }
   if (n.type === 'bpmn:Group') {
-    return `    <bpmn:group id="${n.id}" categoryValueRef="CategoryValue_${n.id}" />`;
+    return `    <bpmn:group id="${esc(n.id)}" categoryValueRef="CategoryValue_${esc(n.id)}" />`;
   }
   const tag = typeToXmlTag(n.type);
   const called = n.type === 'bpmn:CallActivity' && n.calledElement ? ` calledElement="${esc(n.calledElement)}"` : '';
@@ -338,7 +338,7 @@ function nodeSemanticXml(n: RenderGraph['nodes'][number], defaultFlowId?: string
     n.type === 'bpmn:EventBasedGateway'
       ? `${n.instantiate ? ' instantiate="true"' : ''}${n.eventGatewayType === 'Parallel' ? ' eventGatewayType="Parallel"' : ''}`
       : '';
-  const attrs = ` id="${n.id}"${name}${called}${compensation}${message}${script}${interrupting}${eventGateway}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const attrs = ` id="${esc(n.id)}"${name}${called}${compensation}${message}${script}${interrupting}${eventGateway}${defaultFlowId ? ` default="${esc(defaultFlowId)}"` : ''}`;
   const isEvent =
     n.type === 'bpmn:StartEvent' ||
     n.type === 'bpmn:EndEvent' ||
@@ -352,7 +352,7 @@ function flowSemanticXml(e: Edge, kind: Edge['kind'] = e.kind): string {
   const tag = kind === 'association' ? 'association' : kind === 'message' ? 'messageFlow' : 'sequenceFlow';
   const name = kind === 'association' || !e.label ? '' : ` name="${esc(e.label)}"`;
   const message = kind === 'message' ? refAttr('messageRef', e.ref) : '';
-  const head = `    <bpmn:${tag} id="${e.id}" sourceRef="${e.sourceId}" targetRef="${e.targetId}"${name}${message}`;
+  const head = `    <bpmn:${tag} id="${esc(e.id)}" sourceRef="${esc(e.sourceId)}" targetRef="${esc(e.targetId)}"${name}${message}`;
   const children = [
     ...docChildren(e.description),
     ...(kind === 'sequence' && e.condition
@@ -388,7 +388,7 @@ function subProcessXml(n: RenderGraph['nodes'][number], inner: string, defaultFl
     ? `${n.transaction?.method ? ` method="${esc(n.transaction.method)}"` : ''}${n.transaction?.protocol ? ` protocol="${esc(n.transaction.protocol)}"` : ''}`
     : '';
   const eventSubprocess = n.type === 'bpmn:SubProcess' && n.triggeredByEvent ? ' triggeredByEvent="true"' : '';
-  const head = `    <${tag} id="${n.id}"${name}${transaction}${eventSubprocess}${defaultFlowId ? ` default="${defaultFlowId}"` : ''}`;
+  const head = `    <${tag} id="${esc(n.id)}"${name}${transaction}${eventSubprocess}${defaultFlowId ? ` default="${esc(defaultFlowId)}"` : ''}`;
   return `${head}>\n${inner}\n    </${tag}>`;
 }
 
@@ -412,8 +412,8 @@ function emitSemantics(
   // `incoming`/`outgoing` to tell splits and joins apart.
   const flowRefs = new Map<string, string[]>();
   const addRef = (id: string, ref: string) => flowRefs.set(id, [...(flowRefs.get(id) ?? []), ref]);
-  for (const e of edges) if (e.kind === 'sequence') addRef(e.targetId, `<bpmn:incoming>${e.id}</bpmn:incoming>`);
-  for (const e of edges) if (e.kind === 'sequence') addRef(e.sourceId, `<bpmn:outgoing>${e.id}</bpmn:outgoing>`);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.targetId, `<bpmn:incoming>${esc(e.id)}</bpmn:incoming>`);
+  for (const e of edges) if (e.kind === 'sequence') addRef(e.sourceId, `<bpmn:outgoing>${esc(e.id)}</bpmn:outgoing>`);
   const emitted = new Set<string>();
   const groupRefs = groupCategoryValues(nodes);
   // Artifacts and root elements are not FlowElements, so they cannot carry the ref.
@@ -444,7 +444,7 @@ function emitSemantics(
       }
       const cv = n.group && !NO_GROUP_REF[n.type] ? groupRefs.get(n.group) ?? null : null;
       // Schema order: documentation, categoryValueRef, then incoming and outgoing.
-      xml = prependChildren(xml, [...(cv ? [`<bpmn:categoryValueRef>${cv}</bpmn:categoryValueRef>`] : []), ...(flowRefs.get(n.id) ?? [])]);
+      xml = prependChildren(xml, [...(cv ? [`<bpmn:categoryValueRef>${esc(cv)}</bpmn:categoryValueRef>`] : []), ...(flowRefs.get(n.id) ?? [])]);
       xml = prependChildren(xml, docChildren(n.description));
       (isArtifact(n.type) ? artifacts : out).push(xml);
     }
@@ -693,7 +693,7 @@ function buildWithLanes(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     .map(e => { const sb = bmap.get(e.sourceId); const tb = bmap.get(e.targetId); return sb && tb ? edgeEl(e, sb, tb) : ''; })
     .filter(Boolean).join('\n');
 
-  const collab = `  <bpmn:collaboration id="${collabId}">\n${participantXml(participantId, poolName, processId, graph.pools[0]?.description)}\n  </bpmn:collaboration>`;
+  const collab = `  <bpmn:collaboration id="${esc(collabId)}">\n${participantXml(participantId, poolName, processId, graph.pools[0]?.description)}\n  </bpmn:collaboration>`;
   return wrap(collab, processXml(processId, semantics, '', graph.processDescription), collabId, shapes, edgesXml, rootExtras);
 }
 
@@ -868,7 +868,7 @@ function buildMultiPool(graph: RenderGraph, edges: Edge[], bmap: Map<string, Bou
     targetId: participantRef.get(e.targetId) ?? e.targetId,
   }));
   const collab = [
-    `  <bpmn:collaboration id="${collabId}">`,
+    `  <bpmn:collaboration id="${esc(collabId)}">`,
     ...participants,
     ...messageFlowEdges.map(e => flowSemanticXml(e, 'message')),
     `  </bpmn:collaboration>`,
@@ -909,7 +909,7 @@ function wrap(
 <bpmn:definitions ${XMLNS} id="Definitions_1">
 ${rootExtras ? rootExtras + '\n' : ''}${collabBlock ? collabBlock + '\n' : ''}${processesXml}
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
-    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="${planeEl}">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="${esc(planeEl)}">
 ${shapes}
 ${edgesXml}
     </bpmndi:BPMNPlane>

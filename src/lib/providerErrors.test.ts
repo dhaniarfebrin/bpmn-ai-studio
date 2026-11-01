@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
-import { errorStatus, friendlyProviderError } from './providerErrors';
+import { errorStatus, friendlyProviderError, isQuotaExhausted } from './providerErrors';
 import { ModelFormatError } from './richGraphParse';
 
 const P = 'Acme';
@@ -33,6 +33,46 @@ describe('friendlyProviderError', () => {
     expect(friendlyProviderError(withStatus(429), P)).toBe(
       t('errors.rateLimited', { provider: P }),
     );
+  });
+
+  it('maps a 429 with insufficient_quota to the balance message', () => {
+    const error = Object.assign(new Error('Too Many Requests'), {
+      statusCode: 429,
+      responseBody: '{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}',
+    });
+    expect(isQuotaExhausted(error)).toBe(true);
+    expect(friendlyProviderError(error, P)).toBe(t('errors.insufficientBalance', { provider: P }));
+  });
+
+  it('maps a daily-quota 429 to the balance message but a per-minute one to rate limit', () => {
+    const body = (quotaId: string) =>
+      `{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"violations":[{"quotaId":"${quotaId}"}]}]}}`;
+    const daily = Object.assign(new Error('quota'), {
+      statusCode: 429,
+      responseBody: body('GenerateRequestsPerDayPerProjectPerModel-FreeTier'),
+    });
+    const perMinute = Object.assign(new Error('quota'), {
+      statusCode: 429,
+      responseBody: body('GenerateRequestsPerMinutePerProjectPerModel-FreeTier'),
+    });
+    expect(friendlyProviderError(daily, P)).toBe(t('errors.insufficientBalance', { provider: P }));
+    expect(isQuotaExhausted(perMinute)).toBe(false);
+    expect(friendlyProviderError(perMinute, P)).toBe(t('errors.rateLimited', { provider: P }));
+  });
+
+  it('maps a 400 for an invalid key to the key message', () => {
+    const error = Object.assign(new Error('Bad Request'), {
+      statusCode: 400,
+      responseBody: '{"error":{"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}',
+    });
+    expect(friendlyProviderError(error, P)).toBe(t('errors.keyRejected', { provider: P }));
+  });
+
+  it('maps a 400 for a low credit balance to the balance message', () => {
+    const error = Object.assign(new Error('Your credit balance is too low to access the API.'), {
+      statusCode: 400,
+    });
+    expect(friendlyProviderError(error, P)).toBe(t('errors.insufficientBalance', { provider: P }));
   });
 
   it.each([400, 422])('maps a %i that names the image to a clear message', (status) => {
@@ -102,5 +142,10 @@ describe('friendlyProviderError', () => {
     expect(text).toBe(t('errors.noDiagram'));
     expect(text).toBe("The AI did not answer with a diagram. Try again, rephrase the request, or pick another model.");
     expect(text).not.toContain('one change at a time');
+  });
+
+  it('keeps an unknown error message but not the internal terms in it', () => {
+    expect(friendlyProviderError(new Error('stripForEdit: invalid field laneId'), P)).toBe('the app: invalid field lane');
+    expect(friendlyProviderError(new Error('Something odd'), P)).toBe('Something odd');
   });
 });

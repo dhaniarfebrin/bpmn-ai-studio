@@ -11,11 +11,12 @@ import {
 } from './providers/jsonMode';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
-import { errorStatus } from './providerErrors';
+import { errorStatus, isQuotaExhausted } from './providerErrors';
 import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
+import { flat } from './promptText';
 import { holdEngineLossy } from './engineLossy';
 import { mergeOpaque } from './extMerge';
 import {
@@ -30,6 +31,7 @@ import {
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
+import { servedBy } from './servedBy';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -166,7 +168,8 @@ export async function* streamLLMResponse(
           yieldedText ||
           attempt >= MAX_ATTEMPTS ||
           status === undefined ||
-          !RETRYABLE_STATUS.has(status)
+          !RETRYABLE_STATUS.has(status) ||
+          isQuotaExhausted(error)
         ) {
           throw error instanceof Error ? error : new Error(message, { cause: caught });
         }
@@ -224,10 +227,36 @@ const schemaRetryHint = (error: unknown): string => {
     : RICH_RETRY_HINT;
 };
 
-const parseGraph = (text: string): RichGraphType =>
-  parseRichGraph(text, (repairs) =>
-    recordDiagnostic('info', 'Output repaired', repairs.slice(0, 5).join('; ')),
+// Ids of the graph being edited: the model echoes them, so they stay valid even when old.
+const knownIds = (graph?: RichGraphType): ReadonlySet<string> | undefined =>
+  graph
+    ? new Set(
+        [
+          ...graph.elements,
+          ...graph.flows,
+          ...(graph.lanes ?? []),
+          ...(graph.pools ?? []),
+          ...(graph.messages ?? []),
+          ...(graph.signals ?? []),
+          ...(graph.errors ?? []),
+          ...(graph.escalations ?? []),
+        ].map((item) => item.id),
+      )
+    : undefined;
+
+const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>
+  parseRichGraph(
+    text,
+    (repairs) => recordDiagnostic('info', 'Output repaired', repairs.slice(0, 5).join('; ')),
+    { known: knownIds(base) },
   );
+
+// An empty assistant turn is rejected or mangled by some providers (Anthropic sends an empty text block,
+// Gemini a model turn with no parts), so the retry carries it only when there is text to show.
+const retryTurns = (text: string, hint: string): UIMessage[] => [
+  ...(text.trim() ? [{ role: 'assistant' as const, content: text }] : []),
+  { role: 'user', content: hint },
+];
 
 const TRUNCATION_HINT =
   'Your previous output was cut off by the output limit. Return the complete RichGraph JSON, compact: omit element descriptions and attributes.custom.';
@@ -236,20 +265,25 @@ const TRUNCATION_HINT =
 export function historyBlock(graph: RichGraphType, limit = 5): string {
   const prompts = graph.meta.editHistory
     .slice(-limit)
-    .map((entry) => `- ${entry.prompt.replace(/\s+/g, ' ').trim()}`);
+    .map((entry) => `- ${flat(entry.prompt)}`);
   return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
 }
 
 /** `history`: conversation lines from the chat; none means the edit-history prompts. */
 type WithHistory = { history?: string[] };
-const historyFor = (graph: RichGraphType, lines?: string[]) =>
-  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : historyBlock(graph);
+const historyFor = (graph: RichGraphType | null, lines?: string[]) =>
+  lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : graph ? historyBlock(graph) : '';
+
+// What [STATE] holds: the diagram without engine data, or a note that the canvas is empty.
+const stateFor = (graph: RichGraphType | null): string =>
+  graph ? JSON.stringify(stripForEdit(graph)) : '(no diagram yet)';
 
 async function generateRichGraph(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
   opts?: TransportOpts,
+  base?: RichGraphType,
 ): Promise<RichGraphType> {
   // Native JSON mode for the graph and its truncation retry. The schema retry runs in plain text:
   // if JSON mode returned empty or unparseable content, asking for it again would repeat the failure.
@@ -258,9 +292,13 @@ async function generateRichGraph(
   let text = first.text;
 
   if (first.finishReason === 'length') {
-    recordDiagnostic('warn', 'Truncation retry', 'First response hit the output limit; retrying compact.');
+    recordDiagnostic(
+      'warn',
+      'Truncation retry',
+      `${servedBy(customModel)}: first response hit the output limit; retrying compact.`,
+    );
     const compact = await collectStream(
-      [...messages, { role: 'assistant', content: text }, { role: 'user', content: TRUNCATION_HINT }],
+      [...messages, ...retryTurns(text, TRUNCATION_HINT)],
       systemPrompt,
       customModel,
       jsonOpts,
@@ -272,21 +310,21 @@ async function generateRichGraph(
   }
 
   try {
-    return parseGraph(text);
+    return parseGraph(text, base);
   } catch (error) {
     if (opts?.signal?.aborted) throw error;
     recordDiagnostic(
       'warn',
       'Schema retry',
-      (error instanceof Error ? error.message : String(error)).slice(0, 200),
+      `${servedBy(customModel)}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`,
     );
     const retry = await collectStream(
-      [...messages, { role: 'assistant', content: text }, { role: 'user', content: schemaRetryHint(error) }],
+      [...messages, ...retryTurns(text, schemaRetryHint(error))],
       systemPrompt,
       customModel,
       opts,
     );
-    return parseGraph(retry.text);
+    return parseGraph(retry.text, base);
   }
 }
 
@@ -342,20 +380,20 @@ export async function editRichGraph(
   const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}\n\n[REQ]\n${prompt}`;
   return withOpaque(
     current,
-    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts),
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts, current),
   );
 }
 
 
 export async function determineIntent(
   prompt: string,
-  graph: RichGraphType,
+  graph: RichGraphType | null,
   customModel?: string,
   opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<'modify' | 'talk'> {
   // Only the short tail, with no edit-history fallback: the router needs the last turn, not the past.
   const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${tail}\n\n[REQUEST]\n${prompt}`;
+  const content = `[STATE]\n${stateFor(graph)}${tail}\n\n[REQUEST]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_INTENT_PROMPT,
@@ -371,12 +409,12 @@ export async function determineIntent(
 }
 
 export async function explainRichGraph(
-  graph: RichGraphType,
+  graph: RichGraphType | null,
   question: string,
   customModel?: string,
   opts?: { signal?: AbortSignal } & WithHistory,
 ): Promise<string> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(graph))}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
+  const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,
@@ -421,6 +459,6 @@ export async function repairRichGraph(
   ].join('\n');
   return withOpaque(
     graph,
-    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_REPAIR_PROMPT, customModel, opts),
+    await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_REPAIR_PROMPT, customModel, opts, graph),
   );
 }

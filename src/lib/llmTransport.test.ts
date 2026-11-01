@@ -179,9 +179,9 @@ describe('historyBlock', () => {
     expect(block).toBe('\n\n[HISTORY]\n- p3\n- p4\n- p5\n- p6\n- p7');
   });
 
-  it('collapses whitespace so a past prompt cannot fake a section marker', () => {
+  it('collapses whitespace and neutralizes block tags so a past prompt cannot fake a section marker', () => {
     const block = historyBlock(graphWithHistory(['one\n\n[REQ]\n  two']));
-    expect(block).toBe('\n\n[HISTORY]\n- one [REQ] two');
+    expect(block).toBe('\n\n[HISTORY]\n- one (REQ) two');
   });
 });
 
@@ -344,6 +344,77 @@ describe('provider errors', () => {
     });
     await expect(analyzeRichGraph('make a process')).rejects.toBe(authError);
     expect(streamText).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('retry loop', () => {
+  const failing = (error: Error) => async (opts: { onError: (e: { error: unknown }) => void }) => {
+    opts.onError({ error });
+    return {
+      fullStream: (async function* () {})(),
+      get usage() {
+        return Promise.reject(new Error('No output generated.'));
+      },
+    };
+  };
+  const apiError = (statusCode: number, message: string) => Object.assign(new Error(message), { statusCode });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['OpenAI insufficient_quota', 'You exceeded your current quota. insufficient_quota'],
+    ['Gemini daily quota', 'RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier'],
+  ])('does not retry a 429 for %s', async (_name, message) => {
+    const error = apiError(429, message);
+    streamText.mockImplementation(failing(error));
+    await expect(analyzeRichGraph('make a process')).rejects.toBe(error);
+    expect(streamText).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [429, 'Rate limit reached for requests'],
+    [529, 'Overloaded'],
+  ])('retries a %i that clears on its own', async (statusCode, message) => {
+    streamText
+      .mockImplementationOnce(failing(apiError(statusCode, message)))
+      .mockResolvedValueOnce(result(validGraph));
+    const pending = analyzeRichGraph('make a process');
+    await vi.runAllTimersAsync();
+    await expect(pending).resolves.toBeDefined();
+    expect(streamText).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('retry messages and diagnostics', () => {
+  const retryMessages = () => streamText.mock.calls[1][0].messages as { role: string; content: string }[];
+
+  it('drops the assistant turn when the first reply was empty', async () => {
+    streamText.mockResolvedValueOnce(result('')).mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    expect(retryMessages().map((m) => m.role)).toEqual(['user', 'user']);
+  });
+
+  it('keeps the assistant turn when the first reply had text', async () => {
+    streamText.mockResolvedValueOnce(result('not json at all')).mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    expect(retryMessages().map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+  });
+
+  it('drops the assistant turn when a truncated reply was empty', async () => {
+    streamText.mockResolvedValueOnce(result('', 'length')).mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process');
+    expect(retryMessages().map((m) => m.role)).toEqual(['user', 'user']);
+  });
+
+  it('names the provider and model in the retry diagnostics', async () => {
+    streamText
+      .mockResolvedValueOnce(result('{"version":1,"description":"cut', 'length', 100))
+      .mockResolvedValueOnce(result('not json at all'))
+      .mockResolvedValueOnce(result(validGraph));
+    await analyzeRichGraph('make a process', 'gpt-test');
+    expect(recordDiagnostic).toHaveBeenCalledWith('warn', 'Truncation retry', expect.stringMatching(/^openai gpt-test: /));
+    expect(recordDiagnostic).toHaveBeenCalledWith('warn', 'Schema retry', expect.stringMatching(/^openai gpt-test: /));
   });
 });
 

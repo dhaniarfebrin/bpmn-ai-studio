@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { clearDiagnostics, getDiagnostics } from './diagnostics';
+import { scrubInternal, scrubReply } from './disclosure';
+import { PRODUCT_FACTS } from './productFacts';
+
+describe('scrubInternal', () => {
+  it('replaces the internal graph name, the one from the screenshot', () => {
+    const out = scrubInternal('Fakta itu tidak ada di RichGraph ini, jadi saya tidak bisa memastikannya.');
+    expect(out.text).toBe('Fakta itu tidak ada di diagram ini, jadi saya tidak bisa memastikannya.');
+    expect(out.hits).toEqual(['RichGraph']);
+  });
+
+  it('catches case and schema variants', () => {
+    expect(scrubInternal('the richgraph schema says').text).toBe('the diagram says');
+    expect(scrubInternal('Rich Graph').text).toBe('diagram');
+  });
+
+  it('replaces block tags in both bracket styles', () => {
+    expect(scrubInternal('See [STATE] and (HISTORY) for your [REQ].').text).toBe(
+      'See the diagram and the conversation for your your request.',
+    );
+  });
+
+  it('replaces field names with plain words', () => {
+    const out = scrubInternal('Set laneId, subprocessId, attachedTo, editHistory and originalPrompt; see attributes.custom.');
+    expect(out.text).toBe(
+      'Set lane, subprocess, attached element, edit history and original request; see custom properties.',
+    );
+    expect(out.hits).toHaveLength(6);
+  });
+
+  it('replaces the remaining internal markers', () => {
+    expect(scrubInternal('needsFullGraph via stripForEdit').text).toBe('a larger change via the app');
+    expect(scrubInternal('bpmnStudio.placeholder').text).toBe('placeholder');
+  });
+
+  it('turns QNames into readable type names and drops backticks around them', () => {
+    expect(scrubInternal('It is a `bpmn:BusinessRuleTask` next to bpmn:ExclusiveGateway.').text).toBe(
+      'It is a Business Rule Task next to Exclusive Gateway.',
+    );
+    expect(scrubInternal('bpmn:SubProcess, bpmn:AdHocSubProcess, bpmn:Task, bpmn:serviceTask').text).toBe(
+      'Subprocess, Ad-hoc Subprocess, Task, Service Task',
+    );
+    expect(scrubInternal('bpmn:DataStoreReference').hits).toEqual(['bpmn:DataStoreReference']);
+  });
+
+  it('leaves legitimate words alone', () => {
+    for (const text of [
+      'The backup is a JSON file with every diagram.',
+      'BPMN 2.0 is an XML standard; DMN is another.',
+      'The Lane named Sales hands over to Finance.',
+      'Use a Business Rule Task, a Service Task or a Subprocess.',
+      'Graph theory has nothing to do with it, but a rich flow of steps does.',
+      'schema, state, history, request and question as plain words.',
+    ]) {
+      const out = scrubInternal(text);
+      expect(out.text).toBe(text);
+    }
+    expect(scrubInternal('The backup is a JSON file.').hits).toEqual([]);
+  });
+
+  it('keeps a term that is the name of something in the diagram', () => {
+    const out = scrubInternal('The lane laneId hands over to RichGraph.', ['laneId']);
+    expect(out.text).toBe('The lane laneId hands over to diagram.');
+    expect(out.hits).toEqual(['RichGraph']);
+    expect(scrubInternal('Step bpmn:Task', ['bpmn:Task']).text).toBe('Step bpmn:Task');
+  });
+
+  it('is idempotent', () => {
+    const once = scrubInternal('RichGraph [STATE] laneId `bpmn:UserTask`').text;
+    expect(scrubInternal(once)).toEqual({ text: once, hits: [] });
+  });
+
+  it('finds no internal term in the product sheet the model answers from', () => {
+    expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
+  });
+});
+
+describe('scrubInternal evasion and code', () => {
+  it.each(['RICHGRAPH', 'Richgraph', 'rich graph', 'Rich-Graph', 'rich_graph', 'Rich**Graph', 'Rich\u200bGraph', 'RichGraph schema'])(
+    'replaces the spelling %j',
+    (spelling) => {
+      expect(scrubInternal(`in the ${spelling} here`).text).toBe('in the diagram here');
+    },
+  );
+
+  it.each(['[state]', '[ STATE ]', '(State)', '［STATE］'])('replaces the tag %j', (tag) => {
+    expect(scrubInternal(`see ${tag} now`).text).toBe('see the diagram now');
+  });
+
+  it('keeps QNames inside XML snippets and fenced blocks', () => {
+    const xml = '<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${x}</bpmn:conditionExpression>';
+    expect(scrubInternal(xml)).toEqual({ text: xml, hits: [] });
+    const fenced = 'Use:\n```xml\n<bpmn:task id="a" type="bpmn:Task"/>\n```\nand a bpmn:UserTask in prose.';
+    expect(scrubInternal(fenced).text).toBe('Use:\n```xml\n<bpmn:task id="a" type="bpmn:Task"/>\n```\nand a User Task in prose.');
+    expect(scrubInternal('as `<bpmn:serviceTask id="x"/>` shows').text).toBe('as `<bpmn:serviceTask id="x"/>` shows');
+  });
+
+  it('still rewrites a QName in a plain backtick span in prose', () => {
+    expect(scrubInternal('a `bpmn:BusinessRuleTask` here').text).toBe('a Business Rule Task here');
+  });
+
+  it('keeps a term that is part of a name the user wrote', () => {
+    expect(scrubInternal('The step Purchase (REQUEST) comes next.', ['Purchase (REQUEST)'])).toEqual({
+      text: 'The step Purchase (REQUEST) comes next.',
+      hits: [],
+    });
+    expect(scrubInternal('Note: see [STATE] first.', ['Note: see [STATE] first, then go on']).hits).toEqual([]);
+  });
+});
+
+describe('scrubReply', () => {
+  beforeEach(() => clearDiagnostics());
+
+  it('records a diagnostic with the terms it replaced', () => {
+    expect(scrubReply('RichGraph [STATE]')).toBe('diagram the diagram');
+    const entry = getDiagnostics().at(-1);
+    expect(entry).toMatchObject({ level: 'info', message: 'Internal term filtered', detail: 'RichGraph, [STATE]' });
+  });
+
+  it('records nothing for clean text', () => {
+    expect(scrubReply('All good.')).toBe('All good.');
+    expect(getDiagnostics()).toEqual([]);
+  });
+});

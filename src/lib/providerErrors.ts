@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { scrubReply } from './disclosure';
 import { ModelFormatError } from './richGraphParse';
 
 export function errorStatus(error: unknown, depth = 0): number | undefined {
@@ -16,13 +17,28 @@ function isFetchFailure(error: unknown, depth = 0): boolean {
   return isFetchFailure(e.cause ?? e.lastError, depth + 1);
 }
 
-// A model without image input rejects a request that carries one with a 400 or 422 naming the image, in the
-// error message or the raw response body (wording differs per provider).
-function mentionsImages(error: unknown, depth = 0): boolean {
+// Provider wording lives in the error message and, often, only in the raw response body.
+function errorTextMatches(error: unknown, pattern: RegExp, depth = 0): boolean {
   if (!error || typeof error !== 'object' || depth > 3) return false;
   const e = error as Record<string, unknown>;
   const text = [e.message, e.responseBody].filter((v): v is string => typeof v === 'string').join(' ');
-  return /\b(images?|image_url|vision|multimodal|modalit(y|ies))\b/i.test(text) || mentionsImages(e.cause ?? e.lastError, depth + 1);
+  return pattern.test(text) || errorTextMatches(e.cause ?? e.lastError, pattern, depth + 1);
+}
+
+// A model without image input rejects a request that carries one with a 400 or 422 naming the image, in the
+// error message or the raw response body (wording differs per provider).
+const mentionsImages = (error: unknown) =>
+  errorTextMatches(error, /\b(images?|image_url|vision|multimodal|modalit(y|ies))\b/i);
+
+// A 429 that means "out of money or out of daily quota" will not clear in seconds, so retrying it is wasted calls.
+// OpenAI sends code insufficient_quota; Gemini sends RESOURCE_EXHAUSTED for both per-minute and per-day limits and
+// only the per-day quota id names the day.
+const QUOTA_RE = /insufficient_quota|PerDay/i;
+const GEMINI_KEY_RE = /API key not valid|API_KEY_INVALID/i;
+const CREDIT_RE = /credit balance is too low/i;
+
+export function isQuotaExhausted(error: unknown): boolean {
+  return errorStatus(error) === 429 && errorTextMatches(error, QUOTA_RE);
 }
 
 /** Plain-language text for common provider failures; any other error keeps its own message. */
@@ -32,6 +48,12 @@ export function friendlyProviderError(error: unknown, providerName: string): str
   const status = errorStatus(error);
   if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });
+  if (isQuotaExhausted(error) || (status === 400 && errorTextMatches(error, CREDIT_RE))) {
+    return t('errors.insufficientBalance', { provider: providerName });
+  }
+  if (status === 400 && errorTextMatches(error, GEMINI_KEY_RE)) {
+    return t('errors.keyRejected', { provider: providerName });
+  }
   if (status === 429) return t('errors.rateLimited', { provider: providerName });
   if (status === 404) return t('errors.modelUnavailable');
   if ((status === 400 || status === 422) && mentionsImages(error)) {
@@ -41,5 +63,6 @@ export function friendlyProviderError(error: unknown, providerName: string): str
   if (status === undefined && isFetchFailure(error)) {
     return t('errors.unreachable', { provider: providerName });
   }
-  return error instanceof Error ? error.message : String(error);
+  // An unknown error keeps its own words, minus any internal term in them.
+  return scrubReply(error instanceof Error ? error.message : String(error));
 }
