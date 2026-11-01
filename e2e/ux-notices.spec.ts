@@ -1,38 +1,44 @@
 import fs from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openApp, send } from './helpers';
-import { C7_NOT_KEPT, C8_PLACEHOLDERS, FIXED_CHROME, NOTICES, SELECTORS, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
+import { C7_NOT_KEPT, C8_PLACEHOLDERS, FIXED_CHROME, NOTICES, SELECTORS, VIEWPORTS, viewportTag, generate, measure, onTop, openProperties, overlaps, shot } from './ux-helpers';
 
 // Toasts and document issues: where they sit, that they cover nothing, and how they are dismissed.
 // Owned by the notice system (notices.tsx, IssuesChip, the toasts).
 // Related files: ux-shell (canvas, top clusters), ux-assistant, ux-chrome.
 
+// A chat error banner, an import with placeholders, a backup reminder, the placeholder list and the engine alert:
+// every notice at once.
+async function fillNoticeStack(page: Page) {
+  await openApp(page);
+  // An API error banner in the prompt card first, so the card and the stack are both full below.
+  await send(page, 'mock-error-401');
+  await expect(page.getByText('API Error')).toBeVisible();
+  await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
+  await expect(page.getByTestId('placeholder-summary')).toBeVisible();
+  await expect(page.getByTestId('import-banner')).toBeVisible();
+  await expect(page.getByTestId('completion-toast')).toBeVisible();
+
+  // A backup reminder (a stored diagram, a workspace first seen four days ago), the placeholder list,
+  // then the engine alert.
+  await page.evaluate(() =>
+    localStorage.setItem('bpmn-studio.backupReminder.v1', JSON.stringify({ firstSeenAt: Date.now() - 4 * 86_400_000 })),
+  );
+  await page.getByRole('button', { name: 'Open diagrams' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('backup-reminder')).toBeVisible();
+  await page.getByTestId('placeholder-summary').getByRole('button').click();
+  await expect(page.getByTestId('placeholder-list')).toBeVisible();
+  await page.getByLabel('Engine', { exact: true }).selectOption('c7');
+  await expect(page.getByTestId('engine-target-blocked')).toBeVisible();
+}
+
 for (const viewport of VIEWPORTS) {
-  test.describe(`notices at ${viewport.width}x${viewport.height}`, () => {
+  test.describe(`notices at ${viewport.width}x${viewport.height}`, { tag: viewportTag(viewport) }, () => {
     test.use({ viewport });
 
     test('notices stack without overlapping each other or the chrome', async ({ page }) => {
-      await openApp(page);
-      // An API error banner in the prompt card first, so the card and the stack are both full below.
-      await send(page, 'mock-error-401');
-      await expect(page.getByText('API Error')).toBeVisible();
-      await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
-      await expect(page.getByTestId('placeholder-summary')).toBeVisible();
-      await expect(page.getByTestId('import-banner')).toBeVisible();
-      await expect(page.getByTestId('completion-toast')).toBeVisible();
-
-      // A backup reminder (a stored diagram, a workspace first seen four days ago), the placeholder list,
-      // then the engine alert.
-      await page.evaluate(() =>
-        localStorage.setItem('bpmn-studio.backupReminder.v1', JSON.stringify({ firstSeenAt: Date.now() - 4 * 86_400_000 })),
-      );
-      await page.getByRole('button', { name: 'Open diagrams' }).click();
-      await page.keyboard.press('Escape');
-      await expect(page.getByTestId('backup-reminder')).toBeVisible();
-      await page.getByTestId('placeholder-summary').getByRole('button').click();
-      await expect(page.getByTestId('placeholder-list')).toBeVisible();
-      await page.getByLabel('Engine', { exact: true }).selectOption('c7');
-      await expect(page.getByTestId('engine-target-blocked')).toBeVisible();
+      await fillNoticeStack(page);
       await shot(page, 'notices-full');
 
       const rects = await measure(page);
@@ -198,3 +204,19 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test.describe('following the chat never scrolls the canvas area', () => {
+  test.use({ viewport: { width: 1200, height: 1027 } });
+
+  test('after the chat follows a message the canvas area stays unscrolled and the issues popover stays below the top bar', async ({ page }) => {
+    await fillNoticeStack(page);
+    const card = page.getByTestId('issues-banner');
+    await expect(card).toBeVisible();
+    // The chat follows a new message with a smooth scroll; give it time to finish before reading.
+    await page.waitForTimeout(1000);
+    expect(await page.locator('.canvas-area').evaluate((el) => el.scrollTop)).toBe(0);
+    const header = await page.getByTestId('app-header').boundingBox();
+    const popover = await card.boundingBox();
+    expect(popover!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+  });
+});

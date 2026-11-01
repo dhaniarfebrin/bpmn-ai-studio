@@ -20,4 +20,6 @@
   background-color: var(--canvas);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
   background-size: 20px 20px;
+  /* Never programmatically scrollable: a focus or scroll call must not shift the cards drawn over it. */
+  overflow: clip;
 }
