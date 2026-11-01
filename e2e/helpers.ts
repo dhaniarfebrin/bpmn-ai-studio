@@ -12,7 +12,8 @@ export const NESTED_LANES_FIXTURE = path.resolve('e2e/fixtures/nested-lanes.bpmn
 export const PARTICIPANT_SELECTOR = ['Participant', 'pool_', 'Pool_']
   .map((prefix) => `g.djs-shape[data-element-id^="${prefix}"]`)
   .join(', ');
-export const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/v1`;
+// The `/w<n>` prefix gives each worker its own request counters in the shared mock.
+export const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/w${process.env.TEST_WORKER_INDEX ?? 0}/v1`;
 
 export async function openApp(page: Page) {
   await page.addInitScript((baseUrl) => {

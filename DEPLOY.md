@@ -80,10 +80,10 @@ DeepSeek is the live-tested path. The model list is fetched from the provider wh
 ```bash
 bun run build
 bun run test
-bun run e2e
+bun run e2e   # full gate: production build, every viewport, 4 workers
 ```
 
-CI checks only build and lint, so run this release check locally, or through the manual **Full tests** workflow in GitHub Actions, before promoting `release`.
+During fix rounds use `bun run e2e:quick` (skips the non-1280 viewport matrix) and `bunx playwright test --last-failed`. CI checks only build and lint, so run this release check locally, or through the manual **Full tests** workflow in GitHub Actions, before promoting `release`.
 
 Then smoke-test the deployed URL in a private window:
 

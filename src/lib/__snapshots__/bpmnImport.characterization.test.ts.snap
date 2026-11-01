@@ -744,6 +744,77 @@ exports[`importBpmnXml characterization > imports e2e fixture placeholder-c7.bpm
 }
 `;
 
+exports[`importBpmnXml characterization > imports e2e fixture service-task-no-jobtype.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported service-task-no-jobtype.bpmn.",
+    "docAttrs": {
+      "attrs": {
+        "modeler:executionPlatform": "Camunda Cloud",
+        "modeler:executionPlatformVersion": "8.6.0",
+      },
+      "namespaces": {
+        "modeler": "http://camunda.org/schema/modeler/1.0",
+        "zeebe": "http://camunda.org/schema/zeebe/1.0",
+      },
+    },
+    "elements": [
+      {
+        "id": "Start",
+        "name": "Started",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "Post",
+        "name": "Post update",
+        "type": "bpmn:ServiceTask",
+      },
+      {
+        "id": "End",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "Start",
+        "id": "F1",
+        "kind": "sequence",
+        "to": "Post",
+      },
+      {
+        "from": "Post",
+        "id": "F2",
+        "kind": "sequence",
+        "to": "End",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file service-task-no-jobtype.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_1",
+      "kind": "process",
+      "name": "service-task-no-jobtype",
+      "processId": "Process_1",
+    },
+    "target": "c8",
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports e2e fixture standard-fields.bpmn 1`] = `
 {
   "graph": {
