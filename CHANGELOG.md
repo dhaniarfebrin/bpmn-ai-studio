@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-11-02
+
 ### Fixed
 
 - **Switching the engine no longer marks forms "Outdated".** Switching a diagram from None to Camunda and back made the forms of User Tasks followed by a decision gateway show "The process changed since this form was written". The temporary condition the app puts on a branch without a label counted as a change to the branch. Only real changes (names, lanes, earlier steps, gateway names, branch labels and targets, a condition you wrote) mark a form outdated now, and forms written before this fix keep their status.
@@ -311,7 +313,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1
