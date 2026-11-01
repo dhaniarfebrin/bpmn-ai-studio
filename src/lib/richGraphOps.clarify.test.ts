@@ -57,4 +57,11 @@ describe('clarify edit plan', () => {
     expect(plan.clarify).toBeUndefined();
     expect(plan.ops).toHaveLength(1);
   });
+
+  it('rejects a question or an option that is too long, so the retry takes the full edit', () => {
+    const clarify = (question: string, options: string[]) => JSON.stringify({ clarify: { question, options } });
+    expect(() => parseGraphEditPlan(clarify('q'.repeat(301), ['A', 'B']))).toThrow(/too long/);
+    expect(() => parseGraphEditPlan(clarify('Which?', ['A', 'b'.repeat(121)]))).toThrow(/too long/);
+    expect(parseGraphEditPlan(clarify('q'.repeat(300), ['A', 'b'.repeat(120)])).clarify?.options).toHaveLength(2);
+  });
 });

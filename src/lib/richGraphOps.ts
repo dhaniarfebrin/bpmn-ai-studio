@@ -85,6 +85,9 @@ function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): v
   if (extra.length > 0) fail(`${kind}: cannot change ${extra.join(', ')}.`);
 }
 
+const CLARIFY_QUESTION_MAX = 300;
+const CLARIFY_OPTION_MAX = 120;
+
 export function parseGraphEditPlan(text: string): GraphEditPlan {
   let raw: unknown;
   try {
@@ -104,6 +107,10 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
       typeof question === 'string' && question.trim() !== '' &&
       choices.length >= 2 && choices.length <= 4 && !choices.includes('');
     if (!valid) failFormat('Edit plan "clarify" needs a question and 2-4 distinct options.');
+    // The options come back as the next request, so they stay short.
+    if (question.trim().length > CLARIFY_QUESTION_MAX || choices.some((choice) => choice.length > CLARIFY_OPTION_MAX)) {
+      failFormat(`Edit plan "clarify" is too long: question up to ${CLARIFY_QUESTION_MAX}, options up to ${CLARIFY_OPTION_MAX} characters.`);
+    }
     return { clarify: { question: question.trim(), options: choices } };
   }
   if (record.needsFullGraph === true) {

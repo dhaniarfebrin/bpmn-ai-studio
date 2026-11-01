@@ -1,3 +1,4 @@
+import { flat } from '@/lib/promptText';
 import type { ChatMessage } from './types';
 
 // What the model sees of the conversation: `payload` lines, not what the user reads.
@@ -17,12 +18,6 @@ export const appliedPayload = (summary: string | undefined, description: string)
 export const clarifyPayload = (question: string, options: string[]) =>
   `Asked: ${question} Options: ${options.join(' | ')}`;
 
-// One line per message, and no past message can open a section of the request.
-const flat = (text: string) =>
-  text
-    .replace(/\s+/g, ' ')
-    .replace(/\[(STATE|REQ|REQUEST|HISTORY|QUESTION|ERRORS)\]/g, '($1)')
-    .trim();
 const cut = (text: string, limit = HISTORY_LINE_CHARS) =>
   text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
 

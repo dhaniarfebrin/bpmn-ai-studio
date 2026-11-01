@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { stripForEdit } from './richGraphStrip';
+import { flat } from './promptText';
 import { holdEngineLossy } from './engineLossy';
 import { mergeOpaque } from './extMerge';
 import {
@@ -242,7 +243,7 @@ const TRUNCATION_HINT =
 export function historyBlock(graph: RichGraphType, limit = 5): string {
   const prompts = graph.meta.editHistory
     .slice(-limit)
-    .map((entry) => `- ${entry.prompt.replace(/\s+/g, ' ').trim()}`);
+    .map((entry) => `- ${flat(entry.prompt)}`);
   return prompts.length ? `\n\n[HISTORY]\n${prompts.join('\n')}` : '';
 }
 
