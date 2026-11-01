@@ -1,0 +1,425 @@
+import { describe, expect, it } from 'vitest';
+import { getTemplate } from '@/features/chat/templates';
+import type { FormValues } from '@/lib/forms/formConditions';
+import { createFormSpec, type FormSpec } from '@/lib/forms/formSpec';
+import { field } from '@/lib/forms/testUtils';
+import type { RichGraph, RichGraphElement, RichGraphFlow } from '@/lib/richGraphSchema';
+import { collectedRows, computeWalk, editsFrom, evalCondition, MAX_STEPS } from './walkPath';
+
+const TODAY = new Date(2026, 2, 10);
+
+/** The forms the mock model writes for the leave request: the applicant's data, then a decision that shows it. */
+function leaveForms(): Record<string, FormSpec> {
+  const options = [
+    { value: 'annual', label: 'Annual' },
+    { value: 'sick', label: 'Sick' },
+    { value: 'other', label: 'Other' },
+  ];
+  const first = createFormSpec('t_form', {
+    fields: [
+      field('fullName', { label: 'Full name', required: true }),
+      field('leaveType', { kind: 'select', label: 'Leave type', options }),
+      field('startDate', { kind: 'date', label: 'Start date' }),
+      field('endDate', { kind: 'date', label: 'End date' }),
+      field('reason', {
+        kind: 'textarea',
+        label: 'Reason',
+        showIf: { field: 'leaveType', op: 'eq', value: 'other' },
+      }),
+    ],
+  });
+  const decide = (taskId: string) =>
+    createFormSpec(taskId, {
+      fields: [
+        field('fullName', { kind: 'display', label: 'Full name', sourceTaskId: 't_form' }),
+        field('approved', { kind: 'boolean', label: 'Approve this request?' }),
+        field('managerNote', {
+          kind: 'textarea',
+          label: 'Note',
+          showIf: { field: 'approved', op: 'eq', value: false },
+        }),
+      ],
+    });
+  return { t_form: first, t_review: decide('t_review'), t_hr: decide('t_hr') };
+}
+
+const ids = (steps: { id: string }[]) => steps.map((s) => s.id);
+const leave = () => getTemplate('leave-request', 'en');
+
+describe('the leave request walk', () => {
+  it('goes from the start through the forms to the approval, skipping HR for a short leave', () => {
+    const { steps } = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY });
+    expect(ids(steps)).toEqual([
+      'start',
+      't_form',
+      't_review',
+      'g_ok',
+      'g_long',
+      't_deduct',
+      't_confirm',
+      'end_ok',
+    ]);
+    expect(steps.map((s) => s.kind)).toEqual([
+      'start',
+      'form',
+      'form',
+      'decision',
+      'decision',
+      'auto',
+      'auto',
+      'end',
+    ]);
+  });
+
+  it('goes through HR when the presenter picks the long leave', () => {
+    const toHr = leave().flows.find((f) => f.from === 'g_long' && f.to === 't_hr')!;
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      choices: { g_long: toHr.id },
+      today: TODAY,
+    });
+    expect(ids(steps)).toEqual([
+      'start',
+      't_form',
+      't_review',
+      'g_ok',
+      'g_long',
+      't_hr',
+      'g_hr',
+      't_deduct',
+      't_confirm',
+      'end_ok',
+    ]);
+  });
+
+  it('remembers the flow that led to each step', () => {
+    const { steps } = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY });
+    expect(steps[0].viaFlowId).toBeUndefined();
+    expect(steps.find((s) => s.id === 't_review')!.viaFlowId).toBe(
+      leave().flows.find((f) => f.to === 't_review')!.id
+    );
+  });
+
+  it('carries what the first form collected into the display field of the next', () => {
+    const toHr = leave().flows.find((f) => f.from === 'g_long' && f.to === 't_hr')!;
+    const { values } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      edits: { t_form: { fullName: 'Budi Santoso' } },
+      choices: { g_long: toHr.id },
+      today: TODAY,
+    });
+    expect(values.t_form.fullName).toBe('Budi Santoso');
+    expect(values.t_review.fullName).toBe('Budi Santoso');
+    expect(values.t_hr.fullName).toBe('Budi Santoso');
+  });
+
+  it('shows a choice made earlier by its label in a later display field', () => {
+    const forms = leaveForms();
+    forms.t_review.fields.push(
+      field('leaveType', { kind: 'display', label: 'Leave type', sourceTaskId: 't_form' })
+    );
+    const { values } = computeWalk({ graph: leave(), forms, today: TODAY });
+    expect(values.t_form.leaveType).toBe('annual');
+    expect(values.t_review.leaveType).toBe('Annual');
+  });
+
+  it('fills the first form with sample data that fits its fields', () => {
+    const { values, samples } = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY });
+    expect(values.t_form).toMatchObject({
+      fullName: 'Rina Wijaya',
+      leaveType: 'annual',
+      startDate: '2026-03-11',
+      endDate: '2026-03-15',
+    });
+    expect(values.t_review.approved).toBe(true);
+    expect(samples.t_form).toEqual(expect.objectContaining({ fullName: 'Rina Wijaya' }));
+  });
+
+  it('decides with the yes/no field of the form before it, then falls back to the default branch', () => {
+    const toHr = leave().flows.find((f) => f.from === 'g_long' && f.to === 't_hr')!;
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      choices: { g_long: toHr.id },
+      today: TODAY,
+    });
+    const ok = steps.find((s) => s.id === 'g_ok')!.decision!;
+    expect(ok.reason).toBe('field');
+    expect(ok.field).toMatchObject({ taskId: 't_review', key: 'approved', value: true });
+    // `approved` is spent on the first gateway; the next question has nothing to read.
+    const long = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY }).steps.find(
+      (s) => s.id === 'g_long'
+    )!.decision!;
+    expect(long.reason).toBe('default');
+    expect(long.branches.find((b) => b.flowId === long.chosen)!.label).toBe('No');
+    // The HR form has its own `approved`.
+    expect(steps.find((s) => s.id === 'g_hr')!.decision).toMatchObject({
+      reason: 'field',
+      field: { taskId: 't_hr' },
+    });
+  });
+
+  it('follows an entered "no" to the rejection', () => {
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      edits: { t_review: { approved: false } },
+      today: TODAY,
+    });
+    expect(ids(steps)).toEqual([
+      'start',
+      't_form',
+      't_review',
+      'g_ok',
+      't_reject_mgr',
+      'end_rejected',
+    ]);
+    expect(steps.find((s) => s.id === 'g_ok')!.decision!.field!.value).toBe(false);
+  });
+
+  it('lets the presenter pick another branch', () => {
+    const flows = leave().flows;
+    const toDeduct = flows.find((f) => f.from === 'g_long' && f.to === 't_deduct')!;
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      choices: { g_long: toDeduct.id },
+      today: TODAY,
+    });
+    expect(ids(steps)).toEqual([
+      'start',
+      't_form',
+      't_review',
+      'g_ok',
+      'g_long',
+      't_deduct',
+      't_confirm',
+      'end_ok',
+    ]);
+    expect(steps.find((s) => s.id === 'g_long')!.decision).toMatchObject({
+      reason: 'manual',
+      chosen: toDeduct.id,
+    });
+  });
+
+  it('ignores a choice that is not a branch of the gateway', () => {
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      choices: { g_ok: 'no_such_flow' },
+      today: TODAY,
+    });
+    expect(steps.find((s) => s.id === 'g_ok')!.decision!.reason).toBe('field');
+  });
+
+  it('shows a task without a form as a step with no values', () => {
+    const { steps, values } = computeWalk({ graph: leave(), forms: {}, today: TODAY });
+    expect(steps.filter((s) => s.kind === 'form').map((s) => s.id)).toEqual(['t_form', 't_review']);
+    expect(values).toEqual({});
+  });
+});
+
+const el = (id: string, type: string, name = id): RichGraphElement =>
+  ({ id, type, name }) as RichGraphElement;
+const flow = (from: string, to: string, extra: Partial<RichGraphFlow> = {}): RichGraphFlow => ({
+  id: `${from}_${to}`,
+  from,
+  to,
+  kind: 'sequence',
+  ...extra,
+});
+function graph(elements: RichGraphElement[], flows: RichGraphFlow[]): RichGraph {
+  return {
+    version: 1,
+    description: '',
+    meta: { createdAt: '', updatedAt: '', originalPrompt: '', editHistory: [] },
+    process: { id: 'p', name: 'P', kind: 'process' },
+    elements,
+    flows,
+  };
+}
+
+describe('gateway conditions and other shapes', () => {
+  const decide = graph(
+    [
+      el('s', 'bpmn:StartEvent'),
+      el('ask', 'bpmn:UserTask', 'Ask'),
+      el('g', 'bpmn:ExclusiveGateway', 'Big order?'),
+      el('big', 'bpmn:UserTask', 'Big'),
+      el('small', 'bpmn:UserTask', 'Small'),
+      el('e', 'bpmn:EndEvent'),
+    ],
+    [
+      flow('s', 'ask'),
+      flow('ask', 'g'),
+      flow('g', 'big', { label: 'Big', condition: '${amount > 5000}' }),
+      flow('g', 'small', { label: 'Small', default: true }),
+      flow('big', 'e'),
+      flow('small', 'e'),
+    ]
+  );
+  const forms = {
+    ask: createFormSpec('ask', { fields: [field('amount', { kind: 'number', label: 'Amount' })] }),
+  };
+
+  it('evaluates a flow condition on the entered value', () => {
+    const big = computeWalk({
+      graph: decide,
+      forms,
+      edits: { ask: { amount: 9000 } },
+      today: TODAY,
+    });
+    expect(ids(big.steps)).toEqual(['s', 'ask', 'g', 'big', 'e']);
+    expect(big.steps[2].decision!.reason).toBe('condition');
+    const small = computeWalk({
+      graph: decide,
+      forms,
+      edits: { ask: { amount: 100 } },
+      today: TODAY,
+    });
+    expect(ids(small.steps)).toEqual(['s', 'ask', 'g', 'small', 'e']);
+  });
+
+  it('follows the choice a select makes when an option is named like a branch', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('ask', 'bpmn:UserTask'),
+        el('g', 'bpmn:ExclusiveGateway', 'Which kind?'),
+        el('a', 'bpmn:ServiceTask'),
+        el('b', 'bpmn:ServiceTask'),
+      ],
+      [
+        flow('s', 'ask'),
+        flow('ask', 'g'),
+        flow('g', 'a', { label: 'Annual' }),
+        flow('g', 'b', { label: 'Sick' }),
+      ]
+    );
+    const f = {
+      ask: createFormSpec('ask', {
+        fields: [
+          field('kind', {
+            kind: 'select',
+            label: 'Kind',
+            options: [
+              { value: 'annual', label: 'Annual' },
+              { value: 'sick', label: 'Sick' },
+            ],
+          }),
+        ],
+      }),
+    };
+    expect(ids(computeWalk({ graph: g, forms: f, today: TODAY }).steps).at(-1)).toBe('a');
+    expect(
+      ids(
+        computeWalk({ graph: g, forms: f, edits: { ask: { kind: 'sick' } }, today: TODAY }).steps
+      ).at(-1)
+    ).toBe('b');
+  });
+
+  it('walks both branches of a parallel split and waits at the join', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('fork', 'bpmn:ParallelGateway'),
+        el('a', 'bpmn:UserTask', 'A'),
+        el('b', 'bpmn:ServiceTask', 'B'),
+        el('b2', 'bpmn:ServiceTask', 'B2'),
+        el('join', 'bpmn:ParallelGateway'),
+        el('after', 'bpmn:ServiceTask', 'After'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'fork'),
+        flow('fork', 'a'),
+        flow('fork', 'b'),
+        flow('b', 'b2'),
+        flow('a', 'join'),
+        flow('b2', 'join'),
+        flow('join', 'after'),
+        flow('after', 'e'),
+      ]
+    );
+    const order = ids(computeWalk({ graph: g, forms: {}, today: TODAY }).steps);
+    expect(order).toEqual(['s', 'a', 'b', 'b2', 'after', 'e']);
+  });
+
+  it('stops at a loop instead of going round for ever', () => {
+    const g = graph(
+      [el('s', 'bpmn:StartEvent'), el('a', 'bpmn:UserTask'), el('b', 'bpmn:UserTask')],
+      [flow('s', 'a'), flow('a', 'b'), flow('b', 'a')]
+    );
+    const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'a', 'b']);
+    expect(steps.length).toBeLessThan(MAX_STEPS);
+  });
+
+  it('starts at the first element nothing leads to when there is no start event', () => {
+    const g = graph([el('a', 'bpmn:UserTask'), el('b', 'bpmn:EndEvent')], [flow('a', 'b')]);
+    expect(ids(computeWalk({ graph: g, forms: {}, today: TODAY }).steps)).toEqual(['a', 'b']);
+  });
+
+  it('gives an empty graph no steps', () => {
+    expect(computeWalk({ graph: graph([], []), forms: {} }).steps).toEqual([]);
+  });
+});
+
+describe('evalCondition', () => {
+  const data: FormValues = { amount: 7000, status: 'open', ok: true, tags: ['a'] };
+  it('reads comparisons, with or without the wrapper', () => {
+    expect(evalCondition('${amount > 5000}', data)).toBe(true);
+    expect(evalCondition('amount <= 5000', data)).toBe(false);
+    expect(evalCondition("status == 'open'", data)).toBe(true);
+    expect(evalCondition('status = "closed"', data)).toBe(false);
+    expect(evalCondition('status != "closed"', data)).toBe(true);
+    expect(evalCondition('=amount >= 7000', data)).toBe(true);
+  });
+  it('joins with and, or and brackets', () => {
+    expect(evalCondition('amount > 5000 && status == "open"', data)).toBe(true);
+    expect(evalCondition('amount > 9000 || status == "open"', data)).toBe(true);
+    expect(evalCondition('amount > 9000 and status == "open"', data)).toBe(false);
+    expect(evalCondition('(amount > 9000) or (ok)', data)).toBe(true);
+  });
+  it('reads a yes/no value on its own', () => {
+    expect(evalCondition('ok', data)).toBe(true);
+    expect(evalCondition('!ok', data)).toBe(false);
+  });
+  it('gives up on what it cannot read or what nobody entered', () => {
+    expect(evalCondition('Is it big?', data)).toBeUndefined();
+    expect(evalCondition('missing > 3', data)).toBeUndefined();
+    expect(evalCondition('amount > someOther', data)).toBeUndefined();
+    expect(evalCondition('', data)).toBeUndefined();
+    expect(evalCondition('${customFn(amount)}', data)).toBeUndefined();
+  });
+});
+
+describe('edits and the collected data', () => {
+  it('keeps only what differs from the sample, and never a display field', () => {
+    const forms = leaveForms();
+    const walk = computeWalk({ graph: leave(), forms, today: TODAY });
+    const review = forms.t_review;
+    const changed = { ...walk.values.t_review, approved: false, fullName: 'Someone' };
+    expect(editsFrom(review, changed, walk.samples.t_review)).toEqual({ approved: false });
+    expect(editsFrom(review, walk.values.t_review, walk.samples.t_review)).toEqual({});
+  });
+
+  it('lists the visible input values of the forms on the path, the last value per key', () => {
+    const forms = leaveForms();
+    const walk = computeWalk({ graph: leave(), forms, today: TODAY });
+    const rows = collectedRows(walk.steps, forms, walk.values);
+    expect(rows.map((r) => r.key)).toEqual([
+      'fullName',
+      'leaveType',
+      'startDate',
+      'endDate',
+      'approved',
+    ]);
+    expect(rows.find((r) => r.key === 'approved')).toMatchObject({
+      label: 'Approve this request?',
+      value: true,
+    });
+  });
+});

@@ -49,6 +49,10 @@ interface FormsState {
   setView: (view: WorkspaceView) => void;
   openWorkspace: () => void;
   closeWorkspace: () => void;
+  /** The walkthrough (presenter view) is showing. It replaces the workspace and hides the editing chrome. */
+  walkOpen: boolean;
+  openWalk: () => void;
+  closeWalk: () => void;
   /** Stored forms of the open diagram by task id; `reloadForms` re-reads them after a write. */
   forms: Record<string, FormSpec>;
   snapshotCount: number;
@@ -87,6 +91,9 @@ export const useFormsStore = create<FormsState>()((set) => ({
   setView: (view) => set({ view }),
   openWorkspace: () => set({ workspaceOpen: true }),
   closeWorkspace: () => set({ workspaceOpen: false, selection: [] }),
+  walkOpen: false,
+  openWalk: () => set({ walkOpen: true, workspaceOpen: false, selection: [] }),
+  closeWalk: () => set({ walkOpen: false }),
   forms: {},
   snapshotCount: 0,
   reloadForms: () => set({ forms: loadForms().forms, snapshotCount: countFormSnapshots() }),

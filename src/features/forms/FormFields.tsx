@@ -12,7 +12,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import type { Cond, Field } from '@/lib/forms/formSpec';
-import type { FormValue } from '@/lib/forms/formConditions';
+import { isFilled, type FormValue } from '@/lib/forms/formConditions';
 import { t, useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
 import { resolveDateBound, type FieldError } from './fieldRules';
@@ -46,6 +46,12 @@ const MARK_LABEL: Record<ReviewMark, MessageKey> = {
 
 /** The `Rp` the viewer expects for rupiah, the ISO code for anything else. */
 const currencySign = (code: string | undefined): string => (code === 'IDR' ? 'Rp' : (code ?? ''));
+
+/** A value read from an earlier task, as the display field shows it. */
+function displayText(value: FormValue): string {
+  if (typeof value === 'boolean') return t(value ? 'forms.control.yes' : 'forms.control.no');
+  return Array.isArray(value) ? value.join(', ') : String(value);
+}
 
 function describeCond(
   cond: Cond,
@@ -313,7 +319,7 @@ function Control({
 
 /** One field of a form: label row, control, help text and the error. Section, divider and info are not input cards. */
 export function FieldView(props: FieldViewProps) {
-  const { field, mode, error, showKey, conditionLabel, conditionValue, sourceName, mark } = props;
+  const { field, mode, value, error, showKey, conditionLabel, conditionValue, sourceName, mark } = props;
   useT();
   const uid = useId();
   const labelId = `${uid}-label`;
@@ -386,7 +392,12 @@ export function FieldView(props: FieldViewProps) {
       )}
       {field.kind === 'display' ? (
         <div className="ff-display" aria-labelledby={labelId}>
-          <span className="ff-display-value">{t('forms.control.sample')}</span>
+          <span
+            className="ff-display-value"
+            data-filled={mode === 'live' && isFilled(value) ? '' : undefined}
+          >
+            {mode === 'live' && isFilled(value) ? displayText(value) : t('forms.control.sample')}
+          </span>
           {sourceName && (
             <span className="fl-meta">{t('forms.control.from', { task: sourceName })}</span>
           )}

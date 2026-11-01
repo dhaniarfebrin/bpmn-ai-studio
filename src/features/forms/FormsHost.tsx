@@ -11,6 +11,7 @@ import './forms.css';
 
 // The workspace is the heavy part: it loads when the first form is opened.
 const FormWorkspace = lazy(() => import('./FormWorkspace'));
+const Walkthrough = lazy(() => import('./Walkthrough'));
 
 /**
  * Everything the forms feature does without being asked, mounted once inside the canvas: loads the forms of the
@@ -23,6 +24,7 @@ export function FormsHost() {
   const graph = useAppStore((s) => s.richGraph);
   const isConfigured = useAppStore((s) => s.isConfigured);
   const open = useFormsStore((s) => s.workspaceOpen);
+  const walking = useFormsStore((s) => s.walkOpen);
   const reattached = useFormsStore((s) => s.reattached);
   const offer = useFormsStore((s) => s.offer);
   const forms = useFormsStore((s) => s.forms);
@@ -79,6 +81,7 @@ export function FormsHost() {
     if (!graph) {
       const store = useFormsStore.getState();
       store.closeWorkspace();
+      store.closeWalk();
       store.setReview(null);
     }
   }, [graph]);
@@ -151,6 +154,11 @@ export function FormsHost() {
       {open && (
         <Suspense fallback={null}>
           <FormWorkspace />
+        </Suspense>
+      )}
+      {walking && (
+        <Suspense fallback={null}>
+          <Walkthrough />
         </Suspense>
       )}
     </>

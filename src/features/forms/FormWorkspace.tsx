@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Eye,
   Pencil,
+  Play,
   Redo2,
   Sparkles,
   TriangleAlert,
@@ -388,6 +389,18 @@ export default function FormWorkspace() {
                 </button>
               ))}
             </div>
+          </Pill>
+          <Pill>
+            <button
+              type="button"
+              className="fl-btn"
+              title={t('forms.walk.start.title')}
+              data-testid="walk-start-ws"
+              onClick={() => useFormsStore.getState().openWalk()}
+            >
+              <Play size={14} strokeWidth={1.75} aria-hidden="true" />
+              {t('forms.walk.start')}
+            </button>
           </Pill>
           <FormMenu
             hasForm={!!stored}

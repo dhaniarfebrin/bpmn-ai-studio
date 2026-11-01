@@ -49,6 +49,7 @@ export function BpmnCanvas() {
   // User Task forms (behind VITE_FORMS): the Form tab of the properties card, and the workspace mode of the canvas.
   const formTab = useFormsStore((state) => (FORMS_ENABLED ? state.tab : 'properties'));
   const formWorkspaceOpen = useFormsStore((state) => FORMS_ENABLED && state.workspaceOpen);
+  const formWalkOpen = useFormsStore((state) => FORMS_ENABLED && state.walkOpen);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -206,6 +207,7 @@ export function BpmnCanvas() {
       className="bpmn-root relative h-full w-full overflow-hidden"
       data-props-open={!propertiesPanelCollapsed}
       data-form-mode={formWorkspaceOpen ? 'true' : undefined}
+      data-walk-mode={formWalkOpen ? 'true' : undefined}
     >
       {/* Full-bleed canvas: the dotted grid shows around every floating card */}
       <div className="canvas-area absolute inset-0 overflow-hidden">

@@ -1,0 +1,400 @@
+import { isFilled, matches, visibleValues } from '@/lib/forms/formConditions';
+import type { FormValue, FormValues } from '@/lib/forms/formConditions';
+import type { Cond, Field, FormSpec } from '@/lib/forms/formSpec';
+import type { RichGraph, RichGraphElement, RichGraphFlow } from '@/lib/richGraphSchema';
+import { sampleValues } from './walkSample';
+
+/**
+ * The walkthrough as data: the steps of the process in flow order for the values entered so far. Pure; the UI only
+ * shows it. A step is the start, a User Task (with its form), a decision, an automatic step or an end. A decision
+ * follows the values: a flow condition the app can read (`amount > 5000`), else a yes/no or choice field of an
+ * earlier form, else the first branch. The presenter can always pick another branch.
+ */
+
+export type WalkKind = 'start' | 'form' | 'decision' | 'auto' | 'end';
+export type DecisionReason = 'manual' | 'condition' | 'field' | 'default';
+
+export interface WalkBranch {
+  flowId: string;
+  label: string;
+  targetId: string;
+  targetName: string;
+}
+
+export interface WalkDecision {
+  branches: WalkBranch[];
+  /** Id of the flow taken. */
+  chosen: string;
+  reason: DecisionReason;
+  /** `field`: the form field the choice follows. */
+  field?: { taskId: string; key: string; label: string; value: FormValue };
+}
+
+export interface WalkStep {
+  /** Element id: the key of the highlight on the canvas, and of a form when `kind` is `form`. */
+  id: string;
+  kind: WalkKind;
+  name: string;
+  type: string;
+  laneId?: string;
+  /** Flow taken to get here; the canvas marks it as walked. */
+  viaFlowId?: string;
+  decision?: WalkDecision;
+}
+
+export interface WalkInput {
+  graph: RichGraph;
+  forms: Readonly<Record<string, FormSpec>>;
+  /** Values the presenter changed, by task id: they win over the sample data. */
+  edits?: Readonly<Record<string, FormValues>>;
+  /** Branch the presenter picked, by gateway id (a flow id). */
+  choices?: Readonly<Record<string, string>>;
+  /** Anchor of the sample dates. */
+  today?: Date;
+}
+
+export interface WalkResult {
+  steps: WalkStep[];
+  /** Values shown in each form step, by task id: sample data, then edits, display fields filled from the data so far. */
+  values: Record<string, FormValues>;
+  /** Sample data alone, by task id: what an edit is compared with. */
+  samples: Record<string, FormValues>;
+}
+
+export const MAX_STEPS = 200;
+
+const DECISION = new Set(['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ComplexGateway']);
+const GATEWAYS = new Set([...DECISION, 'bpmn:ParallelGateway', 'bpmn:EventBasedGateway']);
+
+const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
+const isInput = (f: Field) => !['section', 'divider', 'info', 'display'].includes(f.kind);
+
+// ---------- Conditions the app can read ----------
+
+const COMPARE_OP: Record<string, Cond['op']> = {
+  '==': 'eq',
+  '=': 'eq',
+  '!=': 'neq',
+  '>': 'gt',
+  '>=': 'gte',
+  '<': 'lt',
+  '<=': 'lte',
+};
+const ATOM_RE = /^([A-Za-z_][\w.]*)\s*(==|!=|>=|<=|=|>|<)\s*(.+)$/;
+const KEY_ONLY_RE = /^(!?)\s*([A-Za-z_][\w.]*)$/;
+
+function literal(text: string): string | number | boolean | undefined {
+  const t = text.trim();
+  if (t === 'true') return true;
+  if (t === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  const quoted = /^(['"])(.*)\1$/.exec(t);
+  return quoted ? quoted[2] : undefined;
+}
+
+function atom(text: string, data: FormValues): boolean | undefined {
+  const t = text
+    .trim()
+    .replace(/^\((.*)\)$/, '$1')
+    .trim();
+  const cmp = ATOM_RE.exec(t);
+  if (cmp) {
+    const value = literal(cmp[3]);
+    if (value === undefined || !isFilled(data[cmp[1]])) return undefined;
+    return matches({ field: cmp[1], op: COMPARE_OP[cmp[2]], value }, data);
+  }
+  const bare = KEY_ONLY_RE.exec(t);
+  if (bare && typeof data[bare[2]] === 'boolean')
+    return (data[bare[2]] === true) !== (bare[1] === '!');
+  return undefined;
+}
+
+/**
+ * True or false for a condition written as `key op literal`, joined by `&&`/`||` (or `and`/`or`), with an optional
+ * `${...}` wrapper. Undefined when any part is not of that shape or reads a value nobody has entered.
+ */
+export function evalCondition(text: string, data: FormValues): boolean | undefined {
+  const body = text
+    .trim()
+    .replace(/^[$#]\{([\s\S]*)\}$/, '$1')
+    .replace(/^=/, '');
+  if (body.trim() === '') return undefined;
+  let any = false;
+  for (const part of body.split(/\s*(?:\|\||\bor\b)\s*/i)) {
+    let all = true;
+    for (const piece of part.split(/\s*(?:&&|\band\b)\s*/i)) {
+      const v = atom(piece, data);
+      if (v === undefined) return undefined;
+      if (!v) all = false;
+    }
+    if (all) any = true;
+  }
+  return any;
+}
+
+// ---------- Picking a branch ----------
+
+const YES_RE =
+  /^(yes|ya|y|true|approved?|approve|disetujui|setuju|accepted?|ok|valid|pass|lolos)\b/i;
+const NO_RE =
+  /^(no|tidak|tak|false|rejected?|reject|ditolak|tolak|declined?|invalid|fail|gagal)\b/i;
+const WORD_RE = /[\p{L}\p{N}]{3,}/gu;
+const words = (text: string) => new Set((text.toLowerCase().match(WORD_RE) ?? []) as string[]);
+
+interface RecentForm {
+  taskId: string;
+  form: FormSpec;
+  values: FormValues;
+}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** The branch a field's value points at, for yes/no fields and for choices whose option text is a branch label. */
+function branchFor(field: Field, value: FormValue, branches: WalkBranch[]): WalkBranch | undefined {
+  if (field.kind === 'boolean' && typeof value === 'boolean') {
+    const yes = branches.filter((b) => YES_RE.test(b.label.trim()));
+    const no = branches.filter((b) => NO_RE.test(b.label.trim()));
+    if (yes.length === 1 && no.length === 1) return value ? yes[0] : no[0];
+    return undefined;
+  }
+  if ((field.kind === 'select' || field.kind === 'radio') && typeof value === 'string') {
+    const option = field.options?.find((o) => o.value === value);
+    const names = [value, option?.label].filter((x): x is string => !!x).map(norm);
+    return branches.find((b) => names.includes(norm(b.label)));
+  }
+  return undefined;
+}
+
+interface Choice {
+  flowId: string;
+  reason: DecisionReason;
+  field?: WalkDecision['field'];
+}
+
+function chooseBranch(
+  gateway: RichGraphElement,
+  flows: RichGraphFlow[],
+  branches: WalkBranch[],
+  data: FormValues,
+  recent: readonly RecentForm[],
+  used: Set<string>,
+  manual: string | undefined
+): Choice {
+  if (manual && flows.some((f) => f.id === manual)) return { flowId: manual, reason: 'manual' };
+
+  // 1. A condition on the flows that the app can read.
+  let readable = false;
+  let hit: string | undefined;
+  for (const f of flows) {
+    if (f.default || !f.condition) continue;
+    const v = evalCondition(f.condition, data);
+    if (v === undefined) continue;
+    readable = true;
+    if (v && hit === undefined) hit = f.id;
+  }
+  if (readable) {
+    const fallback = flows.find((f) => f.default)?.id ?? flows[0].id;
+    return { flowId: hit ?? fallback, reason: 'condition' };
+  }
+
+  // 2. A yes/no or choice field of a form before the gateway: the best name match first, then the nearest form.
+  const asked = words(gateway.name);
+  const candidates: {
+    score: number;
+    near: number;
+    form: RecentForm;
+    field: Field;
+    branch: WalkBranch;
+  }[] = [];
+  recent.forEach((r, near) => {
+    for (const field of r.form.fields) {
+      if (!isInput(field) || used.has(`${r.taskId}:${field.key}`)) continue;
+      const branch = branchFor(field, r.values[field.key], branches);
+      if (!branch) continue;
+      const score = [
+        ...words(`${field.label} ${field.key.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}`),
+      ].filter((w) => asked.has(w)).length;
+      candidates.push({ score, near, form: r, field, branch });
+    }
+  });
+  candidates.sort((a, b) => b.score - a.score || a.near - b.near);
+  const best = candidates[0];
+  if (best) {
+    used.add(`${best.form.taskId}:${best.field.key}`);
+    return {
+      flowId: best.branch.flowId,
+      reason: 'field',
+      field: {
+        taskId: best.form.taskId,
+        key: best.field.key,
+        label: best.field.label,
+        value: best.form.values[best.field.key],
+      },
+    };
+  }
+
+  // 3. Nothing to read: the default flow, else the first.
+  return { flowId: flows.find((f) => f.default)?.id ?? flows[0].id, reason: 'default' };
+}
+
+/** A choice shown to a reader by its label, not its stored value. Anything else stays as it is. */
+function optionLabels(source: FormSpec | undefined, key: string, value: FormValue): FormValue {
+  const options = source?.fields.find((f) => f.key === key)?.options;
+  if (!options) return value;
+  const label = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  if (typeof value === 'string') return label(value);
+  return Array.isArray(value) ? value.map(label) : value;
+}
+
+// ---------- The walk ----------
+
+export function computeWalk(input: WalkInput): WalkResult {
+  const { graph, forms, edits = {}, choices = {}, today = new Date() } = input;
+  const els = new Map<string, RichGraphElement>(graph.elements.map((e) => [e.id, e]));
+  const out = new Map<string, RichGraphFlow[]>();
+  const into = new Map<string, RichGraphFlow[]>();
+  for (const f of graph.flows) {
+    if (!isSequence(f) || !els.has(f.from) || !els.has(f.to)) continue;
+    (out.get(f.from) ?? out.set(f.from, []).get(f.from)!).push(f);
+    (into.get(f.to) ?? into.set(f.to, []).get(f.to)!).push(f);
+  }
+
+  const first =
+    graph.elements.find((e) => e.type === 'bpmn:StartEvent' && !e.triggeredByEvent) ??
+    graph.elements.find(
+      (e) => !into.has(e.id) && e.type !== 'bpmn:BoundaryEvent' && !GATEWAYS.has(e.type)
+    );
+  const result: WalkResult = { steps: [], values: {}, samples: {} };
+  if (!first) return result;
+
+  const visited = new Set<string>();
+  const used = new Set<string>();
+  const recent: RecentForm[] = [];
+  let data: FormValues = {};
+  const queue: { id: string; via?: string }[] = [{ id: first.id }];
+  let deferred = 0;
+
+  while (queue.length > 0 && result.steps.length < MAX_STEPS) {
+    const item = queue.shift()!;
+    const el = els.get(item.id)!;
+    if (visited.has(el.id)) continue;
+    const incoming = into.get(el.id) ?? [];
+    const outgoing = out.get(el.id) ?? [];
+
+    // A parallel or inclusive join waits for the branches that lead to it.
+    const join =
+      (el.type === 'bpmn:ParallelGateway' || el.type === 'bpmn:InclusiveGateway') &&
+      incoming.length > 1;
+    if (join && deferred < queue.length && incoming.some((f) => !visited.has(f.from))) {
+      queue.push(item);
+      deferred++;
+      continue;
+    }
+    deferred = 0;
+    visited.add(el.id);
+
+    const enqueue = (flows: RichGraphFlow[]) =>
+      flows.forEach((f) => queue.push({ id: f.to, via: f.id }));
+    const base = {
+      id: el.id,
+      name: el.name,
+      type: el.type,
+      laneId: el.laneId,
+      viaFlowId: item.via,
+    };
+
+    if (GATEWAYS.has(el.type)) {
+      if (outgoing.length >= 2 && el.type !== 'bpmn:ParallelGateway') {
+        const branches = outgoing.map<WalkBranch>((f) => ({
+          flowId: f.id,
+          label: f.label ?? f.condition ?? '',
+          targetId: f.to,
+          targetName: els.get(f.to)?.name ?? f.to,
+        }));
+        const choice = chooseBranch(el, outgoing, branches, data, recent, used, choices[el.id]);
+        result.steps.push({
+          ...base,
+          kind: 'decision',
+          decision: { branches, chosen: choice.flowId, reason: choice.reason, field: choice.field },
+        });
+        enqueue(outgoing.filter((f) => f.id === choice.flowId));
+      } else {
+        // A merge, or a parallel split: not a step, the walk goes on through it.
+        enqueue(outgoing);
+      }
+      continue;
+    }
+
+    if (el.type === 'bpmn:UserTask') {
+      result.steps.push({ ...base, kind: 'form' });
+      const form = forms[el.id];
+      if (form) {
+        const scope: FormValues = { ...data };
+        for (const f of form.fields) {
+          const from =
+            f.kind === 'display' && f.sourceTaskId ? result.values[f.sourceTaskId] : undefined;
+          if (from && from[f.key] !== undefined)
+            scope[f.key] = optionLabels(forms[f.sourceTaskId!], f.key, from[f.key]);
+        }
+        const sample = sampleValues(form, scope, today);
+        const values: FormValues = { ...sample, ...edits[el.id] };
+        for (const f of form.fields) if (f.kind === 'display') values[f.key] = sample[f.key];
+        result.samples[el.id] = sample;
+        result.values[el.id] = values;
+        const visible = visibleValues(form.fields, values);
+        recent.unshift({ taskId: el.id, form, values: visible });
+        const collected: FormValues = {};
+        for (const f of form.fields)
+          if (isInput(f) && f.key in visible) collected[f.key] = visible[f.key];
+        data = { ...data, ...collected };
+      }
+      enqueue(outgoing);
+      continue;
+    }
+
+    const kind: WalkKind =
+      el.type === 'bpmn:StartEvent' ? 'start' : el.type === 'bpmn:EndEvent' ? 'end' : 'auto';
+    result.steps.push({ ...base, kind });
+    enqueue(outgoing);
+  }
+  return result;
+}
+
+/** What a presenter changed in a form: the values that differ from the sample. Display fields are never kept. */
+export function editsFrom(form: FormSpec, values: FormValues, sample: FormValues): FormValues {
+  const same = (a: FormValue, b: FormValue) =>
+    Array.isArray(a) && Array.isArray(b) ? a.join('\u0000') === b.join('\u0000') : a === b;
+  const out: FormValues = {};
+  for (const f of form.fields) {
+    if (f.kind === 'display' || !isInput(f)) continue;
+    const v = values[f.key];
+    if (!same(v, sample[f.key])) out[f.key] = v;
+  }
+  return out;
+}
+
+export interface CollectedRow {
+  taskId: string;
+  key: string;
+  label: string;
+  value: FormValue;
+}
+
+/** The data the walk collected, for the end screen: the visible input fields of the forms on the path, last value per key. */
+export function collectedRows(
+  steps: readonly WalkStep[],
+  forms: Readonly<Record<string, FormSpec>>,
+  values: Readonly<Record<string, FormValues>>
+): CollectedRow[] {
+  const byKey = new Map<string, CollectedRow>();
+  for (const s of steps) {
+    const form = forms[s.id];
+    const v = values[s.id];
+    if (s.kind !== 'form' || !form || !v) continue;
+    const visible = visibleValues(form.fields, v);
+    for (const f of form.fields)
+      if (isInput(f) && isFilled(visible[f.key]))
+        byKey.set(f.key, { taskId: s.id, key: f.key, label: f.label, value: visible[f.key] });
+  }
+  return [...byKey.values()];
+}

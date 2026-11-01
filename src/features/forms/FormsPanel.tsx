@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Play, Sparkles } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { StatusBadge } from './StatusBadge';
@@ -38,6 +38,18 @@ export function FormsPanel() {
         </div>
       </div>
 
+      {rows.length > 0 && (
+        <button
+          type="button"
+          className="fl-btn ft-btn-wide ft-walk"
+          title={t('forms.walk.start.title')}
+          data-testid="walk-start"
+          onClick={() => useFormsStore.getState().openWalk()}
+        >
+          <Play size={14} strokeWidth={1.75} aria-hidden="true" />
+          {t('forms.walk.start')}
+        </button>
+      )}
       {!graph && <p className="ft-hint">{t('forms.panel.noGraph')}</p>}
       {graph && rows.length === 0 && <p className="ft-hint">{t('forms.panel.noTasks')}</p>}
 

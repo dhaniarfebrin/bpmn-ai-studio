@@ -26,6 +26,11 @@ interface FormPreviewProps {
   taskName?: (taskId: string) => string | undefined;
   /** Review marks by field id, for a draft waiting for Apply. */
   marks?: Readonly<Record<string, ReviewMark>>;
+  /** Controlled values (the walkthrough owns them); without it the preview keeps its own. */
+  values?: FormValues;
+  onValuesChange?: (values: FormValues) => void;
+  /** The Submit and Reset buttons. Default true. */
+  footer?: boolean;
 }
 
 /**
@@ -38,9 +43,13 @@ export function FormPreview({
   head = false,
   taskName,
   marks,
+  values: controlled,
+  onValuesChange,
+  footer = true,
 }: FormPreviewProps) {
   useT();
-  const [values, setValues] = useState<FormValues>(() => defaultValues(form));
+  const [own, setValues] = useState<FormValues>(() => defaultValues(form));
+  const values = controlled ?? own;
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [attempted, setAttempted] = useState(false);
   const [sent, setSent] = useState(false);
@@ -64,7 +73,9 @@ export function FormPreview({
 
   const set = (key: string, value: FormValue) => {
     setSent(false);
-    setValues((prev) => ({ ...prev, [key]: value }));
+    const next = { ...values, [key]: value };
+    setValues(next);
+    onValuesChange?.(next);
   };
   const touch = (id: string) => setTouched((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
 
@@ -126,15 +137,17 @@ export function FormPreview({
           </div>
         ))}
       </div>
-      <footer className="ff-foot">
-        <button type="submit" className="fl-btn primary ff-submit">
-          {form.submitLabel || t('forms.preview.submit')}
-        </button>
-        <button type="button" className="fl-btn" onClick={reset}>
-          {t('forms.preview.reset')}
-        </button>
-        <span className="fl-meta ff-foot-meta">{fieldCountText(count)}</span>
-      </footer>
+      {footer && (
+        <footer className="ff-foot">
+          <button type="submit" className="fl-btn primary ff-submit">
+            {form.submitLabel || t('forms.preview.submit')}
+          </button>
+          <button type="button" className="fl-btn" onClick={reset}>
+            {t('forms.preview.reset')}
+          </button>
+          <span className="fl-meta ff-foot-meta">{fieldCountText(count)}</span>
+        </footer>
+      )}
       {sent && (
         <p className="ff-sent" role="status">
           {t('forms.preview.sent')}
