@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const collectStream = vi.hoisted(() => vi.fn());
-vi.mock('../llmTransport', () => ({ collectStream }));
+vi.mock('../llmTransport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../llmTransport')>()),
+  collectStream,
+}));
+const recordDiagnostic = vi.hoisted(() => vi.fn());
+vi.mock('../diagnostics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../diagnostics')>()),
+  recordDiagnostic,
+}));
 
 import { getTemplate } from '@/features/chat/templates';
 import { useAppStore } from '@/store/useAppStore';
@@ -147,6 +155,18 @@ describe('generateForms', () => {
     expect(retry[0].map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     expect(retry[0][2].content).toContain('not valid JSON');
     expect(p.results).toHaveLength(3);
+  });
+
+  it('keeps an empty first reply out of the retry turns and names provider and model', async () => {
+    recordDiagnostic.mockClear();
+    collectStream.mockResolvedValueOnce(reply('')).mockResolvedValueOnce(reply(LEAVE));
+    await generateForms(graph, { model: 'deepseek-test' });
+    expect(callAt(1)[0].map((m) => m.role)).toEqual(['user', 'user']);
+    expect(recordDiagnostic).toHaveBeenCalledWith(
+      'warn',
+      'Form schema retry',
+      expect.stringMatching(/^deepseek deepseek-test: /)
+    );
   });
 
   it('repairs a misplaced bracket instead of asking again, when every task has its form', async () => {
@@ -398,9 +418,15 @@ describe('batching', () => {
       if (wanted.length > 2) return reply('{"variables":[],"forms":[{"taskId":"t1","fi', 'length');
       return reply({ variables: [], forms: wanted.map(formFor) });
     });
+    recordDiagnostic.mockClear();
     const p = await generateForms(g, {});
     expect(collectStream).toHaveBeenCalledTimes(3);
     expect(p.results.map((r) => r.taskId)).toEqual(['t1', 't2', 't3', 't4']);
+    expect(recordDiagnostic).toHaveBeenCalledWith(
+      'warn',
+      'Form truncation split',
+      'deepseek deepseek-flash: 4 tasks'
+    );
   });
 
   it('fails a single task that is still truncated', async () => {

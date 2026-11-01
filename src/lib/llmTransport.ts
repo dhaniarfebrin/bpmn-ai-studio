@@ -253,7 +253,7 @@ const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>
 
 // An empty assistant turn is rejected or mangled by some providers (Anthropic sends an empty text block,
 // Gemini a model turn with no parts), so the retry carries it only when there is text to show.
-const retryTurns = (text: string, hint: string): UIMessage[] => [
+export const retryTurns = (text: string, hint: string): UIMessage[] => [
   ...(text.trim() ? [{ role: 'assistant' as const, content: text }] : []),
   { role: 'user', content: hint },
 ];

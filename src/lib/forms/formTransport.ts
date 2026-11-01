@@ -1,8 +1,9 @@
 import { useAppStore } from '@/store/useAppStore';
-import { collectStream } from '../llmTransport';
+import { collectStream, retryTurns } from '../llmTransport';
 import { recordDiagnostic } from '../diagnostics';
 import { MAX_TOKENS } from '../llmLimits';
 import { getAdapter } from '../providers';
+import { servedBy } from '../servedBy';
 import type { ProviderId, UIMessage } from '../providers';
 import type { RichGraph } from '../richGraphSchema';
 import { checkForms, fixAiForms, type KnownField } from './formConsistency';
@@ -281,15 +282,11 @@ export async function generateForms(
               ? summarize(outcome.diagnostics) || 'no valid form'
               : 'the reply was not valid JSON'
         );
-        recordDiagnostic('warn', 'Form schema retry', why.slice(0, 200));
+        recordDiagnostic('warn', 'Form schema retry', `${servedBy(opts.model)}: ${why.slice(0, 200)}`);
         const fallback = unusable ? undefined : outcome;
         // Plain text, like the graph's schema retry: JSON mode just returned something unusable.
         const second = await collectStream(
-          [
-            ...messages,
-            { role: 'assistant', content: first.text },
-            { role: 'user', content: `${RETRY_HINT} Problem: ${why}` },
-          ],
+          [...messages, ...retryTurns(first.text, `${RETRY_HINT} Problem: ${why}`)],
           FORMS_SYSTEM_PROMPT,
           opts.model,
           { signal: opts.signal, onText }
@@ -310,7 +307,11 @@ export async function generateForms(
 
       if (truncated) {
         if (ids.length > 1) {
-          recordDiagnostic('warn', 'Form truncation split', `${ids.length} tasks`);
+          recordDiagnostic(
+            'warn',
+            'Form truncation split',
+            `${servedBy(opts.model)}: ${ids.length} tasks`
+          );
           const mid = Math.ceil(ids.length / 2);
           queue.unshift({ ids: ids.slice(0, mid) }, { ids: ids.slice(mid) });
           totalBatches++;

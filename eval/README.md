@@ -146,8 +146,8 @@ The summary under the table gives route counts, a count per class, calls per edi
 
 Results go to `eval/results/` (git-ignored). A run names its files `<date>-<time>-<model>[-<tag>]<suffix>`, with the time as `HHMMSS`, so a rerun never overwrites an earlier one. Each suite writes two files with the same base name:
 
-- `.md`: the report. Precision has an empty `<suffix>` (one table with a row per step, and the summary), the corpus suite `-corpus` (one row per prompt with calls, tokens, latency and the counts of semantic and layout issues), guardrails `-guardrails`. The first line names provider, model, date and tag. Corpus and precision reports add a `Health:` line: provider calls, how many ended with `finishReason` length, `JSON mode unsupported` fallbacks, schema retries and truncation retries. A provider that cuts replies short (Gemini thinking tokens count against the output limit) or that ignores JSON mode shows up there.
-- `.jsonl` (corpus and precision): one line per prompt or step with every raw provider reply (`json` mode on or off, `finishReason`, `text`). Use it to replay or inspect a failure; it holds no key.
+- `.md`: the report. Precision has an empty `<suffix>` (one table with a row per step, and the summary), the corpus suite `-corpus` (one row per prompt with calls, tokens, latency and the counts of semantic and layout issues), guardrails `-guardrails`, forms `-forms` (replay: `-forms-replay`). The first line names provider, model, date and tag. Corpus, precision and forms reports add a `Health:` line: provider calls, how many ended with `finishReason` length, `JSON mode unsupported` fallbacks, schema retries and truncation retries. A provider that cuts replies short (Gemini thinking tokens count against the output limit) or that ignores JSON mode shows up there.
+- `.jsonl` (corpus and precision): one line per prompt or step with every raw provider reply (`json` mode on or off, `finishReason`, `text`). The forms suite writes one line per case instead (its `collectStream` replies, which `forms replay` reads). Use it to replay or inspect a failure; it holds no key.
 
 Metric misses are reported, not failed: only a provider or transport error fails a scenario, and it skips the rest of that scenario's chain.
 
@@ -213,12 +213,12 @@ The report ends with the causes of strict failures (zod path, code and the value
 
 ### Files, arms and replay
 
-`live forms` writes `eval/results/<date>-<HHMM>-<model>-forms[-<tag>].md` and `...-forms-raw.jsonl` (the raw reply of every call, usage and diagnostics; never the key). The name is unique per run, so a run never overwrites another. `LIVE_EVAL_TAG=<label>` names the arm and goes into the file name and the report header, which also shows a hash of the system prompt.
+`live forms` writes `eval/results/<date>-<time>-<model>[-<tag>]-forms.md` and `...-forms.jsonl` (one line per case: the reply of every `collectStream` call, usage and diagnostics; never the key). The name follows the other suites (see Results), so a run never overwrites another. `LIVE_EVAL_TAG=<label>` names the arm and goes into the file name and the report header, which also shows the `Health:` line and a hash of the system prompt.
 
 `forms replay` scores recorded replies with the current code, with no key and no model call. Use it after any change to the normalizer, the repair or the scoring:
 
 ```bash
-LIVE_EVAL_REPLAY=eval/results/<a>-raw.jsonl,eval/results/<b>-raw.jsonl LIVE_EVAL_TAG=after-fix \
+LIVE_EVAL_REPLAY=eval/results/<a>-forms.jsonl,eval/results/<b>-forms.jsonl LIVE_EVAL_TAG=after-fix \
   bun run eval:live -t "forms replay"
 ```
 
