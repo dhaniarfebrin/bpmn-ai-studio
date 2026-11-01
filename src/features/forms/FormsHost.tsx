@@ -62,6 +62,11 @@ export function FormsHost() {
     previous.current = rows.length;
   }, [rows.length, forms, isConfigured]);
 
+  // A form that exists answers the offer, wherever it came from (the + Form ghost, Start blank, a template).
+  useEffect(() => {
+    if (offer && Object.keys(forms).length > 0) useFormsStore.getState().setOffer(false);
+  }, [offer, forms]);
+
   // The toast after a removal offers Undo for a few seconds.
   useEffect(() => {
     if (!removed) return;
@@ -80,7 +85,7 @@ export function FormsHost() {
 
   return (
     <>
-      {offer && (
+      {offer && !open && Object.keys(forms).length === 0 && (
         <Notice order={3}>
           <NoticeCard
             tone="info"
