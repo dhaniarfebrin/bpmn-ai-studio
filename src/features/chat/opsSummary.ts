@@ -1,8 +1,52 @@
 import { containerEngineChanged, type GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { kindLabel } from '@/lib/friendlyMessages';
+import { graphTarget } from '@/lib/graphTarget';
+import { PLACEHOLDER } from '@/lib/enginePlaceholders';
 import { t } from '@/i18n';
 import type { ChangeItem } from './types';
+
+// Values the app writes itself for required fields (see fillPlaceholders): not code the AI wrote.
+const PLACEHOLDER_VALUES = new Set<string>([
+  ...Object.values(PLACEHOLDER.c7),
+  ...Object.values(PLACEHOLDER.c8),
+  'true',
+  PLACEHOLDER.timer,
+  ...Object.values(PLACEHOLDER.timerOf),
+]);
+const written = (value: string | undefined): string => (value && !PLACEHOLDER_VALUES.has(value.trim()) ? value : '');
+
+// What an engine runs or evaluates after deployment: scripts, conditions, expressions, called process, timers.
+function executionContent(element: RichGraph['elements'][number] | undefined): string {
+  if (!element) return '';
+  const { script, loop, calledElement, timer, attributes } = element;
+  return [script, loop?.condition, loop?.cardinality, loop?.completionCondition, calledElement, timer?.value, attributes?.condition]
+    .map(written)
+    .filter(Boolean)
+    .join('\n');
+}
+
+const REVIEW_NAMES = 3;
+function reviewLine(names: string[]): ChangeItem | null {
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  const rest = unique.length - REVIEW_NAMES;
+  const what = unique.slice(0, REVIEW_NAMES).join(', ') + (rest > 0 ? ` +${rest}` : '');
+  return { kind: 'other', text: t('ops.executionReview', { what }) };
+}
+
+/** The review line for a diagram the AI just drew (new or from an image), or null when it holds no code of its own. */
+export function newDiagramReview(graph: RichGraph): string | null {
+  if (graphTarget(graph) === 'none') return null;
+  const nameOf = (id: string) => `"${graph.elements.find((element) => element.id === id)?.name || id}"`;
+  const names = [
+    ...graph.elements.filter((element) => executionContent(element)).map((element) => `${kindLabel(element.type)} "${element.name || element.id}"`),
+    ...graph.flows
+      .filter((flow) => written(flow.condition))
+      .map((flow) => t('ops.connection', { from: nameOf(flow.from), to: nameOf(flow.to) })),
+  ];
+  return reviewLine(names)?.text ?? null;
+}
 
 export function summarizeOps(ops: GraphOp[]): string {
   const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
@@ -41,6 +85,18 @@ function collectChanges(
     return flow ? connection(flow) : t('ops.connectionBare');
   };
   const details: ChangeItem[] = [];
+  // On a diagram written for an engine, code or an expression the AI sets or changes needs a human look.
+  const executes = graphTarget(next) !== 'none';
+  const reviewed: string[] = [];
+  const flagElement = (id: string) => {
+    const after = executionContent(nextById.get(id));
+    if (executes && after && after !== executionContent(prevById.get(id))) reviewed.push(label(nextById.get(id)));
+  };
+  const prevFlowById = new Map(prev.flows.map((flow) => [flow.id, flow] as const));
+  const flagFlow = (id: string) => {
+    const after = written(next.flows.find((flow) => flow.id === id)?.condition);
+    if (executes && after && after !== prevFlowById.get(id)?.condition) reviewed.push(flowLabel(id));
+  };
 
   // Pools and lanes are outside GraphOp. A structural review must name them,
   // otherwise a lane-only change looks like an unrelated element update.
@@ -74,7 +130,10 @@ function collectChanges(
   if (containerEngineChanged(prev, next)) details.push({ kind: 'updated', text: t('ops.engineContainers') });
 
   for (const op of ops) {
-    if (op.kind === 'create-element') details.push({ kind: 'added', text: t('ops.addedItem', { what: label(op.element) }) });
+    if (op.kind === 'create-element') {
+      details.push({ kind: 'added', text: t('ops.addedItem', { what: label(op.element) }) });
+      flagElement(op.element.id);
+    }
     else if (op.kind === 'remove-element') details.push({ kind: 'removed', text: t('ops.removedItem', { what: label(prevById.get(op.id)) }) });
     else if (op.kind === 'update-element') {
       const before = prevById.get(op.id);
@@ -86,15 +145,22 @@ function collectChanges(
           ? { kind: 'renamed', text: t('ops.renamedItem', { kind: kindLabel(after.type), from: before.name || before.id, to: after.name || after.id }) }
           : { kind: 'updated', text: t(engineOnly ? 'ops.engineChanged' : 'ops.updatedItem', { what: label(after) }) },
       );
+      flagElement(op.id);
     }
-    else if (op.kind === 'create-flow') details.push({ kind: 'added', text: t('ops.addedItem', { what: connection(op.flow) }) });
+    else if (op.kind === 'create-flow') {
+      details.push({ kind: 'added', text: t('ops.addedItem', { what: connection(op.flow) }) });
+      flagFlow(op.flow.id);
+    }
     else if (op.kind === 'remove-flow') details.push({ kind: 'removed', text: t('ops.removedItem', { what: flowLabel(op.id) }) });
     else if (op.kind === 'update-flow') {
       const engineOnly = Object.keys(op.patch).every((key) => key === 'ext');
       details.push({ kind: 'updated', text: t(engineOnly ? 'ops.engineChanged' : 'ops.updatedItem', { what: flowLabel(op.id) }) });
+      flagFlow(op.id);
     }
   }
-  return details;
+  // First, so neither the line cap nor the collapsed list hides it.
+  const review = reviewLine(reviewed);
+  return review ? [review, ...details] : details;
 }
 
 // `max` caps the lines; the rest collapse into one "+N more" line.

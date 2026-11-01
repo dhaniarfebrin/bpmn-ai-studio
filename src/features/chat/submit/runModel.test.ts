@@ -15,6 +15,7 @@ vi.mock('@/lib/llmTransport', () => ({
 }));
 
 import {
+  analyzeRichGraph,
   determineIntent,
   editRichGraph,
   explainRichGraph,
@@ -64,6 +65,61 @@ function context(controller = new AbortController()): SubmitContext {
 
 beforeEach(() => {
   vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+});
+
+describe('runModel without a diagram', () => {
+  it('answers a product question instead of drawing a diagram', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('DMN is not available yet.');
+
+    const outcome = await runModel(context(), { prompt: 'apakah support DMN?', image: null, baseGraph: null });
+
+    expect(outcome).toEqual({ kind: 'answer', text: 'DMN is not available yet.' });
+    expect(determineIntent).toHaveBeenCalledWith('apakah support DMN?', null, 'test-model', expect.anything());
+    expect(explainRichGraph).toHaveBeenCalledWith(null, 'apakah support DMN?', 'test-model', expect.anything());
+    expect(analyzeRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('still generates when the classifier says modify, and when it fails', async () => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    vi.mocked(determineIntent).mockResolvedValueOnce('modify');
+    const first = await runModel(context(), { prompt: 'how about a leave request process?', image: null, baseGraph: null });
+    expect(first.kind).toBe('graph');
+    vi.mocked(determineIntent).mockRejectedValueOnce(new Error('router down'));
+    const second = await runModel(context(), { prompt: 'what if we draw a leave request?', image: null, baseGraph: null });
+    expect(second.kind).toBe('graph');
+    expect(explainRichGraph).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'Describe the purchase order process: the clerk files it, the manager approves',
+    'Jelaskan proses cuti: karyawan mengajukan, atasan menyetujui',
+    'When both approvals finish, the order ships. Where it fails, escalate.',
+    'Buat proses onboarding. Siapa yang menyetujui: HR.',
+  ])('generates without the classifier for a described process: %s', async (prompt) => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    const outcome = await runModel(context(), { prompt, image: null, baseGraph: null });
+    expect(outcome.kind).toBe('graph');
+    expect(determineIntent).not.toHaveBeenCalled();
+  });
+
+  it.each(['does it support DMN', 'Can I export to PDF', 'apakah bisa pakai Camunda 8', 'is there a form builder?', 'what is this?'])(
+    'asks the classifier on an empty canvas for a clear question: %s',
+    async (prompt) => {
+      vi.mocked(determineIntent).mockResolvedValue('talk');
+      vi.mocked(explainRichGraph).mockResolvedValue('Not available yet.');
+      const outcome = await runModel(context(), { prompt, image: null, baseGraph: null });
+      expect(outcome.kind).toBe('answer');
+    },
+  );
+
+  it('keeps one model call for a plain generate prompt', async () => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    const outcome = await runModel(context(), { prompt: 'buat proses cuti karyawan', image: null, baseGraph: null });
+    expect(outcome.kind).toBe('graph');
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(analyzeRichGraph).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('runModel', () => {

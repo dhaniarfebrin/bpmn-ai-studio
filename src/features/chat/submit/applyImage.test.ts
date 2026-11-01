@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
-import { setCurrentLocale } from '@/i18n';
+import { setCurrentLocale, t } from '@/i18n';
+import { kindLabel } from '@/lib/friendlyMessages';
+import { clearDiagnostics, getDiagnostics } from '@/lib/diagnostics';
 import { applyImage } from './applyImage';
 import type { SubmitContext } from './types';
 import type { ChatMessage } from '../types';
@@ -39,6 +41,18 @@ function setup() {
 afterEach(() => setCurrentLocale('en'));
 
 describe('applyImage', () => {
+  it('adds the review line to the reply of a Camunda draft that holds code, and not to the model payload', async () => {
+    const { ctx, messages, clearAttachment } = setup();
+    const draft = generated();
+    draft.target = 'c7';
+    draft.elements.push({ id: 'script', type: 'bpmn:ScriptTask', name: 'Calc', script: 'x = 1' });
+
+    await applyImage(ctx, { prompt: '', imageName: 'a.png', generated: draft }, vi.fn().mockResolvedValue(undefined), clearAttachment);
+
+    expect(messages[0].display).toBe(`Order process\n${t('ops.executionReview', { what: `${kindLabel('bpmn:ScriptTask')} "Calc"` })}`);
+    expect(messages[0].payload).toBe('Order process');
+  });
+
   it('stores the English image tag in edit history under a non-English locale', async () => {
     setCurrentLocale('id');
     const { ctx, messages, clearAttachment } = setup();
@@ -97,6 +111,7 @@ describe('applyImage', () => {
 
   it('returns the localized render error and leaves attachment, chat and notice alone', async () => {
     setCurrentLocale('id');
+    clearDiagnostics();
     const { ctx, clearAttachment } = setup();
     const replaceDiagram = vi.fn().mockRejectedValue(new Error('bad xml'));
 
@@ -107,10 +122,12 @@ describe('applyImage', () => {
       clearAttachment,
     );
 
+    // The raw text may name internals: the banner is a plain sentence, the detail goes to the diagnostics.
     expect(outcome).toEqual({
       kind: 'failed',
-      renderError: 'Gagal menampilkan diagram: bad xml',
+      renderError: 'Diagram tidak bisa ditampilkan. Salin diagnostik untuk detailnya.',
     });
+    expect(getDiagnostics().at(-1)).toMatchObject({ message: 'Render failed', detail: 'bad xml' });
     expect(clearAttachment).not.toHaveBeenCalled();
     expect(ctx.updateMessages).not.toHaveBeenCalled();
     expect(ctx.notify).not.toHaveBeenCalled();

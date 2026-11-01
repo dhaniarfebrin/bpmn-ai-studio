@@ -256,6 +256,7 @@ export const id: Record<keyof typeof en, string> = {
     '{provider} tidak menerima gambar dengan model ini. Hapus gambar atau pilih model yang menerima gambar.',
   'errors.selectModel': 'Pilih model di daftar atau tambahkan satu di Pengaturan.',
   'errors.renderFailed': 'Gagal menampilkan diagram: {message}',
+  'errors.renderFailedGeneric': 'Diagram tidak bisa ditampilkan. Salin diagnostik untuk detailnya.',
   'errors.tidyFailed': 'Rapikan tata letak gagal menata diagram ini, jadi susunan Anda tidak diubah.',
   'errors.manualKept':
     'Edit manual di kanvas dipertahankan. Kirim ulang perintah untuk menimpanya.',
@@ -461,6 +462,7 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
   'ops.engineChanged': 'Mengubah pengaturan mesin dari {what}',
+  'ops.executionReview': 'Tinjau sebelum deploy: AI mengisi atau mengubah kode atau ekspresi pada {what}',
   'ops.engineContainers': 'Mengubah pengaturan mesin dari proses, pool, atau lane',
   // engine data that could not be kept (lossy), shown in the canvas banner and before export
   'lossy.summary': 'Beberapa pengaturan {engine} tidak bisa dipertahankan: {items}',

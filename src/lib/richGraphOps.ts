@@ -10,6 +10,8 @@ import { validateGraphSemantics } from './semanticValidate';
 import { extractJson } from './richGraphParse';
 import { dropOpaqueFromOp } from './richGraphStrip';
 import { reservedIds } from './containerIds';
+import { isNCName } from './extFormat';
+import { flat } from './promptText';
 import { mergeOpaque } from './extMerge';
 import { recordDiagnostic } from './diagnostics';
 import type { GraphOp } from './graphDiff';
@@ -73,11 +75,19 @@ function parseScope(value: unknown): EditScope | undefined {
   return { elements, containers };
 }
 
+// An id the model invents is written into XML: it must be an XML name.
+function checkNewId(kind: string, id: unknown): void {
+  if (typeof id !== 'string' || !isNCName(id)) fail(`${kind}: id "${String(id).slice(0, 40)}" is not a valid XML name.`);
+}
+
 function checkPatch(kind: string, patch: unknown, allowed: readonly string[]): void {
   if (!patch || typeof patch !== 'object') fail(`${kind}: patch must be an object.`);
   const extra = Object.keys(patch).filter((key) => !allowed.includes(key));
   if (extra.length > 0) fail(`${kind}: cannot change ${extra.join(', ')}.`);
 }
+
+const CLARIFY_QUESTION_MAX = 300;
+const CLARIFY_OPTION_MAX = 120;
 
 export function parseGraphEditPlan(text: string): GraphEditPlan {
   let raw: unknown;
@@ -92,13 +102,19 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   if (record.clarify != null) {
     const { question, options } = record.clarify as Record<string, unknown>;
     const choices = Array.isArray(options)
-      ? [...new Set(options.map((option) => (typeof option === 'string' ? option.trim() : '')))]
+      ? [...new Set(options.map((option) => (typeof option === 'string' ? flat(option) : '')))]
       : [];
+    // One line each, and no tag in them: an option comes back as part of the next request.
+    const asked = typeof question === 'string' ? flat(question) : '';
     const valid =
-      typeof question === 'string' && question.trim() !== '' &&
+      asked !== '' &&
       choices.length >= 2 && choices.length <= 4 && !choices.includes('');
     if (!valid) failFormat('Edit plan "clarify" needs a question and 2-4 distinct options.');
-    return { clarify: { question: question.trim(), options: choices } };
+    // The options come back as the next request, so they stay short.
+    if (asked.length > CLARIFY_QUESTION_MAX || choices.some((choice) => choice.length > CLARIFY_OPTION_MAX)) {
+      failFormat(`Edit plan "clarify" is too long: question up to ${CLARIFY_QUESTION_MAX}, options up to ${CLARIFY_OPTION_MAX} characters.`);
+    }
+    return { clarify: { question: asked, options: choices } };
   }
   if (record.needsFullGraph === true) {
     const scope = parseScope(record.scope);
@@ -182,6 +198,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-element': {
+        checkNewId(op.kind, op.element.id);
         if (elements.some((item) => item.id === op.element.id) || reserved.has(op.element.id)) {
           fail(`create-element: duplicate element ${op.element.id}`);
         }
@@ -195,6 +212,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-flow': {
+        checkNewId(op.kind, op.flow.id);
         if (flows.some((item) => item.id === op.flow.id) || reserved.has(op.flow.id)) {
           fail(`create-flow: duplicate flow ${op.flow.id}`);
         }
@@ -217,6 +235,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-pool': {
+        checkNewId(op.kind, op.pool.id);
         if (takenId(op.pool.id)) fail(`create-pool: duplicate id ${op.pool.id}`);
         pools.push(structuredClone(op.pool));
         next.process.kind = 'collaboration';
@@ -242,6 +261,7 @@ export function applyGraphEditPlan(
         break;
       }
       case 'create-lane': {
+        checkNewId(op.kind, op.lane.id);
         if (takenId(op.lane.id)) fail(`create-lane: duplicate id ${op.lane.id}`);
         if (op.lane.poolId !== undefined) findPool(op.kind, op.lane.poolId);
         if (op.lane.parentLaneId !== undefined) findLane(op.kind, op.lane.parentLaneId);

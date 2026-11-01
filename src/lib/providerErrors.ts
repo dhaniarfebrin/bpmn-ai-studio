@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { scrubReply } from './disclosure';
 import { ModelFormatError } from './richGraphParse';
 
 export function errorStatus(error: unknown, depth = 0): number | undefined {
@@ -41,5 +42,6 @@ export function friendlyProviderError(error: unknown, providerName: string): str
   if (status === undefined && isFetchFailure(error)) {
     return t('errors.unreachable', { provider: providerName });
   }
-  return error instanceof Error ? error.message : String(error);
+  // An unknown error keeps its own words, minus any internal term in them.
+  return scrubReply(error instanceof Error ? error.message : String(error));
 }

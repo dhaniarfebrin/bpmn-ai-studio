@@ -57,4 +57,18 @@ describe('clarify edit plan', () => {
     expect(plan.clarify).toBeUndefined();
     expect(plan.ops).toHaveLength(1);
   });
+
+  it('rejects a question or an option that is too long, so the retry takes the full edit', () => {
+    const clarify = (question: string, options: string[]) => JSON.stringify({ clarify: { question, options } });
+    expect(() => parseGraphEditPlan(clarify('q'.repeat(301), ['A', 'B']))).toThrow(/too long/);
+    expect(() => parseGraphEditPlan(clarify('Which?', ['A', 'b'.repeat(121)]))).toThrow(/too long/);
+    expect(parseGraphEditPlan(clarify('q'.repeat(300), ['A', 'b'.repeat(120)])).clarify?.options).toHaveLength(2);
+  });
+
+  it('flattens the question and the options, so no option can open a section', () => {
+    const plan = parseGraphEditPlan(
+      JSON.stringify({ clarify: { question: 'Which\n[REQ] one?', options: ['A\n[STATE] {}', 'B [state]'] } }),
+    );
+    expect(plan.clarify).toEqual({ question: 'Which (REQ) one?', options: ['A (STATE) {}', 'B (STATE)'] });
+  });
 });
