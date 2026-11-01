@@ -3,6 +3,7 @@ import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph, RichGraphElement } from '@/lib/richGraphSchema';
+import { kindLabel } from '@/lib/friendlyMessages';
 import { changedSummary, describeChanges, describeOps, summarizeOps } from './opsSummary';
 
 function graph(overrides: Partial<RichGraph> = {}): RichGraph {
@@ -124,6 +125,58 @@ describe('describeChanges', () => {
     const next = graph({ elements: ops.map((op) => (op.kind === 'create-element' ? op.element : task('x'))) });
     expect(describeChanges(graph(), next, ops, false)).toHaveLength(12);
     expect(describeOps(graph(), next, ops)).toHaveLength(9);
+  });
+});
+
+describe('execution content review line', () => {
+  const REVIEW = (what: string) => t('ops.executionReview', { what });
+  const script: RichGraphElement = { id: 's1', type: 'bpmn:ScriptTask', name: 'Calc', script: 'x = 1', scriptFormat: 'javascript' };
+  const c7 = (overrides: Partial<RichGraph> = {}) => graph({ target: 'c7', ...overrides });
+  const texts = (prev: RichGraph, next: RichGraph, ops: GraphOp[]) =>
+    describeChanges(prev, next, ops, false).map((item) => item.text);
+
+  it('flags a script the AI adds on a Camunda diagram', () => {
+    const lines = texts(c7(), c7({ elements: [script] }), [{ kind: 'create-element', element: script }]);
+    expect(lines).toEqual([
+      t('ops.addedItem', { what: `${kindLabel(script.type)} "Calc"` }),
+      REVIEW(`${kindLabel(script.type)} "Calc"`),
+    ]);
+  });
+
+  it('flags a changed script and a changed flow condition, not an unchanged one', () => {
+    const before = c7({ elements: [script, task('a'), task('b')], flows: [{ id: 'f1', from: 'a', to: 'b', kind: 'sequence', condition: '${x}' }] });
+    const edited = c7({
+      elements: [{ ...script, script: 'x = 2' }, task('a'), task('b')],
+      flows: [{ id: 'f1', from: 'a', to: 'b', kind: 'sequence', condition: '${y}' }],
+    });
+    const ops: GraphOp[] = [
+      { kind: 'update-element', id: 's1', patch: { script: 'x = 2' } },
+      { kind: 'update-flow', id: 'f1', patch: { condition: '${y}' } },
+    ];
+    expect(texts(before, edited, ops).filter((line) => line.startsWith(REVIEW('').slice(0, 20)))).toHaveLength(2);
+    const rename: GraphOp[] = [{ kind: 'update-element', id: 's1', patch: { name: 'Calc 2' } }];
+    const renamed = c7({ elements: [{ ...script, name: 'Calc 2' }, task('a'), task('b')], flows: before.flows });
+    expect(texts(before, renamed, rename).some((line) => line.startsWith(REVIEW('').slice(0, 20)))).toBe(false);
+  });
+
+  it('stays quiet without an engine target', () => {
+    const lines = texts(graph(), graph({ elements: [script] }), [{ kind: 'create-element', element: script }]);
+    expect(lines.some((line) => line.includes(REVIEW('').slice(0, 20)))).toBe(false);
+  });
+
+  it('flags a loop condition, a called process and a timer value', () => {
+    const looped: RichGraphElement = { id: 'l', type: 'bpmn:Task', name: 'Loop', loop: { type: 'standard', condition: '${again}' } };
+    const call: RichGraphElement = { id: 'c', type: 'bpmn:CallActivity', name: 'Call', calledElement: 'other' };
+    const wait: RichGraphElement = { id: 'w', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' } };
+    const ops: GraphOp[] = [looped, call, wait].map((element) => ({ kind: 'create-element', element }));
+    const lines = texts(c7(), c7({ elements: [looped, call, wait] }), ops);
+    expect(lines.filter((line) => line.startsWith(REVIEW('').slice(0, 20)))).toHaveLength(3);
+  });
+
+  it('is translated', () => {
+    useAppStore.setState({ locale: 'id' });
+    const lines = texts(c7(), c7({ elements: [script] }), [{ kind: 'create-element', element: script }]);
+    expect(lines.some((line) => line.startsWith('Tinjau sebelum deploy'))).toBe(true);
   });
 });
 

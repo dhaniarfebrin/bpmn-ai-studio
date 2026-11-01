@@ -1,8 +1,20 @@
 import { containerEngineChanged, type GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { kindLabel } from '@/lib/friendlyMessages';
+import { graphTarget } from '@/lib/graphTarget';
 import { t } from '@/i18n';
 import type { ChangeItem } from './types';
+
+// What an engine runs or evaluates after deployment: scripts, conditions, expressions, called process, timers.
+function executionContent(element: RichGraph['elements'][number] | undefined): string {
+  if (!element) return '';
+  const { script, scriptFormat, loop, calledElement, timer, attributes } = element;
+  return JSON.stringify([
+    script, scriptFormat, loop?.condition, loop?.cardinality, loop?.completionCondition,
+    calledElement, timer?.value, attributes?.condition,
+  ]);
+}
+const NO_EXECUTION = executionContent({ id: '', type: 'bpmn:Task', name: '' });
 
 export function summarizeOps(ops: GraphOp[]): string {
   const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
@@ -41,6 +53,21 @@ function collectChanges(
     return flow ? connection(flow) : t('ops.connectionBare');
   };
   const details: ChangeItem[] = [];
+  // On a diagram written for an engine, code or an expression the AI sets or changes needs a human look.
+  const executes = graphTarget(next) !== 'none';
+  const flagElement = (id: string) => {
+    const after = executionContent(nextById.get(id));
+    if (executes && after !== NO_EXECUTION && after !== executionContent(prevById.get(id))) {
+      details.push({ kind: 'other', text: t('ops.executionReview', { what: label(nextById.get(id)) }) });
+    }
+  };
+  const prevFlowById = new Map(prev.flows.map((flow) => [flow.id, flow] as const));
+  const flagFlow = (id: string) => {
+    const after = next.flows.find((flow) => flow.id === id)?.condition;
+    if (executes && after && after !== prevFlowById.get(id)?.condition) {
+      details.push({ kind: 'other', text: t('ops.executionReview', { what: flowLabel(id) }) });
+    }
+  };
 
   // Pools and lanes are outside GraphOp. A structural review must name them,
   // otherwise a lane-only change looks like an unrelated element update.
@@ -74,7 +101,10 @@ function collectChanges(
   if (containerEngineChanged(prev, next)) details.push({ kind: 'updated', text: t('ops.engineContainers') });
 
   for (const op of ops) {
-    if (op.kind === 'create-element') details.push({ kind: 'added', text: t('ops.addedItem', { what: label(op.element) }) });
+    if (op.kind === 'create-element') {
+      details.push({ kind: 'added', text: t('ops.addedItem', { what: label(op.element) }) });
+      flagElement(op.element.id);
+    }
     else if (op.kind === 'remove-element') details.push({ kind: 'removed', text: t('ops.removedItem', { what: label(prevById.get(op.id)) }) });
     else if (op.kind === 'update-element') {
       const before = prevById.get(op.id);
@@ -86,12 +116,17 @@ function collectChanges(
           ? { kind: 'renamed', text: t('ops.renamedItem', { kind: kindLabel(after.type), from: before.name || before.id, to: after.name || after.id }) }
           : { kind: 'updated', text: t(engineOnly ? 'ops.engineChanged' : 'ops.updatedItem', { what: label(after) }) },
       );
+      flagElement(op.id);
     }
-    else if (op.kind === 'create-flow') details.push({ kind: 'added', text: t('ops.addedItem', { what: connection(op.flow) }) });
+    else if (op.kind === 'create-flow') {
+      details.push({ kind: 'added', text: t('ops.addedItem', { what: connection(op.flow) }) });
+      flagFlow(op.flow.id);
+    }
     else if (op.kind === 'remove-flow') details.push({ kind: 'removed', text: t('ops.removedItem', { what: flowLabel(op.id) }) });
     else if (op.kind === 'update-flow') {
       const engineOnly = Object.keys(op.patch).every((key) => key === 'ext');
       details.push({ kind: 'updated', text: t(engineOnly ? 'ops.engineChanged' : 'ops.updatedItem', { what: flowLabel(op.id) }) });
+      flagFlow(op.id);
     }
   }
   return details;

@@ -446,6 +446,7 @@ export const en = {
   'ops.renamedItem': 'Renamed {kind} "{from}" to "{to}"',
   'ops.containersLayout': 'Pool or lane layout',
   'ops.engineChanged': 'Changed the engine settings of {what}',
+  'ops.executionReview': 'Review before deploying: the AI set or changed code or an expression on {what}',
   'ops.engineContainers': 'Changed the engine settings of the process, a pool or a lane',
   // engine data that could not be kept (lossy), shown in the canvas banner and before export
   'lossy.summary': 'Some {engine} settings could not be kept: {items}',

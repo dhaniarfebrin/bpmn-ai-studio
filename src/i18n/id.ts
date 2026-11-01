@@ -461,6 +461,7 @@ export const id: Record<keyof typeof en, string> = {
   'ops.renamedItem': 'Mengubah nama {kind} "{from}" menjadi "{to}"',
   'ops.containersLayout': 'Susunan pool atau lane',
   'ops.engineChanged': 'Mengubah pengaturan mesin dari {what}',
+  'ops.executionReview': 'Tinjau sebelum deploy: AI mengisi atau mengubah kode atau ekspresi pada {what}',
   'ops.engineContainers': 'Mengubah pengaturan mesin dari proses, pool, atau lane',
   // engine data that could not be kept (lossy), shown in the canvas banner and before export
   'lossy.summary': 'Beberapa pengaturan {engine} tidak bisa dipertahankan: {items}',
