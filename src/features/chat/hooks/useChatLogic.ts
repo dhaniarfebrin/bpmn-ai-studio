@@ -124,6 +124,10 @@ export function useChatLogic() {
 
   const { availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel, vision } =
     useModelSelection(provider, selectedModel);
+  // Other features that call the model (form generation) use the model the composer shows.
+  useEffect(() => {
+    useAppStore.getState().setComposerModel(effectiveSelectedModel);
+  }, [effectiveSelectedModel]);
 
   // Effects run in call order, and this call replaces the inline boot effect
   // at its original position: after the tab-stale and reset effects, before

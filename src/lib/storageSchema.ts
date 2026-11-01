@@ -9,10 +9,14 @@ import type { StoragePort } from './storagePort';
 //     so a rollback to v0.3.x finds an empty workspace.
 // A record whose version, or whose key version, is above what this build knows is never read, written
 // or removed.
+// Forms (User Task sidecar, src/lib/forms/formRecord.ts) start at v1 under their own keys; they are not
+// part of the graph record, so no graph path can drop them.
 export const GRAPH_KEY_V1 = 'bpmn-studio.richGraph.v1';
 export const GRAPH_KEY_V2 = 'bpmn-studio.richGraph.v2';
 export const SNAPSHOT_KEY_V1 = 'bpmn-studio.graphSnapshots.v1';
 export const SNAPSHOT_KEY_V2 = 'bpmn-studio.graphSnapshots.v2';
+export const FORMS_KEY_V1 = 'bpmn-studio.forms.v1';
+export const FORM_SNAPSHOT_KEY_V1 = 'bpmn-studio.formSnapshots.v1';
 export const SCHEMA_VERSION = 2;
 
 // `migrated`: the graph differs from what was stored, because it was saved before the standard fields

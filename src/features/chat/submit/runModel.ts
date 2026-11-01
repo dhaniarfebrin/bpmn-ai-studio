@@ -27,8 +27,6 @@ import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../c
 import { t } from '@/i18n';
 import type { ModelOutcome, SubmitContext } from './types';
 
-const OPS_EDIT_ENABLED = import.meta.env.VITE_OPS_EDIT !== 'false';
-
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
 
@@ -232,7 +230,7 @@ async function runModelRaw(
       signal: ctx.signal,
       onProgress: ctx.onProgress,
     });
-  } else if (OPS_EDIT_ENABLED) {
+  } else {
     let phase: OpsPhase = 'propose';
     try {
       const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
@@ -261,8 +259,6 @@ async function runModelRaw(
       // to the full-state edit path. The plan is never partially applied.
       result = await fullEdit();
     }
-  } else {
-    result = await fullEdit();
   }
 
   const repaired = await repairIfInvalid(ctx, result, prompt);

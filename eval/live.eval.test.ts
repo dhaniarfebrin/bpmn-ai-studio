@@ -1,8 +1,14 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import corpus from './corpus.json';
 import basesJson from './bases.json';
 import scenariosJson from './scenarios.json';
+import formsJson from './forms.json';
+import { caseGraph, renderForms, scoreCase, validateFormsCases } from './forms';
+import type { CollectCall, FormsRow } from './forms';
+import { FORMS_SYSTEM_PROMPT } from '@/lib/forms/formSkill';
 import {
   ROUTE_CALLS,
   deriveStats,
@@ -28,10 +34,18 @@ import { autoLayoutXml } from '@/lib/autoLayout';
 import { validateLayoutXml } from '@/lib/layoutValidate';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from '@/lib/providers';
+import { buildFormContext } from '@/lib/forms/formContext';
+import { FormGenerationError, generateForms } from '@/lib/forms/formTransport';
 import type { ProviderId } from '@/lib/providers';
 
 // Records which transport functions the app calls, in order, without changing what they do.
-const routeTrace = vi.hoisted(() => ({ calls: [] as string[] }));
+// It also keeps the reply of every `collectStream` call, which the forms eval scores.
+// A replay (LIVE_EVAL_REPLAY) answers `collectStream` from recorded replies instead of calling a provider.
+const routeTrace = vi.hoisted(() => ({
+  calls: [] as string[],
+  collect: [] as CollectCall[],
+  replay: null as CollectCall[] | null,
+}));
 vi.mock('@/lib/llmTransport', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return Object.fromEntries(
@@ -40,7 +54,25 @@ vi.mock('@/lib/llmTransport', async (importOriginal) => {
       typeof value === 'function'
         ? (...args: unknown[]) => {
             routeTrace.calls.push(name);
-            return (value as (...a: unknown[]) => unknown)(...args);
+            if (name === 'collectStream' && routeTrace.replay) {
+              const next = routeTrace.replay.shift();
+              if (!next) throw new Error('replay: the code made more model calls than were recorded');
+              routeTrace.collect.push(next);
+              return Promise.resolve({ text: next.text, finishReason: next.finishReason });
+            }
+            const result = (value as (...a: unknown[]) => unknown)(...args);
+            if (name !== 'collectStream') return result;
+            const started = Date.now();
+            const json = !!(args[3] as { json?: boolean } | undefined)?.json;
+            return (result as Promise<{ text: string; finishReason?: string }>).then((reply) => {
+              routeTrace.collect.push({
+                json,
+                text: reply.text,
+                finishReason: reply.finishReason,
+                ms: Date.now() - started,
+              });
+              return reply;
+            });
           }
         : value,
     ]),
@@ -251,7 +283,11 @@ const liveEdit: EditFn = async (graph, prompt) => {
     // A question back is a model choice, not a transport failure: score the unchanged graph.
     if (outcome.kind === 'clarify') return { graph, via: 'clarify', stats: stats('clarify') };
     if (outcome.kind === 'graph') {
-      return { graph: normalizeRichGraph(outcome.graph).graph, via: 'graph', stats: stats('graph') };
+      return {
+        graph: normalizeRichGraph(outcome.graph).graph,
+        via: 'graph',
+        stats: stats('graph'),
+      };
     }
     throw new Error(`unexpected model outcome: ${outcome.kind}`);
   } finally {
@@ -300,5 +336,167 @@ describe.skipIf(!!key)('precision scenarios (dry run, no key)', () => {
     expect(out.steps).toHaveLength(scenario.steps.length);
     for (const step of out.steps) expect(step.metrics?.precision.touched).toBe(0);
     expect(renderResults({ provider, model: 'dry-run', date: 'dry' }, [out])).toContain(scenario.id);
+  });
+});
+
+// ---- forms -----------------------------------------------------------------
+
+// Fails at load on a malformed case, with or without a key.
+const formCases = validateFormsCases(formsJson, bases);
+
+const promptHash = createHash('sha1').update(FORMS_SYSTEM_PROMPT).digest('hex').slice(0, 8);
+
+interface RawRecord {
+  caseId: string;
+  calls: CollectCall[];
+  usages: UsageTotals[];
+  ms: number;
+  diagnostics?: unknown[];
+  error?: string;
+}
+
+// Runs one case through the app's own generateForms and scores it. The calls and usages come from the
+// live provider, or from a recorded run when `routeTrace.replay` is set.
+async function runFormsCase(
+  c: (typeof formCases)[number],
+  recorded?: RawRecord,
+): Promise<{ row: FormsRow; raw: RawRecord }> {
+  const graph = caseGraph(c, bases);
+  routeTrace.collect.length = 0;
+  routeTrace.replay = recorded ? [...recorded.calls] : null;
+  const { usages, stop } = watchUsage();
+  const started = Date.now();
+  let proposal: Awaited<ReturnType<typeof generateForms>> | undefined;
+  let error: unknown;
+  try {
+    proposal = await generateForms(graph, { model, lang: c.lang ?? c.locale });
+  } catch (e) {
+    error = e;
+  } finally {
+    stop();
+    routeTrace.replay = null;
+  }
+  const ms = recorded ? recorded.ms : Date.now() - started;
+  const ctx = proposal?.context ?? buildFormContext(graph, { lang: c.lang ?? c.locale });
+  // A model that gives no usable form at all is a metric (coverage 0); anything else is a failure.
+  const noUsableForm = error instanceof FormGenerationError;
+  const failure = error && !noUsableForm ? String(error instanceof Error ? error.message : error) : undefined;
+  const calls = [...routeTrace.collect];
+  const spent = recorded ? recorded.usages : usages;
+  const score = scoreCase(c, {
+    ctx,
+    forms: proposal?.results.map((r) => r.merge.spec) ?? [],
+    variables: proposal?.variables ?? [],
+    issues: proposal?.issues ?? [],
+    diagnostics: proposal?.diagnostics ?? [],
+    failed: proposal?.failed.length ?? ctx.taskIds.length,
+    calls,
+    usages: spent,
+    ms,
+    error: failure,
+  });
+  return {
+    row: { ...score, ms },
+    raw: {
+      caseId: c.id,
+      calls,
+      usages: spent,
+      ms,
+      diagnostics: proposal?.diagnostics,
+      error: failure,
+    },
+  };
+}
+
+// Metric misses are reported in eval/results, not failed: this measures a model, it does not gate it.
+// Only a provider or transport error fails a case.
+describe.skipIf(!key)('live forms', () => {
+  const rows: FormsRow[] = [];
+  let run: ReturnType<typeof openRun>;
+
+  beforeAll(() => {
+    run = openRun('-forms');
+  });
+
+  afterAll(() => {
+    if (rows.length) run.finish((head, health) => renderForms({ ...head, promptHash }, rows, health));
+  });
+
+  it.each(formCases)('$id', async (c) => {
+    configureStore();
+    const { row, raw } = await runFormsCase(c);
+    rows.push(row);
+    // The raw replies, so a code change can be re-scored without a model call (LIVE_EVAL_REPLAY).
+    appendRaw(run.base, raw);
+    console.log(
+      JSON.stringify({
+        id: c.id,
+        ms: row.ms,
+        forms: `${row.formed}/${row.tasks}`,
+        strictFirst: `${row.strictFirst}/${row.firstCalls}`,
+        classes: row.classes,
+        retries: row.retries,
+      }),
+    );
+    expect(row.error, 'provider or transport failure').toBeUndefined();
+  });
+});
+
+// Replay: score recorded replies with the current code, no key and no model call. LIVE_EVAL_REPLAY is a
+// comma-separated list of `*-forms-raw.jsonl` files from `live forms` runs; every file counts as one run.
+const replayFiles = (process.env.LIVE_EVAL_REPLAY ?? '')
+  .split(',')
+  .map((f) => f.trim())
+  .filter(Boolean);
+
+describe.skipIf(replayFiles.length === 0)('forms replay', () => {
+  const rows: FormsRow[] = [];
+
+  afterAll(() => {
+    if (!rows.length) return;
+    const file = writeReport(
+      resultBase('replay', '-forms-replay'),
+      renderForms({ provider, model: 'replay', date: runDate, tag: runTag || undefined, promptHash }, rows),
+    );
+    console.log(`eval results: ${file}`);
+  });
+
+  const runs = replayFiles.flatMap((file, index) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => ({ run: index + 1, record: JSON.parse(line) as RawRecord }))
+      // A case that died on a provider or network error has no reply to replay: it is left out.
+      .filter(({ record }) => !record.error),
+  );
+
+  it.each(runs.map((r) => ({ name: `${r.record.caseId} #${r.run}`, ...r })))('$name', async ({ run, record }) => {
+    const c = formCases.find((x) => x.id === record.caseId);
+    expect(c, `case ${record.caseId} is not in forms.json`).toBeDefined();
+    configureStore();
+    const { row } = await runFormsCase(c!, record);
+    rows.push({ ...row, id: `${row.id} #${run}` });
+    expect(row.error).toBeUndefined();
+  });
+});
+
+// No key: load every case, build its context and score it against an empty run.
+describe.skipIf(!!key)('forms cases (dry run, no key)', () => {
+  it.each(formCases)('$id', (c) => {
+    const ctx = buildFormContext(caseGraph(c, bases), { lang: c.lang ?? c.locale });
+    const score = scoreCase(c, {
+      ctx,
+      forms: [],
+      variables: [],
+      issues: [],
+      diagnostics: [],
+      failed: 0,
+      calls: [],
+      usages: [],
+      ms: 0,
+    });
+    expect(score.tasks).toBe(ctx.taskIds.length);
+    expect(score.formed).toBe(0);
+    expect(renderForms({ provider, model: 'dry-run', date: 'dry' }, [{ ...score, ms: 0 }])).toContain(c.id);
   });
 });

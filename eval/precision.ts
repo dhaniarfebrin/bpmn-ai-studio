@@ -426,7 +426,7 @@ export interface RunHead {
 const renderHead = (title: string, head: RunHead) =>
   `# ${title}: ${head.provider} / ${head.model} (${head.date})${head.tag ? ` [${head.tag}]` : ''}`;
 
-function renderHealth(health?: RunHealth): string[] {
+export function renderHealth(health?: RunHealth): string[] {
   if (!health) return [];
   return [
     `Health: ${health.calls} provider calls, finishReason length ${health.finishLength}, JSON mode unsupported ${health.jsonUnsupported}, schema retry ${health.schemaRetries}, truncation retry ${health.truncationRetries}`,

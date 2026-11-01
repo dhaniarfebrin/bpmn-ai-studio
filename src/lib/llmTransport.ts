@@ -185,11 +185,12 @@ export async function* streamLLMResponse(
 
 const ELEMENT_TYPE_RE = /"type"\s*:\s*"bpmn:/g;
 
-async function collectStream(
+export async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: TransportOpts & { json?: boolean },
+  // `onText` gets the whole reply so far; the form draft reads it. BPMN callers pass none.
+  opts?: TransportOpts & { json?: boolean; onText?: (text: string) => void },
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
   // Each attempt writes a new graph, so the consumer restarts its count.
@@ -199,6 +200,7 @@ async function collectStream(
     if (event.type === 'text_delta' && event.text) {
       text += event.text;
       opts?.onProgress?.({ chars: text.length, elements: text.match(ELEMENT_TYPE_RE)?.length ?? 0 });
+      opts?.onText?.(text);
     }
     if (event.type === 'finish') {
       finishReason = event.finishReason;
@@ -251,7 +253,7 @@ const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>
 
 // An empty assistant turn is rejected or mangled by some providers (Anthropic sends an empty text block,
 // Gemini a model turn with no parts), so the retry carries it only when there is text to show.
-const retryTurns = (text: string, hint: string): UIMessage[] => [
+export const retryTurns = (text: string, hint: string): UIMessage[] => [
   ...(text.trim() ? [{ role: 'assistant' as const, content: text }] : []),
   { role: 'user', content: hint },
 ];

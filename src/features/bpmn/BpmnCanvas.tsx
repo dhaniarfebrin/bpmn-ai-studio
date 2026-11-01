@@ -20,6 +20,10 @@ import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
+import { FormsHost } from '@/features/forms/FormsHost';
+import { FormsTabs } from '@/features/forms/FormsTabs';
+import { FormTab } from '@/features/forms/FormTab';
+import { useFormsStore } from '@/features/forms/formsStore';
 
 const VIEW_BUTTON = 'fl-btn icon';
 
@@ -40,6 +44,11 @@ export function BpmnCanvas() {
     updateZoomLevel,
   } = useModelerLifecycle(attachDraft);
   usePlaceholderFields(propertiesPanelRef, modelerRef);
+
+  // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
+  const formTab = useFormsStore((state) => state.tab);
+  const formWorkspaceOpen = useFormsStore((state) => state.workspaceOpen);
+  const formWalkOpen = useFormsStore((state) => state.walkOpen);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -193,7 +202,12 @@ export function BpmnCanvas() {
   useEffect(() => () => setCanvasActions(null), [setCanvasActions]);
 
   return (
-    <div className="bpmn-root relative h-full w-full overflow-hidden" data-props-open={!propertiesPanelCollapsed}>
+    <div
+      className="bpmn-root relative h-full w-full overflow-hidden"
+      data-props-open={!propertiesPanelCollapsed}
+      data-form-mode={formWorkspaceOpen ? 'true' : undefined}
+      data-walk-mode={formWalkOpen ? 'true' : undefined}
+    >
       {/* Full-bleed canvas: the dotted grid shows around every floating card */}
       <div className="canvas-area absolute inset-0 overflow-hidden">
         {/* The container for the BPMN canvas */}
@@ -292,15 +306,27 @@ export function BpmnCanvas() {
       >
         <button
           type="button"
-          className="fl-btn icon absolute right-2.5 top-4 z-20"
+          className="fl-btn icon absolute right-2.5 top-[11px] z-20"
           onClick={togglePropertiesPanel}
           title={t('canvas.hidePropertiesPanel')}
           aria-label={t('canvas.closeProperties')}
         >
           <X size={16} strokeWidth={1.75} />
         </button>
-        <div ref={propertiesPanelRef} className="relative flex min-h-0 w-full flex-1 flex-col" />
+        <FormsTabs />
+        {/* The bpmn-js panel stays mounted under the Form tab: it is hidden, not removed. */}
+        <div
+          ref={propertiesPanelRef}
+          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab === 'form' ? ' hidden' : ''}`}
+        />
+        {formTab === 'form' && (
+          <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
+            <FormTab />
+          </div>
+        )}
       </div>
+
+      <FormsHost />
 
       <ResetConfirmModal
         open={isResetModalOpen}

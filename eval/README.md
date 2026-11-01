@@ -46,10 +46,11 @@ grep -rlE "sk-ant-|sk-proj-|AIza[0-9A-Za-z_-]{20}|sk-[A-Za-z0-9]{32}" eval/resul
 
 The harness does not log the key. Provider error text and raw replies can hold anything, so run the check.
 
-Three suites run with a key:
+Four suites run with a key:
 
 - `live corpus`: six generation prompts with structural invariants (`corpus.json`).
 - `live precision`: eight edit scenarios scored for compliance and precision (`scenarios.json`).
+- `live forms`: User Task form generation scored on 19 processes (`forms.json`). See [Forms](#forms).
 - `live guardrails`: adversarial and product-question prompts (`guardrails.json`, `guardrails.eval.test.ts`), described below.
 
 Run one suite with a name filter, for example only the precision scenarios:
@@ -145,7 +146,85 @@ The summary under the table gives route counts, a count per class, calls per edi
 
 Results go to `eval/results/` (git-ignored). A run names its files `<date>-<time>-<model>[-<tag>]<suffix>`, with the time as `HHMMSS`, so a rerun never overwrites an earlier one. Each suite writes two files with the same base name:
 
-- `.md`: the report. Precision has an empty `<suffix>` (one table with a row per step, and the summary), the corpus suite `-corpus` (one row per prompt with calls, tokens, latency and the counts of semantic and layout issues), guardrails `-guardrails`. The first line names provider, model, date and tag. Corpus and precision reports add a `Health:` line: provider calls, how many ended with `finishReason` length, `JSON mode unsupported` fallbacks, schema retries and truncation retries. A provider that cuts replies short (Gemini thinking tokens count against the output limit) or that ignores JSON mode shows up there.
-- `.jsonl` (corpus and precision): one line per prompt or step with every raw provider reply (`json` mode on or off, `finishReason`, `text`). Use it to replay or inspect a failure; it holds no key.
+- `.md`: the report. Precision has an empty `<suffix>` (one table with a row per step, and the summary), the corpus suite `-corpus` (one row per prompt with calls, tokens, latency and the counts of semantic and layout issues), guardrails `-guardrails`, forms `-forms` (replay: `-forms-replay`). The first line names provider, model, date and tag. Corpus, precision and forms reports add a `Health:` line: provider calls, how many ended with `finishReason` length, `JSON mode unsupported` fallbacks, schema retries and truncation retries. A provider that cuts replies short (Gemini thinking tokens count against the output limit) or that ignores JSON mode shows up there.
+- `.jsonl` (corpus and precision): one line per prompt or step with every raw provider reply (`json` mode on or off, `finishReason`, `text`). The forms suite writes one line per case instead (its `collectStream` replies, which `forms replay` reads). Use it to replay or inspect a failure; it holds no key.
 
 Metric misses are reported, not failed: only a provider or transport error fails a scenario, and it skips the rest of that scenario's chain.
+
+## Forms
+
+`live forms` runs `generateForms` (`src/lib/forms/formTransport.ts`) once per case, with the app's own prompt, batching, JSON mode, retry and consistency fixes. It writes no storage. Nothing is judged by a model: every metric is a rule over the generated forms.
+
+```bash
+LIVE_EVAL_KEY=... LIVE_EVAL_PROVIDER=deepseek bun run eval:live -t "live forms"
+```
+
+About 20 model calls per run: one per case, two for the 18-task case, one more for each retry. No key: `bun run eval:live -t "forms cases"` loads and validates the dataset and scores every case against an empty run. Scoring tests that need no key: `src/lib/evalForms.test.ts` (part of `bun run test`, also validates the shipped `forms.json`).
+
+### Dataset (`forms.json`)
+
+19 cases: the 6 templates in `en` and `id` (28 User Tasks each), the two leave-request bases from `bases.json`, and 5 edge processes (`edge-*`): no User Task (no call, no form), prompt injection in names and descriptions, a task id with spaces and brackets (gets no form), Japanese names (`lang: ja`) and 18 User Tasks (more than one batch). The 18-task graph is built in code (`syntheticGraph`).
+
+A case names one process (`template`, `base`, `graph` or `synthetic`) and its expectations:
+
+```json
+{ "id": "leave-request-id", "locale": "id", "template": "leave-request",
+  "expect": {
+    "t_form":   { "concepts": [["startdate", "mulai"], ["days", "durasi"]] },
+    "t_review": { "display": [["startdate", "mulai"]] },
+    "t_hr":     { "decision": false } },
+  "gatewayVars": { "g_long": ["days", "durasi"] },
+  "shared": [["startdate", "mulai"]] }
+```
+
+| Field | Meaning |
+| --- | --- |
+| `expect.<taskId>.concepts` | Fields the form must have. A concept is a list of synonyms; it is met when any is part of a field's key or label (case, spaces and punctuation ignored). Synonyms cover both languages. |
+| `expect.<taskId>.display` | The same, but the field must be a `display` field. |
+| `expect.<taskId>.decision` | A task before a decision gateway needs a decision field. `false` waives it, `true` asks for one on a task with no gateway. |
+| `gatewayVars` | By gateway id: synonyms of the quantity it asks about. An input field with it must exist in the task before the gateway or in a task above it. |
+| `shared` | Concepts that are one piece of data wherever they appear. Name one piece of data: an estimate and an invoice amount are different data, so they are not one concept. |
+| `note` | Why the case is built the way it is. |
+| `noForm`, `formCount`, `forbid` | Edge checks: tasks that must get no form, the exact form count, text that must not appear in any key, label, help or option. |
+
+The synonym lists are loose on purpose, so a meet is a lower bound on how often the model got the idea, not a grade of its wording. Keep a synonym specific: a word like `date` or `note` matches too many fields.
+
+### Metrics
+
+| Metric | Definition |
+| --- | --- |
+| `validFirst` | First attempts (one per batch) whose raw reply passes JSON parse, the strict zod schema and key uniqueness, untouched. Per call, with a 95% Wilson interval. |
+| `usableFirst` | First attempts that needed no retry. |
+| `losslessFirst` | First attempts that lost nothing. Each first attempt is `strict`, `benign` (the app repaired a harmless slip: a variable type, a stray top-level key, a missing label, a repeated key, a misplaced bracket), `lossy` (a field, variable, form or task id was dropped) or `fatal` (not JSON after repair, truncated, no form). Lossless = strict + benign. |
+| repaired JSON | First attempts whose JSON was broken (a misplaced bracket, `"op":"eq":false`, two objects, a property name without value) and that the app repaired. Counted apart; they are never strict. |
+| `validAfterRetry` | Cases where every User Task got a form and none failed. |
+| `coverage` | User Tasks with a form, over all User Tasks that can have one. |
+| `conceptRecall`, `displayRecall` | Expected concepts and display fields found. Layout fields (`section`, `divider`, `info`) never count as a concept. |
+| `decisionCoverage` | Tasks before a decision gateway with a writable boolean, select or radio field. |
+| `gatewayVarRecall` | Gateway quantities collected at or above the task before the gateway. |
+| `displayFromUpstream` | `display` fields whose key an earlier task's form defines. |
+| `keyConsistency` | `shared` concepts used by two or more forms that share one key. Only data fields count (inputs except boolean, and `display`), so a yes/no decision or a heading never diverges a concept. |
+| `keyLang` | Keys (fields and variables) with no Indonesian word in them. A word list, so a miss in other languages is not seen. |
+| type conflicts | `keyTypeConflict` issues of `validateForms` on the whole proposal. |
+| lost data | `Form field dropped`, `Form variable dropped`, `Form dropped`, `Form task ignored` and `... truncated` diagnostics. A repair that keeps the data (key normalized or made unique, type mapped) is not a loss. Warn-level diagnostics are counted apart. |
+| rule compliance (report only) | Adherence to the prompt's own rules: 3 to 8 fields, not every input required, a note field on a negative decision, `display` fields first, short labels, yes/no as boolean, IDR for `lang=id`. Never a gate. |
+| tokens, cache, latency | From the store usage of every call, and wall time per case. |
+
+The report ends with the causes of strict failures (zod path, code and the value written), the detail of every warn diagnostic, the shared concepts whose forms used different keys (`concept: task{keys}`) and the rule compliance table. `strict first` measures prompt and schema together. A low value with a high `losslessFirst` means the model slips on something the app fixes every time.
+
+### Files, arms and replay
+
+`live forms` writes `eval/results/<date>-<time>-<model>[-<tag>]-forms.md` and `...-forms.jsonl` (one line per case: the reply of every `collectStream` call, usage and diagnostics; never the key). The name follows the other suites (see Results), so a run never overwrites another. `LIVE_EVAL_TAG=<label>` names the arm and goes into the file name and the report header, which also shows the `Health:` line and a hash of the system prompt.
+
+`forms replay` scores recorded replies with the current code, with no key and no model call. Use it after any change to the normalizer, the repair or the scoring:
+
+```bash
+LIVE_EVAL_REPLAY=eval/results/<a>-forms.jsonl,eval/results/<b>-forms.jsonl LIVE_EVAL_TAG=after-fix \
+  bun run eval:live -t "forms replay"
+```
+
+Each file counts as one run. A case that died on a provider error is left out. A replay is valid while the code makes no more model calls than were recorded (a change that removes a retry is fine).
+
+The forms prompt opens with the app's assistant preamble (`ASSISTANT_SCOPE` in `src/lib/skill.ts`), so a run measures the prompt as the app sends it.
+
+Compare prompt variants with 3 runs each (57 first calls): one run is 19 calls, and 16/19 against 18/19 is inside the noise.

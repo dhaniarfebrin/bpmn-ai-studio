@@ -76,15 +76,21 @@ export function watchHealth() {
   const stop = subscribeDiagnostics(() => {
     const entry = getDiagnostics().at(-1);
     if (entry?.message === 'JSON mode unsupported') counts.jsonUnsupported++;
-    if (entry?.message === 'Schema retry') counts.schemaRetries++;
-    if (entry?.message === 'Truncation retry') counts.truncationRetries++;
+    if (entry?.message === 'Schema retry' || entry?.message === 'Form schema retry')
+      counts.schemaRetries++;
+    if (entry?.message === 'Truncation retry' || entry?.message === 'Form truncation split')
+      counts.truncationRetries++;
   });
   return { counts, stop };
 }
 
 export function healthOf(
   counts: ReturnType<typeof watchHealth>['counts'],
-  replies: Reply[],
+  replies: Reply[]
 ): RunHealth {
-  return { ...counts, finishLength: replies.filter((reply) => reply.finishReason === 'length').length, calls: replies.length };
+  return {
+    ...counts,
+    finishLength: replies.filter((reply) => reply.finishReason === 'length').length,
+    calls: replies.length,
+  };
 }
