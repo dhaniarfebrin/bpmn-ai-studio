@@ -6,6 +6,7 @@ import { field, form, ids } from '@/lib/forms/testUtils';
 import { useFormsStore } from '../formsStore';
 import {
   chain,
+  commitExternal,
   conditionOrderWarning,
   createBlankForm,
   deleteForm,
@@ -214,5 +215,51 @@ describe('conditionOrderWarning', () => {
       field: 'reason',
       source: 'type',
     });
+  });
+});
+
+describe('commitExternal', () => {
+  it('makes a change written elsewhere one undo step and shows it', () => {
+    const before = spec();
+    useFormsStore.setState({ forms: { [T]: before } });
+    const after = addField(before, { kind: 'text', label: 'Email' }, { newId: ids('x') });
+    expect(after.ok).toBe(true);
+    if (!after.ok) return;
+    commitExternal(T, before, after.spec);
+    expect(useFormsStore.getState().forms[T]).toBe(after.spec);
+    expect(historyFlags(useFormsStore.getState().forms, useFormsStore.getState().histories, T)).toEqual({
+      undo: true,
+      redo: false,
+    });
+  });
+
+  it('is taken back by the workspace Undo, which writes the old form', () => {
+    const before = spec();
+    useFormsStore.setState({ forms: { [T]: before } });
+    const after = updateField(before, 'id_a', { label: 'Changed' });
+    if (!after.ok) throw new Error('op');
+    commitExternal(T, before, after.spec);
+    undoEdit(T);
+    expect(useFormsStore.getState().forms[T]).toBe(before);
+    expect(stored().fields[0].label).toBe('a');
+  });
+
+  it('joins the steps already made by hand in that form', () => {
+    useFormsStore.setState({ forms: { [T]: spec() } });
+    runOp(T, (s) => updateField(s, 'id_a', { label: 'One' }));
+    const before = useFormsStore.getState().forms[T];
+    const after = updateField(before, 'id_b', { label: 'Two' });
+    if (!after.ok) throw new Error('op');
+    commitExternal(T, before, after.spec);
+    undoEdit(T);
+    undoEdit(T);
+    expect(useFormsStore.getState().forms[T].fields[0].label).toBe('a');
+  });
+
+  it('starts a history for a new form without an undo step', () => {
+    const fresh = spec();
+    commitExternal(T, undefined, fresh);
+    expect(useFormsStore.getState().forms[T]).toBe(fresh);
+    expect(historyFlags(useFormsStore.getState().forms, useFormsStore.getState().histories, T).undo).toBe(false);
   });
 });

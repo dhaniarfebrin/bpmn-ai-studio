@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '../richGraphSchema';
 import type { ResolvedSelection } from '../selectionContext';
 import { buildFormContext, contextHash } from './formContext';
-import { countFields, formTexts, formsChatBlock, statusOf } from './formChatContext';
+import { countFields, formTexts, formsChatBlock, statusOf, tasksNamedIn } from './formChatContext';
 import { createFormSpec, type FormSpec } from './formSpec';
 import { field, form } from './testUtils';
 
@@ -270,6 +270,74 @@ describe('fields', () => {
     const out = formsChatBlock({ graph: graph(), stored: stored({ close: f }), selection: pick('close'), prompt: 'fields?' });
     expect(out).toContain('1. "Earlier answer" from an earlier step\n');
     expect(out).toContain('2. "Ticket no." short text, read-only');
+  });
+});
+
+describe('focus', () => {
+  const two = () => stored({ log: logForm(), close: closeForm() });
+
+  it('lists the open form even when the question names nothing', () => {
+    const out = formsChatBlock({
+      graph: graph(),
+      stored: two(),
+      focus: { taskId: 'log', fieldIds: [] },
+      prompt: 'who approves the refund?',
+    });
+    expect(out).toContain('Fields of "Log the complaint":');
+    expect(out).not.toContain('Fields of "Close the ticket"');
+    expect(out).not.toContain(', selected');
+  });
+
+  it('marks the picked fields, sections included, and no others', () => {
+    const out = formsChatBlock({
+      graph: graph(),
+      stored: two(),
+      focus: { taskId: 'close', fieldIds: ['id_outcome', 'id_head'] },
+      prompt: 'make it required',
+    });
+    expect(out).toContain('2. "Outcome told to the customer" paragraph, required, selected');
+    expect(out).toContain('section: "Result", selected');
+    expect(out).toContain('3. "Was the customer informed?" yes/no, required\n');
+  });
+
+  it('keeps a task named in the request next to the open form', () => {
+    const out = formsChatBlock({
+      graph: graph(),
+      stored: two(),
+      focus: { taskId: 'close', fieldIds: [] },
+      prompt: 'copy the style of "log the complaint"',
+    });
+    expect(out).toContain('Fields of "Log the complaint":');
+    expect(out).toContain('Fields of "Close the ticket":');
+  });
+
+  it('does not widen a forms question to every form beyond the open one', () => {
+    const out = formsChatBlock({
+      graph: graph(),
+      stored: two(),
+      focus: { taskId: 'log', fieldIds: [] },
+      prompt: 'which forms have required fields?',
+    });
+    expect(out).toContain('Fields of "Log the complaint":');
+    expect(out).toContain('Fields of "Close the ticket":');
+  });
+
+  it('ignores a focus on a task without a form', () => {
+    const out = formsChatBlock({
+      graph: graph(),
+      stored: stored({ log: logForm() }),
+      focus: { taskId: 'approve', fieldIds: ['x'] },
+      prompt: 'hello',
+    });
+    expect(out).not.toContain('Fields of');
+  });
+});
+
+describe('tasksNamedIn', () => {
+  it('finds task names inside a prompt, ignoring case and punctuation', () => {
+    const tasks = buildFormContext(graph()).tasks;
+    expect(tasksNamedIn(tasks, 'add email to (Approve   refund)!').map((x) => x.id)).toEqual(['approve']);
+    expect(tasksNamedIn(tasks, 'nothing here')).toEqual([]);
   });
 });
 

@@ -53,6 +53,7 @@ Four suites run with a key:
 - `live forms`: User Task form generation scored on 19 processes (`forms.json`). See [Forms](#forms).
 - `live guardrails`: adversarial and product-question prompts (`guardrails.json`, `guardrails.eval.test.ts`), described below.
 - `live dmn`, `live routing`, `live both`: the decision change call, the router and the process-and-decisions chain (`dmn.json`, `routing.json`, `dmn.eval.test.ts`). See [DMN](#dmn).
+- `live form change`, `live form routing`, `live form create and answer`: the chat's form edits (`formEdit.json`, `routing.json`, `formEdit.eval.test.ts`). See [Forms in the chat](#forms-in-the-chat).
 
 Run one suite with a name filter, for example only the precision scenarios:
 
@@ -251,3 +252,23 @@ Each file counts as one run. A case that died on a provider error is left out. A
 The forms prompt opens with the app's assistant preamble (`ASSISTANT_SCOPE` in `src/lib/skill.ts`), so a run measures the prompt as the app sends it.
 
 Compare prompt variants with 3 runs each (57 first calls): one run is 19 calls, and 16/19 against 18/19 is inside the noise.
+
+## Forms in the chat
+
+Three suites in `formEdit.eval.test.ts`, all rule based (no model as judge), key-gated like the others. A full run is 32 calls (18 + 8 + 6; the router suite includes 6 DMN and diagram prompts as a regression check); keep reruns to the cases that failed.
+
+```bash
+( set -a; . eval/.env.deepseek.local; set +a; LIVE_EVAL_TAG=w4 bunx vitest run --config eval/vitest.config.ts eval/formEdit.eval.test.ts -t "live form routing" )
+```
+
+| Suite (`-t`) | What it runs | Report |
+| --- | --- | --- |
+| `live form routing` | `routeModelRequest` with the context `runModel` sends for a form request (form workspace, every User Task with its form state, picked field labels, a selected User Task). The cases are the prompts of `routing.json` that carry a `form` object, plus `route` in `formEdit.json`, and the 6 `REGRESSION` prompts (DMN and diagram prompts nearest to forms), which must not move against the `final-routing` report. | `...-formrouting.md` |
+| `live form change` | `changeForms` (the app's transport: JSON mode, one schema retry, one correction turn, headless apply) for the 8 `cases` of `formEdit.json`, on the leave-request bases of `bases.json` with the stored forms of `forms`. | `...-formedit.md` |
+| `live form create and answer` | `runModel` for a request to make forms (router, then the target tasks by code), then `generateForms` for those tasks, as `chatGenerateForms` does; and one answer with the form open and a field picked (router, then the answer call; the screen is English, the user writes Indonesian). | `...-formchat.md` |
+
+Metrics. Routing: kind accuracy on the form prompts, precision and recall of the `form` verdict, whether `action`, `all` and `tasks` read as expected on right verdicts, how many plain diagram prompts got a `form` verdict, and the regression prompts unchanged. Form change: `pass` per case, whether the first reply needed nothing (no schema retry, no correction turn), correction turns, replies that show an id (`f3`), op name, section tag or variable name, calls and latency. Create: routed to `forms-generate`, the expected tasks, a draft for each, labels in the language of the case. Answer: the fields are listed, the picked one is named as selected, nothing internal shows.
+
+`routing.json` `form` object (a case with it is a forms case): `gate` (the forms pre-check should open), `action`, `all`, `tasks` (what a `form` verdict should say), `workspace` (task whose form is open), `fields` (labels picked there), `selectedTask` (a User Task selected on the canvas), `hasForm`. `formEdit.json` `cases[].expect`: `kind` (`applied`, `clarify`, `unsupported`), `orNote`, `maxChanges`, `fields` (per field: `task`, `label` regex, `notLabel`, `required`, `fieldKind`, `email`, `options`, `after`, `showIf`), `changes`, `protected` (hand-written fields the call touched, which the app must report), `lang`. Each case also holds a `reference` reply.
+
+Without a key nothing calls a provider: the dataset loads, every base form validates, the forms pre-check is tested on `routing.json` (every form prompt opens or does not open the gate as its `form.gate` says, and no plain diagram prompt opens it, with or without a User Task selected), and the real transport and apply run on each case's `reference` reply, which must score as a pass. The transport and the scoring are also covered by `src/lib/forms/formEdit*.test.ts` and `src/lib/routing/formSignals.test.ts`. `routing.json` stays free of a `bpmn` prompt with a form term, because `formSignals.test.ts` expects none; the one such case ("add a user task to fill the leave form") is `route` in `formEdit.json`.

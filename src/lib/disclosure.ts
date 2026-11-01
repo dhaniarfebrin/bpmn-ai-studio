@@ -32,6 +32,9 @@ const DMN_TAG_WORDS: Record<string, string> = {
   CONTEXT: 'the screen',
 };
 
+// Tag of the form-edit requests. Square brackets only, never "(form)": that reads as ordinary prose.
+const FORM_TAG_WORDS: Record<string, string> = { FORM: 'the form' };
+
 // `addRule` reads as "add rule". Op names are camel case, so no ordinary word matches.
 const readableOp = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
@@ -40,6 +43,9 @@ const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)]
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
   [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION|SCREEN|FORMS)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
   [/[[［]\s*(DMN|DECISIONS|DECISION\s+STEPS|PROBLEMS|VARIABLES|CONTEXT)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase().replace(/\s+/g, ' ')]],
+  [/[[［]\s*FORM\s*[\]］]/gi, (_m) => FORM_TAG_WORDS.FORM],
+  [/\b(?:addField|updateField|changeKind|removeField|moveField|setCondition|updateForm)\b/g, (op) => readableOp(op)],
+  [/\bshowIf\b/g, 'show only when'],
   [/\b(?:add|rename|remove|set|update|move)(?:Decision|HitPolicy|InputData|Input|Output|Rule|Literal|Requirement)\b/g, (op) => readableOp(op)],
   [/\bdecisionId\b/g, 'decision'],
   [/\brequiredId\b/g, 'required item'],

@@ -8,7 +8,7 @@ import {
   saveManyForms,
   undoToFormSnapshot,
 } from '@/lib/forms/formStorage';
-import { generateForms, type FormProgress } from '@/lib/forms/formTransport';
+import { generateForms, type FormProgress, type FormsProposal } from '@/lib/forms/formTransport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { t } from '@/i18n';
 import { useFormsStore, type GenState } from './formsStore';
@@ -33,6 +33,21 @@ export interface StartOptions {
   model: string | undefined;
   lang: string;
   request?: string;
+  /** Aborting it cancels the generation, as `cancelGeneration` does. */
+  signal?: AbortSignal;
+  /** False when the caller already owns the Assistant's busy state (the chat request). Default: true. */
+  ownBusy?: boolean;
+}
+
+/**
+ * What a generation left behind. `order` is empty when nothing was proposed: refused, cancelled, failed, or no target.
+ * `error` is the friendly provider message of a failure (it also stays on the Form tab as `gen.error`).
+ */
+export interface GenerationResult {
+  order: string[];
+  failed: FormsProposal['failed'];
+  skipped: FormsProposal['skipped'];
+  error?: string;
 }
 
 function progressState(base: GenState, p: FormProgress): GenState {
@@ -54,18 +69,23 @@ export function targetsOf(graph: RichGraph, taskIds?: string[]): string[] {
   return ctx.taskIds.filter((id) => (!wanted || wanted.has(id)) && !stored[id]?.meta.locked);
 }
 
-export async function startGeneration(opts: StartOptions): Promise<void> {
-  if (controller) return;
+export async function startGeneration(opts: StartOptions): Promise<GenerationResult> {
+  const result: GenerationResult = { order: [], failed: [], skipped: [] };
+  if (controller) return result;
   const store = useFormsStore.getState();
   const targets = targetsOf(opts.graph, opts.taskIds);
   store.setReview(null);
   store.setNotice(null);
   if (targets.length === 0) {
     store.setNotice(t('forms.generate.allLocked'));
-    return;
+    return result;
   }
   const abort = new AbortController();
   controller = abort;
+  const ownBusy = opts.ownBusy ?? true;
+  const onExternalAbort = () => abort.abort();
+  if (opts.signal?.aborted) abort.abort();
+  else opts.signal?.addEventListener('abort', onExternalAbort, { once: true });
   let state: GenState = {
     taskIds: targets,
     phase: 'context',
@@ -76,7 +96,7 @@ export async function startGeneration(opts: StartOptions): Promise<void> {
     error: null,
   };
   store.setGen(state);
-  useAppStore.getState().setAssistantBusy(true);
+  if (ownBusy) useAppStore.getState().setAssistantBusy(true);
   try {
     const proposal = await generateForms(opts.graph, {
       taskIds: targets,
@@ -105,17 +125,23 @@ export async function startGeneration(opts: StartOptions): Promise<void> {
       issues: proposal.issues,
     });
     useFormsStore.getState().setGen(null);
+    result.order = proposal.results.map((r) => r.taskId);
+    result.failed = proposal.failed;
+    result.skipped = proposal.skipped;
   } catch (error) {
     if (abort.signal.aborted) useFormsStore.getState().setGen(null);
     else {
       const provider = useAppStore.getState().provider;
       const message = friendlyProviderError(error, getProviderDisplayName(provider));
       useFormsStore.getState().setGen({ ...state, error: message });
+      result.error = message;
     }
   } finally {
+    opts.signal?.removeEventListener('abort', onExternalAbort);
     controller = null;
-    useAppStore.getState().setAssistantBusy(false);
+    if (ownBusy) useAppStore.getState().setAssistantBusy(false);
   }
+  return result;
 }
 
 /** Saves the proposal as the forms, after a snapshot so "undo" can bring the old ones back. False when refused. */

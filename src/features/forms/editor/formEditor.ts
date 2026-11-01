@@ -64,6 +64,25 @@ export function runOp(
   return result;
 }
 
+/**
+ * A change made outside the editor (the chat) that is already written to storage: it becomes one undo step of the
+ * form, so the workspace Undo takes it back. Without a `before` (a new form) there is nothing to go back to.
+ */
+export function commitExternal(
+  taskId: string,
+  before: FormSpec | undefined,
+  after: FormSpec
+): void {
+  const store = useFormsStore.getState();
+  const known = store.histories[taskId];
+  const base = known && known.present === before ? known : before ? initHistory(before) : null;
+  store.setHistory(
+    taskId,
+    base ? historyReducer(base, { type: 'commit', spec: after }) : initHistory(after)
+  );
+  useFormsStore.setState({ forms: { ...useFormsStore.getState().forms, [taskId]: after } });
+}
+
 /** Steps of one change, applied in order on the result of the one before; the first refusal cancels all of them. */
 export function chain(
   steps: readonly ((spec: FormSpec) => OpResult)[]

@@ -435,9 +435,14 @@ export interface RouteContext {
   decisionNames: string[];
   /** What is selected in the Decisions workspace, as chip labels. */
   selected?: string[];
+  /** The form workspace: whether it is open, and the User Task whose form is shown. */
+  formWorkspace?: { open: boolean; task?: string };
+  /** Every User Task with the state of its form, as the user sees it. */
+  userTasks?: { name: string; form: 'form' | 'no form' | 'form, kept as it is' }[];
 }
 
 const MAX_ROUTE_DECISIONS = 20;
+const MAX_ROUTE_USER_TASKS = 30;
 const MAX_ROUTE_SELECTED = 5;
 
 const quoted = (names: string[]) => names.map((name) => `"${flat(name).replace(/"/g, "'").slice(0, 60)}"`).join('; ');
@@ -446,9 +451,25 @@ function routeContext(graph: RichGraphType | null, context: RouteContext): strin
   const names = context.decisionNames.filter((name) => flat(name));
   const lines = [
     `Decisions workspace: ${context.workspaceOpen ? 'open' : 'closed'}`,
+    ...(context.formWorkspace
+      ? [`Form workspace: ${context.formWorkspace.open ? `open${context.formWorkspace.task && flat(context.formWorkspace.task) ? `, form of ${quoted([context.formWorkspace.task])}` : ''}` : 'closed'}`]
+      : []),
     `Diagram: ${graph ? `${graph.elements.length} steps` : 'none yet'}`,
     `Decisions: ${names.length > 0 ? `${quoted(names.slice(0, MAX_ROUTE_DECISIONS))}${names.length > MAX_ROUTE_DECISIONS ? `; +${names.length - MAX_ROUTE_DECISIONS} more` : ''}` : 'none'}`,
   ];
+  if (context.userTasks) {
+    const tasks = context.userTasks.filter((task) => flat(task.name));
+    lines.push(
+      `User Tasks: ${
+        tasks.length > 0
+          ? `${tasks
+              .slice(0, MAX_ROUTE_USER_TASKS)
+              .map((task) => `${quoted([task.name])} (${task.form})`)
+              .join('; ')}${tasks.length > MAX_ROUTE_USER_TASKS ? `; +${tasks.length - MAX_ROUTE_USER_TASKS} more` : ''}`
+          : 'none'
+      }`,
+    );
+  }
   const selected = (context.selected ?? []).filter((label) => flat(label)).slice(0, MAX_ROUTE_SELECTED);
   if (selected.length > 0) lines.push(`Selected in the workspace: ${quoted(selected)}`);
   return `\n\n[CONTEXT]\n${lines.join('\n')}`;

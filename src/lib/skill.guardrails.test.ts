@@ -136,8 +136,11 @@ describe('forms and screen rules', () => {
     expect(explain).toContain('When [FORMS] is absent, you cannot see the forms');
   });
 
-  it('points to the exact UI names and never offers to change a form', () => {
-    expect(explain).toContain('You cannot create or change forms in this chat, so never offer to');
+  it('points to the exact UI names and says what the chat can do with forms', () => {
+    expect(explain).toContain('You do not change forms in an answer; never say you changed one');
+    expect(explain).toContain('create forms (a draft to review with Apply or Discard)');
+    expect(explain).toContain('change fields (applied at once; "Undo last AI forms" takes it back)');
+    expect(explain).not.toContain('You cannot create or change forms in this chat');
     for (const name of ['"Form" tab', '"Generate with AI"', '"Regenerate with AI"', '"Open form"'])
       expect(explain).toContain(name);
     expect(explain).not.toContain('Form Builder');
@@ -174,6 +177,24 @@ describe('forms and screen rules', () => {
   it('tells the router that form requests are "talk" unless they also change the diagram', () => {
     expect(skill.RICH_GRAPH_INTENT_PROMPT).toContain('A request to see, create, change or fill a User Task form or its fields is "talk"');
     expect(skill.RICH_GRAPH_INTENT_PROMPT).toContain('A request that also asks for a diagram change is "modify"');
+  });
+});
+
+describe('route prompt and forms', () => {
+  const route = skill.RICH_GRAPH_ROUTE_PROMPT;
+
+  it('adds the "form" kind with its action, tasks and all', () => {
+    expect(route).toContain('"kind":"bpmn"|"dmn"|"both"|"form"');
+    expect(route).toContain('"form":{"action":"create"|"change","tasks":["..."],"all":false}');
+    expect(route).toContain('- "form": the request creates, rewrites or changes the form of a User Task or its fields');
+    expect(route).toContain('When the form workspace is open, a request about fields, labels, options or "this field" is "form"');
+    expect(route).toContain('is "bpmn" even when it mentions a form');
+    expect(route).toContain('"action" is "create" when the user asks to make, generate, write or rewrite whole forms');
+  });
+
+  it('keeps only questions about forms as "talk"', () => {
+    expect(route).toContain('A question about a form or its fields is "talk"');
+    expect(route).not.toContain('A request about a form is "talk"');
   });
 });
 
@@ -255,11 +276,15 @@ describe('product facts match the app', () => {
     expect(facts).not.toContain('forms are not available');
   });
 
-  it('names the forms controls as the screen does and says the chat cannot change forms', () => {
+  it('names the forms controls as the screen does and says what the chat can do with forms', () => {
     for (const name of ['"form" tab', 'open form', 'generate with ai', 'keep as it is', 'undo last ai forms', 'walk through'])
       expect(facts).toContain(name);
     expect(facts).not.toContain('the form builder is');
-    expect(facts).toContain('cannot create or change forms itself');
+    expect(facts).not.toContain('cannot create or change forms itself');
+    expect(facts).toContain('the chat assistant can create forms for user tasks');
+    expect(facts).toContain('a change is applied at once');
+    expect(facts).toContain('"undo last ai forms" or undo in the form workspace');
+    expect(facts).toContain('a form marked "keep as it is" asks the user first');
   });
 
   it('describes User Task forms without internals', () => {

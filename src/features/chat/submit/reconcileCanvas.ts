@@ -31,6 +31,42 @@ function lockedNames(live: RichGraph, applied: RichGraph, stored: RichGraph): st
   ];
 }
 
+// BPMN XML cannot carry element attributes (assignee, inputs, ...), pool role or lane role and
+// responsibilities, so the re-imported canvas lacks them. Copy them by id from the stored graph
+// where the live item has none, so a hand move does not change what forms and chat see. The
+// condition stays the live one: it is in the XML.
+function carryHints(live: RichGraph, stored: RichGraph): RichGraph {
+  const elements = new Map(stored.elements.map((item) => [item.id, item]));
+  const pools = new Map((stored.pools ?? []).map((item) => [item.id, item]));
+  const lanes = new Map((stored.lanes ?? []).map((item) => [item.id, item]));
+  return {
+    ...live,
+    elements: live.elements.map((item) => {
+      const hints = { ...elements.get(item.id)?.attributes };
+      delete hints.condition;
+      return Object.keys(hints).length === 0
+        ? item
+        : { ...item, attributes: { ...hints, ...item.attributes } };
+    }),
+    pools: live.pools?.map((item) => {
+      const role = pools.get(item.id)?.role;
+      return item.role !== undefined || role === undefined ? item : { ...item, role };
+    }),
+    lanes: live.lanes?.map((item) => {
+      const from = lanes.get(item.id);
+      const role = item.role ?? from?.role;
+      const responsibilities = item.responsibilities ?? from?.responsibilities;
+      return role === item.role && responsibilities === item.responsibilities
+        ? item
+        : {
+            ...item,
+            ...(role === undefined ? {} : { role }),
+            ...(responsibilities === undefined ? {} : { responsibilities }),
+          };
+    }),
+  };
+}
+
 // Manual canvas edits exist only as XML. Re-import the live canvas so the
 // model edits what the user sees, and so a later save keeps those edits.
 // Returns the graph the model should edit (the stored one when in sync).
@@ -45,7 +81,7 @@ export async function reconcileCanvas(
     if (liveXml && liveXml !== applied.xml()) {
       try {
         const live = await importBpmnXml(liveXml, 'canvas.bpmn');
-        const aligned = alignContainerIds(live.graph, richGraph);
+        const aligned = carryHints(alignContainerIds(live.graph, richGraph), richGraph);
         // The live canvas carries no edit history; keep the stored one.
         const locked = lockedNames(aligned, applied.graph() ?? richGraph, richGraph);
         baseGraph = {

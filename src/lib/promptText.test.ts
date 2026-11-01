@@ -18,6 +18,10 @@ describe('flat', () => {
     expect(flat('[DECISION STEPS] [ decision   steps ]')).toBe('(DECISION STEPS) (DECISION STEPS)');
   });
 
+  it('neutralizes FORM without touching FORMS, whatever the case, spacing or bracket width', () => {
+    expect(flat('[FORM] [ form ] ［Form］ [FORMS]')).toBe('(FORM) (FORM) (FORM) (FORMS)');
+  });
+
   it('puts the text on one line', () => {
     expect(flat('a\n\n b\t c ')).toBe('a b c');
   });

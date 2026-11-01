@@ -87,6 +87,85 @@ describe('startGeneration', () => {
     expect(isGenerating()).toBe(false);
   });
 
+  it('returns the order, failed and skipped tasks of the proposal', async () => {
+    vi.mocked(generateForms).mockResolvedValue({
+      ...proposalFor(['t_form']),
+      failed: [{ taskId: 't_hr', reason: 'truncated' }],
+    });
+    const result = await startGeneration({ graph, model: 'm', lang: 'en' });
+    expect(result.order).toEqual(['t_form']);
+    expect(result.failed).toHaveLength(1);
+    expect(result.error).toBeUndefined();
+  });
+
+  it('returns the friendly error and an empty order on failure', async () => {
+    vi.mocked(generateForms).mockRejectedValue(new Error('boom'));
+    const result = await startGeneration({ graph, model: 'm', lang: 'en' });
+    expect(result).toMatchObject({ order: [], error: 'boom' });
+  });
+
+  it('returns an empty result while another generation runs and when every form is locked', async () => {
+    saveForm(createFormSpec('t_form', { meta: { locked: true } }));
+    const locked = await startGeneration({ graph, taskIds: ['t_form'], model: 'm', lang: 'en' });
+    expect(locked).toEqual({ order: [], failed: [], skipped: [] });
+  });
+
+  it('keeps assistantBusy as the caller set it with ownBusy false, on success and on failure', async () => {
+    useAppStore.setState({ assistantBusy: true });
+    const seen: boolean[] = [];
+    vi.mocked(generateForms).mockImplementation(async () => {
+      seen.push(useAppStore.getState().assistantBusy);
+      return proposalFor(['t_form']);
+    });
+    await startGeneration({ graph, model: 'm', lang: 'en', ownBusy: false });
+    expect(seen).toEqual([true]);
+    expect(useAppStore.getState().assistantBusy).toBe(true);
+    vi.mocked(generateForms).mockRejectedValue(new Error('boom'));
+    await startGeneration({ graph, model: 'm', lang: 'en', ownBusy: false });
+    expect(useAppStore.getState().assistantBusy).toBe(true);
+  });
+
+  it('does not set assistantBusy itself with ownBusy false', async () => {
+    const seen: boolean[] = [];
+    vi.mocked(generateForms).mockImplementation(async () => {
+      seen.push(useAppStore.getState().assistantBusy);
+      return proposalFor(['t_form']);
+    });
+    await startGeneration({ graph, model: 'm', lang: 'en', ownBusy: false });
+    expect(seen).toEqual([false]);
+  });
+
+  it('cancels when the caller signal aborts, and leaves the listener off afterwards', async () => {
+    vi.mocked(generateForms).mockImplementation(
+      (_graph, opts) =>
+        new Promise((_resolve, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject(new Error('Request aborted.')));
+        })
+    );
+    const outer = new AbortController();
+    const running = startGeneration({ graph, model: 'm', lang: 'en', signal: outer.signal });
+    outer.abort();
+    const result = await running;
+    expect(result.order).toEqual([]);
+    expect(result.error).toBeUndefined();
+    expect(useFormsStore.getState().gen).toBeNull();
+    expect(isGenerating()).toBe(false);
+  });
+
+  it('does not call the model for a signal that is already aborted', async () => {
+    vi.mocked(generateForms).mockImplementation(
+      (_graph, opts) =>
+        new Promise((_resolve, reject) => {
+          if (opts?.signal?.aborted) reject(new Error('Request aborted.'));
+        })
+    );
+    const outer = new AbortController();
+    outer.abort();
+    const result = await startGeneration({ graph, model: 'm', lang: 'en', signal: outer.signal });
+    expect(result.order).toEqual([]);
+    expect(useFormsStore.getState().gen).toBeNull();
+  });
+
   it('asks only for the tasks without a locked form', () => {
     saveForm(createFormSpec('t_review', { meta: { locked: true } }));
     expect(targetsOf(graph)).toEqual(['t_form', 't_hr']);

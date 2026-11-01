@@ -9,9 +9,13 @@ import {
   routeModelRequest,
 } from '@/lib/llmTransport';
 import { DmnChangeError, dmnChangeMessage } from '@/lib/dmn/dmnChangeError';
-import { ROUTE_FALLBACK, shouldRoute, type RouteDecision, type RouteKind } from '@/lib/routing/routeRequest';
+import { ROUTE_FALLBACK, shouldRoute, type RouteDecision, type RouteForm, type RouteKind } from '@/lib/routing/routeRequest';
+import { formSignals } from '@/lib/routing/formSignals';
 import { scrubReply } from '@/lib/disclosure';
 import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
+import { buildFormContext, type TaskContext } from '@/lib/forms/formContext';
+import { FormChangeError, formChangeMessage } from '@/lib/forms/formEditError';
+import type { EditTarget } from '@/lib/forms/formEditApply';
 import { screenBlock } from '@/lib/screenContext';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
@@ -31,7 +35,8 @@ import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
 import { t } from '@/i18n';
-import type { ChatDecisions, ChatScreen, ModelOutcome, SubmitContext } from './types';
+import { resolveFormTargets } from './formTargets';
+import type { ChatDecisions, ChatForms, ChatScreen, ModelOutcome, SubmitContext } from './types';
 
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
@@ -181,25 +186,38 @@ function screenContext(
   screen: ChatScreen | undefined,
   selection: ResolvedSelection | undefined,
   prompt: string,
+  forms: ChatForms | undefined,
 ): string {
   if (!graph || !screen) return '';
   return [
     screenBlock({ graph, diagramName: screen.diagramName, warnings: screen.warnings }),
-    formsChatBlock({ graph, stored: screen.forms, reviewIds: screen.reviewIds, selection, prompt }),
+    formsChatBlock({
+      graph,
+      stored: screen.forms,
+      reviewIds: screen.reviewIds,
+      selection,
+      focus: forms && { taskId: forms.openTaskId, fieldIds: forms.fieldIds },
+      prompt,
+    }),
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
 const BRT = 'bpmn:BusinessRuleTask';
+const USER_TASK = 'bpmn:UserTask';
 
-// The Business Rule Tasks among the selected canvas items.
-function selectedBrtIds(graph: RichGraph | null, selection: ResolvedSelection | undefined): string[] {
+// The elements of one type among the selected canvas items.
+function selectedIdsOfType(graph: RichGraph | null, selection: ResolvedSelection | undefined, type: string): string[] {
   if (!graph) return [];
   return (selection?.refs ?? []).flatMap((ref) =>
-    ref.kind === 'element' && graph.elements.find((element) => element.id === ref.id)?.type === BRT ? [ref.id] : [],
+    ref.kind === 'element' && graph.elements.find((element) => element.id === ref.id)?.type === type ? [ref.id] : [],
   );
 }
+
+// The Business Rule Tasks among the selected canvas items.
+const selectedBrtIds = (graph: RichGraph | null, selection: ResolvedSelection | undefined) =>
+  selectedIdsOfType(graph, selection, BRT);
 
 // The [DECISIONS] block of an answer call. Best-effort: an unreadable file means an answer without the block.
 async function decisionsContext(decisions: ChatDecisions | undefined, prompt: string): Promise<string> {
@@ -280,6 +298,107 @@ export async function changeDecisionsOutcome(
   return { kind: 'decisions', result, ...(brtId ? { brtId } : {}), ...(steps.length > 0 ? { steps } : {}) };
 }
 
+// One request changes at most this many forms, and the forms it sends stay under this size.
+const MAX_CHANGE_FORMS = 5;
+const MAX_CHANGE_CHARS = 12000;
+
+/**
+ * A request the router read as a form request to carry out: which User Tasks (by code), then either whole forms (a
+ * draft for review, written by the caller) or one model call that changes fields. Applies nothing. Null when it cannot
+ * be a form request (no diagram, no User Task, no task to name): the answer call takes it.
+ */
+async function formsOutcome(
+  ctx: SubmitContext,
+  {
+    prompt,
+    history,
+    baseGraph,
+    selection,
+    screen,
+    forms,
+    route,
+    tasks,
+  }: {
+    prompt: string;
+    history: string[];
+    baseGraph: RichGraph | null;
+    selection: ResolvedSelection | undefined;
+    screen: ChatScreen | undefined;
+    forms: ChatForms | undefined;
+    route: RouteForm;
+    tasks: TaskContext[];
+  },
+): Promise<ModelOutcome | null> {
+  if (!baseGraph || tasks.length === 0) return null;
+  // A draft waits for Apply or Discard: neither a new draft nor a change may land on top of it.
+  const pending = screen?.reviewIds[0];
+  if (pending) return { kind: 'forms-blocked', text: t('forms.chat.reviewPending'), openForm: pending, review: true };
+  const stored = screen?.forms.forms ?? {};
+  const targets = resolveFormTargets({
+    tasks,
+    stored,
+    prompt,
+    route,
+    selectedTaskIds: selectedIdsOfType(baseGraph, selection, USER_TASK),
+    workspace: forms,
+  });
+  if (targets.kind === 'clarify') {
+    return targets.options.length > 0 ? { kind: 'clarify', question: t('forms.chat.whichTask'), options: targets.options } : null;
+  }
+  if (route.action === 'create') return { kind: 'forms-generate', taskIds: targets.taskIds, request: prompt };
+
+  if (targets.taskIds.length > MAX_CHANGE_FORMS) return { kind: 'forms-blocked', text: t('forms.chat.tooMany') };
+  const editTargets: EditTarget[] = targets.taskIds.flatMap((id) => {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return [];
+    return [{ taskId: id, task: task.name, ...(task.lane ? { lane: task.lane } : {}), ...(stored[id] ? { form: stored[id] } : {}) }];
+  });
+  const taskNames = Object.fromEntries(tasks.map((task) => [task.id, task.name]));
+  const [{ changeForms, formEditView }, { buildAliases }] = await Promise.all([
+    import('@/lib/forms/formEditTransport'),
+    import('@/lib/forms/formEditApply'),
+  ]);
+  if (formEditView(editTargets, buildAliases(editTargets), taskNames).length > MAX_CHANGE_CHARS) {
+    return { kind: 'forms-blocked', text: t('forms.chat.tooMany') };
+  }
+  // A form the user keeps as it is changes only when they say so.
+  const locked = editTargets.filter((target) => target.form?.meta.locked);
+  if (locked.length > 0) {
+    const ok = await ctx.requestConfirmation({
+      title: t('forms.chat.lockedConfirm.title'),
+      description: t('forms.chat.lockedConfirm.body', { tasks: locked.map((target) => target.task).join(', ') }),
+      confirmLabel: t('forms.chat.lockedConfirm.confirm'),
+      cancelLabel: t('forms.chat.lockedConfirm.cancel'),
+    });
+    if (ctx.signal.aborted) return { kind: 'cancelled' };
+    if (!ok) return { kind: 'forms-blocked', text: t('forms.chat.keptLocked') };
+  }
+
+  let result: Awaited<ReturnType<typeof changeForms>>;
+  try {
+    result = await changeForms({
+      targets: editTargets,
+      taskNames,
+      request: prompt,
+      selection: forms?.fieldIds,
+      focusTaskId: forms?.openTaskId,
+      history,
+      ctx: buildFormContext(baseGraph),
+      otherForms: Object.values(stored).filter((form) => !targets.taskIds.includes(form.taskId)),
+      model: ctx.model,
+      signal: ctx.signal,
+      onProgress: ctx.onProgress,
+    });
+  } catch (err) {
+    if (err instanceof FormChangeError) throw new Error(formChangeMessage(err), { cause: err });
+    throw err;
+  }
+  if (ctx.signal.aborted) return { kind: 'cancelled' };
+  if (result.kind === 'clarify') return { kind: 'clarify', question: result.question, options: result.options };
+  if (result.kind === 'unsupported') return { kind: 'answer', text: result.reason };
+  return { kind: 'forms-change', result, targets: editTargets };
+}
+
 // All model calls for one prompt: image draft, question answer, or
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
@@ -304,6 +423,7 @@ async function runModelRaw(
     screen,
     decisions,
     decisionSteps,
+    forms,
   }: {
     prompt: string;
     image: ImageAttachment | null;
@@ -318,6 +438,8 @@ async function runModelRaw(
     decisions?: ChatDecisions;
     // The offer card's retry: these decisions are written now, with no router call and no diagram edit.
     decisionSteps?: RouteDecision[];
+    // The form workspace while it is open: the router, the answer call and the form change read it.
+    forms?: ChatForms;
   },
 ): Promise<ModelOutcome> {
   // Engine data an earlier, unapplied edit dropped is not this edit's to report.
@@ -335,9 +457,12 @@ async function runModelRaw(
   // edit commands keep their single model call.
   const questionShaped = looksLikeQuestion(prompt, baseGraph !== null);
   const brtIds = selectedBrtIds(baseGraph, selection);
+  let userTasks: TaskContext[] | undefined;
+  const tasksOf = () => (userTasks ??= baseGraph ? buildFormContext(baseGraph).tasks : []);
   let intent: 'modify' | 'talk' = 'modify';
   let kind: RouteKind = 'bpmn';
   let steps: RouteDecision[] = [];
+  let formRoute: RouteForm | undefined;
   let routed = false;
   if (
     shouldRoute({
@@ -346,16 +471,25 @@ async function runModelRaw(
       selectionHasBrt: brtIds.length > 0,
       hasDecisions: Boolean(decisions?.xml),
       questionShaped,
+      formWorkspaceOpen: forms !== undefined,
+      formFieldsSelected: (forms?.fieldIds.length ?? 0) > 0,
+      formSignal: formSignals(prompt, { userTaskSelected: selectedIdsOfType(baseGraph, selection, USER_TASK).length > 0 }).hit,
     })
   ) {
     try {
+      const stored = screen?.forms.forms ?? {};
       const route = await routeModelRequest(
         prompt,
         baseGraph,
         {
           workspaceOpen: decisions?.workspaceOpen ?? false,
           decisionNames: decisions?.names ?? [],
-          selected: decisions?.workspaceOpen ? decisions.selectedLabels : [],
+          selected: decisions?.workspaceOpen ? decisions.selectedLabels : (forms?.fieldLabels ?? []),
+          formWorkspace: { open: forms !== undefined, task: tasksOf().find((task) => task.id === forms?.openTaskId)?.name },
+          userTasks: tasksOf().map((task) => ({
+            name: task.name,
+            form: stored[task.id] ? (stored[task.id]!.meta.locked ? 'form, kept as it is' : 'form') : 'no form',
+          })),
         },
         ctx.model,
         {
@@ -369,6 +503,7 @@ async function runModelRaw(
         routed = true;
         ({ intent, kind } = route);
         steps = usableSteps(baseGraph, route.decisions);
+        formRoute = route.form;
       }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
@@ -390,12 +525,18 @@ async function runModelRaw(
       // Router failure must not block the edit path.
     }
   }
+  if (intent === 'modify' && kind === 'form' && formRoute) {
+    const outcome = await formsOutcome(ctx, { prompt, history, baseGraph, selection, screen, forms, route: formRoute, tasks: tasksOf() });
+    if (outcome) return outcome;
+    // No diagram, no User Task or no task to name: nothing to change, so the answer call says so.
+    intent = 'talk';
+  }
   if (intent === 'talk') {
     const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       history,
       selection,
-      context: [screenContext(baseGraph, screen, selection, prompt), await decisionsContext(decisions, prompt)]
+      context: [screenContext(baseGraph, screen, selection, prompt, forms), await decisionsContext(decisions, prompt)]
         .filter(Boolean)
         .join('\n\n'),
     });

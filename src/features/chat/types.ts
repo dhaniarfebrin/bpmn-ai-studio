@@ -15,6 +15,10 @@ export type ChatMessage = {
   selection?: string[];
   // An assistant reply about decisions: the decision the "View table" button opens.
   openDecision?: string;
+  // An assistant reply about forms: the task whose form the "Open form" button opens in the workspace. With
+  // `openFormReview` the button is "Review" (the AI draft of that task waits for Apply or Discard).
+  openForm?: string;
+  openFormReview?: boolean;
 };
 
 
