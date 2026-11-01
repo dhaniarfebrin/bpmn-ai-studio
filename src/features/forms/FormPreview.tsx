@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { hiddenFieldIds, type FormValue, type FormValues } from '@/lib/forms/formConditions';
 import type { Field, FormSpec } from '@/lib/forms/formSpec';
+import { countFields } from '@/lib/forms/formChatContext';
 import { t, useT } from '@/i18n';
 import { FieldView } from './FormFields';
 import {
@@ -99,7 +100,7 @@ export function FormPreview({
     setSent(false);
   };
 
-  const count = form.fields.filter(isInput).length;
+  const count = countFields(form);
   return (
     <form
       ref={rootRef}

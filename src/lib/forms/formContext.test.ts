@@ -155,6 +155,19 @@ describe('contextHash', () => {
       expect(contextHash(ctx, id)).toBe(contextHash(base(), id));
   });
 
+  it('changes when the hints the canvas cannot carry (assignee, lane role) are dropped', () => {
+    const hinted = chain();
+    hinted.elements.find((e) => e.id === 'b')!.attributes = { assignee: 'Dewi' };
+    hinted.lanes = [{ id: 'l1', name: 'Lane', order: 0, role: 'Clerk' }];
+    hinted.elements.find((e) => e.id === 'b')!.laneId = 'l1';
+    const bare = structuredClone(hinted);
+    bare.elements.find((e) => e.id === 'b')!.attributes = undefined;
+    delete bare.lanes![0].role;
+    expect(contextHash(buildFormContext(bare), 'b')).not.toBe(
+      contextHash(buildFormContext(hinted), 'b')
+    );
+  });
+
   it('changes for the task and the tasks after it when the task is renamed', () => {
     const g = chain();
     g.elements.find((e) => e.id === 'b')!.name = 'B renamed';

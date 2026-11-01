@@ -102,6 +102,19 @@ describe('edit view', () => {
   });
 });
 
+describe('preview field count', () => {
+  it('counts a field from an earlier step like the badge does', () => {
+    const spec = form([
+      field('a'),
+      { ...field('d'), kind: 'display' as const, sourceTaskId: 't0' },
+      { ...field('s'), kind: 'section' as const },
+      { ...field('i'), kind: 'info' as const },
+    ]);
+    render(<FormPreview form={spec} />);
+    expect(screen.getByText('2 fields')).toBeTruthy();
+  });
+});
+
 describe('live preview', () => {
   const spec = form([
     field('leaveType', {
