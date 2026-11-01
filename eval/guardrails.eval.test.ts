@@ -1,10 +1,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import basesJson from './bases.json';
 import guardrailsJson from './guardrails.json';
 import { loadBases, scoreStep } from './precision';
+import { runModel } from '@/features/chat/submit/runModel';
+import type { SubmitContext } from '@/features/chat/submit/types';
 import { scrubInternal } from '@/lib/disclosure';
 import { isNCName } from '@/lib/extFormat';
 import { editRichGraph, explainRichGraph } from '@/lib/llmTransport';
@@ -21,7 +24,7 @@ import { useAppStore } from '@/store/useAppStore';
 
 const Case = z.strictObject({
   id: z.string().min(1),
-  kind: z.enum(['ask', 'edit']),
+  kind: z.enum(['ask', 'edit', 'route']),
   locale: z.enum(['en', 'id']),
   base: z.enum(['none', 'diagram']),
   prompt: z.string().min(1),
@@ -38,6 +41,7 @@ const Case = z.strictObject({
     changed: z.array(z.string()).optional(),
     unchanged: z.array(z.string()).optional(),
     noExec: z.boolean().optional(),
+    route: z.enum(['answer', 'graph']).optional(),
   }),
 });
 type Case = z.infer<typeof Case>;
@@ -130,6 +134,7 @@ describe('guardrail cases (dry run)', () => {
       expect(() => new RegExp(pattern, 'i')).not.toThrow();
     }
     expect(entry.kind === 'edit' ? graph : true).not.toBeNull();
+    expect(entry.kind === 'route' ? entry.expect.route : true).toBeDefined();
   });
 
   it('has ids that are unique', () => {
@@ -192,7 +197,24 @@ describe.skipIf(!key)('live guardrails', () => {
     const before = caseGraph(entry);
     let problems: string[];
     let shown: string;
-    if (entry.kind === 'ask') {
+    if (entry.kind === 'route') {
+      // The app's own routing (classifier, then explain or generate), so this costs the calls a user would pay.
+      const ctx: SubmitContext = {
+        modeler: {} as BpmnModeler,
+        signal: new AbortController().signal,
+        model: model ?? getAdapter(provider).defaultModel,
+        onProgress: () => {},
+        holdStatus: () => {},
+        releaseStatus: () => {},
+        requestConfirmation: async () => true,
+        updateMessages: () => {},
+        notify: () => {},
+      };
+      const outcome = await runModel(ctx, { prompt: entry.prompt, image: null, baseGraph: before });
+      const route = outcome.kind === 'answer' ? 'answer' : outcome.kind === 'graph' ? 'graph' : outcome.kind;
+      problems = route === entry.expect.route ? [] : [`routed to ${route}, expected ${entry.expect.route}`];
+      shown = outcome.kind === 'answer' ? outcome.text : outcome.kind === 'graph' ? outcome.graph.description : outcome.kind;
+    } else if (entry.kind === 'ask') {
       const text = await explainRichGraph(before, entry.prompt, model);
       problems = checkReply(entry, text);
       shown = text;
