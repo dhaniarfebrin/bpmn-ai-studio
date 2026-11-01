@@ -488,6 +488,26 @@ const server = http.createServer(async (req, res) => {
       }));
       return;
     }
+    // F1b: "rename this to X" is about the first `element` line of [SELECTION]. Without one it asks which step.
+    const renameThis = req.match(/^rename this to (.+)$/);
+    if (renameThis && state?.elements) {
+      const at = user.lastIndexOf('\n\n[SELECTION]\n');
+      const block = at < 0 ? '' : user.slice(at, user.lastIndexOf('\n\n[REQ]'));
+      const line = block.split('\n').find((entry) => /^- element \S+ /.test(entry));
+      if (line) {
+        const id = line.split(' ')[2];
+        send(res, JSON.stringify({
+          description: `Renamed the selected step to ${renameThis[1]}.`,
+          ops: [{ kind: 'update-element', id, patch: { name: renameThis[1] } }],
+        }));
+      } else {
+        const steps = state.elements.filter((element) => element.type.endsWith('Task')).slice(0, 4);
+        send(res, JSON.stringify({
+          clarify: { question: 'Which step should I rename?', options: steps.map((element) => element.name) },
+        }));
+      }
+      return;
+    }
     const poolRename = req.match(/^rename the pool to (.+?)(?: — (.+))?$/);
     if (poolRename && state?.pools?.length) {
       const [, name, picked] = poolRename;

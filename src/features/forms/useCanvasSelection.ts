@@ -1,55 +1,21 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
-import { useAppStore } from '@/store/useAppStore';
+import { useCanvasSelectionList } from '@/features/bpmn/useCanvasSelection';
 
 export interface CanvasSelection {
   id: string;
   type: string;
 }
 
-type Bus = {
-  on: (event: string, cb: () => void) => void;
-  off: (event: string, cb: () => void) => void;
-};
 type Registry = { get: (id: string) => unknown };
-type Selection = { get: () => { id: string; type: string }[]; select: (el: unknown) => void };
+type Selection = { select: (el: unknown) => void };
 
-/**
- * The element selected on the diagram (the first, when several are). Rebinds when the modeler is replaced: a
- * target change imports the graph again, so the graph in the store is the signal. A minimal stand-in for the shared
- * selection hook of the v2 work; unify the two when that lands.
- */
+/** The first item selected on the diagram, from the shared selection hook of the canvas. */
 export function useCanvasSelection(): CanvasSelection | null {
-  const { getModeler, canvasReady } = useBpmnModeler();
-  const graph = useAppStore((s) => s.richGraph);
-  const subscribe = useCallback(
-    (notify: () => void) => {
-      const modeler = getModeler();
-      if (!modeler) return () => {};
-      const bus = modeler.get<Bus>('eventBus');
-      bus.on('selection.changed', notify);
-      bus.on('import.done', notify);
-      return () => {
-        bus.off('selection.changed', notify);
-        bus.off('import.done', notify);
-      };
-    },
-    // `canvasReady` and `graph` mark a possibly new modeler: they are not read, they only force a rebind.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [getModeler, canvasReady, graph]
-  );
-  const read = (): string => {
-    try {
-      const el = getModeler()?.get<Selection>('selection').get()[0];
-      return el ? `${el.id}\n${el.type}` : '';
-    } catch {
-      return '';
-    }
-  };
-  const snapshot = useSyncExternalStore(subscribe, read);
-  if (!snapshot) return null;
-  const [id, type] = snapshot.split('\n');
-  return { id, type };
+  const first = useCanvasSelectionList()[0];
+  const id = first?.id;
+  const type = first?.type;
+  return useMemo(() => (id === undefined || type === undefined ? null : { id, type }), [id, type]);
 }
 
 /** Selects a task on the diagram so the Properties card follows it. */

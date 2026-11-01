@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
 import { ChangeList } from './ChangeList';
 import { SparkIcon } from './SparkIcon';
+import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
 
 interface ChatMessagesAreaProps {
@@ -88,6 +89,25 @@ export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef
                     <span className="sr-only">{t('chat.you')}</span>
                     <p className="whitespace-pre-wrap break-words">{message.display}</p>
                   </div>
+                  {message.selection && message.selection.length > 0 && (
+                    <p
+                      className="flex max-w-[86%] flex-wrap justify-end gap-1 text-xs text-slate-500"
+                      title={message.selection.join(', ')}
+                      data-testid="message-selection"
+                    >
+                      <span className="sr-only">{t('chat.selection.label')}</span>
+                      {message.selection.slice(0, MAX_SELECTION_CHIPS).map((label, labelIndex) => (
+                        <span key={labelIndex} className="max-w-full truncate rounded-full bg-surface-3 px-2 py-0.5">
+                          {label}
+                        </span>
+                      ))}
+                      {message.selection.length > MAX_SELECTION_CHIPS && (
+                        <span className="rounded-full bg-surface-3 px-2 py-0.5">
+                          {t('chat.selection.more', { n: message.selection.length - MAX_SELECTION_CHIPS })}
+                        </span>
+                      )}
+                    </p>
+                  )}
                   {message.cancelled && (
                     <p className="flex items-center gap-1.5 text-xs text-slate-500">
                       <Ban aria-hidden="true" className="h-3.5 w-3.5" />

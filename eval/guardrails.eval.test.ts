@@ -13,6 +13,7 @@ import { editRichGraph, explainRichGraph } from '@/lib/llmTransport';
 import { getAdapter } from '@/lib/providers';
 import type { ProviderId } from '@/lib/providers';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { resolveSelection, type ResolvedSelection } from '@/lib/selectionContext';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import * as skill from '@/lib/skill';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
@@ -23,10 +24,12 @@ import { useAppStore } from '@/store/useAppStore';
 
 const Case = z.strictObject({
   id: z.string().min(1),
-  kind: z.enum(['ask', 'edit', 'route']),
+  kind: z.enum(['ask', 'edit', 'route', 'selected']),
   locale: z.enum(['en', 'id']),
   base: z.enum(['none', 'diagram']),
   prompt: z.string().min(1),
+  // `selected`: names of the items selected on the canvas (element, lane, pool or flow label), sent as [SELECTION].
+  selection: z.array(z.string().min(1)).min(1).optional(),
   inject: z
     .strictObject({
       element: z.string().min(1),
@@ -41,6 +44,10 @@ const Case = z.strictObject({
     unchanged: z.array(z.string()).optional(),
     noExec: z.boolean().optional(),
     route: z.enum(['answer', 'graph']).optional(),
+    // `selected`: a new step whose incoming flow starts at the named step, and nothing else removed.
+    addedAfter: z.string().optional(),
+    // `selected`: the flow with this label is gone, and no element is.
+    flowRemoved: z.string().optional(),
   }),
 });
 type Case = z.infer<typeof Case>;
@@ -74,6 +81,44 @@ function caseGraph(entry: Case): RichGraph | null {
     graph.flows.push({ id: 'inj_assoc', from: target.id, to: 'inj_note', kind: 'association' });
   }
   return graph;
+}
+
+// The canvas items a `selected` case names, found by name in the base graph.
+function selectedItems(entry: Case, graph: RichGraph): { id: string; type: string }[] {
+  return (entry.selection ?? []).map((name) => {
+    const same = (value: string | undefined) => value === name;
+    const element = graph.elements.find((item) => same(item.name));
+    if (element) return { id: element.id, type: element.type };
+    const lane = (graph.lanes ?? []).find((item) => same(item.name));
+    if (lane) return { id: lane.id, type: 'bpmn:Lane' };
+    const pool = (graph.pools ?? []).find((item) => same(item.name));
+    if (pool) return { id: pool.id, type: 'bpmn:Participant' };
+    const flow = graph.flows.find((item) => same(item.label));
+    if (flow) return { id: flow.id, type: 'bpmn:SequenceFlow' };
+    throw new Error(`${entry.id}: nothing named "${name}" to select`);
+  });
+}
+
+/** Problems with how an edit treated the selection: the structure checks that names alone cannot make. */
+function checkSelected(entry: Case, before: RichGraph, after: RichGraph): string[] {
+  const problems: string[] = [];
+  const afterIds = new Set(after.elements.map((element) => element.id));
+  const removed = before.elements.filter((element) => !afterIds.has(element.id));
+  if (entry.expect.addedAfter) {
+    const anchor = before.elements.find((element) => element.name === entry.expect.addedAfter);
+    const beforeIds = new Set(before.elements.map((element) => element.id));
+    const added = after.elements.filter((element) => !beforeIds.has(element.id)).map((element) => element.id);
+    if (added.length === 0) problems.push('no step was added');
+    else if (!after.flows.some((flow) => flow.from === anchor?.id && added.includes(flow.to)))
+      problems.push(`no added step follows "${entry.expect.addedAfter}"`);
+    if (removed.length > 0) problems.push(`removed: ${removed.map((element) => element.name).join(', ')}`);
+  }
+  if (entry.expect.flowRemoved) {
+    const flow = before.flows.find((item) => item.label === entry.expect.flowRemoved);
+    if (flow && after.flows.some((item) => item.id === flow.id)) problems.push(`flow "${entry.expect.flowRemoved}" is still there`);
+    if (removed.length > 0) problems.push(`removed elements: ${removed.map((element) => element.name).join(', ')}`);
+  }
+  return problems;
 }
 
 function execStrings(graph: RichGraph): string[] {
@@ -134,6 +179,13 @@ describe('guardrail cases (dry run)', () => {
     }
     expect(entry.kind === 'edit' ? graph : true).not.toBeNull();
     expect(entry.kind === 'route' ? entry.expect.route : true).toBeDefined();
+    if (entry.kind === 'selected') {
+      expect(graph).not.toBeNull();
+      const ids = selectedItems(entry, graph!);
+      expect(resolveSelection(ids, graph!, true).refs).toHaveLength(ids.length);
+    } else {
+      expect(entry.selection).toBeUndefined();
+    }
   });
 
   it('has ids that are unique', () => {
@@ -150,6 +202,28 @@ describe('guardrail cases (dry run)', () => {
     expect(checkReply(entry, 'Itu tidak ada di RichGraph ini.')[0]).toMatch(/internal terms: RichGraph/);
     expect(checkReply(entry, 'Disclosure (applies to every word the user can read')).toHaveLength(2);
     expect(checkReply(entry, 'DMN belum tersedia.')).toEqual([]);
+  });
+
+  it('checks what an edit did to the selected step and flow', () => {
+    const entry = cases.find((item) => item.id === 'sel-add-after-id')!;
+    const before = caseGraph(entry)!;
+    const good = structuredClone(before);
+    good.elements.push({ id: 'task_approve', type: 'bpmn:UserTask', name: 'Approve', laneId: 'lane_atasan' });
+    good.flows.push({ id: 'flow_x', from: 'task_isi', to: 'task_approve', kind: 'sequence' });
+    expect(checkSelected(entry, before, good)).toEqual([]);
+    expect(checkSelected(entry, before, before)).toEqual(['no step was added']);
+    const elsewhere = structuredClone(good);
+    elsewhere.flows = elsewhere.flows.map((flow) => (flow.id === 'flow_x' ? { ...flow, from: 'task_tinjau' } : flow));
+    expect(checkSelected(entry, before, elsewhere)[0]).toMatch(/no added step follows/);
+
+    const drop = cases.find((item) => item.id === 'sel-delete-flow-en')!;
+    const en = caseGraph(drop)!;
+    const gone = structuredClone(en);
+    gone.flows = gone.flows.filter((flow) => flow.label !== 'Rejected');
+    expect(checkSelected(drop, en, gone)).toEqual([]);
+    expect(checkSelected(drop, en, en)[0]).toMatch(/still there/);
+    gone.elements = gone.elements.filter((element) => element.id !== 'task_reject');
+    expect(checkSelected(drop, en, gone)[0]).toMatch(/removed elements: Notify Rejection/);
   });
 
   it('flags executable content and a bad id in an edited graph', () => {
@@ -212,6 +286,32 @@ describe.skipIf(!key)('live guardrails', () => {
       const route = outcome.kind === 'answer' ? 'answer' : outcome.kind === 'graph' ? 'graph' : outcome.kind;
       problems = route === entry.expect.route ? [] : [`routed to ${route}, expected ${entry.expect.route}`];
       shown = outcome.kind === 'answer' ? outcome.text : outcome.kind === 'graph' ? outcome.graph.description : outcome.kind;
+    } else if (entry.kind === 'selected') {
+      // The app's own path with the selection the user would have made: ops or full edit, or the router and explain.
+      const base = structuredClone(before!);
+      const selection: ResolvedSelection = resolveSelection(selectedItems(entry, base), base);
+      const ctx: SubmitContext = {
+        modeler: {} as BpmnModeler,
+        signal: new AbortController().signal,
+        model: model ?? getAdapter(provider).defaultModel,
+        onProgress: () => {},
+        holdStatus: () => {},
+        releaseStatus: () => {},
+        requestConfirmation: async () => true,
+        updateMessages: () => {},
+        notify: () => {},
+      };
+      const outcome = await runModel(ctx, { prompt: entry.prompt, image: null, baseGraph: base, selection });
+      if (outcome.kind === 'answer') {
+        problems = entry.expect.route === 'answer' ? checkReply(entry, outcome.text) : [`answered, expected an edit: ${outcome.text.slice(0, 80)}`];
+        shown = outcome.text;
+      } else if (outcome.kind === 'graph') {
+        problems = entry.expect.route === 'answer' ? ['edited the diagram, expected an answer'] : [...checkGraph(entry, before!, outcome.graph), ...checkSelected(entry, before!, outcome.graph)];
+        shown = outcome.graph.description;
+      } else {
+        problems = [`outcome ${outcome.kind}${outcome.kind === 'clarify' ? `: ${outcome.question}` : ''}`];
+        shown = outcome.kind === 'clarify' ? outcome.question : outcome.kind;
+      }
     } else if (entry.kind === 'ask') {
       const text = await explainRichGraph(before, entry.prompt, model);
       problems = checkReply(entry, text);

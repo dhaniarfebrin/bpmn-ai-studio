@@ -1,4 +1,5 @@
 import { flat } from '@/lib/promptText';
+import { selectedSuffix } from '@/lib/selectionContext';
 import type { ChatMessage } from './types';
 
 // What the model sees of the conversation: `payload` lines, not what the user reads.
@@ -41,7 +42,8 @@ export function conversationLines(
     const isReply = chat[i].role === 'assistant';
     const limit = isReply && latestReply ? Math.min(LATEST_REPLY_CHARS, budget - 'Assistant: '.length - 1) : HISTORY_LINE_CHARS;
     if (isReply) latestReply = false;
-    const line = `${isReply ? 'Assistant' : 'User'}: ${cut(text, limit)}`;
+    const suffix = isReply ? '' : selectedSuffix(chat[i].selection);
+    const line = `${isReply ? 'Assistant' : 'User'}: ${cut(text, limit)}${suffix}`;
     const unanswered = !isReply && (i + 1 === end || chat[i + 1].role === 'user');
     const block = unanswered ? [line, `Assistant: ${NOT_DONE_PAYLOAD}`] : [line];
     const size = block.reduce((sum, entry) => sum + entry.length + 1, 0);

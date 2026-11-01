@@ -138,6 +138,8 @@ export function ChatWindow() {
           attachment={state.attachment}
           vision={state.vision}
           onAttach={actions.attachImage}
+          selection={hasGraph ? state.selection : []}
+          onDeselect={actions.deselect}
           onRemoveAttachment={actions.removeAttachment}
           error={state.error}
           renderError={state.renderError}

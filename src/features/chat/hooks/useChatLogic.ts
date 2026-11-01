@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
 import { friendlyProviderError } from '@/lib/providerErrors';
 import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
+import { useCanvasSelectionList, useSelectionActions } from '@/features/bpmn/useCanvasSelection';
+import { resolveSelection, selectionChips } from '@/lib/selectionContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { onTabStale } from '@/lib/workspace';
 import type { ChatMessage, CompletionNotice } from '../types';
@@ -89,10 +91,15 @@ export function useChatLogic() {
     setPlaceholderSyncer,
   } = useBpmnModeler();
   const applied = useAppliedCanvas();
+  const canvasSelection = useCanvasSelectionList();
+  const selectionActions = useSelectionActions();
 
   const isConfigured = useAppStore((state) => state.isConfigured);
   const provider = useAppStore((state) => state.provider);
   const richGraph = useAppStore((state) => state.richGraph);
+  const resetEpoch = useAppStore((state) => state.resetEpoch);
+  // What the composer shows as chips: the canvas selection, named as the user sees it.
+  const selectedChips = useMemo(() => selectionChips(canvasSelection, richGraph), [canvasSelection, richGraph]);
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
   const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
@@ -108,10 +115,12 @@ export function useChatLogic() {
     });
 
   // Reset clears the stored graph. Drop everything that described the old
-  // session, but keep snapshots: restore must still work after a reset.
+  // session, but keep snapshots: restore must still work after a reset. A reset
+  // on an already empty canvas changes no graph, so the reset count is the signal.
   const previousRichGraphRef = useRef(richGraph);
+  const previousResetEpochRef = useRef(resetEpoch);
   useEffect(() => {
-    if (previousRichGraphRef.current && !richGraph) {
+    if ((previousRichGraphRef.current && !richGraph) || previousResetEpochRef.current !== resetEpoch) {
       applied.commitApplied(null, null);
       clearRedo();
       setLastFailedInput(null);
@@ -120,7 +129,8 @@ export function useChatLogic() {
       updateMessages(() => []);
     }
     previousRichGraphRef.current = richGraph;
-  }, [richGraph, applied, clearRedo, updateMessages]);
+    previousResetEpochRef.current = resetEpoch;
+  }, [richGraph, resetEpoch, applied, clearRedo, updateMessages]);
 
   const { availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel, vision } =
     useModelSelection(provider, selectedModel);
@@ -209,8 +219,16 @@ export function useChatLogic() {
       return;
     }
 
+    // Taken before any await: the canvas stays clickable while a request runs. An image replaces the diagram, so it sends none.
+    const picked = image ? [] : canvasSelection;
+    const pickedLabels = selectionChips(picked, richGraph).map((chip) => chip.label);
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
-    const userMessage: ChatMessage = { role: 'user', display: shown, payload: shown };
+    const userMessage: ChatMessage = {
+      role: 'user',
+      display: shown,
+      payload: shown,
+      ...(pickedLabels.length > 0 && { selection: pickedLabels }),
+    };
     updateMessages((prev) => [...prev, userMessage]);
     if (text === undefined) setInput('');
     setIsLoading(true);
@@ -263,7 +281,9 @@ export function useChatLogic() {
       // The image path replaces the diagram, so it skips the canvas re-import.
       const baseGraph = image ? richGraph : await reconcileCanvas(ctx, richGraph, sync);
       // `messages` is the chat before this prompt, so it never holds the new request.
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages });
+      // Resolved against the reconciled graph, so a shape the user just drew by hand is known.
+      const selection = baseGraph && picked.length > 0 ? resolveSelection(picked, baseGraph) : undefined;
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -322,6 +342,8 @@ export function useChatLogic() {
         appendToReply(t('chat.frozenNote', { count: outcome.frozen }), ' ');
       }
       if (applyOutcome.kind === 'applied') {
+        // The highlight shows what changed; the old selection would ride along on the next request.
+        if (picked.length > 0) selectionActions.clear();
         // Apply and its state heal have finished rendering, so the marks stay.
         if (applyOutcome.changedIds?.length) {
           highlightRef.current = highlightChanges(modeler, applyOutcome.changedIds);
@@ -375,6 +397,7 @@ export function useChatLogic() {
       lastFailedInput,
       progress,
       attachment,
+      selection: selectedChips,
       vision,
       confirmRequest,
       isConfigured,
@@ -390,6 +413,7 @@ export function useChatLogic() {
       setInput,
       attachImage,
       removeAttachment,
+      deselect: selectionActions.deselect,
       setSelectedModel,
       setError,
       setRenderError,

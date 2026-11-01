@@ -16,6 +16,7 @@ vi.mock('@/lib/llmTransport', () => ({
 
 import {
   analyzeRichGraph,
+  analyzeRichGraphFromImage,
   determineIntent,
   editRichGraph,
   explainRichGraph,
@@ -406,6 +407,50 @@ describe('runModel conversation history', () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     await runModel(context(), { prompt: 'add that', image: null, baseGraph: graph() });
     expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ history: [] });
+  });
+});
+
+describe('runModel selection', () => {
+  const selection = { refs: [{ kind: 'element' as const, id: 'task_review' }], overflow: 0 };
+
+  it('reaches the router, explain, ops and the full-edit fallback', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Because.');
+    await runModel(context(), { prompt: 'What is this?', image: null, baseGraph: graph(), selection });
+    expect(vi.mocked(determineIntent).mock.calls[0][3]).toMatchObject({ selection });
+    expect(vi.mocked(explainRichGraph).mock.calls[0][3]).toMatchObject({ selection });
+
+    vi.mocked(proposeGraphOps).mockRejectedValue(new Error('503 upstream'));
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    await runModel(context(), { prompt: 'rename this', image: null, baseGraph: graph(), selection });
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ selection });
+    expect(vi.mocked(editRichGraph).mock.calls[0][3]).toMatchObject({ selection });
+  });
+
+  it('reaches the full edit the plan asked for', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    await runModel(context(), { prompt: 'rename this', image: null, baseGraph: graph(), selection });
+    expect(vi.mocked(editRichGraph).mock.calls[0][3]).toMatchObject({ selection });
+  });
+
+  it('is not sent to the analyze, image or repair calls', async () => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    await runModel(context(), { prompt: 'buat proses cuti', image: null, baseGraph: null, selection });
+    expect(vi.mocked(analyzeRichGraph).mock.calls[0][2]).not.toHaveProperty('selection');
+
+    vi.mocked(analyzeRichGraphFromImage).mockResolvedValue(graph());
+    const image = { name: 'a.png', mediaType: 'image/png', dataUrl: 'data:image/png;base64,AA==' } as never;
+    await runModel(context(), { prompt: 'model this', image, baseGraph: null, selection });
+    expect(vi.mocked(analyzeRichGraphFromImage).mock.calls[0][3]).not.toHaveProperty('selection');
+
+    const broken = graph('Approve');
+    broken.elements[0] = { ...broken.elements[0], eventDefinition: 'link', linkName: 'BROKEN' };
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(broken);
+    vi.mocked(repairRichGraph).mockResolvedValue(graph('Approve'));
+    await runModel(context(), { prompt: 'rename this', image: null, baseGraph: graph(), selection });
+    expect(vi.mocked(repairRichGraph).mock.calls[0][4]).not.toHaveProperty('selection');
   });
 });
 
