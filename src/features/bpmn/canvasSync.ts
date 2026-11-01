@@ -342,38 +342,36 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   let xml = baseXml;
   let laidOut = false;
 
-  {
-    const layout = await autoLayoutXml(baseXml);
-    if (!layout.ok) {
-      layoutWarnings.push(t('canvas.layoutFallback'));
-      recordDiagnostic('warn', 'Auto-layout fallback', layout.error);
+  const layout = await autoLayoutXml(baseXml);
+  if (!layout.ok) {
+    layoutWarnings.push(t('canvas.layoutFallback'));
+    recordDiagnostic('warn', 'Auto-layout fallback', layout.error);
+  } else {
+    let check: LayoutValidation;
+    try {
+      check = await validateLayoutXml(layout.xml);
+    } catch (err) {
+      check = {
+        ok: false,
+        issues: [
+          {
+            code: 'validator-crash',
+            message: err instanceof Error ? err.message : String(err),
+          },
+        ],
+      };
+    }
+    if (check.ok) {
+      xml = layout.xml;
+      laidOut = true;
+      layoutWarnings.push(...layout.warnings);
     } else {
-      let check: LayoutValidation;
-      try {
-        check = await validateLayoutXml(layout.xml);
-      } catch (err) {
-        check = {
-          ok: false,
-          issues: [
-            {
-              code: 'validator-crash',
-              message: err instanceof Error ? err.message : String(err),
-            },
-          ],
-        };
-      }
-      if (check.ok) {
-        xml = layout.xml;
-        laidOut = true;
-        layoutWarnings.push(...layout.warnings);
-      } else {
-        layoutWarnings.push(t('canvas.layoutFallback'));
-        recordDiagnostic(
-          'warn',
-          'Auto-layout fallback',
-          check.issues[0]?.message ?? 'layout validation failed',
-        );
-      }
+      layoutWarnings.push(t('canvas.layoutFallback'));
+      recordDiagnostic(
+        'warn',
+        'Auto-layout fallback',
+        check.issues[0]?.message ?? 'layout validation failed',
+      );
     }
   }
 
