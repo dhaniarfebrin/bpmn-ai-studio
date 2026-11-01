@@ -4,6 +4,13 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.4] — 2026-11-01
+
+### Fixed
+
+- **The selection ring sits 9px around a selected shape again.** The canvas library now draws the outline only on first hover or selection, so the offset was never applied.
+- Internal: the off-page link validation test matches the current message wording. Both end-to-end failures had been present since 0.6.2; the full suite is green again (305 tests).
+
 ## [0.6.3] — 2026-11-01
 
 ### Fixed
@@ -244,7 +251,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
