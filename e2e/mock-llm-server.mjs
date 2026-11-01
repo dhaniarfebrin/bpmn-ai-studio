@@ -398,10 +398,25 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('classify a user request')) {
-    send(res, JSON.stringify({ intent: user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
+    // A request about a form is "talk", as the router prompt says.
+    const at = user.lastIndexOf('[REQUEST]\n');
+    const aboutForm = at >= 0 && /\bforms?\b/i.test(user.slice(at));
+    send(res, JSON.stringify({ intent: aboutForm || user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
+    // `mock-forms-echo`: answer from the [FORMS] block only, and name the block, so a test sees what reached the model
+    // and that the disclosure filter turns the tag into words.
+    if (user.includes('mock-forms-echo')) {
+      const at = user.indexOf('\n\n[FORMS]\n');
+      const block = at < 0 ? '' : user.slice(at, user.indexOf('\n\n[QUESTION]'));
+      const labels = [...block.matchAll(/^\d+\. "(.+?)"/gm)].map((match) => match[1]);
+      const summary = block.split('\n').find((line) => line.startsWith('- ')) ?? 'none';
+      send(res, labels.length > 0
+        ? `The form asks: ${labels.join('; ')}. Summary: ${summary} (from [FORMS])`
+        : `No fields listed. Summary: ${summary} (from [FORMS])`);
+      return;
+    }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');
     return;
   }

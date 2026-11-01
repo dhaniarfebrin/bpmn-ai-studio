@@ -1,4 +1,5 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
+import type { FormsInput } from '@/lib/forms/formChatContext';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 
@@ -14,6 +15,16 @@ export type SubmitContext = {
   requestConfirmation: RequestConfirmation;
   updateMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
   notify: (notice: Omit<CompletionNotice, 'id'>) => void;
+};
+
+// What the user sees besides the diagram, read when the request is sent; the answer call gets it as [SCREEN] and [FORMS].
+export type ChatScreen = {
+  diagramName: string;
+  // The warnings the Issues popover shows, as the user reads them.
+  warnings: string[];
+  forms: FormsInput;
+  // Task ids with an AI draft that waits for Apply or Discard.
+  reviewIds: string[];
 };
 
 // What the canvas shows, owned by useAppliedCanvas. Graph and XML can be

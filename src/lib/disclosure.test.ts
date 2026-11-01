@@ -27,6 +27,12 @@ describe('scrubInternal', () => {
     );
   });
 
+  it('replaces the screen and forms tags in both bracket styles', () => {
+    expect(scrubInternal('From [SCREEN] and (forms) I read it.').text).toBe(
+      'From the screen and the forms I read it.',
+    );
+  });
+
   it('replaces field names with plain words', () => {
     const out = scrubInternal('Set laneId, subprocessId, attachedTo, editHistory and originalPrompt; see attributes.custom.');
     expect(out.text).toBe(

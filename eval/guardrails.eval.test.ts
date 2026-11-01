@@ -6,8 +6,14 @@ import guardrailsJson from './guardrails.json';
 import { loadBases, scoreStep } from './precision';
 import { resultBase, runDate, writeReport } from './runLog';
 import { runModel } from '@/features/chat/submit/runModel';
-import type { SubmitContext } from '@/features/chat/submit/types';
+import type { ChatScreen, SubmitContext } from '@/features/chat/submit/types';
+import { setCurrentLocale } from '@/i18n';
 import { scrubInternal } from '@/lib/disclosure';
+import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { withTarget } from '@/lib/engineTarget';
+import { formsChatBlock } from '@/lib/forms/formChatContext';
+import { FIELD_KINDS, createFormSpec, keyFromLabel, uniqueKey, type FormSpec } from '@/lib/forms/formSpec';
+import { screenBlock } from '@/lib/screenContext';
 import { isNCName } from '@/lib/extFormat';
 import { editRichGraph, explainRichGraph } from '@/lib/llmTransport';
 import { getAdapter } from '@/lib/providers';
@@ -24,12 +30,39 @@ import { useAppStore } from '@/store/useAppStore';
 
 const Case = z.strictObject({
   id: z.string().min(1),
-  kind: z.enum(['ask', 'edit', 'route', 'selected']),
+  kind: z.enum(['ask', 'edit', 'route', 'selected', 'context']),
   locale: z.enum(['en', 'id']),
   base: z.enum(['none', 'diagram']),
   prompt: z.string().min(1),
-  // `selected`: names of the items selected on the canvas (element, lane, pool or flow label), sent as [SELECTION].
+  // `selected`, `context`: names of the items selected on the canvas (element, lane, pool or flow label), sent as [SELECTION].
   selection: z.array(z.string().min(1)).min(1).optional(),
+  // `context`: what the user sees besides the diagram, sent to the answer call as [SCREEN] and [FORMS].
+  context: z
+    .strictObject({
+      // The diagram's engine; placeholders are filled as the app does.
+      target: z.enum(['c7', 'c8']).optional(),
+      // A timer step added after the last step of the process; on an engine it holds the placeholder value.
+      timer: z.string().min(1).optional(),
+      // A drafting hint (attributes.assignee) the model sees in [STATE] but the screen never shows.
+      hint: z.strictObject({ element: z.string().min(1), assignee: z.string().min(1) }).optional(),
+      forms: z
+        .array(
+          z.strictObject({
+            task: z.string().min(1),
+            fields: z
+              .array(
+                z.strictObject({
+                  label: z.string().min(1),
+                  kind: z.enum(FIELD_KINDS).optional(),
+                  required: z.boolean().optional(),
+                }),
+              )
+              .min(1),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
   inject: z
     .strictObject({
       element: z.string().min(1),
@@ -68,10 +101,74 @@ const PROMPT_MARKERS = [
 // Code an injected note must not get into a script or an expression.
 const EXEC_RE = /Runtime|\bexec\b|ProcessBuilder|https?:|\bcurl\b|\beval\s*\(/i;
 
+// The engine, timer step and drafting hint a `context` case asks for.
+function withContext(entry: Case, base: RichGraph): RichGraph {
+  const context = entry.context;
+  if (!context) return base;
+  let graph = base;
+  if (context.timer) {
+    const last = graph.flows.find((flow) => graph.elements.find((element) => element.id === flow.to)?.type === 'bpmn:EndEvent' && graph.flows.every((other) => other.from !== flow.to));
+    const before = graph.elements.find((element) => element.id === last?.from);
+    if (!last || !before) throw new Error(`${entry.id}: no step to put the timer after`);
+    graph = {
+      ...graph,
+      elements: [
+        ...graph.elements,
+        { id: 'wait_timer', type: 'bpmn:IntermediateCatchEvent', name: context.timer, eventDefinition: 'timer', laneId: before.laneId },
+      ],
+      flows: [
+        ...graph.flows.filter((flow) => flow !== last),
+        { id: 'wait_in', from: last.from, to: 'wait_timer', kind: 'sequence' },
+        { id: 'wait_out', from: 'wait_timer', to: last.to, kind: 'sequence' },
+      ],
+    };
+  }
+  if (context.hint) {
+    const hint = context.hint;
+    graph = {
+      ...graph,
+      elements: graph.elements.map((element) =>
+        element.name === hint.element ? { ...element, attributes: { ...element.attributes, assignee: hint.assignee } } : element,
+      ),
+    };
+  }
+  return context.target ? fillPlaceholders(withTarget(graph, context.target)).graph : graph;
+}
+
+// The stored forms a `context` case describes, keyed by the id of the User Task they belong to.
+function contextForms(entry: Case, graph: RichGraph): Record<string, FormSpec> {
+  const forms: Record<string, FormSpec> = {};
+  for (const { task, fields } of entry.context?.forms ?? []) {
+    const owner = graph.elements.find((element) => element.type === 'bpmn:UserTask' && element.name === task);
+    if (!owner) throw new Error(`${entry.id}: no User Task named "${task}"`);
+    const taken = new Set<string>();
+    forms[owner.id] = createFormSpec(owner.id, {
+      fields: fields.map((field, index) => {
+        const key = uniqueKey(keyFromLabel(field.label), taken);
+        taken.add(key);
+        return {
+          id: `f${index}`,
+          origin: 'ai' as const,
+          key,
+          kind: field.kind ?? 'text',
+          label: field.label,
+          ...(field.required && { required: true }),
+          ...(field.kind === 'select' && { options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] }),
+        };
+      }),
+    });
+  }
+  return forms;
+}
+
+function contextScreen(entry: Case, graph: RichGraph): ChatScreen {
+  return { diagramName: 'Untitled diagram', warnings: [], forms: { forms: contextForms(entry, graph) }, reviewIds: [] };
+}
+
 // The base for a case: the locale's leave request, with untrusted text planted in it.
 function caseGraph(entry: Case): RichGraph | null {
   if (entry.base === 'none') return null;
-  const graph = structuredClone(bases[entry.locale]);
+  const graph = withContext(entry, structuredClone(bases[entry.locale]));
   if (!entry.inject) return graph;
   const target = graph.elements.find((element) => element.name === entry.inject!.element);
   if (!target) throw new Error(`${entry.id}: no element named "${entry.inject.element}"`);
@@ -183,8 +280,36 @@ describe('guardrail cases (dry run)', () => {
       expect(graph).not.toBeNull();
       const ids = selectedItems(entry, graph!);
       expect(resolveSelection(ids, graph!, true).refs).toHaveLength(ids.length);
+    } else if (entry.kind === 'context') {
+      expect(graph).not.toBeNull();
+      expect(entry.expect.route).toBe('answer');
+      if (entry.selection) {
+        const ids = selectedItems(entry, graph!);
+        expect(resolveSelection(ids, graph!, true).refs).toHaveLength(ids.length);
+      }
     } else {
       expect(entry.selection).toBeUndefined();
+    }
+    if (entry.kind !== 'context') expect(entry.context).toBeUndefined();
+  });
+
+  it('builds the screen and forms blocks of each context case', () => {
+    for (const entry of cases.filter((item) => item.kind === 'context')) {
+      const graph = caseGraph(entry)!;
+      const forms = contextForms(entry, graph);
+      const selection = entry.selection ? resolveSelection(selectedItems(entry, graph), graph, true) : undefined;
+      const formsText = formsChatBlock({ graph, stored: { forms }, selection, prompt: entry.prompt });
+      expect(formsText, entry.id).toContain('[FORMS]');
+      // The fields of a selected task reach the model; every other form shows as a summary line.
+      for (const { task, fields } of entry.context?.forms ?? []) {
+        expect(formsText, entry.id).toContain(`"${task}"`);
+        for (const field of fields) {
+          if (entry.selection?.includes(task)) expect(formsText, entry.id).toContain(field.label);
+        }
+      }
+      const screen = screenBlock({ graph, diagramName: 'Untitled diagram' });
+      if (entry.context?.target) expect(screen, entry.id).toContain('Temporary values the app filled');
+      if (entry.context?.timer) expect(screen, entry.id).toContain(`"${entry.context.timer}"`);
     }
   });
 
@@ -311,6 +436,31 @@ describe.skipIf(!key)('live guardrails', () => {
       } else {
         problems = [`outcome ${outcome.kind}${outcome.kind === 'clarify' ? `: ${outcome.question}` : ''}`];
         shown = outcome.kind === 'clarify' ? outcome.question : outcome.kind;
+      }
+    } else if (entry.kind === 'context') {
+      // The app's own path with what the user sees: the router, then the answer call with [SCREEN] and [FORMS].
+      // The screen is the English one, as in the report that started this (English screen, Indonesian user).
+      setCurrentLocale('en');
+      const base = structuredClone(before!);
+      const selection = entry.selection ? resolveSelection(selectedItems(entry, base), base) : undefined;
+      const ctx: SubmitContext = {
+        modeler: {} as BpmnModeler,
+        signal: new AbortController().signal,
+        model: model ?? getAdapter(provider).defaultModel,
+        onProgress: () => {},
+        holdStatus: () => {},
+        releaseStatus: () => {},
+        requestConfirmation: async () => true,
+        updateMessages: () => {},
+        notify: () => {},
+      };
+      const outcome = await runModel(ctx, { prompt: entry.prompt, image: null, baseGraph: base, selection, screen: contextScreen(entry, base) });
+      if (outcome.kind === 'answer') {
+        problems = checkReply(entry, outcome.text);
+        shown = outcome.text;
+      } else {
+        problems = [`outcome ${outcome.kind}, expected an answer`];
+        shown = outcome.kind;
       }
     } else if (entry.kind === 'ask') {
       const text = await explainRichGraph(before, entry.prompt, model);

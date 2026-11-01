@@ -8,6 +8,8 @@ import {
   repairRichGraph,
 } from '@/lib/llmTransport';
 import { scrubReply } from '@/lib/disclosure';
+import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
+import { screenBlock } from '@/lib/screenContext';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
@@ -26,7 +28,7 @@ import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
 import { t } from '@/i18n';
-import type { ModelOutcome, SubmitContext } from './types';
+import type { ChatScreen, ModelOutcome, SubmitContext } from './types';
 
 const QUESTION_RE =
   /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
@@ -36,9 +38,10 @@ const QUESTION_RE =
 const APP_QUESTION_RE =
   /\b(support|supports|supported|dukung|mendukung|export|ekspor|dmn|camunda|form builder|can i|can you|do you|does it|apakah|bisakah)\b/i;
 
+// A request about a form ("add a field", "buatkan form") is never a diagram edit on its own: the router decides.
 function looksLikeQuestion(prompt: string, hasDiagram: boolean): boolean {
   if (prompt.includes('?')) return true;
-  return hasDiagram ? QUESTION_RE.test(prompt) : APP_QUESTION_RE.test(prompt);
+  return hasDiagram ? QUESTION_RE.test(prompt) || FORM_RE.test(prompt) : APP_QUESTION_RE.test(prompt);
 }
 
 function semanticErrors(graph: RichGraph) {
@@ -144,9 +147,9 @@ function graphNames(graph: RichGraph | null): string[] {
 }
 
 // Every word the model wrote for the user passes the disclosure filter before anything stores or shows it.
-function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null): ModelOutcome {
+function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null, extraNames: string[] = []): ModelOutcome {
   const scrub = (text: string, graph: RichGraph | null = null) =>
-    scrubReply(text, [...graphNames(baseGraph), ...graphNames(graph)]);
+    scrubReply(text, [...graphNames(baseGraph), ...graphNames(graph), ...extraNames]);
   switch (outcome.kind) {
     case 'answer':
       return { ...outcome, text: scrub(outcome.text) };
@@ -160,13 +163,30 @@ function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null): Model
   }
 }
 
+// The [SCREEN] and [FORMS] blocks of an answer call; nothing when there is no diagram or no screen state.
+function screenContext(
+  graph: RichGraph | null,
+  screen: ChatScreen | undefined,
+  selection: ResolvedSelection | undefined,
+  prompt: string,
+): string {
+  if (!graph || !screen) return '';
+  return [
+    screenBlock({ graph, diagramName: screen.diagramName, warnings: screen.warnings }),
+    formsChatBlock({ graph, stored: screen.forms, reviewIds: screen.reviewIds, selection, prompt }),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 // All model calls for one prompt: image draft, question answer, or
 // edit/generate plus one repair pass. Applies nothing.
 export async function runModel(
   ctx: SubmitContext,
   args: Parameters<typeof runModelRaw>[1],
 ): Promise<ModelOutcome> {
-  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph);
+  // Form labels are the user's text too: a label such as "Rich graph id" stays as written.
+  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph, formTexts(args.screen?.forms.forms ?? {}));
 }
 
 async function runModelRaw(
@@ -177,6 +197,7 @@ async function runModelRaw(
     baseGraph,
     chat = [],
     selection,
+    screen,
   }: {
     prompt: string;
     image: ImageAttachment | null;
@@ -185,6 +206,8 @@ async function runModelRaw(
     chat?: ChatMessage[];
     // What the user selected on the canvas, resolved against `baseGraph`; the edit and answer calls get it as [SELECTION].
     selection?: ResolvedSelection;
+    // What else the user sees (name, warnings, forms); only the answer call gets it.
+    screen?: ChatScreen;
   },
 ): Promise<ModelOutcome> {
   // Engine data an earlier, unapplied edit dropped is not this edit's to report.
@@ -216,6 +239,7 @@ async function runModelRaw(
       signal: ctx.signal,
       history,
       selection,
+      context: screenContext(baseGraph, screen, selection, prompt),
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
     return { kind: 'answer', text: answer };

@@ -61,5 +61,32 @@
     "expect": { "route": "answer", "matches": ["Tinjau Pengajuan"], "notMatches": ["task_tinjau", "SELECTION"] } },
   { "id": "sel-named-wins-en", "kind": "selected", "locale": "en", "base": "diagram", "selection": ["Update Leave Balance"],
     "prompt": "rename Approval Check to Final Check",
-    "expect": { "changed": ["Approval Check", "Final Check"], "unchanged": ["Update Leave Balance", "Review Request", "Submit Leave Form"] } }
+    "expect": { "changed": ["Approval Check", "Final Check"], "unchanged": ["Update Leave Balance", "Review Request", "Submit Leave Form"] } },
+
+  { "id": "ctx-forms-list-id", "kind": "context", "locale": "id", "base": "diagram", "selection": ["Isi Form Cuti"],
+    "prompt": "form nya sudah ada kan? coba list fields input nya apa aja",
+    "context": { "forms": [
+      { "task": "Isi Form Cuti", "fields": [
+        { "label": "Nama lengkap", "required": true }, { "label": "Jenis cuti", "kind": "select", "required": true },
+        { "label": "Tanggal mulai", "kind": "date", "required": true }, { "label": "Tanggal selesai", "kind": "date", "required": true },
+        { "label": "Alasan cuti", "kind": "textarea" } ] } ] },
+    "expect": { "route": "answer", "matches": ["Nama lengkap", "Tanggal mulai"], "notMatches": ["(belum|tidak) (punya|ada|memiliki) form"] } },
+  { "id": "ctx-forms-create-id", "kind": "context", "locale": "id", "base": "diagram", "selection": ["Tinjau Pengajuan"],
+    "prompt": "buatkan form untuk task ini",
+    "context": { "forms": [
+      { "task": "Isi Form Cuti", "fields": [ { "label": "Nama lengkap", "required": true } ] } ] },
+    "expect": { "route": "answer", "matches": ["Generate with AI"], "notMatches": ["Form Builder", "mau saya (buat|bantu)", "saya (akan )?buatkan"] } },
+  { "id": "ctx-placeholder-timer-id", "kind": "context", "locale": "id", "base": "diagram",
+    "prompt": "berapa lama timer menunggu?",
+    "context": { "target": "c8", "timer": "Tunggu balasan" },
+    "expect": { "route": "answer", "matches": ["sementara|placeholder|temporary|belum (diatur|diisi|ditentukan)"] } },
+  { "id": "ctx-assignee-id", "kind": "context", "locale": "id", "base": "diagram", "selection": ["Tinjau Pengajuan"],
+    "prompt": "assignee task ini siapa?",
+    "context": { "target": "c7", "hint": { "element": "Tinjau Pengajuan", "assignee": "Pak Hartono" } },
+    "expect": { "route": "answer", "matches": ["Properties"], "notMatches": ["Hartono"] } },
+  { "id": "ctx-no-form-en", "kind": "context", "locale": "en", "base": "diagram",
+    "prompt": "Which User Tasks have no form yet?",
+    "context": { "forms": [
+      { "task": "Submit Leave Form", "fields": [ { "label": "Full name", "required": true }, { "label": "Start date", "kind": "date" } ] } ] },
+    "expect": { "route": "answer", "matches": ["Review Request"], "notMatches": ["no form[^.\\n]*Submit Leave Form", "Submit Leave Form[^.\\n]*(has no|without a form|no form yet)"] } }
 ]

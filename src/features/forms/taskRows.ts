@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useAppStore } from '@/store/useAppStore';
 import { buildFormContext, staleTaskIds, type FormContext } from '@/lib/forms/formContext';
-import type { FormSpec } from '@/lib/forms/formSpec';
+import { countFields, statusOf, type FormStatus } from '@/lib/forms/formChatContext';
 import { useFormsStore } from './formsStore';
 
-export type FormStatus = 'none' | 'ai' | 'edited' | 'stale';
+export { countFields, editedFieldCount, statusOf, type FormStatus } from '@/lib/forms/formChatContext';
 
 export interface TaskRow {
   id: string;
@@ -18,24 +18,6 @@ export interface TaskRow {
   /** In a running generation: being written now, written but not reviewed yet, or still queued. */
   progress?: 'writing' | 'drafted' | 'queued';
 }
-
-/** Fields the user wrote or changed; a regenerate keeps these. */
-export const editedFieldCount = (form: FormSpec): number =>
-  form.fields.filter((f) => f.origin === 'user' || f.edited).length;
-
-export function statusOf(form: FormSpec | undefined, stale: boolean): FormStatus {
-  if (!form) return 'none';
-  if (stale) return 'stale';
-  // A form the user started blank, or emptied, is theirs even before it has a field of their own.
-  return editedFieldCount(form) > 0 || form.fields.length === 0 ? 'edited' : 'ai';
-}
-
-/** Input fields of a form, not headings, dividers or notes. */
-export const countFields = (form: FormSpec | undefined): number =>
-  form
-    ? form.fields.filter((f) => f.kind !== 'section' && f.kind !== 'divider' && f.kind !== 'info')
-        .length
-    : 0;
 
 const contexts = new WeakMap<RichGraph, Map<string, FormContext>>();
 

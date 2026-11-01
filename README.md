@@ -99,6 +99,7 @@ The rest of this README is for developers.
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the recent conversation (your requests, the assistant's replies and questions, whether an edit was applied or declined; about 2,000 characters, newest first) is also sent to the model as `[HISTORY]`, so follow-ups such as "add that" or "undo that" have context; the current diagram always stays the source of truth
 - **Selection as context** — select one or more steps, flows, lanes or pools on the canvas and they appear as chips above the prompt box; "rename this", "add an approval after this" or "what does this step do?" then target exactly those items (the model gets them as `[SELECTION]`: kind, id and name, nothing else). The X on a chip deselects the item on the canvas, and an applied edit clears the selection
+- **Screen context for answers** — a question to the assistant also carries what you see around the diagram, built by code and sent to the answer call only (`[SCREEN]`: diagram name, engine, the temporary placeholders the app filled in, the warnings of the Issues list, the interface language and the names of the buttons; `[FORMS]`: every User Task with its form and status, and the fields of the selected or named task). The assistant reads forms but cannot create or change them in chat yet: it points to the **Form** tab, **Generate with AI** and **Open form**. Engine settings (assignee, job type, listeners) are not sent; it points to the Properties panel and treats placeholders as placeholders. Field variable names are shown only when you ask
 - **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
 - **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
@@ -360,6 +361,7 @@ e2e/
   highlight.spec.ts               # changed shapes are marked and named in the reply; a move or 6 s clears the marks
   clarify.spec.ts                 # ambiguous request asks which pool, a picked option applies, old chips are inert
   selection-context.spec.ts       # canvas selection as chips, "rename this" targets the selected step, the chip X deselects
+  chat-forms-context.spec.ts      # the assistant lists the fields of the selected task from its stored form; a form request changes nothing
   templates.spec.ts               # template loads without a key, two-pool template, double click loads once
   app-render-draft.spec.ts        # an AI render never becomes a manual draft
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
