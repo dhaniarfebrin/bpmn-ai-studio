@@ -12,6 +12,7 @@
     "test:selfcheck": "node scripts/run-selfchecks.mjs",
     "test:unit": "vitest run",
     "validate:bpmn": "tsx scripts/validate-bpmn.mjs",
+    "validate:dmn": "tsx scripts/validate-dmn.mjs",
     "eval:live": "vitest run --config eval/vitest.config.ts",
     "e2e": "playwright test",
     "e2e:quick": "playwright test --grep-invert @viewport-matrix",
