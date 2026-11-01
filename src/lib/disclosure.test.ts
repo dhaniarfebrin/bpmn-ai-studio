@@ -21,6 +21,12 @@ describe('scrubInternal', () => {
     );
   });
 
+  it('replaces the selection tag in both bracket styles', () => {
+    expect(scrubInternal('Based on [SELECTION] and (selection) I changed it.').text).toBe(
+      'Based on your selection and your selection I changed it.',
+    );
+  });
+
   it('replaces field names with plain words', () => {
     const out = scrubInternal('Set laneId, subprocessId, attachedTo, editHistory and originalPrompt; see attributes.custom.');
     expect(out.text).toBe(

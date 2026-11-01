@@ -71,6 +71,33 @@ describe('id rule', () => {
   });
 });
 
+describe('selection rule', () => {
+  it('is named in the disclosure list', () => {
+    expect(skill.ASSISTANT_SCOPE).toContain('QUESTION, SELECTION)');
+  });
+
+  it('is stated in the prompts that read [SELECTION], with the deixis words and the named-items rule', () => {
+    for (const prompt of [
+      skill.RICH_GRAPH_OPS_PROMPT,
+      skill.RICH_GRAPH_EDIT_PROMPT,
+      skill.RICH_GRAPH_EXPLAIN_PROMPT,
+      skill.RICH_GRAPH_INTENT_PROMPT,
+    ]) {
+      expect(prompt).toContain('[SELECTION], when present');
+      expect(prompt).toContain('"setelah ini"');
+      expect(prompt).toContain('A request that names other items is about those items');
+    }
+    for (const prompt of [skill.RICH_GRAPH_ANALYZE_PROMPT, skill.RICH_GRAPH_REPAIR_PROMPT]) {
+      expect(prompt).not.toContain('[SELECTION], when present');
+    }
+  });
+
+  it('tells the ops prompt not to ask when the selection resolves the reference', () => {
+    expect(skill.RICH_GRAPH_OPS_PROMPT).toContain('When [SELECTION] resolves the reference, do not ask which item is meant');
+    expect(skill.RICH_GRAPH_OPS_PROMPT).toContain('include the selected ids the request changes');
+  });
+});
+
 describe('explain prompt', () => {
   const explain = skill.RICH_GRAPH_EXPLAIN_PROMPT;
 

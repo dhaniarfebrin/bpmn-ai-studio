@@ -3,5 +3,5 @@
 export const flat = (text: string): string =>
   text
     .replace(/\s+/g, ' ')
-    .replace(/[[［]\s*(STATE|REQ|REQUEST|HISTORY|QUESTION|ERRORS|PRODUCT)\s*[\]］]/gi, (_match, tag: string) => `(${tag.toUpperCase()})`)
+    .replace(/[[［]\s*(STATE|REQ|REQUEST|HISTORY|QUESTION|ERRORS|PRODUCT|SELECTION)\s*[\]］]/gi, (_match, tag: string) => `(${tag.toUpperCase()})`)
     .trim();

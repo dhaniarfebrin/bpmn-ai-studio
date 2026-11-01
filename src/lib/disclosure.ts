@@ -17,12 +17,13 @@ const TAG_WORDS: Record<string, string> = {
   HISTORY: 'the conversation',
   ERRORS: 'the checks',
   PRODUCT: 'the app information',
+  SELECTION: 'your selection',
 };
 
 const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)][] = [
   // Case, spaces, dashes, underscores, markdown marks and zero-width characters between the two words.
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
-  [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
+  [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
   [/\bneedsFullGraph\b/gi, 'a larger change'],
   [/\beditHistory\b/gi, 'edit history'],
   [/\boriginalPrompt\b/gi, 'original request'],
