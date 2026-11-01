@@ -4,7 +4,8 @@ import { useAppStore } from '@/store/useAppStore';
 import type { GraphOp } from '@/lib/graphDiff';
 import type { RichGraph, RichGraphElement } from '@/lib/richGraphSchema';
 import { kindLabel } from '@/lib/friendlyMessages';
-import { changedSummary, describeChanges, describeOps, summarizeOps } from './opsSummary';
+import { PLACEHOLDER } from '@/lib/enginePlaceholders';
+import { changedSummary, describeChanges, describeOps, newDiagramReview, summarizeOps } from './opsSummary';
 
 function graph(overrides: Partial<RichGraph> = {}): RichGraph {
   return {
@@ -134,13 +135,12 @@ describe('execution content review line', () => {
   const c7 = (overrides: Partial<RichGraph> = {}) => graph({ target: 'c7', ...overrides });
   const texts = (prev: RichGraph, next: RichGraph, ops: GraphOp[]) =>
     describeChanges(prev, next, ops, false).map((item) => item.text);
+  const label = (element: RichGraphElement) => `${kindLabel(element.type)} "${element.name}"`;
+  const reviews = (lines: string[]) => lines.filter((line) => line.startsWith(REVIEW('').slice(0, 20)));
 
-  it('flags a script the AI adds on a Camunda diagram', () => {
+  it('flags a script the AI adds on a Camunda diagram, as the first line', () => {
     const lines = texts(c7(), c7({ elements: [script] }), [{ kind: 'create-element', element: script }]);
-    expect(lines).toEqual([
-      t('ops.addedItem', { what: `${kindLabel(script.type)} "Calc"` }),
-      REVIEW(`${kindLabel(script.type)} "Calc"`),
-    ]);
+    expect(lines).toEqual([REVIEW(label(script)), t('ops.addedItem', { what: label(script) })]);
   });
 
   it('flags a changed script and a changed flow condition, not an unchanged one', () => {
@@ -153,24 +153,62 @@ describe('execution content review line', () => {
       { kind: 'update-element', id: 's1', patch: { script: 'x = 2' } },
       { kind: 'update-flow', id: 'f1', patch: { condition: '${y}' } },
     ];
-    expect(texts(before, edited, ops).filter((line) => line.startsWith(REVIEW('').slice(0, 20)))).toHaveLength(2);
+    const lines = texts(before, edited, ops);
+    // One line names both.
+    expect(reviews(lines)).toHaveLength(1);
+    expect(lines[0]).toContain('Calc');
     const rename: GraphOp[] = [{ kind: 'update-element', id: 's1', patch: { name: 'Calc 2' } }];
     const renamed = c7({ elements: [{ ...script, name: 'Calc 2' }, task('a'), task('b')], flows: before.flows });
-    expect(texts(before, renamed, rename).some((line) => line.startsWith(REVIEW('').slice(0, 20)))).toBe(false);
+    expect(reviews(texts(before, renamed, rename))).toHaveLength(0);
   });
 
   it('stays quiet without an engine target', () => {
     const lines = texts(graph(), graph({ elements: [script] }), [{ kind: 'create-element', element: script }]);
-    expect(lines.some((line) => line.includes(REVIEW('').slice(0, 20)))).toBe(false);
+    expect(reviews(lines)).toHaveLength(0);
   });
 
-  it('flags a loop condition, a called process and a timer value', () => {
+  it('flags a loop condition, a called process and a timer value in one line', () => {
     const looped: RichGraphElement = { id: 'l', type: 'bpmn:Task', name: 'Loop', loop: { type: 'standard', condition: '${again}' } };
     const call: RichGraphElement = { id: 'c', type: 'bpmn:CallActivity', name: 'Call', calledElement: 'other' };
     const wait: RichGraphElement = { id: 'w', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: 'PT1H' } };
     const ops: GraphOp[] = [looped, call, wait].map((element) => ({ kind: 'create-element', element }));
     const lines = texts(c7(), c7({ elements: [looped, call, wait] }), ops);
-    expect(lines.filter((line) => line.startsWith(REVIEW('').slice(0, 20)))).toHaveLength(3);
+    expect(reviews(lines)).toEqual([REVIEW([looped, call, wait].map(label).join(', '))]);
+  });
+
+  it('names three and counts the rest', () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id): RichGraphElement => ({ id, type: 'bpmn:ScriptTask', name: id, script: `x${id}` }));
+    const ops: GraphOp[] = many.map((element) => ({ kind: 'create-element', element }));
+    expect(texts(c7(), c7({ elements: many }), ops)[0]).toBe(REVIEW(`${many.slice(0, 3).map(label).join(', ')} +2`));
+  });
+
+  it('is not hidden by the 8-line cap', () => {
+    const many = Array.from({ length: 12 }, (_, i): RichGraphElement => ({ id: `t${i}`, type: 'bpmn:Task', name: `T${i}`, ...(i === 11 ? { calledElement: 'x' } : {}) }));
+    const ops: GraphOp[] = many.map((element) => ({ kind: 'create-element', element }));
+    expect(describeOps(c7(), c7({ elements: many }), ops)[0]).toContain(REVIEW('').slice(0, 20));
+  });
+
+  it('does not count the placeholders the app fills in as code the AI wrote', () => {
+    const bare: RichGraphElement = { id: 'p', type: 'bpmn:ScriptTask', name: 'Bare', script: PLACEHOLDER.c7.script, scriptFormat: PLACEHOLDER.c7.scriptFormat };
+    const wait: RichGraphElement = { id: 'w', type: 'bpmn:IntermediateCatchEvent', name: 'Wait', eventDefinition: 'timer', timer: { type: 'duration', value: PLACEHOLDER.timerOf.duration } };
+    const withGateway = c7({
+      elements: [bare, wait, task('a'), task('b')],
+      flows: [{ id: 'f1', from: 'a', to: 'b', kind: 'sequence', condition: PLACEHOLDER.c7.condition }],
+    });
+    const ops: GraphOp[] = [
+      { kind: 'create-element', element: bare },
+      { kind: 'create-element', element: wait },
+      { kind: 'create-flow', flow: withGateway.flows[0] },
+    ];
+    expect(reviews(texts(c7(), withGateway, ops))).toHaveLength(0);
+    expect(newDiagramReview(withGateway)).toBeNull();
+  });
+
+  it('newDiagramReview flags code in a new Camunda diagram, and only there', () => {
+    const flowed = c7({ elements: [script, task('a'), task('b')], flows: [{ id: 'f1', from: 'a', to: 'b', kind: 'sequence', condition: '${ok}' }] });
+    expect(newDiagramReview(flowed)).toBe(REVIEW(`${label(script)}, ${t('ops.connection', { from: '"a"', to: '"b"' })}`));
+    expect(newDiagramReview({ ...flowed, target: 'none' })).toBeNull();
+    expect(newDiagramReview(c7({ elements: [task('a')] }))).toBeNull();
   });
 
   it('is translated', () => {

@@ -2,19 +2,51 @@ import { containerEngineChanged, type GraphOp } from '@/lib/graphDiff';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { kindLabel } from '@/lib/friendlyMessages';
 import { graphTarget } from '@/lib/graphTarget';
+import { PLACEHOLDER } from '@/lib/enginePlaceholders';
 import { t } from '@/i18n';
 import type { ChangeItem } from './types';
+
+// Values the app writes itself for required fields (see fillPlaceholders): not code the AI wrote.
+const PLACEHOLDER_VALUES = new Set<string>([
+  ...Object.values(PLACEHOLDER.c7),
+  ...Object.values(PLACEHOLDER.c8),
+  'true',
+  PLACEHOLDER.timer,
+  ...Object.values(PLACEHOLDER.timerOf),
+]);
+const written = (value: string | undefined): string => (value && !PLACEHOLDER_VALUES.has(value.trim()) ? value : '');
 
 // What an engine runs or evaluates after deployment: scripts, conditions, expressions, called process, timers.
 function executionContent(element: RichGraph['elements'][number] | undefined): string {
   if (!element) return '';
-  const { script, scriptFormat, loop, calledElement, timer, attributes } = element;
-  return JSON.stringify([
-    script, scriptFormat, loop?.condition, loop?.cardinality, loop?.completionCondition,
-    calledElement, timer?.value, attributes?.condition,
-  ]);
+  const { script, loop, calledElement, timer, attributes } = element;
+  return [script, loop?.condition, loop?.cardinality, loop?.completionCondition, calledElement, timer?.value, attributes?.condition]
+    .map(written)
+    .filter(Boolean)
+    .join('\n');
 }
-const NO_EXECUTION = executionContent({ id: '', type: 'bpmn:Task', name: '' });
+
+const REVIEW_NAMES = 3;
+function reviewLine(names: string[]): ChangeItem | null {
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  const rest = unique.length - REVIEW_NAMES;
+  const what = unique.slice(0, REVIEW_NAMES).join(', ') + (rest > 0 ? ` +${rest}` : '');
+  return { kind: 'other', text: t('ops.executionReview', { what }) };
+}
+
+/** The review line for a diagram the AI just drew (new or from an image), or null when it holds no code of its own. */
+export function newDiagramReview(graph: RichGraph): string | null {
+  if (graphTarget(graph) === 'none') return null;
+  const nameOf = (id: string) => `"${graph.elements.find((element) => element.id === id)?.name || id}"`;
+  const names = [
+    ...graph.elements.filter((element) => executionContent(element)).map((element) => `${kindLabel(element.type)} "${element.name || element.id}"`),
+    ...graph.flows
+      .filter((flow) => written(flow.condition))
+      .map((flow) => t('ops.connection', { from: nameOf(flow.from), to: nameOf(flow.to) })),
+  ];
+  return reviewLine(names)?.text ?? null;
+}
 
 export function summarizeOps(ops: GraphOp[]): string {
   const count = (kind: GraphOp['kind']) => ops.filter((op) => op.kind === kind).length;
@@ -55,18 +87,15 @@ function collectChanges(
   const details: ChangeItem[] = [];
   // On a diagram written for an engine, code or an expression the AI sets or changes needs a human look.
   const executes = graphTarget(next) !== 'none';
+  const reviewed: string[] = [];
   const flagElement = (id: string) => {
     const after = executionContent(nextById.get(id));
-    if (executes && after !== NO_EXECUTION && after !== executionContent(prevById.get(id))) {
-      details.push({ kind: 'other', text: t('ops.executionReview', { what: label(nextById.get(id)) }) });
-    }
+    if (executes && after && after !== executionContent(prevById.get(id))) reviewed.push(label(nextById.get(id)));
   };
   const prevFlowById = new Map(prev.flows.map((flow) => [flow.id, flow] as const));
   const flagFlow = (id: string) => {
-    const after = next.flows.find((flow) => flow.id === id)?.condition;
-    if (executes && after && after !== prevFlowById.get(id)?.condition) {
-      details.push({ kind: 'other', text: t('ops.executionReview', { what: flowLabel(id) }) });
-    }
+    const after = written(next.flows.find((flow) => flow.id === id)?.condition);
+    if (executes && after && after !== prevFlowById.get(id)?.condition) reviewed.push(flowLabel(id));
   };
 
   // Pools and lanes are outside GraphOp. A structural review must name them,
@@ -129,7 +158,9 @@ function collectChanges(
       flagFlow(op.id);
     }
   }
-  return details;
+  // First, so neither the line cap nor the collapsed list hides it.
+  const review = reviewLine(reviewed);
+  return review ? [review, ...details] : details;
 }
 
 // `max` caps the lines; the rest collapse into one "+N more" line.

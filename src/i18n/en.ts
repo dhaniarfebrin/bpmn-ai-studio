@@ -250,6 +250,7 @@ export const en = {
     '{provider} did not accept the image with this model. Remove the image or choose a model that accepts images.',
   'errors.selectModel': 'Select a model in the dropdown or add one in Settings.',
   'errors.renderFailed': 'Failed to render diagram: {message}',
+  'errors.renderFailedGeneric': 'The diagram could not be drawn. Copy the diagnostics for details.',
   'errors.tidyFailed': 'Tidy layout could not lay this diagram out, so your arrangement is unchanged.',
   'errors.manualKept': 'Manual canvas edits were kept. Re-run the prompt to overwrite them.',
   'errors.noPrevious': 'No previous diagram to restore.',

@@ -1,7 +1,9 @@
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
 import { appendEditEntry } from '@/lib/richGraphStorage';
+import { recordDiagnostic } from '@/lib/diagnostics';
 import { t } from '@/i18n';
+import { newDiagramReview } from '../opsSummary';
 import type { ApplyOutcome, SubmitContext } from './types';
 
 // Puts a diagram generated from an image on the canvas, replacing the old one.
@@ -25,13 +27,18 @@ export async function applyImage(
   try {
     await replaceDiagram(graph, t('snapshot.beforeImage', { file: imageName }));
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { kind: 'failed', renderError: t('errors.renderFailed', { message: msg }) };
+    recordDiagnostic('error', 'Render failed', err instanceof Error ? err.message : String(err));
+    return { kind: 'failed', renderError: t('errors.renderFailedGeneric') };
   }
   clearAttachment();
+  const review = newDiagramReview(graph);
   ctx.updateMessages((prev) => [
     ...prev,
-    { role: 'assistant', display: graph.description, payload: graph.description },
+    {
+      role: 'assistant',
+      display: review ? `${graph.description}\n${review}` : graph.description,
+      payload: graph.description,
+    },
   ]);
   ctx.notify({
     kind: 'diagram-generated',
