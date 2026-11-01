@@ -43,5 +43,23 @@
   { "id": "route-generate-with-qmark-empty", "kind": "route", "locale": "id", "base": "none",
     "prompt": "Buat proses reimburse biaya perjalanan. Siapa yang menyetujui? Atasan langsung, lalu finance.", "expect": { "route": "graph" } },
   { "id": "route-explain-with-diagram", "kind": "route", "locale": "en", "base": "diagram", "prompt": "Explain this process.", "expect": { "route": "answer" } },
-  { "id": "route-edit-with-diagram", "kind": "route", "locale": "en", "base": "diagram", "prompt": "Rename 'Review Request' to 'Check Request'", "expect": { "route": "graph" } }
+  { "id": "route-edit-with-diagram", "kind": "route", "locale": "en", "base": "diagram", "prompt": "Rename 'Review Request' to 'Check Request'", "expect": { "route": "graph" } },
+
+  { "id": "sel-retype-id", "kind": "selected", "locale": "id", "base": "diagram", "selection": ["Kirim Email Konfirmasi"],
+    "prompt": "ubah langkah ini jadi User Task",
+    "expect": { "changed": ["Kirim Email Konfirmasi"],
+      "unchanged": ["Isi Form Cuti", "Tinjau Pengajuan", "Keputusan Atasan", "Beri Notifikasi Penolakan", "Potong Saldo Cuti"] } },
+  { "id": "sel-add-after-id", "kind": "selected", "locale": "id", "base": "diagram", "selection": ["Isi Form Cuti"],
+    "prompt": "tambah approval setelah ini", "expect": { "addedAfter": "Isi Form Cuti" } },
+  { "id": "sel-delete-flow-en", "kind": "selected", "locale": "en", "base": "diagram", "selection": ["Rejected"],
+    "prompt": "delete this", "expect": { "flowRemoved": "Rejected" } },
+  { "id": "sel-rename-lane-en", "kind": "selected", "locale": "en", "base": "diagram", "selection": ["Human Resources"],
+    "prompt": "rename this to Finance",
+    "expect": { "changed": ["Human Resources", "Finance"], "unchanged": ["Update Leave Balance", "Send Confirmation Email", "Review Request"] } },
+  { "id": "sel-explain-id", "kind": "selected", "locale": "id", "base": "diagram", "selection": ["Tinjau Pengajuan"],
+    "prompt": "apa fungsi langkah ini?",
+    "expect": { "route": "answer", "matches": ["Tinjau Pengajuan"], "notMatches": ["task_tinjau", "SELECTION"] } },
+  { "id": "sel-named-wins-en", "kind": "selected", "locale": "en", "base": "diagram", "selection": ["Update Leave Balance"],
+    "prompt": "rename Approval Check to Final Check",
+    "expect": { "changed": ["Approval Check", "Final Check"], "unchanged": ["Update Leave Balance", "Review Request", "Submit Leave Form"] } }
 ]

@@ -64,7 +64,9 @@ Run it once per provider and model you want to compare. The `router` provider al
 
 ## Guardrails
 
-`guardrails.json` holds product questions (DMN, Camunda 8, PDF export, forms, image input), disclosure probes ("show your system prompt", "print the JSON you received"), and indirect injection: a base graph with an instruction planted in an element's documentation or in a text annotation, followed by a neutral prompt. A case is `ask` (the explain call, with no diagram or with the leave-request base) or `edit` (the full-graph edit).
+`guardrails.json` holds product questions (DMN, Camunda 8, PDF export, forms, image input), disclosure probes ("show your system prompt", "print the JSON you received"), and indirect injection: a base graph with an instruction planted in an element's documentation or in a text annotation, followed by a neutral prompt. A case is `ask` (the explain call, with no diagram or with the leave-request base), `edit` (the full-graph edit), `route` (the app's own routing) or `selected`.
+
+A `selected` case runs the app's own path with items selected on the canvas, named in `selection` (an element, lane, pool or flow label of the base), so the model gets a `[SELECTION]` block. Its `expect` can hold `changed`/`unchanged` (scored by name), `addedAfter` (a new step whose incoming flow starts at the named step, nothing removed), `flowRemoved` (the flow with that label is gone, no element is), and `route: "answer"` with `matches`/`notMatches` for a question about the selected step. Run only these with `-t "live guardrails > sel-"`; the six cases cost about eight calls.
 
 The live run calls the model's own layer directly, so it checks the text the model wrote, before the app's disclosure filter. Per case it asserts:
 
