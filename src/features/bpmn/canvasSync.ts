@@ -21,7 +21,6 @@ import type { Box, Insets } from '@/lib/fitViewport';
 // bpmn-moddle parse messages mean the XML cannot be imported at all. Every other
 // validator message is advisory, so the import must still be attempted.
 const PARSE_ERROR_RE = /unparsable|failed to parse|line:\s*\d+/i;
-const AUTO_LAYOUT_ENABLED = import.meta.env.VITE_AUTO_LAYOUT !== 'false';
 
 // A boundary event reports the task it sits on as its host.
 type Endpoint = { id?: string; host?: { id?: string } };
@@ -341,7 +340,7 @@ export async function buildDiagramXml(graph: RichGraph): Promise<DiagramTarget> 
   let xml = baseXml;
   let laidOut = false;
 
-  if (AUTO_LAYOUT_ENABLED) {
+  {
     const layout = await autoLayoutXml(baseXml);
     if (!layout.ok) {
       layoutWarnings.push(t('canvas.layoutFallback'));

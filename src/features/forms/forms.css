@@ -1,6 +1,6 @@
 /* User Task forms: the field views (ff-), the Properties card tab (ft-), the form workspace (fw-) and the badges on
    the canvas (fb-). Look: .ai/tasks/composer-layout-ux/mockup/forms-floating.html on the shared tokens (src/index.css)
-   and primitives (styles/float.css). Everything here is behind VITE_FORMS. */
+   and primitives (styles/float.css). */
 
 /* ---------- Fields: one look for the overview cards, the review and the live preview ---------- */
 .ff-grid {

@@ -3,7 +3,7 @@ import { listTemplates } from '@/features/chat/templates';
 import { MIN_ENGINE_VERSION } from './engineTarget';
 import { scrubInternal } from './disclosure';
 import { NodeType } from './graphSchema';
-import { PRODUCT_FACTS, productFacts } from './productFacts';
+import { PRODUCT_FACTS } from './productFacts';
 import { getProviderList } from './providers';
 import { RichGraph } from './richGraphSchema';
 import * as skill from './skill';
@@ -167,17 +167,15 @@ describe('product facts match the app', () => {
     expect(listTemplates('en')).toHaveLength(6);
   });
 
-  it('says DMN and the Form Builder are not available yet', () => {
+  it('says DMN is not available yet and the Form Builder is available', () => {
     expect(facts).toContain('dmn is not available yet');
-    expect(facts).toContain('form builder is not available yet');
+    expect(facts).toContain('form builder is available');
+    expect(facts).not.toContain('form builder is not available');
   });
 
-  it('describes User Task forms only when the flag is on, without internals', () => {
-    const on = productFacts(true);
-    expect(on.toLowerCase()).toContain('user task forms');
-    expect(on.toLowerCase()).not.toContain('form builder is not available yet');
-    expect(productFacts(false).toLowerCase()).toContain('form builder is not available yet');
-    expect(scrubInternal(on).hits).toEqual([]);
+  it('describes User Task forms without internals', () => {
+    expect(facts).toContain('user task forms');
+    expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
   });
 
   it('lists exactly the export formats the app has', () => {

@@ -576,7 +576,7 @@ export const en = {
   'skipped.defs.extensions': 'extra settings',
   // fix/ux-layout
   'target.blocked.dismiss': 'Dismiss engine message',
-  // forms (User Task forms, behind VITE_FORMS)
+  // forms (User Task forms)
   'forms.tabs.label': 'Panel view',
   'forms.tab.properties': 'Properties',
   'forms.tab.form': 'Form',

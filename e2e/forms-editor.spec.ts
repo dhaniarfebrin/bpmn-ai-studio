@@ -4,10 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp } from './helpers';
 import { generate } from './ux-helpers';
 
-// The manual form editor (VITE_FORMS=true build): palette, cards, drag and drop, inspector, undo, remove.
-// Run with `VITE_FORMS=true E2E_PORT=5250 MOCK_LLM_PORT=4450 bun run e2e:quick -- e2e/forms-editor.spec.ts`.
-test.skip(process.env.VITE_FORMS !== 'true', 'forms are behind VITE_FORMS');
-
+// The manual form editor: palette, cards, drag and drop, inspector, undo, remove.
+// Run with `E2E_PORT=5250 MOCK_LLM_PORT=4450 bun run e2e:quick -- e2e/forms-editor.spec.ts`.
 const SHOT_DIR = process.env.FORMS_SHOT_DIR;
 async function shot(page: Page, name: string) {
   if (!SHOT_DIR) return;

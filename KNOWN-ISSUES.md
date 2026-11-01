@@ -183,7 +183,7 @@ After the engine (which now stacks pools in declared order), `polishLayout` (`sr
 
 ### 8. Old renderer still present as the fallback path — P3
 
-`richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for `VITE_AUTO_LAYOUT=false` and every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.
+`richGraphToRender.ts` + `graphToXml.ts` still produce base geometry and DI, and `renderToModeler` keeps them live for every layout failure. This is intentional redundancy, not dead code; it also means the base path cannot be deleted without losing the fallback.
 
 ### 9. Canvas overlays are out of scope — P3
 
@@ -229,7 +229,7 @@ Fix direction: import the drawn canvas into a RichGraph and snapshot it before r
 
 ### 16. Clarifying questions run only on the ops path — P3
 
-The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram with `VITE_OPS_EDIT` not set to `false`. A first prompt, an image prompt, an edit after an invalid ops plan (which falls back to the full-graph edit) and every edit with the ops path disabled never ask. Whether vague first prompts should ask too is still an open decision (see FUTURE.md, Decisions); the two vague prompts in `eval/corpus.json` are meant to inform it.
+The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram. A first prompt, an image prompt and an edit after an invalid ops plan (which falls back to the full-graph edit) never ask. Whether vague first prompts should ask too is still an open decision (see FUTURE.md, Decisions); the two vague prompts in `eval/corpus.json` are meant to inform it.
 
 ### 17. The JSON mode rejection memory lasts per session only — P3
 

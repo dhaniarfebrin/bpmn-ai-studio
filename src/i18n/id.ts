@@ -591,7 +591,7 @@ export const id: Record<keyof typeof en, string> = {
   'skipped.defs.extensions': 'pengaturan tambahan',
   // fix/ux-layout
   'target.blocked.dismiss': 'Tutup pesan mesin',
-  // forms (User Task forms, behind VITE_FORMS)
+  // forms (User Task forms)
   'forms.tabs.label': 'Tampilan panel',
   'forms.tab.properties': 'Properti',
   'forms.tab.form': 'Form',

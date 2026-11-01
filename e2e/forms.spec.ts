@@ -4,10 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp, submit } from './helpers';
 import { generate } from './ux-helpers';
 
-// User Task forms (VITE_FORMS=true build): offer, generate, inline review, Apply, preview, reload, badges, re-attach.
-// Run with `VITE_FORMS=true E2E_PORT=5240 MOCK_LLM_PORT=4440 bun run e2e:quick -- e2e/forms.spec.ts`.
-test.skip(process.env.VITE_FORMS !== 'true', 'forms are behind VITE_FORMS');
-
+// User Task forms: offer, generate, inline review, Apply, preview, reload, badges, re-attach.
+// Run with `E2E_PORT=5240 MOCK_LLM_PORT=4440 bun run e2e:quick -- e2e/forms.spec.ts`.
 // Set FORMS_SHOT_DIR to write a screenshot of each state.
 const SHOT_DIR = process.env.FORMS_SHOT_DIR;
 async function shot(page: Page, name: string) {

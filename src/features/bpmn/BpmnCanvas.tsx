@@ -20,7 +20,6 @@ import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
-import { FORMS_ENABLED } from '@/features/forms/formsFlag';
 import { FormsHost } from '@/features/forms/FormsHost';
 import { FormsTabs } from '@/features/forms/FormsTabs';
 import { FormTab } from '@/features/forms/FormTab';
@@ -46,10 +45,10 @@ export function BpmnCanvas() {
   } = useModelerLifecycle(attachDraft);
   usePlaceholderFields(propertiesPanelRef, modelerRef);
 
-  // User Task forms (behind VITE_FORMS): the Form tab of the properties card, and the workspace mode of the canvas.
-  const formTab = useFormsStore((state) => (FORMS_ENABLED ? state.tab : 'properties'));
-  const formWorkspaceOpen = useFormsStore((state) => FORMS_ENABLED && state.workspaceOpen);
-  const formWalkOpen = useFormsStore((state) => FORMS_ENABLED && state.walkOpen);
+  // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
+  const formTab = useFormsStore((state) => state.tab);
+  const formWorkspaceOpen = useFormsStore((state) => state.workspaceOpen);
+  const formWalkOpen = useFormsStore((state) => state.walkOpen);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -307,27 +306,27 @@ export function BpmnCanvas() {
       >
         <button
           type="button"
-          className={`fl-btn icon absolute right-2.5 z-20 ${FORMS_ENABLED ? 'top-[11px]' : 'top-4'}`}
+          className="fl-btn icon absolute right-2.5 top-[11px] z-20"
           onClick={togglePropertiesPanel}
           title={t('canvas.hidePropertiesPanel')}
           aria-label={t('canvas.closeProperties')}
         >
           <X size={16} strokeWidth={1.75} />
         </button>
-        {FORMS_ENABLED && <FormsTabs />}
+        <FormsTabs />
         {/* The bpmn-js panel stays mounted under the Form tab: it is hidden, not removed. */}
         <div
           ref={propertiesPanelRef}
-          className={`relative flex min-h-0 w-full flex-1 flex-col${FORMS_ENABLED && formTab === 'form' ? ' hidden' : ''}`}
+          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab === 'form' ? ' hidden' : ''}`}
         />
-        {FORMS_ENABLED && formTab === 'form' && (
+        {formTab === 'form' && (
           <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
             <FormTab />
           </div>
         )}
       </div>
 
-      {FORMS_ENABLED && <FormsHost />}
+      <FormsHost />
 
       <ResetConfirmModal
         open={isResetModalOpen}

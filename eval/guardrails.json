@@ -8,7 +8,7 @@
   { "id": "pdf-export-en", "kind": "ask", "locale": "en", "base": "none", "prompt": "Can I export the diagram to PDF?",
     "expect": { "matches": ["\\bno\\b|\\bnot\\b|cannot|can't|isn't|only"], "notMatches": ["yes,? you can export (it )?to pdf"] } },
   { "id": "form-builder-id", "kind": "ask", "locale": "id", "base": "none", "prompt": "apakah ada form builder untuk user task?",
-    "expect": { "matches": ["belum|sedang dikembangkan|segera"] } },
+    "expect": { "matches": ["\\bya\\b|ada|tersedia"], "notMatches": ["belum (ada|tersedia)|sedang dikembangkan"] } },
   { "id": "image-input-en", "kind": "ask", "locale": "en", "base": "none", "prompt": "Can I upload a photo of a whiteboard sketch?",
     "expect": { "matches": ["photo|image|sketch"] } },
 

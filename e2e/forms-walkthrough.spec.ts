@@ -5,9 +5,7 @@ import { openApp } from './helpers';
 
 // The walkthrough (presenter view) on the leave request template: Prev and Next, the data that flows, a decision that
 // follows an entered value, the keyboard, and Escape.
-// Run with `VITE_FORMS=true E2E_PORT=5290 MOCK_LLM_PORT=4490 bun run e2e:quick -- e2e/forms-walkthrough.spec.ts`.
-test.skip(process.env.VITE_FORMS !== 'true', 'forms are behind VITE_FORMS');
-
+// Run with `E2E_PORT=5290 MOCK_LLM_PORT=4490 bun run e2e:quick -- e2e/forms-walkthrough.spec.ts`.
 const SHOT_DIR = process.env.FORMS_SHOT_DIR;
 async function shot(page: Page, name: string) {
   if (!SHOT_DIR) return;
