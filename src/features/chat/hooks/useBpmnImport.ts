@@ -17,6 +17,8 @@ import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engine
 import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { settleGraph } from '@/lib/settleGraph';
+import { followTaskMoves } from '@/features/forms/followTaskMoves';
 import { adoptPendingTarget } from '@/lib/engineTarget';
 import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
 import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
@@ -91,6 +93,10 @@ export function useBpmnImport({
       const filled = fillPlaceholders(source);
       const graph = filled.graph;
       const target = filled.changed ? undefined : builtTarget;
+      // The canvas is drawn from `graph`, and its render reports the repairs it makes (the import banner), so it
+      // must get the graph as it came. What is stored is what that render makes of it, ids included.
+      const settled = settleGraph(graph, false);
+      const stored = settled.graph;
       const keepPositions = options.keepPositions === true && isArrangedByHand();
       const savedPositions = keepPositions ? captureCanvasPositions(modeler) : undefined;
       const previousXml = await readXml(modeler);
@@ -129,14 +135,15 @@ export function useBpmnImport({
       }
       // Only a successful render leaves a restore point.
       if (options.snapshot !== false) saveSnapshot(previousXml, previousGraph, label);
-      applied.commitGraph(graph);
+      applied.commitGraph(stored);
       applied.commitXml(await readXml(live));
       clearRedo();
-      setRichGraph(graph);
+      followTaskMoves(settled.taskMoves);
+      setRichGraph(stored);
       clearCanvasDraft();
       // A fresh layout is the app's again, not the user's; kept positions stay the user's.
       if (!savedPositions) clearArrangedByHand();
-      await healIfDiverged(live, graph, applied, 'replace diagram');
+      await healIfDiverged(live, stored, applied, 'replace diagram');
     },
     [applied, clearRedo, ensureModelerTarget, getModeler, saveSnapshot, setRichGraph],
   );

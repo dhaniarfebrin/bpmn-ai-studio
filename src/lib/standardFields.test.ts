@@ -328,7 +328,7 @@ describe('message, signal, error and escalation roots', () => {
     expect(el(again.graph, 'x').ref).toBe('e1');
   });
 
-  it('normalize removes a ref that points nowhere, to the wrong kind or from an element that cannot hold one', () => {
+  it('normalize creates the root of a ref that points nowhere, and removes one of the wrong kind or on an element that cannot hold one', () => {
     const graph = graphOf({
       messages: [{ id: 'm1', name: 'M' }],
       signals: [{ id: 'g1', name: 'G' }],
@@ -341,8 +341,10 @@ describe('message, signal, error and escalation roots', () => {
       ],
     });
     const { graph: normalized, warnings } = normalizeRichGraph(graph);
-    expect(normalized.elements.map((item) => item.ref)).toEqual([undefined, undefined, undefined, undefined, 'm1']);
-    expect(warnings.filter((warning) => warning.code === 'ref-invalid')).toHaveLength(4);
+    expect(normalized.elements.map((item) => item.ref)).toEqual(['missing', undefined, undefined, undefined, 'm1']);
+    expect(normalized.messages?.map((root) => root.id)).toEqual(['m1', 'missing']);
+    expect(warnings.filter((warning) => warning.code === 'ref-created')).toHaveLength(1);
+    expect(warnings.filter((warning) => warning.code === 'ref-invalid')).toHaveLength(3);
   });
 
   it('the semantic check rejects duplicate ids and refs of the wrong kind', () => {

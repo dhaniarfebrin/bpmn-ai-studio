@@ -441,6 +441,16 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
     };
+    // A message named like the User Task: the app gives the task another id (`task_2`) and must keep the diagram and its forms agreeing on it.
+    if (user.includes('mock-id-collide')) generated.messages = [{ id: 'task', name: 'Work request' }];
+    // A send task that points at a message the model never listed: the app creates the message and keeps the link.
+    if (user.includes('mock-ref-missing')) {
+      generated.elements.splice(2, 0, { id: 'notify', type: 'bpmn:SendTask', name: 'Notify', ref: 'notify_msg' });
+      generated.flows.splice(1, 1,
+        { id: 'flow_2', from: 'task', to: 'notify', kind: 'sequence' },
+        { id: 'flow_3', from: 'notify', to: 'end', kind: 'sequence' },
+      );
+    }
     // Q2: an image that shows only an external party: a black-box pool and lanes with no pool.
     if (user.includes('mock-black-box')) {
       generated.pools = [{ id: 'pool_client', name: 'Client', blackBox: true }];

@@ -12,6 +12,8 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { emptyBpmnXML } from '@/lib/constants';
 import { graphTarget } from '@/lib/graphTarget';
+import { settleGraph } from '@/lib/settleGraph';
+import { followTaskMoves } from '@/features/forms/followTaskMoves';
 import { clearCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { clearArrangedByHand, isArrangedByHand, markArrangedByHand } from '@/lib/arrangedByHand';
 import {
@@ -83,7 +85,12 @@ export function useSnapshots({
   );
 
   const applyRestoredState = useCallback(
-    async (modeler: unknown, state: Omit<RestorePoint, 'label'>, reason: string) => {
+    async (modeler: unknown, restored: Omit<RestorePoint, 'label'>, reason: string) => {
+      // A restore point saved by an older build may hold a raw graph; its XML was drawn from the repaired one,
+      // so the graph put back must be the repaired one too. Only the stored graph is repaired: a render
+      // without XML still gets it as it came, and reports what it repairs.
+      const settled = settleGraph(restored.graph, false);
+      const state = { ...restored, graph: settled.graph };
       const restoreOnto = async (target: unknown) => {
         const m = target as ModelerLike;
         let restoredXml = false;
@@ -92,10 +99,10 @@ export function useSnapshots({
             await m.importXML(state.xml);
             restoredXml = true;
           } catch {
-            await renderToModeler(target, state.graph);
+            await renderToModeler(target, restored.graph);
           }
         } else {
-          await renderToModeler(target, state.graph);
+          await renderToModeler(target, restored.graph);
         }
         fitCanvas(m);
         const xml = await readXml(target);
@@ -107,6 +114,7 @@ export function useSnapshots({
         if (state.arranged && restoredXml) markArrangedByHand();
         else clearArrangedByHand();
         applied.commitApplied(state.graph, xml);
+        followTaskMoves(settled.taskMoves);
         setRichGraph(state.graph);
         await healIfDiverged(target, state.graph, applied, reason);
       };

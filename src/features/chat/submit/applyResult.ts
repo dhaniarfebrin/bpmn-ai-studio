@@ -11,13 +11,13 @@ import {
 import { incrementalApplyEnabled } from '@/lib/applyVerify';
 import { changedShapeIds } from '@/features/bpmn/highlightChanges';
 import { diffGraphs, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
-import { normalizeRichGraph } from '@/lib/richGraphNormalize';
+import { settleGraph } from '@/lib/settleGraph';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { releaseHeldEngineLossy } from '@/lib/engineLossy';
-import { friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
+import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,
   markProgrammaticCanvasXml,
@@ -36,6 +36,7 @@ import { nudgeNewShapes } from '@/lib/applyGraphOps/nudgeShapes';
 import { changedSummary, describeChanges, describeOps, newDiagramReview, summarizeOps } from '../opsSummary';
 import { DECLINED_PAYLOAD, NO_CHANGE_PAYLOAD, appliedPayload } from '../conversationContext';
 import { t } from '@/i18n';
+import { followTaskMoves } from '@/features/forms/followTaskMoves';
 import { healIfDiverged } from './healIfDiverged';
 import { replayOps } from './replayOps';
 import type { ApplyOutcome, CanvasSync, SubmitContext } from './types';
@@ -50,8 +51,8 @@ export async function applyResult(
   ctx: SubmitContext,
   {
     prompt,
-    baseGraph,
-    result,
+    baseGraph: rawBase,
+    result: modelResult,
     manualEditsSynced = false,
   }: {
     prompt: string;
@@ -66,23 +67,42 @@ export async function applyResult(
 
   // Re-normalize after the repair pass: an incremental apply must never
   // bypass the semantic blocker, and its warnings must stay visible.
-  const finalNormalized = normalizeRichGraph(result);
-  const finalIssues = validateGraphSemantics(finalNormalized.graph);
+  // The canvas is drawn from the normalized graph, so that one is also what is diffed, stored and
+  // committed: a raw result would name a renamed element differently from the canvas.
+  const settled = settleGraph(modelResult);
+  const result = settled.graph;
+  // What is on the canvas and in the store before this edit may still be a raw graph (saved by an older
+  // build). Both sides of a diff must be repaired alike, or a repair would show up as the assistant's change.
+  const repaired = new Map<RichGraph, RichGraph>();
+  const repairedOf = (graph: RichGraph | null): RichGraph | null => {
+    if (!graph) return null;
+    const known = repaired.get(graph) ?? settleGraph(graph).graph;
+    repaired.set(graph, known);
+    return known;
+  };
+  const baseGraph = repairedOf(rawBase);
+  // buildDiagramXml logs these for a graph it repairs; the graph it gets now has nothing left to repair.
+  if (settled.warnings.length > 0) {
+    recordDiagnostic('info', 'Auto-fixed', settled.warnings.map((warning) => warning.message).join('; '));
+  }
+  const finalIssues = validateGraphSemantics(result);
   const semanticBlocked = finalIssues.some((issue) => issue.severity === 'error');
-  // Cosmetic repairs are logged by buildDiagramXml; visible ones show here.
+  // Cosmetic repairs are logged by buildDiagramXml; visible ones show here. A full render sees none of
+  // them (its input is already repaired), so they are kept apart to be added after it.
+  const normalizeNotes = settled.warnings
+    .map((warning) => friendlyNormalizeWarning(warning, modelResult))
+    .filter((warning) => warning.visible)
+    .map((warning) => warning.text);
   const syncWarnings = [
-    ...finalNormalized.warnings
-      .map((warning) => friendlyNormalizeWarning(warning, result))
-      .filter((warning) => warning.visible)
-      .map((warning) => warning.text),
+    ...normalizeNotes,
     ...finalIssues
       .filter((issue) => issue.severity === 'warning')
-      .map((issue) => friendlyIssue(issue, finalNormalized.graph)),
+      .map((issue) => friendlyIssue(issue, result)),
   ];
 
   // Local approval gate for structural changes. Property-only edits stay
   // frictionless; anything that adds/removes/reconnects asks first.
-  const previousGraph = applied.graph();
+  const previousGraph = repairedOf(applied.graph());
   const diff = previousGraph ? diffGraphs(previousGraph, result) : null;
   const changed = diff !== null && (diff.ops.length > 0 || diff.containersChanged);
   // An edit that changes nothing must not be reported as "updated". Say so,
@@ -139,7 +159,7 @@ export async function applyResult(
   let target: DiagramTarget | undefined;
   // What this edit changed against the graph on the canvas, for highlighting.
   let edit: { base: RichGraph; ops: GraphOp[]; containersChanged: boolean } | null = null;
-  const prevGraph = applied.graph();
+  const prevGraph = repairedOf(applied.graph());
   if (prevGraph) {
     // The awaits above may have moved the applied graph; then the diff is stale.
     const { ops, containersChanged } =
@@ -286,17 +306,22 @@ export async function applyResult(
       summary: result.description,
     },
   );
+  // Forms of User Tasks that took another id follow them in the same step as the graph.
+  followTaskMoves(settled.taskMoves);
   setRichGraph(nextGraph);
   // The edit is on the canvas: what it had to drop of the engine data is now the user's to see.
   releaseHeldEngineLossy(nextGraph);
   // A divergence is healed from the stored graph before success is shown.
   if (canvasReplaced) await healIfDiverged(modeler, nextGraph, applied, 'apply');
 
-  if (incrementalApplied && syncWarnings.length > 0) {
+  // The incremental path leaves the list as it was, so it takes every note; a full render has set the
+  // semantic ones itself and only lacks the repairs.
+  const notes = incrementalApplied ? syncWarnings : canvasReplaced ? collapseRepeats(normalizeNotes) : [];
+  if (notes.length > 0) {
     const { bpmnImportWarnings, setBpmnImportWarnings } = useAppStore.getState();
     setBpmnImportWarnings([
       ...bpmnImportWarnings,
-      ...syncWarnings.filter((warning) => !bpmnImportWarnings.includes(warning)),
+      ...notes.filter((warning) => !bpmnImportWarnings.includes(warning)),
     ]);
   }
 
