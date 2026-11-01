@@ -46,6 +46,12 @@
   ry: 14px;
   filter: drop-shadow(0 0 3px var(--accent-ring));
 }
+/* bpmn-js draws a dashed link from an external label to the middle of its flow when the label is more than 15px away.
+   The layout puts flow labels at the start of the flow, so on a long or bent flow that link is a diagonal across the
+   canvas. A selected flow shows no link; a selected label or event keeps it. */
+.bpmn-root .djs-container:has(.djs-connection.selected) .bjs-label-link {
+  display: none;
+}
 /* The canvas fills the viewport, so the UA focus ring of the <svg> would frame the whole screen. */
 .bpmn-root .djs-container svg:focus,
 .bpmn-root .djs-container svg:focus-visible {

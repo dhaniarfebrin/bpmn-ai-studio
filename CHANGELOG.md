@@ -7,6 +7,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 ### Fixed
 
 - **The walkthrough marks every flow it walks.** The flows into a parallel join (and into a merge), and the flow into a parallel split, stayed black because the gateway is not a step and the flow was only kept for steps. They now show as walked with the step after the gateway.
+- **No stray dashed line when a flow is selected.** bpmn-js links a flow's label to the middle of the flow, and the layout puts labels near the start, so a selected long or bent flow showed a diagonal line from the label across the canvas. A selected flow shows no link; a selected label still shows it. Selection rings of steps and events are unchanged.
 
 ## [0.9.0] — 2026-11-02
 
