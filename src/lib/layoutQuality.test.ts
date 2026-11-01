@@ -34,6 +34,10 @@ describe('layoutQuality', () => {
       shapeHugs: 0,
       sameSideFlows: 0,
       detours: 0,
+      excursions: 0,
+      mainBranchBent: 0,
+      negativeUp: 0,
+      labelOutsideContainer: 0,
     });
     expect(q.area).toBe(400 * 80);
   });
