@@ -1,7 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import corpus from './corpus.json';
 import basesJson from './bases.json';
 import scenariosJson from './scenarios.json';
@@ -14,7 +12,9 @@ import {
   runScenario,
   validateScenarios,
 } from './precision';
-import type { CorpusRow, EditFn, ScenarioResult } from './precision';
+import type { CorpusRow, EditFn, RunHead, RunHealth, ScenarioResult } from './precision';
+import { appendRaw, healthOf, resultBase, runDate, runTag, watchHealth, writeReport } from './runLog';
+import type { Reply } from './runLog';
 import { getDiagnostics, subscribeDiagnostics, type DiagnosticEntry } from '@/lib/diagnostics';
 import type { UsageTotals } from '@/lib/usage';
 import { runModel } from '@/features/chat/submit/runModel';
@@ -45,6 +45,14 @@ vi.mock('@/lib/llmTransport', async (importOriginal) => {
         : value,
     ]),
   );
+});
+
+// Raw text and finish reason of every provider call, kept for replay and for the length count.
+const streamTap = vi.hoisted(() => ({ replies: [] as Reply[] }));
+vi.mock('ai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('ai')>();
+  const { tapStreamText: tap } = await import('./runLog');
+  return { ...actual, streamText: tap(actual.streamText, streamTap.replies) };
 });
 
 interface Entry {
@@ -98,22 +106,36 @@ function watchUsage() {
   return { usages, stop };
 }
 
-// Results land in eval/results (ignored by the repo), named by date and model.
-function writeResults(suffix: string, render: (head: { provider: string; model: string; date: string }) => string) {
-  const date = new Date().toISOString().slice(0, 10);
+// Results land in eval/results (ignored by the repo): one .md report and one .jsonl of raw replies per suite,
+// named by date, time, model and LIVE_EVAL_TAG so a rerun never overwrites an earlier one.
+function openRun(suffix: string) {
   const name = model ?? getAdapter(provider).defaultModel;
-  const dir = path.join(import.meta.dirname, 'results');
-  mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `${date}-${name.replace(/[^\w.-]+/g, '-')}${suffix}.md`);
-  writeFileSync(file, render({ provider, model: name, date }));
-  console.log(`eval results: ${file}`);
+  const base = resultBase(name, suffix);
+  const head = { provider, model: name, date: runDate, tag: runTag || undefined };
+  const health = watchHealth();
+  const first = streamTap.replies.length;
+  return {
+    base,
+    // Provider calls since the run opened.
+    calls: () => streamTap.replies.slice(first),
+    finish(render: (head: RunHead, health: RunHealth) => string) {
+      health.stop();
+      const file = writeReport(base, render(head, healthOf(health.counts, streamTap.replies.slice(first))));
+      console.log(`eval results: ${file}`);
+    },
+  };
 }
 
 describe.skipIf(!key)('live corpus', () => {
   const rows: CorpusRow[] = [];
+  let run: ReturnType<typeof openRun>;
+
+  beforeAll(() => {
+    run = openRun('-corpus');
+  });
 
   afterAll(() => {
-    if (rows.length) writeResults('-corpus', (head) => renderCorpus(head, rows));
+    if (rows.length) run.finish((head, health) => renderCorpus(head, rows, health));
   });
 
   it.each(corpus as Entry[])('$id', async ({ id, prompt, vague, expect: want }) => {
@@ -122,11 +144,13 @@ describe.skipIf(!key)('live corpus', () => {
 
     const watcher = watchUsage();
     const started = Date.now();
+    const firstReply = streamTap.replies.length;
     let raw;
     try {
       raw = await analyzeRichGraph(prompt, model);
     } finally {
       watcher.stop();
+      appendRaw(run.base, { id, replies: streamTap.replies.slice(firstReply) });
     }
     const ms = Date.now() - started;
     const { graph } = normalizeRichGraph(raw);
@@ -189,6 +213,9 @@ describe.skipIf(!key)('live corpus', () => {
 const bases = loadBases(basesJson);
 const scenarios = validateScenarios(scenariosJson, bases);
 
+// Where liveEdit writes the raw replies of a step: set by the precision suite before each scenario.
+const rawLog = { base: '', scenario: '' };
+
 // The same routing the app uses for an edit: question check, ops plan, full-graph fallback, repair.
 const liveEdit: EditFn = async (graph, prompt) => {
   const ctx: SubmitContext = {
@@ -204,6 +231,7 @@ const liveEdit: EditFn = async (graph, prompt) => {
   };
   // Per step: transport calls in order, usage of every model call, and the diagnostics it logged.
   routeTrace.calls.length = 0;
+  const firstReply = streamTap.replies.length;
   const { usages, stop: stopUsage } = watchUsage();
   const diagnostics: DiagnosticEntry[] = [];
   const stopDiagnostics = subscribeDiagnostics(() => {
@@ -229,6 +257,9 @@ const liveEdit: EditFn = async (graph, prompt) => {
   } finally {
     stopUsage();
     stopDiagnostics();
+    if (rawLog.base) {
+      appendRaw(rawLog.base, { id: rawLog.scenario, prompt, replies: streamTap.replies.slice(firstReply) });
+    }
   }
 };
 
@@ -236,13 +267,20 @@ const liveEdit: EditFn = async (graph, prompt) => {
 // Only a provider or transport error fails a scenario.
 describe.skipIf(!key)('live precision', () => {
   const results: ScenarioResult[] = [];
+  let run: ReturnType<typeof openRun>;
+
+  beforeAll(() => {
+    run = openRun('');
+    rawLog.base = run.base;
+  });
 
   afterAll(() => {
-    if (results.length) writeResults('', (head) => renderResults(head, results));
+    if (results.length) run.finish((head, health) => renderResults(head, results, health));
   });
 
   it.each(scenarios)('$id', async (scenario) => {
     configureStore();
+    rawLog.scenario = scenario.id;
     const out = await runScenario(scenario, bases[scenario.locale], liveEdit);
     results.push(out);
     expect(out.error, 'provider or transport failure').toBeUndefined();
