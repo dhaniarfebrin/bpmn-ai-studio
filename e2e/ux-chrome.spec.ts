@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { importCoverage, openApp } from './helpers';
-import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot } from './ux-helpers';
+import { VIEWPORTS, viewportTag, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot } from './ux-helpers';
 
 // The chrome over the bpmn-js canvas: palette pill, view pill, watermark, properties card and its re-fit.
 // Owned by the diagram canvas (BpmnCanvas, styles/bpmn-chrome.css).
@@ -11,7 +11,7 @@ import { VIEWPORTS, generate, hit, measure, onTop, openProperties, overlaps, pus
 const NO_JOB_TYPE = path.resolve('e2e/fixtures/service-task-no-jobtype.bpmn');
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`chrome at ${viewport.width}x${viewport.height}`, () => {
+  test.describe(`chrome at ${viewport.width}x${viewport.height}`, { tag: viewportTag(viewport) }, () => {
     test.use({ viewport });
 
     for (const withProperties of [false, true]) {

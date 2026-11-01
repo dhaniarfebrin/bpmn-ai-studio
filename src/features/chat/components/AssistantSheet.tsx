@@ -56,9 +56,13 @@ export function AssistantSheet({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const railOpenRef = useRef<HTMLButtonElement>(null);
 
-  // Follow the conversation: a new message or the loading row scrolls into view.
+  // Follow the conversation: a new message or the loading row scrolls into view. Scroll the list itself:
+  // scrollIntoView would also scroll the overflow:hidden canvas area and shift the notices up under the top bar.
   useEffect(() => {
-    if (open) messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    const list = messagesEndRef.current?.parentElement;
+    if (!open || !list) return;
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo?.({ top: list.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
   }, [open, messages, isLoading]);
 
   const close = () => {

@@ -13,7 +13,9 @@
     "test:unit": "vitest run",
     "validate:bpmn": "tsx scripts/validate-bpmn.mjs",
     "eval:live": "vitest run --config eval/vitest.config.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:quick": "playwright test --grep-invert @viewport-matrix",
+    "e2e:dev": "E2E_SERVER=dev playwright test --grep-invert @viewport-matrix"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.86",

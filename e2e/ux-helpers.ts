@@ -18,6 +18,15 @@ export const VIEWPORTS = [
   { width: 1024, height: 768 },
 ];
 
+export const PRIMARY_VIEWPORT = { width: 1280, height: 900 };
+
+// Fix rounds skip the other sizes (`--grep-invert @viewport-matrix`, `bun run e2e:quick`); the gate (`bun run e2e`) runs all.
+export function viewportTag(viewport: { width: number; height: number }) {
+  return viewport.width === PRIMARY_VIEWPORT.width && viewport.height === PRIMARY_VIEWPORT.height
+    ? []
+    : ['@viewport-matrix'];
+}
+
 export const C8_PLACEHOLDERS = path.resolve('src/lib/fixtures/camunda/c8/multi-instance.bpmn');
 export const C7_NOT_KEPT = path.resolve('e2e/fixtures/camunda/camunda-7-import-not-kept.bpmn');
 

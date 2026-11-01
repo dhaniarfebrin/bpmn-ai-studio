@@ -35,8 +35,15 @@ function readBody(req) {
 
 // Requests seen since the last reset, by kind of prompt, for E2E assertions on how many model calls
 // an edit cost and in which order. GET /__count returns them; /__count?reset=1 returns them and clears them.
+// Each Playwright worker talks to its own `/w<n>` URL prefix and gets its own counters, so parallel workers
+// do not disturb each other. A request without a prefix uses the `default` namespace.
 const SEQUENCE_LIMIT = 500;
-const seen = { counts: {}, sequence: [] };
+const seenBy = new Map();
+
+function seenFor(ns) {
+  if (!seenBy.has(ns)) seenBy.set(ns, { counts: {}, sequence: [] });
+  return seenBy.get(ns);
+}
 
 function kindOf(system) {
   if (system.includes('classify a user request')) return 'classify';
@@ -48,7 +55,8 @@ function kindOf(system) {
   return 'other';
 }
 
-function record(kind) {
+function record(ns, kind) {
+  const seen = seenFor(ns);
   seen.counts[kind] = (seen.counts[kind] ?? 0) + 1;
   seen.sequence.push(kind);
   if (seen.sequence.length > SEQUENCE_LIMIT) seen.sequence.shift();
@@ -261,22 +269,27 @@ const server = http.createServer(async (req, res) => {
     res.end();
     return;
   }
-  if (req.url.split('?')[0] === '/__count') {
+  const url = new URL(req.url, 'http://mock');
+  const prefixed = url.pathname.match(/^\/w(\d+)(\/.*)$/);
+  const ns = prefixed ? prefixed[1] : 'default';
+  const route = prefixed ? prefixed[2] : url.pathname;
+  if (route === '/__count') {
+    const seen = seenFor(ns);
     const total = Object.values(seen.counts).reduce((sum, n) => sum + n, 0);
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
     res.end(JSON.stringify({ total, counts: seen.counts, sequence: seen.sequence }));
-    if (new URL(req.url, 'http://mock').searchParams.has('reset')) {
+    if (url.searchParams.has('reset')) {
       seen.counts = {};
       seen.sequence = [];
     }
     return;
   }
-  if (req.url === '/health') {
+  if (route === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end('{"ok":true}');
     return;
   }
-  if (req.url === '/v1/models') {
+  if (route === '/v1/models') {
     res.writeHead(200, {
       'content-type': 'application/json',
       'access-control-allow-origin': '*',
@@ -284,7 +297,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({ data: [{ id: 'mock' }] }));
     return;
   }
-  if (req.url !== '/v1/chat/completions' || req.method !== 'POST') {
+  if (route !== '/v1/chat/completions' || req.method !== 'POST') {
     res.writeHead(404);
     res.end();
     return;
@@ -310,7 +323,7 @@ const server = http.createServer(async (req, res) => {
   const thread = messages.map(textOf).join('\n');
   const state = stateFrom(user);
   const kind = kindOf(system);
-  record(kind);
+  record(ns, kind);
 
   for (const [status, message] of [[401, 'Authentication Fails'], [402, 'Insufficient Balance']]) {
     if (thread.includes(`mock-error-${status}`)) {

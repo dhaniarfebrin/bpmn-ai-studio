@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { openApp, send } from './helpers';
-import { C8_PLACEHOLDERS, VIEWPORTS, generate, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot } from './ux-helpers';
+import { C8_PLACEHOLDERS, VIEWPORTS, viewportTag, generate, measure, onTop, openProperties, overlaps, shapesUnderChrome, shot } from './ux-helpers';
 
 // The shell: the full-bleed canvas, the top clusters, how the two slot cards share the screen, and that nothing
 // the shell owns covers other chrome. Owned by the shell (Stage A/C of the floating-card layout).
 // Related files: ux-assistant (Assistant card), ux-chrome (palette, view pill, properties card), ux-notices.
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`shell at ${viewport.width}x${viewport.height}`, () => {
+  test.describe(`shell at ${viewport.width}x${viewport.height}`, { tag: viewportTag(viewport) }, () => {
     test.use({ viewport });
     const belowOneSheet = viewport.width < 1280;
 

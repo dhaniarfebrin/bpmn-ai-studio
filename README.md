@@ -342,7 +342,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 219 tests in 43 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 305 tests in 46 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -456,15 +456,23 @@ bun run test:selfcheck
 
 # Browser E2E (Playwright + mock OpenAI-compatible server)
 bunx playwright install chromium
-bun run e2e
+bun run e2e                          # full gate / release check: production build, all viewports, 4 workers
+bun run e2e:quick                    # fix rounds: skips the @viewport-matrix tests (every size but 1280x900)
+bun run e2e:quick -- e2e/import.spec.ts   # one spec
+bunx playwright test --last-failed   # rerun only what failed
+bun run e2e:dev                      # same as e2e:quick, on the Vite dev server instead of a production build
+```
 
+E2E runs in parallel (4 workers locally, 2 on CI; `E2E_WORKERS=<n>` overrides). By default it builds into `dist-e2e/<port>` and serves that with `vite preview`, so it tests the shipped bundle and never touches `dist/`. `E2E_SERVER=dev` serves the Vite dev server instead. Each worker uses its own `/w<n>` URL prefix on the mock server, so the mock's `/__count` counters do not mix. Parallel agents set `E2E_PORT` and `MOCK_LLM_PORT` as before. `e2e/live/` (real site, real key) is not part of the default run.
+
+```bash
 # Live corpus against a real provider (needs an API key; manual, never in CI)
 bun run eval:live
 ```
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build` and `bun run lint`. Unit and E2E tests run locally before a release, or through the manual Full tests workflow (`.github/workflows/full-tests.yml`: `bun run test`, then Chromium install and `bun run e2e`). The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 2505 Vitest tests in 168 files (3 skipped), and `npx playwright test` lists 219 E2E tests in 43 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 2505 Vitest tests in 168 files (3 skipped), and `bunx playwright test --list` lists 305 E2E tests in 46 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

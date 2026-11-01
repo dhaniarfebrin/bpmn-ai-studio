@@ -61,3 +61,13 @@ test('/__count tells how many model calls an edit cost and resets on request', a
 
   expect((await count(request)).total).toBe(0);
 });
+
+test('a request to another worker namespace does not change this worker count', async ({ request }) => {
+  await count(request, true);
+  const other = MOCK.replace(/\/w\d+$/, '/w9999');
+  await request.post(`${other}/v1/chat/completions`, {
+    data: { messages: [{ role: 'system', content: OPS_SYSTEM }, { role: 'user', content: turn('Notify Legal') }] },
+  });
+  expect((await count(request)).total).toBe(0);
+  expect((await (await request.get(`${other}/__count?reset=1`)).json()).total).toBe(1);
+});

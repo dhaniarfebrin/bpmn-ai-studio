@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, importCoverage, openApp, send, waitAssistant } from './helpers';
-import { VIEWPORTS, footerFits, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
+import { VIEWPORTS, viewportTag, footerFits, generate, hit, measure, onTop, openProperties, overlaps, pushUnderChrome, shapesUnderChrome, shot, type Rect2 } from './ux-helpers';
 
 // The Assistant: its card (composer docked inside), the minimized state, the drawer under 1024px, keyboard,
 // motion and persistence. Owned by the Assistant (AssistantSheet, Composer, chat components).
 // Related files: ux-shell (canvas, top clusters), ux-chrome, ux-notices.
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`assistant at ${viewport.width}x${viewport.height}`, () => {
+  test.describe(`assistant at ${viewport.width}x${viewport.height}`, { tag: viewportTag(viewport) }, () => {
     test.use({ viewport });
     const belowOneSheet = viewport.width < 1280;
 
