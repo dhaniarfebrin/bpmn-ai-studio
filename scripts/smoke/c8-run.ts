@@ -25,7 +25,17 @@ interface Item {
 }
 const manifest = (JSON.parse(readFileSync(path.join(dir, 'manifest.json'), 'utf8')) as Item[]).filter((item) => item.target === 'c8');
 
-async function call(method: string, url: string, body?: BodyInit, headers: Record<string, string> = {}) {
+interface Deployments {
+  deployments: { processDefinition?: { processDefinitionId: string } }[];
+}
+interface Evaluation {
+  output?: unknown;
+}
+interface Instance {
+  variables?: Record<string, unknown>;
+}
+
+async function call<T = unknown>(method: string, url: string, body?: BodyInit, headers: Record<string, string> = {}) {
   const res = await fetch(BASE + url, { method, body, headers });
   const text = await res.text();
   let json: unknown = text;
@@ -34,10 +44,13 @@ async function call(method: string, url: string, body?: BodyInit, headers: Recor
   } catch {
     // not JSON
   }
-  return { status: res.status, body: json as any };
+  return { status: res.status, body: json as T };
 }
-const post = (url: string, payload: unknown) => call('POST', url, JSON.stringify(payload), { 'content-type': 'application/json' });
-const errorText = (body: any) => String(body?.detail ?? body?.message ?? body).slice(0, 300);
+const post = <T = unknown>(url: string, payload: unknown) => call<T>('POST', url, JSON.stringify(payload), { 'content-type': 'application/json' });
+const errorText = (body: unknown) => {
+  const error = body as { detail?: unknown; message?: unknown } | null | undefined;
+  return String(error?.detail ?? error?.message ?? body).slice(0, 300);
+};
 
 function deployForm(files: string[]) {
   const form = new FormData();
@@ -51,7 +64,7 @@ for (const item of manifest) {
   const dmn = path.join(dir, 'c8', `${item.key}.dmn`);
   const bpmn = path.join(dir, 'c8', `${item.key}.bpmn`);
   const record: Record<string, unknown> = { key: item.key, hitPolicy: item.hitPolicy, aggregation: item.aggregation };
-  const dep = await call('POST', '/deployments', deployForm([dmn, bpmn]));
+  const dep = await call<Deployments>('POST', '/deployments', deployForm([dmn, bpmn]));
   record.deployStatus = dep.status;
   if (dep.status !== 200) {
     record.deployError = errorText(dep.body);
@@ -61,11 +74,11 @@ for (const item of manifest) {
     results.push(record);
     continue;
   }
-  const processDefinition = (dep.body.deployments as any[]).map((d) => d.processDefinition).find(Boolean);
-  const evaluated = await post('/decision-definitions/evaluation', { decisionDefinitionId: item.decisionId, variables: { amount: item.amount } });
+  const processDefinition = dep.body.deployments.map((d) => d.processDefinition).find(Boolean) as { processDefinitionId: string };
+  const evaluated = await post<Evaluation>('/decision-definitions/evaluation', { decisionDefinitionId: item.decisionId, variables: { amount: item.amount } });
   record.evalStatus = evaluated.status;
   record.evalOutput = evaluated.status === 200 ? evaluated.body.output : errorText(evaluated.body);
-  const created = await post('/process-instances', {
+  const created = await post<Instance>('/process-instances', {
     processDefinitionId: processDefinition.processDefinitionId,
     variables: { amount: item.amount },
     awaitCompletion: true,

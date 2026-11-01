@@ -25,7 +25,24 @@ interface Item {
   expect: unknown;
 }
 
-async function call(method: string, url: string, body?: BodyInit, headers: Record<string, string> = {}) {
+interface ErrorBody {
+  message?: unknown;
+}
+interface Definition {
+  id?: string;
+  key?: string;
+  historyTimeToLive?: unknown;
+}
+interface Deployment extends ErrorBody {
+  deployedDecisionDefinitions?: Record<string, Definition>;
+  deployedProcessDefinitions?: Record<string, Definition>;
+}
+interface Variable {
+  type?: string;
+  valueInfo?: { objectTypeName?: string };
+}
+
+async function call<T = ErrorBody>(method: string, url: string, body?: BodyInit, headers: Record<string, string> = {}) {
   const res = await fetch(BASE + url, { method, body, headers });
   const text = await res.text();
   let json: unknown = text;
@@ -34,9 +51,9 @@ async function call(method: string, url: string, body?: BodyInit, headers: Recor
   } catch {
     // not JSON
   }
-  return { status: res.status, body: json as any };
+  return { status: res.status, body: json as T };
 }
-const post = (url: string, payload: unknown) => call('POST', url, JSON.stringify(payload), { 'content-type': 'application/json' });
+const post = <T = ErrorBody>(url: string, payload: unknown) => call<T>('POST', url, JSON.stringify(payload), { 'content-type': 'application/json' });
 
 function deployForm(name: string, files: string[]) {
   const form = new FormData();
@@ -48,7 +65,7 @@ function deployForm(name: string, files: string[]) {
 }
 
 // A result variable as the test compares it: a typed value unwrapped, a JSON string parsed.
-function plain(value: any): unknown {
+function plain(value: unknown): unknown {
   let v = value && typeof value === 'object' && 'value' in value ? value.value : value;
   if (typeof v === 'string') {
     try {
@@ -66,7 +83,7 @@ for (const item of manifest) {
   const dmn = path.join(dir, 'c7', `${item.key}.dmn`);
   const bpmn = path.join(dir, 'c7', `${item.key}.bpmn`);
   const record: Record<string, unknown> = { key: item.key, hitPolicy: item.hitPolicy, aggregation: item.aggregation };
-  const dep = await call('POST', '/deployment/create', deployForm(item.key, [dmn, bpmn]));
+  const dep = await call<Deployment>('POST', '/deployment/create', deployForm(item.key, [dmn, bpmn]));
   record.deployStatus = dep.status;
   if (dep.status !== 200) {
     record.deployError = String(dep.body?.message ?? dep.body).slice(0, 300);
@@ -76,16 +93,16 @@ for (const item of manifest) {
     results.push(record);
     continue;
   }
-  const decisionDefinition = Object.values(dep.body.deployedDecisionDefinitions ?? {})[0] as any;
-  const processDefinition = Object.values(dep.body.deployedProcessDefinitions ?? {})[0] as any;
+  const decisionDefinition = Object.values(dep.body.deployedDecisionDefinitions ?? {})[0];
+  const processDefinition = Object.values(dep.body.deployedProcessDefinitions ?? {})[0];
   record.decisionKey = decisionDefinition?.key;
   record.historyTimeToLive = decisionDefinition?.historyTimeToLive;
-  const evaluated = await post(`/decision-definition/key/${item.decisionId}/evaluate`, {
+  const evaluated = await post<Record<string, unknown>[]>(`/decision-definition/key/${item.decisionId}/evaluate`, {
     variables: { amount: { value: item.amount, type: 'Integer' } },
   });
   record.evalStatus = evaluated.status;
-  record.evalResult = evaluated.status === 200 ? evaluated.body.map((row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, plain(v)]))) : String(evaluated.body?.message ?? evaluated.body).slice(0, 300);
-  const started = await post(`/process-definition/${processDefinition.id}/start`, {
+  record.evalResult = evaluated.status === 200 ? evaluated.body.map((row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, plain(v)]))) : String((evaluated.body as ErrorBody)?.message ?? evaluated.body).slice(0, 300);
+  const started = await post<ErrorBody & { id?: string }>(`/process-definition/${processDefinition.id}/start`, {
     variables: { amount: { value: item.amount, type: 'Integer' } },
     withVariablesInReturn: true,
   });
@@ -96,14 +113,14 @@ for (const item of manifest) {
     continue;
   }
   const instanceId = started.body.id as string;
-  const history = await call('GET', `/history/process-instance/${instanceId}`);
+  const history = await call<ErrorBody & { state?: string }>('GET', `/history/process-instance/${instanceId}`);
   record.instanceState = history.body?.state;
-  const incidents = await call('GET', `/history/incident?processInstanceId=${instanceId}`);
-  record.incidents = (incidents.body as any[]).map((i) => i.incidentMessage);
+  const incidents = await call<{ incidentMessage?: unknown }[]>('GET', `/history/incident?processInstanceId=${instanceId}`);
+  record.incidents = incidents.body.map((i) => i.incidentMessage);
   // The result variable as the process holds it. The history (deserialised) gives a list or a map as JSON, where the
   // start response would give the Java-serialised bytes.
-  const vars = await call('GET', `/history/variable-instance?processInstanceId=${instanceId}&variableName=${item.resultVariable}`);
-  const variable = (vars.body as any[])[0];
+  const vars = await call<Variable[]>('GET', `/history/variable-instance?processInstanceId=${instanceId}&variableName=${item.resultVariable}`);
+  const variable = vars.body[0];
   record.resultType = variable?.type;
   record.resultJavaType = variable?.valueInfo?.objectTypeName;
   record.resultVariable = item.resultVariable;
