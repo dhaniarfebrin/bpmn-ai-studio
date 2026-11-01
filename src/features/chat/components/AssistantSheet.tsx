@@ -21,6 +21,8 @@ interface AssistantSheetProps {
   messages: ChatMessage[];
   isLoading: boolean;
   progress?: string | null;
+  revealStatus?: string | null;
+  onSkipReveal?: () => void;
   /** The diagram is still empty: with no conversation the sheet offers examples and templates. */
   showExamples: boolean;
   onPickOption: (prompt: string, option: string) => void;
@@ -46,6 +48,8 @@ export function AssistantSheet({
   messages,
   isLoading,
   progress,
+  revealStatus,
+  onSkipReveal,
   showExamples,
   onPickOption,
   onPickExample,
@@ -63,7 +67,7 @@ export function AssistantSheet({
     if (!open || !list) return;
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     list.scrollTo?.({ top: list.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
-  }, [open, messages, isLoading]);
+  }, [open, messages, isLoading, revealStatus]);
 
   const close = () => {
     onClose();
@@ -145,6 +149,8 @@ export function AssistantSheet({
               messages={messages}
               isLoading={isLoading}
               progress={progress}
+              revealStatus={revealStatus}
+              onSkipReveal={onSkipReveal}
               messagesEndRef={messagesEndRef}
               onPickOption={onPickOption}
             />

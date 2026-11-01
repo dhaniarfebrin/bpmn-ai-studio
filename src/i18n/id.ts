@@ -229,6 +229,15 @@ export const id: Record<keyof typeof en, string> = {
   'chat.imageTag': '[gambar: {name}]',
   'chat.progressElements': '{time} · {n} elemen',
   'chat.progressRepair': 'memperbaiki kesalahan alur...',
+  'reveal.skip': 'Lewati',
+  'reveal.drawing': 'Menggambar {name}…',
+  'reveal.thePool': 'pool',
+  'reveal.aStep': 'satu langkah',
+  'reveal.removing': 'Menghapus {name}…',
+  'reveal.removingConnection': 'Menghapus satu alur…',
+  'reveal.makingRoom': 'Memberi ruang…',
+  'reveal.updating': 'Memperbarui {name}…',
+  'reveal.adding': 'Menambah {name}…',
 
   // chat results and notices
   'chat.generated': 'Diagram BPMN sudah dibuat',

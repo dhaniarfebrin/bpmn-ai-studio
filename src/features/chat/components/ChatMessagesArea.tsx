@@ -12,6 +12,9 @@ interface ChatMessagesAreaProps {
   messages: ChatMessage[];
   isLoading: boolean;
   progress?: string | null;
+  /** The text of the step the diagram is being drawn at; set while a reveal plays. */
+  revealStatus?: string | null;
+  onSkipReveal?: () => void;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onPickOption?: (prompt: string, option: string) => void;
 }
@@ -84,7 +87,15 @@ function AssistantRow({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef, onPickOption }: ChatMessagesAreaProps) {
+export function ChatMessagesArea({
+  messages,
+  isLoading,
+  progress,
+  revealStatus,
+  onSkipReveal,
+  messagesEndRef,
+  onPickOption,
+}: ChatMessagesAreaProps) {
   const t = useT();
   return (
     <div className="assistant-scroll">
@@ -180,7 +191,26 @@ export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef
           })
         )}
 
-        {isLoading && (
+        {revealStatus && (
+          // The text changes with every element: a screen reader would be flooded, and the completion notice
+          // already announces the result. The button stays reachable by keyboard.
+          <div data-testid="reveal-status" className="flex items-center gap-2.5 text-[13.5px] leading-normal text-slate-900">
+            <span
+              aria-hidden="true"
+              className="reveal-live flex h-6 w-6 flex-none items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]"
+            >
+              <SparkIcon size={14} />
+            </span>
+            <span aria-hidden="true" className="min-w-0 flex-1 truncate">
+              {revealStatus}
+            </span>
+            <button type="button" onClick={onSkipReveal} className="fl-btn !h-[26px] !px-2 !text-xs">
+              {t('reveal.skip')}
+            </button>
+          </div>
+        )}
+
+        {isLoading && !revealStatus && (
           <AssistantRow>
             <p role="status" className="flex items-center gap-2.5 pt-0.5 text-[13.5px] text-slate-900">
               <span className="flex h-5 w-5 flex-none items-center justify-center">

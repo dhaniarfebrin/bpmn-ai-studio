@@ -15,8 +15,14 @@ export const PARTICIPANT_SELECTOR = ['Participant', 'pool_', 'Pool_']
 // The `/w<n>` prefix gives each worker its own request counters in the shared mock.
 export const MOCK_BASE_URL = `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}/w${process.env.TEST_WORKER_INDEX ?? 0}/v1`;
 
-export async function openApp(page: Page) {
-  await page.addInitScript((baseUrl) => {
+// Test-only switch read by the reveal (src/features/bpmn/reveal/captureBefore.ts): 'off' draws the diagram at once.
+export const MOTION_KEY = 'bpmn-studio.debug.motion';
+
+// `motion: true` leaves the reveal on, for the specs that test it.
+export async function openApp(page: Page, { motion = false }: { motion?: boolean } = {}) {
+  await page.addInitScript(([baseUrl, motionKey, motionOn]) => {
+    if (motionOn) localStorage.removeItem(motionKey);
+    else localStorage.setItem(motionKey, 'off');
     localStorage.setItem(
       'bpmn-ai-storage',
       JSON.stringify({
@@ -35,7 +41,7 @@ export async function openApp(page: Page) {
     );
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
-  }, MOCK_BASE_URL);
+  }, [MOCK_BASE_URL, MOTION_KEY, motion] as const);
   await page.goto('/');
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
   await page.selectOption('#model-float', 'mock');

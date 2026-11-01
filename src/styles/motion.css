@@ -1,0 +1,73 @@
+/* The progressive reveal of what the assistant draws (src/lib/motion, src/features/bpmn/reveal). */
+
+/* While a run plays, scale and translate act around each visual's own box, not the canvas origin. */
+.djs-container[data-reveal='playing'] .djs-visual {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The AI cursor: an arrow and a pill with the text of the step. It lives in the canvas container. */
+.ai-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ai-cursor svg {
+  display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(15, 23, 42, 0.25));
+}
+.ai-cursor .ai-cursor-tag {
+  position: absolute;
+  left: 13px;
+  top: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 24px;
+  padding: 0 10px 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.55);
+}
+.ai-cursor .ai-cursor-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The "Drawing ..." row in the Assistant: the spark badge gets a soft ring. */
+.reveal-live {
+  position: relative;
+}
+.reveal-live::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 10px;
+  border: 1.5px solid var(--accent-2);
+  opacity: 0;
+  animation: reveal-ring 1.2s var(--ease) infinite;
+}
+@keyframes reveal-ring {
+  0% {
+    opacity: 0.6;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-live::after {
+    animation: none;
+  }
+}

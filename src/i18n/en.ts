@@ -223,6 +223,15 @@ export const en = {
   'chat.imageTag': '[image: {name}]',
   'chat.progressElements': '{time} · {n} elements',
   'chat.progressRepair': 'fixing semantic errors...',
+  'reveal.skip': 'Skip',
+  'reveal.drawing': 'Drawing {name}…',
+  'reveal.thePool': 'the pool',
+  'reveal.aStep': 'a step',
+  'reveal.removing': 'Removing {name}…',
+  'reveal.removingConnection': 'Removing a connection…',
+  'reveal.makingRoom': 'Making room…',
+  'reveal.updating': 'Updating {name}…',
+  'reveal.adding': 'Adding {name}…',
 
   // chat results and notices
   'chat.generated': 'BPMN diagram generated',

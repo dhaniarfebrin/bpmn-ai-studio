@@ -5,6 +5,7 @@ import { friendlyProviderError } from '@/lib/providerErrors';
 import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
+import { captureBefore, revealChanges, type RevealHandle } from '@/features/bpmn/reveal';
 import { useCanvasSelectionList, useSelectionActions } from '@/features/bpmn/useCanvasSelection';
 import { resolveSelection, selectionChips } from '@/lib/selectionContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -27,6 +28,7 @@ import { applyImage } from '../submit/applyImage';
 import { readDecisions } from '../submit/readDecisions';
 import { readForms } from '../submit/readForms';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
+import { createReplyGate } from '../submit/replyGate';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
 import { useSnapshots } from './useSnapshots';
@@ -59,11 +61,25 @@ export function useChatLogic() {
   const abortRef = useRef<AbortController | null>(null);
   // Cleanup of the canvas highlight for the last applied edit.
   const highlightRef = useRef<(() => void) | null>(null);
+  // The reveal of what the last apply drew, while it plays; its text shows in the Assistant. The reply waits behind
+  // the gate until the drawing is done.
+  const revealRef = useRef<RevealHandle | null>(null);
+  const [revealStatus, setRevealStatus] = useState<string | null>(null);
+  const [replyGate] = useState(createReplyGate);
+  // Ends a reveal without its highlight (a new request, unmount) and lets the held reply through.
+  const cancelReveal = useCallback(() => {
+    revealRef.current?.cancel();
+    revealRef.current = null;
+    setRevealStatus(null);
+    replyGate.release();
+  }, [replyGate]);
   const clearHighlight = useCallback(() => {
+    cancelReveal();
     highlightRef.current?.();
     highlightRef.current = null;
-  }, []);
+  }, [cancelReveal]);
   useEffect(() => clearHighlight, [clearHighlight]);
+  const skipReveal = useCallback(() => revealRef.current?.finish(), []);
 
   const notifyCompletion = useCallback(
     (notice: Omit<CompletionNotice, 'id'>) => {
@@ -277,6 +293,8 @@ export function useChatLogic() {
       setBlockedMessage(t('errors.noImagesModel', { model: effectiveSelectedModel || defaultModel }));
       return;
     }
+    // A reveal still playing ends here, so its held reply lands before this request's own message.
+    cancelReveal();
 
     // Taken before any await: the canvas stays clickable while a request runs. An image replaces the diagram, so it sends none.
     const dmnExplicit = image || !dmnWorkspaceOpen ? [] : dmnSelected;
@@ -337,8 +355,9 @@ export function useChatLogic() {
         holdStatus,
         releaseStatus,
         requestConfirmation,
-        updateMessages,
-        notify: notifyCompletion,
+        // What an apply posts waits behind the gate while its drawing plays.
+        updateMessages: (updater) => replyGate.run(() => updateMessages(updater)),
+        notify: (notice) => replyGate.run(() => notifyCompletion(notice)),
       };
       const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
       const say = (text: string) =>
@@ -346,6 +365,25 @@ export function useChatLogic() {
       const fail = (message: string) => {
         setRenderError(message);
         setLastFailedInput(prompt);
+      };
+      // Plays what the apply drew; the highlight and the held reply follow when it ends. `replaceDiagram` may have
+      // switched the engine target, so the canvas is asked again.
+      const startReveal = (before: ReturnType<typeof captureBefore>, ids: string[], generate: boolean) => {
+        const live = getModeler() ?? modeler;
+        const handle = revealChanges(live, {
+          before,
+          changedIds: ids,
+          generate,
+          onStatus: setRevealStatus,
+          onDone: () => {
+            revealRef.current = null;
+            setRevealStatus(null);
+            // The reveal used the picture the user sees; the marks say what changed.
+            if (ids.length > 0) highlightRef.current = highlightChanges(live, ids);
+            replyGate.release();
+          },
+        });
+        revealRef.current = handle;
       };
 
       // The image path replaces the diagram, so it skips the canvas re-import.
@@ -425,40 +463,57 @@ export function useChatLogic() {
       }
       // `image` is always set here; if it were not, the result falls through to applyResult.
       if (outcome.kind === 'image' && image) {
+        const before = captureBefore(modeler);
+        replyGate.hold();
         const imageOutcome = await applyImage(
           ctx,
           { prompt, imageName: image.name, generated: outcome.graph },
           replaceDiagram,
           () => setAttachment(null),
         );
-        if (imageOutcome.kind === 'failed') fail(imageOutcome.renderError);
+        if (imageOutcome.kind === 'failed') {
+          fail(imageOutcome.renderError);
+          replyGate.release();
+        } else {
+          // A diagram from an image replaces the old one whatever its ids: it draws itself like a new one.
+          startReveal(before, [], true);
+        }
         return;
       }
 
       // reconcileCanvas returns a new graph only when it read manual canvas edits into it.
       const manualEditsSynced = baseGraph !== richGraph;
+      const before = captureBefore(modeler);
+      replyGate.hold();
       const applyOutcome = await applyResult(
         ctx,
         { prompt, baseGraph, result: outcome.graph, manualEditsSynced },
         sync,
       );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
+      // Right here, with no await since the canvas became final: no frame shows the finished drawing first.
+      if (applyOutcome.kind === 'applied') startReveal(before, applyOutcome.changedIds ?? [], false);
+      else replyGate.release();
       // Replies already posted get their extra lines appended in place. An
       // empty reply (the model gave no description) gets no leading separator.
       const appendToReply = (text: string, separator: string) =>
-        updateMessages((prev) =>
-          prev.map((message, index) =>
-            index === prev.length - 1 && message.role === 'assistant'
-              ? { ...message, display: message.display.trim() ? `${message.display}${separator}${text}` : text }
-              : message,
+        replyGate.run(() =>
+          updateMessages((prev) =>
+            prev.map((message, index) =>
+              index === prev.length - 1 && message.role === 'assistant'
+                ? { ...message, display: message.display.trim() ? `${message.display}${separator}${text}` : text }
+                : message,
+            ),
           ),
         );
+      let chainRan = false;
       if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
         // The freeze guard kept drift out; say so on the reply just posted.
         appendToReply(t('chat.frozenNote', { count: outcome.frozen }), ' ');
       }
       // "both": the diagram is stored, now its decisions. A failure here keeps the diagram and offers the decisions again.
       if ((applyOutcome.kind === 'applied' || applyOutcome.kind === 'no-change') && outcome.kind === 'graph' && outcome.chain && decisions) {
+        chainRan = true;
         const { runDecisionChain, stepNames } = await import('../submit/chainDecisions');
         await runDecisionChain(ctx, {
           prompt,
@@ -480,9 +535,10 @@ export function useChatLogic() {
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.
         if (picked.length > 0) selectionActions.clear();
-        // Apply and its state heal have finished rendering, so the marks stay.
-        if (applyOutcome.changedIds?.length) {
-          highlightRef.current = highlightChanges(modeler, applyOutcome.changedIds);
+        // Linking a decision draws the canvas again, which wipes the marks the reveal put up: mark once more.
+        if (chainRan && !revealRef.current && applyOutcome.changedIds?.length) {
+          highlightRef.current?.();
+          highlightRef.current = highlightChanges(getModeler() ?? modeler, applyOutcome.changedIds);
         }
       }
     } catch (err) {
@@ -506,6 +562,8 @@ export function useChatLogic() {
             : prev,
         );
       }
+      // A request that never reached the drawing (an error, a cancel) must not keep a reply behind the gate.
+      if (!revealRef.current) replyGate.release();
       stopProgress();
       abortRef.current = null;
       setIsLoading(false);
@@ -536,6 +594,7 @@ export function useChatLogic() {
       blockedMessage,
       lastFailedInput,
       progress,
+      revealStatus,
       attachment,
       selection: selectedChips,
       contextHint,
@@ -565,6 +624,7 @@ export function useChatLogic() {
       onSubmit,
       pickOption,
       cancel,
+      skipReveal,
       restorePrevious,
       redoPrevious,
       dismissCompletion,
