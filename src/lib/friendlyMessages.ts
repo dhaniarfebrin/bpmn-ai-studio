@@ -52,6 +52,7 @@ const COSMETIC_CODES = new Set([
   'sequence-cross-pool',
   'boundary-lane',
   'duplicate-id',
+  'ref-created',
 ]);
 
 // Repairs that drop or move content stay visible, as one plain sentence.

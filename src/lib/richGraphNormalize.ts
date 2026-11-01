@@ -1,12 +1,38 @@
 import type { RichGraph, RichGraphLane } from './richGraphSchema';
 import { ARTIFACT_TYPES, isSubprocessType } from './graphSchema';
-import { reservedIds } from './containerIds';
+import { RENDERER_IDS, reservedIds } from './containerIds';
 import { addPoolForBlackBoxes } from './richGraphBlackBox';
+import { isNCName } from './extFormat';
 import { refListOf, rootEntries, type RootListKey } from './rootElements';
 
 export interface NormalizeWarning {
   code: string;
   message: string;
+}
+
+/** An element that had to take another id (a later duplicate, or one that yielded to a reserved id). */
+export interface IdRename {
+  from: string;
+  to: string;
+}
+
+const ROOT_PREFIX: Record<RootListKey, string> = {
+  messages: 'Message',
+  signals: 'Signal',
+  errors: 'Error',
+  escalations: 'Escalation',
+};
+
+// A valid XML name made from free text: letters, digits, `_`, `-` and `.`, not starting with a digit.
+function xmlNameOf(text: string): string {
+  const clean = text.trim().replace(/[^\p{L}\p{N}._-]+/gu, '_').replace(/^_+|_+$/g, '');
+  return /^[\p{L}_]/u.test(clean) ? clean : clean === '' ? '' : `_${clean}`;
+}
+
+// "order_msg" -> "Order msg": the name of a root the model referenced by id only.
+function nameFromRef(ref: string, fallback: string): string {
+  const words = ref.replace(/[_\-.]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+  return words === '' ? fallback : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 
@@ -16,7 +42,12 @@ function nextFreeId(base: string, used: Set<string>): string {
   return `${base}_${n}`;
 }
 
-export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: NormalizeWarning[] } {
+export function normalizeRichGraph(g: RichGraph): {
+  graph: RichGraph;
+  warnings: NormalizeWarning[];
+  /** Elements that took another id, in graph order. Whatever is keyed by element id must follow. */
+  renames: IdRename[];
+} {
   const graph = structuredClone(g);
   const warnings: NormalizeWarning[] = [];
 
@@ -181,7 +212,7 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     return next;
   };
 
-  const elementRenames: Array<{ from: string; to: string }> = [];
+  const elementRenames: IdRename[] = [];
   for (const element of graph.elements) {
     const next = claim(element.id, 'element', true);
     if (next !== element.id) {
@@ -482,11 +513,44 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
 
   // 10. Root references: only an event with a message, signal, error or escalation definition, a
   // send or receive task and a message flow can point to a root, and it must be one of the right kind.
+  // A reference to no root at all gets its root, so the link is kept; a root of another kind or an
+  // owner that cannot carry one loses the reference.
   const rootKinds = new Map<string, RootListKey>();
   for (const { key, root } of rootEntries(graph)) if (!rootKinds.has(root.id)) rootKinds.set(root.id, key);
-  const checkRef = (label: string, item: { ref?: string }, expected: RootListKey | undefined) => {
+  // Ids no root may take. Rule 5 left the ids of elements, flows, lanes, pools, processes and roots unique.
+  const rootUsed = new Set<string>([...used, ...RENDERER_IDS, graph.process.id]);
+  const created = new Map<string, string>();
+  const createRoot = (expected: RootListKey, ref: string, label: string): string | undefined => {
+    const key = `${expected}\u0000${ref}`;
+    const known = created.get(key);
+    if (known !== undefined) return known;
+    const wanted = isNCName(ref) && !rootUsed.has(ref) ? ref : undefined;
+    const base = `${ROOT_PREFIX[expected]}_${xmlNameOf(ref)}`;
+    if (wanted === undefined && xmlNameOf(ref) === '') return undefined;
+    const id = wanted ?? (rootUsed.has(base) ? nextFreeId(base, rootUsed) : base);
+    rootUsed.add(id);
+    graph[expected] = [
+      ...(graph[expected] ?? []),
+      { id, name: label.trim() || nameFromRef(ref, ROOT_PREFIX[expected]) },
+    ];
+    rootKinds.set(id, expected);
+    created.set(key, id);
+    return id;
+  };
+  const checkRef = (label: string, item: { ref?: string }, expected: RootListKey | undefined, name: string) => {
     if (item.ref === undefined) return;
     const found = rootKinds.get(item.ref);
+    if (expected !== undefined && found === undefined) {
+      const id = createRoot(expected, item.ref, name);
+      if (id !== undefined) {
+        warnings.push({
+          code: 'ref-created',
+          message: `${label}: ref ${item.ref} pointed to no ${expected.slice(0, -1)}, created ${id}`,
+        });
+        item.ref = id;
+        return;
+      }
+    }
     const problem =
       expected === undefined
         ? 'it cannot point to a root element'
@@ -499,8 +563,9 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     warnings.push({ code: 'ref-invalid', message: `${label}: ref ${item.ref} removed, ${problem}` });
     delete item.ref;
   };
-  for (const element of graph.elements) checkRef(`element ${element.id}`, element, refListOf(element));
-  for (const flow of graph.flows) checkRef(`flow ${flow.id}`, flow, flow.kind === 'message' ? 'messages' : undefined);
+  for (const element of graph.elements) checkRef(`element ${element.id}`, element, refListOf(element), element.name);
+  for (const flow of graph.flows)
+    checkRef(`flow ${flow.id}`, flow, flow.kind === 'message' ? 'messages' : undefined, flow.label ?? '');
 
   // 11. A blank description or script is no documentation: the file would not hold it either.
   for (const item of [...graph.elements, ...graph.flows, ...(graph.lanes ?? []), ...(graph.pools ?? []), graph.process]) {
@@ -545,5 +610,5 @@ export function normalizeRichGraph(g: RichGraph): { graph: RichGraph; warnings: 
     }
   }
 
-  return { graph, warnings };
+  return { graph, warnings, renames: elementRenames };
 }

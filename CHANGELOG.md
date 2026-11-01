@@ -22,6 +22,14 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 - The router calls the model once only when a request carries a decision signal; three `if ... then` clauses, not two, open that gate (two plain gateway sentences were wasting a call in five of seven cases).
 - Internal: the chat's decision apply and chain code load only when a decisions request runs (-2.5 kB gzip in the first load). The first load is still about 18 kB gzip larger than v0.8.0 (11.7 kB over v0.8.1), past the 10 kB budget; most of it is the interface texts of both languages.
 
+## [0.8.2] — 2026-11-02
+
+### Fixed
+
+- **Switching the engine no longer marks forms "Outdated".** Switching a diagram from None to Camunda and back made the forms of User Tasks followed by a decision gateway show "The process changed since this form was written". The temporary condition the app puts on a branch without a label counted as a change to the branch. Only real changes (names, lanes, earlier steps, gateway names, branch labels and targets, a condition you wrote) mark a form outdated now, and forms written before this fix keep their status.
+- **The Form tab no longer says "This task is not in the saved diagram yet" for a task the assistant drew.** When the assistant gave a message, signal, error or escalation the same id as a task (or gave two items one id), the app drew the task under a new id (`pack_order` became `pack_order_2`) but stored the old one. Anything that looks a task up by its id on the canvas then missed it: the Form tab, the selection you send to the assistant, and the forms offered. The app now stores the diagram exactly as drawn, and a diagram saved by an earlier version is repaired when it opens. A form written for the old id moves to the new one in the same step, and so does its copy in "Undo form AI", so no form is left without its task.
+- **A link to a message, signal, error or escalation the assistant forgot to list is kept.** Before, "'Order' pointed to a message, signal, error or escalation that does not fit it, so the link was removed" cost you the link. Now the missing message, signal, error or escalation is created, named after the step or flow (or the id the assistant used), and nothing is lost. A link to a thing of another kind, or on a step that cannot carry one, is still removed with that notice. On a Camunda diagram the new message also gets the temporary values the engine needs.
+
 ## [0.8.1] — 2026-11-01
 
 ### Fixed
@@ -323,7 +331,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1

@@ -225,3 +225,95 @@ test.describe('screenshots', () => {
     await shot(page, 'form-tab-list');
   });
 });
+
+// The model named a message like the User Task. The app draws the task as `task_2`, so the diagram it stores must call it
+// that too: the Form tab, the forms offer and the badge all look the task up by the id on the canvas.
+test('a User Task whose id a message took still has its Form tab, offer and form, also after a reload', async ({
+  page: first,
+}) => {
+  await openApp(first);
+  await submit(first, 'Create a simple approval process mock-id-collide');
+  await expect(first.locator('.djs-element[data-element-id="task_2"]').first()).toBeVisible();
+  await expect(first.getByTestId('forms-offer')).toBeVisible();
+
+  await first.locator('.djs-element[data-element-id="task_2"]').first().click();
+  await first.getByRole('button', { name: 'Show Properties Panel' }).click();
+  await first.getByTestId('forms-tab-form').click();
+  await expect(first.getByTestId('form-empty')).toBeVisible();
+  await expect(first.getByText('not in the saved diagram yet')).toBeHidden();
+  const graph = await first.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  expect(graph.elements.map((e: { id: string }) => e.id)).toContain('task_2');
+  expect(graph.messages.map((m: { id: string }) => m.id)).toEqual(['task']);
+
+  // A form written for the task is keyed by the id the canvas shows, and survives a reload.
+  await first.getByTestId('forms-offer').getByRole('button', { name: 'Create forms' }).click();
+  await expect(first.getByTestId('review-pill')).toBeVisible({ timeout: 20_000 });
+  await first.getByTestId('review-apply').click();
+  await first.getByTestId('form-done').click();
+  expect(Object.keys((await storedForms(first)).forms)).toEqual(['task_2']);
+  await expect(first.getByTestId('form-badge')).toBeVisible();
+  const page = await reopen(first);
+  await first.close();
+  await expect(page.getByTestId('form-badge')).toBeVisible();
+  // The panel was left open, and the page remembers that.
+  await page.locator('.djs-element[data-element-id="task_2"]').first().click();
+  await page.getByTestId('forms-tab-form').click();
+  await expect(page.getByTestId('form-preview')).toBeVisible();
+});
+
+// A diagram and forms saved by v0.8.1, with the task stored under the id the message took: opening it heals both.
+test('a diagram saved with the clashing id is healed at load, and its form follows the task', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => {
+    const stamp = '2026-01-01T00:00:00.000Z';
+    const graph = {
+      version: 1,
+      description: 'Orders',
+      meta: { createdAt: stamp, updatedAt: stamp, originalPrompt: '', editHistory: [] },
+      process: { id: 'Process_old', name: 'Old', kind: 'process' },
+      messages: [{ id: 'task', name: 'Work request' }],
+      elements: [
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+        { id: 'task', type: 'bpmn:UserTask', name: 'Work' },
+        { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+      ],
+      flows: [
+        { id: 'flow_1', from: 'start', to: 'task', kind: 'sequence' },
+        { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
+      ],
+    };
+    localStorage.setItem('bpmn-studio.richGraph.v2', JSON.stringify({ version: 2, savedAt: stamp, graph }));
+    localStorage.setItem(
+      'bpmn-studio.forms.v1',
+      JSON.stringify({
+        version: 1,
+        savedAt: stamp,
+        forms: { task: { schemaVersion: 1, taskId: 'task', fields: [{ id: 'f1', origin: 'user', key: 'name', kind: 'text', label: 'Name' }], meta: {} } },
+        names: { task: 'Work' },
+      }),
+    );
+  });
+  const reopened = await page.context().newPage();
+  // Not through openApp: its init script would clear the diagram saved above.
+  await reopened.goto('/');
+  await expect(reopened.locator('.djs-element[data-element-id="task_2"]').first()).toBeVisible();
+  await expect(reopened.getByTestId('form-badge')).toBeVisible();
+  expect(Object.keys((await storedForms(reopened)).forms)).toEqual(['task_2']);
+  await reopened.locator('.djs-element[data-element-id="task_2"]').first().click();
+  await reopened.getByRole('button', { name: 'Show Properties Panel' }).click();
+  await reopened.getByTestId('forms-tab-form').click();
+  await expect(reopened.getByTestId('form-preview')).toBeVisible();
+});
+
+// Option A: a reference to a message the model never listed keeps its link; the message is created.
+test('a send task that points at an unlisted message keeps the link and gets the message', async ({ page }) => {
+  await openApp(page);
+  await submit(page, 'Create a simple approval process mock-ref-missing');
+  await expect(page.locator('.djs-element[data-element-id="notify"]').first()).toBeVisible();
+  const graph = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  expect(graph.messages).toEqual([{ id: 'notify_msg', name: 'Notify' }]);
+  expect(graph.elements.find((e: { id: string }) => e.id === 'notify').ref).toBe('notify_msg');
+  // Nothing was dropped, so no warning about a removed link.
+  await expect(page.getByText('so the link was removed')).toBeHidden();
+});
+

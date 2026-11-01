@@ -182,6 +182,78 @@ export function reconcileForms(tasks: UserTaskRef[]): ReconcileResult {
   return { reattached: plan.attach, orphans: plan.orphans };
 }
 
+/** The ids a set of stored forms moves to: a form follows its task only when the new id is free. */
+function remapFor(
+  moves: { from: string; to: string }[],
+  taken: (id: string) => boolean,
+  has: (id: string) => boolean,
+): Map<string, string> {
+  const remap = new Map<string, string>();
+  for (const { from, to } of moves) {
+    if (from === to || remap.has(from) || !has(from) || taken(to)) continue;
+    remap.set(from, to);
+  }
+  return remap;
+}
+
+function rekeyed(
+  forms: Record<string, FormSpec>,
+  names: Record<string, string>,
+  moves: { from: string; to: string }[],
+): { forms: Record<string, FormSpec>; names: Record<string, string>; moved: number } {
+  const remap = remapFor(moves, (id) => id in forms, (id) => id in forms);
+  if (remap.size === 0) return { forms, names, moved: 0 };
+  const nextForms: Record<string, FormSpec> = {};
+  const nextNames: Record<string, string> = {};
+  for (const [id, form] of Object.entries(forms)) {
+    const to = remap.get(id) ?? id;
+    nextForms[to] = rewireSources(to === id ? form : { ...form, taskId: to }, remap);
+  }
+  for (const [id, name] of Object.entries(names)) nextNames[remap.get(id) ?? id] = name;
+  return { forms: nextForms, names: nextNames, moved: remap.size };
+}
+
+/**
+ * Call when User Tasks took another id (the normalizer renames an id that clashes with another one). The
+ * form of the old id moves to the new one, with its name, its `display` links and the copies in the undo
+ * snapshots, so no form is left without its task. A form is never overwritten or deleted: when the new id
+ * already has a form, the old one stays and `reconcileForms` may still match it by name.
+ * Returns how many forms moved; 0 also when the write was refused.
+ */
+export function rekeyForms(moves: { from: string; to: string }[]): number {
+  if (moves.length === 0) return 0;
+  const state = loadForms();
+  const next = rekeyed(state.forms, state.names, moves);
+  // An entry of a newer build cannot be edited, only its key follows the task.
+  const keptRemap = remapFor(
+    moves,
+    (id) => id in next.forms || id in state.kept,
+    (id) => id in state.kept && !(id in state.forms),
+  );
+  if (next.moved === 0 && keptRemap.size === 0) return 0;
+  const kept: Record<string, unknown> = {};
+  for (const [id, entry] of Object.entries(state.kept)) {
+    const to = keptRemap.get(id);
+    const inner = entry as { taskId?: unknown } | null;
+    kept[to ?? id] =
+      to !== undefined && typeof inner === 'object' && inner !== null && inner.taskId === id
+        ? { ...inner, taskId: to }
+        : entry;
+  }
+  if (!writeState({ ...state, forms: next.forms, names: next.names, kept })) return 0;
+
+  const snapshots = readSnapshots();
+  let changed = false;
+  const moved = snapshots.map((snap) => {
+    const r = rekeyed(snap.forms, snap.names, moves);
+    if (r.moved === 0) return snap;
+    changed = true;
+    return { ...snap, forms: r.forms, names: r.names };
+  });
+  if (changed) writeSnapshots(moved);
+  return next.moved;
+}
+
 /** Task ids of stored forms that have no User Task in `tasks`. */
 export function listOrphans(tasks: UserTaskRef[]): string[] {
   const ids = new Set(tasks.map((t) => t.id));

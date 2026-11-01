@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getTemplate } from '@/features/chat/templates';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '../richGraphSchema';
+import { fillPlaceholders, stripPlaceholders } from '../enginePlaceholders';
+import { withTarget } from '../engineTarget';
 import { buildFormContext, contextHash, staleTaskIds } from './formContext';
 
 const TEMPLATES = [
@@ -186,6 +188,58 @@ describe('contextHash', () => {
         c: { meta: {} },
       })
     ).toEqual(['b']);
+  });
+});
+
+describe('contextHash and the engine target', () => {
+  const unlabeled = (): RichGraph => {
+    const g = getTemplate('customer-complaint', 'en');
+    // A branch without a label is what the engine placeholder (a condition) lands on.
+    g.flows = g.flows.map((f) =>
+      g.elements.find((e) => e.id === f.from)?.type.endsWith('Gateway')
+        ? { ...f, label: undefined, condition: undefined }
+        : f
+    );
+    return g;
+  };
+  const hashesOf = (g: RichGraph) => buildFormContext(g).hashes;
+
+  it('keeps every hash through None -> Camunda 8 -> None', () => {
+    const plain = unlabeled();
+    const before = hashesOf(plain);
+    expect(buildFormContext(plain).gatewayTasks.size).toBeGreaterThan(0);
+    for (const target of ['c8', 'c7'] as const) {
+      const filled = fillPlaceholders(withTarget(plain, target));
+      expect(filled.changed).toBe(true);
+      expect(hashesOf(filled.graph)).toEqual(before);
+      expect(hashesOf(stripPlaceholders(filled.graph))).toEqual(before);
+    }
+  });
+
+  it('still changes when a branch gets a real label or condition', () => {
+    const plain = unlabeled();
+    const before = hashesOf(plain);
+    const gw = plain.flows.findIndex((f) =>
+      plain.elements.find((e) => e.id === f.from)?.type.endsWith('Gateway')
+    );
+    const labeled = structuredClone(plain);
+    labeled.flows[gw] = { ...labeled.flows[gw], label: 'Refund' };
+    const conditioned = structuredClone(plain);
+    conditioned.flows[gw] = { ...conditioned.flows[gw], condition: '=amount > 10' };
+    const changed = (g: RichGraph) =>
+      Object.keys(before).filter((id) => hashesOf(g)[id] !== before[id]);
+    expect(changed(labeled).length).toBeGreaterThan(0);
+    expect(changed(conditioned).length).toBeGreaterThan(0);
+  });
+
+  it('does not flag a form written while the placeholders were in the graph', () => {
+    const plain = unlabeled();
+    const filled = fillPlaceholders(withTarget(plain, 'c8')).graph;
+    const legacy = buildFormContext(filled).legacyHashes;
+    const forms = Object.fromEntries(
+      Object.keys(legacy).map((id) => [id, { meta: { contextHash: legacy[id] } }])
+    );
+    expect(staleTaskIds(buildFormContext(filled), forms)).toEqual([]);
   });
 });
 

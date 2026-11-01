@@ -10,6 +10,8 @@ import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import { storageMigrationFailures } from '../lib/storageMigrate';
 import { loadDmnTarget } from '../lib/dmn/dmnStorage';
+import { rekeyForms } from '../lib/forms/formStorage';
+import { settleGraph } from '../lib/settleGraph';
 import {
   loadRichGraph,
   saveRichGraph,
@@ -63,6 +65,26 @@ function keyAwareStorage<S extends { apiKey: string; rememberKey: boolean }>(): 
   };
 }
 
+/**
+ * The stored graph as the canvas draws it. A graph saved by an older build may name an element differently
+ * from the canvas (an id the normalizer changes), which leaves the Form tab and the chat without their task.
+ * An id change is written back with the forms that follow it, so the next boot starts from the same ids;
+ * any other repair stays in memory, so opening a diagram never rewrites it.
+ */
+function loadSettledRichGraph(): RichGraph | null {
+  const loaded = loadRichGraph();
+  if (!loaded) return null;
+  try {
+    const settled = settleGraph(loaded);
+    if (!settled.renamed) return loaded;
+    rekeyForms(settled.taskMoves);
+    saveRichGraph(settled.graph);
+    return settled.graph;
+  } catch {
+    return loaded;
+  }
+}
+
 function normalizeRichGraph(g: RichGraph): RichGraph {
   return {
     ...g,
@@ -71,7 +93,7 @@ function normalizeRichGraph(g: RichGraph): RichGraph {
 }
 
 // Read once, when the store is created: the graph of the open diagram, which also decides where `pendingTarget` starts.
-const bootGraph = loadRichGraph();
+const bootGraph = loadSettledRichGraph();
 
 /** Below this viewport width (px) the Assistant sheet and the properties panel are never open together. */
 export const ONE_SHEET_BELOW = 1280;
