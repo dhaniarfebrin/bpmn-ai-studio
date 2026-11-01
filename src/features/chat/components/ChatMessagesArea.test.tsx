@@ -79,4 +79,16 @@ describe('ChatMessagesArea', () => {
     expect(screen.getByRole('status').textContent).toContain('Generating response');
     expect(screen.getByRole('status').textContent).toContain('3s');
   });
+
+  it('shows what a user message was about, three labels and a +N', () => {
+    draw([
+      { role: 'user', display: 'delete these', payload: 'delete these', selection: ['A', 'B', 'C', 'D', 'E'] },
+      { role: 'user', display: 'plain', payload: 'plain' },
+    ]);
+    const rows = screen.getAllByTestId('message-selection');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('ABC');
+    expect(rows[0].textContent).toContain('+2');
+    expect(rows[0].getAttribute('title')).toBe('A, B, C, D, E');
+  });
 });

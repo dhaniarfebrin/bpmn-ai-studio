@@ -14,6 +14,8 @@ export type SelectionRef =
 export type ResolvedSelection = { refs: SelectionRef[]; overflow: number };
 
 export const MAX_SELECTION = 50;
+// Chips shown before "+N", in the composer and under a sent message.
+export const MAX_SELECTION_CHIPS = 3;
 // Names shown in a history line; the rest is dropped.
 const HISTORY_NAMES = 5;
 

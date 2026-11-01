@@ -5,6 +5,7 @@ import { AlertBanners } from './AlertBanners';
 import type { ModelOption } from '@/lib/providerModels';
 import type { Vision } from '@/lib/modelCatalog';
 import type { ImageAttachment } from '../imageAttachment';
+import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -34,6 +35,10 @@ interface ComposerProps {
   vision: Vision;
   onAttach: (file: File) => void;
   onRemoveAttachment: () => void;
+  /** Canvas items the request will be about; `id` is the canvas id. Hidden while an image is attached. */
+  selection?: { id: string; label: string }[];
+  /** Deselects one item on the canvas. */
+  onDeselect?: (id: string) => void;
   // Banner props
   error: Error | null;
   renderError: string | null;
@@ -68,6 +73,8 @@ export function Composer({
   vision,
   onAttach,
   onRemoveAttachment,
+  selection = [],
+  onDeselect,
   error,
   renderError,
   blockedMessage,
@@ -78,6 +85,10 @@ export function Composer({
   onDismissBlocked,
 }: ComposerProps) {
   const t = useT();
+  // An image replaces the diagram, so the selection is not sent with it and its chips are hidden.
+  const chips = attachment ? [] : selection;
+  const shownChips = chips.slice(0, MAX_SELECTION_CHIPS);
+  const hiddenChips = chips.slice(MAX_SELECTION_CHIPS);
   // A request, or the canvas toolbar's Tidy layout, holds the assistant: input, undo and redo wait.
   const assistantBusy = useAppStore((state) => state.assistantBusy);
   const locked = isLoading || assistantBusy;
@@ -158,6 +169,37 @@ export function Composer({
           </div>
         )}
 
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 pb-2" data-testid="selection-chips">
+            <span className="text-xs text-slate-500">{t('chat.selection.label')}</span>
+            {shownChips.map((chip) => (
+              <span
+                key={chip.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-surface-3 py-0.5 pl-2.5 pr-1 text-xs text-slate-600"
+              >
+                <span className="truncate">{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onDeselect?.(chip.id)}
+                  disabled={locked}
+                  aria-label={t('chat.selection.remove', { name: chip.label })}
+                  className="rounded-full p-0.5 text-slate-500 hover:bg-hair-2 hover:text-slate-800 disabled:opacity-40"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+            {hiddenChips.length > 0 && (
+              <span
+                className="inline-flex items-center rounded-full bg-surface-3 px-2 py-0.5 text-xs text-slate-600"
+                title={hiddenChips.map((chip) => chip.label).join(', ')}
+              >
+                {t('chat.selection.more', { n: hiddenChips.length })}
+              </span>
+            )}
+          </div>
+        )}
+
         <Textarea
           ref={inputRef}
           value={input}
@@ -171,7 +213,13 @@ export function Composer({
             }
           }}
           placeholder={
-            !isConfigured ? t('chat.placeholderUnconfigured') : isLoading ? t('chat.working') : t('chat.placeholder')
+            !isConfigured
+              ? t('chat.placeholderUnconfigured')
+              : isLoading
+                ? t('chat.working')
+                : chips.length > 0
+                  ? t('chat.placeholderSelection')
+                  : t('chat.placeholder')
           }
           title={t('chat.newlineHint')}
           aria-describedby="composer-hint"
