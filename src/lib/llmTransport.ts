@@ -11,7 +11,7 @@ import {
 } from './providers/jsonMode';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
-import { errorStatus } from './providerErrors';
+import { errorStatus, isQuotaExhausted } from './providerErrors';
 import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
@@ -31,6 +31,7 @@ import {
 import { parseGraphEditPlan, type GraphEditPlan } from './richGraphOps';
 import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
+import { servedBy } from './servedBy';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -167,7 +168,8 @@ export async function* streamLLMResponse(
           yieldedText ||
           attempt >= MAX_ATTEMPTS ||
           status === undefined ||
-          !RETRYABLE_STATUS.has(status)
+          !RETRYABLE_STATUS.has(status) ||
+          isQuotaExhausted(error)
         ) {
           throw error instanceof Error ? error : new Error(message, { cause: caught });
         }
@@ -247,6 +249,13 @@ const parseGraph = (text: string, base?: RichGraphType): RichGraphType =>
     { known: knownIds(base) },
   );
 
+// An empty assistant turn is rejected or mangled by some providers (Anthropic sends an empty text block,
+// Gemini a model turn with no parts), so the retry carries it only when there is text to show.
+const retryTurns = (text: string, hint: string): UIMessage[] => [
+  ...(text.trim() ? [{ role: 'assistant' as const, content: text }] : []),
+  { role: 'user', content: hint },
+];
+
 const TRUNCATION_HINT =
   'Your previous output was cut off by the output limit. Return the complete RichGraph JSON, compact: omit element descriptions and attributes.custom.';
 
@@ -281,9 +290,13 @@ async function generateRichGraph(
   let text = first.text;
 
   if (first.finishReason === 'length') {
-    recordDiagnostic('warn', 'Truncation retry', 'First response hit the output limit; retrying compact.');
+    recordDiagnostic(
+      'warn',
+      'Truncation retry',
+      `${servedBy(customModel)}: first response hit the output limit; retrying compact.`,
+    );
     const compact = await collectStream(
-      [...messages, { role: 'assistant', content: text }, { role: 'user', content: TRUNCATION_HINT }],
+      [...messages, ...retryTurns(text, TRUNCATION_HINT)],
       systemPrompt,
       customModel,
       jsonOpts,
@@ -301,10 +314,10 @@ async function generateRichGraph(
     recordDiagnostic(
       'warn',
       'Schema retry',
-      (error instanceof Error ? error.message : String(error)).slice(0, 200),
+      `${servedBy(customModel)}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`,
     );
     const retry = await collectStream(
-      [...messages, { role: 'assistant', content: text }, { role: 'user', content: schemaRetryHint(error) }],
+      [...messages, ...retryTurns(text, schemaRetryHint(error))],
       systemPrompt,
       customModel,
       opts,

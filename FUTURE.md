@@ -165,8 +165,8 @@ Ordered; each phase shipped working software. All eleven phases are done.
    - A diagram list with a per-diagram graph, chat, snapshots and draft.
    - Storage stays in `localStorage` with per-diagram keys. The default diagram keeps today's keys, so no migration is needed.
    - A small diagram is ≈25 KB. Move to IndexedDB only when quota warnings appear in diagnostics.
-5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable providers. DeepSeek chat is text-only, so the control is disabled there. Done: `9bb0ac5` and `c75cd3a`.
-6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7` (not yet run live; see Deferred release gates).
+5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable models. The control is disabled for models without image input (`modelCatalog.ts`; DeepSeek Flash counts as capable by owner decision, no live image run yet). Done: `9bb0ac5` and `c75cd3a`.
+6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7`. Run live once, on DeepSeek only (corpus 4/6, precision 10/10, per `CHANGELOG.md`); other providers pending, see Deferred release gates.
 7. **Non-technical user layer** — I8, I9. Done: `4be6876` and `0531966` (I8), `1fc533b` (I9).
 8. **Safety for local data** — I10, I11. Done: `a6014fa` and `f0719b8` (I10 PNG export, backup), `384c318` and `9abbf9a` (I11 multi-tab guard).
 9. **Indonesian UI** — U7, following the decision below. Done: `f6e2a0a` and `6c5c519`.

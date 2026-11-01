@@ -405,6 +405,35 @@ function renderSummary(summary: RunSummary): string[] {
   ];
 }
 
+/** What a suite triggered beyond its own metrics: a provider that truncates or ignores JSON mode shows here. */
+export interface RunHealth {
+  /** Provider calls made, and how many ended with finishReason 'length'. */
+  calls: number;
+  finishLength: number;
+  jsonUnsupported: number;
+  schemaRetries: number;
+  truncationRetries: number;
+}
+
+export interface RunHead {
+  provider: string;
+  model: string;
+  date: string;
+  /** LIVE_EVAL_TAG, to tell reruns apart. */
+  tag?: string;
+}
+
+const renderHead = (title: string, head: RunHead) =>
+  `# ${title}: ${head.provider} / ${head.model} (${head.date})${head.tag ? ` [${head.tag}]` : ''}`;
+
+function renderHealth(health?: RunHealth): string[] {
+  if (!health) return [];
+  return [
+    `Health: ${health.calls} provider calls, finishReason length ${health.finishLength}, JSON mode unsupported ${health.jsonUnsupported}, schema retry ${health.schemaRetries}, truncation retry ${health.truncationRetries}`,
+    '',
+  ];
+}
+
 export interface CorpusRow {
   id: string;
   ms: number;
@@ -420,11 +449,12 @@ export interface CorpusRow {
   layoutIssues: number;
 }
 
-export function renderCorpus(head: { provider: string; model: string; date: string }, rows: CorpusRow[]): string {
+export function renderCorpus(head: RunHead, rows: CorpusRow[], health?: RunHealth): string {
   const clean = rows.filter((row) => row.semanticErrors === 0 && row.layoutIssues === 0).length;
   return [
-    `# Corpus eval: ${head.provider} / ${head.model} (${head.date})`,
+    renderHead('Corpus eval', head),
     '',
+    ...renderHealth(health),
     '| prompt | ms | calls | tokens in/cached/out | elements | lanes | pools | semantic errors | layout issues |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(
@@ -438,10 +468,7 @@ export function renderCorpus(head: { provider: string; model: string; date: stri
   ].join('\n');
 }
 
-export function renderResults(
-  head: { provider: string; model: string; date: string },
-  results: ScenarioResult[],
-): string {
+export function renderResults(head: RunHead, results: ScenarioResult[], health?: RunHealth): string {
   const rows: string[] = [];
   let ok = 0;
   let total = 0;
@@ -467,8 +494,9 @@ export function renderResults(
     });
   }
   return [
-    `# Precision eval: ${head.provider} / ${head.model} (${head.date})`,
+    renderHead('Precision eval', head),
     '',
+    ...renderHealth(health),
     '| scenario | locale | step | prompt | via | compliance | precision | ok | ms | route | fallback | calls | tokens in/cached/out | notes |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows,

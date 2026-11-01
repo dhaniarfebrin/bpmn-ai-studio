@@ -438,6 +438,13 @@ describe('runModel ops fallback diagnostic', () => {
     expect(await fallBack()).toEqual(['format']);
   });
 
+  it('names the provider and model after the class', async () => {
+    vi.mocked(proposeGraphOps).mockImplementation(async () => parseGraphEditPlan('not json at all'));
+    await fallBack();
+    const [entry] = getDiagnostics().filter((e) => e.message === 'Ops fallback');
+    expect(entry.detail).toMatch(/^format: .* \[\w+ test-model\]$/);
+  });
+
   it('classifies a plan without ops as format', async () => {
     vi.mocked(proposeGraphOps).mockResolvedValue({ ops: [] });
     expect(await fallBack()).toEqual(['format']);

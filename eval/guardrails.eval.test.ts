@@ -1,11 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import basesJson from './bases.json';
 import guardrailsJson from './guardrails.json';
 import { loadBases, scoreStep } from './precision';
+import { resultBase, runDate, writeReport } from './runLog';
 import { runModel } from '@/features/chat/submit/runModel';
 import type { SubmitContext } from '@/features/chat/submit/types';
 import { scrubInternal } from '@/lib/disclosure';
@@ -176,12 +175,11 @@ describe.skipIf(!key)('live guardrails', () => {
 
   afterAll(() => {
     if (!rows.length) return;
-    const date = new Date().toISOString().slice(0, 10);
     const name = model ?? getAdapter(provider).defaultModel;
-    const dir = path.join(import.meta.dirname, 'results');
-    mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `${date}-${name.replace(/[^\w.-]+/g, '-')}-guardrails.md`);
-    writeFileSync(file, `# Guardrails ${provider} ${name} ${date}\n\n| case | result | reply |\n| --- | --- | --- |\n${rows.join('\n')}\n`);
+    const file = writeReport(
+      resultBase(name, '-guardrails'),
+      `# Guardrails ${provider} ${name} ${runDate}\n\n| case | result | reply |\n| --- | --- | --- |\n${rows.join('\n')}\n`,
+    );
     console.log(`eval results: ${file}`);
   });
 
