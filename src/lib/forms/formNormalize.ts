@@ -314,7 +314,29 @@ function normalizeField(
       taskId,
       key,
     });
-  if (usedKeys.has(key)) return drop('duplicate key', key);
+  if (usedKeys.has(key)) {
+    // A repeated key is never data to throw away. A second display of the same key adds nothing; any
+    // other field (a note the model reused a key for, a second divider) is real, so it gets a new key.
+    if (kind === 'display') {
+      diags.push({
+        level: 'info',
+        message: 'Form duplicate display merged',
+        detail: key,
+        taskId,
+        key,
+      });
+      return null;
+    }
+    const unique = uniqueKey(key, usedKeys);
+    diags.push({
+      level: 'info',
+      message: 'Form field key made unique',
+      detail: `${key} -> ${unique}`,
+      taskId,
+      key: unique,
+    });
+    key = unique;
+  }
 
   out.key = key;
   out.kind = kind;

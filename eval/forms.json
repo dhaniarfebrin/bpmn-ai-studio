@@ -291,19 +291,19 @@
         "produk"
       ],
       [
-        "amount",
-        "price",
-        "harga",
-        "nominal",
-        "cost",
-        "biaya"
+        "estimated",
+        "estimasi",
+        "perkiraan",
+        "requestedamount",
+        "requestedprice"
       ],
       [
         "supplier",
         "vendor",
         "pemasok"
       ]
-    ]
+    ],
+    "note": "shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
   },
   {
     "id": "purchase-order-id",
@@ -405,19 +405,19 @@
         "produk"
       ],
       [
-        "amount",
-        "price",
-        "harga",
-        "nominal",
-        "cost",
-        "biaya"
+        "estimated",
+        "estimasi",
+        "perkiraan",
+        "requestedamount",
+        "requestedprice"
       ],
       [
         "supplier",
         "vendor",
         "pemasok"
       ]
-    ]
+    ],
+    "note": "shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
   },
   {
     "id": "customer-complaint-en",
@@ -503,10 +503,15 @@
     },
     "shared": [
       [
-        "complaint",
-        "keluhan"
+        "complaintdetails",
+        "complaintdescription",
+        "complainttext",
+        "detailkeluhan",
+        "deskripsikeluhan",
+        "isikeluhan"
       ]
-    ]
+    ],
+    "note": "shared complaint is the complaint text: the loose word also met category and validity fields (replay of 3 baseline runs)."
   },
   {
     "id": "customer-complaint-id",
@@ -592,10 +597,15 @@
     },
     "shared": [
       [
-        "complaint",
-        "keluhan"
+        "complaintdetails",
+        "complaintdescription",
+        "complainttext",
+        "detailkeluhan",
+        "deskripsikeluhan",
+        "isikeluhan"
       ]
-    ]
+    ],
+    "note": "shared complaint is the complaint text: the loose word also met category and validity fields (replay of 3 baseline runs)."
   },
   {
     "id": "employee-onboarding-en",
@@ -1068,12 +1078,16 @@
     },
     "shared": [
       [
-        "problem",
-        "issue",
-        "masalah",
-        "kendala"
+        "problemdescription",
+        "issuedescription",
+        "problemdetails",
+        "issuedetails",
+        "deskripsimasalah",
+        "detailmasalah",
+        "deskripsikendala"
       ]
-    ]
+    ],
+    "note": "shared problem is the problem description: the loose word also met category and solved fields (replay of 3 baseline runs)."
   },
   {
     "id": "it-incident-id",
@@ -1162,12 +1176,16 @@
     },
     "shared": [
       [
-        "problem",
-        "issue",
-        "masalah",
-        "kendala"
+        "problemdescription",
+        "issuedescription",
+        "problemdetails",
+        "issuedetails",
+        "deskripsimasalah",
+        "detailmasalah",
+        "deskripsikendala"
       ]
-    ]
+    ],
+    "note": "shared problem is the problem description: the loose word also met category and solved fields (replay of 3 baseline runs)."
   },
   {
     "id": "base-leave-en",

@@ -132,7 +132,8 @@ A case names one process (`template`, `base`, `graph` or `synthetic`) and its ex
 | `expect.<taskId>.display` | The same, but the field must be a `display` field. |
 | `expect.<taskId>.decision` | A task before a decision gateway needs a decision field. `false` waives it, `true` asks for one on a task with no gateway. |
 | `gatewayVars` | By gateway id: synonyms of the quantity it asks about. An input field with it must exist in the task before the gateway or in a task above it. |
-| `shared` | Concepts that are one piece of data wherever they appear. |
+| `shared` | Concepts that are one piece of data wherever they appear. Name one piece of data: an estimate and an invoice amount are different data, so they are not one concept. |
+| `note` | Why the case is built the way it is. |
 | `noForm`, `formCount`, `forbid` | Edge checks: tasks that must get no form, the exact form count, text that must not appear in any key, label, help or option. |
 
 The synonym lists are loose on purpose, so a meet is a lower bound on how often the model got the idea, not a grade of its wording. Keep a synonym specific: a word like `date` or `note` matches too many fields.
@@ -141,20 +142,39 @@ The synonym lists are loose on purpose, so a meet is a lower bound on how often 
 
 | Metric | Definition |
 | --- | --- |
-| `validFirst` | First attempts (one per batch) whose raw reply passes JSON parse and the strict zod schema untouched, as in the F-0 spike. Counted per call and per case. |
-| `usableFirst` | First attempts that needed no retry: the app's normalizer repaired what it could. |
+| `validFirst` | First attempts (one per batch) whose raw reply passes JSON parse, the strict zod schema and key uniqueness, untouched. Per call, with a 95% Wilson interval. |
+| `usableFirst` | First attempts that needed no retry. |
+| `losslessFirst` | First attempts that lost nothing. Each first attempt is `strict`, `benign` (the app repaired a harmless slip: a variable type, a stray top-level key, a missing label, a repeated key, a misplaced bracket), `lossy` (a field, variable, form or task id was dropped) or `fatal` (not JSON after repair, truncated, no form). Lossless = strict + benign. |
 | `validAfterRetry` | Cases where every User Task got a form and none failed. |
 | `coverage` | User Tasks with a form, over all User Tasks that can have one. |
-| `conceptRecall`, `displayRecall` | Expected concepts and display fields found. |
+| `conceptRecall`, `displayRecall` | Expected concepts and display fields found. Layout fields (`section`, `divider`, `info`) never count as a concept. |
 | `decisionCoverage` | Tasks before a decision gateway with a writable boolean, select or radio field. |
 | `gatewayVarRecall` | Gateway quantities collected at or above the task before the gateway. |
 | `displayFromUpstream` | `display` fields whose key an earlier task's form defines. |
-| `keyConsistency` | `shared` concepts used by two or more forms that share one key. |
+| `keyConsistency` | `shared` concepts used by two or more forms that share one key. Only data fields count (inputs except boolean, and `display`), so a yes/no decision or a heading never diverges a concept. |
 | `keyLang` | Keys (fields and variables) with no Indonesian word in them. A word list, so a miss in other languages is not seen. |
 | type conflicts | `keyTypeConflict` issues of `validateForms` on the whole proposal. |
-| `droppedFields` | `Form field dropped` and `Form variable dropped` diagnostics. A repair at warn level (key normalized, property dropped) is counted apart as `repairs`. |
+| lost data | `Form field dropped`, `Form variable dropped`, `Form dropped`, `Form task ignored` and `... truncated` diagnostics. A repair that keeps the data (key normalized or made unique, type mapped) is not a loss. Warn-level diagnostics are counted apart. |
+| rule compliance (report only) | Adherence to the prompt's own rules: 3 to 8 fields, not every input required, a note field on a negative decision, `display` fields first, short labels, yes/no as boolean, IDR for `lang=id`. Never a gate. |
 | tokens, cache, latency | From the store usage of every call, and wall time per case. |
 
-The report ends with the causes of strict failures (zod path, code and the value written), most frequent first. `strict first` is a measure of the prompt and schema together. A low value with a high `usableFirst` means the model slips on something the normalizer fixes every time.
+The report ends with the causes of strict failures (zod path, code and the value written), the detail of every warn diagnostic, the shared concepts whose forms used different keys (`concept: task{keys}`) and the rule compliance table. `strict first` measures prompt and schema together. A low value with a high `losslessFirst` means the model slips on something the app fixes every time.
 
-Results go to `eval/results/<date>-<model>-forms.md`. As with the other suites, metric misses are reported, not failed. A provider or transport error fails a case.
+### Files, arms and replay
+
+`live forms` writes `eval/results/<date>-<HHMM>-<model>-forms[-<tag>].md` and `...-forms-raw.jsonl` (the raw reply of every call, usage and diagnostics; never the key). The name is unique per run, so a run never overwrites another. `LIVE_EVAL_TAG=<label>` names the arm and goes into the file name and the report header, which also shows a hash of the system prompt.
+
+`forms replay` scores recorded replies with the current code, with no key and no model call. Use it after any change to the normalizer, the repair or the scoring:
+
+```bash
+LIVE_EVAL_REPLAY=eval/results/<a>-raw.jsonl,eval/results/<b>-raw.jsonl LIVE_EVAL_TAG=after-fix \
+  bun run eval:live -t "forms replay"
+```
+
+Each file counts as one run. A case that died on a provider error is left out. A replay is valid while the code makes no more model calls than were recorded (a change that removes a retry is fine).
+
+`LIVE_EVAL_PREAMBLE=1` puts the assistant preamble of branch `fix/llm-guardrails` (`eval/assistantScope.ts`, a copy) in front of the forms prompt, to measure it as it will be sent after that branch lands. Delete the copy once the branch is merged.
+
+Compare prompt variants with 3 runs each (57 first calls): one run is 19 calls, and 16/19 against 18/19 is inside the noise.
+
+Results go to `eval/results/` (git-ignored). As with the other suites, metric misses are reported, not failed. A provider or transport error fails a case.

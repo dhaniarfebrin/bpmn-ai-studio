@@ -4,10 +4,10 @@ import { recordDiagnostic } from '../diagnostics';
 import { MAX_TOKENS } from '../llmLimits';
 import { getAdapter } from '../providers';
 import type { ProviderId, UIMessage } from '../providers';
-import { extractJson } from '../richGraphParse';
 import type { RichGraph } from '../richGraphSchema';
 import { checkForms, fixAiForms, type KnownField } from './formConsistency';
 import { buildFormContext, oneLine, type FormContext } from './formContext';
+import { parseReplyJson } from './formRepair';
 import { parseDraft, type DraftTask } from './formDraft';
 import { mergeForm, type MergeResult } from './formMerge';
 import { normalizeAiResult, type FormDiagnostic } from './formNormalize';
@@ -407,13 +407,21 @@ export function regenerateForm(
   return generateForms(graph, { ...opts, taskIds: [taskId] });
 }
 
-/** Parse and normalize a reply. `undefined` when it is not JSON at all. */
-function readReply(text: string, taskIds: ReadonlySet<string>) {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(extractJson(text));
-  } catch {
-    return undefined;
-  }
-  return normalizeAiResult(raw, { taskIds });
+/**
+ * Parse and normalize a reply. `undefined` when it is not JSON at all. A reply that needed a
+ * structural repair is accepted only when it holds a form for every task asked for, so a repair
+ * can never hide a task that was cut off; otherwise the caller retries as for any unusable reply.
+ */
+export function readReply(text: string, taskIds: ReadonlySet<string>) {
+  const parsed = parseReplyJson(text);
+  if (!parsed) return undefined;
+  const out = normalizeAiResult(parsed.value, { taskIds });
+  if (!parsed.repaired) return out;
+  if (![...taskIds].every((id) => out.forms.some((f) => f.taskId === id))) return undefined;
+  out.diagnostics.push({
+    level: 'info',
+    message: 'Form reply repaired',
+    detail: 'the JSON had a misplaced bracket or comma',
+  });
+  return out;
 }

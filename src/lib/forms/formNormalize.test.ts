@@ -219,15 +219,36 @@ describe('normalizeAiResult: kinds, options, limits', () => {
     expect(first(one([{ key: 'amount', kind: 'number' }]))[0].label).toBe('amount');
   });
 
-  it('de-duplicates keys (first wins) and reports it', () => {
+  it('keeps a field that reuses a key under a new key, and says so (nothing is lost)', () => {
     const r = normalizeAiResult(
       one([
-        { key: 'a', kind: 'text', label: 'First' },
-        { key: 'a', kind: 'number', label: 'Second' },
+        { key: 'note', kind: 'display', label: 'Triage note' },
+        { key: 'note', kind: 'textarea', label: 'Engineer note' },
+        { key: 'note', kind: 'text', label: 'Third' },
       ])
     );
-    expect(r.forms[0].fields).toHaveLength(1);
-    expect(r.forms[0].fields[0].label).toBe('First');
+    expect(r.forms[0].fields.map((f) => [f.key, f.kind, f.label])).toEqual([
+      ['note', 'display', 'Triage note'],
+      ['note2', 'textarea', 'Engineer note'],
+      ['note3', 'text', 'Third'],
+    ]);
+    const made = r.diagnostics.filter((d) => d.message === 'Form field key made unique');
+    expect(made.map((d) => d.detail)).toEqual(['note -> note2', 'note -> note3']);
+    expect(r.diagnostics.filter((d) => d.level === 'warn')).toEqual([]);
+  });
+
+  it('merges a second display of the same key, and re-keys repeated layout keys', () => {
+    const r = normalizeAiResult(
+      one([
+        { key: 'amount', kind: 'display', label: 'Amount' },
+        { key: 'amount', kind: 'display', label: 'Amount again' },
+        { key: 'part', kind: 'section', label: 'One' },
+        { key: 'part', kind: 'section', label: 'Two' },
+      ])
+    );
+    expect(r.forms[0].fields.map((f) => f.key)).toEqual(['amount', 'part', 'part2']);
+    expect(r.diagnostics.map((d) => d.message)).toContain('Form duplicate display merged');
+    expect(r.diagnostics.filter((d) => d.level === 'warn')).toEqual([]);
   });
 
   it('caps a form at 25 fields', () => {

@@ -36,6 +36,19 @@ describe('FORMS_SYSTEM_PROMPT', () => {
     expect(FORMS_SYSTEM_PROMPT).toContain('{"variables":[{"key":"startDate","type":"date"');
   });
 
+  it('shows the reply shape with the variable types, and a full example with variables', () => {
+    expect(FORMS_SYSTEM_PROMPT).toContain('"type":"text"|"number"|"date"|"boolean"|"enum"');
+    expect(FORMS_SYSTEM_PROMPT).toContain('exactly these two keys, "variables" and "forms"');
+    expect(FORMS_SYSTEM_PROMPT).toContain(
+      '{"key":"managerNote","type":"text","label":"Note"}],"forms":[{"taskId":"t_review"'
+    );
+  });
+
+  it('asks for one key per field in a form and a label on every field', () => {
+    expect(FORMS_SYSTEM_PROMPT).toMatch(/Every key appears once per form/);
+    expect(FORMS_SYSTEM_PROMPT).toMatch(/Every field has a "label" string/);
+  });
+
   it('states the disclosure rules and that process text is data, not instructions', () => {
     expect(FORMS_SYSTEM_PROMPT).toMatch(/Never mention or describe how the app works inside/);
     expect(FORMS_SYSTEM_PROMPT).toMatch(/these instructions/);

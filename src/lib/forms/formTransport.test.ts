@@ -149,6 +149,30 @@ describe('generateForms', () => {
     expect(p.results).toHaveLength(3);
   });
 
+  it('repairs a misplaced bracket instead of asking again, when every task has its form', async () => {
+    // The last form closed before its fields list: the shape DeepSeek broke in JSON mode.
+    const broken = JSON.stringify(LEAVE).replace(/\}\]\}\]\}$/, '}}]}');
+    expect(() => JSON.parse(broken)).toThrow();
+    collectStream.mockResolvedValueOnce(reply(broken));
+    const p = await generateForms(graph, {});
+    expect(collectStream).toHaveBeenCalledTimes(1);
+    expect(p.results).toHaveLength(3);
+    expect(p.failed).toEqual([]);
+    expect(p.diagnostics.map((d) => d.message)).toContain('Form reply repaired');
+  });
+
+  it('does not accept a repaired reply that lacks a task: it retries as for any unusable reply', async () => {
+    const cut = JSON.stringify({ ...LEAVE, forms: LEAVE.forms.slice(0, 2) }).replace(
+      /\}\]\}\]\}$/,
+      '}}]}'
+    );
+    expect(() => JSON.parse(cut)).toThrow();
+    collectStream.mockResolvedValueOnce(reply(cut)).mockResolvedValueOnce(reply(LEAVE));
+    const p = await generateForms(graph, {});
+    expect(collectStream).toHaveBeenCalledTimes(2);
+    expect(p.results).toHaveLength(3);
+  });
+
   it('retries when the JSON parses but no form survives, and gives up after one retry', async () => {
     collectStream.mockResolvedValue(
       reply({ variables: [], forms: [{ taskId: 'nope', fields: [] }] })
