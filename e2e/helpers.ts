@@ -50,7 +50,8 @@ export async function importCoverage(page: Page) {
 }
 
 export async function send(page: Page, text: string) {
-  const input = page.locator('textarea[placeholder^="Describe"]');
+  // Not by placeholder: it changes while something is selected on the canvas.
+  const input = page.locator('.assistant-composer textarea');
   await input.fill(text);
   await input.press('Enter');
 }
