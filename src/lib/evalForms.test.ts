@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   caseGraph,
+  classifyCall,
+  isLoss,
   isStrictValid,
   strictProblems,
+  wilson,
   keyIsEnglish,
   matchesConcept,
   renderForms,
@@ -361,7 +364,7 @@ describe('renderForms', () => {
     const out = renderForms({ provider: 'p', model: 'm', date: 'd' }, [{ ...s, ms: 1200 }]);
     expect(out).toContain('# Forms eval: p / m (d)');
     expect(out).toContain('| leave | 3 | 3 |');
-    expect(out).toContain('| validFirst (calls) | 1/1 (100%) |');
+    expect(out).toContain('| validFirst, strict raw reply (calls) | 1/1 (100%, CI 21-100%) |');
     expect(out).toContain('| coverage | 3/3 (100%) |');
     expect(out).toContain('| validAfterRetry (cases complete) | 1/1 |');
     expect(out).toContain('mean 1200 ms');
@@ -392,5 +395,223 @@ describe('templates', () => {
       const ctx = buildFormContext(getTemplate('leave-request', locale));
       expect(ctx.taskIds).toEqual(['t_form', 't_review', 't_hr']);
     }
+  });
+});
+
+const ids = new Set(['t_form', 't_review', 't_hr']);
+const reply = (forms: unknown[], variables: unknown[] = []) => JSON.stringify({ variables, forms });
+const task = (fields: unknown[], taskId = 't_form') => ({ taskId, fields });
+const text = (key: string) => ({ key, kind: 'text', label: key });
+
+describe('first-call classes', () => {
+  it('strict: nothing to repair', () => {
+    expect(classifyCall({ text: reply([task([text('a')])]) }, ids)).toBe('strict');
+  });
+
+  it('benign: a variable type the app maps, a stray top-level key, a missing label, a repaired bracket', () => {
+    const mapped = reply([task([text('a')])], [{ key: 'a', type: 'textarea', label: 'A' }]);
+    expect(classifyCall({ text: mapped }, ids)).toBe('benign');
+    const stray = JSON.stringify({ variables: [], forms: [task([text('a')])], variablesNote: 'x' });
+    expect(classifyCall({ text: stray }, ids)).toBe('benign');
+    const noLabel = reply([task([{ key: 'info', kind: 'info', text: 'Hello' }])]);
+    expect(classifyCall({ text: noLabel }, ids)).toBe('benign');
+    const bracket = reply([task([text('a')])]).replace(/\}\]\}\]\}$/, '}}]}');
+    expect(() => JSON.parse(bracket)).toThrow();
+    expect(classifyCall({ text: bracket }, ids)).toBe('benign');
+  });
+
+  it('lossy: a field, a variable, a form or a task id is dropped', () => {
+    const badKind = reply([task([text('a'), { key: 'b', kind: 'hologram', label: 'B' }])]);
+    expect(classifyCall({ text: badKind }, ids)).toBe('lossy');
+    const twice = reply([task([text('a')]), task([text('b')])]);
+    expect(classifyCall({ text: twice }, ids)).toBe('lossy');
+    const unknown = reply([task([text('a')]), task([text('b')], 't_nope')]);
+    expect(classifyCall({ text: unknown }, ids)).toBe('lossy');
+  });
+
+  it('a repeated field key is not lossy any more (the app keeps both) but is not strict', () => {
+    const dup = reply([task([text('a'), { key: 'a', kind: 'textarea', label: 'Other' }])]);
+    expect(classifyCall({ text: dup }, ids)).toBe('benign');
+    expect(strictProblems({ text: dup })).toEqual(['forms.[].fields: duplicate key']);
+    const dupTask = reply([task([text('a')]), task([text('b')])]);
+    expect(strictProblems({ text: dupTask })).toEqual(['forms: duplicate taskId']);
+    const dupVar = reply(
+      [task([text('a')])],
+      [
+        { key: 'a', type: 'text', label: 'A' },
+        { key: 'a', type: 'text', label: 'A2' },
+      ]
+    );
+    expect(strictProblems({ text: dupVar })).toEqual(['variables: duplicate key']);
+  });
+
+  it('fatal: not JSON, truncated, or no form at all', () => {
+    expect(classifyCall({ text: 'no json' }, ids)).toBe('fatal');
+    expect(classifyCall({ text: reply([task([text('a')])]), finishReason: 'length' }, ids)).toBe(
+      'fatal'
+    );
+    expect(classifyCall({ text: reply([]) }, ids)).toBe('fatal');
+    expect(classifyCall({ text: reply([task([text('a')], 't_nope')]) }, ids)).toBe('fatal');
+  });
+
+  it('isLoss names the diagnostics that cost data and no others', () => {
+    for (const message of [
+      'Form field dropped',
+      'Form variable dropped',
+      'Form dropped',
+      'Form task ignored',
+    ])
+      expect(isLoss({ message })).toBe(true);
+    for (const message of [
+      'Form field key made unique',
+      'Form variable type normalized',
+      'Form reply repaired',
+    ])
+      expect(isLoss({ message })).toBe(false);
+  });
+
+  it('scoreCase counts the classes of the first attempts', () => {
+    const c = leave();
+    const calls = [
+      { json: true, text: reply([task([text('a')])]), ms: 1 },
+      { json: true, text: 'no json', ms: 1 },
+      { json: false, text: reply([task([text('a')])]), ms: 1 },
+    ];
+    const s = scoreCase(c, run(c, good, { calls }));
+    expect(s.classes).toEqual(['strict', 'fatal']);
+    expect(s).toMatchObject({
+      firstCalls: 2,
+      strictFirst: 1,
+      usableFirst: 1,
+      losslessFirst: 1,
+      retries: 1,
+    });
+  });
+});
+
+describe('scoring definitions (v2)', () => {
+  it('layout fields never meet a concept, and a yes/no decision is not a shared data field', () => {
+    const c: FormsCase = {
+      ...leave(),
+      expect: { t_form: { concepts: [['startDate']] } },
+      shared: [['startDate']],
+    };
+    const s = scoreCase(
+      c,
+      run(c, {
+        t_form: [field('startDateSection', { kind: 'section', label: 'Start date' })],
+        t_review: [field('startDateOk', { kind: 'boolean', label: 'Start date ok?' })],
+      })
+    );
+    expect(s.concepts).toEqual({ met: 0, total: 1 });
+    // neither form has a data field for the concept, so it is not a shared concept at all
+    expect(s.keyConsistency).toEqual({ met: 0, total: 0 });
+  });
+
+  it('names the shared concepts whose forms use different keys', () => {
+    const c = leave();
+    const s = scoreCase(
+      c,
+      run(c, {
+        t_form: [
+          field('startDate', { kind: 'date', label: 'Start date' }),
+          field('days', { kind: 'number' }),
+        ],
+        t_review: [
+          field('leaveFrom', { kind: 'date', label: 'Start date' }),
+          field('days', { kind: 'display' }),
+        ],
+      })
+    );
+    expect(s.keyConsistency).toEqual({ met: 1, total: 2 });
+    expect(s.diverged).toEqual(['startDate: t_form{startDate} | t_review{leaveFrom}']);
+  });
+
+  it('lists the detail of warn diagnostics, and counts only the proposal diagnostics as repairs', () => {
+    const c = leave();
+    const s = scoreCase(
+      c,
+      run(c, good, {
+        diagnostics: [
+          {
+            level: 'warn',
+            message: 'Form field dropped',
+            detail: 'unknown kind "x"',
+            taskId: 't_hr',
+          },
+          { level: 'info', message: 'Form field key made unique', detail: 'a -> a2' },
+        ],
+      })
+    );
+    expect(s.warnings).toEqual(['Form field dropped: unknown kind "x" (t_hr)']);
+    expect(s.dropped).toBe(1);
+    expect(s.repairs).toBe(1);
+  });
+
+  it('measures rule compliance: field count, optional fields, negative note, display first, short labels, IDR', () => {
+    const c: FormsCase = { ...leave(), locale: 'id' };
+    const s = scoreCase(
+      c,
+      run(c, {
+        t_form: [field('a', { required: true }), field('b', { required: true })],
+        t_review: [
+          field('p', { kind: 'display', label: 'P' }),
+          field('ok', { kind: 'boolean', label: 'Ok?' }),
+          field('why', {
+            kind: 'textarea',
+            label: 'Why',
+            showIf: { field: 'ok', op: 'eq', value: false },
+          }),
+          field('price', {
+            kind: 'currency',
+            label: 'This label has far too many words in it for a form',
+            currency: 'USD',
+          }),
+        ],
+      })
+    );
+    expect(s.compliance.fieldCount).toEqual({ met: 1, total: 2 });
+    expect(s.compliance.someOptional).toEqual({ met: 1, total: 2 });
+    expect(s.compliance.negativeNote).toEqual({ met: 1, total: 1 });
+    expect(s.compliance.displayFirst).toEqual({ met: 1, total: 1 });
+    expect(s.compliance.shortLabels).toEqual({ met: 5, total: 6 });
+    expect(s.compliance.currencyIdr).toEqual({ met: 0, total: 1 });
+  });
+
+  it('wilson interval: known values and the edges', () => {
+    const [lo, hi] = wilson(16, 19);
+    expect(Math.round(lo)).toBe(62);
+    expect(Math.round(hi)).toBe(94);
+    expect(wilson(0, 0)).toEqual([0, 100]);
+    expect(wilson(57, 57)[1]).toBeCloseTo(100);
+  });
+
+  it('render adds the prompt hash, tag, warnings, diverged concepts and compliance', () => {
+    const c = leave();
+    const s = scoreCase(
+      c,
+      run(
+        c,
+        {
+          t_form: [field('startDate', { kind: 'date', label: 'Start date' })],
+          t_review: [field('leaveFrom', { kind: 'date', label: 'Start date' })],
+        },
+        {
+          diagnostics: [
+            { level: 'warn', message: 'Form field dropped', detail: 'why', taskId: 't_hr' },
+          ],
+        }
+      )
+    );
+    const out = renderForms(
+      { provider: 'p', model: 'm', date: 'd', promptHash: 'abc123', tag: 'arm-b' },
+      [{ ...s, ms: 1 }]
+    );
+    expect(out).toContain('[arm-b]');
+    expect(out).toContain('prompt abc123');
+    expect(out).toContain('- leave: Form field dropped: why (t_hr)');
+    expect(out).toContain('- leave: startDate: t_form{startDate} | t_review{leaveFrom}');
+    expect(out).toContain('## Rule compliance (report only)');
+    expect(out).toContain('| losslessFirst');
   });
 });

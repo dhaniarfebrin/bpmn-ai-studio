@@ -6,9 +6,17 @@ import type { MergeResult } from '@/lib/forms/formMerge';
 import type { FormProgress, FormsProposal } from '@/lib/forms/formTransport';
 import type { FormIssue } from '@/lib/forms/formValidate';
 import type { FormSpec } from '@/lib/forms/formSpec';
+import type { FormHistory } from '@/lib/forms/formOps';
 
 export type FormsTab = 'properties' | 'form';
-export type WorkspaceView = 'overview' | 'preview';
+export type WorkspaceView = 'edit' | 'preview';
+
+/** What the toast after a removal says, and what its Undo does. */
+export interface RemovedNotice {
+  id: number;
+  text: string;
+  undo: () => void;
+}
 
 /** A generation in flight: what the model has written so far (ghost cards) and where it is. */
 export interface GenState {
@@ -57,16 +65,28 @@ interface FormsState {
   /** An action refused or failed, shown once in the Form tab and the workspace. */
   notice: string | null;
   setNotice: (message: string | null) => void;
+  /** Undo history of each form being edited by hand. Only valid while `present` is the stored form (see formEditor). */
+  histories: Record<string, FormHistory>;
+  setHistory: (taskId: string, history: FormHistory | null) => void;
+  /** Ids of the selected fields of the open form, the last one being the one the inspector shows. */
+  selection: string[];
+  setSelection: (ids: string[]) => void;
+  /** The key of each field is shown small on its card. */
+  showKeys: boolean;
+  setShowKeys: (show: boolean) => void;
+  /** A field or form just removed by hand: a toast offers Undo. */
+  removed: RemovedNotice | null;
+  setRemoved: (removed: RemovedNotice | null) => void;
 }
 
 export const useFormsStore = create<FormsState>()((set) => ({
   tab: 'properties',
   setTab: (tab) => set({ tab }),
   workspaceOpen: false,
-  view: 'overview',
+  view: 'edit',
   setView: (view) => set({ view }),
   openWorkspace: () => set({ workspaceOpen: true }),
-  closeWorkspace: () => set({ workspaceOpen: false }),
+  closeWorkspace: () => set({ workspaceOpen: false, selection: [] }),
   forms: {},
   snapshotCount: 0,
   reloadForms: () => set({ forms: loadForms().forms, snapshotCount: countFormSnapshots() }),
@@ -80,4 +100,17 @@ export const useFormsStore = create<FormsState>()((set) => ({
   setOffer: (offer) => set({ offer }),
   notice: null,
   setNotice: (notice) => set({ notice }),
+  histories: {},
+  setHistory: (taskId, history) =>
+    set((state) => {
+      const { [taskId]: _old, ...rest } = state.histories;
+      void _old;
+      return { histories: history ? { ...rest, [taskId]: history } : rest };
+    }),
+  selection: [],
+  setSelection: (selection) => set({ selection }),
+  showKeys: true,
+  setShowKeys: (showKeys) => set({ showKeys }),
+  removed: null,
+  setRemoved: (removed) => set({ removed }),
 }));

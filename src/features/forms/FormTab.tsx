@@ -6,6 +6,7 @@ import { FormPreview } from './FormPreview';
 import { FormsPanel } from './FormsPanel';
 import { StatusBadge } from './StatusBadge';
 import { useFormsStore } from './formsStore';
+import { createBlankForm } from './editor/formEditor';
 import { openForm, useGenerateForms } from './useFormsActions';
 import { useCanvasSelection } from './useCanvasSelection';
 import { useTaskRows, type TaskRow } from './taskRows';
@@ -97,6 +98,17 @@ function TaskForm({
             >
               <Sparkles size={16} strokeWidth={1.75} />
               {t('forms.generate.one')}
+            </button>
+            <button
+              type="button"
+              className="fl-btn"
+              disabled={writing}
+              data-testid="form-tab-blank"
+              onClick={() => {
+                if (createBlankForm(row.id, row.name)) openForm(row.id);
+              }}
+            >
+              {t('forms.editor.startBlank')}
             </button>
           </div>
         )

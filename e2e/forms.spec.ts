@@ -26,6 +26,12 @@ async function mockCounts(page: Page) {
   };
 }
 
+/** The mock counts per worker and keeps counting across tests: start a test from zero. */
+async function resetMockCounts(page: Page) {
+  const base = MOCK_BASE_URL.replace(/\/v1$/, '');
+  await page.request.get(`${base}/__count?reset=1`);
+}
+
 async function startForms(page: Page) {
   await generate(page);
   await expect(page.getByTestId('forms-offer')).toBeVisible();
@@ -38,6 +44,7 @@ test('offers forms after the first diagram, writes a draft, and stores it only o
   page,
 }) => {
   await openApp(page);
+  await resetMockCounts(page);
   await startForms(page);
   await shot(page, 'review');
 

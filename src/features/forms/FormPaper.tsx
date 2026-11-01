@@ -4,7 +4,13 @@ import type { MergeResult } from '@/lib/forms/formMerge';
 import type { Field, FormSpec } from '@/lib/forms/formSpec';
 import { t, useT } from '@/i18n';
 import { FieldView } from './FormFields';
-import { conditionLabeler, fieldCountText, fieldSpan, reviewMarks } from './formHelpers';
+import {
+  conditionLabeler,
+  conditionValueLabeler,
+  fieldCountText,
+  fieldSpan,
+  reviewMarks,
+} from './formHelpers';
 import { FormPreview } from './FormPreview';
 import type { WorkspaceView } from './formsStore';
 import { countFields } from './taskRows';
@@ -49,6 +55,8 @@ interface FormPaperProps {
   nameOf?: (taskId: string) => string | undefined;
   /** Shown instead of the fields when there is no form and nothing is being written. */
   empty?: ReactNode;
+  /** The manual editor: replaces the title, the fields and the footer of the paper. */
+  editor?: ReactNode;
 }
 
 /** The white paper of the form workspace: title, description, then the fields as cards, the preview or ghost cards. */
@@ -61,12 +69,14 @@ export function FormPaper({
   draft,
   nameOf,
   empty,
+  editor,
 }: FormPaperProps) {
   useT();
   const writing = progress === 'writing' || progress === 'drafted';
   const queued = progress === 'queued';
   const title = form?.title || fallbackTitle;
   const labelOf = form ? conditionLabeler(form) : undefined;
+  const valueOf = form ? conditionValueLabeler(form) : undefined;
   const marks = form && review ? reviewMarks(form, review) : undefined;
   const count = form ? countFields(form) : (draft?.fields.length ?? 0);
 
@@ -81,56 +91,74 @@ export function FormPaper({
         <span className="fl-overline">{t('forms.ws.formLabel')}</span>
         {(form || draft) && <span className="fl-chip muted ff-mini">{fieldCountText(count)}</span>}
       </div>
-      <h2 className="fw-title">{title}</h2>
-      {form?.description && <p className="fw-desc">{form.description}</p>}
-
-      {form && view === 'preview' && !writing && !queued ? (
-        <FormPreview key={form.taskId} form={form} taskName={nameOf} marks={marks} />
+      {editor ? (
+        editor
       ) : (
-        <div className="ff-grid" data-testid="form-overview">
-          {form?.fields.map((f: Field) => (
-            <div key={f.id} className={fieldSpan(f)}>
-              <FieldView
-                field={f}
-                mode="card"
-                showKey
-                conditionLabel={labelOf}
-                sourceName={f.sourceTaskId ? nameOf?.(f.sourceTaskId) : undefined}
-                mark={marks?.[f.id]}
-              />
-            </div>
-          ))}
-          {review?.removed.map((f) => (
-            <div key={`removed-${f.id}`} className="ff-w6 ff-removed" data-testid="form-removed">
-              <FieldView field={f} mode="card" showKey mark="removed" conditionLabel={labelOf} />
-            </div>
-          ))}
-          {writing && (
-            <>
-              {draft?.fields.map((d, i) => (
-                <div key={`${d.key ?? 'draft'}-${i}`} className="ff-w6">
-                  <GhostField draft={d} />
+        <>
+          <h2 className="fw-title">{title}</h2>
+          {form?.description && <p className="fw-desc">{form.description}</p>}
+
+          {form && view === 'preview' && !writing && !queued ? (
+            <FormPreview key={form.taskId} form={form} taskName={nameOf} marks={marks} />
+          ) : (
+            <div className="ff-grid" data-testid="form-overview">
+              {form?.fields.map((f: Field) => (
+                <div key={f.id} className={fieldSpan(f, form.columns)}>
+                  <FieldView
+                    field={f}
+                    mode="card"
+                    showKey
+                    conditionLabel={labelOf}
+                    conditionValue={valueOf}
+                    sourceName={f.sourceTaskId ? nameOf?.(f.sourceTaskId) : undefined}
+                    mark={marks?.[f.id]}
+                  />
                 </div>
               ))}
-              {progress === 'writing' && (
-                <div className="ff-w6">
-                  <Skeleton />
+              {review?.removed.map((f) => (
+                <div
+                  key={`removed-${f.id}`}
+                  className="ff-w6 ff-removed"
+                  data-testid="form-removed"
+                >
+                  <FieldView
+                    field={f}
+                    mode="card"
+                    showKey
+                    mark="removed"
+                    conditionLabel={labelOf}
+                    conditionValue={valueOf}
+                  />
                 </div>
+              ))}
+              {writing && (
+                <>
+                  {draft?.fields.map((d, i) => (
+                    <div key={`${d.key ?? 'draft'}-${i}`} className="ff-w6">
+                      <GhostField draft={d} />
+                    </div>
+                  ))}
+                  {progress === 'writing' && (
+                    <div className="ff-w6">
+                      <Skeleton />
+                    </div>
+                  )}
+                </>
               )}
-            </>
+              {queued && (
+                <>
+                  {[0, 1, 2].map((n) => (
+                    <div key={n} className="ff-w6">
+                      <Skeleton />
+                    </div>
+                  ))}
+                  <p className="fl-meta ff-w6 ff-queued">{t('forms.ws.queued')}</p>
+                </>
+              )}
+              {!form && !writing && !queued && empty}
+            </div>
           )}
-          {queued && (
-            <>
-              {[0, 1, 2].map((n) => (
-                <div key={n} className="ff-w6">
-                  <Skeleton />
-                </div>
-              ))}
-              <p className="fl-meta ff-w6 ff-queued">{t('forms.ws.queued')}</p>
-            </>
-          )}
-          {!form && !writing && !queued && empty}
-        </div>
+        </>
       )}
     </article>
   );

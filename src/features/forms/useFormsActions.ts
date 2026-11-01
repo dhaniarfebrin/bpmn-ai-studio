@@ -36,7 +36,8 @@ export function useGenerateForms() {
       await startGeneration({
         graph,
         taskIds,
-        model: defaultModel || undefined,
+        // The model the composer shows, else the provider's default.
+        model: useAppStore.getState().composerModel || defaultModel || undefined,
         lang: locale,
         request,
       });

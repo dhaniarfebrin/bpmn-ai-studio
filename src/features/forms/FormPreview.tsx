@@ -111,7 +111,7 @@ export function FormPreview({
       )}
       <div className="ff-grid" data-compact={compact || undefined}>
         {visible.map((f) => (
-          <div key={f.id} className={fieldSpan(f)}>
+          <div key={f.id} className={fieldSpan(f, form.columns)}>
             <FieldView
               field={f}
               mode="live"

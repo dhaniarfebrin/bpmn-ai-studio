@@ -43,7 +43,7 @@ describe('FormPaper in review', () => {
       <FormPaper
         form={spec}
         fallbackTitle="Task"
-        view="overview"
+        view="edit"
         review={merge(spec, { addedIds: ['id_a'], removed: [gone] })}
       />
     );
@@ -61,7 +61,7 @@ describe('FormPaper while the model writes', () => {
       <FormPaper
         form={undefined}
         fallbackTitle="Review request"
-        view="overview"
+        view="edit"
         progress="writing"
         draft={{
           taskId: 't',
@@ -82,21 +82,14 @@ describe('FormPaper while the model writes', () => {
   });
 
   it('shows skeletons and a note for a task the model has not reached', () => {
-    render(
-      <FormPaper form={undefined} fallbackTitle="Later task" view="overview" progress="queued" />
-    );
+    render(<FormPaper form={undefined} fallbackTitle="Later task" view="edit" progress="queued" />);
     expect(screen.getAllByTestId('form-skeleton')).toHaveLength(3);
     expect(screen.getByText('Waiting for the AI to reach this task…')).toBeTruthy();
   });
 
   it('shows the empty slot when there is no form and nothing is writing', () => {
     render(
-      <FormPaper
-        form={undefined}
-        fallbackTitle="Task"
-        view="overview"
-        empty={<p>Nothing here</p>}
-      />
+      <FormPaper form={undefined} fallbackTitle="Task" view="edit" empty={<p>Nothing here</p>} />
     );
     expect(screen.getByText('Nothing here')).toBeTruthy();
     expect(screen.queryByTestId('form-skeleton')).toBeNull();

@@ -26,7 +26,8 @@ export const editedFieldCount = (form: FormSpec): number =>
 export function statusOf(form: FormSpec | undefined, stale: boolean): FormStatus {
   if (!form) return 'none';
   if (stale) return 'stale';
-  return editedFieldCount(form) > 0 ? 'edited' : 'ai';
+  // A form the user started blank, or emptied, is theirs even before it has a field of their own.
+  return editedFieldCount(form) > 0 || form.fields.length === 0 ? 'edited' : 'ai';
 }
 
 /** Input fields of a form, not headings, dividers or notes. */

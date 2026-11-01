@@ -45,7 +45,7 @@ function sample(kind: (typeof FIELD_KINDS)[number]): Field {
 
 describe('every field kind', () => {
   for (const kind of FIELD_KINDS)
-    for (const mode of ['overview', 'preview'] as const)
+    for (const mode of ['edit', 'preview'] as const)
       it(`${kind} renders in the ${mode}`, () => {
         const spec = form([sample(kind)]);
         const { container } = render(
@@ -59,7 +59,7 @@ describe('every field kind', () => {
       });
 });
 
-describe('overview', () => {
+describe('edit view', () => {
   it('shows the key, the required mark, a condition chip and half-width spans', () => {
     const spec: FormSpec = form([
       field('leaveType', {
@@ -76,15 +76,16 @@ describe('overview', () => {
         showIf: { field: 'leaveType', op: 'eq', value: 'b' },
       }),
     ]);
-    const { container } = render(<FormPaper form={spec} fallbackTitle="Task" view="overview" />);
+    const { container } = render(<FormPaper form={spec} fallbackTitle="Task" view="edit" />);
     expect(screen.getByText('leaveType')).toBeTruthy();
     expect(container.querySelector('.ff-req')).not.toBeNull();
-    expect(screen.getByText('Shown if Leave type is b')).toBeTruthy();
+    // The chip names the option the way the field shows it, not by its value.
+    expect(screen.getByText('Shown if Leave type is Beta')).toBeTruthy();
     expect(container.querySelectorAll('.ff-w3')).toHaveLength(2);
   });
 
   it('lists four options of a radio and counts the rest', () => {
-    render(<FormPaper form={form([sample('radio')])} fallbackTitle="Task" view="overview" />);
+    render(<FormPaper form={form([sample('radio')])} fallbackTitle="Task" view="edit" />);
     expect(screen.getByText('+1 more')).toBeTruthy();
   });
 
@@ -94,7 +95,7 @@ describe('overview', () => {
       title: 'My form',
       description: 'About it',
     };
-    render(<FormPaper form={spec} fallbackTitle="Task" view="overview" />);
+    render(<FormPaper form={spec} fallbackTitle="Task" view="edit" />);
     expect(screen.getByRole('heading', { name: 'My form' })).toBeTruthy();
     expect(screen.getByText('About it')).toBeTruthy();
     expect(screen.getByText('2 fields')).toBeTruthy();

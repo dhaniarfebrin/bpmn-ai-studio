@@ -373,3 +373,16 @@ describe('form editor state', () => {
     expect(stored.state).not.toHaveProperty('setActiveFormTaskId');
   });
 });
+
+describe('composer model', () => {
+  it('holds the model the composer shows, for features that call the model, and is never persisted', () => {
+    expect(useAppStore.getState().composerModel).toBe('');
+    useAppStore.getState().setComposerModel('gpt-x');
+    expect(useAppStore.getState().composerModel).toBe('gpt-x');
+    useAppStore.getState().setApiKey('k');
+    const stored = JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}');
+    expect(stored.state).not.toHaveProperty('composerModel');
+    expect(stored.state).not.toHaveProperty('setComposerModel');
+    useAppStore.getState().setComposerModel('');
+  });
+});

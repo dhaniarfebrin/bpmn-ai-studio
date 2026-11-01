@@ -226,15 +226,13 @@ const overlaps = (a: DOMRect, b: DOMRect) =>
   a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-// After the canvas area changed size: fit again only when something of the diagram now lies under
-// the chrome. Otherwise the user's zoom and position stay. Returns whether it fitted.
-export function refitIfCovered(modeler: unknown): boolean {
-  const m = modeler as ModelerLike;
+// Whether any element of the diagram (pools and lanes aside) lies under a piece of chrome right now.
+function isCovered(m: ModelerLike): boolean {
   const canvas = service<{ getGraphics: (element: unknown) => Element | undefined }>(m, 'canvas');
   const chrome = CHROME_SELECTORS.flatMap((selector) =>
     [...document.querySelectorAll(selector)].filter(isShown).map((el) => el.getBoundingClientRect()),
   ).filter((rect) => rect.width > 0 && rect.height > 0);
-  const covered = (service<{ getAll: () => { type?: string }[] }>(m, 'elementRegistry'))
+  return (service<{ getAll: () => { type?: string }[] }>(m, 'elementRegistry'))
     .getAll()
     .filter((element) => element.type !== undefined && !CONTAINER_TYPES.has(element.type))
     .some((element) => {
@@ -242,8 +240,18 @@ export function refitIfCovered(modeler: unknown): boolean {
       const rect = (gfx?.querySelector('.djs-visual') ?? gfx)?.getBoundingClientRect();
       return !!rect && chrome.some((box) => overlaps(rect, box));
     });
-  if (covered) fitCanvas(modeler);
-  return covered;
+}
+
+// After the canvas area changed size: fit again only when something of the diagram now lies under
+// the chrome. Otherwise the user's zoom and position stay. A diagram too wide for the free area at the
+// readable zoom would still lie under the card after that fit, so it is fitted once more at any zoom.
+// Returns whether it fitted.
+export function refitIfCovered(modeler: unknown): boolean {
+  const m = modeler as ModelerLike;
+  if (!isCovered(m)) return false;
+  fitCanvas(modeler);
+  if (isCovered(m)) fitCanvas(modeler, 0);
+  return true;
 }
 
 // Fail open: a broken validator must never block rendering.

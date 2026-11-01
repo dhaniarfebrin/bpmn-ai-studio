@@ -31,6 +31,8 @@ export interface FieldViewProps {
   showKey?: boolean;
   /** Label of the field a `showIf` reads, and the earlier task a `display` field comes from. */
   conditionLabel?: (cond: Cond) => string;
+  /** The label of an option a `showIf` compares with, instead of its value. */
+  conditionValue?: (cond: Cond, value: string | number) => string;
   sourceName?: string;
   mark?: ReviewMark;
 }
@@ -45,16 +47,22 @@ const MARK_LABEL: Record<ReviewMark, MessageKey> = {
 /** The `Rp` the viewer expects for rupiah, the ISO code for anything else. */
 const currencySign = (code: string | undefined): string => (code === 'IDR' ? 'Rp' : (code ?? ''));
 
-function describeCond(cond: Cond, labelOf: (cond: Cond) => string): string {
+function describeCond(
+  cond: Cond,
+  labelOf: (cond: Cond) => string,
+  valueOf: (cond: Cond, value: string | number) => string = (_cond, value) => String(value)
+): string {
   const op = t(`forms.cond.${cond.op}` as MessageKey);
   const raw = cond.value;
   const value = Array.isArray(raw)
-    ? raw.join(', ')
+    ? raw.map((v) => valueOf(cond, v)).join(', ')
     : raw === true
       ? t('forms.control.yes')
       : raw === false
         ? t('forms.control.no')
-        : (raw ?? '');
+        : raw === undefined
+          ? ''
+          : valueOf(cond, raw);
   return value === ''
     ? t('forms.cond.shownIfNoValue', { field: labelOf(cond), op })
     : t('forms.cond.shownIf', { field: labelOf(cond), op, value: String(value) });
@@ -305,7 +313,7 @@ function Control({
 
 /** One field of a form: label row, control, help text and the error. Section, divider and info are not input cards. */
 export function FieldView(props: FieldViewProps) {
-  const { field, mode, error, showKey, conditionLabel, sourceName, mark } = props;
+  const { field, mode, error, showKey, conditionLabel, conditionValue, sourceName, mark } = props;
   useT();
   const uid = useId();
   const labelId = `${uid}-label`;
@@ -373,7 +381,7 @@ export function FieldView(props: FieldViewProps) {
       {conditional && (
         <span className="fl-chip muted ff-cond">
           <EyeOff className="ff-icon-s" aria-hidden="true" />
-          {describeCond(field.showIf!, conditionLabel!)}
+          {describeCond(field.showIf!, conditionLabel!, conditionValue)}
         </span>
       )}
       {field.kind === 'display' ? (

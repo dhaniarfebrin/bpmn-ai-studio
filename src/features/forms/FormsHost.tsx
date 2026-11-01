@@ -4,7 +4,7 @@ import { reconcileForms } from '@/lib/forms/formStorage';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { useFormsStore } from './formsStore';
-import { useFormBadges } from './useFormBadges';
+import { useFormBadges, useFormGhosts } from './useFormBadges';
 import { useGenerateForms } from './useFormsActions';
 import { useTaskRows } from './taskRows';
 import './forms.css';
@@ -26,8 +26,10 @@ export function FormsHost() {
   const reattached = useFormsStore((s) => s.reattached);
   const offer = useFormsStore((s) => s.offer);
   const forms = useFormsStore((s) => s.forms);
+  const removed = useFormsStore((s) => s.removed);
   const generate = useGenerateForms();
   useFormBadges();
+  useFormGhosts();
 
   useEffect(() => {
     useFormsStore.getState().reloadForms();
@@ -59,6 +61,13 @@ export function FormsHost() {
     if (rows.length === 0) useFormsStore.getState().setOffer(false);
     previous.current = rows.length;
   }, [rows.length, forms, isConfigured]);
+
+  // The toast after a removal offers Undo for a few seconds.
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(() => useFormsStore.getState().setRemoved(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [removed]);
 
   // A reset or an empty diagram leaves nothing to show.
   useEffect(() => {
@@ -111,6 +120,27 @@ export function FormsHost() {
           >
             {reattached.map((r) => r.name).join(', ')}
           </NoticeCard>
+        </Notice>
+      )}
+      {removed && (
+        <Notice order={5}>
+          <NoticeCard
+            tone="success"
+            testId="forms-removed"
+            title={removed.text}
+            dismissLabel={t('common.dismiss')}
+            onDismiss={() => useFormsStore.getState().setRemoved(null)}
+            action={
+              <NoticeAction
+                onClick={() => {
+                  removed.undo();
+                  useFormsStore.getState().setRemoved(null);
+                }}
+              >
+                {t('forms.editor.undo')}
+              </NoticeAction>
+            }
+          />
         </Notice>
       )}
       {open && (

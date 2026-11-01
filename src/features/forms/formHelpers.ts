@@ -15,11 +15,11 @@ export function errorText(error: FieldError): string {
 
 export const WIDTH_CLASS = { full: 'ff-w6', half: 'ff-w3', third: 'ff-w2' } as const;
 
-/** Grid span of a field; headings, dividers and notes always take the whole row. */
-export const fieldSpan = (field: Field): string =>
+/** Grid span of a field: its own width, else the form's default columns. Headings, dividers and notes take the whole row. */
+export const fieldSpan = (field: Field, columns?: 1 | 2): string =>
   field.kind === 'section' || field.kind === 'divider' || field.kind === 'info'
     ? 'ff-w6'
-    : WIDTH_CLASS[field.width ?? 'full'];
+    : WIDTH_CLASS[field.width ?? (columns === 2 ? 'half' : 'full')];
 
 export function defaultValues(form: FormSpec): FormValues {
   const out: FormValues = {};
@@ -30,6 +30,13 @@ export function defaultValues(form: FormSpec): FormValues {
 /** Label of the field a condition reads, falling back to its key. */
 export function conditionLabeler(form: FormSpec) {
   return (cond: Cond) => form.fields.find((f) => f.key === cond.field)?.label || cond.field;
+}
+
+/** Label of the option a condition compares with (its value when there is no such option). */
+export function conditionValueLabeler(form: FormSpec) {
+  return (cond: Cond, value: string | number) =>
+    form.fields.find((f) => f.key === cond.field)?.options?.find((o) => o.value === value)?.label ??
+    String(value);
 }
 
 export function fieldCountText(n: number): string {
