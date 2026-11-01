@@ -209,7 +209,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Skills (analyze, edit, ops, explain, repair, intent, image) | `skill.ts` | 🟡 | One file of strings: no versioning, no per-skill eval, no registry |
 | Domain knowledge (BPMN rules) | embedded in prompts and `semanticValidate.ts` | 🟡 | Not retrievable or extensible as data |
 | Working memory (current graph) | store `richGraph`, stripped state in prompts | ✅ | — |
-| Short-term memory (chat 50, edit history 20, `[HISTORY]` 5) | `chatHistoryStorage.ts`, `meta.editHistory`, `historyBlock` | 🟢 | Local only |
+| Short-term memory (chat 50, edit history 20, `[HISTORY]` 5, canvas selection as `[SELECTION]`) | `chatHistoryStorage.ts`, `meta.editHistory`, `historyBlock`, `selectionContext.ts` | 🟢 | Local only |
 | Language and persona | answer-in-user-language prompts (`skill.ts`), English and Indonesian UI (`src/i18n/{en,id,index,locale}.ts`; locale auto-detected from the browser, persisted, switch in Settings) | 🟢 | A few messages stay English in the Indonesian UI (listed under Parked minors in FUTURE.md); no persona or per-user tone |
 | Long-term memory (naming conventions, glossary, roles, preferences) | — | ⬜ | Start local (IndexedDB), explicit "remember this" |
 | Workspace memory (reuse across diagrams, shared sub-processes) | — | ⬜ | Workspace exists but is never used as context |

@@ -98,6 +98,7 @@ The rest of this README is for developers.
 - **First-run privacy gate** — explains that prompts/diagrams go to the selected provider and the key stays in browser storage; acknowledged once
 - **Full-state semantic editing** — every follow-up prompt returns the complete updated diagram; edits are always coherent
 - **Persisted chat** — the last 50 messages survive a reload; the recent conversation (your requests, the assistant's replies and questions, whether an edit was applied or declined; about 2,000 characters, newest first) is also sent to the model as `[HISTORY]`, so follow-ups such as "add that" or "undo that" have context; the current diagram always stays the source of truth
+- **Selection as context** — select one or more steps, flows, lanes or pools on the canvas and they appear as chips above the prompt box; "rename this", "add an approval after this" or "what does this step do?" then target exactly those items (the model gets them as `[SELECTION]`: kind, id and name, nothing else). The X on a chip deselects the item on the canvas, and an applied edit clears the selection
 - **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
 - **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
@@ -276,7 +277,7 @@ src/
     providerErrors.ts              # status -> plain-language provider errors
     skill.ts                       # analyze / edit / ops / explain / repair / intent / image prompts
     llmLimits.ts                   # MAX_TOKENS, idle and max request timeouts, retryable statuses
-    llmTransport.ts                # streamLLMResponse, analyzeRichGraph(+FromImage), editRichGraph, [HISTORY]
+    llmTransport.ts                # streamLLMResponse, analyzeRichGraph(+FromImage), editRichGraph, [HISTORY], [SELECTION]
     usage.ts                       # token usage normalization
     diagnostics.ts                 # capped local log, coded fallbacks, Copy diagnostics
     download.ts                    # downloadBlob (exports and workspace backup)
@@ -341,7 +342,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 332 tests in 50 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 334 tests in 51 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -358,6 +359,7 @@ e2e/
   precise-edits.spec.ts           # typed pool ops, scope freeze on full-graph edits, hand-typed name survives
   highlight.spec.ts               # changed shapes are marked and named in the reply; a move or 6 s clears the marks
   clarify.spec.ts                 # ambiguous request asks which pool, a picked option applies, old chips are inert
+  selection-context.spec.ts       # canvas selection as chips, "rename this" targets the selected step, the chip X deselects
   templates.spec.ts               # template loads without a key, two-pool template, double click loads once
   app-render-draft.spec.ts        # an AI render never becomes a manual draft
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture
@@ -471,7 +473,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build` and `bun run lint`. Unit and E2E tests run locally before a release, or through the manual Full tests workflow (`.github/workflows/full-tests.yml`: `bun run test`, then Chromium install and `bun run e2e`). The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 3214 Vitest tests in 211 files (3 skipped), and `bunx playwright test --list` lists 332 E2E tests in 50 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 3280 Vitest tests in 218 files (3 skipped), and `bunx playwright test --list` lists 334 E2E tests in 51 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

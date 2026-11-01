@@ -36,11 +36,11 @@ Live DeepSeek numbers:
 - **Generate** (Indonesian leave-request prompt): ≈95 s, 4,732 tokens. The result had 5 lanes, 3 gateways and a `P3D` timer boundary, and the semantics were correct.
 - **Edit** ("add a service task after Send Confirmation Email"): <25 s, 1,819 tokens. It was applied through the ops path in place.
 
-## Confirmed defects
+## Confirmed defects (all resolved)
 
-Each item was reproduced in the browser.
+Each item was reproduced in the browser. All five are fixed on `main`; [KNOWN-ISSUES.md](KNOWN-ISSUES.md) lists the commit and the test for each. The text below is the original finding.
 
-### D1. Reset leaves stale chat state — P1
+### D1. Reset leaves stale chat state — P1 (resolved)
 
 `handleResetDiagram` (`src/features/bpmn/BpmnCanvas.tsx`) clears the store and the canvas. However, `appliedGraphRef` and `appliedXmlRef` in `useChatLogic` still hold the old diagram. The first prompt after a reset then:
 
@@ -50,22 +50,22 @@ Each item was reproduced in the browser.
 
 Reset also keeps the old chat history.
 
-### D2. Incremental creates land in the wrong place — P1
+### D2. Incremental creates land in the wrong place — P1 (resolved)
 
 `applyGraphOps` positions new shapes from the fallback renderer's grid (`node.center * CELL_SIZE`). The canvas shows `bpmn-auto-layout` coordinates, so the two disagree:
 
 - mock: "Notify Legal" landed on top of an end event;
 - live: "Arsipkan Dokumen Cuti" landed bottom-left, with its flows running backwards.
 
-### D3. Floating chrome covers controls and the diagram — P2
+### D3. Floating chrome covers controls and the diagram — P2 (resolved)
 
 At 1200×1027, the prompt card covers **Reset Diagram**. `fit-viewport` ignores the palette, the prompt card and the zoom toolbar.
 
-### D4. Explore sample shows warnings on first contact — P2
+### D4. Explore sample shows warnings on first contact — P2 (resolved)
 
 **Explore sample** imports a test fixture that deliberately contains warnings.
 
-### D5. Small polish — P3
+### D5. Small polish — P3 (resolved)
 
 The page title is `bpmn-ai-studio`. The send button has no accessible name. Summaries are always English, even for Indonesian prompts.
 

@@ -4,6 +4,18 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Selection as context.** Select steps, flows, lanes or pools on the canvas and the assistant works on exactly those: "rename this to Approve", "add an approval after this", "delete this" or "what does this step do?". The selected items show as chips above the prompt box (the X deselects on the canvas), the box says it is waiting for a request about them, and a sent message shows what it was about. An applied edit clears the selection.
+
+### Fixed
+
+- Resetting a diagram that was already empty now clears the chat too, as resetting a diagram with content already did.
+
+### Changed
+
+- Internal: the form workspace reads the canvas selection through the shared selection hook of the canvas.
+
 ## [0.7.1] — 2026-11-01
 
 ### Fixed
