@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Forms button in the top bar.** **Forms (n)** sits before **Decisions** and opens the form workspace in one click, with the number of User Tasks that have a form (and a dot while a draft waits for review). It opens on the selected User Task, else the task under review, else the one opened last, else the first with a form. It is hidden while the diagram has no User Task.
+
 ## [0.9.0] — 2026-11-02
 
 ### Added
