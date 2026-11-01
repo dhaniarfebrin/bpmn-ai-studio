@@ -43,7 +43,7 @@ const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)]
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
   [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION|SCREEN|FORMS)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
   [/[[［]\s*(DMN|DECISIONS|DECISION\s+STEPS|PROBLEMS|VARIABLES|CONTEXT)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase().replace(/\s+/g, ' ')]],
-  [/[[［]\s*FORM\s*[\]］]/gi, (_m) => FORM_TAG_WORDS.FORM],
+  [/[[［]\s*FORM\s*[\]］]/gi, () => FORM_TAG_WORDS.FORM],
   [/\b(?:addField|updateField|changeKind|removeField|moveField|setCondition|updateForm)\b/g, (op) => readableOp(op)],
   [/\bshowIf\b/g, 'show only when'],
   [/\b(?:add|rename|remove|set|update|move)(?:Decision|HitPolicy|InputData|Input|Output|Rule|Literal|Requirement)\b/g, (op) => readableOp(op)],
