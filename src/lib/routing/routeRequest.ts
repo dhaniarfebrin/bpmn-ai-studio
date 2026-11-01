@@ -16,15 +16,41 @@ export interface RouteGateInput {
   hasDecisions: boolean;
   /** The prompt reads like a question. */
   questionShaped: boolean;
+  /** The form workspace is open. */
+  formWorkspaceOpen?: boolean;
+  /** Fields are selected in the form workspace. */
+  formFieldsSelected?: boolean;
+  /** The prompt carries a form signal (`formSignals(...).hit`). */
+  formSignal?: boolean;
 }
 
-/** One router call when the prompt carries a signal, the user is working in the decisions, or asks about them. */
-export function shouldRoute({ prompt, workspaceOpen, selectionHasBrt, hasDecisions, questionShaped }: RouteGateInput): boolean {
-  return workspaceOpen || selectionHasBrt || (hasDecisions && questionShaped) || decisionSignals(prompt).hit;
+/**
+ * One router call when the prompt carries a signal, the user is working in the decisions or in a form, or asks
+ * about the decisions.
+ */
+export function shouldRoute({
+  prompt,
+  workspaceOpen,
+  selectionHasBrt,
+  hasDecisions,
+  questionShaped,
+  formWorkspaceOpen = false,
+  formFieldsSelected = false,
+  formSignal = false,
+}: RouteGateInput): boolean {
+  return (
+    workspaceOpen ||
+    selectionHasBrt ||
+    (hasDecisions && questionShaped) ||
+    decisionSignals(prompt).hit ||
+    formWorkspaceOpen ||
+    formFieldsSelected ||
+    formSignal
+  );
 }
 
 export type RouteIntent = 'talk' | 'modify';
-export type RouteKind = 'bpmn' | 'dmn' | 'both';
+export type RouteKind = 'bpmn' | 'dmn' | 'both' | 'form';
 
 export interface RouteDecision {
   /** A decision the request needs; `brtId` is the Business Rule Task that gets it, when the request names one. */
@@ -32,24 +58,36 @@ export interface RouteDecision {
   brtId?: string;
 }
 
+export interface RouteForm {
+  /** "create" makes or rewrites whole forms; "change" edits some fields. */
+  action: 'create' | 'change';
+  /** The User Task names the request names; empty means the selected task or the open form. */
+  tasks: string[];
+  /** The request means every User Task. */
+  all: boolean;
+}
+
 export interface RouteResult {
   intent: RouteIntent;
   kind: RouteKind;
   decisions: RouteDecision[];
+  /** Only when `kind` is "form". */
+  form?: RouteForm;
 }
 
 /** What a failed or unreadable router reply means: edit the diagram. */
 export const ROUTE_FALLBACK: RouteResult = { intent: 'modify', kind: 'bpmn', decisions: [] };
 
 const MAX_ROUTED_DECISIONS = 3;
+const MAX_ROUTED_TASKS = 5;
 const NAME_CHARS = 120;
 
 /** Reads the router's JSON. Anything unusable is the fallback; a stray field is ignored. */
 export function parseRoute(value: unknown): RouteResult {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return ROUTE_FALLBACK;
-  const raw = value as { intent?: unknown; kind?: unknown; decisions?: unknown };
+  const raw = value as { intent?: unknown; kind?: unknown; decisions?: unknown; form?: unknown };
   const intent: RouteIntent = raw.intent === 'talk' ? 'talk' : 'modify';
-  const kind: RouteKind = raw.kind === 'dmn' || raw.kind === 'both' ? raw.kind : 'bpmn';
+  const kind: RouteKind = raw.kind === 'dmn' || raw.kind === 'both' || raw.kind === 'form' ? raw.kind : 'bpmn';
   const decisions: RouteDecision[] = [];
   if (Array.isArray(raw.decisions)) {
     for (const item of raw.decisions) {
@@ -63,5 +101,18 @@ export function parseRoute(value: unknown): RouteResult {
       if (decisions.length >= MAX_ROUTED_DECISIONS) break;
     }
   }
-  return { intent, kind, decisions };
+  return kind === 'form' ? { intent, kind, decisions, form: parseRouteForm(raw.form) } : { intent, kind, decisions };
+}
+
+function parseRouteForm(value: unknown): RouteForm {
+  const raw = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const tasks: string[] = [];
+  if (Array.isArray(raw.tasks)) {
+    for (const item of raw.tasks) {
+      if (typeof item !== 'string' || !item.trim()) continue;
+      tasks.push(item.trim().slice(0, NAME_CHARS));
+      if (tasks.length >= MAX_ROUTED_TASKS) break;
+    }
+  }
+  return { action: raw.action === 'create' ? 'create' : 'change', tasks, all: raw.all === true };
 }
