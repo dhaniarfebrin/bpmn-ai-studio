@@ -9,6 +9,8 @@ import { VIEWPORTS, viewportTag, generate, hit, measure, onTop, openProperties, 
 
 // A Camunda 8 service task with no job type: the import gives it a placeholder.
 const NO_JOB_TYPE = path.resolve('e2e/fixtures/service-task-no-jobtype.bpmn');
+// A flow that goes down and then right, labelled near its start, far from the middle of the flow.
+const FLOW_LABEL_FAR = path.resolve('e2e/fixtures/flow-label-far.bpmn');
 
 for (const viewport of VIEWPORTS) {
   test.describe(`chrome at ${viewport.width}x${viewport.height}`, { tag: viewportTag(viewport) }, () => {
@@ -256,6 +258,40 @@ test.describe('properties card, selection ring, context pad and popup menu', () 
       };
     });
     expect(offsets).toEqual({ left: 9, top: 9, right: 9, bottom: 9 });
+  });
+
+  test('a selected flow draws no line from its label across the canvas, a selected label still links to its flow', async ({ page }) => {
+    await openApp(page);
+    await page.setInputFiles('input[type=file]', FLOW_LABEL_FAR);
+    const flow = page.locator('g.djs-connection[data-element-id="f_fast"]');
+    await expect(flow).toBeVisible();
+    // A point on the first segment of the flow, in screen coordinates.
+    const point = await flow.locator('.djs-hit').evaluate((el) => {
+      const path = el as unknown as SVGGeometryElement;
+      const at = path.getPointAtLength(path.getTotalLength() * 0.2);
+      const m = (path as unknown as SVGGraphicsElement).getScreenCTM()!;
+      return { x: at.x * m.a + m.e, y: at.y * m.d + m.f };
+    });
+    await page.mouse.click(point.x, point.y);
+    await expect(flow).toHaveClass(/selected/);
+    // The flow's own selection is the bendpoints; its outline is not drawn, and no dashed line is.
+    expect(await flow.locator('.djs-outline').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+    const dashed = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.djs-container svg *')]
+          .filter((el) => {
+            const style = getComputedStyle(el);
+            return style.strokeDasharray !== 'none' && style.display !== 'none' && style.visibility !== 'hidden' && !el.closest('.djs-outline');
+          })
+          .map((el) => el.getAttribute('class')),
+      );
+    expect(await dashed(), 'dashed lines drawn with the flow selected').toEqual([]);
+
+    // The label of the flow, selected alone, keeps its link to the flow.
+    const label = (await page.locator('g.djs-shape[data-element-id="f_fast_label"]').boundingBox())!;
+    await page.mouse.click(label.x + label.width / 2, label.y + label.height / 2);
+    await expect(page.locator('g.djs-shape[data-element-id="f_fast_label"]')).toHaveClass(/selected/);
+    expect(await dashed()).toEqual(['bjs-label-link']);
   });
 
   test('the context pad is a pill of 28px entries, and the pad and its popup menu are not hidden under a card', async ({ page }) => {

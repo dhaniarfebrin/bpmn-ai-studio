@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Defs">
+  <bpmn:process id="P" isExecutable="false">
+    <bpmn:startEvent id="s" name="Go" />
+    <bpmn:sequenceFlow id="f_s" sourceRef="s" targetRef="g" />
+    <bpmn:exclusiveGateway id="g" name="Route" />
+    <bpmn:endEvent id="e" />
+    <bpmn:sequenceFlow id="f_e" sourceRef="a" targetRef="e" />
+    <bpmn:sequenceFlow id="f_e2" sourceRef="b" targetRef="e" />
+    <bpmn:task id="a" name="Standard" />
+    <bpmn:task id="b" name="Fast" />
+    <bpmn:sequenceFlow id="f_std" name="Standar" sourceRef="g" targetRef="a" />
+    <bpmn:sequenceFlow id="f_fast" name="Cepat" sourceRef="g" targetRef="b" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="D">
+    <bpmndi:BPMNPlane id="PL" bpmnElement="P">
+      <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="12" y="107" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="e_di" bpmnElement="e"><dc:Bounds x="700" y="107" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_s_di" bpmnElement="f_s"><di:waypoint x="48" y="125" /><di:waypoint x="100" y="125" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_e_di" bpmnElement="f_e"><di:waypoint x="400" y="125" /><di:waypoint x="700" y="125" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_e2_di" bpmnElement="f_e2"><di:waypoint x="600" y="500" /><di:waypoint x="718" y="500" /><di:waypoint x="718" y="143" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="g_di" bpmnElement="g" isMarkerVisible="true"><dc:Bounds x="100" y="100" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="a_di" bpmnElement="a"><dc:Bounds x="300" y="85" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="b_di" bpmnElement="b"><dc:Bounds x="500" y="460" width="100" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_std_di" bpmnElement="f_std">
+        <di:waypoint x="150" y="125" /><di:waypoint x="300" y="125" />
+        <bpmndi:BPMNLabel><dc:Bounds x="190" y="105" width="40" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_fast_di" bpmnElement="f_fast">
+        <di:waypoint x="125" y="150" /><di:waypoint x="125" y="500" /><di:waypoint x="500" y="500" />
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="160" width="30" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

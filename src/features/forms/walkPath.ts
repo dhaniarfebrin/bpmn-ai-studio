@@ -37,8 +37,13 @@ export interface WalkStep {
   name: string;
   type: string;
   laneId?: string;
-  /** Flow taken to get here; the canvas marks it as walked. */
+  /** Flow taken to get here. */
   viaFlowId?: string;
+  /**
+   * Every flow walked to get here; the canvas marks them as walked. The flow above, every flow into a join that waited
+   * for its branches, and the flows through the splits and merges before the step, which are not steps themselves.
+   */
+  flowIds: string[];
   decision?: WalkDecision;
 }
 
@@ -273,6 +278,8 @@ export function computeWalk(input: WalkInput): WalkResult {
   let data: FormValues = {};
   const queue: { id: string; via?: string }[] = [{ id: first.id }];
   let deferred = 0;
+  // By element: the flows walked to reach it, those through the gateways that are not steps included.
+  const reached = new Map<string, Set<string>>();
 
   while (queue.length > 0 && result.steps.length < MAX_STEPS) {
     const item = queue.shift()!;
@@ -293,14 +300,22 @@ export function computeWalk(input: WalkInput): WalkResult {
     deferred = 0;
     visited.add(el.id);
 
-    const enqueue = (flows: RichGraphFlow[]) =>
-      flows.forEach((f) => queue.push({ id: f.to, via: f.id }));
+    const here = reached.get(el.id) ?? new Set<string>();
+    // `through`: this element is not a step, so the flows that led to it go on to what follows.
+    const enqueue = (flows: RichGraphFlow[], through = false) =>
+      flows.forEach((f) => {
+        const set = reached.get(f.to) ?? reached.set(f.to, new Set()).get(f.to)!;
+        set.add(f.id);
+        if (through) here.forEach((id) => set.add(id));
+        queue.push({ id: f.to, via: f.id });
+      });
     const base = {
       id: el.id,
       name: el.name,
       type: el.type,
       laneId: el.laneId,
       viaFlowId: item.via,
+      flowIds: [...here],
     };
 
     if (GATEWAYS.has(el.type)) {
@@ -320,7 +335,7 @@ export function computeWalk(input: WalkInput): WalkResult {
         enqueue(outgoing.filter((f) => f.id === choice.flowId));
       } else {
         // A merge, or a parallel split: not a step, the walk goes on through it.
-        enqueue(outgoing);
+        enqueue(outgoing, true);
       }
       continue;
     }

@@ -94,7 +94,7 @@ export function useWalkCanvas(steps: readonly WalkStep[], index: number): void {
   const current = steps[index];
   const walked = steps
     .slice(0, index + 1)
-    .flatMap((s, i) => [...(i < index ? [s.id] : []), ...(s.viaFlowId ? [s.viaFlowId] : [])]);
+    .flatMap((s, i) => [...(i < index ? [s.id] : []), ...s.flowIds]);
   const key = `${current?.id ?? ''}|${walked.join(',')}`;
 
   useEffect(() => {

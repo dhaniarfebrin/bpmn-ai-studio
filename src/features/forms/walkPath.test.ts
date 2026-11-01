@@ -347,6 +347,71 @@ describe('gateway conditions and other shapes', () => {
     expect(order).toEqual(['s', 'a', 'b', 'b2', 'after', 'e']);
   });
 
+  it('remembers the flows into a parallel join and through the gateways before a step', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('fork', 'bpmn:ParallelGateway'),
+        el('a', 'bpmn:UserTask', 'A'),
+        el('b', 'bpmn:ServiceTask', 'B'),
+        el('b2', 'bpmn:ServiceTask', 'B2'),
+        el('join', 'bpmn:ParallelGateway'),
+        el('after', 'bpmn:ServiceTask', 'After'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'fork'),
+        flow('fork', 'a'),
+        flow('fork', 'b'),
+        flow('b', 'b2'),
+        flow('a', 'join'),
+        flow('b2', 'join'),
+        flow('join', 'after'),
+        flow('after', 'e'),
+      ]
+    );
+    const byId = (from: string, to: string) =>
+      g.flows.find((f) => f.from === from && f.to === to)!.id;
+    const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    const flowsOf = (id: string) => steps.find((s) => s.id === id)!.flowIds.sort();
+    // The split is not a step: the flow into it belongs to the first steps after it.
+    expect(flowsOf('a')).toEqual([byId('s', 'fork'), byId('fork', 'a')].sort());
+    expect(flowsOf('b')).toEqual([byId('s', 'fork'), byId('fork', 'b')].sort());
+    // The join is not a step either: every flow into it shows with the step after it.
+    expect(flowsOf('after')).toEqual(
+      [byId('a', 'join'), byId('b2', 'join'), byId('join', 'after')].sort()
+    );
+    expect(steps.find((s) => s.id === 's')!.flowIds).toEqual([]);
+  });
+
+  it('remembers the flows through an exclusive merge', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('x', 'bpmn:ExclusiveGateway'),
+        el('a', 'bpmn:ServiceTask', 'A'),
+        el('b', 'bpmn:ServiceTask', 'B'),
+        el('m', 'bpmn:ExclusiveGateway'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'x'),
+        flow('x', 'a'),
+        flow('x', 'b'),
+        flow('a', 'm'),
+        flow('b', 'm'),
+        flow('m', 'e'),
+      ]
+    );
+    const byId = (from: string, to: string) =>
+      g.flows.find((f) => f.from === from && f.to === to)!.id;
+    const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    // Only the branch taken (the first) is walked: its flow into the merge shows, the other does not.
+    expect(steps.find((s) => s.id === 'e')!.flowIds.sort()).toEqual(
+      [byId('a', 'm'), byId('m', 'e')].sort()
+    );
+  });
+
   it('stops at a loop instead of going round for ever', () => {
     const g = graph(
       [el('s', 'bpmn:StartEvent'), el('a', 'bpmn:UserTask'), el('b', 'bpmn:UserTask')],
