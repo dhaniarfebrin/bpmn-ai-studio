@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/" xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/" xmlns:di="http://www.omg.org/spec/DMN/20180521/DI/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="Definitions_1" name="Spike" namespace="http://example.org/dmn">
+  <inputData id="InputData_age" name="Age" />
+  <inputData id="InputData_income" name="Income" />
+  <decision id="Decision_risk" name="Risk">
+    <informationRequirement id="IR_1">
+      <requiredInput href="#InputData_age" />
+    </informationRequirement>
+    <informationRequirement id="IR_2">
+      <requiredInput href="#InputData_income" />
+    </informationRequirement>
+    <decisionTable id="DecisionTable_risk" hitPolicy="FIRST">
+      <input id="Input_1" label="Age">
+        <inputExpression id="IE_1" typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <input id="Input_2" label="Income">
+        <inputExpression id="IE_2" typeRef="number">
+          <text>Income</text>
+        </inputExpression>
+      </input>
+      <output id="Output_1" label="Risk" name="risk" typeRef="string" />
+      <rule id="Rule_1">
+        <inputEntry id="IE_1_1">
+          <text>&lt; 31</text>
+        </inputEntry>
+        <inputEntry id="IE_1_2">
+          <text>&lt; 1000</text>
+        </inputEntry>
+        <outputEntry id="OE_1_1">
+          <text>"high"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_2">
+        <inputEntry id="IE_2_1">
+          <text>&gt;= 25</text>
+        </inputEntry>
+        <inputEntry id="IE_2_2">
+          <text></text>
+        </inputEntry>
+        <outputEntry id="OE_2_1">
+          <text>"low"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="Decision_label" name="Label">
+    <informationRequirement id="IR_3">
+      <requiredDecision href="#Decision_risk" />
+    </informationRequirement>
+    <knowledgeRequirement id="KR_1">
+      <requiredKnowledge href="#BKM_fmt" />
+    </knowledgeRequirement>
+    <literalExpression id="LE_1" typeRef="string">
+      <text>if Risk = "high" then "Reject" else "Accept"</text>
+    </literalExpression>
+  </decision>
+  <businessKnowledgeModel id="BKM_fmt" name="fmt">
+    <encapsulatedLogic id="FD_1">
+      <formalParameter id="FP_1" name="x" typeRef="string" />
+      <literalExpression id="LE_2">
+        <text>upper case(x)</text>
+      </literalExpression>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram id="DMNDiagram_1">
+      <dmndi:DMNShape id="DS_age" dmnElementRef="InputData_age">
+        <dc:Bounds height="45" width="125" x="150" y="300" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DS_income" dmnElementRef="InputData_income">
+        <dc:Bounds height="45" width="125" x="320" y="300" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DS_risk" dmnElementRef="Decision_risk">
+        <dc:Bounds height="80" width="180" x="190" y="170" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DS_label" dmnElementRef="Decision_label">
+        <dc:Bounds height="80" width="180" x="190" y="30" />
+      </dmndi:DMNShape>
+      <dmndi:DMNShape id="DS_bkm" dmnElementRef="BKM_fmt">
+        <dc:Bounds height="46" width="135" x="450" y="47" />
+      </dmndi:DMNShape>
+      <dmndi:DMNEdge id="DE_1" dmnElementRef="IR_1">
+        <di:waypoint x="212" y="300" />
+        <di:waypoint x="260" y="250" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DE_2" dmnElementRef="IR_2">
+        <di:waypoint x="382" y="300" />
+        <di:waypoint x="300" y="250" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DE_3" dmnElementRef="IR_3">
+        <di:waypoint x="280" y="170" />
+        <di:waypoint x="280" y="110" />
+      </dmndi:DMNEdge>
+      <dmndi:DMNEdge id="DE_4" dmnElementRef="KR_1">
+        <di:waypoint x="450" y="70" />
+        <di:waypoint x="370" y="70" />
+      </dmndi:DMNEdge>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>
