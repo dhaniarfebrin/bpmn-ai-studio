@@ -11,6 +11,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { getActiveDiagramName, onTabStale } from '@/lib/workspace';
 import { isFormsWriteBlocked, loadForms } from '@/lib/forms/formStorage';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { activeFormTask, formFieldChips } from '@/features/forms/formChips';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { dmnChips } from '@/features/dmn/dmnChips';
 import type { DmnSelected } from '@/features/dmn/dmnStore';
@@ -24,6 +25,7 @@ import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
 import { readDecisions } from '../submit/readDecisions';
+import { readForms } from '../submit/readForms';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
@@ -110,10 +112,25 @@ export function useChatLogic() {
   // While the Decisions workspace is open the canvas is out of sight: the chips are what the user picked in dmn-js.
   const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
   const dmnSelected = useDmnStore((state) => state.selected);
+  // The form workspace works the same way when the Decisions workspace is closed: the canvas is out of sight, the chips
+  // are the fields picked in the open form, and with nothing picked the open form stands in as a hint.
+  const formsWorkspaceOpen = useFormsStore((state) => state.workspaceOpen);
+  const formSelection = useFormsStore((state) => state.selection);
+  const storedForms = useFormsStore((state) => state.forms);
+  const activeFormTaskId = useAppStore((state) => state.activeFormTaskId);
+  const formsActive = formsWorkspaceOpen && !dmnWorkspaceOpen;
+  const openFormTask = useMemo(() => {
+    const id = formsActive ? activeFormTask(richGraph, activeFormTaskId) : null;
+    return id ? { id, name: richGraph?.elements.find((element) => element.id === id)?.name.trim() ?? '' } : null;
+  }, [formsActive, richGraph, activeFormTaskId]);
+  const formChips = useMemo(
+    () => (openFormTask ? formFieldChips(storedForms[openFormTask.id], formSelection, openFormTask.name) : []),
+    [openFormTask, storedForms, formSelection],
+  );
   // What the composer shows as chips: the canvas selection, named as the user sees it.
   const selectedChips = useMemo(
-    () => (dmnWorkspaceOpen ? dmnChips(dmnSelected) : selectionChips(canvasSelection, richGraph)),
-    [dmnWorkspaceOpen, dmnSelected, canvasSelection, richGraph],
+    () => (dmnWorkspaceOpen ? dmnChips(dmnSelected) : formsActive ? formChips : selectionChips(canvasSelection, richGraph)),
+    [dmnWorkspaceOpen, dmnSelected, formsActive, formChips, canvasSelection, richGraph],
   );
   // The decision open in the workspace stands in for a pick: "add a rule for VIP" needs no selection. It is shown as a
   // hint in the composer, not as a chip, and the chat history does not list it as a selection.
@@ -124,13 +141,18 @@ export function useChatLogic() {
     const view = dmnViews.find((item) => item.id === dmnActiveId && (item.type === 'decisionTable' || item.type === 'literalExpression'));
     return view ? { id: view.id, kind: 'decision', name: view.name } : null;
   }, [dmnWorkspaceOpen, dmnSelected, dmnViews, dmnActiveId]);
-  const contextHint = openDecision ? openDecision.name.trim() || t('dmn.chip.unnamed') : undefined;
+  const formHint = formChips.length === 0 && openFormTask?.name ? t('forms.chip.form', { task: openFormTask.name }) : undefined;
+  const contextHint = openDecision ? openDecision.name.trim() || t('dmn.chip.unnamed') : formHint;
   const deselect = useCallback(
     (id: string) => {
       if (dmnWorkspaceOpen) useDmnStore.getState().api?.deselect(id);
-      else selectionActions.deselect(id);
+      else if (formsActive) {
+        const rest = useFormsStore.getState().selection.filter((fieldId) => fieldId !== id);
+        useFormsStore.getState().setSelection(rest);
+        useAppStore.getState().setSelectedFieldId(rest[rest.length - 1] ?? null);
+      } else selectionActions.deselect(id);
     },
-    [dmnWorkspaceOpen, selectionActions],
+    [dmnWorkspaceOpen, formsActive, selectionActions],
   );
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
@@ -259,11 +281,14 @@ export function useChatLogic() {
     // Taken before any await: the canvas stays clickable while a request runs. An image replaces the diagram, so it sends none.
     const dmnExplicit = image || !dmnWorkspaceOpen ? [] : dmnSelected;
     const dmnPicked = dmnExplicit.length > 0 || image || !openDecision ? dmnExplicit : [openDecision];
-    const picked = image || dmnWorkspaceOpen ? [] : canvasSelection;
+    const formPicked = image || !formsActive || !openFormTask ? null : { openTaskId: openFormTask.id, fieldIds: formSelection };
+    const picked = image || dmnWorkspaceOpen || formsActive ? [] : canvasSelection;
     const pickedLabels =
       dmnExplicit.length > 0
         ? dmnChips(dmnExplicit).map((chip) => chip.label)
-        : selectionChips(picked, richGraph).map((chip) => chip.label);
+        : formPicked
+          ? formChips.map((chip) => chip.label)
+          : selectionChips(picked, richGraph).map((chip) => chip.label);
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = {
       role: 'user',
@@ -338,7 +363,8 @@ export function useChatLogic() {
       // The image path replaces the diagram and never touches decisions.
       const decisions = image ? undefined : await readDecisions(baseGraph, dmnPicked, screen.forms.forms, screen.diagramName);
       if (controller.signal.aborted) return;
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps });
+      const forms = readForms(baseGraph, screen.forms.forms, formPicked);
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -390,6 +416,11 @@ export function useChatLogic() {
             ? await applyForms(ctx, { outcome })
             : await (await import('../submit/chatGenerateForms')).chatGenerateForms(ctx, { outcome });
         if (formsOutcome.kind === 'failed') fail(formsOutcome.renderError);
+        // The change is in the form; the old picks would ride along on the next request.
+        if (formsOutcome.kind === 'applied' && outcome.kind === 'forms-change' && formPicked && formPicked.fieldIds.length > 0) {
+          useFormsStore.getState().setSelection([]);
+          useAppStore.getState().setSelectedFieldId(null);
+        }
         return;
       }
       // `image` is always set here; if it were not, the result falls through to applyResult.

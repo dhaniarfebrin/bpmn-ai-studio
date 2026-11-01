@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDmnStore } from '@/features/dmn/dmnStore';
+import { useFormsStore } from '@/features/forms/formsStore';
 import { useAppStore } from '@/store/useAppStore';
 import type { ChatMessage } from '../types';
 import { ChatMessagesArea } from './ChatMessagesArea';
@@ -8,6 +9,8 @@ import { ChatMessagesArea } from './ChatMessagesArea';
 beforeEach(() => {
   useAppStore.setState({ locale: 'en' });
   useDmnStore.setState(useDmnStore.getInitialState());
+  useFormsStore.setState({ workspaceOpen: false });
+  useAppStore.setState({ activeFormTaskId: null });
 });
 afterEach(cleanup);
 
@@ -113,5 +116,25 @@ describe('ChatMessagesArea', () => {
   it('shows no "View table" on an ordinary reply', () => {
     draw([{ role: 'assistant', display: 'Hi', payload: 'x' }]);
     expect(screen.queryByRole('button', { name: 'View table' })).toBeNull();
+  });
+
+  it('offers "Open form" on a reply about a form change: opens the workspace on that task', () => {
+    draw([{ role: 'assistant', display: 'Added Email.', payload: 'x', openForm: 'task_review' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Open form' }));
+    expect(useAppStore.getState().activeFormTaskId).toBe('task_review');
+    expect(useFormsStore.getState().workspaceOpen).toBe(true);
+  });
+
+  it('offers "Review" instead on a reply about an AI draft, and opens the same form', () => {
+    draw([{ role: 'assistant', display: 'Draft ready.', payload: 'x', openForm: 'task_fill', openFormReview: true }]);
+    expect(screen.queryByRole('button', { name: 'Open form' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(useAppStore.getState().activeFormTaskId).toBe('task_fill');
+    expect(useFormsStore.getState().workspaceOpen).toBe(true);
+  });
+
+  it('shows no form button on an ordinary reply', () => {
+    draw([{ role: 'assistant', display: 'Hi', payload: 'x' }]);
+    expect(screen.queryByTestId('chat-open-form')).toBeNull();
   });
 });

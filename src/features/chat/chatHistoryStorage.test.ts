@@ -88,4 +88,28 @@ describe('chat history storage', () => {
     expect(kept.openDecision).toBe('risk');
     for (const message of rest) expect(message).not.toHaveProperty('openDecision');
   });
+
+  it('keeps the form a reply opens and the Review flavour, and drops them from a user message or when malformed', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', openForm: 'task_a' },
+        { role: 'assistant', display: 'b', payload: 'b', openForm: 'task_b', openFormReview: true },
+        { role: 'assistant', display: 'c', payload: 'c', openForm: 3, openFormReview: true },
+        { role: 'assistant', display: 'd', payload: 'd', openForm: '' },
+        { role: 'assistant', display: 'e', payload: 'e', openForm: 'task_e', openFormReview: 'yes' },
+        { role: 'user', display: 'f', payload: 'f', openForm: 'task_f' },
+      ]),
+    );
+    const [a, b, c, d, e, f] = loadChatMessages();
+    expect(a.openForm).toBe('task_a');
+    expect(a).not.toHaveProperty('openFormReview');
+    expect(b).toMatchObject({ openForm: 'task_b', openFormReview: true });
+    for (const message of [c, d, f]) {
+      expect(message).not.toHaveProperty('openForm');
+      expect(message).not.toHaveProperty('openFormReview');
+    }
+    expect(e.openForm).toBe('task_e');
+    expect(e).not.toHaveProperty('openFormReview');
+  });
 });

@@ -1,9 +1,10 @@
-import { Ban, CornerDownRight, Table2 } from 'lucide-react';
+import { Ban, CornerDownRight, FileText, Table2 } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
 import { ChangeList } from './ChangeList';
 import { SparkIcon } from './SparkIcon';
 import { useDmnStore } from '@/features/dmn/dmnStore';
+import { openForm } from '@/features/forms/useFormsActions';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
 
@@ -143,6 +144,17 @@ export function ChatMessagesArea({ messages, isLoading, progress, messagesEndRef
                     >
                       <Table2 aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
                       {t('dmn.chat.view')}
+                    </button>
+                  )}
+                  {message.openForm && (
+                    <button
+                      type="button"
+                      data-testid="chat-open-form"
+                      onClick={() => openForm(message.openForm as string)}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-hair bg-white px-2.5 py-1 text-[12.5px] text-slate-600 transition-colors duration-150 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none"
+                    >
+                      <FileText aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+                      {t(message.openFormReview ? 'forms.chat.review' : 'forms.chat.open')}
                     </button>
                   )}
                 </AssistantRow>
