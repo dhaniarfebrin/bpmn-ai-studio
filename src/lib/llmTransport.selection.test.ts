@@ -97,10 +97,7 @@ describe('[SELECTION] in model calls', () => {
   });
 
   it('does not change the system prompt', async () => {
-    const systemOf = () => {
-      const { messages: _messages, ...rest } = call();
-      return JSON.stringify(rest);
-    };
+    const systemOf = () => JSON.stringify(call(), (key, value: unknown) => (key === 'messages' ? undefined : value));
     streamText.mockResolvedValue(reply('{"needsFullGraph":true}'));
     await proposeGraphOps(graph, 'x', undefined, { selection });
     const withSelection = systemOf();
