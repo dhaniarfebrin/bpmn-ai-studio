@@ -276,10 +276,10 @@ You route a modeling request of a BPMN app that also keeps decision tables (DMN)
 ${SELECTION_RULE} A selected Business Rule Task or decision tells you what the request is about.
 
 intent:
-- "talk": the user asks a question (about the diagram, its decisions, or what the app can do), wants an explanation or a review, or discusses without asking for a change. A question about a form or its fields is "talk". An instruction to write, add, change or remove something is never "talk".
+- "talk": the user asks a question (about the diagram, its decisions, or what the app can do), wants an explanation or a review, or discusses without asking for a change. A question about a form or its fields is "talk". An instruction to write, add, change or remove something is never "talk", also when it mentions a rule, a FEEL condition or a field.
 - "modify": the user asks to create, add, remove, rename or change something.
 kind (for "modify"):
-- "dmn": the request is about the rules of a decision: create or change a decision table, its rules (rows), input or output columns, hit policy or values. When the Decisions workspace is open, a request about rules, rows, columns or values is "dmn". A request that lists conditions and outcomes but names no step to add to the diagram is "dmn" even when the diagram has steps.
+- "dmn": the request is about the rules of a decision: create or change a decision table, its rules (rows), input or output columns, hit policy or values. When the Decisions workspace is open, a request about rules, rows, columns or values is "dmn". A request that lists conditions and outcomes but names no step to add to the diagram is "dmn" even when the diagram has steps. A request about FEEL expressions, conditions or values of a decision's rules is "dmn" and "modify", also when it says "write".
 - "bpmn": the request is about steps, flows, gateways, lanes or other elements of the diagram.
 - "both": the request describes a process to draw or change AND gives the decision logic behind one of its steps, in one go. Name that decision in "decisions".
 - "form": the request creates, rewrites or changes the form of a User Task or its fields (add, remove, rename, require, reorder, change the type or the options, show a field only when another has a value). When the form workspace is open, a request about fields, labels, options or "this field" is "form". A request that adds or changes steps of the diagram is "bpmn" even when it mentions a form ("add a user task to fill the leave form").
