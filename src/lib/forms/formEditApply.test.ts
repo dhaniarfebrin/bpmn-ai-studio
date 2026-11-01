@@ -61,7 +61,7 @@ describe('aliases', () => {
 });
 
 describe('addField', () => {
-  it('adds after an alias, with a key made from the label and the user as origin', () => {
+  it('adds after an alias, with a key made from the label and the AI as origin', () => {
     const result = good([
       {
         op: 'addField',
@@ -83,12 +83,35 @@ describe('addField', () => {
     ]);
     expect(spec.fields[1]).toMatchObject({
       id: 'new1',
-      origin: 'user',
+      origin: 'ai',
       required: true,
       format: 'email',
     });
     expect(FormSpecSchema.safeParse(spec).success).toBe(true);
     expect(result.changes).toEqual([{ kind: 'added', taskId: 'task1', label: 'Email', what: [] }]);
+  });
+
+  it('gives every added field origin ai, also when a later op in the reply changes it, and a new form too', () => {
+    const result = good([
+      { op: 'addField', form: 't1', kind: 'text', label: 'Email' },
+      { op: 'addField', form: 't3', kind: 'text', label: 'Reason' },
+    ]);
+    const added = specOf(result).fields.find((f) => f.key === 'email')!;
+    expect(added.origin).toBe('ai');
+    expect(added.edited).toBeUndefined();
+    expect(specOf(result, 'task3').fields[0]).toMatchObject({ origin: 'ai' });
+    // Existing fields keep their origin.
+    expect(specOf(result).fields.filter((f) => f.origin !== 'ai')).toEqual([]);
+  });
+
+  it('keeps a hand-written field user-owned when the reply changes it', () => {
+    const mine: EditTarget = {
+      taskId: 'task4',
+      task: 'Mine',
+      form: form([field('phone', { origin: 'user', label: 'Phone' })], 'task4'),
+    };
+    const result = good([{ op: 'updateField', id: 'f1', label: 'Phone number' }], [mine]);
+    expect(specOf(result, 'task4').fields[0]).toMatchObject({ origin: 'user', label: 'Phone number' });
   });
 
   it('puts the field at the start or the end', () => {

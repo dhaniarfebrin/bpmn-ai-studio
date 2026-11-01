@@ -201,6 +201,21 @@ function changedProps(before: Field, after: Field): string[] {
   );
 }
 
+/** Fields the chat added belong to the AI, like generated ones: a later chat edit of them is not "fields you edited". */
+function markAdded(after: FormSpec, before: FormSpec | undefined): FormSpec {
+  const known = new Set((before?.fields ?? []).map((field) => field.id));
+  if (after.fields.every((field) => known.has(field.id))) return after;
+  return {
+    ...after,
+    fields: after.fields.map((field) => {
+      if (known.has(field.id)) return field;
+      const { edited: _edited, ...rest } = field;
+      void _edited;
+      return { ...rest, origin: 'ai' as const };
+    }),
+  };
+}
+
 const FORM_PROPS = ['title', 'description', 'submitLabel', 'columns'] as const;
 
 function diffForm(
@@ -455,7 +470,7 @@ export function applyFormEdit(
   const touchedProtected: ProtectedField[] = [];
   const newForms: string[] = [];
   for (const target of targets) {
-    const after = work.get(target.taskId)!;
+    const after = markAdded(work.get(target.taskId)!, target.form);
     if (!target.form && after.fields.length === 0) continue;
     if (target.form && sameJson(target.form, after)) continue;
     forms.push(after);

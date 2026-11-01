@@ -17,11 +17,18 @@ vi.mock('@/lib/llmTransport', () => ({
   routeModelRequest: vi.fn(),
 }));
 vi.mock('@/lib/dmn/dmnTransport', () => ({ changeDecisions: vi.fn() }));
+vi.mock('@/lib/forms/formEditTransport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/forms/formEditTransport')>()),
+  changeForms: vi.fn(),
+}));
 
 import { changeDecisions } from '@/lib/dmn/dmnTransport';
+import { changeForms, FormChangeError, type FormChangeResult } from '@/lib/forms/formEditTransport';
+import { createFormSpec, type FormSpec } from '@/lib/forms/formSpec';
+import { field } from '@/lib/forms/testUtils';
 import { determineIntent, editRichGraph, explainRichGraph, proposeGraphOps, routeModelRequest } from '@/lib/llmTransport';
 import { runModel } from './runModel';
-import type { ChatDecisions, SubmitContext } from './types';
+import type { ChatDecisions, ChatForms, ChatScreen, SubmitContext } from './types';
 
 const XML = readFileSync(path.resolve(__dirname, '../../../lib/fixtures/dmn/c7.dmn'), 'utf8');
 
@@ -125,7 +132,13 @@ describe('router gate', () => {
     await runModel(context(), { prompt: 'buat tabel keputusan diskon', image: null, baseGraph: graph(), decisions: decisions() });
     expect(routeModelRequest).toHaveBeenCalledTimes(1);
     expect(determineIntent).not.toHaveBeenCalled();
-    expect(vi.mocked(routeModelRequest).mock.calls[0][2]).toEqual({ workspaceOpen: false, decisionNames: ['Risk', 'Label'], selected: [] });
+    expect(vi.mocked(routeModelRequest).mock.calls[0][2]).toEqual({
+      workspaceOpen: false,
+      decisionNames: ['Risk', 'Label'],
+      selected: [],
+      formWorkspace: { open: false, task: undefined },
+      userTasks: [],
+    });
   });
 
   it('routes a prompt without a signal while the Decisions workspace is open, and tells the router what is selected', async () => {
@@ -385,5 +398,288 @@ describe('router failure', () => {
     });
     await expect(runModel(context(controller), { prompt: 'decision table', image: null, baseGraph: graph() })).rejects.toThrow('aborted');
     expect(determineIntent).not.toHaveBeenCalled();
+  });
+});
+
+describe('form requests', () => {
+  function formGraph(extra: RichGraph['elements'] = []): RichGraph {
+    const base = graph();
+    return {
+      ...base,
+      elements: [
+        { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+        { id: 'task_fill', type: 'bpmn:UserTask', name: 'Fill request' },
+        { id: 'task_review', type: 'bpmn:UserTask', name: 'Review request' },
+        ...extra,
+        { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+      ],
+      flows: [
+        { id: 'flow_1', from: 'start', to: 'task_fill', kind: 'sequence' },
+        { id: 'flow_2', from: 'task_fill', to: 'task_review', kind: 'sequence' },
+        { id: 'flow_3', from: 'task_review', to: 'end', kind: 'sequence' },
+      ],
+    };
+  }
+  const formOf = (taskId: string, locked = false): FormSpec => {
+    const spec = createFormSpec(taskId, { fields: [field('reason', { origin: 'ai', label: 'Reason' })] });
+    return locked ? { ...spec, meta: { ...spec.meta, locked: true } } : spec;
+  };
+  const screen = (forms: Record<string, FormSpec> = {}, reviewIds: string[] = []): ChatScreen => ({
+    diagramName: 'Leave',
+    warnings: [],
+    reviewIds,
+    forms: { forms },
+  });
+  const pick = (id: string) => ({ refs: [{ kind: 'element' as const, id }], overflow: 0 });
+  const workspace = (over: Partial<ChatForms> = {}): ChatForms => ({ openTaskId: 'task_review', fieldIds: [], fieldLabels: [], ...over });
+  const form = (action: 'create' | 'change', over: { tasks?: string[]; all?: boolean; intent?: 'talk' | 'modify' } = {}) =>
+    vi.mocked(routeModelRequest).mockResolvedValue({
+      intent: over.intent ?? 'modify',
+      kind: 'form',
+      decisions: [],
+      form: { action, tasks: over.tasks ?? [], all: over.all ?? false },
+    });
+  const changed = (over: Partial<Extract<FormChangeResult, { kind: 'applied' }>> = {}): FormChangeResult => ({
+    kind: 'applied',
+    forms: [formOf('task_review')],
+    summary: 'Added Email.',
+    changes: [{ kind: 'added', taskId: 'task_review', label: 'Email', what: [] }],
+    touchedProtected: [],
+    newForms: [],
+    issues: [],
+    repairs: [],
+    corrected: false,
+    ...over,
+  });
+  beforeEach(() => {
+    vi.mocked(changeForms).mockResolvedValue(changed());
+  });
+
+  it('makes no router call for a plain diagram edit, even when the diagram has User Tasks and forms', async () => {
+    await runModel(context(), {
+      prompt: 'add a task called Notify customer',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen({ task_review: formOf('task_review') }),
+    });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+    expect(changeForms).not.toHaveBeenCalled();
+    expect(proposeGraphOps).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes field words when a User Task is selected, tells the router the tasks, and changes the selected form', async () => {
+    form('change');
+    const stored = { task_review: formOf('task_review'), task_fill: formOf('task_fill', true) };
+    const outcome = await runModel(context(), {
+      prompt: 'tambah field email',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen(stored),
+    });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(routeModelRequest).mock.calls[0]![2]).toMatchObject({
+      formWorkspace: { open: false },
+      userTasks: [
+        { name: 'Fill request', form: 'form, kept as it is' },
+        { name: 'Review request', form: 'form' },
+      ],
+    });
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    const input = vi.mocked(changeForms).mock.calls[0]![0];
+    expect(input.targets.map((target) => [target.taskId, target.task, target.form])).toEqual([
+      ['task_review', 'Review request', stored.task_review],
+    ]);
+    expect(input.request).toBe('tambah field email');
+    expect(input.otherForms).toEqual([stored.task_fill]);
+    expect(input.ctx).toBeDefined();
+    expect(outcome).toMatchObject({ kind: 'forms-change', targets: [{ taskId: 'task_review' }] });
+  });
+
+  it('sends the open form and the picked fields to the router and the change call when the workspace is open', async () => {
+    form('change');
+    const stored = { task_review: formOf('task_review') };
+    await runModel(context(), {
+      prompt: 'jadikan wajib',
+      image: null,
+      baseGraph: formGraph(),
+      screen: screen(stored),
+      forms: workspace({ fieldIds: ['id_reason'], fieldLabels: ['Reason · Review request'] }),
+    });
+    expect(vi.mocked(routeModelRequest).mock.calls[0]![2]).toMatchObject({
+      formWorkspace: { open: true, task: 'Review request' },
+      selected: ['Reason · Review request'],
+    });
+    expect(vi.mocked(changeForms).mock.calls[0]![0]).toMatchObject({
+      selection: ['id_reason'],
+      focusTaskId: 'task_review',
+      targets: [{ taskId: 'task_review' }],
+    });
+  });
+
+  it('routes every prompt while the form workspace is open', async () => {
+    route('bpmn', 'talk');
+    await runModel(context(), { prompt: 'thanks', image: null, baseGraph: formGraph(), screen: screen(), forms: workspace() });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('a form question is answered with the open form and its picked fields in [FORMS]', async () => {
+    form('change', { intent: 'talk' });
+    const outcome = await runModel(context(), {
+      prompt: 'what is this field?',
+      image: null,
+      baseGraph: formGraph(),
+      screen: screen({ task_review: formOf('task_review') }),
+      forms: workspace({ fieldIds: ['id_reason'], fieldLabels: ['Reason · Review request'] }),
+    });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    const opts = vi.mocked(explainRichGraph).mock.calls[0]![3]!;
+    expect(opts.context).toContain('Fields of "Review request":');
+    expect(opts.context).toContain('1. "Reason" short text, selected');
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('hands whole forms to the generator, with the request and no model call of its own', async () => {
+    form('create', { tasks: ['Fill request'] });
+    const outcome = await runModel(context(), {
+      prompt: 'buatkan form untuk Fill request',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen(),
+    });
+    expect(outcome).toEqual({ kind: 'forms-generate', taskIds: ['task_fill'], request: 'buatkan form untuk Fill request' });
+    expect(changeForms).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('"all" means the tasks without a form for a create, and the tasks with one for a change', async () => {
+    form('create', { all: true });
+    const stored = { task_fill: formOf('task_fill') };
+    expect(await runModel(context(), { prompt: 'generate forms for all user tasks', image: null, baseGraph: formGraph(), screen: screen(stored) })).toMatchObject({
+      kind: 'forms-generate',
+      taskIds: ['task_review'],
+    });
+    form('change', { all: true });
+    await runModel(context(), { prompt: 'make every email field required', image: null, baseGraph: formGraph(), screen: screen(stored) });
+    expect(vi.mocked(changeForms).mock.calls[0]![0].targets.map((target) => target.taskId)).toEqual(['task_fill']);
+  });
+
+  it('refuses without a model call while an AI draft waits for review', async () => {
+    form('change');
+    const outcome = await runModel(context(), {
+      prompt: 'add an email field to the form',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen({}, ['task_fill']),
+    });
+    expect(outcome).toMatchObject({ kind: 'forms-blocked', openForm: 'task_fill', review: true });
+    expect(changeForms).not.toHaveBeenCalled();
+    form('create');
+    expect(
+      await runModel(context(), { prompt: 'generate the form', image: null, baseGraph: formGraph(), selection: pick('task_review'), screen: screen({}, ['task_fill']) }),
+    ).toMatchObject({ kind: 'forms-blocked', review: true });
+  });
+
+  it('asks before changing a form kept as it is, and changes nothing when the user declines', async () => {
+    form('change');
+    const base = {
+      prompt: 'add an email field to the form',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen({ task_review: formOf('task_review', true) }),
+    };
+    const refuse = vi.fn(async () => false);
+    const declined = await runModel({ ...context(), requestConfirmation: refuse }, base);
+    expect(refuse).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('Review request') }));
+    expect(declined).toMatchObject({ kind: 'forms-blocked' });
+    expect(changeForms).not.toHaveBeenCalled();
+    const allow = vi.fn(async () => true);
+    expect((await runModel({ ...context(), requestConfirmation: allow }, base)).kind).toBe('forms-change');
+    expect(changeForms).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks which task when nothing says it, with the task names and no model call', async () => {
+    form('change');
+    const outcome = await runModel(context(), { prompt: 'add an email field', image: null, baseGraph: formGraph(), screen: screen() });
+    expect(outcome).toEqual({ kind: 'clarify', question: 'Which task’s form?', options: ['Fill request', 'Review request'] });
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('a task named in the prompt wins over the selection', async () => {
+    form('change');
+    await runModel(context(), { prompt: 'add an email field to Fill request', image: null, baseGraph: formGraph(), selection: pick('task_review'), screen: screen() });
+    expect(vi.mocked(changeForms).mock.calls[0]![0].targets.map((target) => target.taskId)).toEqual(['task_fill']);
+  });
+
+  it('refuses a change to too many forms at once', async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({ id: `ut_${i}`, type: 'bpmn:UserTask' as const, name: `Step ${i}` }));
+    const base = formGraph(many);
+    form('change', { all: true });
+    const stored = Object.fromEntries(base.elements.filter((e) => e.type === 'bpmn:UserTask').map((e) => [e.id, formOf(e.id)]));
+    const outcome = await runModel(context(), {
+      prompt: 'make every field required',
+      image: null,
+      baseGraph: { ...base, flows: [...base.flows, ...many.map((e, i) => ({ id: `fx_${i}`, from: i === 0 ? 'task_review' : `ut_${i - 1}`, to: e.id, kind: 'sequence' as const }))] },
+      screen: screen(stored),
+    });
+    expect(outcome).toEqual({ kind: 'forms-blocked', text: 'That is too many forms at once. Name one or two tasks.' });
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('turns the model\'s question, its refusal and a failed change into a clarify, an answer and an error without internals', async () => {
+    form('change');
+    const base = { prompt: 'add an email field to the form', image: null, baseGraph: formGraph(), selection: pick('task_review'), screen: screen() };
+    vi.mocked(changeForms).mockResolvedValueOnce({ kind: 'clarify', question: 'Which one?', options: ['A', 'B'], summary: '' });
+    expect(await runModel(context(), base)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A', 'B'] });
+    vi.mocked(changeForms).mockResolvedValueOnce({ kind: 'unsupported', reason: 'Cannot copy fields.', summary: '' });
+    expect(await runModel(context(), base)).toEqual({ kind: 'answer', text: 'Cannot copy fields.' });
+    vi.mocked(changeForms).mockRejectedValueOnce(new FormChangeError('apply', 'op 1 (updateField): notFound'));
+    await expect(runModel(context(), base)).rejects.toThrow(/did not fit the forms/);
+  });
+
+  it('does not swallow a cancel during the change call', async () => {
+    form('change');
+    const controller = new AbortController();
+    vi.mocked(changeForms).mockImplementation(async () => {
+      controller.abort();
+      return changed();
+    });
+    const outcome = await runModel(context(controller), {
+      prompt: 'add an email field to the form',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen(),
+    });
+    expect(outcome).toEqual({ kind: 'cancelled' });
+  });
+
+  it('still edits the diagram when the router reads a request that mentions a form as a diagram edit', async () => {
+    route('bpmn');
+    const outcome = await runModel(context(), { prompt: 'add a user task to fill the leave form', image: null, baseGraph: formGraph(), screen: screen() });
+    expect(outcome.kind).toBe('graph');
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the classifier, and so to an answer, when the router fails on a form request', async () => {
+    vi.mocked(routeModelRequest).mockRejectedValue(new Error('router down'));
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    const outcome = await runModel(context(), { prompt: 'add a field to the form', image: null, baseGraph: formGraph(), screen: screen() });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('answers a form request when the diagram has no User Task', async () => {
+    form('change');
+    const outcome = await runModel(context(), { prompt: 'add an email field to the form', image: null, baseGraph: graph(), screen: screen() });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(changeForms).not.toHaveBeenCalled();
   });
 });

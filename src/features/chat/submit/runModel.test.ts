@@ -23,6 +23,7 @@ import {
   explainRichGraph,
   proposeGraphOps,
   repairRichGraph,
+  routeModelRequest,
 } from '@/lib/llmTransport';
 import { runModel } from './runModel';
 import type { ChatMessage } from '../types';
@@ -570,6 +571,10 @@ describe('runModel ops fallback diagnostic', () => {
 });
 
 describe('runModel forms and screen context', () => {
+  // The router is a plain vi.fn: a reply set by one test must not reach the next.
+  beforeEach(() => {
+    vi.mocked(routeModelRequest).mockReset();
+  });
   const screen = (labels: string[] = ['Reason for leave']): ChatScreen => ({
     diagramName: 'Leave request',
     warnings: ['The branch No has no label.'],
@@ -591,17 +596,43 @@ describe('runModel forms and screen context', () => {
   const selection = { refs: [{ kind: 'element' as const, id: 'task_review' }], overflow: 0 };
 
   it.each(['tambah field email di form ini', 'buatkan form untuk task ini', 'add a field to the form', 'isian apa saja'])(
-    'sends a form request to the router, never straight to the edit path: %s',
+    'sends a form request to the router, which replaces the classifier, and never straight to the edit path: %s',
     async (prompt) => {
-      vi.mocked(determineIntent).mockResolvedValue('talk');
-      vi.mocked(explainRichGraph).mockResolvedValue('Open the Form tab.');
+      vi.mocked(routeModelRequest).mockResolvedValue({
+        intent: 'talk',
+        kind: 'form',
+        decisions: [],
+        form: { action: 'change', tasks: [], all: false },
+      });
+      vi.mocked(explainRichGraph).mockResolvedValue('Here are the fields.');
       const outcome = await runModel(context(), { prompt, image: null, baseGraph: graph(), screen: screen() });
-      expect(outcome).toEqual({ kind: 'answer', text: 'Open the Form tab.' });
-      expect(determineIntent).toHaveBeenCalledTimes(1);
+      expect(outcome).toEqual({ kind: 'answer', text: 'Here are the fields.' });
+      expect(routeModelRequest).toHaveBeenCalledTimes(1);
+      expect(determineIntent).not.toHaveBeenCalled();
       expect(proposeGraphOps).not.toHaveBeenCalled();
       expect(editRichGraph).not.toHaveBeenCalled();
     },
   );
+
+  it('carries out a form change request: the selected task goes to the form call, not to the diagram edit', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({
+      intent: 'modify',
+      kind: 'form',
+      decisions: [],
+      form: { action: 'create', tasks: [], all: false },
+    });
+    const outcome = await runModel(context(), {
+      prompt: 'buatkan form untuk task ini',
+      image: null,
+      baseGraph: graph(),
+      selection,
+      screen: screen(),
+    });
+    expect(outcome).toEqual({ kind: 'forms-generate', taskIds: ['task_review'], request: 'buatkan form untuk task ini' });
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+  });
 
   it('still edits when the router says modify for a request that mentions a form', async () => {
     vi.mocked(determineIntent).mockResolvedValue('modify');

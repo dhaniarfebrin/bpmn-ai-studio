@@ -375,6 +375,23 @@ export function useChatLogic() {
         if (decisionsOutcome.kind === 'failed') fail(decisionsOutcome.renderError);
         return;
       }
+      if (outcome.kind === 'forms-blocked' || outcome.kind === 'forms-change' || outcome.kind === 'forms-generate') {
+        // Only a form request needs these: they load with it, not with the page.
+        const { applyForms, postFormsReply } = await import('../submit/applyForms');
+        if (outcome.kind === 'forms-blocked') {
+          postFormsReply(ctx, outcome.text, {
+            ...(outcome.openForm && { openForm: outcome.openForm }),
+            ...(outcome.review && { openFormReview: true }),
+          });
+          return;
+        }
+        const formsOutcome =
+          outcome.kind === 'forms-change'
+            ? await applyForms(ctx, { outcome })
+            : await (await import('../submit/chatGenerateForms')).chatGenerateForms(ctx, { outcome });
+        if (formsOutcome.kind === 'failed') fail(formsOutcome.renderError);
+        return;
+      }
       // `image` is always set here; if it were not, the result falls through to applyResult.
       if (outcome.kind === 'image' && image) {
         const imageOutcome = await applyImage(

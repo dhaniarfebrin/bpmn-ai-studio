@@ -2,6 +2,8 @@ import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { DmnChangeResult } from '@/lib/dmn/dmnTransport';
 import type { FormsInput } from '@/lib/forms/formChatContext';
+import type { EditTarget } from '@/lib/forms/formEditApply';
+import type { FormChangeResult } from '@/lib/forms/formEditTransport';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
@@ -48,6 +50,16 @@ export type ChatDecisions = {
   diagramName: string;
 };
 
+// The form workspace, read when the request is sent; present only while it is open and the Decisions workspace is not.
+// The router, the answer call ([FORMS]) and the form change call work from this; none of them reads a store.
+export type ChatForms = {
+  // The task whose form the workspace shows.
+  openTaskId: string;
+  // Ids of the fields picked in that form, and the chip labels the user sees for them.
+  fieldIds: string[];
+  fieldLabels: string[];
+};
+
 // What the canvas shows, owned by useAppliedCanvas. Graph and XML can be
 // written separately because some callers set the graph before awaiting the XML.
 export type AppliedCanvas = {
@@ -80,7 +92,13 @@ export type ModelOutcome =
   | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[] }
   // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
   // `steps`: the decisions the router named; each new one links to its Business Rule Task (by id, else by name).
-  | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] };
+  | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] }
+  // The model changed forms; nothing is stored yet. `targets` hold the forms as the request read them.
+  | { kind: 'forms-change'; result: Extract<FormChangeResult, { kind: 'applied' }>; targets: EditTarget[] }
+  // The request asks for whole forms: the generator writes a draft for review. Nothing is stored or called yet.
+  | { kind: 'forms-generate'; taskIds: string[]; request: string }
+  // A form request that was refused before any model call; the text is the reply. `review`: the button opens the draft, not the form.
+  | { kind: 'forms-blocked'; text: string; openForm?: string; review?: boolean };
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries
