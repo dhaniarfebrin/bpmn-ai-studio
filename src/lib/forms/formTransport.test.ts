@@ -173,6 +173,25 @@ describe('generateForms', () => {
     expect(p.results).toHaveLength(3);
   });
 
+  it('derives the variable list from the fields when the reply has none, and keeps one type per key', async () => {
+    const forms = LEAVE.forms.map((f) =>
+      f.taskId === 't_review'
+        ? { ...f, fields: [...f.fields, { key: 'days', kind: 'text', label: 'Days again' }] }
+        : f
+    );
+    collectStream.mockResolvedValueOnce(reply({ forms }));
+    const p = await generateForms(graph, {});
+    expect(collectStream).toHaveBeenCalledTimes(1);
+    expect(p.results).toHaveLength(3);
+    expect(p.variables.map((v) => [v.key, v.type])).toEqual([
+      ['startDate', 'date'],
+      ['days', 'number'],
+      ['managerApproved', 'boolean'],
+      ['hrApproved', 'boolean'],
+    ]);
+    expect(p.issues.filter((i) => i.code === 'keyTypeConflict')).toEqual([]);
+  });
+
   it('retries when the JSON parses but no form survives, and gives up after one retry', async () => {
     collectStream.mockResolvedValue(
       reply({ variables: [], forms: [{ taskId: 'nope', fields: [] }] })

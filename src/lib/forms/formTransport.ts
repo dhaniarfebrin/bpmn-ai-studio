@@ -169,7 +169,7 @@ function invalidKeyNames(diags: readonly FormDiagnostic[]): string[] {
 const clean = (text: string): string => oneLine(text, 300);
 
 const RETRY_HINT =
-  'Your last response was not usable. Output ONLY the raw JSON object {"variables":[...],"forms":[...]} - no fences, no prose.';
+  'Your last response was not usable. Output ONLY the raw JSON object {"forms":[...]} - no fences, no prose.';
 
 function summarize(diags: readonly FormDiagnostic[], max = 5): string {
   return diags

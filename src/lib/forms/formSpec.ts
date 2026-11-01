@@ -328,7 +328,10 @@ export const FormSpecSchema = z
   });
 export type FormSpec = z.infer<typeof FormSpecSchema>;
 
-/** AI contract: `variables` (the shared dictionary) first, then one form per User Task. */
+/**
+ * AI contract: one form per User Task. The shared dictionary (`variables`) is derived from the fields
+ * in code; a reply may still carry one (older replies, other prompts) and it is read, never required.
+ */
 export const AiVariableSchema = z.strictObject({
   key: z.string().regex(KEY_RE),
   type: z.enum(VARIABLE_TYPES),
@@ -344,7 +347,7 @@ export const AiTaskFormSchema = z.strictObject({
 export type AiTaskForm = z.infer<typeof AiTaskFormSchema>;
 
 export const AiFormsResultSchema = z.strictObject({
-  variables: z.array(AiVariableSchema).max(FORM_LIMITS.variables),
+  variables: z.array(AiVariableSchema).max(FORM_LIMITS.variables).optional(),
   forms: z.array(AiTaskFormSchema),
 });
 export type AiFormsResult = z.infer<typeof AiFormsResultSchema>;

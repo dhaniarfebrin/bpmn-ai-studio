@@ -10,6 +10,26 @@ const one = (fields: unknown[], extra: Record<string, unknown> = {}) => ({
 const first = (raw: unknown) => normalizeAiResult(raw).forms[0]?.fields ?? [];
 const messages = (raw: unknown) => normalizeAiResult(raw).diagnostics.map((d) => d.message);
 
+describe('normalizeAiResult: reply without variables', () => {
+  it('needs no variables: the forms are read and the dictionary is empty (the app derives it)', () => {
+    const r = normalizeAiResult({
+      forms: [{ taskId: 't', fields: [{ key: 'a', kind: 'text', label: 'A' }] }],
+    });
+    expect(r.variables).toEqual([]);
+    expect(r.forms).toHaveLength(1);
+    expect(r.diagnostics).toEqual([]);
+  });
+
+  it('still reads variables an older reply carries, and ignores a broken one without failing', () => {
+    const r = normalizeAiResult({
+      variables: [{ key: 'a', type: 'textarea', label: 'A' }, 'junk', { key: 'b' }],
+      forms: [{ taskId: 't', fields: [{ key: 'a', kind: 'text', label: 'A' }] }],
+    });
+    expect(r.variables.map((v) => [v.key, v.type])).toEqual([['a', 'text']]);
+    expect(r.forms).toHaveLength(1);
+  });
+});
+
 describe('normalizeAiResult: spike lessons', () => {
   it('turns variable type textarea/radio/select/checklist into text/enum (spike F-0: 70% -> 95-100% strict)', () => {
     const r = normalizeAiResult({

@@ -179,6 +179,12 @@ describe('AI contract', () => {
     expect(AiFieldSchema.safeParse(ai({ rules: { pattern: '.*' } })).success).toBe(false);
   });
 
+  it('parses a result with forms only, or with an older reply that still has variables', () => {
+    const forms = [{ taskId: 't', fields: [ai({ kind: 'boolean', key: 'approved' }) as AiField] }];
+    expect(AiFormsResultSchema.safeParse({ forms }).success).toBe(true);
+    expect(AiFormsResultSchema.safeParse({ variables: [], forms }).success).toBe(true);
+  });
+
   it('parses a result with variables first, then forms', () => {
     const r = AiFormsResultSchema.safeParse({
       variables: [{ key: 'approved', type: 'boolean', label: 'Approved' }],
