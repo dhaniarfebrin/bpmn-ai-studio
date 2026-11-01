@@ -295,6 +295,14 @@
   padding: 7px 8px;
   font-size: 13px;
   color: var(--text);
+  overflow-wrap: anywhere;
+}
+.dm-issue-line {
+  overflow-wrap: anywhere;
+}
+.dm-issue[data-severity='error'],
+.dm-issue-line[data-severity='error'] {
+  color: var(--danger);
 }
 
 /* ---------- Empty and error states ---------- */
@@ -542,4 +550,32 @@
 }
 .dm-card .view-drd .view-drd-button:hover {
   color: var(--text);
+}
+
+/* ---------- Decision tab of the Properties card (ft- and fe- classes of the forms panel carry the rest) ---------- */
+.dt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.dt-meta {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.dt-actions {
+  display: flex;
+  gap: 6px;
+}
+.dt-actions .fl-btn {
+  height: 28px;
+}
+.dt-footer {
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.dt-footer .fl-btn {
+  flex: none;
+  height: 34px;
 }

@@ -1,8 +1,13 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { PlaceholderSyncer, TargetChanger } from '@/features/bpmn/BpmnModelerContext';
 import { readXml } from '@/features/bpmn/canvasSync';
+import { useDmnStore } from '@/features/dmn/dmnStore';
+import { linkDecision, readLink } from '@/lib/dmn/decisionLink';
+import { loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';
 import { withTarget } from '@/lib/engineTarget';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -32,6 +37,7 @@ const base = (): RichGraph => ({
 beforeEach(() => {
   localStorage.clear();
   useAppStore.setState({ richGraph: null, pendingTarget: 'none', assistantBusy: false });
+  useDmnStore.setState(useDmnStore.getInitialState());
 });
 afterEach(cleanup);
 
@@ -175,5 +181,97 @@ describe('placeholder sync', () => {
     const b = setup(base());
     await b.sync();
     expect(b.replaceDiagram).not.toHaveBeenCalled();
+  });
+});
+
+describe('decisions follow the engine', () => {
+  const fixture = (file: string) => readFileSync(path.resolve(__dirname, '../../../lib/fixtures/dmn', file), 'utf8');
+  const PLAIN = fixture('full.dmn');
+  const WITH_ENGINE_DATA = fixture('c7.dmn');
+
+  // A diagram whose Pay step is a Business Rule Task linked to Decision_risk, on the plain engine.
+  const linked = (): RichGraph => {
+    const g = base();
+    const converted: RichGraph = { ...g, elements: g.elements.map((e) => (e.id === 'T' ? { ...e, type: 'bpmn:BusinessRuleTask' as const } : e)) };
+    const result = linkDecision(converted, 'T', { decisionId: 'Decision_risk' });
+    if (!result.ok) throw new Error('link failed');
+    return result.graph;
+  };
+  const task = (graph: RichGraph) => graph.elements.find((e) => e.id === 'T')!;
+
+  it('plain to Camunda 7 moves the link to the engine attributes and writes the decisions for Camunda 7', async () => {
+    saveDmn(PLAIN, 'none');
+    const { change, replaceDiagram } = setup(linked());
+    expect(await change('c7')).toEqual({ ok: true });
+    const [graph] = replaceDiagram.mock.calls[0] as unknown as [RichGraph];
+    expect(readLink(task(graph), 'c7')).toMatchObject({ decisionId: 'Decision_risk', mapping: 'singleEntry' });
+    expect(task(graph).ext?.attrs?.['studio:decisionRef']).toBeUndefined();
+    const record = loadDmn()!;
+    expect(record.target).toBe('c7');
+    expect(record.xml).toContain('Camunda Platform');
+    expect(record.xml).toContain('camunda:historyTimeToLive="180"');
+    // The workspace store shows what was stored.
+    expect(useDmnStore.getState()).toMatchObject({ target: 'c7', xml: record.xml });
+  });
+
+  it('plain to Camunda 8 gives the link a called decision', async () => {
+    saveDmn(PLAIN, 'none');
+    const { change, replaceDiagram } = setup(linked());
+    expect(await change('c8')).toEqual({ ok: true });
+    const [graph] = replaceDiagram.mock.calls[0] as unknown as [RichGraph];
+    expect(readLink(task(graph), 'c8')).toMatchObject({ decisionId: 'Decision_risk' });
+    expect(loadDmn()?.target).toBe('c8');
+    expect(loadDmn()?.xml).toContain('Camunda Cloud');
+  });
+
+  it('keeps the decisions as they were when the diagram does not render', async () => {
+    saveDmn(PLAIN, 'none');
+    const { change, replaceDiagram } = setup(linked());
+    replaceDiagram.mockRejectedValueOnce(new Error('boom'));
+    expect(await change('c7')).toEqual({ ok: false, reason: 'failed' });
+    expect(loadDmn()).toMatchObject({ xml: PLAIN, target: 'none' });
+  });
+
+  it('refuses plain once the decisions hold engine settings, although the diagram holds none', async () => {
+    saveDmn(WITH_ENGINE_DATA, 'c7');
+    const { change, replaceDiagram } = setup(withTarget(base(), 'c7'));
+    expect(await change('none')).toEqual({ ok: false, reason: 'has-engine-data' });
+    expect(replaceDiagram).not.toHaveBeenCalled();
+    expect(loadDmn()).toMatchObject({ xml: WITH_ENGINE_DATA, target: 'c7' });
+  });
+
+  it('leaves the decisions alone when none are stored', async () => {
+    const { change } = setup(base());
+    expect(await change('c7')).toEqual({ ok: true });
+    expect(loadDmn()).toBeNull();
+  });
+
+  describe('without a process', () => {
+    it('moves the decisions with the choice, and the first diagram will take it', async () => {
+      saveDmn(PLAIN, 'none');
+      const { change } = setup(null);
+      expect(await change('c8')).toEqual({ ok: true });
+      expect(useAppStore.getState().pendingTarget).toBe('c8');
+      expect(loadDmn()?.target).toBe('c8');
+      expect(loadDmn()?.xml).toContain('Camunda Cloud');
+    });
+
+    it('refuses to go from one engine to the other, and to plain with engine settings', async () => {
+      saveDmn(WITH_ENGINE_DATA, 'c7');
+      const { change } = setup(null);
+      useAppStore.setState({ pendingTarget: 'c7' });
+      expect(await change('c8')).toEqual({ ok: false, reason: 'engine-to-engine' });
+      expect(await change('none')).toEqual({ ok: false, reason: 'has-engine-data' });
+      expect(useAppStore.getState().pendingTarget).toBe('c7');
+      expect(loadDmn()).toMatchObject({ xml: WITH_ENGINE_DATA, target: 'c7' });
+    });
+
+    it('goes back to plain while the decisions hold nothing of the engine', async () => {
+      saveDmn(PLAIN, 'c8');
+      const { change } = setup(null);
+      useAppStore.setState({ pendingTarget: 'c8' });
+      expect(await change('none')).toEqual({ ok: true });
+      expect(loadDmn()?.target).toBe('none');
+    });
   });
 });

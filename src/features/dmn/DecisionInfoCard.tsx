@@ -1,20 +1,17 @@
 import { useState } from 'react';
 import { Check, Download, Link2, Pencil, X } from 'lucide-react';
-import type { LinkIssue } from '@/lib/dmn/decisionLink';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useT } from '@/i18n';
 import { checkDecisionId, decisionUsers } from './decisionUsage';
 import { useDmnStore, type DmnViewItem } from './dmnStore';
-import { useViewKind, VIEW_ICON } from './dmnHooks';
+import { MAX_ISSUES_SHOWN, useViewKind, VIEW_ICON, type DmnIssueItem } from './dmnHooks';
 
-export function IssueLine({ issue }: { issue: LinkIssue }) {
-  const t = useT();
+/** One issue of the list, with its severity on the element for the styling. */
+export function IssueLine({ issue }: { issue: DmnIssueItem }) {
   return (
-    <>
-      {issue.code === 'dangling'
-        ? t('dmn.issue.dangling', { name: issue.name, decision: issue.decisionId ?? '' })
-        : t('dmn.issue.unlinked', { name: issue.name })}
-    </>
+    <li className="dm-issue-line" data-severity={issue.severity}>
+      {issue.text}
+    </li>
   );
 }
 
@@ -23,7 +20,7 @@ interface Props {
   views: DmnViewItem[];
   graph: RichGraph | null;
   target: 'none' | 'c7' | 'c8';
-  issues: LinkIssue[];
+  issues: DmnIssueItem[];
   snapshotCount: number;
   onOpen: (id: string) => void;
   onSetId: (id: string) => boolean;
@@ -142,11 +139,10 @@ export function DecisionInfoCard({
             <p>{t('dmn.info.noIssues')}</p>
           ) : (
             <ul>
-              {issues.map((issue) => (
-                <li key={`${issue.code}-${issue.elementId}`}>
-                  <IssueLine issue={issue} />
-                </li>
+              {issues.slice(0, MAX_ISSUES_SHOWN).map((issue) => (
+                <IssueLine key={issue.key} issue={issue} />
               ))}
+              {issues.length > MAX_ISSUES_SHOWN && <li>{t('dmn.issue.more', { n: issues.length - MAX_ISSUES_SHOWN })}</li>}
             </ul>
           )}
         </section>

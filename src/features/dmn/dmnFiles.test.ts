@@ -95,6 +95,22 @@ describe('newDecisionTable', () => {
     expect(loadDmn()?.xml).toContain(`name="${t('dmn.newDecision.name', { n: 3 })}"`);
   });
 
+  it('returns the new id, takes a name, and stays closed when asked to', async () => {
+    const id = await newDecisionTable({ name: ' Check risk ', open: false });
+    expect(id).toMatch(/^Decision_/);
+    expect(useDmnStore.getState().workspaceOpen).toBe(false);
+    expect(useDmnStore.getState().focusId).toBe(id);
+    expect(loadDmn()?.xml).toContain('name="Check risk"');
+  });
+
+  it('returns null and says so when the decisions cannot be saved', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    expect(await newDecisionTable({ open: false })).toBeNull();
+    expect(notice()?.tone).toBe('error');
+  });
+
   it('gives a new decision the history time to live of Camunda 7', async () => {
     saveDmn(C7, 'c7');
     await newDecisionTable();

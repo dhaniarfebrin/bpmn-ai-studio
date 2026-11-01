@@ -1,15 +1,17 @@
 import { useT } from '@/i18n';
 import { useFormsStore, type FormsTab } from './formsStore';
+import { useVisibleTab } from './useVisibleTab';
 
 /** The segmented control on top of the Properties card. The bpmn-js panel stays mounted under the Properties tab. */
 export function FormsTabs() {
   const t = useT();
-  const tab = useFormsStore((s) => s.tab);
+  const { tab, hasDecisionTab } = useVisibleTab();
   const setTab = useFormsStore((s) => s.setTab);
   const pending = useFormsStore((s) => s.review !== null || (s.gen !== null && !s.gen.error));
   const tabs: { id: FormsTab; label: string }[] = [
     { id: 'properties', label: t('forms.tab.properties') },
     { id: 'form', label: t('forms.tab.form') },
+    ...(hasDecisionTab ? [{ id: 'decision' as const, label: t('dmn.tab.decision') }] : []),
   ];
   return (
     <div className="ft-tabs">

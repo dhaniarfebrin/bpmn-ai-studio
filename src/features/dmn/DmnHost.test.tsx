@@ -272,6 +272,25 @@ describe('the info card', () => {
     expect(screen.getByTestId('dmn-issues-chip')).toBeTruthy();
   });
 
+  it('lists what the checks of the decisions find, with errors first, once the document settles', async () => {
+    // An input cell that FEEL cannot read, in a document stored for Camunda 7 (no history time to live).
+    const broken = readFileSync(path.resolve(__dirname, '../../lib/fixtures/dmn/c7.dmn'), 'utf8').replace(
+      /(<(?:\w+:)?inputEntry[^>]*>\s*<(?:\w+:)?text>)[^<]*/,
+      '$1> > >',
+    );
+    saveDmn(broken, 'c7');
+    mount();
+    await act(async () => {
+      useDmnStore.getState().reload();
+      useDmnStore.setState({ workspaceOpen: true, views: VIEWS, activeId: 'risk', api: api() });
+    });
+    const card = await screen.findByTestId('dmn-issues');
+    await waitFor(() => expect(card.textContent).toContain('history time to live'));
+    expect(card.querySelector('li')?.getAttribute('data-severity')).toBe('error');
+    expect(card.textContent).not.toContain(t('dmn.info.noIssues'));
+    expect(screen.getByTestId('dmn-issues-chip')).toBeTruthy();
+  });
+
   it('changes the id at once when no task uses the decision', async () => {
     await openWorkspace('label');
     fireEvent.click(screen.getByTestId('dmn-id-edit'));

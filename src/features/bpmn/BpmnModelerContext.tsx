@@ -3,6 +3,7 @@ import type { ReactNode, FC } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { TargetSwitchBlock } from '@/lib/engineTarget';
+import type { RichGraph } from '@/lib/richGraphSchema';
 
 export type BpmnImporter = (xml: string, fileName: string) => Promise<void>;
 export type LayoutTidier = () => Promise<void>;
@@ -11,6 +12,11 @@ export type ModelerRetargeter = (target: ExecutionTarget) => ExecutionTarget | n
 // Moves the diagram to another execution target; says why when it did not.
 export type TargetChangeResult = { ok: true } | { ok: false; reason: TargetSwitchBlock | 'busy' | 'failed' };
 export type TargetChanger = (target: ExecutionTarget) => Promise<TargetChangeResult>;
+// Changes the stored graph from outside the chat (the Decision tab links a task to a decision): reads manual canvas
+// edits in, applies `patch` (returning the graph itself means no change), renders it again with the shapes where
+// they are, and leaves a restore point named `label`. Says why when it did not.
+export type GraphPatchResult = { ok: true; changed: boolean } | { ok: false; reason: 'busy' | 'failed' | 'no-diagram' };
+export type GraphPatcher = (patch: (graph: RichGraph) => RichGraph, label: string) => Promise<GraphPatchResult>;
 // Reads manual canvas edits into the graph and gives new steps their placeholders.
 export type PlaceholderSyncer = () => Promise<void>;
 // File actions of the canvas, run from the top bar. The canvas owns the modeler and the dialogs they open.
@@ -38,6 +44,8 @@ interface BpmnModelerContextType {
   changeTarget: TargetChanger;
   setPlaceholderSyncer: (syncer: PlaceholderSyncer | null) => void;
   syncPlaceholders: PlaceholderSyncer;
+  setGraphPatcher: (patcher: GraphPatcher | null) => void;
+  patchGraph: GraphPatcher;
   setCanvasActions: (actions: CanvasActions | null) => void;
   canvasActions: CanvasActions;
   // True once the (lazy) canvas is mounted and has its modeler: what the top bar's controls need.
@@ -56,6 +64,7 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   const retargeterRef = useRef<ModelerRetargeter | null>(null);
   const targetChangerRef = useRef<TargetChanger | null>(null);
   const placeholderSyncerRef = useRef<PlaceholderSyncer | null>(null);
+  const graphPatcherRef = useRef<GraphPatcher | null>(null);
   const canvasActionsRef = useRef<CanvasActions | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
@@ -97,6 +106,15 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   const syncPlaceholders = useCallback<PlaceholderSyncer>(async () => {
     await placeholderSyncerRef.current?.();
   }, []);
+
+  const setGraphPatcher = useCallback((patcher: GraphPatcher | null) => {
+    graphPatcherRef.current = patcher;
+  }, []);
+
+  const patchGraph = useCallback<GraphPatcher>(
+    async (patch, label) => (await graphPatcherRef.current?.(patch, label)) ?? { ok: false, reason: 'failed' },
+    [],
+  );
 
   const [canvasReady, setCanvasReady] = useState(false);
   const setCanvasActions = useCallback((actions: CanvasActions | null) => {
@@ -142,6 +160,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       changeTarget,
       setPlaceholderSyncer,
       syncPlaceholders,
+      setGraphPatcher,
+      patchGraph,
       setCanvasActions,
       canvasActions,
       canvasReady,
@@ -159,6 +179,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       changeTarget,
       setPlaceholderSyncer,
       syncPlaceholders,
+      setGraphPatcher,
+      patchGraph,
       setCanvasActions,
       canvasActions,
       canvasReady,

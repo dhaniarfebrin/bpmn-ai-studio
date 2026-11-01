@@ -26,6 +26,7 @@ import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
 import { useTidyLayout } from './useTidyLayout';
 import { useTargetChange } from './useTargetChange';
+import { useGraphPatch } from './useGraphPatch';
 import { useElapsedProgress } from './useElapsedProgress';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
@@ -91,6 +92,7 @@ export function useChatLogic() {
     ensureModelerTarget,
     setTargetChanger,
     setPlaceholderSyncer,
+    setGraphPatcher,
   } = useBpmnModeler();
   const applied = useAppliedCanvas();
   const canvasSelection = useCanvasSelectionList();
@@ -197,6 +199,7 @@ export function useChatLogic() {
     notifyCompletion,
     setRenderError,
   });
+  useGraphPatch({ getModeler, setGraphPatcher, applied, replaceDiagram });
   useTidyLayout({
     getModeler,
     setLayoutTidier,

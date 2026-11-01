@@ -11,10 +11,12 @@ import { readXml, type DiagramTarget } from '@/features/bpmn/canvasSync';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import { markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { convertLinksForTarget } from '@/lib/dmn/decisionLink';
 import { fillPlaceholders, stripPlaceholders } from '@/lib/enginePlaceholders';
-import { targetSwitchBlock, withTarget } from '@/lib/engineTarget';
+import { targetSwitchBlock, withTarget, type TargetSwitchBlock } from '@/lib/engineTarget';
 import { graphTarget } from '@/lib/graphTarget';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import { commitDmnTarget, planDmnForTarget } from '@/features/dmn/dmnTargetFollow';
 import { t } from '@/i18n';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, SubmitContext } from '../submit/types';
@@ -46,8 +48,17 @@ const ENGINE_NAME = { none: 'target.none', c7: 'target.c7', c8: 'target.c8' } as
  * attributes into the graph, then renders the diagram again on a modeler of that engine (its
  * properties panel and behaviors). Rules: plain -> Camunda 7 or 8 is free; Camunda 7 <-> 8 never; a
  * Camunda diagram goes back to plain only without engine settings (placeholders the app filled in do
- * not count, they leave with the engine).
+ * not count, they leave with the engine). The decisions of the diagram follow: its Business Rule Task
+ * links change shape with the engine, and the stored DMN is written for it.
  */
+
+// The same rules for decisions without a process: nothing in a graph says which engine they have, so the
+// caller does.
+function decisionsOnlyBlock(from: ExecutionTarget, to: ExecutionTarget, hasEngineData: boolean): TargetSwitchBlock | null {
+  if (from === to || from === 'none') return null;
+  if (to !== 'none') return 'engine-to-engine';
+  return hasEngineData ? 'has-engine-data' : null;
+}
 export function useTargetChange({
   getModeler,
   ensureModelerTarget,
@@ -65,6 +76,19 @@ export function useTargetChange({
     async (target: ExecutionTarget): Promise<TargetChangeResult> => {
       const modeler = getModeler();
       if (!modeler) return { ok: false, reason: 'failed' };
+      // Decisions stored without a process move with the choice (and can refuse it, like a diagram).
+      let dmnXml: string | null = null;
+      try {
+        const plan = await planDmnForTarget(target);
+        if (plan) {
+          const block = decisionsOnlyBlock(useAppStore.getState().pendingTarget, target, plan.hasEngineData);
+          if (block) return { ok: false, reason: block };
+          dmnXml = await plan.convert();
+        }
+      } catch (err) {
+        recordDiagnostic('error', 'Engine change failed', err instanceof Error ? err.message : String(err));
+        return { ok: false, reason: 'failed' };
+      }
       const xml = await readXml(modeler);
       const previous = ensureModelerTarget(target);
       if (previous !== null) {
@@ -85,6 +109,7 @@ export function useTargetChange({
         }
       }
       useAppStore.getState().setPendingTarget(target);
+      if (dmnXml !== null) commitDmnTarget(dmnXml, target);
       return { ok: true };
     },
     [ensureModelerTarget, getModeler],
@@ -106,13 +131,19 @@ export function useTargetChange({
         // rule below sees the engine settings the user just typed.
         const base = (await reconcileCanvas({ modeler }, richGraph, { applied })) ?? richGraph;
         const withoutPlaceholders = stripPlaceholders(base);
-        const block = targetSwitchBlock(withoutPlaceholders, target);
+        const plan = await planDmnForTarget(target);
+        const block = targetSwitchBlock(withoutPlaceholders, target, plan?.hasEngineData ?? false);
         if (block) return { ok: false, reason: block };
-        const next = withTarget(target === 'none' ? withoutPlaceholders : base, target);
+        const dmnXml = plan ? await plan.convert() : null;
+        // Links change shape before the engine does (`studio:decisionRef` <-> the engine's own attributes).
+        const source = target === 'none' ? withoutPlaceholders : base;
+        const linked = convertLinksForTarget(source, graphTarget(source), target, plan?.decisions);
+        const next = withTarget(linked, target);
         // The shapes stay where the user put them: only the engine changes.
         await replaceDiagram(next, t('snapshot.beforeTarget', { engine: t(ENGINE_NAME[target]) }), undefined, {
           keepPositions: true,
         });
+        if (dmnXml !== null) commitDmnTarget(dmnXml, target);
         const text = t('chat.targetChanged', { engine: t(ENGINE_NAME[target]) });
         updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
         notifyCompletion({ kind: 'diagram-updated', title: text });

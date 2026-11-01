@@ -14,9 +14,9 @@ import {
 import { Popover } from '@/features/forms/Popover';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
-import { DecisionInfoCard, IssueLine } from './DecisionInfoCard';
+import { DecisionInfoCard } from './DecisionInfoCard';
 import { DecisionList } from './DecisionList';
-import { useDmnIssues, useViewKind, VIEW_ICON } from './dmnHooks';
+import { MAX_ISSUES_SHOWN, useDmnIssues, useViewKind, VIEW_ICON } from './dmnHooks';
 import { useDmnStore } from './dmnStore';
 import './dmn.css';
 
@@ -200,11 +200,14 @@ export default function DmnWorkspace() {
           >
             {() => (
               <div className="dm-menu dm-menu-right" role="group" aria-label={t('dmn.info.issues')}>
-                {issues.map((issue) => (
-                  <div key={`${issue.code}-${issue.elementId}`} className="dm-issue">
-                    <IssueLine issue={issue} />
+                {issues.slice(0, MAX_ISSUES_SHOWN).map((issue) => (
+                  <div key={issue.key} className="dm-issue" data-severity={issue.severity}>
+                    {issue.text}
                   </div>
                 ))}
+                {issues.length > MAX_ISSUES_SHOWN && (
+                  <div className="dm-issue">{t('dmn.issue.more', { n: issues.length - MAX_ISSUES_SHOWN })}</div>
+                )}
               </div>
             )}
           </Popover>

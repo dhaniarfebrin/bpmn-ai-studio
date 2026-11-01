@@ -24,6 +24,8 @@ import { FormsHost } from '@/features/forms/FormsHost';
 import { FormsTabs } from '@/features/forms/FormsTabs';
 import { FormTab } from '@/features/forms/FormTab';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { useVisibleTab } from '@/features/forms/useVisibleTab';
+import { DecisionTab } from '@/features/dmn/DecisionTab';
 import { DmnHost } from '@/features/dmn/DmnHost';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 
@@ -48,7 +50,7 @@ export function BpmnCanvas() {
   usePlaceholderFields(propertiesPanelRef, modelerRef);
 
   // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
-  const formTab = useFormsStore((state) => state.tab);
+  const { tab: formTab } = useVisibleTab();
   const formWorkspaceOpen = useFormsStore((state) => state.workspaceOpen);
   const formWalkOpen = useFormsStore((state) => state.walkOpen);
   // The Decisions workspace: a mode of the canvas like the form workspace.
@@ -329,14 +331,19 @@ export function BpmnCanvas() {
           <X size={16} strokeWidth={1.75} />
         </button>
         <FormsTabs />
-        {/* The bpmn-js panel stays mounted under the Form tab: it is hidden, not removed. */}
+        {/* The bpmn-js panel stays mounted under the other tabs: it is hidden, not removed. */}
         <div
           ref={propertiesPanelRef}
-          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab === 'form' ? ' hidden' : ''}`}
+          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab !== 'properties' ? ' hidden' : ''}`}
         />
         {formTab === 'form' && (
           <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
             <FormTab />
+          </div>
+        )}
+        {formTab === 'decision' && (
+          <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-decision" className="flex min-h-0 flex-1 flex-col">
+            <DecisionTab />
           </div>
         )}
       </div>

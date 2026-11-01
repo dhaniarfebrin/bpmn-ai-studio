@@ -207,8 +207,11 @@ export function addDecisionTable(definitions: DmnElement, name: string, taken: S
   return decisionId;
 }
 
-/** Adds a decision table to the decisions of the diagram (or starts them) and opens it. */
-export async function newDecisionTable(): Promise<void> {
+/**
+ * Adds a decision table to the decisions of the diagram (or starts them), named `options.name` when given, and opens
+ * it unless `options.open` is false. Returns the id of the new decision, or null when it could not be added.
+ */
+export async function newDecisionTable(options: { name?: string; open?: boolean } = {}): Promise<string | null> {
   const store = useDmnStore.getState();
   await store.api?.flush();
   const record = loadDmn();
@@ -217,14 +220,19 @@ export async function newDecisionTable(): Promise<void> {
     const definitions = record
       ? (await parseDmn(record.xml, target)).definitions
       : emptyDefinitions(target, getActiveDiagramName());
-    const name = t('dmn.newDecision.name', { n: countDecisions(record?.xml) + 1 });
+    const name = options.name?.trim() || t('dmn.newDecision.name', { n: countDecisions(record?.xml) + 1 });
     const id = addDecisionTable(definitions, name, idsOfTree(record?.xml ?? null));
     const xml = await serializeDmn(applyDmnTarget(definitions, target));
-    if (!store.replaceXml(xml, target, id)) fail(t('dmn.save.failed'));
-    else store.openWorkspace();
+    if (!store.replaceXml(xml, target, id)) {
+      fail(t('dmn.save.failed'));
+      return null;
+    }
+    if (options.open !== false) store.openWorkspace();
+    return id;
   } catch (err) {
     recordDiagnostic('error', 'New decision table failed', messageOf(err));
     fail(t('dmn.newDecision.failed'), messageOf(err));
+    return null;
   }
 }
 

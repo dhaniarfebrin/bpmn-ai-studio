@@ -216,4 +216,37 @@ describe('DmnEditor', () => {
     act(() => modeler().stackHandlers.forEach((cb) => cb()));
     expect(useDmnStore.getState().removed).toBeNull();
   });
+
+  it('moves the references with an id that changed, and back when the change is undone', async () => {
+    const base = { ...getTemplate('leave-request', 'en'), target: 'none' as const };
+    const task = base.elements.find((e) => e.type === 'bpmn:UserTask')!;
+    const converted = { ...base, elements: base.elements.map((e) => (e.id === task.id ? { ...e, type: 'bpmn:BusinessRuleTask' as const, name: 'Check risk' } : e)) };
+    const linked = linkDecision(converted, task.id, { decisionId: 'risk' });
+    if (!linked.ok) throw new Error('link failed');
+    useAppStore.setState({ richGraph: linked.graph });
+    const reference = { $type: 'dmn:DMNElementReference', href: '#risk' };
+    const risk = { $type: 'dmn:Decision', id: 'risk', name: 'Risk' };
+    const label = {
+      $type: 'dmn:Decision',
+      id: 'label',
+      name: 'Label',
+      informationRequirement: [{ $type: 'dmn:InformationRequirement', requiredDecision: reference }],
+    };
+    await mount();
+    modeler().drgElement = [risk, label];
+    await act(async () => useDmnStore.getState().api!.open('risk'));
+    // The first change after the import takes note of the ids.
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+
+    risk.id = 'riskLevel';
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    expect(reference.href).toBe('#riskLevel');
+    // Not a deletion, so no toast although a task uses the decision.
+    expect(useDmnStore.getState().removed).toBeNull();
+
+    risk.id = 'risk';
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    expect(reference.href).toBe('#risk');
+    expect(useDmnStore.getState().removed).toBeNull();
+  });
 });

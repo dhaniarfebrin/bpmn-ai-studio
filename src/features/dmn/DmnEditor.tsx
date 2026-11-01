@@ -79,6 +79,29 @@ const decisionMap = (modeler: Modeler) =>
       .map((element) => [element.id as string, element.name ?? ''] as const),
   );
 
+/**
+ * Looks at the ids of the diagram's elements against `seen` (element -> the id it had). An id that changed, by an
+ * edit or by its undo or redo, takes the references to it along: dmn-js renames the element, not the `href`s that
+ * point at it, and undo restores the id only. Returns the ids that were replaced, and updates `seen`.
+ */
+function followIds(modeler: Modeler, seen: Map<Element, string>): Set<string> {
+  const elements = modeler.getDefinitions()?.drgElement ?? [];
+  const renamed = new Set<string>();
+  const next = new Map<Element, string>();
+  for (const element of elements) {
+    if (!element.id) continue;
+    const before = seen.get(element);
+    if (before !== undefined && before !== element.id) {
+      retargetReferences(elements, before, element.id);
+      renamed.add(before);
+    }
+    next.set(element, element.id);
+  }
+  seen.clear();
+  for (const [element, id] of next) seen.set(element, id);
+  return renamed;
+}
+
 /** Tells the store what the modeler can open and whether undo and redo have anything to do. */
 function reportState(modeler: Modeler) {
   const stack = activeStack(modeler);
@@ -103,6 +126,8 @@ export default function DmnEditor() {
   const importedRef = useRef(-1);
   // Ids and names of the decisions as last seen: a decision missing from the next look was deleted.
   const knownRef = useRef(new Map<string, string>());
+  // The id each element had when last looked at (see followIds).
+  const seenIdsRef = useRef(new Map<Element, string>());
   const [ready, setReady] = useState(false);
   const revision = useDmnStore((s) => s.revision);
 
@@ -134,10 +159,11 @@ export default function DmnEditor() {
     };
 
     // A decision deleted in the diagram while Business Rule Tasks link to it: say so and offer Undo (no rewrite).
-    const watchRemovals = (modeler: Modeler, viewer: Viewer | undefined) => {
+    const watchRemovals = (modeler: Modeler, viewer: Viewer | undefined, renamed: Set<string>) => {
       const now = decisionMap(modeler);
       const known = knownRef.current;
-      const gone = renaming ? [] : removedIds(known.keys(), now.keys());
+      // A decision whose id changed (or changed back, by undo) is not a deleted one.
+      const gone = renaming ? [] : removedIds(known.keys(), now.keys()).filter((id) => !renamed.has(id));
       knownRef.current = now;
       if (gone.length === 0) return;
       const graph = useAppStore.getState().richGraph;
@@ -157,7 +183,7 @@ export default function DmnEditor() {
     const onChange = (modeler: Modeler, viewer: Viewer) => {
       dirty = true;
       refresh();
-      watchRemovals(modeler, viewer);
+      watchRemovals(modeler, viewer, followIds(modeler, seenIdsRef.current));
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void save(), SAVE_DELAY_MS);
     };
@@ -219,6 +245,7 @@ export default function DmnEditor() {
               renaming = false;
             }
             retargetReferences(modeler.getDefinitions()?.drgElement, from, id);
+            followIds(modeler, seenIdsRef.current);
             knownRef.current = decisionMap(modeler);
             dirty = true;
             refresh();
@@ -278,6 +305,7 @@ export default function DmnEditor() {
         const focus = focusId ? modeler.getViews().find((v) => v.element.id === focusId) : undefined;
         if (focus) await modeler.open(focus);
         knownRef.current = decisionMap(modeler);
+        followIds(modeler, seenIdsRef.current);
         reportState(modeler);
       } catch (err) {
         if (!cancelled) useDmnStore.getState().setLoadError(messageOf(err));
