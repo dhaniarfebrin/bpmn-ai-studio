@@ -88,7 +88,7 @@ Also delivered for M1 before inviting testers:
 4. Undo the last AI change, then redo it.
 5. Export the diagram as PNG and paste it into a document or chat.
 
-Optional: 6. Upload a photo of a hand-drawn flow. This needs a provider with image support (OpenAI, Claude or Gemini); DeepSeek chat is text-only, so the attach button is disabled for it.
+Optional: 6. Upload a photo of a hand-drawn flow. This needs a model with image support (OpenAI, Claude, Gemini, or DeepSeek Flash per the owner decision of 2026-10-30, not yet confirmed with a live image run); the attach button is disabled for models without it, such as DeepSeek V4 Pro.
 
 ### Out of scope for M1
 
@@ -112,7 +112,7 @@ Updated 2026-10-28. The first set of defaults was replaced after the product own
 | API key for testers | **Testers bring their own key** (BYOK). No shared trial key, no server proxy, no usage caps. The trial provider moves to M2 as an option. |
 | Access to the URL | **Public**, no Cloudflare Access. Revisit if the link spreads beyond the testers. |
 | Hosting | **Cloudflare Pages from the `release` branch**; `main` stays undeployed. |
-| Image upload during the alpha | Available with providers that support images; disabled for DeepSeek chat |
+| Image upload during the alpha | Available with models that support images (see `modelCatalog.ts`); disabled for the others |
 | Feedback channel | Google Form, linked through `VITE_FEEDBACK_URL` |
 | Tester language | Indonesian UI by default for `id` browsers |
 

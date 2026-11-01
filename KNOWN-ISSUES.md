@@ -239,7 +239,7 @@ Fix direction: persist the rejection per model in `localStorage`, once a live ru
 
 ### 18. Live-provider verification of JSON mode and of the precision eval is pending — P2
 
-JSON mode is verified at the request-body level against the real AI SDK with a fake `fetch` (`src/lib/providers/jsonMode.test.ts`, `src/lib/llmTransport.jsonMode.test.ts`). No real OpenAI, DeepSeek or Gemini endpoint has accepted or rejected it yet, and the error texts the fallback matches come from recollection of the providers' messages, not from a live response. The precision eval (`eval/scenarios.json`, `eval/bases.json`) has only run as a key-free dry run, so its expected names and loose matching are untested against a real model. Both are M1 release-gate items for the product owner ([docs/MILESTONES.md](docs/MILESTONES.md), M1 §6).
+JSON mode is verified at the request-body level against the real AI SDK with a fake `fetch` (`src/lib/providers/jsonMode.test.ts`, `src/lib/llmTransport.jsonMode.test.ts`). No real OpenAI, DeepSeek or Gemini endpoint has accepted or rejected it yet, and the error texts the fallback matches come from recollection of the providers' messages, not from a live response. The precision eval (`eval/scenarios.json`, `eval/bases.json`) has run live once, on DeepSeek only (precision 10/10, corpus 4/6, per `CHANGELOG.md`); that result file was not kept, so it cannot be re-checked. Anthropic, OpenAI and Gemini have not been run live. Both are M1 release-gate items for the product owner ([docs/MILESTONES.md](docs/MILESTONES.md), M1 §6).
 
 Fix direction: run `bun run eval:live` with a key per model, smoke-test JSON mode on DeepSeek, then tune `scenarios.json` from the first results.
 
