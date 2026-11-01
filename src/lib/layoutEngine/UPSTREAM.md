@@ -56,6 +56,20 @@ Vendored copy of [bpmn-auto-layout](https://github.com/bpmn-io/bpmn-auto-layout)
     gap between pools come first, and drops spots within `EXTERNAL_LABEL_CLEARANCE` of a pool or
     lane border (all candidates when none qualifies).
 
+- F6, routing fallback (`layout/SequenceFlowRouter.js`, `layout/LayoutUtil.js`): upstream took the shortest
+  crossing-free route and, when none existed, a route that ignored the flows already routed. Now the
+  crossing-free route is kept unless it is a forward route that leaves the rows of its two shapes by more than
+  two routing margins and touches the end or a bend of another flow (`leavesSpan`, `touchesRouted`,
+  `endpointOnSegment`: a touch that `segmentsProperlyCross` does not count but that draws as a crossing and,
+  with the excursion, as a loop). In that case, and when no crossing-free route exists, the visibility search
+  takes the shortest route over length plus 100 px per crossing or touch (`visibilityRoute` takes
+  `crossingPenalty`; running on the line of a flow with a shared end counts too), so one straight crossing
+  wins over a loop and the fallback no longer ignores the other flows. Corpus: excursions 6 -> 2,
+  bends 1719 -> 1701, crossings 110 -> 109; seed 157 trades 1 crossing for 2 bends and a shape hug.
+- `layout/BranchIntent.js` (new, with `BranchIntent.d.ts`): which branch of a split is the main one, read
+  from flow names, conditions and the end events a branch reaches (English and Indonesian). Used by the
+  layout quality metrics (`mainBranchBent`, `negativeUp`).
+
 Record every later change to the engine here (what and why), and take upstream fixes by hand,
 noting the upstream tag or commit they come from.
 
