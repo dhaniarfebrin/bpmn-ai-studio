@@ -691,6 +691,15 @@
 .fw-tl {
   left: var(--edge);
 }
+/* The folded Ask AI pill (the assistant dock, z-index 20) sits under the step menu, and .bpmn-root isolates the whole
+   workspace below the dock. While the menu is open, let the workspace take part in the dock's stacking order and lift
+   it over, so the pill does not cut the first row's number. */
+.bpmn-root:has(.fw-tl .fw-menu) {
+  isolation: auto;
+}
+.fw-root:has(.fw-tl .fw-menu) {
+  z-index: 21;
+}
 .fw-tr {
   right: var(--edge);
 }
