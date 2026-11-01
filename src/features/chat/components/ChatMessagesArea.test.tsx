@@ -114,4 +114,25 @@ describe('ChatMessagesArea', () => {
     draw([{ role: 'assistant', display: 'Hi', payload: 'x' }]);
     expect(screen.queryByRole('button', { name: 'View table' })).toBeNull();
   });
+
+  it('shows the drawing status with a Skip button while a reveal plays, in place of the loading row', () => {
+    const skip = vi.fn();
+    draw([{ role: 'user', display: 'hi', payload: 'hi' }], { isLoading: true, revealStatus: 'Drawing Review…', onSkipReveal: skip });
+    expect(screen.getByTestId('reveal-status').textContent).toContain('Drawing Review…');
+    expect(screen.queryByText('Generating response...')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(skip).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the status text from screen readers but keeps the button', () => {
+    draw([], { revealStatus: 'Drawing Review…' });
+    expect(screen.getByText('Drawing Review…').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Skip' }).closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('shows the loading row, and no status row, without a reveal', () => {
+    draw([], { isLoading: true });
+    expect(screen.queryByTestId('reveal-status')).toBeNull();
+    expect(screen.getByText('Generating response...')).toBeTruthy();
+  });
 });

@@ -114,6 +114,8 @@ export function ChatWindow() {
         messages={state.messages}
         isLoading={state.isLoading}
         progress={state.progress}
+        revealStatus={state.revealStatus}
+        onSkipReveal={actions.skipReveal}
         showExamples={emptyStart && !state.isLoading}
         onPickOption={(prompt, option) => void actions.pickOption(prompt, option, focusInput)}
         onPickExample={(text) => {
