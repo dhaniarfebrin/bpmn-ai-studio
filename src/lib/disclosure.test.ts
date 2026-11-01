@@ -33,6 +33,37 @@ describe('scrubInternal', () => {
     );
   });
 
+  it('replaces the decision tags, in square brackets only', () => {
+    expect(scrubInternal('From [DMN], [VARIABLES], [ problems ], ［Decisions］ and [CONTEXT] I read it.').text).toBe(
+      'From the decisions, the process variables, the checks, the decisions and the screen I read it.',
+    );
+    for (const text of ['Decision Model and Notation (DMN) is a standard.', 'Fix the (problems) and the (decisions) you meet.', 'A DMN table has variables.']) {
+      expect(scrubInternal(text).text).toBe(text);
+    }
+  });
+
+  it('turns the decision steps tag into words', () => {
+    expect(scrubInternal('I used [DECISION STEPS] and [ decision  steps ].').text).toBe('I used the decisions and the decisions.');
+  });
+
+  it('replaces op names and their fields with plain words', () => {
+    expect(scrubInternal('I used addRule, updateRule and setHitPolicy; see decisionId, requiredId and hitPolicy.').text).toBe(
+      'I used add rule, update rule and set hit policy; see decision, required item and hit policy.',
+    );
+    expect(scrubInternal('removeInputData then addRequirement and moveRule').text).toBe('remove input data then add requirement and move rule');
+    expect(scrubInternal('addRule').hits).toEqual(['addRule']);
+  });
+
+  it('leaves ordinary words about rules and decisions alone', () => {
+    for (const text of ['Add a rule, update the rule, remove the input and set the hit policy.', 'The decision has an input, an output and a rule.', 'clarify and unsupported are plain words']) {
+      expect(scrubInternal(text).text).toBe(text);
+    }
+  });
+
+  it('keeps an op word that is part of a decision name', () => {
+    expect(scrubInternal('The decision addRule check says no.', ['addRule check']).text).toBe('The decision addRule check says no.');
+  });
+
   it('replaces field names with plain words', () => {
     const out = scrubInternal('Set laneId, subprocessId, attachedTo, editHistory and originalPrompt; see attributes.custom.');
     expect(out.text).toBe(

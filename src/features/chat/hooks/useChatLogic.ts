@@ -11,14 +11,19 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { getActiveDiagramName, onTabStale } from '@/lib/workspace';
 import { isFormsWriteBlocked, loadForms } from '@/lib/forms/formStorage';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { useDmnStore } from '@/features/dmn/dmnStore';
+import { dmnChips } from '@/features/dmn/dmnChips';
+import type { DmnSelected } from '@/features/dmn/dmnStore';
+import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
-import { clarifyPayload } from '../conversationContext';
+import { clarifyPayload, conversationLines } from '../conversationContext';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
+import { readDecisions } from '../submit/readDecisions';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 import type { CanvasSync, SubmitContext } from '../submit/types';
 import { useConfirmation } from './useConfirmation';
@@ -26,6 +31,7 @@ import { useSnapshots } from './useSnapshots';
 import { useBpmnImport } from './useBpmnImport';
 import { useTidyLayout } from './useTidyLayout';
 import { useTargetChange } from './useTargetChange';
+import { useGraphPatch } from './useGraphPatch';
 import { useElapsedProgress } from './useElapsedProgress';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
@@ -91,6 +97,7 @@ export function useChatLogic() {
     ensureModelerTarget,
     setTargetChanger,
     setPlaceholderSyncer,
+    setGraphPatcher,
   } = useBpmnModeler();
   const applied = useAppliedCanvas();
   const canvasSelection = useCanvasSelectionList();
@@ -100,8 +107,31 @@ export function useChatLogic() {
   const provider = useAppStore((state) => state.provider);
   const richGraph = useAppStore((state) => state.richGraph);
   const resetEpoch = useAppStore((state) => state.resetEpoch);
+  // While the Decisions workspace is open the canvas is out of sight: the chips are what the user picked in dmn-js.
+  const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
+  const dmnSelected = useDmnStore((state) => state.selected);
   // What the composer shows as chips: the canvas selection, named as the user sees it.
-  const selectedChips = useMemo(() => selectionChips(canvasSelection, richGraph), [canvasSelection, richGraph]);
+  const selectedChips = useMemo(
+    () => (dmnWorkspaceOpen ? dmnChips(dmnSelected) : selectionChips(canvasSelection, richGraph)),
+    [dmnWorkspaceOpen, dmnSelected, canvasSelection, richGraph],
+  );
+  // The decision open in the workspace stands in for a pick: "add a rule for VIP" needs no selection. It is shown as a
+  // hint in the composer, not as a chip, and the chat history does not list it as a selection.
+  const dmnViews = useDmnStore((state) => state.views);
+  const dmnActiveId = useDmnStore((state) => state.activeId);
+  const openDecision = useMemo((): DmnSelected | null => {
+    if (!dmnWorkspaceOpen || dmnSelected.length > 0) return null;
+    const view = dmnViews.find((item) => item.id === dmnActiveId && (item.type === 'decisionTable' || item.type === 'literalExpression'));
+    return view ? { id: view.id, kind: 'decision', name: view.name } : null;
+  }, [dmnWorkspaceOpen, dmnSelected, dmnViews, dmnActiveId]);
+  const contextHint = openDecision ? openDecision.name.trim() || t('dmn.chip.unnamed') : undefined;
+  const deselect = useCallback(
+    (id: string) => {
+      if (dmnWorkspaceOpen) useDmnStore.getState().api?.deselect(id);
+      else selectionActions.deselect(id);
+    },
+    [dmnWorkspaceOpen, selectionActions],
+  );
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
   const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
@@ -197,6 +227,7 @@ export function useChatLogic() {
     notifyCompletion,
     setRenderError,
   });
+  useGraphPatch({ getModeler, setGraphPatcher, applied, replaceDiagram });
   useTidyLayout({
     getModeler,
     setLayoutTidier,
@@ -208,8 +239,12 @@ export function useChatLogic() {
     setRenderError,
   });
 
-  // `text` sends a picked clarify option instead of the input box (no image).
-  const onSubmit = async (onFocusInput?: () => void, text?: string) => {
+  // The offer card's retry runs the latest submit, not the one of the render that made the card.
+  const onSubmitRef = useRef<typeof onSubmit | null>(null);
+
+  // `text` sends a picked clarify option instead of the input box (no image). `decisionSteps` is the offer card's
+  // retry: those decisions are written, with no router call and no diagram edit.
+  const onSubmit = async (onFocusInput?: () => void, text?: string, decisionSteps?: RouteDecision[]) => {
     const image = text === undefined ? attachment : null;
     const prompt = (text ?? input).trim();
     // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
@@ -222,8 +257,13 @@ export function useChatLogic() {
     }
 
     // Taken before any await: the canvas stays clickable while a request runs. An image replaces the diagram, so it sends none.
-    const picked = image ? [] : canvasSelection;
-    const pickedLabels = selectionChips(picked, richGraph).map((chip) => chip.label);
+    const dmnExplicit = image || !dmnWorkspaceOpen ? [] : dmnSelected;
+    const dmnPicked = dmnExplicit.length > 0 || image || !openDecision ? dmnExplicit : [openDecision];
+    const picked = image || dmnWorkspaceOpen ? [] : canvasSelection;
+    const pickedLabels =
+      dmnExplicit.length > 0
+        ? dmnChips(dmnExplicit).map((chip) => chip.label)
+        : selectionChips(picked, richGraph).map((chip) => chip.label);
     const shown = image ? `${prompt} ${t('chat.imageTag', { name: image.name })}`.trim() : prompt;
     const userMessage: ChatMessage = {
       role: 'user',
@@ -238,6 +278,7 @@ export function useChatLogic() {
     setRenderError(null);
     setBlockedMessage(null);
     setCompletion(null);
+    useDmnStore.getState().setOffer(null);
     clearHighlight();
     // What the Issues popover shows now; the line below clears it, and the answer may need to explain it.
     const shownWarnings = useAppStore.getState().bpmnImportWarnings;
@@ -294,7 +335,10 @@ export function useChatLogic() {
         forms: { ...loadForms(), newer: isFormsWriteBlocked() },
         reviewIds: useFormsStore.getState().review?.order ?? [],
       };
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen });
+      // The image path replaces the diagram and never touches decisions.
+      const decisions = image ? undefined : await readDecisions(baseGraph, dmnPicked, screen.forms.forms, screen.diagramName);
+      if (controller.signal.aborted) return;
+      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps });
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -316,6 +360,19 @@ export function useChatLogic() {
       if (outcome.kind === 'answer') {
         say(outcome.text);
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
+        return;
+      }
+      if (outcome.kind === 'decisions') {
+        // Only a request about decisions needs these: they load with it, not with the page.
+        const { applyDecisions } = await import('../submit/applyDecisions');
+        const decisionsOutcome = await applyDecisions(ctx, {
+          outcome,
+          baseXml: decisions?.xml ?? null,
+          target: decisions?.target ?? 'none',
+          graph: baseGraph,
+          replaceDiagram,
+        });
+        if (decisionsOutcome.kind === 'failed') fail(decisionsOutcome.renderError);
         return;
       }
       // `image` is always set here; if it were not, the result falls through to applyResult.
@@ -351,6 +408,26 @@ export function useChatLogic() {
       if (applyOutcome.kind === 'applied' && outcome.kind === 'graph' && outcome.frozen) {
         // The freeze guard kept drift out; say so on the reply just posted.
         appendToReply(t('chat.frozenNote', { count: outcome.frozen }), ' ');
+      }
+      // "both": the diagram is stored, now its decisions. A failure here keeps the diagram and offers the decisions again.
+      if ((applyOutcome.kind === 'applied' || applyOutcome.kind === 'no-change') && outcome.kind === 'graph' && outcome.chain && decisions) {
+        const { runDecisionChain, stepNames } = await import('../submit/chainDecisions');
+        await runDecisionChain(ctx, {
+          prompt,
+          steps: outcome.chain,
+          history: conversationLines(messages, prompt),
+          decisions,
+          replaceDiagram,
+          offer: (steps) =>
+            useDmnStore.getState().setOffer({
+              steps,
+              run: () => {
+                useDmnStore.getState().setOffer(null);
+                void onSubmitRef.current?.(undefined, t('dmn.offer.prompt', { names: stepNames(steps) }), steps);
+              },
+            }),
+        });
+        if (controller.signal.aborted) return;
       }
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.
@@ -388,6 +465,10 @@ export function useChatLogic() {
     }
   };
 
+  useEffect(() => {
+    onSubmitRef.current = onSubmit;
+  });
+
   const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
     onSubmit(onFocusInput, `${prompt} — ${option}`);
 
@@ -409,6 +490,7 @@ export function useChatLogic() {
       progress,
       attachment,
       selection: selectedChips,
+      contextHint,
       vision,
       confirmRequest,
       isConfigured,
@@ -424,7 +506,7 @@ export function useChatLogic() {
       setInput,
       attachImage,
       removeAttachment,
-      deselect: selectionActions.deselect,
+      deselect,
       setSelectedModel,
       setError,
       setRenderError,

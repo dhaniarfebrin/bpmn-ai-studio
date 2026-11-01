@@ -8,6 +8,7 @@ vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
     setLayoutTidier: vi.fn(),
     setTargetChanger: vi.fn(),
     setPlaceholderSyncer: vi.fn(),
+    setGraphPatcher: vi.fn(),
   }),
 }));
 

@@ -102,14 +102,21 @@ export type TargetSwitchBlock = 'engine-to-engine' | 'has-engine-data';
  * - plain -> Camunda 7 or 8: always allowed.
  * - Camunda 7 <-> Camunda 8: never (nothing converts the settings).
  * - Camunda -> plain: only while the diagram holds no engine settings, else they would be lost.
+ *   That includes the decision link of a Business Rule Task (`camunda:decisionRef`,
+ *   `zeebe:calledDecision`: the result variable and mapping would not survive the move to the plain
+ *   `studio:decisionRef`) and, with `dmnHasEngineData`, the settings of the diagram's decisions.
  *   The caller passes the graph without the placeholders the app filled in itself (those leave
  *   with the target).
  */
-export function targetSwitchBlock(graph: RichGraph | null, to: ExecutionTarget): TargetSwitchBlock | null {
+export function targetSwitchBlock(
+  graph: RichGraph | null,
+  to: ExecutionTarget,
+  dmnHasEngineData = false,
+): TargetSwitchBlock | null {
   const from = graphTarget(graph);
   if (from === to || from === 'none') return null;
   if (to !== 'none') return 'engine-to-engine';
-  return graph && hasEngineData(graph) ? 'has-engine-data' : null;
+  return (graph && hasEngineData(graph)) || dmnHasEngineData ? 'has-engine-data' : null;
 }
 
 /**

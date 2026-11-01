@@ -63,6 +63,103 @@ function formsReply(user) {
   };
 }
 
+// The decisions named in `[DECISION STEPS]`, one per line: `- "Name"` or `- "Name" (task id: X)`.
+function decisionSteps(user) {
+  const at = user.indexOf('[DECISION STEPS]\n');
+  if (at < 0) return [];
+  const block = user.slice(at + 17).split('\n\n')[0];
+  return [...block.matchAll(/^- "(.+?)"(?: \(task id: (.+?)\))?$/gm)].map((match) => ({ name: match[1], taskId: match[2] }));
+}
+
+// DMN: ops for the `[DMN]` view the message carries, picked by what `[REQ]` and `[SELECTION]` say. Markers in the request:
+// `mock-dmn-clarify` asks a question, `mock-dmn-unsupported` refuses, `mock-dmn-bad` first points a row that does not exist
+// and, once the message holds `[PROBLEMS]`, answers well. A selected decision, row or column plus "rename", "change",
+// "update" or "make" edits it; a selected decision plus "add ... rule" adds a row. Anything else adds a table named after `called 'X'`, else "Approval level".
+function dmnReply(user) {
+  const at = user.lastIndexOf('[REQ]\n');
+  const request = at >= 0 ? user.slice(at + 6) : user;
+  let view = { decisions: [] };
+  try { view = JSON.parse(user.match(/^\[DMN\]\n(.+)$/m)?.[1] ?? '{}'); } catch { /* an empty view */ }
+  const selected = [...user.matchAll(/^- (decision|inputData|rule|input|output) (\S+) (?:"[^"]*")?(?: of decision (\S+))?/gm)]
+    .map((match) => ({ kind: match[1], id: match[2], decisionId: match[3] }));
+  const outputsOf = (decisionId) => view.decisions?.find((decision) => decision.id === decisionId)?.table?.outputs?.length ?? 1;
+
+  if (request.includes('mock-dmn-clarify')) {
+    return { ops: [{ op: 'clarify', question: 'Which amount limit should the decision use?', options: ['1000', '5000'] }], summary: '' };
+  }
+  if (request.includes('mock-dmn-unsupported')) {
+    return { ops: [{ op: 'unsupported', reason: 'Decision services cannot be made here.' }], summary: '' };
+  }
+  if (request.includes('mock-dmn-bad') && !user.includes('[PROBLEMS]')) {
+    return { ops: [{ op: 'updateRule', id: 'Rule_missing', then: ['"x"'] }], summary: 'Changed a row.' };
+  }
+  const pick = (kind) => selected.find((item) => item.kind === kind);
+  const rule = pick('rule');
+  const column = pick('input') ?? pick('output');
+  const decision = pick('decision');
+  if (rule && /\b(change|update|set|make)\b/i.test(request)) {
+    const then = Array.from({ length: outputsOf(rule.decisionId) }, () => '"manual review"');
+    return { ops: [{ op: 'updateRule', id: rule.id, then }], summary: 'Changed the selected row.' };
+  }
+  if (decision && /\badd\b.*\brule\b/i.test(request)) {
+    const table = view.decisions?.find((item) => item.id === decision.id)?.table;
+    return {
+      ops: [{
+        op: 'addRule',
+        decisionId: decision.id,
+        when: (table?.inputs ?? []).map(() => '-'),
+        then: (table?.outputs ?? [{}]).map(() => '"vip"'),
+      }],
+      summary: 'Added a rule to the decision.',
+    };
+  }
+  if (column && /\b(rename|label)\b/i.test(request)) {
+    return { ops: [{ op: column.kind === 'input' ? 'updateInput' : 'updateOutput', id: column.id, label: 'Renamed column' }], summary: 'Renamed the selected column.' };
+  }
+  if (decision && /\brename\b/i.test(request)) {
+    const name = request.match(/\bto ['"]?([^'"\n]+)/i)?.[1]?.trim() || 'Renamed decision';
+    return { ops: [{ op: 'renameDecision', id: decision.id, name }], summary: `Renamed the decision to ${name}.` };
+  }
+  // The chain of "both" and the offer card's retry name the decisions in quotes on the first line of the request.
+  const listed = request.match(/^(?:Write these decisions as decision tables|Create decision tables for): *(.*)$/m)?.[1];
+  const names = listed ? [...listed.matchAll(/"([^"]+)"/g)].map((match) => match[1]) : [];
+  if (names.length === 0) names.push(request.match(/called ['"]([^'"]+)['"]/)?.[1] ?? 'Approval level');
+  return {
+    ops: names.map((name) => ({
+      op: 'addDecision',
+      name,
+      table: {
+        hitPolicy: 'UNIQUE',
+        inputs: [{ label: 'Amount', expr: 'amount', type: 'number' }],
+        outputs: [{ label: 'Approval', name: 'approval', type: 'string' }],
+        rules: [
+          { when: ['< 1000'], then: ['"auto"'] },
+          { when: ['[1000..10000]'], then: ['"manager"'] },
+          { when: ['> 10000'], then: ['"director"'] },
+        ],
+      },
+    })),
+    summary: names.length === 1 ? `Added the ${names[0]} decision.` : `Added ${names.length} decisions.`,
+  };
+}
+
+// The router: `intent` is "talk" for a question or an explain request, else "modify"; `kind` is "dmn" when the request or the
+// open Decisions workspace is about decisions. Markers: `mock-both` answers "both", `mock-bpmn` answers "bpmn" even in the
+// workspace, `mock-route-garbage` answers text that is not JSON (the app falls back to its old path).
+function routeReply(user) {
+  const at = user.lastIndexOf('[REQUEST]\n');
+  const request = at >= 0 ? user.slice(at + 10) : user;
+  if (request.includes('mock-route-garbage')) return 'not json at all';
+  const talk = /\?|\b(explain|what|why|how|jelaskan|apa)\b/i.test(request) || /\bforms?\b/i.test(request);
+  const workspaceOpen = user.includes('Decisions workspace: open');
+  let kind = 'bpmn';
+  if (request.includes('mock-both')) kind = 'both';
+  else if (!request.includes('mock-bpmn') && (workspaceOpen || /\b(dmn|decisions?|decision tables?|rules?|rows?|columns?|tabel keputusan|aturan)\b/i.test(request))) kind = 'dmn';
+  // `both` names the decisions the request puts in quotes ("Credit risk"), as the router prompt asks.
+  const decisions = kind === 'both' ? [...request.matchAll(/"([^"]+)"/g)].slice(0, 3).map((match) => ({ name: match[1] })) : [];
+  return { intent: talk ? 'talk' : 'modify', kind, decisions };
+}
+
 async function sendSlow(res, content) {
   res.writeHead(200, {
     'content-type': 'text/event-stream',
@@ -103,6 +200,8 @@ function seenFor(ns) {
 
 function kindOf(system) {
   if (system.includes('You design the data-entry forms')) return 'forms';
+  if (system.includes('You design DMN decisions')) return 'dmn';
+  if (system.includes('route a modeling request')) return 'route';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
   if (system.includes('repair a BPMN RichGraph')) return 'repair';
@@ -397,6 +496,15 @@ const server = http.createServer(async (req, res) => {
     else send(res, reply);
     return;
   }
+  if (kind === 'dmn') {
+    send(res, JSON.stringify(dmnReply(user)));
+    return;
+  }
+  if (kind === 'route') {
+    const reply = routeReply(user);
+    send(res, typeof reply === 'string' ? reply : JSON.stringify(reply));
+    return;
+  }
   if (system.includes('classify a user request')) {
     // A request about a form is "talk", as the router prompt says.
     const at = user.lastIndexOf('[REQUEST]\n');
@@ -405,6 +513,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
+    // `mock-product-echo`: say what the product facts in the system prompt say about DMN, so a test sees they reached the model.
+    if (user.includes('mock-product-echo')) {
+      send(res, /DMN decision tables are available/.test(system)
+        ? 'DMN decision tables are available in the app. (from the product facts)'
+        : 'DMN is not available in the app. (from the product facts)');
+      return;
+    }
     // `mock-forms-echo`: answer from the [FORMS] block only, and name the block, so a test sees what reached the model
     // and that the disclosure filter turns the tag into words.
     if (user.includes('mock-forms-echo')) {
@@ -415,6 +530,18 @@ const server = http.createServer(async (req, res) => {
       send(res, labels.length > 0
         ? `The form asks: ${labels.join('; ')}. Summary: ${summary} (from [FORMS])`
         : `No fields listed. Summary: ${summary} (from [FORMS])`);
+      return;
+    }
+    // `mock-decisions-echo`: answer from the [DECISIONS] block only, and name the block, so a test sees what reached the model.
+    if (user.includes('mock-decisions-echo')) {
+      const at = user.indexOf('\n\n[DECISIONS]\n');
+      const block = at < 0 ? '' : user.slice(at, user.indexOf('\n\n[QUESTION]'));
+      const names = [...block.matchAll(/^- "(.+?)":/gm)].map((match) => match[1]);
+      const rules = [...block.matchAll(/^\d+\. when .+$/gm)].map((match) => match[0]);
+      const selected = block.split('\n').find((line) => line.startsWith('Selected in the Decisions workspace')) ?? 'none';
+      send(res, names.length > 0
+        ? `Decisions: ${names.join('; ')}. Rules: ${rules.join(' / ') || 'not listed'}. ${selected} (from [DECISIONS])`
+        : 'No decisions listed (from [DECISIONS])');
       return;
     }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');
@@ -441,6 +568,14 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
     };
+    // "both": one Business Rule Task for each decision named in [DECISION STEPS], before the work task.
+    const steps = decisionSteps(user);
+    if (steps.length > 0) {
+      const tasks = steps.map((step, index) => ({ id: step.taskId ?? `brt_${index + 1}`, type: 'bpmn:BusinessRuleTask', name: step.name }));
+      generated.elements.splice(1, 0, ...tasks);
+      const order = ['start', ...tasks.map((task) => task.id), 'task', 'end'];
+      generated.flows = order.slice(1).map((to, index) => ({ id: `flow_${index + 1}`, from: order[index], to, kind: 'sequence' }));
+    }
     // A message named like the User Task: the app gives the task another id (`task_2`) and must keep the diagram and its forms agreeing on it.
     if (user.includes('mock-id-collide')) generated.messages = [{ id: 'task', name: 'Work request' }];
     // A send task that points at a message the model never listed: the app creates the message and keeps the link.

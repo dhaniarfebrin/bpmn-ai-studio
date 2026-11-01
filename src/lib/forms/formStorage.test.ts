@@ -326,7 +326,9 @@ describe('form snapshots', () => {
 
 describe('workspace integration', () => {
   it('registers both form keys, appended after the existing ones', () => {
-    expect(SCOPED_BASE_KEYS.slice(-2)).toEqual([FORMS_KEY_V1, FORM_SNAPSHOT_KEY_V1]);
+    const at = SCOPED_BASE_KEYS.indexOf(FORMS_KEY_V1);
+    expect(at).toBeGreaterThanOrEqual(6);
+    expect(SCOPED_BASE_KEYS.slice(at, at + 2)).toEqual([FORMS_KEY_V1, FORM_SNAPSHOT_KEY_V1]);
     expect(SCOPED_BASE_KEYS.slice(0, 5)[0]).toBe('bpmn-studio.richGraph.v1');
   });
 

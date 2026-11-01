@@ -1,5 +1,5 @@
-// ponytail: localStorage is the only adapter. Before DMN lands, add an IndexedDB adapter behind this
-// same port (async reads need a loader step at boot) and move graph/snapshot data there.
+// ponytail: localStorage is the only adapter. When quota warnings appear, add an IndexedDB adapter behind
+// this same port (async reads need a loader step at boot) and move graph/snapshot data there.
 export interface StoragePort {
   get(key: string): string | null;
   /** Throws when the quota is exceeded or the store is blocked. */

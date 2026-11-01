@@ -50,7 +50,7 @@ describe('screenBlock', () => {
       [
         '[SCREEN]',
         'Diagram name: "Untitled diagram". Engine: none (plain BPMN).',
-        'UI language: English. On-screen names: Properties, Form, Open form, Generate with AI, Regenerate with AI, Walk through, Keep as it is, Undo last AI forms',
+        'UI language: English. On-screen names: Properties, Form, Open form, Generate with AI, Regenerate with AI, Walk through, Keep as it is, Undo last AI forms, Decisions, Decision, Undo AI change',
       ].join('\n')
     );
   });

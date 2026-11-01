@@ -100,6 +100,8 @@ The rest of this README is for developers.
 - **Persisted chat** — the last 50 messages survive a reload; the recent conversation (your requests, the assistant's replies and questions, whether an edit was applied or declined; about 2,000 characters, newest first) is also sent to the model as `[HISTORY]`, so follow-ups such as "add that" or "undo that" have context; the current diagram always stays the source of truth
 - **Selection as context** — select one or more steps, flows, lanes or pools on the canvas and they appear as chips above the prompt box; "rename this", "add an approval after this" or "what does this step do?" then target exactly those items (the model gets them as `[SELECTION]`: kind, id and name, nothing else). The X on a chip deselects the item on the canvas, and an applied edit clears the selection
 - **Screen context for answers** — a question to the assistant also carries what you see around the diagram, built by code and sent to the answer call only (`[SCREEN]`: diagram name, engine, the temporary placeholders the app filled in, the warnings of the Issues list, the interface language and the names of the buttons; `[FORMS]`: every User Task with its form and status, and the fields of the selected or named task). The assistant reads forms but cannot create or change them in chat yet: it points to the **Form** tab, **Generate with AI** and **Open form**. Engine settings (assignee, job type, listeners) are not sent; it points to the Properties panel and treats placeholders as placeholders. Field variable names are shown only when you ask
+- **Decisions (DMN)** — the **Decisions** button in the top bar opens a second workspace on the same canvas for decision tables, expressions and the DRD, edited with dmn-js (the bpmn.io watermark stays visible). Decisions live per diagram in the browser (and in the JSON backup), follow the diagram's engine (None, Camunda 7 or Camunda 8: platform attributes, the Camunda 7 history time to live, per-engine warnings) and are imported and exported as `.dmn` (DMN 1.1 and 1.2 files are migrated to 1.3). A Business Rule Task has a **Decision** tab in the Properties panel that picks or creates the decision it calls (`camunda:decisionRef`, `zeebe:calledDecision`, or the neutral `studio:decisionRef` without an engine). Validation (ids, FEEL syntax with `@bpmn-io/feel-lint`, engine rules) feeds the Issues list in the language of the screen; `bun run validate:dmn <dir>` runs the same checks on files. Nothing is deployed
+- **Decisions from the chat** — a request that gives rules, bands or DMN words ("tabel keputusan kredit: skor di bawah 600 ditolak ...") is routed by one extra router call (a code gate decides first, so plain diagram requests cost nothing extra; three `if ... then` clauses or two numeric bands with a condition open it) to the diagram, the decisions or both. Decision changes are typed ops (add or change rows, columns, hit policy, expressions) applied headless, checked (FEEL, column counts) and corrected once if they fail; the file is written only when everything applies, with **Undo AI change** in the Decisions workspace. Selecting a decision, row or column in the workspace gives the assistant "this row" as context (`[SELECTION]`), and questions are answered from a `[DECISIONS]` block. A request for a process and the decisions behind it is two commits: the diagram first (one Business Rule Task per decision), then the tables and their links; if the second fails the process stays and a card offers to create the tables
 - **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
 - **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
@@ -331,6 +333,7 @@ eval/                              # key-gated live evaluation (bun run eval:liv
   bases.json                       # fixed base graph per locale for the scenarios
   precision.ts                     # scoring (compliance, precision), scenario runner, results table
   live.eval.test.ts                # corpus and precision suites, key-gated; dry run without a key
+  dmn.json, dmn.ts, dmn.eval.test.ts  # live DMN suites: decision change, router, "both" chain (see eval/README.md); routing.json holds the router prompts
   README.md                        # how to run per model and read eval/results/
 docs/
   AGENT-ARCHITECTURE.md            # layer model, deployment tiers, component status
@@ -343,7 +346,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 334 tests in 51 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 351 tests in 54 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -362,6 +365,8 @@ e2e/
   clarify.spec.ts                 # ambiguous request asks which pool, a picked option applies, old chips are inert
   selection-context.spec.ts       # canvas selection as chips, "rename this" targets the selected step, the chip X deselects
   chat-forms-context.spec.ts      # the assistant lists the fields of the selected task from its stored form; a form request changes nothing
+  dmn-chat.spec.ts                # decision requests through the router: table created, row edited from a chip, decision questions, router failure falls back
+  dmn-both.spec.ts                # process plus decisions in two commits, offer card when the second fails
   templates.spec.ts               # template loads without a key, two-pool template, double click loads once
   app-render-draft.spec.ts        # an AI render never becomes a manual draft
   differential.spec.ts            # incremental vs full path: built-in scenarios plus every regression fixture

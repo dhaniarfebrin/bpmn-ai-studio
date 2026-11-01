@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:camunda="http://camunda.org/schema/1.0/dmn" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="Definitions_2" name="SpikeNoDi" namespace="http://example.org/dmn">
+  <inputData id="InputData_age" name="Age" />
+  <inputData id="InputData_income" name="Income" />
+  <decision id="Decision_risk" name="Risk">
+    <informationRequirement id="IR_1">
+      <requiredInput href="#InputData_age" />
+    </informationRequirement>
+    <informationRequirement id="IR_2">
+      <requiredInput href="#InputData_income" />
+    </informationRequirement>
+    <decisionTable id="DecisionTable_risk" hitPolicy="FIRST">
+      <input id="Input_1" label="Age">
+        <inputExpression id="IE_1" typeRef="number">
+          <text>Age</text>
+        </inputExpression>
+      </input>
+      <input id="Input_2" label="Income">
+        <inputExpression id="IE_2" typeRef="number">
+          <text>Income</text>
+        </inputExpression>
+      </input>
+      <output id="Output_1" label="Risk" name="risk" typeRef="string" />
+      <rule id="Rule_1">
+        <inputEntry id="IE_1_1">
+          <text>&lt; 31</text>
+        </inputEntry>
+        <inputEntry id="IE_1_2">
+          <text>&lt; 1000</text>
+        </inputEntry>
+        <outputEntry id="OE_1_1">
+          <text>"high"</text>
+        </outputEntry>
+      </rule>
+      <rule id="Rule_2">
+        <inputEntry id="IE_2_1">
+          <text>&gt;= 25</text>
+        </inputEntry>
+        <inputEntry id="IE_2_2">
+          <text></text>
+        </inputEntry>
+        <outputEntry id="OE_2_1">
+          <text>"low"</text>
+        </outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <decision id="Decision_label" name="Label">
+    <informationRequirement id="IR_3">
+      <requiredDecision href="#Decision_risk" />
+    </informationRequirement>
+    <knowledgeRequirement id="KR_1">
+      <requiredKnowledge href="#BKM_fmt" />
+    </knowledgeRequirement>
+    <literalExpression id="LE_1" typeRef="string">
+      <text>if Risk = "high" then "Reject" else "Accept"</text>
+    </literalExpression>
+  </decision>
+  <businessKnowledgeModel id="BKM_fmt" name="fmt">
+    <encapsulatedLogic id="FD_1">
+      <formalParameter id="FP_1" name="x" typeRef="string" />
+      <literalExpression id="LE_2">
+        <text>upper case(x)</text>
+      </literalExpression>
+    </encapsulatedLogic>
+  </businessKnowledgeModel>
+</definitions>

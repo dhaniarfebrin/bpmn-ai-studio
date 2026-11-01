@@ -619,6 +619,21 @@ export interface PlaceholderItem {
   kinds: string[];
 }
 
+// `implementation[.field]` token: the value it stands for is still the placeholder. Needs the element only.
+function implementationTokenActive(target: Engine, ext: Ext | undefined, field: string | undefined): boolean {
+  if (field === 'topic') {
+    return propOf(ext, 'camunda:topic') === PLACEHOLDER.c7.topic || nestedProp(ext, 'camunda:topic') === PLACEHOLDER.c7.topic;
+  }
+  if (field === 'decisionId') return extensionOf(ext, 'zeebe:CalledDecision')?.decisionId === PLACEHOLDER.c8.decisionId;
+  if (field === 'resultVariable') {
+    return extensionOf(ext, 'zeebe:CalledDecision')?.resultVariable === PLACEHOLDER.c8.scriptResult;
+  }
+  return target === 'c7'
+    ? propOf(ext, 'camunda:expression') === PLACEHOLDER.c7.expression ||
+        nestedProp(ext, 'camunda:expression') === PLACEHOLDER.c7.expression
+    : extensionOf(ext, 'zeebe:TaskDefinition')?.type === PLACEHOLDER.c8.jobType;
+}
+
 function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement, token: string): boolean {
   const { ext } = element;
   const [head, arg, name, code] = token.split(':');
@@ -630,17 +645,7 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
   }
   switch (kind) {
     case 'implementation':
-      if (field === 'topic') {
-        return propOf(ext, 'camunda:topic') === PLACEHOLDER.c7.topic || nestedProp(ext, 'camunda:topic') === PLACEHOLDER.c7.topic;
-      }
-      if (field === 'decisionId') return extensionOf(ext, 'zeebe:CalledDecision')?.decisionId === PLACEHOLDER.c8.decisionId;
-      if (field === 'resultVariable') {
-        return extensionOf(ext, 'zeebe:CalledDecision')?.resultVariable === PLACEHOLDER.c8.scriptResult;
-      }
-      return target === 'c7'
-        ? propOf(ext, 'camunda:expression') === PLACEHOLDER.c7.expression ||
-            nestedProp(ext, 'camunda:expression') === PLACEHOLDER.c7.expression
-        : extensionOf(ext, 'zeebe:TaskDefinition')?.type === PLACEHOLDER.c8.jobType;
+      return implementationTokenActive(target, ext, field);
     case 'script':
       if (field === 'expression') return extensionOf(ext, 'zeebe:Script')?.expression === PLACEHOLDER.c8.script;
       if (field === 'resultVariable') return extensionOf(ext, 'zeebe:Script')?.resultVariable === PLACEHOLDER.c8.scriptResult;
@@ -806,3 +811,86 @@ export function stripPlaceholders(source: RichGraph): RichGraph {
   for (const pool of work.graph.pools ?? []) if (!pool.processExt) delete pool.processExt;
   return JSON.stringify(work.graph) === before ? source : work.graph;
 }
+
+// ---- the implementation of a Business Rule Task, for the decision link ------------------------
+
+const C7_USER_IMPLEMENTATION_PROPS = C7_IMPLEMENTATION_PROPS.filter((name) => name !== 'camunda:decisionRef');
+
+const isImplementationToken = (token: string): boolean => token.split(':')[0].split('.')[0] === 'implementation';
+
+// Live `implementation*` tokens of an element: what the app filled in and nobody replaced.
+function liveImplementationTokens(ext: Ext | undefined, target: Engine): string[] {
+  return tokensOf(ext, target)
+    .filter(isImplementationToken)
+    .filter((token) => implementationTokenActive(target, ext, token.split(':')[0].split('.')[1]));
+}
+
+/** Whether the Camunda 8 called decision of the element still holds the decision id the app filled in. */
+export const hasPlaceholderDecisionId = (element: RichGraphElement): boolean =>
+  liveImplementationTokens(element.ext, 'c8').includes('implementation.decisionId');
+
+/**
+ * Whether the element has an implementation of its own other than a decision link: a Camunda 7
+ * class, expression, delegate expression, type, topic or connector, or a Camunda 8 job (task
+ * definition) with a value. What the app filled in as a placeholder does not count; neither does a
+ * blank attribute.
+ */
+export function hasUserImplementation(element: RichGraphElement, target: ExecutionTarget): boolean {
+  if (target === 'none') return false;
+  const { ext } = element;
+  const live = liveImplementationTokens(ext, target);
+  if (target === 'c7') {
+    if (extensionOf(ext, 'camunda:Connector') !== undefined) return true;
+    return C7_USER_IMPLEMENTATION_PROPS.some((name) => {
+      const value = propOf(ext, name);
+      if (isBlank(value)) return false;
+      if (name === 'camunda:expression' && live.includes('implementation')) return value !== PLACEHOLDER.c7.expression;
+      if (name === 'camunda:topic' && live.includes('implementation.topic')) return value !== PLACEHOLDER.c7.topic;
+      return true;
+    });
+  }
+  const job = extensionOf(ext, 'zeebe:TaskDefinition');
+  if (!job) return false;
+  const ownType = live.includes('implementation') || live.includes('implementation.type');
+  return Object.entries(job).some(([field, value]) => {
+    if (field === '$type' || isBlank(value)) return false;
+    return !(field === 'type' && ownType && value === PLACEHOLDER.c8.jobType);
+  });
+}
+
+/**
+ * `graph` with the implementation of the element taken out so a decision link can stand in its
+ * place: the placeholders the app filled in (their tokens too, including the ones on a called
+ * decision the link is about to overwrite) and blank leftovers. An implementation of the user's own
+ * (`hasUserImplementation`) goes only when `includeUser` is true. The link itself (`camunda:decisionRef`
+ * and its companions, `zeebe:CalledDecision`) and every other token stay.
+ */
+export function releaseImplementation(graph: RichGraph, elementId: string, includeUser = false): RichGraph {
+  const target = graphTarget(graph);
+  const index = elementIndex(graph, elementId);
+  if (target === 'none' || index < 0) return graph;
+  const element = graph.elements[index];
+  const live = liveImplementationTokens(element.ext, target);
+  const work: Work = { graph, target, ids: new Set(), filled: false };
+  const kept = tokensOf(element.ext, target).filter((token) => !isImplementationToken(token));
+  const next = stripElement(work, element, new Set(), live);
+  let ext = withTokens(next.ext, target, kept);
+  if (target === 'c7') {
+    const gone = includeUser ? C7_USER_IMPLEMENTATION_PROPS : C7_USER_IMPLEMENTATION_PROPS.filter((name) => isBlank(propOf(ext, name)));
+    for (const name of gone) if (propOf(ext, name) !== undefined) ext = setProp(ext, name, undefined);
+    if (includeUser) ext = dropExtension(ext, 'camunda:Connector');
+  } else {
+    const job = extensionOf(ext, 'zeebe:TaskDefinition');
+    const empty = job !== undefined && Object.entries(job).every(([field, value]) => field === '$type' || isBlank(value));
+    if (includeUser || empty) ext = dropExtension(ext, 'zeebe:TaskDefinition');
+  }
+  const { ext: _old, ...rest } = next;
+  void _old;
+  const patched: RichGraphElement = ext ? { ...rest, ext } : rest;
+  if (JSON.stringify(patched) === JSON.stringify(element)) return graph;
+  const elements = [...graph.elements];
+  elements[index] = patched;
+  return { ...graph, elements };
+}
+
+export { dropExtension, extensionOf, normalizeExt, propOf, setExtension, setProp };

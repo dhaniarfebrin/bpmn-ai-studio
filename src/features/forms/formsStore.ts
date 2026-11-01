@@ -8,7 +8,7 @@ import type { FormIssue } from '@/lib/forms/formValidate';
 import type { FormSpec } from '@/lib/forms/formSpec';
 import type { FormHistory } from '@/lib/forms/formOps';
 
-export type FormsTab = 'properties' | 'form';
+export type FormsTab = 'properties' | 'form' | 'decision';
 export type WorkspaceView = 'edit' | 'preview';
 
 /** What the toast after a removal says, and what its Undo does. */

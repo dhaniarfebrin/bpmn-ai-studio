@@ -39,6 +39,8 @@ interface ComposerProps {
   selection?: { id: string; label: string }[];
   /** Deselects one item on the canvas. */
   onDeselect?: (id: string) => void;
+  /** What a request is about when nothing is selected: the decision open in the Decisions workspace. Not a chip. */
+  contextHint?: string;
   // Banner props
   error: Error | null;
   renderError: string | null;
@@ -75,6 +77,7 @@ export function Composer({
   onRemoveAttachment,
   selection = [],
   onDeselect,
+  contextHint,
   error,
   renderError,
   blockedMessage,
@@ -197,6 +200,12 @@ export function Composer({
                 {t('chat.selection.more', { n: hiddenChips.length })}
               </span>
             )}
+          </div>
+        )}
+
+        {chips.length === 0 && !attachment && contextHint && (
+          <div className="truncate pb-2 text-xs text-slate-500" data-testid="selection-context">
+            {t('chat.selection.in', { name: contextHint })}
           </div>
         )}
 

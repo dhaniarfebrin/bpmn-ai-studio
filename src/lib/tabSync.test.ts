@@ -38,6 +38,28 @@ describe('watchOtherTabs', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('fires for the DMN keys of this diagram, not of another', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    fire(scopedKey('bpmn-studio.dmn.v1', 'other'));
+    fire(scopedKey('bpmn-studio.dmnSnapshots.v1', 'other'));
+    expect(onChange).not.toHaveBeenCalled();
+    fire('bpmn-studio.dmn.v1');
+    fire('bpmn-studio.dmnSnapshots.v1');
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('marks the tab stale and stops DMN writes when another tab changes the DMN record', async () => {
+    const { isTabStale } = await import('./workspace');
+    const { loadDmn, saveDmn } = await import('./dmn/dmnStorage');
+    expect(saveDmn('<definitions/>', 'c7')).toBe(true);
+    stop = watchOtherTabs(() => {});
+    fire('bpmn-studio.dmn.v1');
+    expect(isTabStale()).toBe(true);
+    expect(saveDmn('<definitions id="b"/>', 'c8')).toBe(false);
+    expect(loadDmn()?.target).toBe('c7');
+  });
+
   it('unsubscribes', () => {
     const onChange = vi.fn();
     watchOtherTabs(onChange)();

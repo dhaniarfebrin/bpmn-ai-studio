@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectTarget } from './bpmnModdle';
 import { buildDiagramXml } from '@/features/bpmn/canvasSync';
+import { linkDecision } from './dmn/decisionLink';
 import { fillPlaceholders, stripPlaceholders } from './enginePlaceholders';
 import { hasEngineData, MIN_ENGINE_VERSION, targetSwitchBlock, withTarget } from './engineTarget';
 import type { RichGraph } from './richGraphSchema';
@@ -111,6 +112,46 @@ describe('targetSwitchBlock', () => {
       elements: c8.elements.map((e) => (e.id === 'T' ? { ...e, ext: { extensions: [{ $type: 'zeebe:TaskDefinition', type: 'pay' }] } } : e)),
     };
     expect(targetSwitchBlock(c8Data, 'none')).toBe('has-engine-data');
+  });
+
+  describe('a Business Rule Task linked to a decision', () => {
+    const withBrt = (target: 'none' | 'c7' | 'c8'): RichGraph => {
+      const graph = withTarget(base(), target);
+      return { ...graph, elements: graph.elements.map((e) => (e.id === 'T' ? { ...e, type: 'bpmn:BusinessRuleTask' as const } : e)) };
+    };
+    const linked = (target: 'none' | 'c7' | 'c8'): RichGraph => {
+      const result = linkDecision(withBrt(target), 'T', { decisionId: 'dish' });
+      if (!result.ok) throw new Error(result.reason);
+      return result.graph;
+    };
+
+    it.each(['c7', 'c8'] as const)('%s: the link is engine data, so the diagram cannot go back to plain', (target) => {
+      expect(hasEngineData(linked(target))).toBe(true);
+      expect(targetSwitchBlock(linked(target), 'none')).toBe('has-engine-data');
+    });
+
+    it('an unlinked Business Rule Task with only the app placeholder still goes back to plain', () => {
+      for (const target of ['c7', 'c8'] as const) {
+        const placeholder = fillPlaceholders(withBrt(target)).graph;
+        expect(targetSwitchBlock(stripPlaceholders(placeholder), 'none')).toBeNull();
+      }
+    });
+
+    it('plain: the studio attribute is no engine data and the diagram may go to either engine', () => {
+      const plain = linked('none');
+      expect(plain.elements.find((e) => e.id === 'T')?.ext?.attrs).toEqual({ 'studio:decisionRef': 'dish' });
+      expect(hasEngineData(plain)).toBe(false);
+      expect(targetSwitchBlock(plain, 'c7')).toBeNull();
+      expect(targetSwitchBlock(plain, 'c8')).toBeNull();
+    });
+
+    it('settings of the diagram\'s decisions block the move to plain too, and only that move', () => {
+      expect(targetSwitchBlock(c7, 'none', true)).toBe('has-engine-data');
+      expect(targetSwitchBlock(c8, 'none', true)).toBe('has-engine-data');
+      expect(targetSwitchBlock(c7, 'none', false)).toBeNull();
+      expect(targetSwitchBlock(c7, 'c8', true)).toBe('engine-to-engine');
+      expect(targetSwitchBlock(base(), 'c8', true)).toBeNull();
+    });
   });
 
   it('data of the other namespace is not engine data of this target', () => {

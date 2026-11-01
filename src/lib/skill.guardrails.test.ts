@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listTemplates } from '@/features/chat/templates';
+import { en } from '@/i18n/en';
 import { MIN_ENGINE_VERSION } from './engineTarget';
 import { scrubInternal } from './disclosure';
 import { NodeType } from './graphSchema';
@@ -246,8 +247,10 @@ describe('product facts match the app', () => {
     expect(listTemplates('en')).toHaveLength(6);
   });
 
-  it('says DMN is not available yet and User Task forms are available', () => {
-    expect(facts).toContain('dmn is not available yet');
+  it('says DMN decision tables are available and User Task forms are available', () => {
+    expect(facts).toContain('dmn decision tables are available');
+    expect(facts).not.toContain('dmn is not available');
+    expect(facts).not.toContain('decision tables cannot be created');
     expect(facts).toContain('user task forms are available');
     expect(facts).not.toContain('forms are not available');
   });
@@ -264,7 +267,19 @@ describe('product facts match the app', () => {
     expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
   });
 
+  it('names the decisions controls as the screen does and says what the chat can do with decisions', () => {
+    for (const name of ['"decisions" button', 'new decision table', 'import a .dmn file', 'export .dmn', '"decision" tab', 'open in decisions', 'undo ai change', 'hit polic'])
+      expect(facts).toContain(name);
+    expect(facts).toContain('can create and change decision tables');
+    expect(facts).toContain('does not deploy or run decisions');
+  });
+
+  it('names the decisions controls exactly as the i18n catalog does', () => {
+    for (const key of ['dmn.topbar.decisions', 'dmn.topbar.decisions.new', 'dmn.ws.import', 'dmn.ws.export', 'dmn.tab.decision', 'dmn.tab.open', 'dmn.export', 'dmn.ws.undoAi'] as const)
+      expect(facts, key).toContain(en[key].toLowerCase());
+  });
+
   it('lists exactly the export formats the app has', () => {
-    expect(PRODUCT_FACTS).toContain('Export: .bpmn, .svg and .png');
+    expect(PRODUCT_FACTS).toContain('Export: .bpmn, .svg and .png; the decisions export as .dmn');
   });
 });

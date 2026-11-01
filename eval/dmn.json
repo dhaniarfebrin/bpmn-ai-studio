@@ -1,0 +1,337 @@
+{
+  "description": "Live evaluation of the decision change call (src/lib/dmn/dmnTransport.ts changeDecisions). A base is built headless from ops; a case sends one request (and an optional selection: a decision, or a row of one) and scores the file that comes back. Rule based, no judge model. See eval/README.md, section DMN.",
+  "bases": {
+    "discount": {
+      "target": "c7",
+      "ops": [
+        {
+          "op": "addDecision",
+          "key": "discount",
+          "name": "Discount",
+          "table": {
+            "hitPolicy": "FIRST",
+            "inputs": [
+              {
+                "label": "Customer tier",
+                "expr": "tier",
+                "type": "string"
+              }
+            ],
+            "outputs": [
+              {
+                "label": "Discount",
+                "name": "discount",
+                "type": "number"
+              }
+            ],
+            "rules": [
+              {
+                "when": [
+                  "\"gold\""
+                ],
+                "then": [
+                  "0.1"
+                ]
+              },
+              {
+                "when": [
+                  "\"silver\""
+                ],
+                "then": [
+                  "0.05"
+                ]
+              },
+              {
+                "when": [
+                  "-"
+                ],
+                "then": [
+                  "0"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "risk": {
+      "target": "c8",
+      "ops": [
+        {
+          "op": "addDecision",
+          "key": "risk",
+          "name": "Risk",
+          "table": {
+            "hitPolicy": "FIRST",
+            "inputs": [
+              {
+                "label": "Age",
+                "expr": "age",
+                "type": "number"
+              },
+              {
+                "label": "Income",
+                "expr": "income",
+                "type": "number"
+              }
+            ],
+            "outputs": [
+              {
+                "label": "Risk",
+                "name": "risk",
+                "type": "string"
+              }
+            ],
+            "rules": [
+              {
+                "when": [
+                  "< 21",
+                  "-"
+                ],
+                "then": [
+                  "\"high\""
+                ]
+              },
+              {
+                "when": [
+                  "-",
+                  "< 3000000"
+                ],
+                "then": [
+                  "\"medium\""
+                ]
+              },
+              {
+                "when": [
+                  "-",
+                  "-"
+                ],
+                "then": [
+                  "\"low\""
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "gen-id-credit",
+      "locale": "id",
+      "target": "none",
+      "request": "Buat tabel keputusan kredit: skor kurang dari 600 ditolak, antara 600 dan 700 direview manual, di atas 700 disetujui",
+      "expect": {
+        "kind": "applied",
+        "minRules": 3,
+        "cells": [
+          "600",
+          "700"
+        ],
+        "lang": "id"
+      }
+    },
+    {
+      "id": "gen-en-approval",
+      "locale": "en",
+      "target": "c7",
+      "request": "Approval limit: an amount under 1000 is auto approved, 1000 up to 10000 needs the manager, above 10000 needs the director.",
+      "expect": {
+        "kind": "applied",
+        "minRules": 3,
+        "cells": [
+          "1000",
+          "10000"
+        ],
+        "lang": "en"
+      }
+    },
+    {
+      "id": "gen-en-shipping",
+      "locale": "en",
+      "target": "c8",
+      "request": "Create a decision table for shipping fees: domestic parcels under 2 kg cost 5, domestic parcels of 2 kg or more cost 9, international parcels cost 25.",
+      "expect": {
+        "kind": "applied",
+        "minRules": 3,
+        "cells": [
+          "\\b5\\b",
+          "\\b9\\b",
+          "25"
+        ],
+        "lang": "en"
+      }
+    },
+    {
+      "id": "gen-id-two-inputs",
+      "locale": "id",
+      "target": "c8",
+      "request": "Tabel keputusan diskon: pelanggan gold dengan pembelian di atas 5 juta dapat 15%, gold di bawahnya 10%, silver 5%, lainnya 0",
+      "expect": {
+        "kind": "applied",
+        "minRules": 4,
+        "cells": [
+          "gold",
+          "silver",
+          "0\\.15|15"
+        ],
+        "lang": "id"
+      }
+    },
+    {
+      "id": "gen-en-literal",
+      "locale": "en",
+      "target": "c8",
+      "request": "Add a decision that calculates the bonus as 10 percent of the salary",
+      "expect": {
+        "kind": "applied",
+        "cells": [
+          "salary"
+        ],
+        "lang": "en"
+      }
+    },
+    {
+      "id": "gen-en-no-values",
+      "locale": "en",
+      "target": "none",
+      "note": "No thresholds are given: asking back is right; writing sample values is a miss unless the summary says they are samples.",
+      "request": "Make a decision table for the late fee",
+      "expect": {
+        "kind": "clarify",
+        "orSample": true
+      }
+    },
+    {
+      "id": "gen-id-sample",
+      "locale": "id",
+      "target": "none",
+      "request": "buatkan contoh tabel keputusan untuk persetujuan cuti",
+      "expect": {
+        "kind": "applied",
+        "minRules": 2,
+        "sample": true,
+        "lang": "id"
+      }
+    },
+    {
+      "id": "edit-en-add-rule",
+      "locale": "en",
+      "target": "c7",
+      "base": "discount",
+      "request": "Add a platinum tier with 20% discount",
+      "expect": {
+        "kind": "applied",
+        "decision": "Discount",
+        "minRules": 4,
+        "cells": [
+          "platinum"
+        ],
+        "kept": [
+          "gold",
+          "silver"
+        ]
+      }
+    },
+    {
+      "id": "edit-en-selected-row",
+      "locale": "en",
+      "target": "c7",
+      "base": "discount",
+      "selection": [
+        {
+          "decision": "Discount",
+          "row": 2
+        }
+      ],
+      "request": "make this 8 percent",
+      "expect": {
+        "kind": "applied",
+        "decision": "Discount",
+        "minRules": 3,
+        "maxRules": 3,
+        "rowCells": [
+          {
+            "row": 2,
+            "regex": "0\\.08|8"
+          }
+        ],
+        "kept": [
+          "gold",
+          "0\\.1\\b"
+        ]
+      }
+    },
+    {
+      "id": "edit-id-hit-policy",
+      "locale": "id",
+      "target": "c7",
+      "base": "discount",
+      "request": "ubah hit policy tabel Discount menjadi COLLECT",
+      "expect": {
+        "kind": "applied",
+        "decision": "Discount",
+        "hitPolicy": "COLLECT",
+        "minRules": 3,
+        "maxRules": 3
+      }
+    },
+    {
+      "id": "edit-en-add-input",
+      "locale": "en",
+      "target": "c8",
+      "base": "risk",
+      "request": "add an input for the employment status (employed, self-employed, unemployed)",
+      "expect": {
+        "kind": "applied",
+        "decision": "Risk",
+        "inputs": 3,
+        "minRules": 3,
+        "kept": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
+    }
+  ],
+  "chains": [
+    {
+      "id": "both-en-discount",
+      "locale": "en",
+      "request": "Create an order process where a business rule task decides the discount: < 100 none, 100-500 5%, > 500 10%",
+      "names": [
+        "discount"
+      ],
+      "cells": [
+        "100",
+        "500"
+      ]
+    },
+    {
+      "id": "both-id-credit",
+      "locale": "id",
+      "request": "Buat proses pengajuan pinjaman: pemohon mengajukan, sistem menilai risiko kredit lewat aturan skor (di bawah 600 ditolak, 600 sampai 700 direview, di atas 700 disetujui), lalu petugas memproses hasilnya",
+      "names": [
+        "risiko|kredit|skor|penilaian"
+      ],
+      "cells": [
+        "600",
+        "700"
+      ]
+    },
+    {
+      "id": "both-en-approver",
+      "locale": "en",
+      "request": "Create a claims process where a rule task picks the approver by claim amount: under 500 the clerk, 500 to 5000 the manager, over 5000 the director",
+      "names": [
+        "approver|claim|approval"
+      ],
+      "cells": [
+        "500",
+        "5000"
+      ]
+    }
+  ]
+}

@@ -27,6 +27,7 @@ import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
+import { followImportedTarget, importedTargetText } from '@/features/dmn/dmnTargetFollow';
 import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
@@ -207,6 +208,9 @@ export function useBpmnImport({
         throw err;
       }
 
+      // The decisions stored for this diagram follow the file's engine, or are kept as they are and the chat says so.
+      const decisionsNote = await followImportedTarget(graphTarget(imported.graph));
+
       // Content of an engine diagram that cannot be written back is engine data lost, and is shown
       // with the rest of it (see engineLossy); every other skipped entry stays as it was.
       const { engine, other } =
@@ -230,6 +234,7 @@ export function useBpmnImport({
           ...imported.warnings.map(
             (warning) => `${friendlyImportEntry(warning, imported.graph, imported.skippedNames)}.`,
           ),
+          decisionsNote ? importedTargetText(decisionsNote) : '',
           other.length
             ? t('chat.skippedSummary', {
                 n: other.length,

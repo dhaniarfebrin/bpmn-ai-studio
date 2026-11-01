@@ -1,8 +1,12 @@
+import { MAX_DMN_XML_CHARS, isExecutionTarget, looksLikeDmnXml, readDmnRecord, serializeDmnRecord } from './dmn/dmnRecord';
 import { emptyForms, formsFromParts, readFormsRecord, serializeFormsRecord } from './forms/formRecord';
+import { graphTarget } from './graphTarget';
 import { migrateOwnedFields } from './migrateOwnedFields';
 import { RichGraph } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
 import {
+  DMN_KEY_V1,
+  DMN_SNAPSHOT_KEY_V1,
   FORMS_KEY_V1,
   FORM_SNAPSHOT_KEY_V1,
   GRAPH_KEY_V1,
@@ -35,6 +39,8 @@ export const SCOPED_BASE_KEYS = [
   SNAPSHOT_KEY_V2,
   FORMS_KEY_V1,
   FORM_SNAPSHOT_KEY_V1,
+  DMN_KEY_V1,
+  DMN_SNAPSHOT_KEY_V1,
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
@@ -204,9 +210,9 @@ function readJson(key: string): unknown {
 }
 
 // Backups carry graph, chat, the User Task forms (optional `forms` member; an importer without form
-// support ignores it), the manual canvas draft (only when it belongs to the saved graph
+// support ignores it), the decisions (optional `dmn` member `{ version, xml, target }`, same rule), the manual canvas draft (only when it belongs to the saved graph
 // revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
-// exported on its own. Snapshots (graph and form) are per-session scratch. Throws when a diagram was written by a newer
+// exported on its own. Snapshots (graph, form and DMN) are per-session scratch. Throws when a diagram was written by a newer
 // build, so a backup never silently leaves it out.
 export function exportWorkspace(): string {
   const port = getStoragePort();
@@ -224,7 +230,12 @@ export function exportWorkspace(): string {
     // A form a newer build wrote cannot be written out by this build: refuse, like a newer graph.
     if (stored && (stored.newer || stored.newerForms.length > 0)) throw new Error(t('storage.newerVersion'));
     const forms = stored && Object.keys(stored.forms).length > 0 ? { version: 1, forms: stored.forms, names: stored.names } : undefined;
-    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms };
+    const storedDmn = port ? readDmnRecord(port, scopedKey(DMN_KEY_V1, d.id)) : null;
+    if (storedDmn?.newer) throw new Error(t('storage.newerVersion'));
+    const dmn = storedDmn?.record
+      ? { version: 1, xml: storedDmn.record.xml, target: storedDmn.record.target }
+      : undefined;
+    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms, dmn };
   });
   return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION_V2, exportedAt: new Date().toISOString(), diagrams });
 }
@@ -248,11 +259,20 @@ function importedFormsOf(value: unknown) {
 
 const MAX_IMPORT_CHAT = 50; // matches MAX_CHAT_MESSAGES in chatHistoryStorage.ts
 const MAX_NAME_LENGTH = 80;
+
+// The `dmn` member of a backup entry: usable only at version 1, as a DMN document within the size cap. Its
+// target is a hint for a diagram without a process; an entry with a process takes the process target.
+function importedDmnOf(value: unknown): { xml: string; target: 'none' | 'c7' | 'c8' | undefined } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { version, xml, target } = value as Record<string, unknown>;
+  if (version !== 1 || !looksLikeDmnXml(xml) || xml.length > MAX_DMN_XML_CHARS) return null;
+  return { xml, target: isExecutionTarget(target) ? target : undefined };
+}
 const MAX_IMPORT_XML = 2_000_000; // chars; a larger draft is dropped, the graph still imports
 
 /**
  * Adds each usable backup entry as a new diagram; never overwrites. An entry with a null graph
- * is kept only when it has chat. Entries with an invalid graph or no usable data are skipped.
+ * is kept only when it has chat or decisions. Entries with an invalid graph or no usable data are skipped.
  * Throws if storage runs out mid-import; diagrams already added stay.
  */
 export function importWorkspace(json: string): { imported: number; skipped: number } {
@@ -271,12 +291,13 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat, canvasXml, forms } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const { name, richGraph, chat, canvasXml, forms, dmn } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const parsed = richGraph == null ? null : RichGraph.safeParse(richGraph);
     // A backup of v0.4.0 holds graphs in the older shape; they are stored in the first-class one.
     const graph = parsed?.success ? { success: true as const, data: migrateOwnedFields(parsed.data) } : parsed;
     const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
-    if ((graph && !graph.success) || (!graph && messages.length === 0)) {
+    const importedDmn = importedDmnOf(dmn);
+    if ((graph && !graph.success) || (!graph && messages.length === 0 && !importedDmn)) {
       skipped++;
       continue;
     }
@@ -288,6 +309,7 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       scopedKey(DRAFT_KEY, entry.id),
       scopedKey(ARRANGED_KEY, entry.id),
       scopedKey(FORMS_KEY_V1, entry.id),
+      scopedKey(DMN_KEY_V1, entry.id),
     ];
     let ok = !!storage;
     try {
@@ -306,6 +328,10 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
       const importedForms = importedFormsOf(forms);
       if (Object.keys(importedForms.forms).length > 0)
         storage?.set(keys[4], serializeFormsRecord(importedForms, new Date().toISOString()));
+      if (importedDmn) {
+        const target = graph?.success ? graphTarget(graph.data) : (importedDmn.target ?? 'none');
+        storage?.set(keys[5], serializeDmnRecord(importedDmn.xml, target, new Date().toISOString()));
+      }
     } catch {
       ok = false;
     }

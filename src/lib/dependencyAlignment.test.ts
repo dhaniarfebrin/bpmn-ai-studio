@@ -33,7 +33,14 @@ describe('dependency alignment', () => {
   });
 
   it('has exactly one of each CodeMirror core package', () => {
-    for (const pkg of ['@codemirror/state', '@codemirror/view', '@codemirror/language']) {
+    for (const pkg of [
+      '@codemirror/state',
+      '@codemirror/view',
+      '@codemirror/language',
+      '@codemirror/lint',
+      '@codemirror/autocomplete',
+      '@codemirror/commands',
+    ]) {
       expect(copies(pkg), pkg).toHaveLength(1);
     }
   });

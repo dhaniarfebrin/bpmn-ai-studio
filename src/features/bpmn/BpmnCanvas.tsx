@@ -24,6 +24,10 @@ import { FormsHost } from '@/features/forms/FormsHost';
 import { FormsTabs } from '@/features/forms/FormsTabs';
 import { FormTab } from '@/features/forms/FormTab';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { useVisibleTab } from '@/features/forms/useVisibleTab';
+import { DecisionTab } from '@/features/dmn/DecisionTab';
+import { DmnHost } from '@/features/dmn/DmnHost';
+import { useDmnStore } from '@/features/dmn/dmnStore';
 
 const VIEW_BUTTON = 'fl-btn icon';
 
@@ -46,9 +50,11 @@ export function BpmnCanvas() {
   usePlaceholderFields(propertiesPanelRef, modelerRef);
 
   // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
-  const formTab = useFormsStore((state) => state.tab);
+  const { tab: formTab } = useVisibleTab();
   const formWorkspaceOpen = useFormsStore((state) => state.workspaceOpen);
   const formWalkOpen = useFormsStore((state) => state.walkOpen);
+  // The Decisions workspace: a mode of the canvas like the form workspace.
+  const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -154,6 +160,16 @@ export function BpmnCanvas() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (/\.dmn$/i.test(file.name)) {
+      // dmn-moddle and its migration load on first use, not with the canvas.
+      try {
+        const { importDmnFile } = await import('@/features/dmn/dmnFiles');
+        await importDmnFile(file);
+      } catch {
+        setBpmnImportWarnings([t('dmn.import.unreadable')]);
+      }
+      return;
+    }
     if (!/\.bpmn$/i.test(file.name)) {
       setBpmnImportWarnings([t('canvas.importNeedsBpmn')]);
       return;
@@ -207,6 +223,7 @@ export function BpmnCanvas() {
       data-props-open={!propertiesPanelCollapsed}
       data-form-mode={formWorkspaceOpen ? 'true' : undefined}
       data-walk-mode={formWalkOpen ? 'true' : undefined}
+      data-dmn-mode={dmnWorkspaceOpen ? 'true' : undefined}
     >
       {/* Full-bleed canvas: the dotted grid shows around every floating card */}
       <div className="canvas-area absolute inset-0 overflow-hidden">
@@ -215,7 +232,7 @@ export function BpmnCanvas() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".bpmn,application/xml,text/xml"
+          accept=".bpmn,.dmn,application/xml,text/xml"
           className="hidden"
           onChange={handleImportFile}
           aria-label={t('canvas.importFileLabel')}
@@ -314,19 +331,25 @@ export function BpmnCanvas() {
           <X size={16} strokeWidth={1.75} />
         </button>
         <FormsTabs />
-        {/* The bpmn-js panel stays mounted under the Form tab: it is hidden, not removed. */}
+        {/* The bpmn-js panel stays mounted under the other tabs: it is hidden, not removed. */}
         <div
           ref={propertiesPanelRef}
-          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab === 'form' ? ' hidden' : ''}`}
+          className={`relative flex min-h-0 w-full flex-1 flex-col${formTab !== 'properties' ? ' hidden' : ''}`}
         />
         {formTab === 'form' && (
           <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
             <FormTab />
           </div>
         )}
+        {formTab === 'decision' && (
+          <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-decision" className="flex min-h-0 flex-1 flex-col">
+            <DecisionTab />
+          </div>
+        )}
       </div>
 
       <FormsHost />
+      <DmnHost />
 
       <ResetConfirmModal
         open={isResetModalOpen}

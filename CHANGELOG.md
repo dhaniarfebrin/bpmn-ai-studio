@@ -4,6 +4,32 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-11-02
+
+### Added
+
+- **Decisions (DMN).** The **Decisions** button in the top bar opens a workspace for decision tables, expressions and the decision requirements diagram (DRD), next to the process. Create a table, import a `.dmn` file (DMN 1.1 and 1.2 are converted to 1.3; a file for another engine is converted to the diagram's), edit cells, hit policy and columns in the table, and export `.dmn` or a copy of everything in the JSON backup. Each diagram keeps its own decisions in the browser, with **Undo AI change**, a restore point per AI change and a warning before an id change that Business Rule Tasks use. The decisions follow the engine of the diagram (None, Camunda 7 with the history time to live, Camunda 8) and the engine switch moves them with it.
+- **A Business Rule Task calls a decision.** A new **Decision** tab in the Properties panel picks a decision or creates one, sets the result variable (and, on Camunda 7, the result mapping), and opens it in Decisions. The link is written the way the engine reads it: `camunda:decisionRef`, `<zeebe:calledDecision>`, or a neutral `studio:decisionRef` on a plain diagram, which becomes the engine's own when you pick an engine.
+- **The assistant edits decisions.** Ask for a decision table ("buat tabel keputusan kredit: skor di bawah 600 ditolak, ..."), a new rule, a changed cell, another hit policy or a new input column. The change is typed operations applied together or not at all, checked (FEEL syntax, columns per row), corrected once when it fails, and written only when it holds. Select a decision, a row or a column in Decisions and it is the context for "this" (chips above the prompt box). A changed row is marked until you edit the table. Questions ("what does the risk table do?") are answered from the stored decisions, and "does it support DMN?" now says yes and where the button is.
+- **Process and decisions in one request.** "Create an order process where a business rule task decides the discount: ..." draws the process with one Business Rule Task per decision, then writes the tables and links each task. If the tables fail, the process stays and a card offers **Create** to try again.
+- **Issues of the decisions** (FEEL errors, structure, per-engine warnings) are listed in Decisions and are written in the language of the screen. A `bun run validate:dmn <dir>` check runs the same rules on files.
+- Live evaluation of the decision change call, the router and the process-and-decisions chain (`eval/dmn.json`, `eval/routing.json`, `eval/dmn.eval.test.ts`); five DMN product questions in the guardrail cases.
+
+### Changed
+
+- The assistant's description of the app now lists Decisions (its buttons, `.dmn` import and export, what the chat can do) instead of "DMN is not available yet".
+- The table, hit policy list and expression view of Decisions use the app's own type, spacing, hover and focus ring; dmn-js's "View DRD" button is gone (the DRD / Table switch above does the same). The bpmn.io watermark is untouched.
+- A `.bpmn` import for another engine now moves the stored decisions to that engine, or leaves them and says so when that would drop their settings.
+- Going back to **None** from Camunda names the Business Rule Task whose decision link would lose its result variable.
+- The router calls the model once only when a request carries a decision signal; three `if ... then` clauses, not two, open that gate (two plain gateway sentences were wasting a call in five of seven cases).
+- Internal: the chat's decision apply and chain code load only when a decisions request runs (-2.5 kB gzip in the first load). The first load is still about 18 kB gzip larger than v0.8.0 (11.7 kB over v0.8.1), past the 10 kB budget; most of it is the interface texts of both languages.
+
+### Known limits
+
+- Camunda 7 rejects the PRIORITY and OUTPUT ORDER hit policies (the app warns). On Camunda 8 they deploy, but the assistant cannot write the output values they rank by yet, so their result is not the expected one; use UNIQUE, FIRST, ANY, RULE ORDER or COLLECT for executable decisions.
+- Tested on Camunda 7.22 and Camunda 8.8.5; Camunda 8.6 is not tested.
+- The router sometimes reads a one-line "policy" with a single threshold as a decision table instead of a gateway.
+
 ## [0.8.2] — 2026-11-02
 
 ### Fixed
@@ -313,7 +339,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0

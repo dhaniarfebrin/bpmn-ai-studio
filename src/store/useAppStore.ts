@@ -9,6 +9,7 @@ import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import { storageMigrationFailures } from '../lib/storageMigrate';
+import { loadDmnTarget } from '../lib/dmn/dmnStorage';
 import { rekeyForms } from '../lib/forms/formStorage';
 import { settleGraph } from '../lib/settleGraph';
 import {
@@ -90,6 +91,9 @@ function normalizeRichGraph(g: RichGraph): RichGraph {
     meta: { ...g.meta, editHistory: capEditHistory(g.meta.editHistory) },
   };
 }
+
+// Read once, when the store is created: the graph of the open diagram, which also decides where `pendingTarget` starts.
+const bootGraph = loadSettledRichGraph();
 
 /** Below this viewport width (px) the Assistant sheet and the properties panel are never open together. */
 export const ONE_SHEET_BELOW = 1280;
@@ -201,9 +205,10 @@ export const useAppStore = create<AppState>()(
           isConfigured: computeConfigured(state.provider, state.apiKey, url),
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
-      richGraph: loadSettledRichGraph(),
+      richGraph: bootGraph,
       resetEpoch: 0,
-      pendingTarget: 'none',
+      // Decisions without a process still have an engine: the choice that is kept for the first diagram.
+      pendingTarget: bootGraph ? 'none' : (loadDmnTarget() ?? 'none'),
       setPendingTarget: (target: ExecutionTarget) => set({ pendingTarget: target }),
       bpmnImportWarnings: [],
       engineLossy: [],
@@ -272,7 +277,8 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           richGraph: null,
           resetEpoch: state.resetEpoch + 1,
-          pendingTarget: 'none',
+          // The decisions of the diagram stay through a reset, and so does their engine.
+          pendingTarget: loadDmnTarget() ?? 'none',
           activeFormTaskId: null,
           selectedFieldId: null,
         }));

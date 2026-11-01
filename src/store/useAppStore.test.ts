@@ -119,6 +119,39 @@ describe('useAppStore', () => {
   });
 });
 
+describe('the engine of decisions without a process', () => {
+  const XML = '<definitions id="d"><decision id="risk" name="Risk"/></definitions>';
+
+  it('starts as the engine stored with the decisions when the diagram has no graph', async () => {
+    const { saveDmn } = await import('@/lib/dmn/dmnStorage');
+    saveDmn(XML, 'c8');
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().richGraph).toBeNull();
+    expect(fresh.getState().pendingTarget).toBe('c8');
+  });
+
+  it('starts plain without decisions, and when the diagram has a graph (its own target decides)', async () => {
+    vi.resetModules();
+    expect((await import('./useAppStore')).useAppStore.getState().pendingTarget).toBe('none');
+    const { saveDmn } = await import('@/lib/dmn/dmnStorage');
+    saveDmn(XML, 'c8');
+    useAppStore.getState().setRichGraph(graph());
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    expect(fresh.getState().richGraph).not.toBeNull();
+    expect(fresh.getState().pendingTarget).toBe('none');
+  });
+
+  it('keeps the engine of the decisions through a reset, which keeps them', async () => {
+    const { saveDmn } = await import('@/lib/dmn/dmnStorage');
+    saveDmn(XML, 'c7');
+    useAppStore.getState().setRichGraph(graph());
+    useAppStore.getState().clearRichGraph();
+    expect(useAppStore.getState().pendingTarget).toBe('c7');
+  });
+});
+
 const SESSION_KEY = 'bpmn-ai-session-key';
 const blob = () => localStorage.getItem('bpmn-ai-storage') ?? '';
 

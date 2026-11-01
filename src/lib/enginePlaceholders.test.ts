@@ -3,7 +3,16 @@ import { buildDiagramXml } from '@/features/bpmn/canvasSync';
 import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
 import { importBpmnXml } from './bpmnImport';
 import type { ExecutionTarget } from './bpmnModdle';
-import { fillPlaceholders, MARKER, PLACEHOLDER, placeholderItems, stripPlaceholders } from './enginePlaceholders';
+import {
+  fillPlaceholders,
+  hasPlaceholderDecisionId,
+  hasUserImplementation,
+  MARKER,
+  PLACEHOLDER,
+  placeholderItems,
+  releaseImplementation,
+  stripPlaceholders,
+} from './enginePlaceholders';
 import { withTarget } from './engineTarget';
 import { extMismatches } from './extDigest';
 import calledDecisionC8 from './fixtures/camunda/c8/business-rule-called-decision.bpmn?raw';
@@ -996,5 +1005,103 @@ describe('timers imported from XML with an empty definition', () => {
     expect(elementOf(filled, 'S2').timer).toEqual({ type: 'cycle', value: 'R/PT1M' });
     expect(placeholderItems(filled).find((i) => i.id === 'S2')?.kinds).toEqual(['timer']);
     expect(elementOf(stripPlaceholders(filled), 'S2').timer).toBeUndefined();
+  });
+});
+
+describe('the implementation of a Business Rule Task, for the decision link', () => {
+  const brt = (target: ExecutionTarget, extra: Partial<RichGraphElement> = {}) => retarget(only('T', 'bpmn:BusinessRuleTask', extra), target);
+  const tokensOn = (g: RichGraph) => JSON.stringify(elementOf(g, 'T').ext?.extensions ?? []);
+
+  describe.each(['c7', 'c8'] as const)('%s', (target) => {
+    it('the placeholder the app filled in is not an implementation of the user; releasing removes it and its marker', () => {
+      const filled = fillPlaceholders(brt(target)).graph;
+      expect(hasUserImplementation(elementOf(filled, 'T'), target)).toBe(false);
+      const released = releaseImplementation(filled, 'T');
+      expect(elementOf(released, 'T').ext).toBeUndefined();
+      expect(placeholderItems(released)).toEqual([]);
+    });
+
+    it('a graph without anything to release comes back as it is', () => {
+      const graph = brt(target);
+      expect(releaseImplementation(graph, 'T')).toBe(graph);
+      expect(releaseImplementation(graph, 'missing')).toBe(graph);
+    });
+  });
+
+  it('c7: a class, delegate expression, expression, external topic or connector is the user\'s own', () => {
+    const owned: Array<Record<string, string>> = [
+      { 'camunda:class': 'com.acme.Do' },
+      { 'camunda:delegateExpression': '${bean}' },
+      { 'camunda:expression': '${mine}' },
+      { 'camunda:type': 'external', 'camunda:topic': 'pay' },
+    ];
+    for (const props of owned) {
+      expect(hasUserImplementation(elementOf(brt('c7', { ext: { props } }), 'T'), 'c7')).toBe(true);
+    }
+    const connector = brt('c7', { ext: { extensions: [{ $type: 'camunda:Connector', connectorId: 'http' }] } });
+    expect(hasUserImplementation(elementOf(connector, 'T'), 'c7')).toBe(true);
+  });
+
+  it('c7: an expression the user wrote over the placeholder expression is the user\'s own, and keeps its marker value dead', () => {
+    const filled = fillPlaceholders(brt('c7')).graph;
+    const edited: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) => (e.id === 'T' ? { ...e, ext: { ...e.ext, props: { 'camunda:expression': '${mine}' } } } : e)),
+    };
+    expect(hasUserImplementation(elementOf(edited, 'T'), 'c7')).toBe(true);
+    expect(elementOf(releaseImplementation(edited, 'T'), 'T').ext?.props).toEqual({ 'camunda:expression': '${mine}' });
+  });
+
+  it('c7: a blank attribute is not an implementation and leaves; a user implementation leaves only on request', () => {
+    const blank = brt('c7', { ext: { props: { 'camunda:type': ' ', 'camunda:resultVariable': 'r' } } });
+    expect(hasUserImplementation(elementOf(blank, 'T'), 'c7')).toBe(false);
+    expect(elementOf(releaseImplementation(blank, 'T'), 'T').ext?.props).toEqual({ 'camunda:resultVariable': 'r' });
+
+    const own = brt('c7', { ext: { props: { 'camunda:class': 'com.acme.Do', 'camunda:decisionRef': 'dish' } } });
+    expect(releaseImplementation(own, 'T')).toBe(own);
+    expect(elementOf(releaseImplementation(own, 'T', true), 'T').ext?.props).toEqual({ 'camunda:decisionRef': 'dish' });
+  });
+
+  it('c7: a placeholder topic goes, the external type of the user is still theirs', () => {
+    const base = brt('c7', { ext: { props: { 'camunda:type': 'external' } } });
+    const filled = fillPlaceholders(base).graph;
+    expect(elementOf(filled, 'T').ext?.props).toMatchObject({ 'camunda:topic': 'placeholder' });
+    expect(hasUserImplementation(elementOf(filled, 'T'), 'c7')).toBe(true);
+    const released = releaseImplementation(filled, 'T');
+    expect(elementOf(released, 'T').ext?.props).toEqual({ 'camunda:type': 'external' });
+  });
+
+  it('c8: a job type of the user is the user\'s own; a blank task definition is not and goes', () => {
+    const own = brt('c8', { ext: { extensions: [{ $type: 'zeebe:TaskDefinition', type: 'pay', retries: '3' }] } });
+    expect(hasUserImplementation(elementOf(own, 'T'), 'c8')).toBe(true);
+    expect(releaseImplementation(own, 'T')).toBe(own);
+    expect(elementOf(releaseImplementation(own, 'T', true), 'T').ext).toBeUndefined();
+
+    const blank = brt('c8', { ext: { extensions: [{ $type: 'zeebe:TaskDefinition', type: ' ' }] } });
+    expect(hasUserImplementation(elementOf(blank, 'T'), 'c8')).toBe(false);
+    expect(elementOf(releaseImplementation(blank, 'T'), 'T').ext).toBeUndefined();
+  });
+
+  it('c8: a placeholder called decision is not a link; releasing keeps the empty shell for the link to fill and the other tokens', () => {
+    const empty = brt('c8', { ext: { extensions: [{ $type: 'zeebe:CalledDecision' }] } });
+    const filled = fillPlaceholders(empty).graph;
+    expect(hasPlaceholderDecisionId(elementOf(filled, 'T'))).toBe(true);
+    const released = releaseImplementation(filled, 'T');
+    expect(elementOf(released, 'T').ext?.extensions).toEqual([{ $type: 'zeebe:CalledDecision' }]);
+    expect(tokensOn(released)).not.toContain(MARKER);
+    expect(hasPlaceholderDecisionId(elementOf(released, 'T'))).toBe(false);
+  });
+
+  it('keeps tokens that are not about the implementation', () => {
+    const marked = brt('c7', {
+      ext: {
+        props: { 'camunda:expression': PLACEHOLDER.c7.expression },
+        extensions: [{ $type: 'camunda:Properties', values: [{ $type: 'camunda:Property', name: MARKER, value: 'implementation;timer' }] }],
+      },
+    });
+    const released = releaseImplementation(marked, 'T');
+    expect(elementOf(released, 'T').ext?.props).toBeUndefined();
+    expect(tokensOn(released)).toContain('"value":"timer"');
+    expect(tokensOn(released)).not.toContain('implementation');
   });
 });

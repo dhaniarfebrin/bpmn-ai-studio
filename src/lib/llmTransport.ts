@@ -24,6 +24,7 @@ import {
   RICH_GRAPH_IMAGE_ADDENDUM,
   RICH_GRAPH_EDIT_PROMPT,
   RICH_GRAPH_INTENT_PROMPT,
+  RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
   RICH_GRAPH_OPS_PROMPT,
@@ -33,6 +34,7 @@ import { describeUsage, normalizeUsage } from './usage';
 import { recordDiagnostic } from './diagnostics';
 import { servedBy } from './servedBy';
 import { selectionBlock, type ResolvedSelection } from './selectionContext';
+import { parseRoute, ROUTE_FALLBACK, type RouteDecision, type RouteResult } from './routing/routeRequest';
 
 export { extractJson, parseRichGraph } from './richGraphParse';
 
@@ -271,13 +273,26 @@ export function historyBlock(graph: RichGraphType, limit = 5): string {
 }
 
 /** `history`: conversation lines from the chat; none means the edit-history prompts. */
-type WithHistory = { history?: string[]; selection?: ResolvedSelection };
+type WithHistory = { history?: string[]; selection?: ResolvedSelection; decisionSteps?: RouteDecision[] };
 const historyFor = (graph: RichGraphType | null, lines?: string[]) =>
   lines?.length ? `\n\n[HISTORY]\n${lines.join('\n')}` : graph ? historyBlock(graph) : '';
 
 // The selected canvas items, between the history and the request; nothing when none is selected.
 const selectionFor = (graph: RichGraphType | null, selection?: ResolvedSelection) =>
   graph ? selectionBlock(graph, selection) : '';
+
+// The decisions that are written as tables right after this change, so the diagram gets one Business Rule Task for each.
+// Names are the user's or the router's text: one line, no quotes, never a section tag.
+const STEP_NAME_CHARS = 120;
+const STEP_ID_CHARS = 80;
+const decisionStepsFor = (steps?: RouteDecision[]): string => {
+  const lines = (steps ?? []).flatMap((step) => {
+    const name = flat(step.name).replace(/"/g, "'").slice(0, STEP_NAME_CHARS);
+    const id = step.brtId ? flat(step.brtId).slice(0, STEP_ID_CHARS) : '';
+    return name ? [`- "${name}"${id ? ` (task id: ${id})` : ''}`] : [];
+  });
+  return lines.length > 0 ? `\n\n[DECISION STEPS]\n${lines.join('\n')}` : '';
+};
 
 // What [STATE] holds: the diagram without engine data, or a note that the canvas is empty.
 const stateFor = (graph: RichGraphType | null): string =>
@@ -336,10 +351,10 @@ async function generateRichGraph(
 export async function analyzeRichGraph(
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  opts?: TransportOpts & Pick<WithHistory, 'decisionSteps'>,
 ): Promise<RichGraphType> {
   return generateRichGraph(
-    [{ role: 'user', content: prompt }],
+    [{ role: 'user', content: `${prompt}${decisionStepsFor(opts?.decisionSteps)}` }],
     RICH_GRAPH_ANALYZE_PROMPT,
     customModel,
     opts,
@@ -382,7 +397,7 @@ export async function editRichGraph(
   customModel?: string,
   opts?: TransportOpts & WithHistory,
 ): Promise<RichGraphType> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}${decisionStepsFor(opts?.decisionSteps)}\n\n[REQ]\n${prompt}`;
   return withOpaque(
     current,
     await generateRichGraph([{ role: 'user', content }], RICH_GRAPH_EDIT_PROMPT, customModel, opts, current),
@@ -413,6 +428,56 @@ export async function determineIntent(
   }
 }
 
+/** What the router is told besides the request: the decisions workspace and the decisions the diagram has. */
+export interface RouteContext {
+  workspaceOpen: boolean;
+  /** Names of the decisions, as the user sees them. */
+  decisionNames: string[];
+  /** What is selected in the Decisions workspace, as chip labels. */
+  selected?: string[];
+}
+
+const MAX_ROUTE_DECISIONS = 20;
+const MAX_ROUTE_SELECTED = 5;
+
+const quoted = (names: string[]) => names.map((name) => `"${flat(name).replace(/"/g, "'").slice(0, 60)}"`).join('; ');
+
+function routeContext(graph: RichGraphType | null, context: RouteContext): string {
+  const names = context.decisionNames.filter((name) => flat(name));
+  const lines = [
+    `Decisions workspace: ${context.workspaceOpen ? 'open' : 'closed'}`,
+    `Diagram: ${graph ? `${graph.elements.length} steps` : 'none yet'}`,
+    `Decisions: ${names.length > 0 ? `${quoted(names.slice(0, MAX_ROUTE_DECISIONS))}${names.length > MAX_ROUTE_DECISIONS ? `; +${names.length - MAX_ROUTE_DECISIONS} more` : ''}` : 'none'}`,
+  ];
+  const selected = (context.selected ?? []).filter((label) => flat(label)).slice(0, MAX_ROUTE_SELECTED);
+  if (selected.length > 0) lines.push(`Selected in the workspace: ${quoted(selected)}`);
+  return `\n\n[CONTEXT]\n${lines.join('\n')}`;
+}
+
+/**
+ * One router call: is the request a question or a change, and is it about the diagram, the decisions or both.
+ * A reply that cannot be read is `ROUTE_FALLBACK`; a failed call throws, and the caller falls back too.
+ */
+export async function routeModelRequest(
+  prompt: string,
+  graph: RichGraphType | null,
+  context: RouteContext,
+  customModel?: string,
+  opts?: { signal?: AbortSignal } & WithHistory,
+): Promise<RouteResult> {
+  const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
+  const content = `${routeContext(graph, context).trimStart()}${tail}${selectionFor(graph, opts?.selection)}\n\n[REQUEST]\n${prompt}`;
+  const { text } = await collectStream([{ role: 'user', content }], RICH_GRAPH_ROUTE_PROMPT, customModel, {
+    ...opts,
+    json: true,
+  });
+  try {
+    return parseRoute(JSON.parse(extractJson(text)));
+  } catch {
+    return ROUTE_FALLBACK;
+  }
+}
+
 export async function explainRichGraph(
   graph: RichGraphType | null,
   question: string,
@@ -437,7 +502,7 @@ export async function proposeGraphOps(
   customModel?: string,
   opts?: TransportOpts & WithHistory,
 ): Promise<GraphEditPlan> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}\n\n[REQ]\n${prompt}`;
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}${decisionStepsFor(opts?.decisionSteps)}\n\n[REQ]\n${prompt}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,

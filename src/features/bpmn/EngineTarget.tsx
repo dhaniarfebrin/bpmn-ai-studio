@@ -6,24 +6,11 @@ import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import { placeholderItems } from '@/lib/enginePlaceholders';
 import { graphTarget } from '@/lib/graphTarget';
 import { IssueSection, Notice, NoticeCard } from '@/components/notices';
-import { useBpmnModeler, type TargetChangeResult } from './BpmnModelerContext';
+import { useBpmnModeler } from './BpmnModelerContext';
+import { blockedText } from './engineBlocked';
 import { t, useT } from '@/i18n';
 
 const TARGETS: readonly ExecutionTarget[] = ['none', 'c7', 'c8'];
-
-// Why a change was refused, in the user's words.
-function blockedText(result: Extract<TargetChangeResult, { ok: false }>, from: ExecutionTarget): string {
-  switch (result.reason) {
-    case 'engine-to-engine':
-      return t('target.blocked.engineToEngine');
-    case 'has-engine-data':
-      return t('target.blocked.hasEngineData', { engine: t(from === 'c8' ? 'target.c8' : 'target.c7') });
-    case 'busy':
-      return t('target.blocked.busy');
-    default:
-      return t('target.blocked.failed');
-  }
-}
 
 /**
  * Canvas control for the engine a diagram is written for: None, Camunda 7 or Camunda 8. It also
@@ -45,7 +32,7 @@ export function EngineTarget() {
     const next = event.target.value as ExecutionTarget;
     setBlocked(null);
     const result = await changeTarget(next);
-    if (!result.ok) setBlocked(blockedText(result, current));
+    if (!result.ok) setBlocked(blockedText(result, current, graph));
   };
 
   return (
