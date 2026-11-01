@@ -513,6 +513,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
+    // `mock-product-echo`: say what the product facts in the system prompt say about DMN, so a test sees they reached the model.
+    if (user.includes('mock-product-echo')) {
+      send(res, /DMN decision tables are available/.test(system)
+        ? 'DMN decision tables are available in the app. (from the product facts)'
+        : 'DMN is not available in the app. (from the product facts)');
+      return;
+    }
     // `mock-forms-echo`: answer from the [FORMS] block only, and name the block, so a test sees what reached the model
     // and that the disclosure filter turns the tag into words.
     if (user.includes('mock-forms-echo')) {
