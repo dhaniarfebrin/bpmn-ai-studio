@@ -14,11 +14,11 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-/** The leave request with the forms of the mock model applied, then the walkthrough open on the first step. */
-async function startWalkthrough(page: Page) {
+/** A template with the forms of the mock model applied (the leave request unless told), then the walkthrough open on the first step. */
+async function startWalkthrough(page: Page, template = /^Leave request/, ready = 'lane_hr') {
   await openApp(page);
-  await page.getByRole('button', { name: /^Leave request/ }).click();
-  await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toBeVisible({
+  await page.getByRole('button', { name: template }).click();
+  await expect(page.locator(`.djs-element[data-element-id="${ready}"]`)).toBeVisible({
     timeout: 15_000,
   });
   await page.getByRole('button', { name: 'Create forms' }).click();
@@ -130,4 +130,26 @@ test('Escape leaves, keeps the diagram untouched and brings the chrome back', as
   await expect(page.getByTestId('properties-panel')).toBeVisible();
   await expect(page.locator('.djs-element[data-element-id="t_form"]')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBe(before);
+});
+
+test('every flow of the parallel branches shows as walked, the ones into the join too', async ({
+  page,
+}) => {
+  await startWalkthrough(page, /^Employee onboarding/, 'g_join');
+  const flow = (id: string) => page.locator(`g.djs-connection[data-element-id="${id}"]`);
+  const flows = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9'];
+
+  // Steps: start, contract, desk, laptop, plan, orientation. The split and the join are not steps.
+  for (let i = 0; i < 5; i++) await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Run first-day orientation');
+  await shot(page, 'parallel-join');
+  for (const id of flows) await expect(flow(id), `flow ${id}`).toHaveClass(/wk-done/);
+  await expect(flow('f10')).not.toHaveClass(/wk-done/);
+  const stroke = await flow('f6').locator('.djs-visual > path').evaluate((p) => getComputedStyle(p).stroke);
+  expect(stroke).toBe(await flow('f9').locator('.djs-visual > path').evaluate((p) => getComputedStyle(p).stroke));
+
+  // Back before the join: its flows are not walked yet.
+  await page.getByTestId('walk-prev').click();
+  for (const id of ['f6', 'f7', 'f8', 'f9']) await expect(flow(id)).not.toHaveClass(/wk-done/);
+  for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) await expect(flow(id)).toHaveClass(/wk-done/);
 });

@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The walkthrough marks every flow it walks.** The flows into a parallel join (and into a merge), and the flow into a parallel split, stayed black because the gateway is not a step and the flow was only kept for steps. They now show as walked with the step after the gateway.
+
 ## [0.9.0] — 2026-11-02
 
 ### Added
