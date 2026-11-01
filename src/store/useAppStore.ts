@@ -9,6 +9,8 @@ import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import { storageMigrationFailures } from '../lib/storageMigrate';
+import { rekeyForms } from '../lib/forms/formStorage';
+import { settleGraph } from '../lib/settleGraph';
 import {
   loadRichGraph,
   saveRichGraph,
@@ -60,6 +62,26 @@ function keyAwareStorage<S extends { apiKey: string; rememberKey: boolean }>(): 
       guard(() => sessionStorage.removeItem(SESSION_KEY));
     },
   };
+}
+
+/**
+ * The stored graph as the canvas draws it. A graph saved by an older build may name an element differently
+ * from the canvas (an id the normalizer changes), which leaves the Form tab and the chat without their task.
+ * An id change is written back with the forms that follow it, so the next boot starts from the same ids;
+ * any other repair stays in memory, so opening a diagram never rewrites it.
+ */
+function loadSettledRichGraph(): RichGraph | null {
+  const loaded = loadRichGraph();
+  if (!loaded) return null;
+  try {
+    const settled = settleGraph(loaded);
+    if (!settled.renamed) return loaded;
+    rekeyForms(settled.taskMoves);
+    saveRichGraph(settled.graph);
+    return settled.graph;
+  } catch {
+    return loaded;
+  }
 }
 
 function normalizeRichGraph(g: RichGraph): RichGraph {
@@ -179,7 +201,7 @@ export const useAppStore = create<AppState>()(
           isConfigured: computeConfigured(state.provider, state.apiKey, url),
         })),
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
-      richGraph: loadRichGraph(),
+      richGraph: loadSettledRichGraph(),
       resetEpoch: 0,
       pendingTarget: 'none',
       setPendingTarget: (target: ExecutionTarget) => set({ pendingTarget: target }),

@@ -17,6 +17,8 @@ import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engine
 import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';
+import { settleGraph } from '@/lib/settleGraph';
+import { followTaskMoves } from '@/features/forms/followTaskMoves';
 import { adoptPendingTarget } from '@/lib/engineTarget';
 import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
 import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
@@ -88,9 +90,11 @@ export function useBpmnImport({
     ) => {
       const modeler = getModeler();
       if (!modeler) throw new Error(t('errors.canvasNotReady'));
-      const filled = fillPlaceholders(source);
+      // The graph stored is the one the canvas draws, so a repair that changes an id reaches both.
+      const settled = settleGraph(source);
+      const filled = fillPlaceholders(settled.graph);
       const graph = filled.graph;
-      const target = filled.changed ? undefined : builtTarget;
+      const target = filled.changed || settled.renamed ? undefined : builtTarget;
       const keepPositions = options.keepPositions === true && isArrangedByHand();
       const savedPositions = keepPositions ? captureCanvasPositions(modeler) : undefined;
       const previousXml = await readXml(modeler);
@@ -132,6 +136,7 @@ export function useBpmnImport({
       applied.commitGraph(graph);
       applied.commitXml(await readXml(live));
       clearRedo();
+      followTaskMoves(settled.taskMoves);
       setRichGraph(graph);
       clearCanvasDraft();
       // A fresh layout is the app's again, not the user's; kept positions stay the user's.
