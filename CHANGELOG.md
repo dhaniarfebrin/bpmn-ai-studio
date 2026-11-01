@@ -4,6 +4,20 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.6.2] — 2026-11-01
+
+### Security
+
+- **Element ids from the model can no longer inject XML.** An id the model invents is now escaped wherever it is written and must be a valid XML name; a reply with a bad id is retried once. Before, a crafted id could smuggle an attribute such as `camunda:class` into the exported file.
+- **Text in your diagram, imported files and earlier messages is treated as data, not instructions.** Block markers inside names, documentation, history and clarify options are neutralised, and over-long clarify options are rejected.
+
+### Changed
+
+- **The assistant stays on topic and speaks your language, not ours.** It answers about BPMN, DMN as a standard, your diagram and the app's features, politely declines other topics, and uses readable type names ("Business Rule Task"). It no longer mentions internal names of the app's data or prompts.
+- **Questions about the app get a real answer.** "Do you support DMN?" or "Can I export to PDF?" is answered from a short product sheet (DMN and the Form Builder are not available yet; export is BPMN, SVG, PNG and the JSON backup), also on an empty canvas, instead of drawing a diagram.
+- **AI changes to code on a Camunda diagram are flagged.** When the AI sets a script, a flow condition, a loop expression, a called process or a timer value, the change list starts with "Review before deploying". Values the app fills in as placeholders are not counted.
+- A failed render after an AI edit now shows a plain message; the technical detail is in Diagnostics.
+
 ## [0.6.1] — 2026-11-01
 
 ### Fixed
@@ -217,7 +231,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3
