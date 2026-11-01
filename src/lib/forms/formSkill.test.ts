@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ASSISTANT_SCOPE } from '../skill';
 import { FORMS_SYSTEM_PROMPT } from './formSkill';
 import { FIELD_KINDS, PATTERN_PRESETS } from './formSpec';
 
@@ -7,6 +8,10 @@ describe('FORMS_SYSTEM_PROMPT', () => {
   // update the snapshot and re-measure with the P2e eval.
   it('is byte-identical to the measured text', () => {
     expect(FORMS_SYSTEM_PROMPT).toMatchSnapshot();
+  });
+
+  it('opens with the assistant preamble of the other prompts', () => {
+    expect(FORMS_SYSTEM_PROMPT.startsWith(`${ASSISTANT_SCOPE}\n\nYou design`)).toBe(true);
   });
 
   it('holds no date, id or interpolation, so the cached prefix never changes', () => {

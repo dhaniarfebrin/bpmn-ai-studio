@@ -224,6 +224,6 @@ LIVE_EVAL_REPLAY=eval/results/<a>-forms.jsonl,eval/results/<b>-forms.jsonl LIVE_
 
 Each file counts as one run. A case that died on a provider error is left out. A replay is valid while the code makes no more model calls than were recorded (a change that removes a retry is fine).
 
-`LIVE_EVAL_PREAMBLE=1` puts the assistant preamble of branch `fix/llm-guardrails` (`eval/assistantScope.ts`, a copy) in front of the forms prompt, to measure it as it will be sent after that branch lands. Delete the copy once the branch is merged.
+The forms prompt opens with the app's assistant preamble (`ASSISTANT_SCOPE` in `src/lib/skill.ts`), so a run measures the prompt as the app sends it.
 
 Compare prompt variants with 3 runs each (57 first calls): one run is 19 calls, and 16/19 against 18/19 is inside the noise.

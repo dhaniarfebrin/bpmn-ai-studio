@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { listTemplates } from '@/features/chat/templates';
 import { MIN_ENGINE_VERSION } from './engineTarget';
+import { scrubInternal } from './disclosure';
 import { NodeType } from './graphSchema';
-import { PRODUCT_FACTS } from './productFacts';
+import { PRODUCT_FACTS, productFacts } from './productFacts';
 import { getProviderList } from './providers';
 import { RichGraph } from './richGraphSchema';
 import * as skill from './skill';
@@ -169,6 +170,14 @@ describe('product facts match the app', () => {
   it('says DMN and the Form Builder are not available yet', () => {
     expect(facts).toContain('dmn is not available yet');
     expect(facts).toContain('form builder is not available yet');
+  });
+
+  it('describes User Task forms only when the flag is on, without internals', () => {
+    const on = productFacts(true);
+    expect(on.toLowerCase()).toContain('user task forms');
+    expect(on.toLowerCase()).not.toContain('form builder is not available yet');
+    expect(productFacts(false).toLowerCase()).toContain('form builder is not available yet');
+    expect(scrubInternal(on).hits).toEqual([]);
   });
 
   it('lists exactly the export formats the app has', () => {

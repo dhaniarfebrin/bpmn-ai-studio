@@ -1,3 +1,4 @@
+import { scrubInternal } from '../disclosure';
 import {
   AiFieldSchema,
   AiVariableSchema,
@@ -553,6 +554,37 @@ function normalizeVariables(raw: unknown, diags: FormDiagnostic[]): AiVariable[]
 }
 
 /** Normalize a parsed AI reply (`{variables, forms}`) into valid, capped, de-duplicated data. */
+/**
+ * Text the model wrote for the people who fill the form goes through the disclosure filter: a block tag
+ * or an internal term becomes plain wording. The filter list is narrow (it does not touch ordinary
+ * words), so a label the process really needs stays as written.
+ */
+function scrubFieldText(fields: AiField[], taskId: string, diags: FormDiagnostic[]): AiField[] {
+  return fields.map((field) => {
+    const hits: string[] = [];
+    const clean = (text: string) => {
+      const out = scrubInternal(text);
+      hits.push(...out.hits);
+      return out.text;
+    };
+    const next: AiField = { ...field, label: clean(field.label) };
+    for (const prop of ['help', 'placeholder', 'text'] as const) {
+      const v = field[prop];
+      if (v) next[prop] = clean(v);
+    }
+    if (field.options) next.options = field.options.map((o) => ({ ...o, label: clean(o.label) }));
+    if (hits.length === 0) return field;
+    diags.push({
+      level: 'info',
+      message: 'Form text filtered',
+      detail: [...new Set(hits)].slice(0, 5).join(', '),
+      taskId,
+      key: field.key,
+    });
+    return next;
+  });
+}
+
 export function normalizeAiResult(raw: unknown, opts: NormalizeOptions = {}): NormalizedAi {
   const diagnostics: FormDiagnostic[] = [];
   if (!isObj(raw)) {
@@ -636,7 +668,7 @@ export function normalizeAiResult(raw: unknown, opts: NormalizeOptions = {}): No
       continue;
     }
     seenTasks.add(taskId);
-    forms.push({ taskId, fields: result });
+    forms.push({ taskId, fields: scrubFieldText(result, taskId, diagnostics) });
   }
   return { variables, forms, diagnostics };
 }

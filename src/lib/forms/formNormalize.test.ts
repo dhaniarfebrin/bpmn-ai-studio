@@ -531,3 +531,53 @@ describe('normalizeAiResult: forms', () => {
     });
   });
 });
+
+describe('normalizeAiResult: disclosure filter on form text', () => {
+  it('replaces internal terms in label, help, placeholder, info text and option labels, and says so', () => {
+    const r = normalizeAiResult(
+      one([
+        {
+          key: 'a',
+          kind: 'text',
+          label: 'Check the [STATE] first',
+          help: 'See the RichGraph',
+          placeholder: 'bpmn:UserTask',
+        },
+        { key: 'n', kind: 'info', label: '', text: 'Edit history is kept' },
+        {
+          key: 'c',
+          kind: 'select',
+          label: 'Pick',
+          options: [{ value: 'x', label: 'Send via attachedTo' }],
+        },
+      ])
+    );
+    const [a, n, c] = r.forms[0].fields;
+    expect(a).toMatchObject({
+      label: 'Check the the diagram first',
+      help: 'See the diagram',
+      placeholder: 'User Task',
+    });
+    expect(n.text).toBe('Edit history is kept');
+    expect(c.options?.[0].label).toBe('Send via attached element');
+    expect(r.diagnostics.filter((d) => d.message === 'Form text filtered')).toHaveLength(2);
+  });
+
+  it('leaves ordinary labels alone and adds no diagnostic', () => {
+    const r = normalizeAiResult(
+      one([
+        {
+          key: 'a',
+          kind: 'text',
+          label: 'Process owner',
+          help: 'Schema of the budget, JSON file, lane name',
+        },
+      ])
+    );
+    expect(r.forms[0].fields[0]).toMatchObject({
+      label: 'Process owner',
+      help: 'Schema of the budget, JSON file, lane name',
+    });
+    expect(r.diagnostics).toEqual([]);
+  });
+});
