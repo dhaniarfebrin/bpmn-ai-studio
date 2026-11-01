@@ -182,11 +182,12 @@ export async function* streamLLMResponse(
 
 const ELEMENT_TYPE_RE = /"type"\s*:\s*"bpmn:/g;
 
-async function collectStream(
+export async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: TransportOpts & { json?: boolean },
+  // `onText` gets the whole reply so far; the form draft reads it. BPMN callers pass none.
+  opts?: TransportOpts & { json?: boolean; onText?: (text: string) => void },
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
   // Each attempt writes a new graph, so the consumer restarts its count.
@@ -196,6 +197,7 @@ async function collectStream(
     if (event.type === 'text_delta' && event.text) {
       text += event.text;
       opts?.onProgress?.({ chars: text.length, elements: text.match(ELEMENT_TYPE_RE)?.length ?? 0 });
+      opts?.onText?.(text);
     }
     if (event.type === 'finish') {
       finishReason = event.finishReason;

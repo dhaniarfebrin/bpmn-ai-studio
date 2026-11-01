@@ -1,0 +1,193 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`outline of the 6 templates > customer-complaint (en) 1`] = `
+"[PROCESS] Customer complaint - Customer service logs a complaint and tries to solve it on the spot. Otherwise a supervisor investigates, Operations corrects the problem when the complaint is valid, and the customer is told the outcome. (lang: en)
+[ORIGINAL REQUEST] Template: Customer complaint
+[TASKS in flow order]
+T1 t_log "Log the complaint" lane=Customer service
+   then: gateway "Can it be solved on the spot?" [Yes→T2, No→T3]
+T2 t_solve "Solve it with the customer" lane=Customer service
+   prev: T1 · next: T4
+T3 t_investigate "Investigate the complaint" lane=Supervisor
+   prev: T1 · then: gateway "Is the complaint valid?" [Yes→T5, No→Tell the customer the outcome]
+T4 t_close "Close the ticket" lane=Customer service
+   prev: T2, T5, T3, T1
+T5 t_fix "Correct the problem" lane=Operations
+   prev: T3, T1"
+`;
+
+exports[`outline of the 6 templates > customer-complaint (id) 1`] = `
+"[PROCESS] Keluhan pelanggan - Layanan pelanggan mencatat keluhan dan mencoba menyelesaikannya langsung. Jika tidak bisa, supervisor menyelidiki, Operasional memperbaiki masalah bila keluhan valid, lalu pelanggan diberi tahu hasilnya. (lang: id)
+[ORIGINAL REQUEST] Template: Customer complaint
+[TASKS in flow order]
+T1 t_log "Catat keluhan" lane=Layanan pelanggan
+   then: gateway "Bisa diselesaikan langsung?" [Ya→T2, Tidak→T3]
+T2 t_solve "Selesaikan bersama pelanggan" lane=Layanan pelanggan
+   prev: T1 · next: T4
+T3 t_investigate "Selidiki keluhan" lane=Supervisor
+   prev: T1 · then: gateway "Keluhan valid?" [Ya→T5, Tidak→Sampaikan hasil ke pelanggan]
+T4 t_close "Tutup tiket" lane=Layanan pelanggan
+   prev: T2, T5, T3, T1
+T5 t_fix "Perbaiki masalahnya" lane=Operasional
+   prev: T3, T1"
+`;
+
+exports[`outline of the 6 templates > employee-onboarding (en) 1`] = `
+"[PROCESS] Employee onboarding - After a job offer is accepted, HR prepares the contract. HR, IT and the manager then work in parallel on the desk, the laptop and the work plan. After the first-day orientation the manager checks in after 30 days. (lang: en)
+[ORIGINAL REQUEST] Template: Employee onboarding
+[TASKS in flow order]
+T1 t_contract "Prepare contract and employee file" lane=HR
+T2 t_desk "Arrange desk and access card" lane=HR
+   prev: T1
+T3 t_it "Set up laptop and accounts" lane=IT
+   prev: T1
+T4 t_plan "Prepare the 30-day work plan" lane=Manager
+   prev: T1
+T5 t_orient "Run first-day orientation" lane=HR
+   prev: T2, T3, T4, T1 · next: T6
+T6 t_checkin "Check in after 30 days" lane=Manager
+   prev: T5, T2, T3, T4 · then: gateway "Settled in well?" [Yes→Onboarding completed, No→T7]
+T7 t_support "Agree on extra support" lane=HR
+   prev: T6, T5"
+`;
+
+exports[`outline of the 6 templates > employee-onboarding (id) 1`] = `
+"[PROCESS] Onboarding karyawan baru - Setelah tawaran kerja diterima, HR menyiapkan kontrak. HR, IT, dan atasan lalu bekerja bersamaan untuk meja, laptop, dan rencana kerja. Setelah orientasi hari pertama, atasan mengevaluasi setelah 30 hari. (lang: id)
+[ORIGINAL REQUEST] Template: Employee onboarding
+[TASKS in flow order]
+T1 t_contract "Siapkan kontrak dan berkas karyawan" lane=HR
+T2 t_desk "Siapkan meja dan kartu akses" lane=HR
+   prev: T1
+T3 t_it "Siapkan laptop dan akun" lane=IT
+   prev: T1
+T4 t_plan "Siapkan rencana kerja 30 hari" lane=Atasan
+   prev: T1
+T5 t_orient "Adakan orientasi hari pertama" lane=HR
+   prev: T2, T3, T4, T1 · next: T6
+T6 t_checkin "Evaluasi setelah 30 hari" lane=Atasan
+   prev: T5, T2, T3, T4 · then: gateway "Sudah beradaptasi dengan baik?" [Ya→Onboarding selesai, Tidak→T7]
+T7 t_support "Sepakati pendampingan tambahan" lane=HR
+   prev: T6, T5"
+`;
+
+exports[`outline of the 6 templates > invoice-approval (en) 1`] = `
+"[PROCESS] Invoice approval - Finance staff match a supplier invoice with the purchase order. The department head approves it. Amounts over the limit also need the finance manager, who can approve or reject, then payment is scheduled. Wrong or rejected invoices go back to the supplier. (lang: en)
+[ORIGINAL REQUEST] Template: Invoice approval
+[TASKS in flow order]
+T1 t_check "Match invoice with purchase order" lane=Finance staff
+   then: gateway "Invoice correct?" [Yes→T2, No→Return invoice to supplier]
+T2 t_approve "Approve the invoice" lane=Department head
+   prev: T1 · then: gateway "Approved?" [Yes→Amount over the limit?, No→Return invoice to supplier]; gateway "Amount over the limit?" [Yes→T3, No→T4]
+T3 t_final "Review for final approval" lane=Finance manager
+   prev: T2, T1 · then: gateway "Approved by finance manager?" [Yes→T4, No→Return invoice to supplier]
+T4 t_pay "Schedule payment" lane=Finance staff
+   prev: T3, T2, T1"
+`;
+
+exports[`outline of the 6 templates > invoice-approval (id) 1`] = `
+"[PROCESS] Persetujuan tagihan - Staf keuangan mencocokkan tagihan pemasok dengan pesanan pembelian. Kepala departemen menyetujuinya. Nominal di atas batas juga perlu manajer keuangan, yang bisa menyetujui atau menolak, lalu pembayaran dijadwalkan. Tagihan yang salah atau ditolak dikembalikan ke pemasok. (lang: id)
+[ORIGINAL REQUEST] Template: Invoice approval
+[TASKS in flow order]
+T1 t_check "Cocokkan tagihan dengan pesanan pembelian" lane=Staf keuangan
+   then: gateway "Tagihan sudah benar?" [Ya→T2, Tidak→Kembalikan tagihan ke pemasok]
+T2 t_approve "Setujui tagihan" lane=Kepala departemen
+   prev: T1 · then: gateway "Disetujui?" [Ya→Nominal melebihi batas?, Tidak→Kembalikan tagihan ke pemasok]; gateway "Nominal melebihi batas?" [Ya→T3, Tidak→T4]
+T3 t_final "Tinjau untuk persetujuan akhir" lane=Manajer keuangan
+   prev: T2, T1 · then: gateway "Disetujui manajer keuangan?" [Ya→T4, Tidak→Kembalikan tagihan ke pemasok]
+T4 t_pay "Jadwalkan pembayaran" lane=Staf keuangan
+   prev: T3, T2, T1"
+`;
+
+exports[`outline of the 6 templates > it-incident (en) 1`] = `
+"[PROCESS] IT incident - A user reports an IT problem and the helpdesk triages it. Urgent problems go straight to an engineer. Others are solved with standard steps and escalate to an engineer if not solved within 4 hours. (lang: en)
+[ORIGINAL REQUEST] Template: IT incident
+[TASKS in flow order]
+T1 t_report "Report the problem" lane=User
+   next: T2
+T2 t_triage "Log and triage the ticket" lane=Helpdesk
+   prev: T1 · then: gateway "Is it urgent?" [Yes→T3, No→T4]
+T3 t_fix "Fix the problem" lane=Engineer
+   prev: T2, T1
+T4 t_solve "Solve with standard steps" lane=Helpdesk
+   events: timer "Not solved in 4 hours"
+   prev: T2, T1
+T5 t_close "Close the ticket" lane=Helpdesk
+   prev: T4, T3, T2"
+`;
+
+exports[`outline of the 6 templates > it-incident (id) 1`] = `
+"[PROCESS] Insiden IT - Pengguna melaporkan insiden IT dan helpdesk memeriksanya. Insiden mendesak langsung ke teknisi. Yang lain diselesaikan dengan langkah standar dan dieskalasi ke teknisi bila belum selesai dalam 4 jam. (lang: id)
+[ORIGINAL REQUEST] Template: IT incident
+[TASKS in flow order]
+T1 t_report "Laporkan masalah" lane=Pengguna
+   next: T2
+T2 t_triage "Catat dan periksa tiket" lane=Helpdesk
+   prev: T1 · then: gateway "Mendesak?" [Ya→T3, Tidak→T4]
+T3 t_fix "Perbaiki masalahnya" lane=Teknisi
+   prev: T2, T1
+T4 t_solve "Selesaikan dengan langkah standar" lane=Helpdesk
+   events: timer "Belum selesai dalam 4 jam"
+   prev: T2, T1
+T5 t_close "Tutup tiket" lane=Helpdesk
+   prev: T4, T3, T2"
+`;
+
+exports[`outline of the 6 templates > leave-request (en) 1`] = `
+"[PROCESS] Leave request - An employee files a leave request. The manager approves or rejects it. Leave of more than 5 days also needs HR approval, and then HR deducts the leave balance in the HRIS. (lang: en)
+[ORIGINAL REQUEST] Template: Leave request
+[TASKS in flow order]
+T1 t_form "Fill in leave form" lane=Employee
+   next: T2
+T2 t_review "Review request" lane=Manager
+   prev: T1 · then: gateway "Approved by manager?" [Yes→More than 5 days?, No→Notify employee: rejected]; gateway "More than 5 days?" [Yes→T3, No→Deduct leave balance in HRIS]
+T3 t_hr "Approve long leave" lane=HR
+   prev: T2, T1 · then: gateway "Approved by HR?" [Yes→Deduct leave balance in HRIS, No→Notify employee: rejected by HR]"
+`;
+
+exports[`outline of the 6 templates > leave-request (id) 1`] = `
+"[PROCESS] Pengajuan cuti - Karyawan mengajukan cuti. Atasan menyetujui atau menolak. Cuti lebih dari 5 hari juga perlu persetujuan HR, lalu HR memotong saldo cuti di HRIS. (lang: id)
+[ORIGINAL REQUEST] Template: Leave request
+[TASKS in flow order]
+T1 t_form "Isi form cuti" lane=Karyawan
+   next: T2
+T2 t_review "Tinjau pengajuan" lane=Atasan
+   prev: T1 · then: gateway "Disetujui atasan?" [Ya→Lebih dari 5 hari?, Tidak→Beri tahu karyawan: ditolak]; gateway "Lebih dari 5 hari?" [Ya→T3, Tidak→Potong saldo cuti di HRIS]
+T3 t_hr "Setujui cuti panjang" lane=HR
+   prev: T2, T1 · then: gateway "Disetujui HR?" [Ya→Potong saldo cuti di HRIS, Tidak→Beri tahu karyawan: ditolak HR]"
+`;
+
+exports[`outline of the 6 templates > purchase-order (en) 1`] = `
+"[PROCESS] Purchase order - A requester asks to buy something. Finance checks the budget, Procurement sends the purchase order to the supplier, receives the goods and the invoice, and Finance pays. (lang: en)
+[ORIGINAL REQUEST] Template: Purchase order
+[TASKS in flow order]
+T1 t_request "Create purchase request" lane=Requester
+   pool: Company
+   next: T2
+T2 t_choose "Check request and pick supplier" lane=Procurement
+   pool: Company
+   prev: T1 · next: T3
+T3 t_budget "Check budget" lane=Finance
+   pool: Company
+   prev: T2, T1 · then: gateway "Budget available?" [Yes→Send purchase order, No→Notify requester: rejected]
+T4 t_pay "Pay the supplier" lane=Finance
+   pool: Company
+   prev: T3, T2"
+`;
+
+exports[`outline of the 6 templates > purchase-order (id) 1`] = `
+"[PROCESS] Pembelian barang (PO) - Pemohon mengajukan pembelian. Keuangan memeriksa anggaran, Pengadaan mengirim pesanan ke pemasok dan menerima barang serta tagihan, lalu Keuangan membayar. (lang: id)
+[ORIGINAL REQUEST] Template: Purchase order
+[TASKS in flow order]
+T1 t_request "Buat permintaan pembelian" lane=Pemohon
+   pool: Perusahaan
+   next: T2
+T2 t_choose "Periksa permintaan dan pilih pemasok" lane=Pengadaan
+   pool: Perusahaan
+   prev: T1 · next: T3
+T3 t_budget "Periksa anggaran" lane=Keuangan
+   pool: Perusahaan
+   prev: T2, T1 · then: gateway "Anggaran tersedia?" [Ya→Kirim pesanan ke pemasok, Tidak→Beri tahu pemohon: ditolak]
+T4 t_pay "Bayar pemasok" lane=Keuangan
+   pool: Perusahaan
+   prev: T3, T2"
+`;
