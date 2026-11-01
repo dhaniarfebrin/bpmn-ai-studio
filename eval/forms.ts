@@ -317,6 +317,8 @@ export interface CaseScore {
   usableFirst: number;
   /** First attempts that lost nothing: strict or benign. */
   losslessFirst: number;
+  /** First attempts whose JSON was broken and the app repaired it (they are never strict). */
+  repairedFirst: number;
   /** Class of every first attempt, in order. */
   classes: CallClass[];
   /** Causes of the first attempts that failed the strict check, one entry per cause per call. */
@@ -625,6 +627,7 @@ export function scoreCase(c: FormsCase, run: RunData): CaseScore {
     strictFirst: firstCalls.filter(isStrictValid).length,
     usableFirst: Math.max(0, firstCalls.length - retries),
     losslessFirst: classes.filter((k) => k === 'strict' || k === 'benign').length,
+    repairedFirst: firstCalls.filter((call) => parseReplyJson(call.text)?.repaired).length,
     classes,
     strictCauses: firstCalls.flatMap(strictProblems),
     retries,
@@ -732,6 +735,7 @@ export function renderForms(head: FormsHead, rows: FormsRow[], health?: RunHealt
     `| usableFirst (calls, no retry needed) | ${withCI(sum(rows.map((r) => r.usableFirst)), firstCalls)} |`,
     `| losslessFirst (calls, nothing lost) | ${withCI(sum(rows.map((r) => r.losslessFirst)), firstCalls)} |`,
     `| first call classes | strict ${classCount('strict')}, benign ${classCount('benign')}, lossy ${classCount('lossy')}, fatal ${classCount('fatal')} |`,
+    `| repaired JSON (calls the app had to repair, never strict) | ${sum(rows.map((r) => r.repairedFirst))}/${firstCalls} |`,
     `| validFirst (cases) | ${casesFirst}/${withCalls.length} |`,
     `| validAfterRetry (cases complete) | ${rows.filter((r) => r.complete).length}/${rows.length} |`,
     `| retries | ${sum(rows.map((r) => r.retries))} |`,

@@ -3,7 +3,7 @@ import { extractJson } from '../richGraphParse';
 /**
  * Structural repair of a JSON reply with a local slip: a closer in the wrong place (a form closed
  * before its `fields` list), a missing closer at the end, a trailing comma, a missing comma between
- * two objects of a list. It only moves brackets and commas, never touches a string, and never
+ * two objects of a list, a property name left without its value. It only moves brackets and commas, never touches a string, and never
  * invents a value. The caller still validates the result, and accepts it only when it is complete.
  */
 export function repairJson(raw: string): string {
@@ -36,6 +36,20 @@ export function repairJson(raw: string): string {
       continue;
     }
     if (c === '"') {
+      // A property name with no value (`{"sectionId","kind":"section"}`): the model dropped the
+      // `:"..."`. Without it there is no key to read, so the name is left out; the normalizer
+      // makes a key for a field that has none.
+      const l = last();
+      if (stack[stack.length - 1] === '{' && (l?.c === '{' || l?.c === ',')) {
+        let j = i + 1;
+        while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+        let k = j + 1;
+        while (k < text.length && /\s/.test(text[k])) k++;
+        if (j < text.length && (text[k] === ',' || text[k] === '}')) {
+          i = text[k] === ',' ? k : j;
+          continue;
+        }
+      }
       inString = true;
       out.push(c);
     } else if (c === '{' || c === '[') {

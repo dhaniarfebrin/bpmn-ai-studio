@@ -420,6 +420,16 @@ describe('first-call classes', () => {
     expect(classifyCall({ text: bracket }, ids)).toBe('benign');
   });
 
+  it('counts the first calls whose broken JSON the app repaired', () => {
+    const c = leave();
+    const bracket = reply([task([text('a')])]).replace(/\}\]\}\]\}$/, '}}]}');
+    const calls = [
+      { json: true, text: bracket, ms: 1 },
+      { json: true, text: reply([task([text('a')])]), ms: 1 },
+    ];
+    expect(scoreCase(c, run(c, good, { calls })).repairedFirst).toBe(1);
+  });
+
   it('lossy: a field, a variable, a form or a task id is dropped', () => {
     const badKind = reply([task([text('a'), { key: 'b', kind: 'hologram', label: 'B' }])]);
     expect(classifyCall({ text: badKind }, ids)).toBe('lossy');
@@ -479,6 +489,7 @@ describe('first-call classes', () => {
     ];
     const s = scoreCase(c, run(c, good, { calls }));
     expect(s.classes).toEqual(['strict', 'fatal']);
+    expect(s.repairedFirst).toBe(0);
     expect(s).toMatchObject({
       firstCalls: 2,
       strictFirst: 1,

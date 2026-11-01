@@ -45,6 +45,14 @@ describe('repairJson', () => {
     });
   });
 
+  it('leaves out a property name that lost its value', () => {
+    expect(parse('{"a":[{"sectionId","kind":"section","label":"S"},{"x":1,"y"}]}')).toEqual({
+      a: [{ kind: 'section', label: 'S' }, { x: 1 }],
+    });
+    // a key with its value, and strings in a list, are never touched
+    expect(parse('{"k":"v","l":["a","b"]}')).toEqual({ k: 'v', l: ['a', 'b'] });
+  });
+
   it('gives up (returns the text) when a string is left open', () => {
     expect(repairJson('{"a":"open')).toBe('{"a":"open');
   });

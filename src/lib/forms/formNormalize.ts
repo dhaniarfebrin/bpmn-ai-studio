@@ -3,6 +3,7 @@ import {
   AiFieldSchema,
   AiVariableSchema,
   FIELD_KINDS,
+  WIDTHS,
   FORM_LIMITS,
   allowedProps,
   allowedRules,
@@ -274,6 +275,30 @@ const KNOWN_PROPS = new Set<string>([
   'disabled',
 ]);
 
+/** `"kind":"half"`: the width written where the kind goes. The rules say what the field is. */
+function fixWidthKind(raw: unknown, taskId: string, diags: FormDiagnostic[]): unknown {
+  if (!isObj(raw)) return raw;
+  const widthWord = str(raw.kind)?.toLowerCase();
+  if (!widthWord || !(WIDTHS as readonly string[]).includes(widthWord)) return raw;
+  const rules = isObj(raw.rules) ? raw.rules : raw;
+  const has = (...names: string[]) => names.some((n) => rules[n] !== undefined);
+  const inferred = has('dateMin', 'dateMax', 'disallowPast')
+    ? 'date'
+    : has('min', 'max', 'step', 'decimals')
+      ? 'number'
+      : has('accept', 'maxSizeMb', 'multiple')
+        ? 'file'
+        : 'text';
+  diags.push({
+    level: 'info',
+    message: 'Form field kind fixed',
+    detail: `${widthWord} -> ${inferred} (width ${widthWord})`,
+    taskId,
+    key: str(raw.key),
+  });
+  return { ...raw, kind: inferred, width: raw.width ?? widthWord };
+}
+
 function normalizeField(
   raw: unknown,
   taskId: string,
@@ -306,7 +331,14 @@ function normalizeField(
     if (isLayoutKind(kind)) key = uniqueKey(kind, usedKeys);
     else if (label && isValidKey(keyFromLabel(label, ''))) key = keyFromLabel(label, '');
     else return drop('no usable key');
-    diags.push({ level: 'info', message: 'Form field key made by code', detail: key, taskId, key });
+    // A heading or divider needs no key from the model; a data field without one is a slip worth a retry.
+    diags.push({
+      level: 'info',
+      message: isLayoutKind(kind) ? 'Form layout key made by code' : 'Form field key made by code',
+      detail: key,
+      taskId,
+      key,
+    });
   } else if (key !== raw.key)
     diags.push({
       level: 'info',
@@ -628,7 +660,12 @@ export function normalizeAiResult(raw: unknown, opts: NormalizeOptions = {}): No
         });
         break;
       }
-      const f = normalizeField(rawField, taskId, usedKeys, diagnostics);
+      const f = normalizeField(
+        fixWidthKind(rawField, taskId, diagnostics),
+        taskId,
+        usedKeys,
+        diagnostics
+      );
       if (f) fields.push(f);
     }
 

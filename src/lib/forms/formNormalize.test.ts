@@ -10,6 +10,50 @@ const one = (fields: unknown[], extra: Record<string, unknown> = {}) => ({
 const first = (raw: unknown) => normalizeAiResult(raw).forms[0]?.fields ?? [];
 const messages = (raw: unknown) => normalizeAiResult(raw).diagnostics.map((d) => d.message);
 
+describe('normalizeAiResult: a width written as the kind', () => {
+  it('keeps the field: the rules say what it is, and the width moves where it belongs', () => {
+    const r = normalizeAiResult({
+      forms: [
+        {
+          taskId: 't',
+          fields: [
+            { key: 'startDate', kind: 'half', label: 'Start', rules: { dateMin: 'today' } },
+            { key: 'qty', kind: 'third', label: 'Qty', min: 1 },
+            { key: 'nick', kind: 'half', label: 'Nick' },
+          ],
+        },
+      ],
+    });
+    expect(r.forms[0].fields.map((f) => [f.key, f.kind, f.width])).toEqual([
+      ['startDate', 'date', 'half'],
+      ['qty', 'number', 'third'],
+      ['nick', 'text', 'half'],
+    ]);
+    expect(r.diagnostics.filter((d) => d.level === 'warn')).toEqual([]);
+  });
+});
+
+describe('normalizeAiResult: keys made by code', () => {
+  it('a section or divider with no key gets one quietly; a data field with none is reported as a key slip', () => {
+    const r = normalizeAiResult({
+      forms: [
+        {
+          taskId: 't',
+          fields: [
+            { kind: 'section', label: 'Solution' },
+            { kind: 'text', label: 'Customer name' },
+          ],
+        },
+      ],
+    });
+    expect(r.forms[0].fields.map((f) => f.key)).toEqual(['section', 'customerName']);
+    expect(r.diagnostics.map((d) => d.message)).toEqual([
+      'Form layout key made by code',
+      'Form field key made by code',
+    ]);
+  });
+});
+
 describe('normalizeAiResult: reply without variables', () => {
   it('needs no variables: the forms are read and the dictionary is empty (the app derives it)', () => {
     const r = normalizeAiResult({

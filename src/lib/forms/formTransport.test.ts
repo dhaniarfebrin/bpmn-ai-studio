@@ -212,6 +212,18 @@ describe('generateForms', () => {
     expect(p.issues.filter((i) => i.code === 'keyTypeConflict')).toEqual([]);
   });
 
+  it('does not retry for a heading without a key: the app makes one', async () => {
+    const forms = LEAVE.forms.map((f) =>
+      f.taskId === 't_form'
+        ? { ...f, fields: [{ kind: 'section', label: 'Dates' }, ...f.fields] }
+        : f
+    );
+    collectStream.mockResolvedValueOnce(reply({ forms }));
+    const p = await generateForms(graph, {});
+    expect(collectStream).toHaveBeenCalledTimes(1);
+    expect(p.results[0].merge.spec.fields[0]).toMatchObject({ kind: 'section', key: 'section' });
+  });
+
   it('retries when the JSON parses but no form survives, and gives up after one retry', async () => {
     collectStream.mockResolvedValue(
       reply({ variables: [], forms: [{ taskId: 'nope', fields: [] }] })

@@ -298,12 +298,15 @@
         "requestedprice"
       ],
       [
-        "supplier",
-        "vendor",
-        "pemasok"
+        "suppliername",
+        "vendorname",
+        "chosensupplier",
+        "selectedsupplier",
+        "namapemasok",
+        "pemasokterpilih"
       ]
     ],
-    "note": "shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
+    "note": "shared supplier is the chosen supplier, not the requester suggestion (real-preamble run 3: suggestedSupplier vs supplierName). shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
   },
   {
     "id": "purchase-order-id",
@@ -412,12 +415,15 @@
         "requestedprice"
       ],
       [
-        "supplier",
-        "vendor",
-        "pemasok"
+        "suppliername",
+        "vendorname",
+        "chosensupplier",
+        "selectedsupplier",
+        "namapemasok",
+        "pemasokterpilih"
       ]
     ],
-    "note": "shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
+    "note": "shared supplier is the chosen supplier, not the requester suggestion (real-preamble run 3: suggestedSupplier vs supplierName). shared poAmount is the requester estimate: later quoted, invoice and payment amounts are other data (replay of 3 baseline runs showed estimatedPrice vs quotedPrice, invoiceAmount, paymentAmount)."
   },
   {
     "id": "customer-complaint-en",
@@ -1041,7 +1047,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       },
@@ -1056,7 +1064,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       },
@@ -1071,7 +1081,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       }
@@ -1139,7 +1151,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       },
@@ -1154,7 +1168,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       },
@@ -1169,7 +1185,9 @@
             "action",
             "tindakan",
             "catatan",
-            "note"
+            "note",
+            "steps",
+            "langkah"
           ]
         ]
       }

@@ -196,6 +196,7 @@ The synonym lists are loose on purpose, so a meet is a lower bound on how often 
 | `validFirst` | First attempts (one per batch) whose raw reply passes JSON parse, the strict zod schema and key uniqueness, untouched. Per call, with a 95% Wilson interval. |
 | `usableFirst` | First attempts that needed no retry. |
 | `losslessFirst` | First attempts that lost nothing. Each first attempt is `strict`, `benign` (the app repaired a harmless slip: a variable type, a stray top-level key, a missing label, a repeated key, a misplaced bracket), `lossy` (a field, variable, form or task id was dropped) or `fatal` (not JSON after repair, truncated, no form). Lossless = strict + benign. |
+| repaired JSON | First attempts whose JSON was broken (a misplaced bracket, `"op":"eq":false`, two objects, a property name without value) and that the app repaired. Counted apart; they are never strict. |
 | `validAfterRetry` | Cases where every User Task got a form and none failed. |
 | `coverage` | User Tasks with a form, over all User Tasks that can have one. |
 | `conceptRecall`, `displayRecall` | Expected concepts and display fields found. Layout fields (`section`, `divider`, `info`) never count as a concept. |

@@ -37,6 +37,16 @@ describe('FORMS_SYSTEM_PROMPT', () => {
     expect(FORMS_SYSTEM_PROMPT).toContain('{"forms":[{"taskId":"t_review"');
   });
 
+  it('ends with the output contract, and spells out the condition and rules shapes the model slipped on', () => {
+    expect(
+      FORMS_SYSTEM_PROMPT.endsWith('and nothing else: no prose, no markdown, no second object.')
+    ).toBe(true);
+    expect(FORMS_SYSTEM_PROMPT).toContain('"op":"eq","value":false');
+    expect(FORMS_SYSTEM_PROMPT).toContain('never "op":"eq":false');
+    expect(FORMS_SYSTEM_PROMPT).toContain('"rules":{"accept":["pdf"],"maxSizeMb":10}');
+    expect(FORMS_SYSTEM_PROMPT).toContain('INSIDE "rules"');
+  });
+
   it('asks for one key per field in a form and a label on every field', () => {
     expect(FORMS_SYSTEM_PROMPT).toMatch(/Every key appears once per form/);
     expect(FORMS_SYSTEM_PROMPT).toMatch(/Every field has a "label" string/);
