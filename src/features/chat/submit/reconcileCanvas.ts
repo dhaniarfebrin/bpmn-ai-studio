@@ -42,7 +42,8 @@ function carryHints(live: RichGraph, stored: RichGraph): RichGraph {
   return {
     ...live,
     elements: live.elements.map((item) => {
-      const { condition: _condition, ...hints } = elements.get(item.id)?.attributes ?? {};
+      const hints = { ...elements.get(item.id)?.attributes };
+      delete hints.condition;
       return Object.keys(hints).length === 0
         ? item
         : { ...item, attributes: { ...hints, ...item.attributes } };

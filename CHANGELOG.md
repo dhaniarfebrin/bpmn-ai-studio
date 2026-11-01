@@ -4,6 +4,23 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **The assistant creates and edits forms.** Ask for the form of a User Task ("buat form untuk Review request"), or of every task, and it writes a draft you review with **Apply** or **Discard**. Ask for a change ("make the email required", "tambah kolom telepon", "ubah status jadi dropdown dengan opsi ...", "show the reason only when the answer is no") and it is applied at once, with the changes listed in the reply and an **Open form** button. A form you marked **Keep as it is** asks before the chat changes it, and a field you wrote by hand is changed only when you ask, with a note saying so. One change is one step of **Undo** in the form workspace; **Undo last AI forms** takes back every form the chat changed. Changes are checked, applied together or not at all, and corrected once when they fail.
+- **Fields as context.** Select fields in the form workspace and they show as chips above the prompt box, so "make this required" means those fields. With the workspace open, the open form is the context even with nothing selected. The X on a chip deselects the field.
+- Router and product answers know forms: "does the form have an email field?" is still an answer, "add a user task to fill the form" still draws the diagram, and the assistant now says it can create and change forms.
+
+### Fixed
+
+- A hand edit on the canvas no longer drops the assignee, inputs, outputs and the lane or pool roles the assistant knew; they are kept by id, so forms are not marked "Outdated" after a move.
+- The field count in the Form preview now matches the badge on the task: a field copied from an earlier step counts in both.
+
+### Known limits
+
+- A request with field words but no "form" word ("make the email required") reaches the form path only with a User Task selected and a working router call; if the call fails it is treated as a diagram edit.
+- A task without a name shows no form hint in the prompt box.
+- The reply to a form change does not name **Undo last AI forms**; ask the assistant where the undo is.
+
 ## [0.9.0] — 2026-11-02
 
 ### Added

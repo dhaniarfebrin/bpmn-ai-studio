@@ -271,12 +271,12 @@ Fix direction: replay "delete a step and reconnect around it" in place (reconnec
 
 ### 22. Assistant context follow-ups (screen and forms) — P2
 
-The assistant now receives `[SCREEN]` and `[FORMS]` on its answer call (CHANGELOG, Unreleased). Open items from that audit, kept out of this round on the owner's decision:
+The assistant now receives `[SCREEN]` and `[FORMS]` on its answer call (CHANGELOG, Unreleased). Open items from that audit and from the chat form edit round, kept out of those rounds on the owner's decision:
 
-- **Hints are lost after a hand edit on the canvas.** Model-only hints (a lane's role and responsibilities, an element's `attributes` such as assignee, inputs and outputs) are not in the BPMN XML, so a hand edit re-imports the diagram without them (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/applyVerify.ts`). Answers about a role or an input can change between turns. The assistant is told these hints are drafting notes, not settings.
-- **Badge count and "N fields" can differ.** On the canvas a task badge showed 6 while the Form preview listed 5 fields (owner screenshot). Hypothesis, not verified: the badge counts fields hidden by "show only when" (`src/features/forms/taskRows.ts`, `useFormBadges.ts`).
-- **Chat cannot create or edit forms.** It reads them and points to the UI. Handing a request to the form generator with Apply or Discard (`startGeneration` takes a `request`) is the next round.
 - A canvas item the re-import skipped is dropped from `[SELECTION]` while its chip still shows (rare).
+- **A field-words-only prompt can become a diagram edit.** A request such as "make the email required" has no "form" word. It reaches the form path only when a User Task is selected and the router call answers "form". If the router call fails, it is treated as a diagram edit, as before forms were editable from the chat.
+- **A task without a name gets no form hint.** With the form workspace open, the prompt box shows "<Task> form" for the open form only when the task has a name. A blank-named task shows no hint (picked fields still show as chips); name the task or pick a field.
+- **The reply does not name "Undo last AI forms".** After the chat changes a form, the reply lists the changes and offers **Open form**; it does not say where the undo is. Undo in the form workspace (per form) and **Undo last AI forms** (all forms) are there, and the assistant explains them when asked.
 - Eval evidence (DeepSeek flash, `ctx-*` cases in `eval/guardrails.json`): in the assignee case the model may still say that a drafting note exists, without the name; the placeholder case passed only after the model stated the value and then called it temporary.
 
 ### 23. Decisions (DMN): limits and what is measured — P2
