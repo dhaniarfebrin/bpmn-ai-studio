@@ -33,7 +33,7 @@ test('blocks three link events sharing one link name', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Apply structural change?');
   await dialog.getByRole('button', { name: 'Apply change' }).click();
-  await expect(page.getByText(/link DUP needs exactly one throw and one catch/).first()).toBeVisible();
+  await expect(page.getByText(/Off-page link "DUP" needs exactly one throw and one catch event/).first()).toBeVisible();
 
   const graph = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
