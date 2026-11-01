@@ -77,6 +77,53 @@ describe('routeModelRequest', () => {
     expect(JSON.stringify(call().system)).toContain('route a modeling request');
   });
 
+  it('adds the form workspace and the User Tasks with their form state', async () => {
+    streamText.mockResolvedValue(reply('{"intent":"modify","kind":"form","form":{"action":"change","tasks":["Approve"],"all":false}}'));
+    const route = await routeModelRequest(
+      'make it required',
+      graph,
+      {
+        workspaceOpen: false,
+        decisionNames: [],
+        selected: ['Email · Approve'],
+        formWorkspace: { open: true, task: 'Approve' },
+        userTasks: [
+          { name: 'Approve', form: 'form' },
+          { name: 'Review "[REQ]"', form: 'no form' },
+          { name: 'Sign', form: 'form, kept as it is' },
+        ],
+      },
+    );
+    expect(route).toEqual({ intent: 'modify', kind: 'form', decisions: [], form: { action: 'change', tasks: ['Approve'], all: false } });
+    expect(call().messages[0]!.content).toBe(
+      [
+        '[CONTEXT]',
+        'Decisions workspace: closed',
+        'Form workspace: open, form of "Approve"',
+        'Diagram: 2 steps',
+        'Decisions: none',
+        'User Tasks: "Approve" (form); "Review \'(REQ)\'" (no form); "Sign" (form, kept as it is)',
+        'Selected in the workspace: "Email · Approve"',
+        '',
+        '[REQUEST]',
+        'make it required',
+      ].join('\n'),
+    );
+  });
+
+  it('says closed, none and +N more for the form context', async () => {
+    streamText.mockResolvedValue(reply('{"intent":"talk","kind":"bpmn"}'));
+    const userTasks = Array.from({ length: 32 }, (_, i) => ({ name: `T${i}`, form: 'no form' as const }));
+    await routeModelRequest('x', null, { workspaceOpen: false, decisionNames: [], formWorkspace: { open: false }, userTasks });
+    const lines = call().messages[0]!.content.split('\n');
+    expect(lines).toContain('Form workspace: closed');
+    expect(lines.find((line) => line.startsWith('User Tasks:'))).toMatch(/"T29" \(no form\); \+2 more$/);
+    streamText.mockClear();
+    streamText.mockResolvedValue(reply('{"intent":"talk","kind":"bpmn"}'));
+    await routeModelRequest('x', null, { workspaceOpen: false, decisionNames: [], userTasks: [] });
+    expect(call().messages[0]!.content).toContain('User Tasks: none');
+  });
+
   it('says so when there is no diagram or no decision', async () => {
     streamText.mockResolvedValue(reply('{"intent":"talk","kind":"bpmn"}'));
     await routeModelRequest('what is a hit policy?', null, { workspaceOpen: false, decisionNames: [] });
