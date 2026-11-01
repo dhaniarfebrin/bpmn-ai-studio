@@ -341,7 +341,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 305 tests in 46 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 332 tests in 50 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -471,7 +471,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build` and `bun run lint`. Unit and E2E tests run locally before a release, or through the manual Full tests workflow (`.github/workflows/full-tests.yml`: `bun run test`, then Chromium install and `bun run e2e`). The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 2624 Vitest tests in 176 files (3 skipped), and `bunx playwright test --list` lists 305 E2E tests in 46 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 3214 Vitest tests in 211 files (3 skipped), and `bunx playwright test --list` lists 332 E2E tests in 50 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

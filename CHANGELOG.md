@@ -4,6 +4,29 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-11-01
+
+### Added
+
+- **Forms for every User Task.** Select a User Task and open the **Form** tab in the Properties card, or open the form workspace, to see the form the person doing that step fills in.
+  - **Generate with AI.** One click drafts forms for all User Tasks from the process: fields that fit the step, decisions the next gateway needs, and earlier answers shown where they are needed. The draft appears field by field and you review it in place with **Discard** or **Apply**; fields you edited by hand are never overwritten, and you can undo.
+  - **Build or edit by hand.** Drag fields from the palette (text, paragraph, number, currency, date, email, phone, dropdown, single choice, checkboxes, yes/no, file, "from an earlier step", section, divider, info note), reorder them by dragging or with the keyboard, set width (full, half, third), validation (presets such as email, phone or NIK, lengths, ranges, dates, file types) and "show only when" conditions in the inspector. Variable names are English camelCase.
+  - **Walk through the process.** A presenter view steps from start to end, fills each form with sample data that flows to later steps, follows the gateway your answers choose, and lights up the current step on the canvas. Use the arrow keys to move.
+  - Forms are saved with the diagram, included in backups, and re-attached when a task you deleted comes back.
+- The assistant now says the Form Builder is available.
+
+### Changed
+
+- **Easier-to-read layout.** The happy path runs straight to the right and rejections or exceptions go below it (unless the step belongs to another lane). Connections choose the route with the fewest crossings instead of looping around, and labels stay inside their pool. The model is asked to label every branch of a decision and to place an end event in the lane of the step before it; a branch without a label is mentioned in the reply.
+- Opening the Properties card refits the diagram if the card would cover it.
+- Internal: the remaining feature switches were removed; incremental edits and automatic layout are always on.
+
+### Known limits
+
+- Gateways whose condition is free text take the default branch in the walkthrough; you can pick another branch there.
+- Branches that meet again before the end keep the previous layout order.
+- Forms were measured on DeepSeek only (first reply valid 94.7% over 57 calls, every case complete after at most one retry, no data lost).
+
 ## [0.6.4] — 2026-11-01
 
 ### Fixed
@@ -251,7 +274,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
