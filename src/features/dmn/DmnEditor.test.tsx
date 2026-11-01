@@ -387,3 +387,61 @@ describe('DmnEditor selection', () => {
     expect(selected()).toEqual([]);
   });
 });
+
+describe('rows the AI wrote', () => {
+  // A table as dmn-js draws it: no id on the row, the ids of the rule's entries on its cells.
+  const drawTable = (host: HTMLElement) => {
+    const table = modeler().views[1].element as { decisionLogic: { rule?: unknown[] } };
+    table.decisionLogic.rule = [
+      { id: 'Rule_a', inputEntry: [{ id: 'in_a' }], outputEntry: [{ id: 'out_a' }] },
+      { id: 'Rule_b', inputEntry: [{ id: 'in_b' }], outputEntry: [{ id: 'out_b' }] },
+    ];
+    host.innerHTML =
+      '<table><tbody><tr id="row_a"><td>1</td><td data-element-id="in_a"></td></tr><tr id="row_b"><td>2</td><td data-element-id="in_b"></td></tr></tbody></table>';
+    modeler().active = modeler().views[1];
+  };
+  const marked = (host: HTMLElement) => [...host.querySelectorAll('tr[data-dm-changed]')].map((row) => row.id);
+
+  it('marks the rows of the changed rules, and only those', async () => {
+    const { getByTestId } = await mount();
+    const host = getByTestId('dmn-host');
+    drawTable(host);
+    act(() => useDmnStore.getState().setChangedRules(['Rule_b']));
+    expect(marked(host)).toEqual(['row_b']);
+    act(() => useDmnStore.getState().setChangedRules(['Rule_a', 'Rule_b', 'Rule_gone']));
+    expect(marked(host)).toEqual(['row_a', 'row_b']);
+    act(() => useDmnStore.getState().setChangedRules([]));
+    expect(marked(host)).toEqual([]);
+  });
+
+  it('marks them again when the table is drawn, and after a replaced document opens the new decision', async () => {
+    const { getByTestId } = await mount();
+    const host = getByTestId('dmn-host');
+    act(() => useDmnStore.getState().replaceXml('<definitions id="other"><decision id="risk"/></definitions>', 'none', 'risk'));
+    act(() => useDmnStore.getState().setChangedRules(['Rule_a']));
+    drawTable(host);
+    await waitFor(() => expect(modeler().imported).toHaveLength(2));
+    act(() => modeler().emit('import.render.complete', { view: modeler().views[1] }));
+    expect(marked(host)).toEqual(['row_a']);
+  });
+
+  it('ends the marks with the first edit of the user', async () => {
+    const { getByTestId } = await mount();
+    const host = getByTestId('dmn-host');
+    drawTable(host);
+    act(() => useDmnStore.getState().setChangedRules(['Rule_a']));
+    expect(marked(host)).toEqual(['row_a']);
+    act(() => modeler().stackHandlers.forEach((cb) => cb()));
+    expect(useDmnStore.getState().changedRules).toEqual([]);
+    expect(marked(host)).toEqual([]);
+  });
+
+  it('marks nothing on another view', async () => {
+    const { getByTestId } = await mount();
+    const host = getByTestId('dmn-host');
+    drawTable(host);
+    modeler().active = modeler().views[0];
+    act(() => useDmnStore.getState().setChangedRules(['Rule_a']));
+    expect(marked(host)).toEqual([]);
+  });
+});

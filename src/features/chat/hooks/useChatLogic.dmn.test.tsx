@@ -222,3 +222,105 @@ describe('sending a request', () => {
     expect(loadDmn()?.xml).toBe(BEFORE);
   });
 });
+
+describe('the decision open in the workspace', () => {
+  const open = (id: string | null, type: 'decisionTable' | 'drd' = 'decisionTable') =>
+    act(() => {
+      useDmnStore.setState({ workspaceOpen: true, views: [{ id: 'drd', type: 'drd', name: '' }, { id: 'risk', type: 'decisionTable', name: 'Risk level' }], activeId: id ?? type });
+    });
+
+  it('is a hint, not a chip, while nothing is picked', async () => {
+    const { result } = await mountAndSettle();
+    expect(result.current.state.contextHint).toBeUndefined();
+    open('risk');
+    expect(result.current.state.contextHint).toBe('Risk level');
+    expect(result.current.state.selection).toEqual([]);
+  });
+
+  it('gives way to the picks, and to the diagram of requirements and a closed workspace', async () => {
+    const { result } = await mountAndSettle();
+    open('risk');
+    act(() => useDmnStore.getState().setSelected([row]));
+    expect(result.current.state.contextHint).toBeUndefined();
+    act(() => useDmnStore.getState().setSelected([]));
+    open('drd', 'drd');
+    expect(result.current.state.contextHint).toBeUndefined();
+    open('risk');
+    act(() => useDmnStore.setState({ workspaceOpen: false }));
+    expect(result.current.state.contextHint).toBeUndefined();
+  });
+
+  it('goes with the request as the selected decision, and is not listed as a selection in the chat', async () => {
+    const { result } = await mountAndSettle();
+    open('risk');
+    await submit(result, 'add a rule for VIP');
+    expect(vi.mocked(routeModelRequest).mock.calls[0][2]).toMatchObject({ workspaceOpen: true, selected: ['Risk level'] });
+    expect(vi.mocked(changeDecisions).mock.calls[0][0]).toMatchObject({ selection: ['risk'], request: 'add a rule for VIP' });
+    expect(result.current.state.messages[0]).not.toHaveProperty('selection');
+  });
+
+  it('is not sent when the workspace is closed', async () => {
+    const { result } = await mountAndSettle();
+    open('risk');
+    act(() => useDmnStore.setState({ workspaceOpen: false }));
+    await submit(result, 'create a decision table for fees');
+    expect(vi.mocked(changeDecisions).mock.calls[0][0].selection).toEqual([]);
+  });
+});
+
+describe('"both": the diagram first, then its decisions', () => {
+  const both = () =>
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'both', decisions: [{ name: 'Check risk' }] });
+  const brtLink = () => readLink(useAppStore.getState().richGraph!.elements.find((e) => e.id === 'brt')!, 'none')?.decisionId;
+
+  it('stores the diagram, writes the decisions, links the task by name and tells both', async () => {
+    both();
+    const { result } = await mountAndSettle();
+    await submit(result, 'a loan flow with a decision table for risk');
+
+    expect(vi.mocked(editRichGraph).mock.calls[0][3]).toMatchObject({ decisionSteps: [{ name: 'Check risk' }] });
+    expect(vi.mocked(changeDecisions).mock.calls[0][0].request).toBe(
+      'Write these decisions as decision tables: "Check risk".\n\na loan flow with a decision table for risk',
+    );
+    expect(loadDmn()?.xml).toBe(AFTER);
+    expect(brtLink()).toBe('fresh');
+    expect(result.current.state.messages.at(-1)?.display).toContain('Linked "Check risk" to the decision.');
+    expect(useDmnStore.getState().offer).toBeNull();
+  });
+
+  it('keeps the diagram and offers the decisions when the second commit fails, and the offer writes them without a router call', async () => {
+    both();
+    vi.mocked(changeDecisions).mockRejectedValueOnce(new DmnChangeError('invalid', 'bad reply'));
+    const { result } = await mountAndSettle();
+    await submit(result, 'a loan flow with a decision table for risk');
+
+    expect(loadDmn()?.xml).toBe(BEFORE);
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.messages.at(-1)?.display).toContain('The process is saved.');
+    const offer = useDmnStore.getState().offer;
+    expect(offer?.steps).toEqual([{ name: 'Check risk' }]);
+
+    await act(async () => {
+      offer?.run();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+    expect(editRichGraph).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(changeDecisions).mock.calls[1][0].request).toBe('Create decision tables for: "Check risk"');
+    expect(result.current.state.messages.at(-2)).toMatchObject({ role: 'user', display: 'Create decision tables for: "Check risk"' });
+    expect(loadDmn()?.xml).toBe(AFTER);
+    expect(brtLink()).toBe('fresh');
+    expect(useDmnStore.getState().offer).toBeNull();
+  });
+
+  it('drops an old offer when the next request is sent', async () => {
+    both();
+    vi.mocked(changeDecisions).mockRejectedValueOnce(new Error('down'));
+    const { result } = await mountAndSettle();
+    await submit(result, 'a loan flow with a decision table for risk');
+    expect(useDmnStore.getState().offer).not.toBeNull();
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'bpmn', decisions: [] });
+    await submit(result, 'add a task called Notify');
+    expect(useDmnStore.getState().offer).toBeNull();
+  });
+});

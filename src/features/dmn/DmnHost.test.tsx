@@ -335,3 +335,36 @@ describe('the info card', () => {
     expect(useDmnStore.getState().workspaceOpen).toBe(true);
   });
 });
+
+describe('the offer card', () => {
+  const offer = (run = vi.fn()) => ({ steps: [{ name: 'Credit risk' }, { name: 'Fee tier' }], run });
+
+  it('names the decisions, runs the retry on Create, and goes', async () => {
+    const run = vi.fn();
+    mount();
+    expect(screen.queryByTestId('dmn-offer')).toBeNull();
+    await act(async () => useDmnStore.getState().setOffer(offer(run)));
+    const card = screen.getByTestId('dmn-offer');
+    expect(card.textContent).toContain('Create decision tables for 2 Business Rule Tasks');
+    expect(card.textContent).toContain('Credit risk, Fee tier');
+    fireEvent.click(within(card).getByRole('button', { name: 'Create' }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('says "a decision table" for one task, and can be dismissed', async () => {
+    mount();
+    await act(async () => useDmnStore.getState().setOffer({ steps: [{ name: 'Credit risk' }], run: vi.fn() }));
+    expect(screen.getByTestId('dmn-offer').textContent).toContain('Create a decision table for 1 Business Rule Task');
+    fireEvent.click(within(screen.getByTestId('dmn-offer')).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('dmn-offer')).toBeNull();
+    expect(useDmnStore.getState().offer).toBeNull();
+  });
+
+  it('reads in Indonesian', async () => {
+    useAppStore.setState({ locale: 'id' });
+    mount();
+    await act(async () => useDmnStore.getState().setOffer(offer()));
+    expect(screen.getByTestId('dmn-offer').textContent).toContain('Buat tabel keputusan untuk 2 Business Rule Task');
+    expect(within(screen.getByTestId('dmn-offer')).getByRole('button', { name: 'Buat' })).toBeTruthy();
+  });
+});

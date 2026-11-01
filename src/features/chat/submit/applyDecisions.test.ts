@@ -17,9 +17,10 @@ const AFTER = doc('old', 'fresh');
 
 type Applied = Extract<ModelOutcome, { kind: 'decisions' }>;
 const empty = { decisions: [], inputData: [], rules: [], inputs: [], outputs: [] };
-const outcome = (over: Partial<Applied['result']> = {}, brtId?: string): Applied => ({
+const outcome = (over: Partial<Applied['result']> = {}, brtId?: string, steps?: Applied['steps']): Applied => ({
   kind: 'decisions',
   ...(brtId ? { brtId } : {}),
+  ...(steps ? { steps } : {}),
   result: {
     kind: 'applied',
     xml: AFTER,
@@ -209,5 +210,78 @@ describe('linking the selected Business Rule Task', () => {
     await run(outcome({}, 'brt'), { graph: graph() });
     expect(loadDmn()?.xml).toBe(AFTER);
     expect(messages[0].display).toContain('The task could not be changed.');
+  });
+});
+
+describe('highlighting the rows the AI wrote', () => {
+  it('hands the created and the changed rules to the workspace, once each', async () => {
+    await run(outcome({ created: [{ kind: 'rule', id: 'Rule_new', opIndex: 0 }, { kind: 'decision', id: 'fresh', opIndex: 0 }], changed: { ...empty, rules: ['Rule_new', 'Rule_old'] } }));
+    expect(useDmnStore.getState().changedRules).toEqual(['Rule_new', 'Rule_old']);
+  });
+
+  it('starts every change from no marks, and a change without rules marks none', async () => {
+    useDmnStore.getState().setChangedRules(['Rule_stale']);
+    await run(outcome());
+    expect(useDmnStore.getState().changedRules).toEqual([]);
+  });
+});
+
+describe('linking the decisions the router named', () => {
+  const two = doc('old', 'risk', 'limit');
+  const twoCreated = [{ kind: 'decision' as const, id: 'risk', opIndex: 0 }, { kind: 'decision' as const, id: 'limit', opIndex: 1 }];
+  const twoTasks = (): RichGraph => {
+    const base = graph();
+    return {
+      ...base,
+      elements: [
+        ...base.elements,
+        { id: 'brt_limit', type: 'bpmn:BusinessRuleTask', name: 'Limit check' },
+      ],
+    };
+  };
+  const sent = () => (replaceDiagram.mock.calls[0] as unknown as [RichGraph, string])[0];
+  const decisionOf = (g: RichGraph, id: string) => readLink(g.elements.find((e) => e.id === id)!, 'none')?.decisionId;
+
+  it('pairs each new decision with its task, by task id or by name, and renders once', async () => {
+    const steps = [{ name: 'risk name', brtId: 'brt' }, { name: 'LIMIT  name!' }];
+    // The second task has the name of the second decision once case and punctuation are ignored.
+    const named = twoTasks();
+    named.elements[3] = { ...named.elements[3], name: 'Limit Name' };
+    await run(outcome({ xml: two, created: twoCreated }, undefined, steps), { graph: named });
+    expect(replaceDiagram).toHaveBeenCalledTimes(1);
+    expect(decisionOf(sent(), 'brt')).toBe('risk');
+    expect(decisionOf(sent(), 'brt_limit')).toBe('limit');
+    expect(messages[0].display).toContain('Linked "Check risk" to the decision.');
+    expect(messages[0].display).toContain('Linked "Limit Name" to the decision.');
+  });
+
+  it('leaves a decision alone when no task has its id or its name', async () => {
+    await run(outcome({ xml: two, created: twoCreated }, undefined, [{ name: 'risk name' }, { name: 'limit name' }]), { graph: twoTasks() });
+    expect(replaceDiagram).not.toHaveBeenCalled();
+    expect(loadDmn()?.xml).toBe(two);
+  });
+
+  it('pairs a single step with the single decision even when the names differ', async () => {
+    await run(outcome({}, undefined, [{ name: 'Something else', brtId: 'brt' }]), { graph: graph() });
+    expect(decisionOf(sent(), 'brt')).toBe('fresh');
+  });
+
+  it('does not give one task two decisions, and still links the selected task when no step fits', async () => {
+    await run(outcome({ xml: two, created: twoCreated }, undefined, [{ name: 'risk name', brtId: 'brt' }, { name: 'limit name', brtId: 'brt' }]), { graph: graph() });
+    expect(decisionOf(sent(), 'brt')).toBe('risk');
+    replaceDiagram.mockClear();
+    saveDmn(BEFORE, 'none');
+    await run(outcome({}, 'brt', [{ name: 'nothing matches' }, { name: 'nor this' }]), { graph: graph() });
+    expect(decisionOf(sent(), 'brt')).toBe('fresh');
+  });
+
+  it('keeps the other links when one task runs its own code', async () => {
+    const mixed = twoTasks();
+    mixed.target = 'c7';
+    mixed.elements[1] = { ...mixed.elements[1], ext: { props: { 'camunda:class': 'com.acme.Check' } } };
+    await run(outcome({ xml: two, created: twoCreated }, undefined, [{ name: 'risk name', brtId: 'brt' }, { name: 'limit name', brtId: 'brt_limit' }]), { graph: mixed });
+    expect(messages[0].display).toContain('"Check risk" already runs its own code');
+    expect(messages[0].display).toContain('Linked "Limit check" to the decision.');
+    expect(replaceDiagram).toHaveBeenCalledTimes(1);
   });
 });

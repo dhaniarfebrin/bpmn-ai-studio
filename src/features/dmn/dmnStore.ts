@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { IdTargetKind } from '@/lib/dmn/dmnIds';
 import { countDmnSnapshots, loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
+import type { RouteDecision } from '@/lib/routing/routeRequest';
 import { useAppStore } from '@/store/useAppStore';
 
 /**
@@ -74,6 +75,15 @@ export interface PendingDmnImport {
   warnings: string[];
 }
 
+/**
+ * The process was saved but its decisions were not written (the second commit of "both" failed): the card offers to
+ * write them. `run` sends the request again; it is set by the chat, which owns the model call.
+ */
+export interface DmnOffer {
+  steps: RouteDecision[];
+  run: () => void;
+}
+
 /** Decisions in a DMN document: `decision` elements, whatever the namespace prefix (not `decisionTable`). */
 export function countDecisions(xml: string | null | undefined): number {
   if (!xml) return 0;
@@ -116,12 +126,17 @@ interface DmnState {
   /** What the user picked in the editor, in order; the Assistant shows it as chips and sends it with the request. */
   selected: DmnSelected[];
   setSelected: (selected: DmnSelected[]) => void;
+  /** Rule rows the AI wrote or changed in the last change, shown marked until the user edits. */
+  changedRules: string[];
+  setChangedRules: (ids: string[]) => void;
   /** Set while an editor instance is mounted. */
   api: DmnEditorApi | null;
   setApi: (api: DmnEditorApi | null) => void;
   /** The document could not be opened by dmn-js: the workspace says so instead of an empty card. */
   loadError: string | null;
   setLoadError: (message: string | null) => void;
+  offer: DmnOffer | null;
+  setOffer: (offer: DmnOffer | null) => void;
   notice: DmnNotice | null;
   setNotice: (notice: Omit<DmnNotice, 'id'> | null) => void;
   removed: DmnRemoved | null;
@@ -135,7 +150,7 @@ let noticeId = 0;
 export const useDmnStore = create<DmnState>()((set, get) => ({
   workspaceOpen: false,
   openWorkspace: () => set({ workspaceOpen: true }),
-  closeWorkspace: () => set({ workspaceOpen: false, loadError: null }),
+  closeWorkspace: () => set({ workspaceOpen: false, loadError: null, changedRules: [] }),
   xml: null,
   target: 'none',
   count: 0,
@@ -163,6 +178,7 @@ export const useDmnStore = create<DmnState>()((set, get) => ({
       snapshotCount: countDmnSnapshots(),
       revision: get().revision + 1,
       focusId,
+      changedRules: [],
       saveFailed: false,
       loadError: null,
     });
@@ -187,10 +203,14 @@ export const useDmnStore = create<DmnState>()((set, get) => ({
   setSelected: (selected) => {
     if (JSON.stringify(selected) !== JSON.stringify(get().selected)) set({ selected });
   },
+  changedRules: [],
+  setChangedRules: (changedRules) => set({ changedRules }),
   api: null,
   setApi: (api) => set({ api, ...(api ? {} : { selected: [] }) }),
   loadError: null,
   setLoadError: (loadError) => set({ loadError }),
+  offer: null,
+  setOffer: (offer) => set({ offer }),
   notice: null,
   setNotice: (notice) => set({ notice: notice ? { ...notice, id: ++noticeId } : null }),
   removed: null,

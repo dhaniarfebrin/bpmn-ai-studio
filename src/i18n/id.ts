@@ -216,6 +216,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.placeholderSelection': 'Tanyakan atau ubah item yang dipilih…',
   'chat.selection.label': 'Dipilih',
   'chat.selection.remove': 'Hapus {name} dari permintaan',
+  'chat.selection.in': 'Di: {name}',
   'chat.selection.more': '+{n}',
   'chat.selection.flow': 'Alur: {from} → {to}',
   'chat.selection.process': 'Proses',
@@ -1160,5 +1161,10 @@ export const id: Record<keyof typeof en, string> = {
   'dmn.chat.done': 'Keputusan sudah diperbarui.',
   'dmn.chat.noChange': 'Keputusan sudah sesuai dengan permintaan Anda.',
   'dmn.chat.changedMeanwhile': 'Keputusan berubah saat AI bekerja, jadi perubahannya tidak diterapkan. Minta lagi.',
+  'dmn.chain.failed': 'Proses sudah tersimpan. Tabel keputusan belum dibuat. Pakai “Buat” di kartu untuk mencoba lagi.',
+  'dmn.offer.title.one': 'Buat tabel keputusan untuk 1 Business Rule Task',
+  'dmn.offer.title.other': 'Buat tabel keputusan untuk {n} Business Rule Task',
+  'dmn.offer.create': 'Buat',
+  'dmn.offer.prompt': 'Buat tabel keputusan untuk: {names}',
   'snapshot.beforeDecision': 'Sebelum mengubah keputusan "{name}"',
 };

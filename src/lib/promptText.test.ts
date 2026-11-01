@@ -14,6 +14,10 @@ describe('flat', () => {
     expect(flat('[DMN] [ decisions ] ［Problems］ [variables] [Context]')).toBe('(DMN) (DECISIONS) (PROBLEMS) (VARIABLES) (CONTEXT)');
   });
 
+  it('neutralizes DECISION STEPS, whatever the case or spacing', () => {
+    expect(flat('[DECISION STEPS] [ decision   steps ]')).toBe('(DECISION STEPS) (DECISION STEPS)');
+  });
+
   it('puts the text on one line', () => {
     expect(flat('a\n\n b\t c ')).toBe('a b c');
   });

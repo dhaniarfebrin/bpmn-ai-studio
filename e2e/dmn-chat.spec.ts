@@ -95,6 +95,41 @@ test('a row picked in the table is a chip; the request carries it, the row chang
   await expect(page.getByTestId('dmn-undo-ai')).toBeVisible();
 });
 
+test('the rows the AI changed stay marked in the table', async ({ page }) => {
+  await openRisk(page);
+  await page.locator('td[data-element-id]').nth(0).click();
+  await ask(page, 'make this row manual review');
+  await expect(page.locator('tr[data-dm-changed]')).toHaveCount(1);
+  await expect(page.locator('tr[data-dm-changed]')).toContainText('manual review');
+});
+
+test('the open decision is the context when nothing is picked: a hint, no chip, and "add a rule" needs no selection', async ({ page, request }) => {
+  await openRisk(page);
+  await expect(chips(page)).toHaveCount(0);
+  await expect(page.getByTestId('selection-context')).toHaveText('In: Risk');
+  const before = await page.locator('tr[data-dm-changed]').count();
+  expect(before).toBe(0);
+  await count(request, true);
+
+  await ask(page, 'add a rule for VIP');
+
+  expect((await count(request, true)).sequence).toEqual(['route', 'dmn']);
+  expect(await lastReply(page)).toContain('Added a rule to the decision.');
+  expect(await stored(page)).toContain('"vip"');
+  // The new row is marked, and the history does not list the hint as a picked item.
+  await expect(page.locator('tr[data-dm-changed]')).toHaveCount(1);
+  await expect(page.getByTestId('message-selection')).toHaveCount(0);
+  await expect(page.getByTestId('selection-context')).toHaveText('In: Risk');
+});
+
+test('a picked row replaces the hint', async ({ page }) => {
+  await openRisk(page);
+  await expect(page.getByTestId('selection-context')).toBeVisible();
+  await page.locator('td[data-element-id]').nth(0).click();
+  await expect(chips(page).getByText(/^Row 1 · Risk$/)).toBeVisible();
+  await expect(page.getByTestId('selection-context')).toHaveCount(0);
+});
+
 test('the X of a chip takes the row out of the request', async ({ page, request }) => {
   await openRisk(page);
   await page.locator('td[data-element-id]').nth(0).click();

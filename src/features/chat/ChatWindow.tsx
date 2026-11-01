@@ -146,6 +146,7 @@ export function ChatWindow() {
           onAttach={actions.attachImage}
           selection={hasGraph || workspaceOpen ? state.selection : []}
           onDeselect={actions.deselect}
+          contextHint={workspaceOpen ? state.contextHint : undefined}
           onRemoveAttachment={actions.removeAttachment}
           error={state.error}
           renderError={state.renderError}

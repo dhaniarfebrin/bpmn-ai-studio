@@ -210,6 +210,7 @@ export const en = {
   'chat.placeholderSelection': 'Ask about or change the selected item…',
   'chat.selection.label': 'Selected',
   'chat.selection.remove': 'Remove {name} from the request',
+  'chat.selection.in': 'In: {name}',
   'chat.selection.more': '+{n}',
   'chat.selection.flow': 'Flow: {from} → {to}',
   'chat.selection.process': 'Process',
@@ -1145,5 +1146,10 @@ export const en = {
   'dmn.chat.done': 'The decisions were updated.',
   'dmn.chat.noChange': 'The decisions already match your request.',
   'dmn.chat.changedMeanwhile': 'The decisions changed while the AI was working, so its change was not applied. Ask again.',
+  'dmn.chain.failed': 'The process is saved. The decision tables were not made. Use “Create” on the card to try again.',
+  'dmn.offer.title.one': 'Create a decision table for 1 Business Rule Task',
+  'dmn.offer.title.other': 'Create decision tables for {n} Business Rule Tasks',
+  'dmn.offer.create': 'Create',
+  'dmn.offer.prompt': 'Create decision tables for: {names}',
   'snapshot.beforeDecision': 'Before changing the decision of "{name}"',
 } as const;

@@ -2,6 +2,7 @@ import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { DmnChangeResult } from '@/lib/dmn/dmnTransport';
 import type { FormsInput } from '@/lib/forms/formChatContext';
+import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 
@@ -74,10 +75,12 @@ export type ModelOutcome =
   | { kind: 'clarify'; question: string; options: string[] }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
-  // frozen: how many out-of-scope items the freeze guard kept unchanged.
-  | { kind: 'graph'; graph: RichGraph; frozen?: number }
+  // frozen: how many out-of-scope items the freeze guard kept unchanged. chain: the decisions the request also needs
+  // ("both"): once the diagram is stored, the caller writes them and links them to their Business Rule Tasks.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[] }
   // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
-  | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string };
+  // `steps`: the decisions the router named; each new one links to its Business Rule Task (by id, else by name).
+  | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] };
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries

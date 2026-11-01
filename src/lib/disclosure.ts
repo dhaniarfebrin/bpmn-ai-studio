@@ -26,6 +26,7 @@ const TAG_WORDS: Record<string, string> = {
 const DMN_TAG_WORDS: Record<string, string> = {
   DMN: 'the decisions',
   DECISIONS: 'the decisions',
+  'DECISION STEPS': 'the decisions',
   PROBLEMS: 'the checks',
   VARIABLES: 'the process variables',
   CONTEXT: 'the screen',
@@ -38,7 +39,7 @@ const TERMS: [RegExp, string | ((match: string, ...groups: string[]) => string)]
   // Case, spaces, dashes, underscores, markdown marks and zero-width characters between the two words.
   [/\brich[\s_\-*`\u200b-\u200d\ufeff]*graph(?:\s+schema)?\b/gi, 'diagram'],
   [/[[(［]\s*(STATE|REQ|REQUEST|QUESTION|HISTORY|ERRORS|PRODUCT|SELECTION|SCREEN|FORMS)\s*[\])］]/gi, (_m, tag) => TAG_WORDS[tag.toUpperCase()]],
-  [/[[［]\s*(DMN|DECISIONS|PROBLEMS|VARIABLES|CONTEXT)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase()]],
+  [/[[［]\s*(DMN|DECISIONS|DECISION\s+STEPS|PROBLEMS|VARIABLES|CONTEXT)\s*[\]］]/gi, (_m, tag) => DMN_TAG_WORDS[tag.toUpperCase().replace(/\s+/g, ' ')]],
   [/\b(?:add|rename|remove|set|update|move)(?:Decision|HitPolicy|InputData|Input|Output|Rule|Literal|Requirement)\b/g, (op) => readableOp(op)],
   [/\bdecisionId\b/g, 'decision'],
   [/\brequiredId\b/g, 'required item'],

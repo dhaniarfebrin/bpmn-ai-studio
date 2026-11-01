@@ -10,7 +10,7 @@ afterEach(cleanup);
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, label: `Step ${i}` }));
 
 function renderCard(
-  props: { selection?: { id: string; label: string }[]; onDeselect?: (id: string) => void; attachment?: ImageAttachment | null; isLoading?: boolean } = {},
+  props: { selection?: { id: string; label: string }[]; onDeselect?: (id: string) => void; attachment?: ImageAttachment | null; isLoading?: boolean; contextHint?: string } = {},
 ) {
   return render(
     <Composer
@@ -37,6 +37,7 @@ function renderCard(
       onRemoveAttachment={vi.fn()}
       selection={props.selection}
       onDeselect={props.onDeselect}
+      contextHint={props.contextHint}
       error={null}
       renderError={null}
       blockedMessage={null}
@@ -96,5 +97,30 @@ describe('Composer selection chips', () => {
     renderCard({ selection: items(1) });
     expect(screen.getByText('Dipilih')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hapus Step 0 dari permintaan' })).toBeTruthy();
+  });
+
+  it('shows the open decision as a quiet hint, not as a chip, and keeps the usual placeholder', () => {
+    renderCard({ contextHint: 'Risk level' });
+    expect(screen.getByTestId('selection-context').textContent).toBe('In: Risk level');
+    expect(screen.queryByTestId('selection-chips')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+    expect(screen.getByPlaceholderText('Describe a process in your own words…')).toBeTruthy();
+  });
+
+  it('shows no hint next to chips, while an image is attached, or without one', () => {
+    const view = renderCard({ contextHint: 'Risk level', selection: items(1) });
+    expect(screen.queryByTestId('selection-context')).toBeNull();
+    view.unmount();
+    renderCard({ contextHint: 'Risk level', attachment: { name: 'a.png', mediaType: 'image/png', dataUrl: 'data:' } as ImageAttachment });
+    expect(screen.queryByTestId('selection-context')).toBeNull();
+    cleanup();
+    renderCard();
+    expect(screen.queryByTestId('selection-context')).toBeNull();
+  });
+
+  it('reads the hint in Indonesian', () => {
+    useAppStore.setState({ locale: 'id' });
+    renderCard({ contextHint: 'Risiko' });
+    expect(screen.getByTestId('selection-context').textContent).toBe('Di: Risiko');
   });
 });

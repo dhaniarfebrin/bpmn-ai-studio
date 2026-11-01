@@ -63,10 +63,18 @@ function formsReply(user) {
   };
 }
 
+// The decisions named in `[DECISION STEPS]`, one per line: `- "Name"` or `- "Name" (task id: X)`.
+function decisionSteps(user) {
+  const at = user.indexOf('[DECISION STEPS]\n');
+  if (at < 0) return [];
+  const block = user.slice(at + 17).split('\n\n')[0];
+  return [...block.matchAll(/^- "(.+?)"(?: \(task id: (.+?)\))?$/gm)].map((match) => ({ name: match[1], taskId: match[2] }));
+}
+
 // DMN: ops for the `[DMN]` view the message carries, picked by what `[REQ]` and `[SELECTION]` say. Markers in the request:
 // `mock-dmn-clarify` asks a question, `mock-dmn-unsupported` refuses, `mock-dmn-bad` first points a row that does not exist
 // and, once the message holds `[PROBLEMS]`, answers well. A selected decision, row or column plus "rename", "change",
-// "update" or "make" edits it. Anything else adds a table named after `called 'X'`, else "Approval level".
+// "update" or "make" edits it; a selected decision plus "add ... rule" adds a row. Anything else adds a table named after `called 'X'`, else "Approval level".
 function dmnReply(user) {
   const at = user.lastIndexOf('[REQ]\n');
   const request = at >= 0 ? user.slice(at + 6) : user;
@@ -93,6 +101,18 @@ function dmnReply(user) {
     const then = Array.from({ length: outputsOf(rule.decisionId) }, () => '"manual review"');
     return { ops: [{ op: 'updateRule', id: rule.id, then }], summary: 'Changed the selected row.' };
   }
+  if (decision && /\badd\b.*\brule\b/i.test(request)) {
+    const table = view.decisions?.find((item) => item.id === decision.id)?.table;
+    return {
+      ops: [{
+        op: 'addRule',
+        decisionId: decision.id,
+        when: (table?.inputs ?? []).map(() => '-'),
+        then: (table?.outputs ?? [{}]).map(() => '"vip"'),
+      }],
+      summary: 'Added a rule to the decision.',
+    };
+  }
   if (column && /\b(rename|label)\b/i.test(request)) {
     return { ops: [{ op: column.kind === 'input' ? 'updateInput' : 'updateOutput', id: column.id, label: 'Renamed column' }], summary: 'Renamed the selected column.' };
   }
@@ -100,9 +120,12 @@ function dmnReply(user) {
     const name = request.match(/\bto ['"]?([^'"\n]+)/i)?.[1]?.trim() || 'Renamed decision';
     return { ops: [{ op: 'renameDecision', id: decision.id, name }], summary: `Renamed the decision to ${name}.` };
   }
-  const name = request.match(/called ['"]([^'"]+)['"]/)?.[1] ?? 'Approval level';
+  // The chain of "both" and the offer card's retry name the decisions in quotes on the first line of the request.
+  const listed = request.match(/^(?:Write these decisions as decision tables|Create decision tables for): *(.*)$/m)?.[1];
+  const names = listed ? [...listed.matchAll(/"([^"]+)"/g)].map((match) => match[1]) : [];
+  if (names.length === 0) names.push(request.match(/called ['"]([^'"]+)['"]/)?.[1] ?? 'Approval level');
   return {
-    ops: [{
+    ops: names.map((name) => ({
       op: 'addDecision',
       name,
       table: {
@@ -115,8 +138,8 @@ function dmnReply(user) {
           { when: ['> 10000'], then: ['"director"'] },
         ],
       },
-    }],
-    summary: `Added the ${name} decision.`,
+    })),
+    summary: names.length === 1 ? `Added the ${names[0]} decision.` : `Added ${names.length} decisions.`,
   };
 }
 
@@ -132,7 +155,9 @@ function routeReply(user) {
   let kind = 'bpmn';
   if (request.includes('mock-both')) kind = 'both';
   else if (!request.includes('mock-bpmn') && (workspaceOpen || /\b(dmn|decisions?|decision tables?|rules?|rows?|columns?|tabel keputusan|aturan)\b/i.test(request))) kind = 'dmn';
-  return { intent: talk ? 'talk' : 'modify', kind, decisions: [] };
+  // `both` names the decisions the request puts in quotes ("Credit risk"), as the router prompt asks.
+  const decisions = kind === 'both' ? [...request.matchAll(/"([^"]+)"/g)].slice(0, 3).map((match) => ({ name: match[1] })) : [];
+  return { intent: talk ? 'talk' : 'modify', kind, decisions };
 }
 
 async function sendSlow(res, content) {
@@ -536,6 +561,14 @@ const server = http.createServer(async (req, res) => {
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
     };
+    // "both": one Business Rule Task for each decision named in [DECISION STEPS], before the work task.
+    const steps = decisionSteps(user);
+    if (steps.length > 0) {
+      const tasks = steps.map((step, index) => ({ id: step.taskId ?? `brt_${index + 1}`, type: 'bpmn:BusinessRuleTask', name: step.name }));
+      generated.elements.splice(1, 0, ...tasks);
+      const order = ['start', ...tasks.map((task) => task.id), 'task', 'end'];
+      generated.flows = order.slice(1).map((to, index) => ({ id: `flow_${index + 1}`, from: order[index], to, kind: 'sequence' }));
+    }
     // Q2: an image that shows only an external party: a black-box pool and lanes with no pool.
     if (user.includes('mock-black-box')) {
       generated.pools = [{ id: 'pool_client', name: 'Client', blackBox: true }];

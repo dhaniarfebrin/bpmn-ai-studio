@@ -132,3 +132,27 @@ describe('selected', () => {
     expect(useDmnStore.getState().selected).toEqual([]);
   });
 });
+
+describe('rows the AI changed', () => {
+  it('are held until the next replace, a new set or the workspace closing', () => {
+    saveDmn('<definitions id="d"/>', 'none');
+    const store = useDmnStore.getState();
+    store.setChangedRules(['Rule_1']);
+    expect(useDmnStore.getState().changedRules).toEqual(['Rule_1']);
+    store.replaceXml('<definitions id="e"/>', 'none');
+    expect(useDmnStore.getState().changedRules).toEqual([]);
+    store.setChangedRules(['Rule_2']);
+    store.closeWorkspace();
+    expect(useDmnStore.getState().changedRules).toEqual([]);
+  });
+});
+
+describe('offer', () => {
+  it('holds the decisions to write again and is cleared with null', () => {
+    const run = vi.fn();
+    useDmnStore.getState().setOffer({ steps: [{ name: 'Risk' }], run });
+    expect(useDmnStore.getState().offer).toEqual({ steps: [{ name: 'Risk' }], run });
+    useDmnStore.getState().setOffer(null);
+    expect(useDmnStore.getState().offer).toBeNull();
+  });
+});

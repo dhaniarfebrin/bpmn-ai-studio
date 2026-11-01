@@ -30,6 +30,7 @@ export function DmnHost() {
   const notice = useDmnStore((s) => s.notice);
   const removed = useDmnStore((s) => s.removed);
   const pending = useDmnStore((s) => s.pendingImport);
+  const offer = useDmnStore((s) => s.offer);
 
   useEffect(() => {
     useDmnStore.getState().reload();
@@ -96,6 +97,24 @@ export function DmnHost() {
               </NoticeAction>
             }
           />
+        </Notice>
+      )}
+      {offer && (
+        <Notice order={8}>
+          <NoticeCard
+            tone="info"
+            testId="dmn-offer"
+            title={t(offer.steps.length === 1 ? 'dmn.offer.title.one' : 'dmn.offer.title.other', { n: offer.steps.length })}
+            dismissLabel={t('common.dismiss')}
+            onDismiss={() => useDmnStore.getState().setOffer(null)}
+            action={
+              <NoticeAction onClick={offer.run}>
+                {t('dmn.offer.create')}
+              </NoticeAction>
+            }
+          >
+            {offer.steps.map((step) => step.name).join(', ')}
+          </NoticeCard>
         </Notice>
       )}
       <Dialog open={pending !== null} onOpenChange={(next) => !next && useDmnStore.getState().setPendingImport(null)}>

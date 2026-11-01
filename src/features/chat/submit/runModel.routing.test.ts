@@ -176,11 +176,56 @@ describe('dispatch', () => {
     expect(changeDecisions).not.toHaveBeenCalled();
   });
 
-  it('"both" edits the diagram until the chain exists', async () => {
+  it('"both" edits the diagram with the named decisions as a hint and hands them on as the chain', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({
+      intent: 'modify',
+      kind: 'both',
+      decisions: [{ name: 'Credit risk', brtId: 'brt_1' }, { name: 'Fee tier', brtId: 'gone' }, { name: 'Loan limit' }],
+    });
+    const steps = [{ name: 'Credit risk', brtId: 'brt_1' }, { name: 'Fee tier' }, { name: 'Loan limit' }];
+    const outcome = await runModel(context(), { prompt: 'order process with decision tables', image: null, baseGraph: graph(), decisions: decisions() });
+    expect(outcome).toMatchObject({ kind: 'graph', chain: steps });
+    // A task id the diagram does not have is dropped.
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({ decisionSteps: steps });
+    expect(vi.mocked(editRichGraph).mock.calls[0][3]).toMatchObject({ decisionSteps: steps });
+    expect(changeDecisions).not.toHaveBeenCalled();
+  });
+
+  it('"both" on an empty canvas gives the hint to the first draft, and drops every task id', async () => {
+    const { analyzeRichGraph } = await import('@/lib/llmTransport');
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'both', decisions: [{ name: 'Credit risk', brtId: 'brt_1' }] });
+    const outcome = await runModel(context(), { prompt: 'a loan process with a decision table', image: null, baseGraph: null, decisions: decisions({ xml: null, names: [] }) });
+    expect(outcome).toMatchObject({ kind: 'graph', chain: [{ name: 'Credit risk' }] });
+    expect(vi.mocked(analyzeRichGraph).mock.calls[0][2]).toMatchObject({ decisionSteps: [{ name: 'Credit risk' }] });
+  });
+
+  it('"both" without a named decision is a plain diagram edit with no chain', async () => {
     route('both');
     const outcome = await runModel(context(), { prompt: 'order process with a decision table', image: null, baseGraph: graph(), decisions: decisions() });
     expect(outcome.kind).toBe('graph');
+    expect(outcome).not.toHaveProperty('chain');
     expect(changeDecisions).not.toHaveBeenCalled();
+  });
+
+  it('"dmn" hands the named decisions on, so each new one can find its task', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'dmn', decisions: [{ name: 'Check risk', brtId: 'brt_1' }] });
+    const outcome = await runModel(context(), { prompt: 'create a decision table for risk', image: null, baseGraph: graph(), decisions: decisions() });
+    expect(outcome).toMatchObject({ kind: 'decisions', steps: [{ name: 'Check risk', brtId: 'brt_1' }] });
+  });
+
+  it('the offer card writes the decisions with no router call and no diagram edit', async () => {
+    const outcome = await runModel(context(), {
+      prompt: 'Create decision tables for: "Check risk"',
+      image: null,
+      baseGraph: graph(),
+      decisions: decisions({ workspaceOpen: true, selectedIds: ['Rule_2'] }),
+      decisionSteps: [{ name: 'Check risk' }],
+    });
+    expect(outcome).toMatchObject({ kind: 'decisions', steps: [{ name: 'Check risk' }] });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(vi.mocked(changeDecisions).mock.calls[0][0]).toMatchObject({ request: 'Create decision tables for: "Check risk"' });
   });
 
   it('"dmn" changes the decisions with the file, the selection, the variables, the history and the name, and applies nothing', async () => {

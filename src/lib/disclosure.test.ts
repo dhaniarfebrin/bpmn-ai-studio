@@ -42,6 +42,10 @@ describe('scrubInternal', () => {
     }
   });
 
+  it('turns the decision steps tag into words', () => {
+    expect(scrubInternal('I used [DECISION STEPS] and [ decision  steps ].').text).toBe('I used the decisions and the decisions.');
+  });
+
   it('replaces op names and their fields with plain words', () => {
     expect(scrubInternal('I used addRule, updateRule and setHitPolicy; see decisionId, requiredId and hitPolicy.').text).toBe(
       'I used add rule, update rule and set hit policy; see decision, required item and hit policy.',

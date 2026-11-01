@@ -23,7 +23,12 @@ interface Element {
   $type: string;
   id?: string;
   name?: string;
-  decisionLogic?: { $type?: string; hitPolicy?: string; rule?: unknown[] };
+  decisionLogic?: { $type?: string; hitPolicy?: string; rule?: Rule[] };
+}
+interface Rule {
+  id?: string;
+  inputEntry?: { id?: string }[];
+  outputEntry?: { id?: string }[];
 }
 interface View {
   type: DmnViewType;
@@ -73,6 +78,29 @@ function viewItem(view: View): DmnViewItem {
       ? { rules: logic?.rule?.length ?? 0, hitPolicy: logic?.hitPolicy ?? 'UNIQUE' }
       : {}),
   };
+}
+
+/**
+ * Marks the table rows of the rules in `ids` (the ones the AI wrote or changed) on the open decision table. A row has
+ * no id in the DOM, so it is found through its cells, whose ids are the ids of the rule's entries.
+ */
+function markChangedRows(host: HTMLElement | null, modeler: Modeler | null, ids: readonly string[]) {
+  if (!host) return;
+  host.querySelectorAll<HTMLElement>('tr[data-dm-changed]').forEach((row) => delete row.dataset.dmChanged);
+  if (ids.length === 0 || !modeler) return;
+  const wanted = new Set(ids);
+  const rules = modeler.getActiveView()?.element.decisionLogic?.rule ?? [];
+  for (const rule of rules) {
+    if (!rule.id || !wanted.has(rule.id)) continue;
+    for (const entry of [...(rule.inputEntry ?? []), ...(rule.outputEntry ?? [])]) {
+      const cell = entry.id ? host.querySelector(`td[data-element-id="${CSS.escape(entry.id)}"]`) : null;
+      const row = cell?.closest('tr');
+      if (row) {
+        (row as HTMLElement).dataset.dmChanged = 'true';
+        break;
+      }
+    }
+  }
 }
 
 const activeStack = (modeler: Modeler | null) =>
@@ -224,12 +252,19 @@ export default function DmnEditor() {
 
     const onChange = (modeler: Modeler, viewer: Viewer) => {
       dirty = true;
+      // The user's own edit ends the marks of the AI's change.
+      if (store().changedRules.length > 0) store().setChangedRules([]);
       refresh();
       if (pickedRef.current.length > 0) commitPicked(pickedRef.current);
       watchRemovals(modeler, viewer, followIds(modeler, seenIdsRef.current));
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void save(), SAVE_DELAY_MS);
     };
+
+    // The marks follow the store: set by an AI change, cleared by the user's first edit.
+    const unsubscribe = useDmnStore.subscribe((state, previous) => {
+      if (state.changedRules !== previous.changedRules) markChangedRows(hostRef.current, modelerRef.current, state.changedRules);
+    });
 
     void import('dmn-js/lib/Modeler')
       .then(({ default: Dmn }) => {
@@ -256,6 +291,7 @@ export default function DmnEditor() {
         host.addEventListener('click', onHostClick);
         // dmn-js does not fit the diagram of requirements to its card: do it once it is drawn.
         modeler.on<{ view: View; error: unknown }>('import.render.complete', ({ view, error }) => {
+          if (!error && view.type === 'decisionTable') markChangedRows(hostRef.current, modeler, store().changedRules);
           if (error || view.type !== 'drd') return;
           const canvas = modeler.getActiveViewer()?.get('canvas', false) as
             | { zoom(level: string, center?: string): void }
@@ -326,6 +362,7 @@ export default function DmnEditor() {
 
     return () => {
       disposed = true;
+      unsubscribe();
       window.clearTimeout(timer);
       observer?.disconnect();
       hostNode?.removeEventListener('click', onHostClick);
@@ -369,6 +406,7 @@ export default function DmnEditor() {
         useDmnStore.getState().setLoadError(null);
         const focus = focusId ? modeler.getViews().find((v) => v.element.id === focusId) : undefined;
         if (focus) await modeler.open(focus);
+        markChangedRows(hostRef.current, modeler, useDmnStore.getState().changedRules);
         knownRef.current = decisionMap(modeler);
         followIds(modeler, seenIdsRef.current);
         // The document was replaced (an AI change, an undo): what was picked in the old one is not picked now.

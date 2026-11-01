@@ -21,9 +21,14 @@ Scope: questions about BPMN, DMN or process modelling in general are welcome eve
 // What [SELECTION] means; shared by the prompts that read it. Static text, so the provider's prompt cache keeps working.
 const SELECTION_RULE = `[SELECTION], when present, lists the diagram items the user selected on the canvas, one per line: kind, id and name. Words such as "this", "these", "it", "here", "after this", "ini", "itu", "tersebut", "di sini", "setelah ini" refer to the selected items. A request that names other items is about those items; the selection does not limit it. In text the user reads, call them by name or "the selected step", never by id or tag.`;
 
+// What [DECISION STEPS] means; shared by the prompts that build or change the diagram. Static text, so the provider's prompt cache keeps working.
+const DECISION_STEPS_RULE = `[DECISION STEPS], when present, lists decisions that are written as decision tables right after this change, one per line: the name, and the task id when an existing Business Rule Task calls it. Model each one as exactly one Business Rule Task named exactly as listed, placed where the process needs the decision: keep the listed existing task, and add a new task for a line without a task id. Do not model the decision's own rules in the process; a gateway after the task may branch on its result. Do not describe the rules in the summary.`;
+
 export const RICH_GRAPH_ANALYZE_PROMPT = `${ASSISTANT_SCOPE}
 
 You are a BPMN 2.0 process analyst. From a natural-language description, output a single JSON object matching the RichGraph schema. Output raw JSON only — NO markdown fences, NO prose before or after.
+
+${DECISION_STEPS_RULE}
 
 ## RichGraph schema
 
@@ -200,6 +205,8 @@ You are a BPMN 2.0 process editor. You receive the current RichGraph and a user 
 
 ${SELECTION_RULE}
 
+${DECISION_STEPS_RULE}
+
 ## Rules
 - Write "description" and edit summaries in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:..." in that text.
 - Preserve existing element ids that are unchanged.
@@ -351,6 +358,8 @@ Return one of these shapes:
 [HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.
 
 ${SELECTION_RULE}
+
+${DECISION_STEPS_RULE}
 
 Rules:
 - Write the "description" in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:..." in that text.
