@@ -17,6 +17,7 @@ import { fillPlaceholders } from '@/lib/enginePlaceholders';
 import { adoptPendingTarget } from '@/lib/engineTarget';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
+import { servedBy } from '@/lib/servedBy';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -48,11 +49,11 @@ function semanticErrors(graph: RichGraph) {
 }
 
 // Records why the ops route fell back. Instrumentation only: it must never change the fallback.
-function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph): void {
+function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph, model: string): void {
   try {
     const baseIssues = semanticErrors(baseGraph).map((issue) => issue.message);
     const cls = classifyOpsFallback(err, phase, baseIssues);
-    recordDiagnostic('warn', 'Ops fallback', describeOpsFallback(cls, err));
+    recordDiagnostic('warn', 'Ops fallback', `${describeOpsFallback(cls, err)} [${servedBy(model)}]`);
   } catch {
     // Diagnostics are best-effort.
   }
@@ -255,7 +256,7 @@ async function runModelRaw(
       }
     } catch (err) {
       if (ctx.signal.aborted) throw err;
-      recordOpsFallback(err, phase, baseGraph);
+      recordOpsFallback(err, phase, baseGraph, ctx.model);
       // Invalid ops, a structural request or a provider failure falls back
       // to the full-state edit path. The plan is never partially applied.
       result = await fullEdit();
