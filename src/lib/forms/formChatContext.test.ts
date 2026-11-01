@@ -20,7 +20,7 @@ function graph(names: [string, string, string] = ['Log the complaint', 'Approve 
       editHistory: [],
     },
     process: { id: 'p', name: 'Complaint', kind: 'process' },
-    lanes: [{ id: 'l1', name: 'Customer service' }],
+    lanes: [{ id: 'l1', name: 'Customer service', order: 0 }],
     elements: [
       { id: 's', type: 'bpmn:StartEvent', name: 'Start' },
       { ...user('log', names[0]), laneId: 'l1' },
@@ -131,7 +131,7 @@ describe('summary', () => {
   });
 
   it('is empty without a User Task and for a record from a newer build', () => {
-    const noTasks = { ...graph(), elements: [{ id: 's', type: 'bpmn:StartEvent', name: 'Start' }], flows: [] };
+    const noTasks: RichGraph = { ...graph(), elements: [{ id: 's', type: 'bpmn:StartEvent', name: 'Start' }], flows: [] };
     expect(formsChatBlock({ graph: noTasks, stored: stored({}), prompt: 'form?' })).toBe('');
     expect(formsChatBlock({ graph: graph(), stored: stored({}, { newer: true }), prompt: 'form?' })).toBe('');
   });

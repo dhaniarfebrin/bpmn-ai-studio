@@ -417,9 +417,11 @@ export async function explainRichGraph(
   graph: RichGraphType | null,
   question: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal } & WithHistory,
+  // `context` holds the pre-built [SCREEN] and [FORMS] blocks; only the answer call reads them.
+  opts?: { signal?: AbortSignal; context?: string } & WithHistory,
 ): Promise<string> {
-  const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}${selectionFor(graph, opts?.selection)}\n\n[QUESTION]\n${question}`;
+  const context = opts?.context ? `\n\n${opts.context}` : '';
+  const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}${selectionFor(graph, opts?.selection)}${context}\n\n[QUESTION]\n${question}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_EXPLAIN_PROMPT,

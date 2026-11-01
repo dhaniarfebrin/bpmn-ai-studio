@@ -25,7 +25,8 @@ import {
 } from '@/lib/llmTransport';
 import { runModel } from './runModel';
 import type { ChatMessage } from '../types';
-import type { SubmitContext } from './types';
+import type { ChatScreen, SubmitContext } from './types';
+import { createFormSpec } from '@/lib/forms/formSpec';
 
 function graph(taskName = 'Review'): RichGraph {
   return {
@@ -564,5 +565,97 @@ describe('runModel ops fallback diagnostic', () => {
       runModel(context(controller), { prompt: 'Rename it', image: null, baseGraph: graph() }),
     ).rejects.toThrow('aborted');
     expect(opsFallbacks()).toEqual([]);
+  });
+});
+
+describe('runModel forms and screen context', () => {
+  const screen = (labels: string[] = ['Reason for leave']): ChatScreen => ({
+    diagramName: 'Leave request',
+    warnings: ['The branch No has no label.'],
+    reviewIds: [],
+    forms: {
+      forms: {
+        task_review: createFormSpec('task_review', {
+          fields: labels.map((label, i) => ({
+            id: `id${i}`,
+            origin: 'ai' as const,
+            key: `field${i}`,
+            kind: 'text' as const,
+            label,
+          })),
+        }),
+      },
+    },
+  });
+  const selection = { refs: [{ kind: 'element' as const, id: 'task_review' }], overflow: 0 };
+
+  it.each(['tambah field email di form ini', 'buatkan form untuk task ini', 'add a field to the form', 'isian apa saja'])(
+    'sends a form request to the router, never straight to the edit path: %s',
+    async (prompt) => {
+      vi.mocked(determineIntent).mockResolvedValue('talk');
+      vi.mocked(explainRichGraph).mockResolvedValue('Open the Form tab.');
+      const outcome = await runModel(context(), { prompt, image: null, baseGraph: graph(), screen: screen() });
+      expect(outcome).toEqual({ kind: 'answer', text: 'Open the Form tab.' });
+      expect(determineIntent).toHaveBeenCalledTimes(1);
+      expect(proposeGraphOps).not.toHaveBeenCalled();
+      expect(editRichGraph).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still edits when the router says modify for a request that mentions a form', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    const outcome = await runModel(context(), {
+      prompt: 'add a user task to fill the leave form',
+      image: null,
+      baseGraph: graph(),
+      screen: screen(),
+    });
+    expect(outcome.kind).toBe('graph');
+  });
+
+  it('falls back to the edit path when the router fails on a form request', async () => {
+    vi.mocked(determineIntent).mockRejectedValue(new Error('router down'));
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    const outcome = await runModel(context(), { prompt: 'rename the form task', image: null, baseGraph: graph() });
+    expect(outcome.kind).toBe('graph');
+  });
+
+  it('gives the answer call the screen and forms blocks, with the fields of the selected task', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('ok');
+    await runModel(context(), { prompt: 'list the fields', image: null, baseGraph: graph(), selection, screen: screen() });
+    const opts = vi.mocked(explainRichGraph).mock.calls[0]![3]!;
+    expect(opts.context).toContain('[SCREEN]\nDiagram name: "Leave request". Engine: none (plain BPMN).');
+    expect(opts.context).toContain('Warnings shown to the user: The branch No has no label.');
+    expect(opts.context).toContain('[FORMS]');
+    expect(opts.context).toContain('- "Review": form, 1 field, AI draft, selected');
+    expect(opts.context).toContain('1. "Reason for leave" short text');
+    expect(vi.mocked(determineIntent).mock.calls[0]![3]).not.toHaveProperty('context');
+  });
+
+  it('sends no context without screen state or without a diagram', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('ok');
+    await runModel(context(), { prompt: 'what is this?', image: null, baseGraph: graph() });
+    expect(vi.mocked(explainRichGraph).mock.calls[0]![3]!.context).toBe('');
+    await runModel(context(), { prompt: 'does it support DMN?', image: null, baseGraph: null, screen: screen() });
+    expect(vi.mocked(explainRichGraph).mock.calls[1]![3]!.context).toBe('');
+  });
+
+  it('keeps a form label that looks like an internal term when the reply quotes it', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Field 1 is "Rich graph id".');
+    const outcome = await runModel(context(), {
+      prompt: 'list the fields',
+      image: null,
+      baseGraph: graph(),
+      selection,
+      screen: screen(['Rich graph id']),
+    });
+    expect(outcome).toEqual({ kind: 'answer', text: 'Field 1 is "Rich graph id".' });
+    vi.mocked(explainRichGraph).mockResolvedValue('See the Rich graph id.');
+    const other = await runModel(context(), { prompt: 'list the fields', image: null, baseGraph: graph(), selection });
+    expect(other).toEqual({ kind: 'answer', text: 'See the diagram id.' });
   });
 });
