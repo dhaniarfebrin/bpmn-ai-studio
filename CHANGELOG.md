@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **The assistant draws what it makes.** A new diagram (also one generated from an image) draws itself: pools and lanes wipe in from the left, then the steps appear in flow order, each flow draws from its source to the next step, and a small AI cursor with the name of the step it is at moves along. An edit shows only what changed: removed items fade out, the rest glides to make room, changed steps pulse, added steps appear with their flows. The Assistant shows "Drawing ..." with a **Skip** button, and the reply comes after the drawing. A click, a scroll or a key press skips to the end at once. The diagram and the undo history are final before the drawing starts, so nothing waits on it. With the system's reduced-motion setting on, it is one 180 ms fade (a new diagram) or a fade of the added items (an edit), with no cursor and no status line. The drawing takes at most 2.5 s for a new diagram and 1.2 s for an edit. The orange marks of what the assistant changed now appear when the drawing ends.
+
 ## [0.9.0] — 2026-11-02
 
 ### Added
