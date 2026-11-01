@@ -1030,6 +1030,11 @@ export const en = {
   'forms.walk.keys': 'Left and right arrows to move, Esc to exit',
   'forms.walk.empty': 'Nothing to walk through yet. Draw or generate a diagram first.',
 
+  // forms top bar
+  'forms.topbar.forms': 'Forms',
+  'forms.topbar.title': 'Forms: {n} of {total} User Tasks have one',
+  'forms.topbar.none': 'Create forms for your User Tasks',
+
   // decisions (DMN)
   'dmn.topbar.decisions': 'Decisions',
   'dmn.topbar.decisions.title': 'Decisions: tables of rules the process can use',

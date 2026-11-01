@@ -1045,6 +1045,11 @@ export const id: Record<keyof typeof en, string> = {
   'forms.walk.keys': 'Panah kiri dan kanan untuk pindah, Esc untuk keluar',
   'forms.walk.empty': 'Belum ada yang bisa ditelusuri. Gambar atau buat diagram dulu.',
 
+  // forms top bar
+  'forms.topbar.forms': 'Form',
+  'forms.topbar.title': 'Form: {n} dari {total} User Task sudah punya',
+  'forms.topbar.none': 'Buat form untuk User Task Anda',
+
   // decisions (DMN)
   'dmn.topbar.decisions': 'Keputusan',
   'dmn.topbar.decisions.title': 'Keputusan: tabel aturan yang bisa dipakai proses',

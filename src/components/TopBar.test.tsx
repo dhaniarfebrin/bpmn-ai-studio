@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
+import { getTemplate } from '@/features/chat/templates';
+import { buildFormContext } from '@/lib/forms/formContext';
+import { specFromAi } from '@/lib/forms/formSpec';
+import { useFormsStore } from '@/features/forms/formsStore';
 import {
   BpmnModelerProvider,
   useBpmnModeler,
@@ -13,7 +17,13 @@ import { TopBar } from './TopBar';
 
 afterEach(() => {
   cleanup();
-  useAppStore.setState({ assistantBusy: false, propertiesPanelCollapsed: true });
+  useAppStore.setState({
+    assistantBusy: false,
+    propertiesPanelCollapsed: true,
+    richGraph: null,
+    activeFormTaskId: null,
+  });
+  useFormsStore.setState({ forms: {}, review: null, workspaceOpen: false });
 });
 
 // Stands in for the canvas, which registers the file actions.
@@ -106,5 +116,79 @@ describe('TopBar', () => {
       </BpmnModelerProvider>,
     );
     expect(screen.queryByRole('button', { name: t('feedback.open') })).toBeNull();
+  });
+});
+
+describe('TopBar Forms button', () => {
+  const graph = getTemplate('leave-request', 'en');
+  const ctx = buildFormContext(graph, { lang: 'en' });
+  const firstTask = ctx.tasks[0].id;
+  const secondTask = ctx.tasks[1].id;
+
+  const formOf = (taskId: string) =>
+    specFromAi(
+      { taskId, fields: [{ key: 'fullName', kind: 'text', label: 'Full name' }] },
+      { newId: () => `id_${taskId}`, contextHash: ctx.hashes[taskId] },
+    );
+
+  it('is hidden while the diagram has no User Task', () => {
+    mount();
+    expect(screen.queryByTestId('forms-button')).toBeNull();
+  });
+
+  it('shows without a count while no task has a form, and says what it does', () => {
+    useAppStore.setState({ richGraph: graph });
+    mount();
+    const button = screen.getByTestId('forms-button');
+    expect(button.getAttribute('aria-label')).toBe(t('forms.topbar.forms'));
+    expect(button.getAttribute('title')).toBe(t('forms.topbar.none'));
+    expect(screen.queryByTestId('forms-count')).toBeNull();
+  });
+
+  it('counts the tasks that have a form', () => {
+    useAppStore.setState({ richGraph: graph });
+    useFormsStore.setState({ forms: { [firstTask]: formOf(firstTask) } });
+    mount();
+    expect(screen.getByTestId('forms-count').textContent).toBe('1');
+    expect(screen.getByTestId('forms-button').getAttribute('title')).toBe(
+      t('forms.topbar.title', { n: 1, total: ctx.tasks.length }),
+    );
+  });
+
+  it('sits before Decisions', () => {
+    useAppStore.setState({ richGraph: graph });
+    mount();
+    const forms = screen.getByTestId('forms-button');
+    const decisions = screen.getByTestId('decisions-button');
+    expect(forms.compareDocumentPosition(decisions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('marks a pending review with a dot', () => {
+    useAppStore.setState({ richGraph: graph });
+    mount();
+    expect(screen.queryByTestId('forms-pending')).toBeNull();
+    act(() =>
+      useFormsStore.setState({
+        review: { order: [firstTask], results: {}, names: {}, failed: [], skipped: [] } as never,
+      }),
+    );
+    expect(screen.getByTestId('forms-pending')).toBeTruthy();
+  });
+
+  it('opens the workspace on the first task with a form', () => {
+    useAppStore.setState({ richGraph: graph });
+    useFormsStore.setState({ forms: { [secondTask]: formOf(secondTask) } });
+    mount();
+    fireEvent.click(screen.getByTestId('forms-button'));
+    expect(useFormsStore.getState().workspaceOpen).toBe(true);
+    expect(useAppStore.getState().activeFormTaskId).toBe(secondTask);
+  });
+
+  it('opens on the first task when no task has a form', () => {
+    useAppStore.setState({ richGraph: graph });
+    mount();
+    fireEvent.click(screen.getByTestId('forms-button'));
+    expect(useFormsStore.getState().workspaceOpen).toBe(true);
+    expect(useAppStore.getState().activeFormTaskId).toBe(firstTask);
   });
 });

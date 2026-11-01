@@ -5,6 +5,7 @@ import {
   Download,
   FileCode2,
   FileImage,
+  FileText,
   ImageDown,
   MessageSquare,
   PanelRight,
@@ -16,6 +17,9 @@ import { IssuesChip } from '@/components/IssuesChip';
 import { EngineTarget } from '@/features/bpmn/EngineTarget';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useDmnStore } from '@/features/dmn/dmnStore';
+import { openFormsWorkspace } from '@/features/forms/formsEntry';
+import { useFormsStore } from '@/features/forms/formsStore';
+import { useTaskRows } from '@/features/forms/taskRows';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -34,6 +38,43 @@ interface TopBarProps {
 
 function Label({ children }: { children: ReactNode }) {
   return <span className="hidden lg:inline">{children}</span>;
+}
+
+// Opens the form workspace; the badge counts the User Tasks that have a form. Hidden while the diagram has no User Task.
+function FormsButton() {
+  const t = useT();
+  const { getModeler } = useBpmnModeler();
+  const { rows } = useTaskRows();
+  const open = useFormsStore((state) => state.workspaceOpen);
+  const pending = useFormsStore((state) => state.review !== null);
+  if (rows.length === 0) return null;
+  const count = rows.filter((row) => row.status !== 'none').length;
+  const title =
+    count === 0
+      ? t('forms.topbar.none')
+      : t('forms.topbar.title', { n: count, total: rows.length });
+  return (
+    <button
+      type="button"
+      onClick={() => openFormsWorkspace(rows, getModeler)}
+      className={`fl-btn ${open ? 'on' : ''}`}
+      title={title}
+      aria-label={t('forms.topbar.forms')}
+      data-testid="forms-button"
+    >
+      <FileText className={ICON} />
+      <Label>{t('forms.topbar.forms')}</Label>
+      {count > 0 && (
+        <span
+          className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-soft)] px-[5px] text-[11.5px] font-semibold leading-none text-[var(--accent)]"
+          data-testid="forms-count"
+        >
+          {count}
+        </span>
+      )}
+      {pending && <span className="ft-dot" aria-hidden="true" data-testid="forms-pending" />}
+    </button>
+  );
 }
 
 // Opens the Decisions workspace; the badge counts the decisions of this diagram.
@@ -201,6 +242,7 @@ export function TopBar({
         <Divider />
         <EngineTarget />
         <IssuesChip />
+        <FormsButton />
         <DecisionsButton />
       </div>
 
