@@ -274,6 +274,29 @@ Metrics. Routing: kind accuracy on the form prompts, precision and recall of the
 
 Without a key nothing calls a provider: the dataset loads, every base form validates, the forms pre-check is tested on `routing.json` (every form prompt opens or does not open the gate as its `form.gate` says, and no plain diagram prompt opens it, with or without a User Task selected), and the real transport and apply run on each case's `reference` reply, which must score as a pass. The transport and the scoring are also covered by `src/lib/forms/formEdit*.test.ts` and `src/lib/routing/formSignals.test.ts`. `routing.json` stays free of a `bpmn` prompt with a form term, because `formSignals.test.ts` expects none; the one such case ("add a user task to fill the leave form") is `route` in `formEdit.json`.
 
+## Requirements document
+
+One suite in `reqdoc.eval.test.ts`, rule based (no model as judge), key-gated like the others. It runs the AI narrative of Export > Requirements document: `generateNarrative` (the app's transport: JSON mode, one schema retry, then the check for refs, numbers, internal terms and caps) for each case of `reqdoc.json`. A full run is 6 calls (one per case; a retry adds one).
+
+```bash
+( set -a; . eval/.env.deepseek.local; set +a; LIVE_EVAL_TAG=w5 bunx vitest run --config eval/vitest.config.ts eval/reqdoc.eval.test.ts -t "live reqdoc" )
+```
+
+Cases: four template diagrams and the rich leave request twice (three forms, a decision table, a timer and an error boundary), as PRD and SRS, in en and id. `source` is `{ "kind": "template", "id": ... }` or `{ "kind": "rich" }`; `template` is `prd` or `srs`; `lang` is the document language. The model only writes the sections the template does not derive (PRD: summary, goals, scope, metrics, assumptions; SRS: introduction, overall, nfr).
+
+Per case, the score is read from what survives the check, so it is what the user could Apply:
+
+- the result is valid: items with text, a `refs` array and `confirm`, and only allowed section ids;
+- no invented number survives: a number that the diagram, the forms, the decisions or the derived document do not hold must sit in an item marked to confirm (the guard forces that);
+- every ref exists in the input (an element, lane, pool, form field or decision id);
+- no internal term: no block tag, `bpmn:` name or opaque id in the text (`scrubInternal` finds none, and no element id or field key shows);
+- the language matches: at least 80% of the items read as the document language (by function words; a name the user wrote does not count);
+- the "to confirm" ratio: reported, and flagged outside 0.05 to 0.8, not failed. Too low means the model states facts it cannot know; the proposal sections (goals, metrics, assumptions, overall, nfr) are always to confirm by code, so a high ratio is expected.
+
+The report adds whether the first reply was valid (no schema retry), how many items the guard forced to confirm, how many refs it dropped, calls and latency. Results go to `eval/results/<date>-<time>-<model>[-<tag>]-reqdoc.md`, with the raw replies in the `.jsonl`.
+
+Without a key the file only validates: every case loads and builds its input, canned results are scored (one clean result passes, and each failure above is caught), and the mock server contract is checked: `e2e/mock-llm-server.mjs` finds the narrative call by a phrase of the system prompt and reads sections, language, process name and refs from the payload, so a change of that prompt or payload fails here. The mock answers a valid narrative; the process name or description may hold `mock-reqdoc-numbers` (an item with an invented number, not marked to confirm), `mock-reqdoc-refs` (refs that do not exist) or `mock-reqdoc-garbage` (text that is not JSON, on every try).
+
 ## Recorded manual runs
 
 The runs below were done by hand before the suites above existed; they are happy-path evidence, not a score. Result files of later runs are in `eval/results/` (git-ignored) and summarised in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) (#18, #22, #23).
