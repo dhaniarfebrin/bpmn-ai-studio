@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-02
+
 ### Added
 
 - **Forms button in the top bar.** **Forms (n)** sits before **Decisions** and opens the form workspace in one click, with the number of User Tasks that have a form (and a dot while a draft waits for review). It opens on the selected User Task, else the task under review, else the one opened last, else the first with a form. It is hidden while the diagram has no User Task.
@@ -360,7 +362,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
