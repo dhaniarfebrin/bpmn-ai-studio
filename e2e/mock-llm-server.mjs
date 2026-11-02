@@ -241,7 +241,7 @@ function formEditReply(user) {
 // "Regenerate" gets one section. Items that restate the input are not to confirm and carry the process ref; proposals and
 // questions are to confirm. Markers (in the process name or description): `mock-reqdoc-numbers` adds an item with a
 // number the input does not hold, not marked to confirm (the check must force it); `mock-reqdoc-refs` points every item at a
-// ref that does not exist (the check must drop it); `mock-reqdoc-garbage` answers text that is not JSON, on every try.
+// ref that does not exist (the check must drop it); `mock-reqdoc-garbage` answers text that is not JSON, on every try; `mock-reqdoc-slow` streams the reply over about 2.5 seconds.
 const REQDOC_TEXT = {
   en: {
     summary: (name) => [{ text: `The process "${name}" is carried out by the people named in the diagram and ends when a path reaches an end.`, confirm: false }],
@@ -677,7 +677,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (kind === 'reqdoc') {
     const reply = reqdocReply(user);
-    send(res, typeof reply === 'string' ? reply : JSON.stringify(reply));
+    const body = typeof reply === 'string' ? reply : JSON.stringify(reply);
+    if (user.includes('mock-reqdoc-slow')) await sendSlow(res, body);
+    else send(res, body);
     return;
   }
   if (kind === 'route') {

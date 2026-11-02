@@ -3,7 +3,7 @@ import { withMeta, withOverride } from '@/lib/reqdoc/compose';
 import { emptyReqdoc } from '@/lib/reqdoc/reqdocRecord';
 import { loadReqdoc, saveReqdoc } from '@/lib/reqdoc/reqdocStorage';
 import { markTabStale, resetPageState } from '@/lib/workspace';
-import { useReqdocStore } from './reqdocStore';
+import { idleAi, useReqdocStore } from './reqdocStore';
 
 beforeEach(() => {
   localStorage.clear();
@@ -60,5 +60,13 @@ describe('reqdocStore', () => {
     useReqdocStore.setState({ saveFailed: true });
     useReqdocStore.getState().openWorkspace();
     expect(useReqdocStore.getState().saveFailed).toBe(false);
+  });
+
+  it('starts every visit with no AI state, and merges patches into it', () => {
+    useReqdocStore.getState().setAi({ chars: 5, error: 'x' });
+    useReqdocStore.getState().setAi((ai) => ({ chars: ai.chars + 1 }));
+    expect(useReqdocStore.getState().ai).toEqual({ ...idleAi(), chars: 6, error: 'x' });
+    useReqdocStore.getState().openWorkspace();
+    expect(useReqdocStore.getState().ai).toEqual(idleAi());
   });
 });

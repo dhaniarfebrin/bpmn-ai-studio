@@ -7,10 +7,13 @@ import {
   readiness,
   sameRegistry,
   sectionText,
+  withAi,
   withEnabled,
+  withKeptAi,
   withKeptOverride,
   withMeta,
   withOverride,
+  withoutAi,
   withoutOverride,
 } from './compose';
 import { richLeaveInput } from './fixtures';
@@ -170,5 +173,69 @@ describe('sameRegistry', () => {
     expect(sameRegistry(a, b)).toBe(true);
     expect(sameRegistry(a, assignIds(a, 'FR', ['z']).registry)).toBe(false);
     expect(sameRegistry(a, emptyRegistry())).toBe(false);
+  });
+});
+
+describe('applied AI items', () => {
+  const prd = (): DocModel => {
+    const input = richLeaveInput();
+    return build(input.graph, input.forms, input.dmn, input.issues, 'en', 'prd').doc;
+  };
+  const item = (text: string, status: 'ok' | 'confirm' = 'confirm') => ({
+    text,
+    refs: [],
+    status,
+    origin: 'ai' as const,
+  });
+
+  it('replace the placeholder of an ai section and follow the derived lines of a mixed one', () => {
+    const doc = prd();
+    const state = withAi(
+      withAi(emptyReqdoc(), 'goals', [item('A goal.')], 'd1'),
+      'summary',
+      [item('More.', 'ok')],
+      'd1'
+    );
+    const out = composeDoc(doc, state, 'd1');
+    expect(find(out, 'goals').items.map((i) => i.text)).toEqual(['A goal.']);
+    expect(find(out, 'goals').items[0].origin).toBe('ai');
+    const summ = find(out, 'summary').items;
+    expect(summ.slice(0, -1)).toEqual(find(doc, 'summary').items);
+    expect(summ.at(-1)?.text).toBe('More.');
+    expect(find(out, 'goals').ai).toEqual({ outdated: false });
+  });
+
+  it('never land in a derived section', () => {
+    const doc = prd();
+    const out = composeDoc(doc, withAi(emptyReqdoc(), 'rules', [item('Nope.')], 'd1'), 'd1');
+    expect(find(out, 'rules')).toEqual(find(doc, 'rules'));
+  });
+
+  it('go outdated when the digest changes, and Keep or Remove clears the mark', () => {
+    const doc = prd();
+    const state = withAi(emptyReqdoc(), 'goals', [item('A goal.')], 'd1');
+    expect(isOutdated(find(composeDoc(doc, state, 'd2'), 'goals'))).toBe(true);
+    expect(readiness(composeDoc(doc, state, 'd2')).outdated).toBe(1);
+    const kept = withKeptAi(state, 'goals', 'd2');
+    expect(isOutdated(find(composeDoc(doc, kept, 'd2'), 'goals'))).toBe(false);
+    expect(withoutAi(state, 'goals').sections).toEqual({});
+  });
+
+  it('count their lines to confirm, and replace an override of the section', () => {
+    const doc = prd();
+    const before = readiness(composeDoc(doc, emptyReqdoc(), 'd1')).confirm;
+    const lines = [item('One.'), item('Two.'), item('Three.', 'ok')];
+    const out = readiness(composeDoc(doc, withAi(emptyReqdoc(), 'goals', lines, 'd1'), 'd1'));
+    expect(out.confirm).toBe(before - 1 + 2);
+    const edited = withOverride(emptyReqdoc(), 'goals', 'Mine.', 'h');
+    expect(withAi(edited, 'goals', [item('One.')], 'd1').sections.goals?.override).toBeUndefined();
+  });
+
+  it('are kept in the stored shape without the origin', () => {
+    const state = withAi(emptyReqdoc(), 'goals', [{ ...item('One.'), reqId: 'X-1' }], 'd1');
+    expect(state.sections.goals?.ai).toEqual({
+      items: [{ text: 'One.', refs: [], status: 'confirm', reqId: 'X-1' }],
+      baseHash: 'd1',
+    });
   });
 });

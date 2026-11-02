@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pencil, RotateCcw, TriangleAlert } from 'lucide-react';
+import { Pencil, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { isOutdated, sectionText } from '@/lib/reqdoc/compose';
 import type { DocItem, DocModel, DocSection, DocTable, SectionId } from '@/lib/reqdoc/model';
 import { fill, textTable, type TextKey } from '@/lib/reqdoc/templates/text';
@@ -10,7 +10,21 @@ import { useT } from '@/i18n';
  * component draws the preview (with the edit controls) and the copy the browser prints (without).
  */
 
+/** The AI narrative of the page: which sections the model may write, what it is doing, and its drafts. */
+export interface AiActions {
+  /** Sections the model may write in this template. */
+  sections: ReadonlySet<SectionId>;
+  running: ReadonlySet<SectionId>;
+  failed: ReadonlySet<SectionId>;
+  drafts: Partial<Record<SectionId, { items: DocItem[] }>>;
+  onWrite: (id: SectionId) => void;
+  onApply: (id: SectionId) => void;
+  onDiscard: (id: SectionId) => void;
+  onRemove: (id: SectionId) => void;
+}
+
 export interface SectionActions {
+  ai?: AiActions;
   editing: SectionId | null;
   onEdit: (id: SectionId) => void;
   onCancel: () => void;
@@ -30,6 +44,16 @@ function Flag({ label }: { label: string }) {
   return <span className="rd-flag">{label}</span>;
 }
 
+/** Marks a line the model wrote. The copy that prints leaves it out (see reqdoc.css). */
+function AiMark() {
+  const t = useT();
+  return (
+    <span className="fl-chip ai rd-aimark" title={t('reqdoc.ai.chip.title')}>
+      {t('reqdoc.ai.chip')}
+    </span>
+  );
+}
+
 function ItemLine({ item, confirm }: { item: DocItem; confirm: string }) {
   return (
     <li
@@ -38,6 +62,7 @@ function ItemLine({ item, confirm }: { item: DocItem; confirm: string }) {
     >
       {item.reqId && <span className="rd-id">{item.reqId}</span>}
       <span className="rd-text">{item.text}</span>
+      {item.origin === 'ai' && <AiMark />}
       {item.status === 'confirm' && <Flag label={confirm} />}
     </li>
   );
@@ -189,6 +214,78 @@ function Editor({ section, actions }: { section: DocSection; actions: SectionAct
   );
 }
 
+/** Under a section's heading: the model is writing it, or returned nothing usable for it. */
+function AiNotes({ id, ai }: { id: SectionId; ai: AiActions }) {
+  const t = useT();
+  if (ai.running.has(id))
+    return (
+      <p className="rd-ai-note" role="status" data-testid={`rd-ai-running-${id}`}>
+        {t('reqdoc.ai.writing.section')}
+      </p>
+    );
+  if (ai.failed.has(id))
+    return (
+      <p className="rd-ai-note" data-testid={`rd-ai-failed-${id}`}>
+        {t('reqdoc.ai.failed')}
+      </p>
+    );
+  return null;
+}
+
+/** What the model wrote for a section, waiting for Apply or Discard. Nothing here is in the document yet. */
+function Draft({
+  section,
+  items,
+  confirm,
+  ai,
+}: {
+  section: DocSection;
+  items: DocItem[];
+  confirm: string;
+  ai: AiActions;
+}) {
+  const t = useT();
+  return (
+    <div
+      className="rd-draft"
+      role="group"
+      aria-label={t('reqdoc.ai.draft')}
+      data-testid={`rd-draft-${section.id}`}
+    >
+      <div className="rd-draft-head">
+        <AiMark />
+        <strong>{t('reqdoc.ai.draft')}</strong>
+        <span className="rd-draft-hint">
+          {section.override ? t('reqdoc.ai.replacesEdit') : t('reqdoc.ai.draft.hint')}
+        </span>
+      </div>
+      <ul className="rd-list">
+        {items.map((item, i) => (
+          <ItemLine key={i} item={item} confirm={confirm} />
+        ))}
+      </ul>
+      <div className="rd-editor-actions">
+        <button
+          type="button"
+          className="fl-btn accent"
+          data-testid={`rd-apply-${section.id}`}
+          onClick={() => ai.onApply(section.id)}
+        >
+          {t('reqdoc.ai.apply')}
+        </button>
+        <button
+          type="button"
+          className="fl-btn"
+          data-testid={`rd-discard-${section.id}`}
+          onClick={() => ai.onDiscard(section.id)}
+        >
+          {t('reqdoc.ai.discard')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Tools({
   section,
   title,
@@ -200,11 +297,25 @@ function Tools({
 }) {
   const t = useT();
   const outdated = isOutdated(section);
+  const ai = actions.ai;
+  const mayWrite = !!ai?.sections.has(section.id);
+  const hasAi = !!section.ai && !section.override;
+  const writing = !!ai && ai.running.size > 0;
   return (
     <div className="rd-tools">
       {section.override && (
         <span className="fl-chip ai" data-testid={`rd-edited-${section.id}`}>
           {t('reqdoc.chip.edited')}
+        </span>
+      )}
+      {hasAi && (
+        <span
+          className="fl-chip ai"
+          title={t('reqdoc.ai.chip.title')}
+          data-testid={`rd-ai-${section.id}`}
+        >
+          <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
+          {t('reqdoc.ai.chip')}
         </span>
       )}
       {outdated && (
@@ -222,16 +333,42 @@ function Tools({
           >
             {t('reqdoc.keep')}
           </button>
-          <button
-            type="button"
-            className="fl-btn"
-            title={t('reqdoc.reset.title')}
-            data-testid={`rd-reset-${section.id}`}
-            onClick={() => actions.onReset(section.id)}
-          >
-            {t('reqdoc.reset')}
-          </button>
+          {section.override && (
+            <button
+              type="button"
+              className="fl-btn"
+              title={t('reqdoc.reset.title')}
+              data-testid={`rd-reset-${section.id}`}
+              onClick={() => actions.onReset(section.id)}
+            >
+              {t('reqdoc.reset')}
+            </button>
+          )}
         </>
+      )}
+      {ai && hasAi && (
+        <button
+          type="button"
+          className="fl-btn"
+          title={t('reqdoc.ai.remove.title')}
+          data-testid={`rd-ai-remove-${section.id}`}
+          onClick={() => ai.onRemove(section.id)}
+        >
+          {t('reqdoc.ai.remove')}
+        </button>
+      )}
+      {ai && mayWrite && (
+        <button
+          type="button"
+          className="fl-btn"
+          disabled={writing}
+          title={t('reqdoc.ai.regen.title')}
+          data-testid={`rd-regen-${section.id}`}
+          onClick={() => ai.onWrite(section.id)}
+        >
+          <Sparkles size={13} strokeWidth={1.75} aria-hidden="true" />
+          {hasAi || ai.drafts[section.id] ? t('reqdoc.ai.regen') : t('reqdoc.ai')}
+        </button>
       )}
       {actions.editing !== section.id && (
         <button
@@ -326,6 +463,15 @@ export function ReqDocPaper({ doc, diagramSrc, actions }: PaperProps) {
               </h2>
               {actions && <Tools section={section} title={title} actions={actions} />}
             </div>
+            {actions?.ai && <AiNotes id={section.id} ai={actions.ai} />}
+            {actions?.ai?.drafts[section.id] && (
+              <Draft
+                section={section}
+                items={actions.ai.drafts[section.id]!.items}
+                confirm={t['status.confirm']}
+                ai={actions.ai}
+              />
+            )}
             {editing && actions ? (
               <Editor section={section} actions={actions} />
             ) : section.override ? (

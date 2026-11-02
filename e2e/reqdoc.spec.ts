@@ -3,13 +3,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, importCoverage, openApp, waitAssistant } from './helpers';
+import { chatLength, FIXTURE, importCoverage, openApp, waitAssistant } from './helpers';
 
 // The requirements document (PRD / SRS), the parts that need no model: opening it from the Export menu, the template and
 // language switches, section switches, edits that survive a reload and go Outdated when the diagram changes, the three
 // downloads, and print. The leave request template is the diagram; its forms come from the mock model.
 // Run with `E2E_PORT=5310 MOCK_LLM_PORT=4510 bunx playwright test e2e/reqdoc.spec.ts --output=/tmp/pw-reqdoc`.
-// Set REQDOC_SHOT_DIR to write the screenshots of the workspace at 1440 and 1024.
+// The AI narrative runs against the mock model (e2e/mock-llm-server.mjs): Write with AI proposes a draft per section,
+// Apply stores it, Discard drops it. A diagram imported as `mock-reqdoc-<marker>.bpmn` carries the marker in its original
+// request, which the mock reads (numbers it must not invent, a slow reply).
+// Set REQDOC_SHOT_DIR to write the screenshots of the workspace at 1440 and 1024, and of the AI draft.
 const SHOT_DIR = process.env.REQDOC_SHOT_DIR;
 
 const workspace = (page: Page) => page.getByTestId('reqdoc-workspace');
@@ -64,6 +67,32 @@ async function downloadText(page: Page, testId: string): Promise<{ name: string;
     name: file.suggestedFilename(),
     text: await readFile((await file.path()) as string, 'utf8'),
   };
+}
+
+/** Imports the coverage diagram under a file name; the name reaches the model as the original request. */
+async function importAs(page: Page, name: string) {
+  await page.setInputFiles('input[type=file]', {
+    name,
+    mimeType: 'application/xml',
+    buffer: fs.readFileSync(FIXTURE),
+  });
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  await expect
+    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .toBe(true);
+}
+
+const storedAi = (page: Page) =>
+  page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
+    const record = key ? JSON.parse(localStorage.getItem(key) as string) : {};
+    return Object.keys(record.sections ?? {}).filter((id) => record.sections[id].ai);
+  });
+
+async function aiShot(page: Page, name: string) {
+  if (!SHOT_DIR) return;
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(SHOT_DIR, name) });
 }
 
 const readiness = async (page: Page, id: 'confirm' | 'questions' | 'outdated') =>
@@ -352,6 +381,226 @@ test('print shows only the document, and no part of the app', async ({ page }) =
   await page.emulateMedia({ media: 'screen' });
   await expect(printed).toBeHidden();
   await expect(workspace(page)).toBeVisible();
+});
+
+test('Write with AI proposes a draft per section, Apply stores it, and a reload keeps it', async ({
+  page,
+}) => {
+  await openLeaveRequest(page);
+  await openDoc(page);
+  const confirmBefore = await readiness(page, 'confirm');
+
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-draft-goals')).toBeVisible({ timeout: 20_000 });
+  for (const id of ['summary', 'goals', 'scope', 'metrics', 'assumptions'])
+    await expect(page.getByTestId(`rd-draft-${id}`)).toBeVisible();
+  // A draft is not in the document: the counts and the stored record are as they were.
+  expect(await readiness(page, 'confirm')).toBe(confirmBefore);
+  expect(await storedAi(page)).toEqual([]);
+  await expect(page.getByTestId('rd-ai-drafts')).toContainText('5');
+  await page.getByTestId('rd-draft-goals').scrollIntoViewIfNeeded();
+  await aiShot(page, 'ai-draft.png');
+
+  await page.getByTestId('rd-apply-goals').click();
+  await expect(page.getByTestId('rd-draft-goals')).toHaveCount(0);
+  const goals = section(page, 'goals');
+  await expect(goals.getByText('The goal of this process is to handle each request')).toBeVisible();
+  await expect(goals.locator('.rd-aimark')).toHaveCount(1);
+  await expect(page.getByTestId('rd-ai-goals')).toBeVisible();
+  expect(await storedAi(page)).toEqual(['goals']);
+  await aiShot(page, 'ai-applied.png');
+
+  await page.getByTestId('rd-apply-all').click();
+  await expect(page.getByTestId('rd-ai-drafts')).toHaveCount(0);
+  expect((await storedAi(page)).sort()).toEqual(
+    ['assumptions', 'goals', 'metrics', 'scope', 'summary'].sort()
+  );
+  expect(await readiness(page, 'outdated')).toBe(0);
+
+  const md = await downloadText(page, 'rd-markdown');
+  expect(md.text).toContain('The goal of this process is to handle each request');
+
+  await closeDoc(page);
+  await reloadKeepingDiagram(page);
+  await openDoc(page);
+  await expect(
+    section(page, 'goals').getByText('The goal of this process is to handle each request')
+  ).toBeVisible();
+  await expect(section(page, 'goals').locator('.rd-aimark')).toHaveCount(1);
+  await expect(page.getByTestId('rd-ai-goals')).toBeVisible();
+  expect(await readiness(page, 'outdated')).toBe(0);
+
+  // Regenerate one section: a new draft for it alone, the applied text stays until it is applied.
+  await page.getByTestId('rd-regen-goals').click();
+  await expect(page.getByTestId('rd-draft-goals')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('rd-draft-summary')).toHaveCount(0);
+  await page.getByTestId('rd-discard-goals').click();
+  await expect(page.getByTestId('rd-draft-goals')).toHaveCount(0);
+  await expect(page.getByTestId('rd-ai-goals')).toBeVisible();
+});
+
+test('a number the model made up shows [?] and to confirm, and an applied AI text goes Outdated with the diagram', async ({
+  page,
+}) => {
+  await openApp(page);
+  await importAs(page, 'mock-reqdoc-numbers.bpmn');
+  await openDoc(page);
+
+  await page.getByTestId('rd-ai').click();
+  const draft = page.getByTestId('rd-draft-summary');
+  await expect(draft).toBeVisible({ timeout: 20_000 });
+  await expect(draft.getByText(/within \[\?\] hours at a cost of USD \[\?\]/)).toBeVisible();
+  await expect(draft.locator('li[data-confirm]').last()).toBeVisible();
+  await expect(draft.getByText('37')).toHaveCount(0);
+  await page.getByTestId('rd-apply-all').click();
+  expect(await readiness(page, 'outdated')).toBe(0);
+  await closeDoc(page);
+
+  // The diagram changes: the AI text was written for another state.
+  await page.locator('.djs-element[data-element-id="send"]').first().click();
+  const before = await chatLength(page);
+  const composer = page.locator('.assistant-composer textarea');
+  await composer.fill('rename this to Verify Request');
+  await composer.press('Enter');
+  await waitAssistant(page, before);
+
+  await openDoc(page);
+  await expect(page.getByTestId('rd-outdated-summary')).toBeVisible();
+  expect(await readiness(page, 'outdated')).toBeGreaterThan(0);
+  await page.getByTestId('rd-keep-summary').click();
+  await expect(page.getByTestId('rd-outdated-summary')).toHaveCount(0);
+  await expect(page.getByTestId('rd-ai-summary')).toBeVisible();
+  await page.getByTestId('rd-ai-remove-summary').click();
+  await expect(page.getByTestId('rd-ai-summary')).toHaveCount(0);
+});
+
+test('Discard leaves the document and the stored record unchanged', async ({ page }) => {
+  await openLeaveRequest(page);
+  await openDoc(page);
+  const before = await paper(page).innerText();
+
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-draft-goals')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('rd-discard-goals').click();
+  await expect(page.getByTestId('rd-draft-goals')).toHaveCount(0);
+  await page.getByTestId('rd-discard-all').click();
+  await expect(page.getByTestId('rd-ai-drafts')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+  expect(await paper(page).innerText()).toBe(before);
+  expect(await storedAi(page)).toEqual([]);
+
+  // Switching the language drops a draft too: it was written for the other language.
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-draft-goals')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('rd-lang-id').click();
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+});
+
+test('Done while the model is writing stops the call and keeps nothing', async ({ page }) => {
+  await openApp(page);
+  await importAs(page, 'mock-reqdoc-slow.bpmn');
+  await openDoc(page);
+
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-ai-progress')).toBeVisible();
+  await expect(page.getByTestId('rd-ai-progress')).toContainText('characters');
+  await expect(page.getByTestId('rd-ai')).toBeDisabled();
+  await closeDoc(page);
+
+  // The slow reply would have finished by now; nothing of it arrives.
+  await page.waitForTimeout(3500);
+  await openDoc(page);
+  await expect(page.getByTestId('rd-ai-progress')).toHaveCount(0);
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+  await expect(page.getByTestId('rd-ai')).toBeEnabled();
+  expect(await storedAi(page)).toEqual([]);
+
+  // Stop does the same without leaving.
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-ai-progress')).toBeVisible();
+  await page.getByTestId('rd-ai-stop').click();
+  await expect(page.getByTestId('rd-ai-progress')).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+});
+
+test('a provider error shows the app message and keeps the document as it is', async ({ page }) => {
+  await openApp(page);
+  await importAs(page, 'mock-error-401.bpmn');
+  await openDoc(page);
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-ai-error')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('rd-ai-error')).toContainText(/key|authenticat/i);
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+  await expect(page.getByTestId('rd-ai')).toBeEnabled();
+});
+
+test('without an API key, Write with AI points to Settings and the document still works', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: '',
+          isConfigured: false,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      })
+    );
+    localStorage.removeItem('bpmn-studio.richGraph.v2');
+    localStorage.removeItem('bpmn-studio.chat.v1');
+  });
+  await page.goto('/');
+  await page.getByRole('dialog').getByRole('button', { name: 'Explore sample' }).click();
+  await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 15_000 });
+  await openDoc(page);
+
+  await page.getByTestId('rd-ai').click();
+  await expect(page.getByTestId('rd-ai-needs-key')).toContainText('Settings');
+  await expect(page.locator('[data-testid^="rd-draft-"]')).toHaveCount(0);
+  await expect(section(page, 'summary')).toBeVisible();
+  expect(await readiness(page, 'confirm')).toBeGreaterThan(0);
+  const md = await downloadText(page, 'rd-markdown');
+  expect(md.text).toContain('## 1. Document information');
+});
+
+test('hand edits on the canvas reach the document when it opens, and the canvas toasts stay off the page', async ({
+  page,
+}) => {
+  await openApp(page);
+  await importCoverage(page);
+  // The import toast is on screen before the workspace opens.
+  await expect(page.getByTestId('notice-stack')).toBeVisible();
+
+  const manual = page.locator('.djs-element[data-element-id="manual"]').first();
+  await manual.dblclick();
+  await expect(page.locator('.djs-direct-editing-parent')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('Hand typed step');
+  await page
+    .locator('.djs-container svg')
+    .first()
+    .click({ position: { x: 5, y: 5 } });
+  await expect(manual).toContainText('Hand typed step');
+
+  await openDoc(page);
+  await expect(section(page, 'flow').getByText('Hand typed step').first()).toBeVisible();
+  await expect(page.getByTestId('notice-stack')).toBeHidden();
+
+  // The readiness pill is above the page, not on it.
+  await page.getByTestId('rd-paper-wrap').hover();
+  await page.mouse.wheel(0, 600);
+  const pill = await page.getByTestId('rd-readiness').boundingBox();
+  const scroller = await page.locator('.rd-scroll').boundingBox();
+  expect(pill && scroller && pill.y + pill.height <= scroller.y + 1).toBe(true);
 });
 
 test('screenshots of the workspace', async ({ page }) => {

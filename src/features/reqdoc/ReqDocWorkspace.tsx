@@ -1,32 +1,47 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, FileDown, FileText, Printer, TriangleAlert } from 'lucide-react';
+import {
+  ArrowLeft,
+  FileDown,
+  FileText,
+  Loader2,
+  Printer,
+  Sparkles,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { useModelSelection } from '@/features/chat/hooks/useModelSelection';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useFormsStore } from '@/features/forms/formsStore';
 import { build } from '@/lib/reqdoc/build';
 import {
   composeDoc,
+  isOutdated,
   metaOptions,
   readiness,
   sameRegistry,
+  withAi,
   withEnabled,
+  withKeptAi,
   withKeptOverride,
   withMeta,
   withOverride,
+  withoutAi,
   withoutOverride,
 } from '@/lib/reqdoc/compose';
-import type { ReqDocInput } from '@/lib/reqdoc/digest';
+import { digestHash, type ReqDocInput } from '@/lib/reqdoc/digest';
 import type { DocLang, DocSection, DocTemplate, SectionId } from '@/lib/reqdoc/model';
 import { textTable, type TextKey } from '@/lib/reqdoc/templates/text';
-import { templateSections } from '@/lib/reqdoc/templates';
+import { aiSectionIds, templateSections } from '@/lib/reqdoc/templates';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { readDiagramSvg } from './diagramSvg';
-import { ReqDocPaper, type SectionActions } from './ReqDocPaper';
+import { ReqDocPaper, type AiActions, type SectionActions } from './ReqDocPaper';
 import { downloadDocx, downloadMarkdown } from './reqdocExport';
+import { cancelAi, discardAi, writeAi } from './reqdocAi';
 import { assembleInput } from './reqdocInput';
-import { useReqdocStore } from './reqdocStore';
+import { useReqdocStore, type AiState } from './reqdocStore';
 import './reqdoc.css';
 
 function Pill({ children, label }: { children: ReactNode; label?: string }) {
@@ -39,6 +54,12 @@ function Pill({ children, label }: { children: ReactNode; label?: string }) {
 
 const isEditable = (el: HTMLElement | null) =>
   !!el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName));
+
+const omitDraft = (drafts: AiState['drafts'], id: SectionId): AiState['drafts'] => {
+  const rest = { ...drafts };
+  delete rest[id];
+  return rest;
+};
 
 const COVER_FIELDS = ['title', 'client', 'author', 'version', 'status'] as const;
 
@@ -87,9 +108,13 @@ export default function ReqDocWorkspace() {
   const graph = useAppStore((s) => s.richGraph);
   const locale = useAppStore((s) => s.locale);
   const engine = useAppStore((s) => s.engineReadiness.issues);
+  const provider = useAppStore((s) => s.provider);
+  const composerModel = useAppStore((s) => s.composerModel);
+  const ai = useReqdocStore((s) => s.ai);
+  const { defaultModel } = useModelSelection(provider, '');
   const forms = useFormsStore((s) => s.forms);
   const dmnXml = useDmnStore((s) => s.xml);
-  const { getModeler } = useBpmnModeler();
+  const { getModeler, syncPlaceholders } = useBpmnModeler();
   const rootRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
 
@@ -118,6 +143,13 @@ export default function ReqDocWorkspace() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [close]);
+
+  // Edits made by hand since the last Assistant step exist only on the canvas: read them into the graph before the
+  // document is made from it. A running AI call ends with the workspace.
+  useEffect(() => {
+    void syncPlaceholders({ adopt: true });
+    return cancelAi;
+  }, [syncPlaceholders]);
 
   // The rail takes the Assistant's slot: it folds to its pill while the workspace is open and returns after.
   const assistantFolded = useRef(false);
@@ -160,7 +192,11 @@ export default function ReqDocWorkspace() {
       change((s) => ({ ...s, registry: built.registry }));
   }, [built, state.registry, change]);
 
-  const doc = useMemo(() => (built ? composeDoc(built.doc, state) : null), [built, state]);
+  const digest = useMemo(() => (input ? digestHash(input) : undefined), [input]);
+  const doc = useMemo(
+    () => (built ? composeDoc(built.doc, state, digest) : null),
+    [built, state, digest]
+  );
   const ready = useMemo(() => (doc ? readiness(doc) : null), [doc]);
 
   // The picture of the diagram: read from the canvas, shown through an object URL, kept as text for Word.
@@ -180,6 +216,41 @@ export default function ReqDocWorkspace() {
   useEffect(() => () => (diagramSrc ? URL.revokeObjectURL(diagramSrc) : undefined), [diagramSrc]);
 
   const [editing, setEditing] = useState<SectionId | null>(null);
+
+  const aiIds = useMemo(() => aiSectionIds(template), [template]);
+  const write = (sections: SectionId[]) => {
+    if (!input) return;
+    void writeAi(input, {
+      template,
+      lang,
+      sections,
+      model: composerModel || defaultModel || undefined,
+    });
+  };
+  const discard = (id: SectionId) =>
+    useReqdocStore.getState().setAi((a) => ({ drafts: omitDraft(a.drafts, id) }));
+  const apply = (id: SectionId) => {
+    const draft = useReqdocStore.getState().ai.drafts[id];
+    if (!draft) return;
+    // A refused write still shows the text for this session (the banner says so).
+    change((s) => withAi(s, id, draft.items, draft.digest));
+    discard(id);
+  };
+  const draftIds = Object.keys(ai.drafts) as SectionId[];
+  const applyAll = () => draftIds.forEach(apply);
+  const discardAll = () => draftIds.forEach(discard);
+  const writing = ai.running.length > 0;
+  const aiActions: AiActions = {
+    sections: new Set(aiIds),
+    running: new Set(ai.running),
+    failed: new Set(ai.failed),
+    drafts: ai.drafts,
+    onWrite: (id) => write([id]),
+    onApply: apply,
+    onDiscard: discard,
+    onRemove: (id) => change((s) => withoutAi(s, id)),
+  };
+
   const actions: SectionActions = {
     editing,
     onEdit: setEditing,
@@ -192,7 +263,15 @@ export default function ReqDocWorkspace() {
       change((s) => withoutOverride(s, id));
       setEditing(null);
     },
-    onKeep: (section) => change((s) => withKeptOverride(s, section)),
+    onKeep: (section) =>
+      change((s) =>
+        section.override
+          ? withKeptOverride(s, section)
+          : digest
+            ? withKeptAi(s, section.id, digest)
+            : s
+      ),
+    ai: aiActions,
   };
 
   const [busy, setBusy] = useState(false);
@@ -260,6 +339,7 @@ export default function ReqDocWorkspace() {
                 data-testid={`rd-template-${id}`}
                 onClick={() => {
                   setEditing(null);
+                  discardAi();
                   change((s) => withMeta(s, { template: id }));
                 }}
               >
@@ -278,7 +358,10 @@ export default function ReqDocWorkspace() {
                 aria-label={t(`reqdoc.lang.${id}`)}
                 title={t(`reqdoc.lang.${id}`)}
                 data-testid={`rd-lang-${id}`}
-                onClick={() => change((s) => withMeta(s, { lang: id }))}
+                onClick={() => {
+                  discardAi();
+                  change((s) => withMeta(s, { lang: id }));
+                }}
               >
                 {id.toUpperCase()}
               </button>
@@ -289,6 +372,18 @@ export default function ReqDocWorkspace() {
 
       <div className="rd-tr">
         <Pill>
+          <button
+            type="button"
+            className="fl-btn"
+            disabled={!doc || writing}
+            title={t('reqdoc.ai.title')}
+            data-testid="rd-ai"
+            onClick={() => write(aiIds)}
+          >
+            <Sparkles size={16} strokeWidth={1.75} />
+            <span className="rd-label">{t('reqdoc.ai')}</span>
+          </button>
+          <div className="fl-sep" aria-hidden="true" />
           <button
             type="button"
             className="fl-btn"
@@ -386,11 +481,12 @@ export default function ReqDocWorkspace() {
                     {section.override && (
                       <span className="rd-dot ai" title={t('reqdoc.chip.edited')} />
                     )}
-                    {section.enabled &&
-                      section.override &&
-                      section.override.baseHash !== section.hash && (
-                        <span className="rd-dot warn" title={t('reqdoc.chip.outdated')} />
-                      )}
+                    {section.ai && !section.override && (
+                      <span className="rd-dot ai" title={t('reqdoc.ai.chip.title')} />
+                    )}
+                    {section.enabled && isOutdated(section) && (
+                      <span className="rd-dot warn" title={t('reqdoc.chip.outdated')} />
+                    )}
                     {section.enabled && confirm > 0 && (
                       <span className="rd-count" title={t('reqdoc.chip.confirm', { n: confirm })}>
                         {confirm}
@@ -403,51 +499,105 @@ export default function ReqDocWorkspace() {
         </div>
       </aside>
 
-      <div className="rd-paper-wrap" ref={paperRef} data-testid="rd-paper-wrap">
-        {ready && (
-          <div
-            className="rd-ready fl-pill round"
-            role="status"
-            aria-label={t('reqdoc.ready.label')}
-            data-testid="rd-readiness"
-          >
-            <span
-              className="rd-stat"
-              data-zero={ready.confirm === 0 ? '' : undefined}
-              data-testid="rd-ready-confirm"
+      <div className="rd-paper-wrap" data-testid="rd-paper-wrap">
+        <div className="rd-top">
+          {ready && (
+            <div
+              className="rd-ready fl-pill round"
+              role="status"
+              aria-label={t('reqdoc.ready.label')}
+              data-testid="rd-readiness"
             >
-              <b>{ready.confirm}</b> {t('reqdoc.ready.confirm')}
-            </span>
-            <span
-              className="rd-stat"
-              data-zero={ready.questions === 0 ? '' : undefined}
-              data-testid="rd-ready-questions"
+              <span
+                className="rd-stat"
+                data-zero={ready.confirm === 0 ? '' : undefined}
+                data-testid="rd-ready-confirm"
+              >
+                <b>{ready.confirm}</b> {t('reqdoc.ready.confirm')}
+              </span>
+              <span
+                className="rd-stat"
+                data-zero={ready.questions === 0 ? '' : undefined}
+                data-testid="rd-ready-questions"
+              >
+                <b>{ready.questions}</b>{' '}
+                {t(
+                  ready.questions === 1
+                    ? 'reqdoc.ready.questions.one'
+                    : 'reqdoc.ready.questions.other'
+                )}
+              </span>
+              <span
+                className="rd-stat"
+                data-zero={ready.outdated === 0 ? '' : undefined}
+                data-warn={ready.outdated > 0 ? '' : undefined}
+                data-testid="rd-ready-outdated"
+              >
+                <b>{ready.outdated}</b> {t('reqdoc.ready.outdated')}
+              </span>
+            </div>
+          )}
+          {writing && (
+            <div className="rd-ai-strip fl-pill" role="status" data-testid="rd-ai-progress">
+              <Loader2 size={15} strokeWidth={1.75} className="rd-spin" aria-hidden="true" />
+              <span>{t('reqdoc.ai.writing', { chars: ai.chars })}</span>
+              <button type="button" className="fl-btn" data-testid="rd-ai-stop" onClick={cancelAi}>
+                {t('reqdoc.ai.stop')}
+              </button>
+            </div>
+          )}
+          {!writing && draftIds.length > 0 && (
+            <div className="rd-ai-strip fl-pill" data-testid="rd-ai-drafts">
+              <span>{t('reqdoc.ai.drafts', { n: draftIds.length })}</span>
+              <button
+                type="button"
+                className="fl-btn accent"
+                data-testid="rd-apply-all"
+                onClick={applyAll}
+              >
+                {t('reqdoc.ai.applyAll')}
+              </button>
+              <button
+                type="button"
+                className="fl-btn"
+                data-testid="rd-discard-all"
+                onClick={discardAll}
+              >
+                {t('reqdoc.ai.discardAll')}
+              </button>
+            </div>
+          )}
+          {(ai.notice || ai.error) && (
+            <div
+              className="rd-ai-strip rd-ai-warn fl-pill"
+              role={ai.error ? 'alert' : 'status'}
+              data-testid={ai.error ? 'rd-ai-error' : `rd-ai-${ai.notice}`}
             >
-              <b>{ready.questions}</b>{' '}
-              {t(
-                ready.questions === 1
-                  ? 'reqdoc.ready.questions.one'
-                  : 'reqdoc.ready.questions.other'
-              )}
-            </span>
-            <span
-              className="rd-stat"
-              data-zero={ready.outdated === 0 ? '' : undefined}
-              data-warn={ready.outdated > 0 ? '' : undefined}
-              data-testid="rd-ready-outdated"
-            >
-              <b>{ready.outdated}</b> {t('reqdoc.ready.outdated')}
-            </span>
-          </div>
-        )}
+              <TriangleAlert size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {ai.error ?? t(ai.notice === 'needs-key' ? 'reqdoc.ai.needsKey' : 'reqdoc.ai.busy')}
+              </span>
+              <button
+                type="button"
+                className="fl-btn icon"
+                aria-label={t('reqdoc.ai.dismiss')}
+                onClick={() => useReqdocStore.getState().setAi({ notice: null, error: null })}
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            </div>
+          )}
+        </div>
 
-        {doc ? (
-          <div className="rd-paper" data-testid="rd-paper">
-            <ReqDocPaper doc={doc} diagramSrc={diagramSrc} actions={actions} />
-          </div>
-        ) : (
-          <div className="rd-loading">{t('reqdoc.loading')}</div>
-        )}
+        <div className="rd-scroll" ref={paperRef}>
+          {doc ? (
+            <div className="rd-paper" data-testid="rd-paper">
+              <ReqDocPaper doc={doc} diagramSrc={diagramSrc} actions={actions} />
+            </div>
+          ) : (
+            <div className="rd-loading">{t('reqdoc.loading')}</div>
+          )}
+        </div>
       </div>
 
       {(saveFailed || failed) && (

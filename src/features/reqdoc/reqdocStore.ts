@@ -1,6 +1,37 @@
 import { create } from 'zustand';
+import type { DocItem, SectionId } from '@/lib/reqdoc/model';
 import { emptyReqdoc, type ReqdocState } from '@/lib/reqdoc/reqdocRecord';
 import { loadReqdoc, saveReqdoc } from '@/lib/reqdoc/reqdocStorage';
+
+/** A section the model wrote, waiting for Apply or Discard. `digest` is the input it was written for. */
+export interface AiDraft {
+  items: DocItem[];
+  digest: string;
+}
+
+/** The AI narrative of this visit: never stored, and gone when the workspace closes. */
+export interface AiState {
+  /** Sections being written; empty when idle. */
+  running: SectionId[];
+  /** Characters received so far, for the progress line. */
+  chars: number;
+  drafts: Partial<Record<SectionId, AiDraft>>;
+  /** Sections the last call was asked for and the model did not deliver. */
+  failed: SectionId[];
+  /** Why nothing was started: no AI provider set up, or the Assistant is busy. */
+  notice: 'needs-key' | 'busy' | null;
+  /** The friendly message of a provider error. */
+  error: string | null;
+}
+
+export const idleAi = (): AiState => ({
+  running: [],
+  chars: 0,
+  drafts: {},
+  failed: [],
+  notice: null,
+  error: null,
+});
 
 /**
  * State of the requirements-document workspace. Light on purpose: the top bar and the host read it, so
@@ -17,11 +48,13 @@ interface ReqdocStore {
   saveFailed: boolean;
   /** Applies `edit` to the state and stores the result. False when the write was refused. */
   change: (edit: (state: ReqdocState) => ReqdocState) => boolean;
+  ai: AiState;
+  setAi: (patch: Partial<AiState> | ((ai: AiState) => Partial<AiState>)) => void;
 }
 
 export const useReqdocStore = create<ReqdocStore>()((set, get) => ({
   open: false,
-  openWorkspace: () => set({ open: true, state: loadReqdoc(), saveFailed: false }),
+  openWorkspace: () => set({ open: true, state: loadReqdoc(), saveFailed: false, ai: idleAi() }),
   closeWorkspace: () => set({ open: false }),
   state: emptyReqdoc(),
   saveFailed: false,
@@ -32,4 +65,7 @@ export const useReqdocStore = create<ReqdocStore>()((set, get) => ({
     set({ state: next, saveFailed: !stored });
     return stored;
   },
+  ai: idleAi(),
+  setAi: (patch) =>
+    set((s) => ({ ai: { ...s.ai, ...(typeof patch === 'function' ? patch(s.ai) : patch) } })),
 }));

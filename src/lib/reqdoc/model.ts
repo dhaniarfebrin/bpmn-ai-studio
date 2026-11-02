@@ -110,6 +110,8 @@ export interface DocSection {
   /** FNV-1a of the input slice this section was derived from. */
   hash: string;
   override?: SectionOverride;
+  /** Set when the section prints AI items the user applied; `outdated` when the diagram changed since they were written. */
+  ai?: { outdated: boolean };
 }
 
 export interface DocMeta {

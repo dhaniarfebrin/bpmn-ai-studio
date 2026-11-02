@@ -1,7 +1,7 @@
 import type { BuildOptions } from './build';
 import type { IdRegistry } from './ids';
-import { REQ_KINDS, type DocModel, type DocSection, type SectionId } from './model';
-import type { ReqdocState, StoredMeta, StoredSection } from './reqdocRecord';
+import { REQ_KINDS, type DocItem, type DocModel, type DocSection, type SectionId } from './model';
+import type { ReqdocState, StoredAiItem, StoredMeta, StoredSection } from './reqdocRecord';
 
 /**
  * What the user changed, laid over what the code derived: the stored switches and edits become the
@@ -21,24 +21,49 @@ export function metaOptions(meta: StoredMeta): BuildOptions['meta'] {
   return out;
 }
 
-/** The built document with the stored switches and overrides applied. */
-export function composeDoc(built: DocModel, state: ReqdocState): DocModel {
+const aiItemOf = (item: StoredAiItem): DocItem => ({
+  ...(item.reqId ? { reqId: item.reqId } : {}),
+  text: item.text,
+  refs: item.refs,
+  status: item.status,
+  origin: 'ai',
+});
+
+/**
+ * The built document with the stored switches, overrides and applied AI items laid over it. An `ai` section
+ * prints the AI items in place of its placeholder; a `mixed` section prints them after its derived lines; a
+ * derived section never takes them. `digest` is the digest of the input the document is built from: AI items
+ * written for another one are marked outdated.
+ */
+export function composeDoc(built: DocModel, state: ReqdocState, digest?: string): DocModel {
   return {
     ...built,
     sections: built.sections.map((section) => {
       const stored = state.sections[section.id];
+      const ai = section.kind === 'derived' ? undefined : stored?.ai;
+      const written = ai ? ai.items.map(aiItemOf) : [];
       return {
         ...section,
         enabled: stored?.enabled ?? section.enabled,
+        ...(ai
+          ? {
+              items: section.kind === 'ai' ? written : [...section.items, ...written],
+              ai: { outdated: digest !== undefined && ai.baseHash !== digest },
+            }
+          : {}),
         ...(stored?.override ? { override: stored.override } : {}),
       };
     }),
   };
 }
 
-/** An edit made against an older version of the section than the one now derived. */
+/** AI items the user applied, written for an older state of the diagram than the one now derived. */
+export const isAiOutdated = (section: DocSection): boolean =>
+  !section.override && !!section.ai?.outdated;
+
+/** An edit or applied AI text made against an older version of the section than the one now derived. */
 export const isOutdated = (section: DocSection): boolean =>
-  !!section.override && section.override.baseHash !== section.hash;
+  (!!section.override && section.override.baseHash !== section.hash) || isAiOutdated(section);
 
 export interface Readiness {
   /** Lines and table rows that are to confirm, in sections that print their derived content. */
@@ -118,6 +143,39 @@ export function withoutOverride(state: ReqdocState, id: SectionId): ReqdocState 
 export function withKeptOverride(state: ReqdocState, section: DocSection): ReqdocState {
   const current = state.sections[section.id]?.override;
   return current ? withOverride(state, section.id, current.text, section.hash) : state;
+}
+
+const storedAiItem = (item: DocItem): StoredAiItem => ({
+  ...(item.reqId ? { reqId: item.reqId } : {}),
+  text: item.text,
+  refs: item.refs,
+  status: item.status,
+});
+
+/** Stores the AI items the user applied, written for the input whose digest is `baseHash`. They replace the user's own text. */
+export function withAi(
+  state: ReqdocState,
+  id: SectionId,
+  items: readonly DocItem[],
+  baseHash: string
+): ReqdocState {
+  return withSection(state, id, (entry) => {
+    const rest = omit(omit(entry, 'override'), 'ai');
+    return items.length > 0 ? { ...rest, ai: { items: items.map(storedAiItem), baseHash } } : rest;
+  });
+}
+
+/** Drops the applied AI items: the section prints what the diagram derives again. */
+export function withoutAi(state: ReqdocState, id: SectionId): ReqdocState {
+  return withSection(state, id, (entry) => omit(entry, 'ai'));
+}
+
+/** Keeps the applied AI items against the diagram as it is now: the Outdated mark goes. */
+export function withKeptAi(state: ReqdocState, id: SectionId, digest: string): ReqdocState {
+  const current = state.sections[id]?.ai;
+  return current
+    ? withSection(state, id, (entry) => ({ ...entry, ai: { ...current, baseHash: digest } }))
+    : state;
 }
 
 export function withMeta(state: ReqdocState, patch: StoredMeta): ReqdocState {

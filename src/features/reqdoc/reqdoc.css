@@ -21,6 +21,12 @@
   visibility: hidden;
 }
 
+/* The canvas snackbars (a template loaded, a backup due) would sit on the page: they wait until the view closes. */
+:root[data-reqdoc-mode='true'] .notice-layer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ---------- Layout ---------- */
 .rd-root {
   /* The page starts right of the rail; without the rail (narrow screens, or the Assistant open) it takes the room. */
@@ -222,16 +228,32 @@
 
 /* ---------- Page area ---------- */
 .rd-paper-wrap {
-  /* 48px wider than the page area on each side, so the page's shadow is not clipped by the scroll box. */
+  /* 48px wider than the page area on each side, so the page's shadow is not clipped by the scroll box. The status
+     pills sit above the scroll box, not inside it, so they never cover the page. */
   position: absolute;
   top: var(--top);
   bottom: 0;
   left: calc(var(--rd-left) - 48px);
   right: calc(var(--rd-right) - 48px);
-  padding: 8px 48px 48px;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+  pointer-events: auto;
+}
+.rd-top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 48px 12px;
+}
+.rd-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 48px 48px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  pointer-events: auto;
 }
 .rd-paper {
   max-width: 860px;
@@ -254,13 +276,8 @@
   text-align: center;
 }
 .rd-ready {
-  /* Pinned to the top of the scroll box: what is still open stays in view while the page scrolls. */
-  position: sticky;
-  top: 0;
-  z-index: 5;
   width: fit-content;
   height: 40px;
-  margin: 0 auto 14px;
   padding: 0 6px;
 }
 .rd-stat {
@@ -511,6 +528,78 @@
   background: #fff;
 }
 
+/* ---------- AI narrative ---------- */
+.rd-ai-strip {
+  height: auto !important;
+  min-height: 40px;
+  max-width: min(640px, 100%);
+  gap: 10px;
+  padding: 6px 8px 6px 16px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rd-ai-strip .fl-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.rd-ai-strip .fl-btn.icon {
+  width: 28px;
+  padding: 0;
+}
+.rd-ai-warn {
+  color: var(--warn);
+}
+.rd-spin {
+  flex: none;
+  animation: rd-spin 1s linear infinite;
+}
+@keyframes rd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rd-ai-note {
+  margin: 6px 0 0;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+.rd-aimark {
+  height: 18px;
+  margin-left: 8px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.rd-draft {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--accent-2);
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+}
+.rd-draft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.rd-draft-head .rd-aimark {
+  margin-left: 0;
+}
+.rd-draft-hint {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-spin {
+    animation: none;
+  }
+}
+
 /* ---------- Editing a section ---------- */
 .rd-editor-box {
   margin-top: 8px;
@@ -590,6 +679,9 @@
   }
   .rd-print .rd-head {
     break-after: avoid;
+  }
+  .rd-print .rd-aimark {
+    display: none;
   }
   .rd-print .rd-list li,
   .rd-print .rd-table tr,
