@@ -20,6 +20,8 @@ import { EngineHint } from './EngineHint';
 import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { attachEngineReadiness } from './useEngineReadiness';
+import { EngineIssues } from './EngineIssues';
+import { usePanelErrors } from './usePanelErrors';
 import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
 import { FormsHost } from '@/features/forms/FormsHost';
@@ -50,6 +52,7 @@ export function BpmnCanvas() {
     updateZoomLevel,
   } = useModelerLifecycle(attachDraft, attachEngineReadiness);
   usePlaceholderFields(propertiesPanelRef, modelerRef);
+  usePanelErrors();
 
   // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
   const { tab: formTab } = useVisibleTab();
@@ -270,6 +273,9 @@ export function BpmnCanvas() {
             </IssueSection>
           </Notice>
         )}
+
+        {/* Engine checks of the live canvas (Camunda 7 or 8), another section of the issues card */}
+        <EngineIssues />
 
         {/* View pill: zoom, fit and tidy, bottom right next to the bpmn.io watermark */}
         <div

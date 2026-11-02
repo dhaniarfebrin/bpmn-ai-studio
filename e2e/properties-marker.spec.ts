@@ -72,8 +72,10 @@ for (const target of ['c7', 'c8'] as const) {
     const xml = await exportXml(page);
     expect(xml).toContain('name="legal.team"');
     expect(xml).toContain(MARKER);
-    // The marker was not overwritten or duplicated by the edit: one on the process, one on the step.
-    expect(xml.split(`name="${MARKER}"`)).toHaveLength(3);
+    // The marker was not overwritten or duplicated by the edit: the step still has exactly one. (The process
+    // and, on Camunda 8, the user task 'Work' carry their own.)
+    const step = xml.slice(xml.indexOf('<bpmn:serviceTask id="task_notify_legal"'), xml.indexOf('</bpmn:serviceTask>'));
+    expect(step.split(`name="${MARKER}"`)).toHaveLength(2);
   });
 }
 
