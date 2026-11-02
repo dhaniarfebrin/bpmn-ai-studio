@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-11-02
+
 ### Added
 
 - **PRIORITY and OUTPUT ORDER tables the assistant can rank.** An output column now takes a list of values in rank order (highest priority first), written as the `outputValues` of the output, the same text the table's "Predefined values" editor writes. The assistant sets them when it creates a table with one of these hit policies or adds or changes an output, and it sees the values of an imported table. Without them Camunda 8 returns the rows in table order (PRIORITY gave "low" where "high" was meant). In the table, double-click a string output's header to edit its values.
@@ -18,6 +20,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 ### Verified
 
 - Camunda 7.22.0 and 8.8.5, run with `scripts/smoke`: on 8.8.5 PRIORITY returns "high" and OUTPUT ORDER returns `["high","low"]` with the values, and "low" and `["low","high"]` without them. A value that a rule returns but the list leaves out deploys and evaluates, and ranks last. A PRIORITY table with two outputs ranks by the first and returns both. Camunda 7.22 still rejects PRIORITY and OUTPUT ORDER (the app warns, with or without values).
+
+### Fixed
+
+- **"Update all forms" no longer stops at "That is too many forms at once".** A change to more than 5 forms now runs in batches, one after the other, with "Updating forms 1/2…" in the Assistant, and everything it changed is stored together: one **Undo last AI forms** takes it all back. If one batch fails or asks a question, the forms from the other batches stay changed and the reply lists the forms it left alone, with the reason. A form you keep as it is asks once for the whole request. A request for more than 20 forms (4 batches) is still refused, now with the number of forms and a hint to name the tasks.
 
 ## [0.10.0] — 2026-11-02
 
@@ -377,7 +383,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2

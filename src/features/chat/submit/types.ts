@@ -7,6 +7,7 @@ import type { FormChangeResult } from '@/lib/forms/formEditTransport';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
+import type { NotChanged } from './formBatches';
 
 // Everything one prompt submission needs from the hook, without React.
 export type SubmitContext = {
@@ -93,8 +94,9 @@ export type ModelOutcome =
   // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
   // `steps`: the decisions the router named; each new one links to its Business Rule Task (by id, else by name).
   | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] }
-  // The model changed forms; nothing is stored yet. `targets` hold the forms as the request read them.
-  | { kind: 'forms-change'; result: Extract<FormChangeResult, { kind: 'applied' }>; targets: EditTarget[] }
+  // The model changed forms; nothing is stored yet. `targets` hold the forms as the request read them. A request over the
+  // per-call cap ran in batches: `result` is the batches that applied together, `notChanged` the forms that were left.
+  | { kind: 'forms-change'; result: Extract<FormChangeResult, { kind: 'applied' }>; targets: EditTarget[]; notChanged?: NotChanged[] }
   // The request asks for whole forms: the generator writes a draft for review. Nothing is stored or called yet.
   | { kind: 'forms-generate'; taskIds: string[]; request: string }
   // A form request that was refused before any model call; the text is the reply. `review`: the button opens the draft, not the form.

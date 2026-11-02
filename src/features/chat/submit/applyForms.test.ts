@@ -157,6 +157,73 @@ describe('applyForms', () => {
     ]);
   });
 
+  describe('a request that ran in batches', () => {
+    const OTHER = 'task_fill';
+    const second = () => createFormSpec(OTHER, { fields: [field('name', { origin: 'ai', label: 'Name' })] });
+    // Two forms, as the merged result of two batches.
+    const merged = (over: Partial<Change['result']> = {}): Change => {
+      saveForm(second(), 'Fill request');
+      useFormsStore.getState().reloadForms();
+      const targets = [target(loadForms().forms[T], T), target(loadForms().forms[OTHER], OTHER, 'Fill request')];
+      return {
+        kind: 'forms-change',
+        targets,
+        result: {
+          kind: 'applied',
+          forms: [withEmail(before()), withEmail(second())],
+          summary: 'Added Email. Added Email.',
+          changes: [
+            { kind: 'added', taskId: T, label: 'Email', what: [] },
+            { kind: 'added', taskId: OTHER, label: 'Email', what: [] },
+          ],
+          touchedProtected: [],
+          newForms: [],
+          issues: [],
+          repairs: [],
+          corrected: false,
+          ...over,
+        },
+      };
+    };
+
+    it('takes one restore point for all forms, one undo step in each form, and Undo last AI forms takes all back', async () => {
+      await applyForms(context(), { outcome: merged() });
+      expect(countFormSnapshots()).toBe(1);
+      expect(loadForms().forms[T]!.fields).toHaveLength(2);
+      expect(loadForms().forms[OTHER]!.fields).toHaveLength(2);
+      undoToFormSnapshot();
+      expect(loadForms().forms[T]!.fields).toHaveLength(1);
+      expect(loadForms().forms[OTHER]!.fields).toHaveLength(1);
+    });
+
+    it('is one workspace undo step in each form', async () => {
+      await applyForms(context(), { outcome: merged() });
+      undoEdit(T);
+      undoEdit(OTHER);
+      expect(useFormsStore.getState().forms[T]!.fields).toHaveLength(1);
+      expect(useFormsStore.getState().forms[OTHER]!.fields).toHaveLength(1);
+    });
+
+    it('lists the forms that were not changed, with the reason, after the changes', async () => {
+      const outcomeWith = merged();
+      outcomeWith.notChanged = [
+        { taskId: 'task_a', task: 'Approve', reason: 'Which field?' },
+        { taskId: 'task_b', task: 'Archive', reason: 'Which field?' },
+      ];
+      await applyForms(context(), { outcome: outcomeWith });
+      expect(last().display).toBe('Added Email. Added Email.\n\nNot changed: Approve, Archive. Which field?');
+      expect(last().payload).toContain('Not changed: Approve, Archive. Which field?');
+    });
+
+    it('still lists them when the batches that applied changed nothing', async () => {
+      const outcomeWith = merged({ forms: [], changes: [], summary: '' });
+      outcomeWith.notChanged = [{ taskId: 'task_a', task: 'Approve', reason: 'Cannot do that.' }];
+      expect(await applyForms(context(), { outcome: outcomeWith })).toEqual({ kind: 'no-change' });
+      expect(last().display).toBe('The forms already match your request.\n\nNot changed: Approve. Cannot do that.');
+      expect(countFormSnapshots()).toBe(0);
+    });
+  });
+
   it('stores a new form with the task name', async () => {
     const fresh = withEmail(createFormSpec('task_new'));
     await applyForms(context(), {

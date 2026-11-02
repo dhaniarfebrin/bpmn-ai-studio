@@ -170,7 +170,7 @@ function dmnReply(user) {
 // field (last without one), `mock-form-require` makes the picked field required, `mock-form-remove` removes the picked
 // field (else "Reason"), `mock-form-dropdown` turns the picked field (else the first text field) into a dropdown with 3
 // options, `mock-form-showif` shows the picked field (else "End date") only when the first dropdown or yes/no field of
-// the form has its second option (true), `mock-form-clarify` asks a question, `mock-form-unsupported` refuses, `mock-form-bad`
+// the form has its second option (true), `mock-form-clarify` asks a question, `mock-form-all-require` makes the first field of every form required, `mock-form-unsupported` refuses, `mock-form-bad`
 // first points a field that does not exist and, once the message holds `[PROBLEMS]`, adds the Email field. Any other
 // request asks which field is meant, as the real model does when nothing says.
 function formEditReply(user) {
@@ -189,6 +189,11 @@ function formEditReply(user) {
   const ask = (question) => ({ ops: [{ op: 'clarify', question, options: fields.slice(0, 3).map((field) => field.label) }], summary: '' });
 
   if (request.includes('mock-form-clarify')) return ask('Which field do you mean?');
+  // `mock-form-all-require` makes the first field of every form of the view required, so a batched request shows in all of them.
+  if (request.includes('mock-form-all-require')) {
+    const ops = (view.forms ?? []).flatMap((entry) => (entry.fields?.[0] ? [{ op: 'updateField', id: entry.fields[0].id, required: true }] : []));
+    return { ops, summary: `Made the first field required in ${ops.length} forms.` };
+  }
   if (request.includes('mock-form-unsupported')) {
     return { ops: [{ op: 'unsupported', reason: 'Copying a field from an earlier step is not possible here.' }], summary: '' };
   }

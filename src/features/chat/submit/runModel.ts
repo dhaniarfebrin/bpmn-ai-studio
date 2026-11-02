@@ -15,6 +15,7 @@ import { scrubReply } from '@/lib/disclosure';
 import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
 import { buildFormContext, type TaskContext } from '@/lib/forms/formContext';
 import { FormChangeError, formChangeMessage } from '@/lib/forms/formEditError';
+import type { FormChangeResult } from '@/lib/forms/formEditTransport';
 import type { EditTarget } from '@/lib/forms/formEditApply';
 import { screenBlock } from '@/lib/screenContext';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
@@ -35,6 +36,15 @@ import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
 import { t } from '@/i18n';
+import {
+  MAX_BATCHES,
+  MAX_CHANGE_FORMS,
+  mergeApplied,
+  notChangedText,
+  otherFormsFor,
+  splitBatches,
+  type NotChanged,
+} from './formBatches';
 import { resolveFormTargets } from './formTargets';
 import type { ChatDecisions, ChatForms, ChatScreen, ModelOutcome, SubmitContext } from './types';
 
@@ -298,10 +308,6 @@ export async function changeDecisionsOutcome(
   return { kind: 'decisions', result, ...(brtId ? { brtId } : {}), ...(steps.length > 0 ? { steps } : {}) };
 }
 
-// One request changes at most this many forms, and the forms it sends stay under this size.
-const MAX_CHANGE_FORMS = 5;
-const MAX_CHANGE_CHARS = 12000;
-
 /**
  * A request the router read as a form request to carry out: which User Tasks (by code), then either whole forms (a
  * draft for review, written by the caller) or one model call that changes fields. Applies nothing. Null when it cannot
@@ -347,7 +353,11 @@ async function formsOutcome(
   }
   if (route.action === 'create') return { kind: 'forms-generate', taskIds: targets.taskIds, request: prompt };
 
-  if (targets.taskIds.length > MAX_CHANGE_FORMS) return { kind: 'forms-blocked', text: t('forms.chat.tooMany') };
+  // Over the per-call cap the forms go in batches, one call after the other; past the ceiling nothing runs.
+  const ceiling = MAX_BATCHES * MAX_CHANGE_FORMS;
+  if (targets.taskIds.length > ceiling) {
+    return { kind: 'forms-blocked', text: t('forms.chat.tooMany', { n: targets.taskIds.length, max: ceiling }) };
+  }
   const editTargets: EditTarget[] = targets.taskIds.flatMap((id) => {
     const task = tasks.find((item) => item.id === id);
     if (!task) return [];
@@ -358,11 +368,17 @@ async function formsOutcome(
     import('@/lib/forms/formEditTransport'),
     import('@/lib/forms/formEditApply'),
   ]);
-  if (formEditView(editTargets, buildAliases(editTargets), taskNames).length > MAX_CHANGE_CHARS) {
-    return { kind: 'forms-blocked', text: t('forms.chat.tooMany') };
+  const { batches, tooBig } = splitBatches(editTargets, (batch) => formEditView(batch, buildAliases(batch), taskNames).length);
+  if (batches.length > MAX_BATCHES) {
+    return { kind: 'forms-blocked', text: t('forms.chat.tooMany', { n: editTargets.length, max: ceiling }) };
   }
-  // A form the user keeps as it is changes only when they say so.
-  const locked = editTargets.filter((target) => target.form?.meta.locked);
+  const notChanged: NotChanged[] = [];
+  const skip = (batch: readonly EditTarget[], reason: string) =>
+    notChanged.push(...batch.map((target) => ({ taskId: target.taskId, task: target.task, reason })));
+  skip(tooBig, t('forms.chat.tooBig'));
+  if (batches.length === 0) return { kind: 'forms-blocked', text: notChangedText(notChanged) };
+  // A form the user keeps as it is changes only when they say so: one question for the whole request.
+  const locked = batches.flat().filter((target) => target.form?.meta.locked);
   if (locked.length > 0) {
     const ok = await ctx.requestConfirmation({
       title: t('forms.chat.lockedConfirm.title'),
@@ -374,29 +390,59 @@ async function formsOutcome(
     if (!ok) return { kind: 'forms-blocked', text: t('forms.chat.keptLocked') };
   }
 
-  let result: Awaited<ReturnType<typeof changeForms>>;
+  const applied: Extract<FormChangeResult, { kind: 'applied' }>[] = [];
+  // The first batch that did not apply: when none did, the request answers the way a single call would.
+  let failure: Exclude<FormChangeResult, { kind: 'applied' }> | { kind: 'error'; error: unknown } | undefined;
   try {
-    result = await changeForms({
-      targets: editTargets,
-      taskNames,
-      request: prompt,
-      selection: forms?.fieldIds,
-      focusTaskId: forms?.openTaskId,
-      history,
-      ctx: buildFormContext(baseGraph),
-      otherForms: Object.values(stored).filter((form) => !targets.taskIds.includes(form.taskId)),
-      model: ctx.model,
-      signal: ctx.signal,
-      onProgress: ctx.onProgress,
-    });
-  } catch (err) {
-    if (err instanceof FormChangeError) throw new Error(formChangeMessage(err), { cause: err });
-    throw err;
+    for (const [index, batch] of batches.entries()) {
+      if (batches.length > 1) ctx.holdStatus(t('forms.chat.batch', { n: index + 1, total: batches.length }));
+      let result: FormChangeResult;
+      try {
+        result = await changeForms({
+          targets: batch,
+          taskNames,
+          request: prompt,
+          selection: forms?.fieldIds,
+          focusTaskId: forms?.openTaskId,
+          history,
+          ctx: buildFormContext(baseGraph),
+          otherForms: otherFormsFor(stored, applied.flatMap((item) => item.forms), batch),
+          model: ctx.model,
+          signal: ctx.signal,
+          onProgress: ctx.onProgress,
+        });
+      } catch (err) {
+        if (ctx.signal.aborted) return { kind: 'cancelled' };
+        const bad = err instanceof FormChangeError;
+        // Nothing to keep yet: the error is the request's, as with one call. After a provider failure the next
+        // batches would fail too: they stop, and the forms they hold are listed.
+        if (!bad && applied.length === 0) throw err;
+        failure ??= { kind: 'error', error: err };
+        const reason = bad ? formChangeMessage(err) : err instanceof Error ? err.message : String(err);
+        skip(bad ? batch : batches.slice(index).flat(), reason);
+        if (!bad) break;
+        continue;
+      }
+      if (ctx.signal.aborted) return { kind: 'cancelled' };
+      if (result.kind === 'applied') {
+        applied.push(result);
+        continue;
+      }
+      failure ??= result;
+      skip(batch, result.kind === 'clarify' ? result.question : result.reason);
+    }
+  } finally {
+    if (batches.length > 1) ctx.releaseStatus();
   }
-  if (ctx.signal.aborted) return { kind: 'cancelled' };
-  if (result.kind === 'clarify') return { kind: 'clarify', question: result.question, options: result.options };
-  if (result.kind === 'unsupported') return { kind: 'answer', text: result.reason };
-  return { kind: 'forms-change', result, targets: editTargets };
+  if (applied.length === 0) {
+    if (failure?.kind === 'clarify') return { kind: 'clarify', question: failure.question, options: failure.options };
+    if (failure?.kind === 'unsupported') return { kind: 'answer', text: failure.reason };
+    if (failure?.kind === 'error' && failure.error instanceof FormChangeError) {
+      throw new Error(formChangeMessage(failure.error), { cause: failure.error });
+    }
+    throw failure?.kind === 'error' ? failure.error : new Error(notChangedText(notChanged));
+  }
+  return { kind: 'forms-change', result: mergeApplied(applied), targets: editTargets, ...(notChanged.length > 0 && { notChanged }) };
 }
 
 // All model calls for one prompt: image draft, question answer, or
