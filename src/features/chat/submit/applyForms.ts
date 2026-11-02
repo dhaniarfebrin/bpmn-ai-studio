@@ -5,6 +5,7 @@ import { countFormSnapshots, loadForms, pushFormSnapshot, saveManyForms } from '
 import { t } from '@/i18n';
 import type { ChatMessage, ChangeItem } from '../types';
 import { NO_CHANGE_PAYLOAD } from '../conversationContext';
+import { notChangedLines } from './formBatches';
 import type { ApplyOutcome, ModelOutcome, SubmitContext } from './types';
 
 type Applied = Extract<ModelOutcome, { kind: 'forms-change' }>;
@@ -44,7 +45,7 @@ function changeItems(changes: readonly FormChange[], taskName: (taskId: string) 
  * request ran. A form that was kept as it is was confirmed before the model call.
  */
 export async function applyForms(ctx: SubmitContext, { outcome }: { outcome: Applied }): Promise<ApplyOutcome> {
-  const { result, targets } = outcome;
+  const { result, targets, notChanged = [] } = outcome;
   if (editingLocked()) {
     postFormsReply(ctx, t('forms.chat.reviewPending'), reviewButton());
     return { kind: 'declined' };
@@ -58,7 +59,7 @@ export async function applyForms(ctx: SubmitContext, { outcome }: { outcome: App
   }
 
   if (result.forms.length === 0) {
-    const text = result.summary || t('forms.chat.noChange');
+    const text = [result.summary || t('forms.chat.noChange'), ...notChangedLines(notChanged)].join('\n\n');
     ctx.updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: NO_CHANGE_PAYLOAD }]);
     ctx.notify({ kind: 'no-change', title: text });
     return { kind: 'no-change' };
@@ -90,6 +91,7 @@ export async function applyForms(ctx: SubmitContext, { outcome }: { outcome: App
   if (result.issues.length > 0) {
     lines.push(t(result.issues.length === 1 ? 'forms.chat.issues.one' : 'forms.chat.issues.other', { n: result.issues.length }));
   }
+  lines.push(...notChangedLines(notChanged));
   const changes = changeItems(result.changes, nameOf);
   const text = lines.join('\n\n');
   postFormsReply(ctx, text, {

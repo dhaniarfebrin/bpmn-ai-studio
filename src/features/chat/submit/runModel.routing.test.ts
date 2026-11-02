@@ -617,18 +617,186 @@ describe('form requests', () => {
     expect(vi.mocked(changeForms).mock.calls[0]![0].targets.map((target) => target.taskId)).toEqual(['task_fill']);
   });
 
-  it('refuses a change to too many forms at once', async () => {
-    const many = Array.from({ length: 6 }, (_, i) => ({ id: `ut_${i}`, type: 'bpmn:UserTask' as const, name: `Step ${i}` }));
-    const base = formGraph(many);
-    form('change', { all: true });
+  // The two tasks of `formGraph`, then `n - 2` more, all with a form: "every form" names all of them.
+  function many(n: number) {
+    const extra = Array.from({ length: n - 2 }, (_, i) => ({ id: `ut_${i}`, type: 'bpmn:UserTask' as const, name: `Step ${i}` }));
+    const base = formGraph(extra);
     const stored = Object.fromEntries(base.elements.filter((e) => e.type === 'bpmn:UserTask').map((e) => [e.id, formOf(e.id)]));
-    const outcome = await runModel(context(), {
-      prompt: 'make every field required',
-      image: null,
-      baseGraph: { ...base, flows: [...base.flows, ...many.map((e, i) => ({ id: `fx_${i}`, from: i === 0 ? 'task_review' : `ut_${i - 1}`, to: e.id, kind: 'sequence' as const }))] },
-      screen: screen(stored),
+    const flows = [...base.flows, ...extra.map((e, i) => ({ id: `fx_${i}`, from: i === 0 ? 'task_review' : `ut_${i - 1}`, to: e.id, kind: 'sequence' as const }))];
+    return { baseGraph: { ...base, flows }, screen: screen(stored), stored };
+  }
+  const everyForm = (n: number, ctx = context()) => {
+    form('change', { all: true });
+    return runModel(ctx, { prompt: 'make every field required', image: null, ...many(n) });
+  };
+  const idsOf = (call: number) => vi.mocked(changeForms).mock.calls[call]![0].targets.map((target) => target.taskId);
+  const changedFor = (...taskIds: string[]) =>
+    changed({
+      forms: taskIds.map((id) => formOf(id)),
+      summary: `Changed ${taskIds.join(' ')}.`,
+      changes: taskIds.map((taskId) => ({ kind: 'updated' as const, taskId, label: 'Reason', what: [] })),
     });
-    expect(outcome).toEqual({ kind: 'forms-blocked', text: 'That is too many forms at once. Name one or two tasks.' });
+
+  it('runs 5 forms in one call, without a batch status', async () => {
+    const hold = vi.fn();
+    await everyForm(5, { ...context(), holdStatus: hold });
+    expect(changeForms).toHaveBeenCalledTimes(1);
+    expect(hold).not.toHaveBeenCalled();
+  });
+
+  it('splits 7 forms into 2 calls with the same request and history, one after the other, and joins them into one outcome', async () => {
+    vi.mocked(changeForms).mockImplementation(async (input) => changedFor(...input.targets.map((target) => target.taskId)));
+    const hold = vi.fn();
+    const release = vi.fn();
+    const outcome = await everyForm(7, { ...context(), holdStatus: hold, releaseStatus: release });
+    expect(changeForms).toHaveBeenCalledTimes(2);
+    expect(idsOf(0)).toEqual(['task_fill', 'task_review', 'ut_0', 'ut_1', 'ut_2']);
+    expect(idsOf(1)).toEqual(['ut_3', 'ut_4']);
+    for (const call of vi.mocked(changeForms).mock.calls) expect(call[0].request).toBe('make every field required');
+    expect(hold.mock.calls.map((call) => call[0])).toEqual(['Updating forms 1/2…', 'Updating forms 2/2…']);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ kind: 'forms-change' });
+    if (outcome.kind !== 'forms-change') return;
+    expect(outcome.result.forms.map((spec) => spec.taskId)).toEqual(['task_fill', 'task_review', 'ut_0', 'ut_1', 'ut_2', 'ut_3', 'ut_4']);
+    expect(outcome.result.summary).toBe('Changed task_fill task_review ut_0 ut_1 ut_2. Changed ut_3 ut_4.');
+    expect(outcome.targets).toHaveLength(7);
+    expect(outcome.notChanged).toBeUndefined();
+  });
+
+  it('gives the second batch the first batch\'s changes as the other forms, and never its own forms', async () => {
+    vi.mocked(changeForms).mockImplementation(async (input) => changedFor(...input.targets.map((target) => target.taskId)));
+    await everyForm(7);
+    const second = vi.mocked(changeForms).mock.calls[1]![0];
+    expect(second.otherForms!.map((spec) => spec.taskId).sort()).toEqual(['task_fill', 'task_review', 'ut_0', 'ut_1', 'ut_2']);
+  });
+
+  it('asks once about forms kept as it is, before the first call, for the whole request', async () => {
+    const { baseGraph, stored } = many(7);
+    const lockedStored = { ...stored, task_fill: formOf('task_fill', true), ut_4: formOf('ut_4', true) };
+    form('change', { all: true });
+    const confirm = vi.fn(async () => true);
+    vi.mocked(changeForms).mockImplementation(async () => {
+      expect(confirm).toHaveBeenCalledTimes(1);
+      return changed();
+    });
+    await runModel({ ...context(), requestConfirmation: confirm }, { prompt: 'make every field required', image: null, baseGraph, screen: screen(lockedStored) });
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('Fill request, Step 4') }));
+    expect(changeForms).toHaveBeenCalledTimes(2);
+  });
+
+  it('calls nothing when the user declines the one question', async () => {
+    const { baseGraph, stored } = many(7);
+    form('change', { all: true });
+    const outcome = await runModel(
+      { ...context(), requestConfirmation: async () => false },
+      { prompt: 'make every field required', image: null, baseGraph, screen: screen({ ...stored, ut_4: formOf('ut_4', true) }) },
+    );
+    expect(outcome).toMatchObject({ kind: 'forms-blocked', text: 'Nothing was changed. The form stays as it is.' });
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('keeps the batch that applied when the other asks a question, and lists the forms it left', async () => {
+    vi.mocked(changeForms)
+      .mockResolvedValueOnce(changedFor('task_fill', 'task_review', 'ut_0', 'ut_1', 'ut_2'))
+      .mockResolvedValueOnce({ kind: 'clarify', question: 'Which field?', options: ['A'], summary: '' });
+    const outcome = await everyForm(7);
+    expect(outcome).toMatchObject({
+      kind: 'forms-change',
+      notChanged: [
+        { taskId: 'ut_3', task: 'Step 3', reason: 'Which field?' },
+        { taskId: 'ut_4', task: 'Step 4', reason: 'Which field?' },
+      ],
+    });
+    if (outcome.kind === 'forms-change') expect(outcome.result.forms).toHaveLength(5);
+  });
+
+  it('keeps going after a bad reply and lists that batch with the plain error', async () => {
+    vi.mocked(changeForms)
+      .mockRejectedValueOnce(new FormChangeError('apply', 'op 1 (updateField): notFound'))
+      .mockResolvedValueOnce(changedFor('ut_3', 'ut_4'));
+    const outcome = await everyForm(7);
+    expect(changeForms).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({ kind: 'forms-change' });
+    if (outcome.kind !== 'forms-change') return;
+    expect(outcome.result.forms.map((spec) => spec.taskId)).toEqual(['ut_3', 'ut_4']);
+    expect(outcome.notChanged).toHaveLength(5);
+    expect(outcome.notChanged![0]!.reason).toMatch(/did not fit the forms/);
+    expect(JSON.stringify(outcome.notChanged)).not.toContain('notFound');
+  });
+
+  it('stops after a provider failure, lists the rest, and keeps what applied', async () => {
+    const big = many(12);
+    form('change', { all: true });
+    vi.mocked(changeForms)
+      .mockResolvedValueOnce(changedFor('task_fill', 'task_review', 'ut_0', 'ut_1', 'ut_2'))
+      .mockRejectedValueOnce(new Error('HTTP 503'));
+    const outcome = await runModel(context(), { prompt: 'make every field required', image: null, ...big });
+    expect(changeForms).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({ kind: 'forms-change' });
+    if (outcome.kind !== 'forms-change') return;
+    expect(outcome.notChanged!.map((item) => item.taskId)).toEqual(['ut_3', 'ut_4', 'ut_5', 'ut_6', 'ut_7', 'ut_8', 'ut_9']);
+    expect(outcome.notChanged![0]!.reason).toBe('HTTP 503');
+  });
+
+  it('answers as one call would when no batch applied: the first question, else the first refusal, else the first error', async () => {
+    vi.mocked(changeForms).mockResolvedValue({ kind: 'clarify', question: 'Which one?', options: ['A'], summary: '' });
+    expect(await everyForm(7)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A'] });
+    vi.mocked(changeForms).mockReset().mockResolvedValue({ kind: 'unsupported', reason: 'Cannot copy fields.', summary: '' });
+    expect(await everyForm(7)).toEqual({ kind: 'answer', text: 'Cannot copy fields.' });
+    vi.mocked(changeForms).mockReset().mockRejectedValue(new FormChangeError('invalid', 'x'));
+    await expect(everyForm(7)).rejects.toThrow(/did not answer with usable changes/);
+    vi.mocked(changeForms).mockReset().mockRejectedValue(new Error('HTTP 503'));
+    await expect(everyForm(7)).rejects.toThrow('HTTP 503');
+    expect(changeForms).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops at a cancel between batches: no further call, nothing to apply', async () => {
+    const controller = new AbortController();
+    vi.mocked(changeForms).mockImplementation(async () => {
+      controller.abort();
+      return changed();
+    });
+    const release = vi.fn();
+    expect(await everyForm(7, { ...context(controller), releaseStatus: release })).toEqual({ kind: 'cancelled' });
+    expect(changeForms).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a cancel that makes a batch throw as a cancel', async () => {
+    const controller = new AbortController();
+    vi.mocked(changeForms).mockImplementation(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
+    expect(await everyForm(7, context(controller))).toEqual({ kind: 'cancelled' });
+  });
+
+  it('lists a form too large for one call as not changed, and refuses when every form is that large', async () => {
+    const huge = (taskId: string) =>
+      createFormSpec(taskId, { fields: Array.from({ length: 200 }, (_, i) => field(`k${i}`, { origin: 'ai', label: `Field number ${i} with a label` })) });
+    form('change', { all: true });
+    const small = many(3);
+    const base = { prompt: 'make every field required', image: null, baseGraph: small.baseGraph };
+    const outcome = await runModel(context(), { ...base, screen: screen({ ...small.stored, task_fill: huge('task_fill') }) });
+    expect(idsOf(0)).toEqual(['task_review', 'ut_0']);
+    expect(outcome).toMatchObject({ kind: 'forms-change', notChanged: [{ taskId: 'task_fill', reason: expect.stringContaining('too large') }] });
+    vi.mocked(changeForms).mockClear();
+    const all = Object.fromEntries(Object.keys(small.stored).map((id) => [id, huge(id)]));
+    expect(await runModel(context(), { ...base, screen: screen(all) })).toMatchObject({ kind: 'forms-blocked', text: expect.stringContaining('too large') });
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
+  it('uses 4 calls for 20 forms and refuses 21 without a call, naming the count', async () => {
+    vi.mocked(changeForms).mockImplementation(async (input) => changedFor(...input.targets.map((target) => target.taskId)));
+    await everyForm(20);
+    expect(changeForms).toHaveBeenCalledTimes(4);
+    vi.mocked(changeForms).mockClear();
+    const outcome = await everyForm(21);
+    expect(outcome).toEqual({
+      kind: 'forms-blocked',
+      text: 'That is 21 forms, more than the chat updates in one request (20 at most). Name the tasks you want, a few at a time.',
+    });
     expect(changeForms).not.toHaveBeenCalled();
   });
 
