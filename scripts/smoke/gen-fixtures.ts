@@ -5,12 +5,12 @@
 //   bun --tsconfig-override=tsconfig.app.json scripts/smoke/gen-fixtures.ts <outDir>
 //
 // Writes <outDir>/{c7,c8}/<key>.dmn and <key>.bpmn, and <outDir>/manifest.json (what to evaluate and expect).
-// `*Ov` fixtures are the same table with `outputValues` added by hand to the XML: the op vocabulary cannot write
-// them, and PRIORITY / OUTPUT ORDER need them to rank the outputs.
+// `*Ov` fixtures are the same table with `values` on the output (written as `outputValues` by the app's own ops):
+// PRIORITY / OUTPUT ORDER need them to rank the outputs. `*Partial` ones return a value that the list leaves out.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ExecutionTarget } from '../../src/lib/bpmnModdle.ts';
-import { linkDecision } from '../../src/lib/dmn/decisionLink.ts';
+import { defaultResultVariable, linkDecision } from '../../src/lib/dmn/decisionLink.ts';
 import { applyDmnOps } from '../../src/lib/dmn/dmnApply.ts';
 import { emptyDefinitions, serializeDmn } from '../../src/lib/dmn/dmnModdle.ts';
 import { DmnOpsSchema } from '../../src/lib/dmn/dmnOps.ts';
@@ -31,15 +31,16 @@ interface Spec {
   key: string;
   hitPolicy: string;
   aggregation?: string;
-  outputs: { label: string; name: string; type: string }[];
+  outputs: { label: string; name: string; type: string; values?: string[] }[];
   rules: { when: string[]; then: string[] }[];
-  /** `outputValues` text per output, added to the XML by hand. */
-  outputValues?: string;
   /** What `amount = 5000` should give, as the value of the result variable. */
   expect: unknown;
 }
 
 const tier = [{ label: 'Tier', name: 'tier', type: 'string' }];
+const ranked = [{ label: 'Tier', name: 'tier', type: 'string', values: ['"high"', '"mid"', '"low"'] }];
+// "low" is returned by a rule but missing from the list.
+const partial = [{ label: 'Tier', name: 'tier', type: 'string', values: ['"high"', '"mid"'] }];
 const SPECS: Spec[] = [
   { key: 'hitUnique', hitPolicy: 'UNIQUE', outputs: tier, expect: 'mid', rules: [
     { when: ['< 1000'], then: ['"low"'] }, { when: ['[1000..10000]'], then: ['"mid"'] }, { when: ['> 10000'], then: ['"high"'] } ] },
@@ -49,13 +50,20 @@ const SPECS: Spec[] = [
     { when: ['> 100'], then: ['"ok"'] }, { when: ['> 1000'], then: ['"ok"'] } ] },
   { key: 'hitPriority', hitPolicy: 'PRIORITY', outputs: tier, expect: 'high', rules: [
     { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
-  { key: 'hitPriorityOv', hitPolicy: 'PRIORITY', outputs: tier, outputValues: '"high","mid","low"', expect: 'high', rules: [
+  { key: 'hitPriorityOv', hitPolicy: 'PRIORITY', outputs: ranked, expect: 'high', rules: [
     { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
+  { key: 'hitPriorityOvPartial', hitPolicy: 'PRIORITY', outputs: partial, expect: 'high', rules: [
+    { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
+  { key: 'hitPriorityMultiOv', hitPolicy: 'PRIORITY', expect: { tier: 'high', limit: 1000 },
+    outputs: [...ranked, { label: 'Limit', name: 'limit', type: 'number' }], rules: [
+      { when: ['> 100'], then: ['"low"', '100'] }, { when: ['> 1000'], then: ['"high"', '1000'] } ] },
   { key: 'hitRuleOrder', hitPolicy: 'RULE ORDER', outputs: tier, expect: ['a', 'b'], rules: [
     { when: ['> 100'], then: ['"a"'] }, { when: ['> 1000'], then: ['"b"'] } ] },
   { key: 'hitOutputOrder', hitPolicy: 'OUTPUT ORDER', outputs: tier, expect: ['high', 'low'], rules: [
     { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
-  { key: 'hitOutputOrderOv', hitPolicy: 'OUTPUT ORDER', outputs: tier, outputValues: '"high","mid","low"', expect: ['high', 'low'], rules: [
+  { key: 'hitOutputOrderOv', hitPolicy: 'OUTPUT ORDER', outputs: ranked, expect: ['high', 'low'], rules: [
+    { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
+  { key: 'hitOutputOrderOvPartial', hitPolicy: 'OUTPUT ORDER', outputs: partial, expect: ['high', 'low'], rules: [
     { when: ['> 100'], then: ['"low"'] }, { when: ['> 1000'], then: ['"high"'] } ] },
   { key: 'hitCollect', hitPolicy: 'COLLECT', outputs: tier, expect: ['a', 'b'], rules: [
     { when: ['> 100'], then: ['"a"'] }, { when: ['> 1000'], then: ['"b"'] } ] },
@@ -88,16 +96,7 @@ async function dmnFor(spec: Spec, target: ExecutionTarget) {
   const result = applyDmnOps(definitions, ops);
   if (!result.ok) throw new Error(`${spec.key}: ${result.error.text}`);
   const projection = projectDmn(definitions, target);
-  let xml = await serializeDmn(applyDmnTarget(definitions, target));
-  if (spec.outputValues) {
-    // `<dmn:output ... />` -> with an `outputValues` child, as dmn-js writes it.
-    const open = xml.match(/<dmn:output ([^>]*?)\s*\/>/);
-    if (!open) throw new Error(`${spec.key}: no output to give values`);
-    xml = xml.replace(
-      open[0],
-      `<dmn:output ${open[1]}>\n          <dmn:outputValues>\n            <dmn:text>${spec.outputValues.replace(/"/g, '&quot;')}</dmn:text>\n          </dmn:outputValues>\n        </dmn:output>`,
-    );
-  }
+  const xml = await serializeDmn(applyDmnTarget(definitions, target));
   return { xml, decision: projection.decisions[0] };
 }
 
@@ -141,7 +140,7 @@ for (const target of TARGETS) {
       hitPolicy: spec.hitPolicy,
       aggregation: spec.aggregation,
       outputs: spec.outputs.map((o) => o.name),
-      resultVariable: spec.outputs[0].name,
+      resultVariable: defaultResultVariable(decision),
       amount: 5000,
       expect: spec.expect,
     });

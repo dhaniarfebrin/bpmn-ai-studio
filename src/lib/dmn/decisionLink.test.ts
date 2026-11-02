@@ -8,6 +8,7 @@ import type { RichGraph, RichGraphElement } from '../richGraphSchema';
 import {
   convertLinksForTarget,
   defaultResultVariable,
+  multiOutputResult,
   type LinkableDecision,
   linkDecision,
   linkIssues,
@@ -89,6 +90,31 @@ describe('defaultResultVariable', () => {
     expect(defaultResultVariable({ id: 'd', table: { outputs: [{}] } })).toBe('d');
     expect(defaultResultVariable({ id: 'd' })).toBe('d');
     expect(defaultResultVariable({ id: 'd', table: { outputs: [{ name: '2nd try' }] } })).toBe('_2ndTry');
+  });
+
+  it('is the decision name in camelCase, else the id, when the table has several outputs', () => {
+    const two = [{ name: 'tier' }, { name: 'limit' }];
+    expect(defaultResultVariable({ id: 'd', name: 'Credit offer', table: { outputs: two } })).toBe('creditOffer');
+    expect(defaultResultVariable({ id: 'd', name: '  ', table: { outputs: two } })).toBe('d');
+    expect(defaultResultVariable({ id: 'd', table: { outputs: two } })).toBe('d');
+    expect(defaultResultVariable({ id: 'd', name: 'Risk', table: { outputs: [{ name: 'tier' }] } })).toBe('tier');
+  });
+});
+
+describe('multiOutputResult', () => {
+  const outputs = [{ name: 'tier' }, { label: 'Limit' }, {}];
+  it('names the outputs and says whether the variable holds one map or a list', () => {
+    expect(multiOutputResult({ id: 'd', table: { hitPolicy: 'UNIQUE', outputs } })).toEqual({ list: false, outputs: ['tier', 'Limit', '#3'] });
+    expect(multiOutputResult({ id: 'd', table: { outputs } })?.list).toBe(false);
+    expect(multiOutputResult({ id: 'd', table: { hitPolicy: 'PRIORITY', outputs } })?.list).toBe(false);
+    expect(multiOutputResult({ id: 'd', table: { hitPolicy: 'COLLECT', outputs } })?.list).toBe(true);
+    expect(multiOutputResult({ id: 'd', table: { hitPolicy: 'OUTPUT ORDER', outputs } })?.list).toBe(true);
+  });
+
+  it('is undefined for one output, a literal or no decision', () => {
+    expect(multiOutputResult({ id: 'd', table: { outputs: [{ name: 'a' }] } })).toBeUndefined();
+    expect(multiOutputResult({ id: 'd', literal: { variable: 'x' } })).toBeUndefined();
+    expect(multiOutputResult(undefined)).toBeUndefined();
   });
 });
 

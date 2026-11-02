@@ -157,7 +157,12 @@ const RETRY_HINT =
 const TRUNCATION_HINT =
   'Your previous output was cut off by the output limit. Return the complete JSON object again, shorter: fewer rows per decision, no notes.';
 
-const issueKey = (issue: DmnIssue) => `${issue.code}|${issue.ids.join(',')}|${issue.text}`;
+// Warnings the model can fix with one more reply; a new one is sent back like an error. Their key leaves the text out,
+// so renaming the decision does not make a known warning new.
+const CORRECTABLE = new Set(['hit-policy-no-output-values']);
+
+const issueKey = (issue: DmnIssue) =>
+  CORRECTABLE.has(issue.code) ? `${issue.code}|${issue.ids.join(',')}` : `${issue.code}|${issue.ids.join(',')}|${issue.text}`;
 
 // Names the user knows, so the disclosure filter leaves them alone in the reply.
 function keepNames(definitions: DmnElement, target: ExecutionTarget): string[] {
@@ -209,7 +214,7 @@ async function conclude(reply: Reply, input: DmnChangeInput, load: () => Promise
   }
   applyDmnTarget(definitions, target);
   const issues = validateDmn(definitions, target).filter((issue) => !baseline.has(issueKey(issue)));
-  const errors = issues.filter((issue) => issue.severity === 'error');
+  const errors = issues.filter((issue) => issue.severity === 'error' || CORRECTABLE.has(issue.code));
   const unsupported = reply.ops.flatMap((op) => (op.op === 'unsupported' ? [say(op.reason)] : []));
   const finish = async (): Promise<DmnChangeResult> => ({
     kind: 'applied',

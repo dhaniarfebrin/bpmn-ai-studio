@@ -199,13 +199,31 @@ function newInput(ctx: Ctx, table: DmnElement, spec: { label?: string; expr: str
   return input;
 }
 
-function newOutput(ctx: Ctx, table: DmnElement, spec: { label?: string; name?: string; type?: string }, at?: number) {
+// The values are one UnaryTests text, `"high","mid","low"`, the way dmn-js writes the "Predefined values" of an output.
+function setOutputValues(ctx: Ctx, output: DmnElement, values: string[]) {
+  const list = values.map((value) => value.trim()).filter((value) => value !== '');
+  const old = output.outputValues as DmnElement | undefined;
+  if (old) removeIds(ctx, collectIds(old));
+  const next =
+    list.length === 0
+      ? undefined
+      : create(ctx, 'dmn:UnaryTests', { id: newId(ctx, 'UnaryTests'), text: list.join(',') }, output);
+  ctx.journal.set(output, 'outputValues', next);
+}
+
+function newOutput(
+  ctx: Ctx,
+  table: DmnElement,
+  spec: { label?: string; name?: string; type?: string; values?: string[] },
+  at?: number,
+) {
   const output = create(
     ctx,
     'dmn:OutputClause',
     { id: newId(ctx, 'Output'), label: text(spec.label), name: text(spec.name), typeRef: text(spec.type) },
     table,
   );
+  if (spec.values) setOutputValues(ctx, output, spec.values);
   const outputs = items(table, 'output');
   const position = clamp(at, outputs.length);
   ctx.journal.insert(outputs, position, output);
@@ -427,6 +445,7 @@ function applyOp(ctx: Ctx, op: DmnOp) {
       if (op.label !== undefined) ctx.journal.set(column, 'label', text(op.label));
       if (op.name !== undefined) ctx.journal.set(column, 'name', text(op.name));
       if (op.type !== undefined) ctx.journal.set(column, 'typeRef', text(op.type));
+      if (op.values !== undefined) setOutputValues(ctx, column, op.values);
       touch(ctx, 'outputs', op.id);
       touch(ctx, 'decisions', decision.id as string);
       return;

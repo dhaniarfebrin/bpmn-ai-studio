@@ -170,6 +170,7 @@ describe('engine rules', () => {
   it('none: no engine rule fires', async () => {
     const xml = tableXml({ hitPolicy: 'PRIORITY', decisionAttrs: '' }, BKM_TABLE + SERVICE);
     expect((await run(xml, 'none')).filter((issue) => issue.code.startsWith('c'))).toEqual([]);
+    expect(codes(await run(xml, 'none'))).toEqual(['hit-policy-no-output-values']);
   });
 
   it('c7: a decision without history time to live is a warning', async () => {
@@ -186,10 +187,48 @@ describe('engine rules', () => {
     ]);
   });
 
-  it.each(['PRIORITY', 'OUTPUT ORDER'])('c7: hit policy %s is unsupported (warning); c8 accepts it', async (hitPolicy) => {
+  it.each(['PRIORITY', 'OUTPUT ORDER'])('c7: hit policy %s is unsupported (warning), with no ranking warning on top', async (hitPolicy) => {
     const xml = tableXml({ hitPolicy });
     expect(await run(xml, 'c7')).toEqual([expect.objectContaining({ severity: 'warning', code: 'c7-hit-policy-unsupported', ids: ['Table1', 'Dec1'] })]);
-    expect(codes(await run(xml, 'c8'))).toEqual([]);
+  });
+
+  describe('ranking without output values', () => {
+    const OUT_VALUES = '<output id="Out1" name="risk" typeRef="string"><outputValues id="OV1"><text>"high","low"</text></outputValues></output>';
+    const BLANK_VALUES = '<output id="Out1" name="risk" typeRef="string"><outputValues id="OV1"><text> </text></outputValues></output>';
+
+    it.each(['c8', 'none'] as const)('%s: PRIORITY and OUTPUT ORDER without values warn', async (target) => {
+      for (const hitPolicy of ['PRIORITY', 'OUTPUT ORDER']) {
+        const issues = await run(tableXml({ hitPolicy }), target);
+        expect(issues).toEqual([
+          expect.objectContaining({
+            severity: 'warning',
+            code: 'hit-policy-no-output-values',
+            ids: ['Table1', 'Dec1'],
+            params: { name: 'Risk', policy: hitPolicy },
+          }),
+        ]);
+      }
+    });
+
+    it('does not warn when an output has values', async () => {
+      for (const target of ['c8', 'none', 'c7'] as const) {
+        expect(codes(await run(tableXml({ hitPolicy: 'PRIORITY', outputs: OUT_VALUES }), target)).filter((code) => code === 'hit-policy-no-output-values')).toEqual([]);
+      }
+      const second = '<output id="Out0" name="a" typeRef="string" />' + OUT_VALUES;
+      const rule = '<rule id="R1"><inputEntry id="R1i"><text>&lt; 18</text></inputEntry><outputEntry id="R1a"><text>"x"</text></outputEntry><outputEntry id="R1o"><text>"high"</text></outputEntry></rule>';
+      expect(await run(tableXml({ hitPolicy: 'OUTPUT ORDER', outputs: second, rules: rule }), 'c8')).toEqual([]);
+    });
+
+    it('treats blank values as none', async () => {
+      expect(codes(await run(tableXml({ hitPolicy: 'PRIORITY', outputs: BLANK_VALUES }), 'c8'))).toEqual(['hit-policy-no-output-values']);
+    });
+
+    it('does not warn for the other hit policies', async () => {
+      for (const hitPolicy of ['UNIQUE', 'FIRST', 'ANY', 'COLLECT', 'RULE ORDER']) {
+        expect(await run(tableXml({ hitPolicy }), 'c8')).toEqual([]);
+        expect(await run(tableXml({ hitPolicy }), 'none')).toEqual([]);
+      }
+    });
   });
 
   it('c8: a BKM with a literal body is fine, a table body is a warning', async () => {

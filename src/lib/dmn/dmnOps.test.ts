@@ -62,4 +62,17 @@ describe('parseDmnOps', () => {
     const parsed = parseDmnOps([{ op: 'clarify', question: 'q' }, { op: 'removeRule', id: 'r' }]);
     expect(parsed.ok && parsed.ops.map(isMutatingOp)).toEqual([false, true]);
   });
+
+  it('accepts "values" on an output spec, addOutput and updateOutput and caps their number', () => {
+    const output = { name: 'risk', type: 'string', values: ['"high"', '"low"'] };
+    const parsed = parseDmnOps([
+      { op: 'addDecision', name: 'x', table: { ...table, outputs: [output] } },
+      { op: 'addOutput', decisionId: 'x', ...output },
+      { op: 'updateOutput', id: 'Output_1', values: [] },
+    ]);
+    expect(parsed.ok && parsed.ops).toHaveLength(3);
+    const many = Array.from({ length: DMN_OP_LIMITS.values + 1 }, (_, i) => `"v${i}"`);
+    expect(parseDmnOps([{ op: 'updateOutput', id: 'Output_1', values: many }]).ok).toBe(false);
+    expect(parseDmnOps([{ op: 'updateOutput', id: 'Output_1', values: [1] }]).ok).toBe(false);
+  });
 });

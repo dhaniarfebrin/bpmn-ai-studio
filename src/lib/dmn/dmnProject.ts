@@ -19,6 +19,8 @@ export interface ProjectedOutput {
   label?: string;
   name?: string;
   type?: string;
+  /** The allowed values in rank order, as FEEL texts; PRIORITY and OUTPUT ORDER rank by them. */
+  values?: string[];
 }
 
 export interface ProjectedRule {
@@ -73,7 +75,35 @@ function compact<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined && entry !== '')) as T;
 }
 
+/** Splits a unary-tests text on the commas outside strings and brackets: `"a","b, c"` is two values. */
+export function splitValues(source: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let start = 0;
+  for (let at = 0; at < source.length; at++) {
+    const char = source[at];
+    if (quoted) {
+      if (char === '\\') at++;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === '(' || char === '[') depth++;
+    else if (char === ')' || char === ']') depth = Math.max(0, depth - 1);
+    else if (char === ',' && depth === 0) {
+      parts.push(source.slice(start, at));
+      start = at + 1;
+    }
+  }
+  parts.push(source.slice(start));
+  return parts.map((part) => part.trim()).filter((part) => part !== '');
+}
+
 const refId = (ref: DmnElement | undefined) => (ref?.href as string | undefined)?.replace(/^#/, '');
+
+function outputValues(output: DmnElement): string[] | undefined {
+  const values = splitValues(text(output.outputValues as DmnElement | undefined));
+  return values.length > 0 ? values : undefined;
+}
 
 function projectTable(table: DmnElement): ProjectedTable {
   return {
@@ -95,6 +125,7 @@ function projectTable(table: DmnElement): ProjectedTable {
         label: output.label as string | undefined,
         name: output.name as string | undefined,
         type: output.typeRef as string | undefined,
+        values: outputValues(output),
       }),
     ),
     rules: list(table, 'rule').map((rule) =>

@@ -15,6 +15,7 @@ export const DMN_OP_LIMITS = {
   columns: 20,
   rules: 200,
   type: 60,
+  values: 40,
 } as const;
 
 export const HIT_POLICIES = ['UNIQUE', 'FIRST', 'PRIORITY', 'ANY', 'COLLECT', 'RULE ORDER', 'OUTPUT ORDER'] as const;
@@ -35,7 +36,9 @@ const id = z.string().trim().min(1).max(DMN_OP_LIMITS.name);
 const index = z.number().int().min(0).max(10_000);
 
 const InputSpecSchema = z.object({ label: optionalName, expr: z.string().trim().min(1).max(DMN_OP_LIMITS.cell), type: typeRef.optional() });
-const OutputSpecSchema = z.object({ label: optionalName, name: optionalName, type: typeRef.optional() });
+// The allowed values of an output column, highest priority first; PRIORITY and OUTPUT ORDER rank by them.
+const outputValues = z.array(cell).max(DMN_OP_LIMITS.values);
+const OutputSpecSchema = z.object({ label: optionalName, name: optionalName, type: typeRef.optional(), values: outputValues.optional() });
 const RuleSpecSchema = z.object({
   when: z.array(cell).max(DMN_OP_LIMITS.columns),
   then: z.array(cell).max(DMN_OP_LIMITS.columns),
@@ -94,7 +97,15 @@ export const DmnOpSchema = z.discriminatedUnion('op', [
   }),
   z.object({ op: z.literal('removeInput'), id }),
   z.object({ op: z.literal('addOutput'), decisionId: id, at: index.optional(), ...OutputSpecSchema.shape }),
-  z.object({ op: z.literal('updateOutput'), id, label: optionalName, name: optionalName, type: typeRef.optional() }),
+  z.object({
+    op: z.literal('updateOutput'),
+    id,
+    label: optionalName,
+    name: optionalName,
+    type: typeRef.optional(),
+    /** `[]` clears the values. */
+    values: outputValues.optional(),
+  }),
   z.object({ op: z.literal('removeOutput'), id }),
   z.object({ op: z.literal('addRule'), decisionId: id, at: index.optional(), ...RuleSpecSchema.shape }),
   z

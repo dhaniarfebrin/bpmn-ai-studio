@@ -3,7 +3,7 @@ import { Plus, Table2 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useBpmnModeler, type GraphPatchResult } from '@/features/bpmn/BpmnModelerContext';
 import { useCanvasSelection } from '@/features/forms/useCanvasSelection';
-import { linkDecision, linkIssues, readLink, unlinkDecision } from '@/lib/dmn/decisionLink';
+import { linkDecision, linkIssues, multiOutputResult, readLink, unlinkDecision } from '@/lib/dmn/decisionLink';
 import { graphTarget } from '@/lib/graphTarget';
 import { useT } from '@/i18n';
 import { listDecisions, type CatalogDecision } from './decisionCatalog';
@@ -219,6 +219,7 @@ export function DecisionTab() {
               key={`${element.id}:${link.decisionId}:${link.resultVariable ?? ''}`}
               value={link.resultVariable ?? ''}
               disabled={locked}
+              multi={multiOutputResult(current)}
               onCommit={(resultVariable) => void edit({ resultVariable })}
             />
           )}
@@ -278,10 +279,12 @@ function meta(decision: CatalogDecision, t: ReturnType<typeof useT>): string {
 function ResultField({
   value,
   disabled,
+  multi,
   onCommit,
 }: {
   value: string;
   disabled: boolean;
+  multi?: { list: boolean; outputs: string[] };
   onCommit: (name: string) => void;
 }) {
   const t = useT();
@@ -314,6 +317,11 @@ function ResultField({
         }}
       />
       <span className="fl-meta dt-meta">{t('dmn.tab.result.hint')}</span>
+      {multi && (
+        <span className="fl-meta dt-meta" data-testid="decision-result-multi">
+          {t(multi.list ? 'dmn.tab.result.multiList' : 'dmn.tab.result.multi', { outputs: multi.outputs.join(', ') })}
+        </span>
+      )}
     </div>
   );
 }

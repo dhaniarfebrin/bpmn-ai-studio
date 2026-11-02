@@ -73,7 +73,8 @@ function decisionSteps(user) {
 
 // DMN: ops for the `[DMN]` view the message carries, picked by what `[REQ]` and `[SELECTION]` say. Markers in the request:
 // `mock-dmn-clarify` asks a question, `mock-dmn-unsupported` refuses, `mock-dmn-bad` first points a row that does not exist
-// and, once the message holds `[PROBLEMS]`, answers well. A selected decision, row or column plus "rename", "change",
+// and, once the message holds `[PROBLEMS]`, answers well; `mock-dmn-priority` first adds a PRIORITY table with no output values and,
+// once the message holds `[PROBLEMS]`, adds it with the values "high", "mid", "low". A selected decision, row or column plus "rename", "change",
 // "update" or "make" edits it; a selected decision plus "add ... rule" adds a row. Anything else adds a table named after `called 'X'`, else "Approval level".
 function dmnReply(user) {
   const at = user.lastIndexOf('[REQ]\n');
@@ -92,6 +93,26 @@ function dmnReply(user) {
   }
   if (request.includes('mock-dmn-bad') && !user.includes('[PROBLEMS]')) {
     return { ops: [{ op: 'updateRule', id: 'Rule_missing', then: ['"x"'] }], summary: 'Changed a row.' };
+  }
+  if (request.includes('mock-dmn-priority')) {
+    const values = user.includes('[PROBLEMS]') ? ['"high"', '"mid"', '"low"'] : undefined;
+    return {
+      ops: [{
+        op: 'addDecision',
+        key: 'level',
+        name: 'Risk level',
+        table: {
+          hitPolicy: 'PRIORITY',
+          inputs: [{ label: 'Amount', expr: 'amount', type: 'number' }],
+          outputs: [{ label: 'Level', name: 'level', type: 'string', ...(values ? { values } : {}) }],
+          rules: [
+            { when: ['> 100'], then: ['"low"'] },
+            { when: ['> 1000'], then: ['"high"'] },
+          ],
+        },
+      }],
+      summary: 'Added the Risk level decision.',
+    };
   }
   const pick = (kind) => selected.find((item) => item.kind === kind);
   const rule = pick('rule');

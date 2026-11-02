@@ -294,6 +294,60 @@
           "low"
         ]
       }
+    },
+    {
+      "id": "gen-en-ranking-c8",
+      "locale": "en",
+      "target": "c8",
+      "request": "Decision for the risk level with the PRIORITY hit policy: an amount over 100 is low, over 1000 is high, and high wins over low.",
+      "expect": {
+        "kind": "applied",
+        "hitPolicy": "PRIORITY",
+        "outputValues": true,
+        "minRules": 2,
+        "cells": [
+          "high",
+          "low"
+        ],
+        "lang": "en"
+      }
+    },
+    {
+      "id": "gen-id-ranking-none",
+      "locale": "id",
+      "target": "none",
+      "request": "Buat tabel keputusan tingkat risiko dengan hit policy PRIORITY: jumlah di atas 100 rendah, di atas 1000 tinggi, dan tinggi mengalahkan rendah.",
+      "expect": {
+        "kind": "applied",
+        "hitPolicy": "PRIORITY",
+        "outputValues": true,
+        "minRules": 2,
+        "cells": [
+          "tinggi",
+          "rendah"
+        ],
+        "lang": "id"
+      }
+    },
+    {
+      "id": "edit-en-ranking-c8",
+      "locale": "en",
+      "target": "c8",
+      "base": "risk",
+      "request": "Switch the Risk table to the PRIORITY hit policy: high beats medium, and medium beats low.",
+      "expect": {
+        "kind": "applied",
+        "decision": "Risk",
+        "hitPolicy": "PRIORITY",
+        "outputValues": true,
+        "minRules": 3,
+        "maxRules": 3,
+        "kept": [
+          "high",
+          "medium",
+          "low"
+        ]
+      }
     }
   ],
   "chains": [

@@ -59,6 +59,13 @@ describe('DMN_BASE_PROMPT', () => {
     expect(DMN_BASE_PROMPT).toContain('Do not invent thresholds');
   });
 
+  it('tells the model to give output values for PRIORITY and OUTPUT ORDER, and shows "values" in the input and the ops', () => {
+    expect(DMN_BASE_PROMPT).toContain('"outputs" [{"id","label"?,"name"?,"type"?,"values"?:[cell]}]');
+    expect(DMN_BASE_PROMPT).toContain('"op":"updateOutput","id","label"?,"name"?,"type"?,"values"?:[cell]');
+    expect(DMN_BASE_PROMPT).toContain('Both rank by the "values" of the output, highest priority first: always give "values"');
+    expect(DMN_BASE_PROMPT).not.toContain('are rare');
+  });
+
   it('reads [SELECTION] like the diagram prompts do, with the deixis words and the named-items rule', () => {
     expect(DMN_BASE_PROMPT).toContain('[SELECTION], when present');
     expect(DMN_BASE_PROMPT).toContain('"di sini"');

@@ -122,7 +122,7 @@ async function runCase(c: (typeof cases)[number]): Promise<{ view: DmnView; raw:
   const first = streamTap.replies.length;
   const watch = watchDiagnostics();
   const started = Date.now();
-  let view: DmnView = { kind: 'error', summary: '', after: null, issues: [], schemaRetry: false, correction: false, correctionApply: false, correctionFeel: false, repairs: 0, calls: 0, ms: 0 };
+  let view: DmnView = { kind: 'error', summary: '', after: null, issues: [], schemaRetry: false, correction: false, correctionApply: false, correctionFeel: false, correctionRanking: false, repairs: 0, calls: 0, ms: 0 };
   try {
     const result = await changeDecisions({ xml: baseXml, target: c.target, request: c.request, selection, name: 'Decisions', model });
     let after: DmnProjection | null = null;
@@ -149,6 +149,7 @@ async function runCase(c: (typeof cases)[number]): Promise<{ view: DmnView; raw:
     correction: Boolean(correction),
     correctionApply: /: op \d+ \(/.test(correction?.detail ?? ''),
     correctionFeel: /feel-syntax/.test(correction?.detail ?? ''),
+    correctionRanking: /hit-policy-no-output-values/.test(correction?.detail ?? ''),
     calls: streamTap.replies.length - first,
     ms: Date.now() - started,
   };

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDmn } from './dmnModdle';
-import { projectDmn, projectDmnJson } from './dmnProject';
+import { projectDmn, projectDmnJson, splitValues } from './dmnProject';
 
 const read = (file: string) => readFileSync(path.resolve(__dirname, '../fixtures', file), 'utf8');
 
@@ -93,5 +93,32 @@ describe('projectDmn', () => {
   it('projects an empty definitions tree', async () => {
     const { emptyDefinitions } = await import('./dmnModdle');
     expect(projectDmn(emptyDefinitions('c8', 'x'), 'c8')).toEqual({ target: 'c8', decisions: [], inputData: [], other: [] });
+  });
+
+  it('projects output values, keeps a comma inside a string or brackets in one value, and leaves the key out when there are none', async () => {
+    const { applyDmnOps } = await import('./dmnApply');
+    const { emptyDefinitions } = await import('./dmnModdle');
+    const { counterIds, ops } = await import('./testUtils');
+    const definitions = emptyDefinitions('none', 'x');
+    const result = applyDmnOps(
+      definitions,
+      ops({
+        op: 'addDecision',
+        key: 'd',
+        name: 'D',
+        table: { inputs: [], outputs: [{ name: 'a', values: ['"x, y"', '"z"'] }, { name: 'b', values: ['[1,2]', 'f(1,2)'] }, { name: 'c' }], rules: [] },
+      }),
+      counterIds(),
+    );
+    expect(result.ok).toBe(true);
+    const outputs = projectDmn(definitions, 'none').decisions[0].table!.outputs;
+    expect(outputs.map((output) => output.values)).toEqual([['"x, y"', '"z"'], ['[1,2]', 'f(1,2)'], undefined]);
+    expect(Object.keys(outputs[2])).toEqual(['id', 'name']);
+  });
+
+  it('splits unary tests at top-level commas only', () => {
+    expect(splitValues('"a","b" , "c\\"d,e"')).toEqual(['"a"', '"b"', '"c\\"d,e"']);
+    expect(splitValues(' , ')).toEqual([]);
+    expect(splitValues('')).toEqual([]);
   });
 });

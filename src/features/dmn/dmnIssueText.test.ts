@@ -51,6 +51,14 @@ describe('dmnIssueText', () => {
     expect(withLocale('en', () => dmnIssueText(feel!))).toContain('input cell');
   });
 
+  it('writes the ranking warning in Indonesian from a real issue', async () => {
+    const xml = readFixture('dmn/c7.dmn').replace('<decisionTable id="DecisionTable_risk" hitPolicy="FIRST">', '<decisionTable id="DecisionTable_risk" hitPolicy="PRIORITY">');
+    const ranking = (await validateDmnXml(xml, 'c8')).find((i) => i.code === 'hit-policy-no-output-values');
+    expect(ranking?.params?.policy).toBe('PRIORITY');
+    expect(withLocale('id', () => dmnIssueText(ranking!))).toContain('tidak ada output yang mencantumkan nilainya');
+    expect(withLocale('en', () => dmnIssueText(ranking!))).toContain('no output lists its values in rank order');
+  });
+
   it('falls back to the English text without values, or for a code without a sentence', () => {
     expect(dmnIssueText(issue({ code: 'dangling-reference' }))).toBe('English');
     expect(dmnIssueText(issue({ code: 'moddle-warning', params: { a: 'b' } }))).toBe('English');
