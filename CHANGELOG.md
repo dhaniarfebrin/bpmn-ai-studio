@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Update all forms" no longer stops at "That is too many forms at once".** A change to more than 5 forms now runs in batches, one after the other, with "Updating forms 1/2…" in the Assistant, and everything it changed is stored together: one **Undo last AI forms** takes it all back. If one batch fails or asks a question, the forms from the other batches stay changed and the reply lists the forms it left alone, with the reason. A form you keep as it is asks once for the whole request. A request for more than 20 forms (4 batches) is still refused, now with the number of forms and a hint to name the tasks.
+
 ## [0.10.0] — 2026-11-02
 
 ### Added
