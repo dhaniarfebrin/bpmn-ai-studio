@@ -1,5 +1,5 @@
 import { BUILD_EN, BUILD_ID } from '../build.text';
-import type { DocItem, DocModel, DocSection } from '../model';
+import type { DocItem, DocModel, DocSection, DocTable } from '../model';
 import { fill, textTable, type TextKey } from '../templates/text';
 
 /**
@@ -36,17 +36,56 @@ function itemLines(item: DocItem, marker: string, mark: string): string {
   return `${marker} ${lines.join(`  \n${indent}`)}`;
 }
 
-/** Items as a list; a numbered one for the process flow, a field line under its screen is indented. */
+/** `text` as a code span: the fence is longer than any backtick run inside, a pipe cannot end the cell. */
+function codeSpan(text: string): string {
+  if (!text) return '';
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')}${pad}${fence}`;
+}
+
+const cellText = (text: string) => escapeMarkdown(text).replace(/\s*\n\s*/g, ' ');
+
+/** A pipe table; a row to confirm carries the `[?]` mark in its first cell, ids print as code. */
+function tableLines(table: DocTable, mark: string): string[] {
+  const code = new Set(table.code ?? []);
+  const width = table.head.length;
+  const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  return [
+    row(table.head.map(cellText)),
+    row(table.head.map(() => '---')),
+    ...table.rows.map((r) =>
+      row(
+        Array.from({ length: width }, (_, col) => {
+          const cell = code.has(col) ? codeSpan(r.cells[col] ?? '') : cellText(r.cells[col] ?? '');
+          return col === 0 && r.status === 'confirm' ? `${cell} ${mark}`.trim() : cell;
+        })
+      )
+    ),
+  ];
+}
+
+/**
+ * Items as a list, with the section's tables between them: a numbered list for the process flow, a
+ * field line under its screen is indented.
+ */
 function itemList(section: DocSection): string[] {
   const numbered = PLAIN_LIST.has(section.id);
+  const tables = (after: number) => (section.tables ?? []).filter((t) => t.after === after);
   const out: string[] = [];
+  const put = (after: number) => {
+    for (const table of tables(after)) out.push('', ...tableLines(table, '[?]'), '');
+  };
   let parent: DocItem | undefined;
+  put(0);
   section.items.forEach((item, i) => {
     if (item.reqId) parent = item;
     const nested = !item.reqId && parent?.reqId?.startsWith('UI-') === true;
     const marker = numbered ? `${i + 1}.` : '-';
     const line = itemLines(item, marker, '[?]');
     out.push(nested ? line.replace(/^/gm, '  ') : line);
+    put(i + 1);
   });
   return out;
 }

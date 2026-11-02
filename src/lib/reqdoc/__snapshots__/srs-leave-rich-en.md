@@ -40,19 +40,32 @@
 
 - **UI-01** Screen "Leave request" for the step "Fill in leave form", completed by Employee.
   - About: Tell us when you will be away.
-  - Employee name: Short text, required; at least 2 characters; at most 80 characters.
-  - Leave type: Dropdown, required; options: Annual, Sick.
-  - Start date: Date, required; not before tomorrow.
-  - Days: Number, required; at least 1; at most 30.
-  - Reason: Paragraph, optional; shown only when "Leave type" is "Annual".
+
+| Field | Type | Required | Validation | Shown when | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Employee name | Short text | required | at least 2 characters; at most 80 characters |  |  |
+| Leave type | Dropdown | required |  |  | options: Annual, Sick |
+| Start date | Date | required | not before tomorrow |  |  |
+| Days | Number | required | at least 1; at most 30 |  |  |
+| Reason | Paragraph | optional |  | shown only when "Leave type" is "Annual" |  |
+
 - **UI-02** Screen "Review leave request" for the step "Review request", completed by Manager.
-  - Employee name: Shown from an earlier step (from the step "Fill in leave form").
-  - Days: Shown from an earlier step (from the step "Fill in leave form").
-  - Decision: Single choice, required; options: Approve, Reject.
-  - Comment: Paragraph, optional; at most 500 characters.
+
+| Field | Type | Required | Validation | Shown when | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Employee name | Shown from an earlier step |  |  |  | from the step "Fill in leave form" |
+| Days | Shown from an earlier step |  |  |  | from the step "Fill in leave form" |
+| Decision | Single choice | required |  |  | options: Approve, Reject |
+| Comment | Paragraph | optional | at most 500 characters |  |  |
+
 - **UI-03** Screen "Approve long leave" for the step "Approve long leave", completed by HR.
-  - HR decision: Dropdown, required; options: Approve, Reject.
-  - Remarks: Paragraph, optional.
+
+| Field | Type | Required | Validation | Shown when | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Days | Shown from an earlier step |  |  |  | from the step "Fill in leave form" |
+| HR decision | Dropdown | required |  |  | options: Approve, Reject |
+| Remarks | Paragraph | optional |  |  |  |
+
 - **INT-01** The step "Notify employee: rejected" sends a message through Email.
 - **INT-02** The step "Remind manager" sends a message through Email.
 - **INT-03** The automatic step "Deduct leave balance in HRIS" uses the system HRIS.
@@ -82,9 +95,13 @@
 - **BR-02** Decision "More than 5 days?": exactly one of these paths is taken. Yes (days \> 5) leads to "Approve long leave"; No (default) leads to "Deduct leave balance in HRIS".
 - **BR-03** [?] Decision "Approved by HR?": exactly one of these paths is taken. Yes leads to "Deduct leave balance in HRIS"; No (default) leads to "Notify employee: rejected by HR". The condition is not defined for: Yes.
 - Decision table "Leave approval": exactly one rule can match. Inputs: Leave type, Days. Outputs: Route. It also needs: Days. Used by: Check leave entitlement.
-- **BR-04** When Leave type: "annual"; Days: \<= 5, then Route: "manager".
-- **BR-05** When Leave type: "annual"; Days: \> 5, then Route: "hr".
-- **BR-06** When Leave type: "sick", then Route: "manager". Note: Sick leave needs no HR step..
+
+| Rule | Leave type | Days | Route | Note |
+| --- | --- | --- | --- | --- |
+| BR-04 | "annual" | \<= 5 | "manager" |  |
+| BR-05 | "annual" | \> 5 | "hr" |  |
+| BR-06 | "sick" |  | "manager" | Sick leave needs no HR step. |
+
 - Step "Check leave entitlement" evaluates decision "Leave approval".
 
 ## 7. Data requirements
@@ -142,33 +159,35 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Fill in leave form (Type: user task; Lane: Employee; Element id: t\_form)
-- **FR-02** Check leave entitlement (Type: business rule task; Lane: HR; Element id: t\_rules)
-- **FR-03** Review request (Type: user task; Lane: Manager; Element id: t\_review)
-- **FR-04** Approved by manager? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
-- **FR-05** More than 5 days? (Type: exclusive gateway; Lane: Manager; Element id: g\_long)
-- **FR-06** Notify employee: rejected (Type: send task; Lane: Manager; Element id: t\_reject\_mgr)
-- **FR-07** Remind manager (Type: send task; Lane: Manager; Element id: t\_remind)
-- **FR-08** Approve long leave (Type: user task; Lane: HR; Element id: t\_hr)
-- **FR-09** Deduct leave balance in HRIS (Type: service task; Lane: HR; Element id: t\_deduct)
-- **FR-10** Approved by HR? (Type: exclusive gateway; Lane: HR; Element id: g\_hr)
-- **FR-11** Confirm leave to employee (Type: send task; Lane: HR; Element id: t\_confirm)
-- **FR-12** Notify employee: rejected by HR (Type: send task; Lane: HR; Element id: t\_reject\_hr)
-- **FR-13** Alert HR: balance not updated (Type: send task; Lane: HR; Element id: t\_alert)
-- **BR-01** Approved by manager? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
-- **BR-02** More than 5 days? (Type: exclusive gateway; Lane: Manager; Element id: g\_long)
-- **BR-03** Approved by HR? (Type: exclusive gateway; Lane: HR; Element id: g\_hr)
-- **UI-01** Fill in leave form (Type: user task; Lane: Employee; Element id: t\_form)
-- **UI-02** Review request (Type: user task; Lane: Manager; Element id: t\_review)
-- **UI-03** Approve long leave (Type: user task; Lane: HR; Element id: t\_hr)
-- **INT-01** Notify employee: rejected (Type: send task; Lane: Manager; Element id: t\_reject\_mgr)
-- **INT-02** Remind manager (Type: send task; Lane: Manager; Element id: t\_remind)
-- **INT-03** Deduct leave balance in HRIS (Type: service task; Lane: HR; Element id: t\_deduct)
-- **INT-04** Confirm leave to employee (Type: send task; Lane: HR; Element id: t\_confirm)
-- **INT-05** Notify employee: rejected by HR (Type: send task; Lane: HR; Element id: t\_reject\_hr)
-- **INT-06** Alert HR: balance not updated (Type: send task; Lane: HR; Element id: t\_alert)
-- **EXC-01** Manager silent for 2 days (Type: boundary event; Lane: Manager; Element id: b\_wait)
-- **EXC-02** HRIS update failed (Type: boundary event; Lane: HR; Element id: b\_fail)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Fill in leave form | user task | Employee | `t_form` |
+| FR-02 | Check leave entitlement | business rule task | HR | `t_rules` |
+| FR-03 | Review request | user task | Manager | `t_review` |
+| FR-04 | Approved by manager? | exclusive gateway | Manager | `g_ok` |
+| FR-05 | More than 5 days? | exclusive gateway | Manager | `g_long` |
+| FR-06 | Notify employee: rejected | send task | Manager | `t_reject_mgr` |
+| FR-07 | Remind manager | send task | Manager | `t_remind` |
+| FR-08 | Approve long leave | user task | HR | `t_hr` |
+| FR-09 | Deduct leave balance in HRIS | service task | HR | `t_deduct` |
+| FR-10 | Approved by HR? | exclusive gateway | HR | `g_hr` |
+| FR-11 | Confirm leave to employee | send task | HR | `t_confirm` |
+| FR-12 | Notify employee: rejected by HR | send task | HR | `t_reject_hr` |
+| FR-13 | Alert HR: balance not updated | send task | HR | `t_alert` |
+| BR-01 | Approved by manager? | exclusive gateway | Manager | `g_ok` |
+| BR-02 | More than 5 days? | exclusive gateway | Manager | `g_long` |
+| BR-03 | Approved by HR? | exclusive gateway | HR | `g_hr` |
+| UI-01 | Fill in leave form | user task | Employee | `t_form` |
+| UI-02 | Review request | user task | Manager | `t_review` |
+| UI-03 | Approve long leave | user task | HR | `t_hr` |
+| INT-01 | Notify employee: rejected | send task | Manager | `t_reject_mgr` |
+| INT-02 | Remind manager | send task | Manager | `t_remind` |
+| INT-03 | Deduct leave balance in HRIS | service task | HR | `t_deduct` |
+| INT-04 | Confirm leave to employee | send task | HR | `t_confirm` |
+| INT-05 | Notify employee: rejected by HR | send task | HR | `t_reject_hr` |
+| INT-06 | Alert HR: balance not updated | send task | HR | `t_alert` |
+| EXC-01 | Manager silent for 2 days | boundary event | Manager | `b_wait` |
+| EXC-02 | HRIS update failed | boundary event | HR | `b_fail` |
 
 ## 12. Engine notes
 

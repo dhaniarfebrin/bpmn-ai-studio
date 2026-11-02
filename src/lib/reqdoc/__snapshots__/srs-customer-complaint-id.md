@@ -95,17 +95,19 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Catat keluhan (Tipe: tugas pengguna; Lane: Layanan pelanggan; ID elemen: t\_log)
-- **FR-02** Bisa diselesaikan langsung? (Tipe: gateway eksklusif; Lane: Layanan pelanggan; ID elemen: g\_quick)
-- **FR-03** Selesaikan bersama pelanggan (Tipe: tugas pengguna; Lane: Layanan pelanggan; ID elemen: t\_solve)
-- **FR-04** Selidiki keluhan (Tipe: tugas pengguna; Lane: Supervisor; ID elemen: t\_investigate)
-- **FR-05** Tutup tiket (Tipe: tugas pengguna; Lane: Layanan pelanggan; ID elemen: t\_close)
-- **FR-06** Keluhan valid? (Tipe: gateway eksklusif; Lane: Supervisor; ID elemen: g\_valid)
-- **FR-07** Perbaiki masalahnya (Tipe: tugas pengguna; Lane: Operasional; ID elemen: t\_fix)
-- **FR-08** Sampaikan hasil ke pelanggan (Tipe: tugas kirim; Lane: Layanan pelanggan; ID elemen: t\_inform)
-- **BR-01** Bisa diselesaikan langsung? (Tipe: gateway eksklusif; Lane: Layanan pelanggan; ID elemen: g\_quick)
-- **BR-02** Keluhan valid? (Tipe: gateway eksklusif; Lane: Supervisor; ID elemen: g\_valid)
-- **INT-01** Sampaikan hasil ke pelanggan (Tipe: tugas kirim; Lane: Layanan pelanggan; ID elemen: t\_inform)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Catat keluhan | tugas pengguna | Layanan pelanggan | `t_log` |
+| FR-02 | Bisa diselesaikan langsung? | gateway eksklusif | Layanan pelanggan | `g_quick` |
+| FR-03 | Selesaikan bersama pelanggan | tugas pengguna | Layanan pelanggan | `t_solve` |
+| FR-04 | Selidiki keluhan | tugas pengguna | Supervisor | `t_investigate` |
+| FR-05 | Tutup tiket | tugas pengguna | Layanan pelanggan | `t_close` |
+| FR-06 | Keluhan valid? | gateway eksklusif | Supervisor | `g_valid` |
+| FR-07 | Perbaiki masalahnya | tugas pengguna | Operasional | `t_fix` |
+| FR-08 | Sampaikan hasil ke pelanggan | tugas kirim | Layanan pelanggan | `t_inform` |
+| BR-01 | Bisa diselesaikan langsung? | gateway eksklusif | Layanan pelanggan | `g_quick` |
+| BR-02 | Keluhan valid? | gateway eksklusif | Supervisor | `g_valid` |
+| INT-01 | Sampaikan hasil ke pelanggan | tugas kirim | Layanan pelanggan | `t_inform` |
 
 ## 12. Catatan engine
 

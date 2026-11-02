@@ -108,23 +108,25 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Isi form cuti (Tipe: tugas pengguna; Lane: Karyawan; ID elemen: t\_form)
-- **FR-02** Tinjau pengajuan (Tipe: tugas pengguna; Lane: Atasan; ID elemen: t\_review)
-- **FR-03** Disetujui atasan? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_ok)
-- **FR-04** Lebih dari 5 hari? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_long)
-- **FR-05** Beri tahu karyawan: ditolak (Tipe: tugas kirim; Lane: Atasan; ID elemen: t\_reject\_mgr)
-- **FR-06** Setujui cuti panjang (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_hr)
-- **FR-07** Potong saldo cuti di HRIS (Tipe: tugas layanan; Lane: HR; ID elemen: t\_deduct)
-- **FR-08** Disetujui HR? (Tipe: gateway eksklusif; Lane: HR; ID elemen: g\_hr)
-- **FR-09** Konfirmasi cuti ke karyawan (Tipe: tugas kirim; Lane: HR; ID elemen: t\_confirm)
-- **FR-10** Beri tahu karyawan: ditolak HR (Tipe: tugas kirim; Lane: HR; ID elemen: t\_reject\_hr)
-- **BR-01** Disetujui atasan? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_ok)
-- **BR-02** Lebih dari 5 hari? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_long)
-- **BR-03** Disetujui HR? (Tipe: gateway eksklusif; Lane: HR; ID elemen: g\_hr)
-- **INT-01** Beri tahu karyawan: ditolak (Tipe: tugas kirim; Lane: Atasan; ID elemen: t\_reject\_mgr)
-- **INT-02** Potong saldo cuti di HRIS (Tipe: tugas layanan; Lane: HR; ID elemen: t\_deduct)
-- **INT-03** Konfirmasi cuti ke karyawan (Tipe: tugas kirim; Lane: HR; ID elemen: t\_confirm)
-- **INT-04** Beri tahu karyawan: ditolak HR (Tipe: tugas kirim; Lane: HR; ID elemen: t\_reject\_hr)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Isi form cuti | tugas pengguna | Karyawan | `t_form` |
+| FR-02 | Tinjau pengajuan | tugas pengguna | Atasan | `t_review` |
+| FR-03 | Disetujui atasan? | gateway eksklusif | Atasan | `g_ok` |
+| FR-04 | Lebih dari 5 hari? | gateway eksklusif | Atasan | `g_long` |
+| FR-05 | Beri tahu karyawan: ditolak | tugas kirim | Atasan | `t_reject_mgr` |
+| FR-06 | Setujui cuti panjang | tugas pengguna | HR | `t_hr` |
+| FR-07 | Potong saldo cuti di HRIS | tugas layanan | HR | `t_deduct` |
+| FR-08 | Disetujui HR? | gateway eksklusif | HR | `g_hr` |
+| FR-09 | Konfirmasi cuti ke karyawan | tugas kirim | HR | `t_confirm` |
+| FR-10 | Beri tahu karyawan: ditolak HR | tugas kirim | HR | `t_reject_hr` |
+| BR-01 | Disetujui atasan? | gateway eksklusif | Atasan | `g_ok` |
+| BR-02 | Lebih dari 5 hari? | gateway eksklusif | Atasan | `g_long` |
+| BR-03 | Disetujui HR? | gateway eksklusif | HR | `g_hr` |
+| INT-01 | Beri tahu karyawan: ditolak | tugas kirim | Atasan | `t_reject_mgr` |
+| INT-02 | Potong saldo cuti di HRIS | tugas layanan | HR | `t_deduct` |
+| INT-03 | Konfirmasi cuti ke karyawan | tugas kirim | HR | `t_confirm` |
+| INT-04 | Beri tahu karyawan: ditolak HR | tugas kirim | HR | `t_reject_hr` |
 
 ## 12. Catatan engine
 

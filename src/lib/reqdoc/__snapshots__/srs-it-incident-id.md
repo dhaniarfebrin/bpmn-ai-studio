@@ -86,16 +86,18 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Laporkan masalah (Tipe: tugas pengguna; Lane: Pengguna; ID elemen: t\_report)
-- **FR-02** Catat dan periksa tiket (Tipe: tugas pengguna; Lane: Helpdesk; ID elemen: t\_triage)
-- **FR-03** Mendesak? (Tipe: gateway eksklusif; Lane: Helpdesk; ID elemen: g\_urgent)
-- **FR-04** Perbaiki masalahnya (Tipe: tugas pengguna; Lane: Teknisi; ID elemen: t\_fix)
-- **FR-05** Selesaikan dengan langkah standar (Tipe: tugas pengguna; Lane: Helpdesk; ID elemen: t\_solve)
-- **FR-06** Beri tahu pengguna: sudah teratasi (Tipe: tugas kirim; Lane: Helpdesk; ID elemen: t\_notify)
-- **FR-07** Tutup tiket (Tipe: tugas pengguna; Lane: Helpdesk; ID elemen: t\_close)
-- **BR-01** Mendesak? (Tipe: gateway eksklusif; Lane: Helpdesk; ID elemen: g\_urgent)
-- **INT-01** Beri tahu pengguna: sudah teratasi (Tipe: tugas kirim; Lane: Helpdesk; ID elemen: t\_notify)
-- **EXC-01** Belum selesai dalam 4 jam (Tipe: boundary event; Lane: Helpdesk; ID elemen: b\_timer)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Laporkan masalah | tugas pengguna | Pengguna | `t_report` |
+| FR-02 | Catat dan periksa tiket | tugas pengguna | Helpdesk | `t_triage` |
+| FR-03 | Mendesak? | gateway eksklusif | Helpdesk | `g_urgent` |
+| FR-04 | Perbaiki masalahnya | tugas pengguna | Teknisi | `t_fix` |
+| FR-05 | Selesaikan dengan langkah standar | tugas pengguna | Helpdesk | `t_solve` |
+| FR-06 | Beri tahu pengguna: sudah teratasi | tugas kirim | Helpdesk | `t_notify` |
+| FR-07 | Tutup tiket | tugas pengguna | Helpdesk | `t_close` |
+| BR-01 | Mendesak? | gateway eksklusif | Helpdesk | `g_urgent` |
+| INT-01 | Beri tahu pengguna: sudah teratasi | tugas kirim | Helpdesk | `t_notify` |
+| EXC-01 | Belum selesai dalam 4 jam | boundary event | Helpdesk | `b_timer` |
 
 ## 12. Catatan engine
 

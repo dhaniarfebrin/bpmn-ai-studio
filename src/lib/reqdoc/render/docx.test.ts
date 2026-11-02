@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import type { RuleTable } from '../derive/rules';
-import type { ScreenTable } from '../derive/forms';
 import type { DocItem, DocModel, DocSection } from '../model';
 import { pngSize, renderDocx } from './docx';
 
@@ -77,48 +75,6 @@ async function unpack(blob: Blob) {
   return { files, xml, paragraphs, text: paragraphs.join('\n') };
 }
 
-const screen: ScreenTable = {
-  reqId: 'UI-01',
-  taskId: 'Task_1',
-  title: 'Leave form',
-  taskName: 'Fill in request',
-  rows: [
-    {
-      key: 'days',
-      label: 'Days',
-      type: 'Number',
-      required: 'required',
-      validation: 'at least 1',
-      showWhen: '',
-      note: '',
-      status: 'ok',
-    },
-    {
-      key: 'kind',
-      label: 'Kind',
-      type: 'Choice',
-      required: 'optional',
-      validation: '',
-      showWhen: '',
-      note: '',
-      status: 'confirm',
-    },
-  ],
-};
-
-const rule: RuleTable = {
-  decisionId: 'Decision_1',
-  name: 'Approver',
-  hitPolicy: 'UNIQUE',
-  inputs: ['Days'],
-  outputs: ['Approver'],
-  rows: [
-    { reqId: 'BR-02', when: ['> 5'], then: ['Director'] },
-    { reqId: 'BR-03', when: ['<= 5'], then: [], note: 'Check' },
-  ],
-  usedBy: [],
-};
-
 describe('renderDocx', () => {
   it('writes a valid zip with the title page, info table and approvals table', async () => {
     const { files, text } = await unpack(await renderDocx(model([section('info', [])])));
@@ -185,48 +141,65 @@ describe('renderDocx', () => {
     expect(text).not.toContain('Generated line.');
   });
 
-  it('renders screen and rule tables under their lines and drops the repeated lines', async () => {
-    const functional = section('functional', [
-      item('Screen "Leave form" (step Fill in request).', { reqId: 'UI-01', refs: ['Task_1'] }),
-      item('Days: Number, required.', { refs: ['Task_1', 'days'] }),
-      item('Kind: Choice, optional.', { refs: ['Task_1', 'kind'], status: 'confirm' }),
-    ]);
-    const rules = section('rules', [
-      item('Approver: exactly one rule can match.', { refs: ['Decision_1'] }),
-      item('When Days > 5, then Approver is Director.', {
-        reqId: 'BR-02',
-        refs: ['Decision_1', 'r1'],
-      }),
-      item('When Days <= 5.', { reqId: 'BR-03', refs: ['Decision_1', 'r2'], status: 'confirm' }),
-      item('Closing line.'),
-    ]);
-    const { xml, paragraphs, text } = await unpack(
-      await renderDocx(model([functional, rules]), { screens: [screen], rules: [rule] })
+  it('renders the tables of a section between its lines, a row to confirm is marked', async () => {
+    const functional = section(
+      'functional',
+      [item('Screen "Leave form".', { reqId: 'UI-01' }), item('Closing line.')],
+      {
+        tables: [
+          {
+            after: 1,
+            head: ['Field', 'Type', 'Validation'],
+            rows: [
+              { cells: ['Days', 'Number', 'at least 1'], status: 'ok' },
+              { cells: ['Kind', 'Choice', ''], status: 'confirm' },
+            ],
+          },
+        ],
+      }
     );
+    const { xml, paragraphs, text } = await unpack(await renderDocx(model([functional])));
     expect(xml).toContain('<w:tbl>');
-    for (const w of ['Field', 'Validation', 'Shown when', 'at least 1', 'Choice'])
-      expect(text).toContain(w);
-    for (const w of ['Rule', 'BR-02', '> 5', 'Director', '<= 5', 'Check'])
-      expect(text).toContain(w);
-    // Field and rule lines are not printed twice.
-    expect(text).not.toContain('Days: Number, required.');
-    expect(text).not.toContain('When Days > 5');
-    // The confirm status of a dropped line follows into its table row.
-    expect(paragraphs.filter((p) => p.includes('[to confirm]')).length).toBe(2);
-    // Order: header line, then the table, then the closing line.
-    expect(text.indexOf('exactly one rule')).toBeLessThan(text.indexOf('BR-02'));
-    expect(text.indexOf('BR-03')).toBeLessThan(text.indexOf('Closing line.'));
+    for (const w of ['Field', 'Validation', 'at least 1', 'Choice']) expect(text).toContain(w);
+    expect(paragraphs.filter((p) => p.includes('[to confirm]')).length).toBe(1);
+    // Order: the line, then the table, then the closing line.
+    expect(text.indexOf('Leave form')).toBeLessThan(text.indexOf('Days'));
+    expect(text.indexOf('Kind')).toBeLessThan(text.indexOf('Closing line.'));
   });
 
-  it('keeps every line when no tables are passed', async () => {
+  it('prints the tables of a section that has no lines', async () => {
     const { text } = await unpack(
       await renderDocx(
         model([
-          section('functional', [item('Days: Number, required.', { refs: ['Task_1', 'days'] })]),
+          section('traceability', [], {
+            tables: [
+              {
+                after: 0,
+                head: ['Requirement', 'Element'],
+                rows: [{ cells: ['FR-01', 'Fill in leave form'], status: 'ok' }],
+              },
+            ],
+          }),
         ])
       )
     );
-    expect(text).toContain('Days: Number, required.');
+    expect(text).toContain('FR-01');
+    expect(text).not.toContain('none');
+  });
+
+  it('prints an edited section as its text, without the tables', async () => {
+    const { text } = await unpack(
+      await renderDocx(
+        model([
+          section('rules', [item('Generated.')], {
+            tables: [{ after: 1, head: ['Rule'], rows: [{ cells: ['BR-01'], status: 'ok' }] }],
+            override: { text: 'My rules.', baseHash: 'h' },
+          }),
+        ])
+      )
+    );
+    expect(text).toContain('My rules.');
+    expect(text).not.toContain('BR-01');
   });
 
   it('embeds the diagram PNG in its own section, landscape for a wide picture', async () => {

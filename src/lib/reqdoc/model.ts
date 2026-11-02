@@ -80,6 +80,24 @@ export interface SectionOverride {
   baseHash: string;
 }
 
+export interface DocTableRow {
+  cells: string[];
+  /** `confirm` when the fact in this row is to confirm. */
+  status: ItemStatus;
+  /** Diagram element ids this row comes from (opaque refs). */
+  refs?: string[];
+}
+
+/** A table inside a section: a screen's fields, a decision table or the traceability matrix. */
+export interface DocTable {
+  /** The table prints after the first `after` items of the section (0: before the first item). */
+  after: number;
+  head: string[];
+  rows: DocTableRow[];
+  /** Columns that hold ids and print as code. */
+  code?: number[];
+}
+
 export interface DocSection {
   id: SectionId;
   /** Key of the heading in the text tables (`templates/text.en.ts`). */
@@ -87,6 +105,8 @@ export interface DocSection {
   kind: SectionKind;
   enabled: boolean;
   items: DocItem[];
+  /** Tables of the section. A line that a table row says again is not in `items`. */
+  tables?: DocTable[];
   /** FNV-1a of the input slice this section was derived from. */
   hash: string;
   override?: SectionOverride;

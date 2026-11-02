@@ -24,6 +24,14 @@ export const BUILD_EN = {
   'overall.assumptions': 'Assumptions and dependencies are to confirm.',
   'diagram.note': 'The diagram of "{name}" is included as a picture in the Word and PDF export.',
   'empty.section': 'Nothing is modelled for this section yet.',
+  'table.field': 'Field',
+  'table.type': 'Type',
+  'table.required': 'Required',
+  'table.validation': 'Validation',
+  'table.showWhen': 'Shown when',
+  'table.notes': 'Notes',
+  'table.rule': 'Rule',
+  'table.note': 'Note',
 } as const;
 
 export type BuildTextKey = keyof typeof BUILD_EN;
@@ -48,4 +56,12 @@ export const BUILD_ID: Record<BuildTextKey, string> = {
   'overall.assumptions': 'Asumsi dan ketergantungan perlu dikonfirmasi.',
   'diagram.note': 'Diagram "{name}" disertakan sebagai gambar pada ekspor Word dan PDF.',
   'empty.section': 'Belum ada yang dimodelkan untuk bagian ini.',
+  'table.field': 'Isian',
+  'table.type': 'Tipe',
+  'table.required': 'Wajib',
+  'table.validation': 'Validasi',
+  'table.showWhen': 'Ditampilkan jika',
+  'table.notes': 'Catatan',
+  'table.rule': 'Aturan',
+  'table.note': 'Catatan',
 };

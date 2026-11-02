@@ -74,9 +74,13 @@
 - **BR-02** Keputusan "More than 5 days?": tepat satu dari jalur berikut yang diambil. Yes (days \> 5) menuju "Approve long leave"; No (bawaan) menuju "Deduct leave balance in HRIS".
 - **BR-03** [?] Keputusan "Approved by HR?": tepat satu dari jalur berikut yang diambil. Yes menuju "Deduct leave balance in HRIS"; No (bawaan) menuju "Notify employee: rejected by HR". Kondisi belum ditentukan untuk: Yes.
 - Tabel keputusan "Leave approval": tepat satu aturan yang cocok. Masukan: Leave type, Days. Keluaran: Route. Juga membutuhkan: Days. Dipakai oleh: Check leave entitlement.
-- **BR-04** Jika Leave type: "annual"; Days: \<= 5, maka Route: "manager".
-- **BR-05** Jika Leave type: "annual"; Days: \> 5, maka Route: "hr".
-- **BR-06** Jika Leave type: "sick", maka Route: "manager". Catatan: Sick leave needs no HR step..
+
+| Aturan | Leave type | Days | Route | Catatan |
+| --- | --- | --- | --- | --- |
+| BR-04 | "annual" | \<= 5 | "manager" |  |
+| BR-05 | "annual" | \> 5 | "hr" |  |
+| BR-06 | "sick" |  | "manager" | Sick leave needs no HR step. |
+
 - Langkah "Check leave entitlement" mengevaluasi keputusan "Leave approval".
 
 ## 9. Notifikasi dan integrasi

@@ -170,4 +170,48 @@ describe('renderMarkdown', () => {
     const md = renderMarkdown(doc([section('users', [item('A')])], { lang: 'id' }));
     expect(md).toContain('## 1. Pengguna dan peran');
   });
+
+  it('draws a table between the lines, escapes cells, marks a row to confirm, prints ids as code', () => {
+    const md = renderMarkdown(
+      doc([
+        section('traceability', [item('Before.'), item('After.')], {
+          tables: [
+            {
+              after: 1,
+              head: ['Requirement', 'Element', 'Element id'],
+              code: [2],
+              rows: [
+                { cells: ['FR-01', 'A | B <i>', 't_form'], status: 'ok' },
+                { cells: ['FR-02', 'Line\none', 'we`ird|id'], status: 'confirm' },
+              ],
+            },
+          ],
+        }),
+      ])
+    );
+    expect(md).toContain(
+      [
+        '- Before.',
+        '',
+        '| Requirement | Element | Element id |',
+        '| --- | --- | --- |',
+        '| FR-01 | A \\| B \\<i\\> | `t_form` |',
+        '| FR-02 [?] | Line one | ``we`ird\\|id`` |',
+        '',
+        '- After.',
+      ].join('\n')
+    );
+  });
+
+  it('prints a section that has only tables, and an edited section without them', () => {
+    const tables = [
+      { after: 0, head: ['Rule'], rows: [{ cells: ['BR-01'], status: 'ok' as const }] },
+    ];
+    expect(renderMarkdown(doc([section('rules', [], { tables })]))).toContain('| BR-01 |');
+    const edited = renderMarkdown(
+      doc([section('rules', [], { tables, override: { text: 'Mine.', baseHash: 'h' } })])
+    );
+    expect(edited).toContain('Mine.');
+    expect(edited).not.toContain('BR-01');
+  });
 });

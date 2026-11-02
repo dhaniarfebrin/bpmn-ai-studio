@@ -90,15 +90,17 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Siapkan kontrak dan berkas karyawan (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_contract)
-- **FR-02** Siapkan meja dan kartu akses (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_desk)
-- **FR-03** Siapkan laptop dan akun (Tipe: tugas pengguna; Lane: IT; ID elemen: t\_it)
-- **FR-04** Siapkan rencana kerja 30 hari (Tipe: tugas pengguna; Lane: Atasan; ID elemen: t\_plan)
-- **FR-05** Adakan orientasi hari pertama (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_orient)
-- **FR-06** Evaluasi setelah 30 hari (Tipe: tugas pengguna; Lane: Atasan; ID elemen: t\_checkin)
-- **FR-07** Sudah beradaptasi dengan baik? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_ok)
-- **FR-08** Sepakati pendampingan tambahan (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_support)
-- **BR-01** Sudah beradaptasi dengan baik? (Tipe: gateway eksklusif; Lane: Atasan; ID elemen: g\_ok)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Siapkan kontrak dan berkas karyawan | tugas pengguna | HR | `t_contract` |
+| FR-02 | Siapkan meja dan kartu akses | tugas pengguna | HR | `t_desk` |
+| FR-03 | Siapkan laptop dan akun | tugas pengguna | IT | `t_it` |
+| FR-04 | Siapkan rencana kerja 30 hari | tugas pengguna | Atasan | `t_plan` |
+| FR-05 | Adakan orientasi hari pertama | tugas pengguna | HR | `t_orient` |
+| FR-06 | Evaluasi setelah 30 hari | tugas pengguna | Atasan | `t_checkin` |
+| FR-07 | Sudah beradaptasi dengan baik? | gateway eksklusif | Atasan | `g_ok` |
+| FR-08 | Sepakati pendampingan tambahan | tugas pengguna | HR | `t_support` |
+| BR-01 | Sudah beradaptasi dengan baik? | gateway eksklusif | Atasan | `g_ok` |
 
 ## 12. Catatan engine
 

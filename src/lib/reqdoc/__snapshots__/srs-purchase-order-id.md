@@ -100,23 +100,25 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Buat permintaan pembelian (Tipe: tugas pengguna; Lane: Pemohon; ID elemen: t\_request)
-- **FR-02** Kirim barang dan tagihan (Tipe: tugas kirim; Lane: Penjualan; ID elemen: s\_ship)
-- **FR-03** Periksa permintaan dan pilih pemasok (Tipe: tugas pengguna; Lane: Pengadaan; ID elemen: t\_choose)
-- **FR-04** Periksa anggaran (Tipe: tugas pengguna; Lane: Keuangan; ID elemen: t\_budget)
-- **FR-05** Anggaran tersedia? (Tipe: gateway eksklusif; Lane: Keuangan; ID elemen: g\_budget)
-- **FR-06** Kirim pesanan ke pemasok (Tipe: tugas kirim; Lane: Pengadaan; ID elemen: t\_po)
-- **FR-07** Beri tahu pemohon: ditolak (Tipe: tugas kirim; Lane: Keuangan; ID elemen: t\_reject)
-- **FR-08** Terima barang dan tagihan (Tipe: tugas terima; Lane: Pengadaan; ID elemen: t\_receive)
-- **FR-09** Bayar pemasok (Tipe: tugas pengguna; Lane: Keuangan; ID elemen: t\_pay)
-- **BR-01** Anggaran tersedia? (Tipe: gateway eksklusif; Lane: Keuangan; ID elemen: g\_budget)
-- **INT-01** Pesanan diterima (Tipe: start event; Lane: Penjualan; ID elemen: s\_start)
-- **INT-02** Kirim barang dan tagihan (Tipe: tugas kirim; Lane: Penjualan; ID elemen: s\_ship)
-- **INT-03** Kirim pesanan ke pemasok (Tipe: tugas kirim; Lane: Pengadaan; ID elemen: t\_po)
-- **INT-04** Beri tahu pemohon: ditolak (Tipe: tugas kirim; Lane: Keuangan; ID elemen: t\_reject)
-- **INT-05** Terima barang dan tagihan (Tipe: tugas terima; Lane: Pengadaan; ID elemen: t\_receive)
-- **INT-06** Kirim pesanan ke pemasok (Tipe: tugas kirim; Lane: Pengadaan; ID elemen: t\_po)
-- **INT-07** Kirim barang dan tagihan (Tipe: tugas kirim; Lane: Penjualan; ID elemen: s\_ship)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Buat permintaan pembelian | tugas pengguna | Pemohon | `t_request` |
+| FR-02 | Kirim barang dan tagihan | tugas kirim | Penjualan | `s_ship` |
+| FR-03 | Periksa permintaan dan pilih pemasok | tugas pengguna | Pengadaan | `t_choose` |
+| FR-04 | Periksa anggaran | tugas pengguna | Keuangan | `t_budget` |
+| FR-05 | Anggaran tersedia? | gateway eksklusif | Keuangan | `g_budget` |
+| FR-06 | Kirim pesanan ke pemasok | tugas kirim | Pengadaan | `t_po` |
+| FR-07 | Beri tahu pemohon: ditolak | tugas kirim | Keuangan | `t_reject` |
+| FR-08 | Terima barang dan tagihan | tugas terima | Pengadaan | `t_receive` |
+| FR-09 | Bayar pemasok | tugas pengguna | Keuangan | `t_pay` |
+| BR-01 | Anggaran tersedia? | gateway eksklusif | Keuangan | `g_budget` |
+| INT-01 | Pesanan diterima | start event | Penjualan | `s_start` |
+| INT-02 | Kirim barang dan tagihan | tugas kirim | Penjualan | `s_ship` |
+| INT-03 | Kirim pesanan ke pemasok | tugas kirim | Pengadaan | `t_po` |
+| INT-04 | Beri tahu pemohon: ditolak | tugas kirim | Keuangan | `t_reject` |
+| INT-05 | Terima barang dan tagihan | tugas terima | Pengadaan | `t_receive` |
+| INT-06 | Kirim pesanan ke pemasok | tugas kirim | Pengadaan | `t_po` |
+| INT-07 | Kirim barang dan tagihan | tugas kirim | Penjualan | `s_ship` |
 
 ## 12. Catatan engine
 

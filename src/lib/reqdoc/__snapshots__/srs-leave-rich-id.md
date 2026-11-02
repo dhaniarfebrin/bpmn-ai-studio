@@ -40,19 +40,32 @@
 
 - **UI-01** Layar "Leave request" untuk langkah "Fill in leave form", dikerjakan oleh Employee.
   - Tentang: Tell us when you will be away.
-  - Employee name: Teks singkat, wajib diisi; minimal 2 karakter; maksimal 80 karakter.
-  - Leave type: Dropdown, wajib diisi; pilihan: Annual, Sick.
-  - Start date: Tanggal, wajib diisi; tidak sebelum besok.
-  - Days: Angka, wajib diisi; minimal 1; maksimal 30.
-  - Reason: Paragraf, opsional; tampil hanya jika "Leave type" adalah "Annual".
+
+| Isian | Tipe | Wajib | Validasi | Ditampilkan jika | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| Employee name | Teks singkat | wajib diisi | minimal 2 karakter; maksimal 80 karakter |  |  |
+| Leave type | Dropdown | wajib diisi |  |  | pilihan: Annual, Sick |
+| Start date | Tanggal | wajib diisi | tidak sebelum besok |  |  |
+| Days | Angka | wajib diisi | minimal 1; maksimal 30 |  |  |
+| Reason | Paragraf | opsional |  | tampil hanya jika "Leave type" adalah "Annual" |  |
+
 - **UI-02** Layar "Review leave request" untuk langkah "Review request", dikerjakan oleh Manager.
-  - Employee name: Ditampilkan dari langkah sebelumnya (dari langkah "Fill in leave form").
-  - Days: Ditampilkan dari langkah sebelumnya (dari langkah "Fill in leave form").
-  - Decision: Satu pilihan, wajib diisi; pilihan: Approve, Reject.
-  - Comment: Paragraf, opsional; maksimal 500 karakter.
+
+| Isian | Tipe | Wajib | Validasi | Ditampilkan jika | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| Employee name | Ditampilkan dari langkah sebelumnya |  |  |  | dari langkah "Fill in leave form" |
+| Days | Ditampilkan dari langkah sebelumnya |  |  |  | dari langkah "Fill in leave form" |
+| Decision | Satu pilihan | wajib diisi |  |  | pilihan: Approve, Reject |
+| Comment | Paragraf | opsional | maksimal 500 karakter |  |  |
+
 - **UI-03** Layar "Approve long leave" untuk langkah "Approve long leave", dikerjakan oleh HR.
-  - HR decision: Dropdown, wajib diisi; pilihan: Approve, Reject.
-  - Remarks: Paragraf, opsional.
+
+| Isian | Tipe | Wajib | Validasi | Ditampilkan jika | Catatan |
+| --- | --- | --- | --- | --- | --- |
+| Days | Ditampilkan dari langkah sebelumnya |  |  |  | dari langkah "Fill in leave form" |
+| HR decision | Dropdown | wajib diisi |  |  | pilihan: Approve, Reject |
+| Remarks | Paragraf | opsional |  |  |  |
+
 - **INT-01** Langkah "Notify employee: rejected" mengirim pesan melalui Email.
 - **INT-02** Langkah "Remind manager" mengirim pesan melalui Email.
 - **INT-03** Langkah otomatis "Deduct leave balance in HRIS" memakai sistem HRIS.
@@ -82,9 +95,13 @@
 - **BR-02** Keputusan "More than 5 days?": tepat satu dari jalur berikut yang diambil. Yes (days \> 5) menuju "Approve long leave"; No (bawaan) menuju "Deduct leave balance in HRIS".
 - **BR-03** [?] Keputusan "Approved by HR?": tepat satu dari jalur berikut yang diambil. Yes menuju "Deduct leave balance in HRIS"; No (bawaan) menuju "Notify employee: rejected by HR". Kondisi belum ditentukan untuk: Yes.
 - Tabel keputusan "Leave approval": tepat satu aturan yang cocok. Masukan: Leave type, Days. Keluaran: Route. Juga membutuhkan: Days. Dipakai oleh: Check leave entitlement.
-- **BR-04** Jika Leave type: "annual"; Days: \<= 5, maka Route: "manager".
-- **BR-05** Jika Leave type: "annual"; Days: \> 5, maka Route: "hr".
-- **BR-06** Jika Leave type: "sick", maka Route: "manager". Catatan: Sick leave needs no HR step..
+
+| Aturan | Leave type | Days | Route | Catatan |
+| --- | --- | --- | --- | --- |
+| BR-04 | "annual" | \<= 5 | "manager" |  |
+| BR-05 | "annual" | \> 5 | "hr" |  |
+| BR-06 | "sick" |  | "manager" | Sick leave needs no HR step. |
+
 - Langkah "Check leave entitlement" mengevaluasi keputusan "Leave approval".
 
 ## 7. Kebutuhan data
@@ -142,33 +159,35 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Fill in leave form (Tipe: tugas pengguna; Lane: Employee; ID elemen: t\_form)
-- **FR-02** Check leave entitlement (Tipe: tugas aturan bisnis; Lane: HR; ID elemen: t\_rules)
-- **FR-03** Review request (Tipe: tugas pengguna; Lane: Manager; ID elemen: t\_review)
-- **FR-04** Approved by manager? (Tipe: gateway eksklusif; Lane: Manager; ID elemen: g\_ok)
-- **FR-05** More than 5 days? (Tipe: gateway eksklusif; Lane: Manager; ID elemen: g\_long)
-- **FR-06** Notify employee: rejected (Tipe: tugas kirim; Lane: Manager; ID elemen: t\_reject\_mgr)
-- **FR-07** Remind manager (Tipe: tugas kirim; Lane: Manager; ID elemen: t\_remind)
-- **FR-08** Approve long leave (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_hr)
-- **FR-09** Deduct leave balance in HRIS (Tipe: tugas layanan; Lane: HR; ID elemen: t\_deduct)
-- **FR-10** Approved by HR? (Tipe: gateway eksklusif; Lane: HR; ID elemen: g\_hr)
-- **FR-11** Confirm leave to employee (Tipe: tugas kirim; Lane: HR; ID elemen: t\_confirm)
-- **FR-12** Notify employee: rejected by HR (Tipe: tugas kirim; Lane: HR; ID elemen: t\_reject\_hr)
-- **FR-13** Alert HR: balance not updated (Tipe: tugas kirim; Lane: HR; ID elemen: t\_alert)
-- **BR-01** Approved by manager? (Tipe: gateway eksklusif; Lane: Manager; ID elemen: g\_ok)
-- **BR-02** More than 5 days? (Tipe: gateway eksklusif; Lane: Manager; ID elemen: g\_long)
-- **BR-03** Approved by HR? (Tipe: gateway eksklusif; Lane: HR; ID elemen: g\_hr)
-- **UI-01** Fill in leave form (Tipe: tugas pengguna; Lane: Employee; ID elemen: t\_form)
-- **UI-02** Review request (Tipe: tugas pengguna; Lane: Manager; ID elemen: t\_review)
-- **UI-03** Approve long leave (Tipe: tugas pengguna; Lane: HR; ID elemen: t\_hr)
-- **INT-01** Notify employee: rejected (Tipe: tugas kirim; Lane: Manager; ID elemen: t\_reject\_mgr)
-- **INT-02** Remind manager (Tipe: tugas kirim; Lane: Manager; ID elemen: t\_remind)
-- **INT-03** Deduct leave balance in HRIS (Tipe: tugas layanan; Lane: HR; ID elemen: t\_deduct)
-- **INT-04** Confirm leave to employee (Tipe: tugas kirim; Lane: HR; ID elemen: t\_confirm)
-- **INT-05** Notify employee: rejected by HR (Tipe: tugas kirim; Lane: HR; ID elemen: t\_reject\_hr)
-- **INT-06** Alert HR: balance not updated (Tipe: tugas kirim; Lane: HR; ID elemen: t\_alert)
-- **EXC-01** Manager silent for 2 days (Tipe: boundary event; Lane: Manager; ID elemen: b\_wait)
-- **EXC-02** HRIS update failed (Tipe: boundary event; Lane: HR; ID elemen: b\_fail)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Fill in leave form | tugas pengguna | Employee | `t_form` |
+| FR-02 | Check leave entitlement | tugas aturan bisnis | HR | `t_rules` |
+| FR-03 | Review request | tugas pengguna | Manager | `t_review` |
+| FR-04 | Approved by manager? | gateway eksklusif | Manager | `g_ok` |
+| FR-05 | More than 5 days? | gateway eksklusif | Manager | `g_long` |
+| FR-06 | Notify employee: rejected | tugas kirim | Manager | `t_reject_mgr` |
+| FR-07 | Remind manager | tugas kirim | Manager | `t_remind` |
+| FR-08 | Approve long leave | tugas pengguna | HR | `t_hr` |
+| FR-09 | Deduct leave balance in HRIS | tugas layanan | HR | `t_deduct` |
+| FR-10 | Approved by HR? | gateway eksklusif | HR | `g_hr` |
+| FR-11 | Confirm leave to employee | tugas kirim | HR | `t_confirm` |
+| FR-12 | Notify employee: rejected by HR | tugas kirim | HR | `t_reject_hr` |
+| FR-13 | Alert HR: balance not updated | tugas kirim | HR | `t_alert` |
+| BR-01 | Approved by manager? | gateway eksklusif | Manager | `g_ok` |
+| BR-02 | More than 5 days? | gateway eksklusif | Manager | `g_long` |
+| BR-03 | Approved by HR? | gateway eksklusif | HR | `g_hr` |
+| UI-01 | Fill in leave form | tugas pengguna | Employee | `t_form` |
+| UI-02 | Review request | tugas pengguna | Manager | `t_review` |
+| UI-03 | Approve long leave | tugas pengguna | HR | `t_hr` |
+| INT-01 | Notify employee: rejected | tugas kirim | Manager | `t_reject_mgr` |
+| INT-02 | Remind manager | tugas kirim | Manager | `t_remind` |
+| INT-03 | Deduct leave balance in HRIS | tugas layanan | HR | `t_deduct` |
+| INT-04 | Confirm leave to employee | tugas kirim | HR | `t_confirm` |
+| INT-05 | Notify employee: rejected by HR | tugas kirim | HR | `t_reject_hr` |
+| INT-06 | Alert HR: balance not updated | tugas kirim | HR | `t_alert` |
+| EXC-01 | Manager silent for 2 days | boundary event | Manager | `b_wait` |
+| EXC-02 | HRIS update failed | boundary event | HR | `b_fail` |
 
 ## 12. Catatan engine
 

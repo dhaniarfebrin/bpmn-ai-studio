@@ -100,23 +100,25 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Create purchase request (Type: user task; Lane: Requester; Element id: t\_request)
-- **FR-02** Deliver goods and send invoice (Type: send task; Lane: Sales; Element id: s\_ship)
-- **FR-03** Check request and pick supplier (Type: user task; Lane: Procurement; Element id: t\_choose)
-- **FR-04** Check budget (Type: user task; Lane: Finance; Element id: t\_budget)
-- **FR-05** Budget available? (Type: exclusive gateway; Lane: Finance; Element id: g\_budget)
-- **FR-06** Send purchase order (Type: send task; Lane: Procurement; Element id: t\_po)
-- **FR-07** Notify requester: rejected (Type: send task; Lane: Finance; Element id: t\_reject)
-- **FR-08** Receive goods and invoice (Type: receive task; Lane: Procurement; Element id: t\_receive)
-- **FR-09** Pay the supplier (Type: user task; Lane: Finance; Element id: t\_pay)
-- **BR-01** Budget available? (Type: exclusive gateway; Lane: Finance; Element id: g\_budget)
-- **INT-01** Order received (Type: start event; Lane: Sales; Element id: s\_start)
-- **INT-02** Deliver goods and send invoice (Type: send task; Lane: Sales; Element id: s\_ship)
-- **INT-03** Send purchase order (Type: send task; Lane: Procurement; Element id: t\_po)
-- **INT-04** Notify requester: rejected (Type: send task; Lane: Finance; Element id: t\_reject)
-- **INT-05** Receive goods and invoice (Type: receive task; Lane: Procurement; Element id: t\_receive)
-- **INT-06** Send purchase order (Type: send task; Lane: Procurement; Element id: t\_po)
-- **INT-07** Deliver goods and send invoice (Type: send task; Lane: Sales; Element id: s\_ship)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Create purchase request | user task | Requester | `t_request` |
+| FR-02 | Deliver goods and send invoice | send task | Sales | `s_ship` |
+| FR-03 | Check request and pick supplier | user task | Procurement | `t_choose` |
+| FR-04 | Check budget | user task | Finance | `t_budget` |
+| FR-05 | Budget available? | exclusive gateway | Finance | `g_budget` |
+| FR-06 | Send purchase order | send task | Procurement | `t_po` |
+| FR-07 | Notify requester: rejected | send task | Finance | `t_reject` |
+| FR-08 | Receive goods and invoice | receive task | Procurement | `t_receive` |
+| FR-09 | Pay the supplier | user task | Finance | `t_pay` |
+| BR-01 | Budget available? | exclusive gateway | Finance | `g_budget` |
+| INT-01 | Order received | start event | Sales | `s_start` |
+| INT-02 | Deliver goods and send invoice | send task | Sales | `s_ship` |
+| INT-03 | Send purchase order | send task | Procurement | `t_po` |
+| INT-04 | Notify requester: rejected | send task | Finance | `t_reject` |
+| INT-05 | Receive goods and invoice | receive task | Procurement | `t_receive` |
+| INT-06 | Send purchase order | send task | Procurement | `t_po` |
+| INT-07 | Deliver goods and send invoice | send task | Sales | `s_ship` |
 
 ## 12. Engine notes
 

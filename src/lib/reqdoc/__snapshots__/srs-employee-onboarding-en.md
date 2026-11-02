@@ -90,15 +90,17 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Prepare contract and employee file (Type: user task; Lane: HR; Element id: t\_contract)
-- **FR-02** Arrange desk and access card (Type: user task; Lane: HR; Element id: t\_desk)
-- **FR-03** Set up laptop and accounts (Type: user task; Lane: IT; Element id: t\_it)
-- **FR-04** Prepare the 30-day work plan (Type: user task; Lane: Manager; Element id: t\_plan)
-- **FR-05** Run first-day orientation (Type: user task; Lane: HR; Element id: t\_orient)
-- **FR-06** Check in after 30 days (Type: user task; Lane: Manager; Element id: t\_checkin)
-- **FR-07** Settled in well? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
-- **FR-08** Agree on extra support (Type: user task; Lane: HR; Element id: t\_support)
-- **BR-01** Settled in well? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Prepare contract and employee file | user task | HR | `t_contract` |
+| FR-02 | Arrange desk and access card | user task | HR | `t_desk` |
+| FR-03 | Set up laptop and accounts | user task | IT | `t_it` |
+| FR-04 | Prepare the 30-day work plan | user task | Manager | `t_plan` |
+| FR-05 | Run first-day orientation | user task | HR | `t_orient` |
+| FR-06 | Check in after 30 days | user task | Manager | `t_checkin` |
+| FR-07 | Settled in well? | exclusive gateway | Manager | `g_ok` |
+| FR-08 | Agree on extra support | user task | HR | `t_support` |
+| BR-01 | Settled in well? | exclusive gateway | Manager | `g_ok` |
 
 ## 12. Engine notes
 

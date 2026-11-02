@@ -194,9 +194,9 @@ describe('decision tables', () => {
         inputs: ['Leave type', 'days'],
         outputs: ['Approver'],
         rows: [
-          { reqId: 'BR-01', when: ['Leave type: "annual"', 'days: > 5'], then: ['Approver: "HR"'] },
-          { reqId: 'BR-02', when: ['days: <= 5'], then: ['Approver: "Manager"'], note: 'short leave' },
-          { reqId: 'BR-03', when: [], then: [] },
+          { reqId: 'BR-01', when: ['"annual"', '> 5'], then: ['"HR"'] },
+          { reqId: 'BR-02', when: ['', '<= 5'], then: ['"Manager"'], note: 'short leave' },
+          { reqId: 'BR-03', when: ['', ''], then: [''] },
         ],
         usedBy: ['Decide approver'],
       },

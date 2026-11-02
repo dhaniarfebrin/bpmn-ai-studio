@@ -95,17 +95,19 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Log the complaint (Type: user task; Lane: Customer service; Element id: t\_log)
-- **FR-02** Can it be solved on the spot? (Type: exclusive gateway; Lane: Customer service; Element id: g\_quick)
-- **FR-03** Solve it with the customer (Type: user task; Lane: Customer service; Element id: t\_solve)
-- **FR-04** Investigate the complaint (Type: user task; Lane: Supervisor; Element id: t\_investigate)
-- **FR-05** Close the ticket (Type: user task; Lane: Customer service; Element id: t\_close)
-- **FR-06** Is the complaint valid? (Type: exclusive gateway; Lane: Supervisor; Element id: g\_valid)
-- **FR-07** Correct the problem (Type: user task; Lane: Operations; Element id: t\_fix)
-- **FR-08** Tell the customer the outcome (Type: send task; Lane: Customer service; Element id: t\_inform)
-- **BR-01** Can it be solved on the spot? (Type: exclusive gateway; Lane: Customer service; Element id: g\_quick)
-- **BR-02** Is the complaint valid? (Type: exclusive gateway; Lane: Supervisor; Element id: g\_valid)
-- **INT-01** Tell the customer the outcome (Type: send task; Lane: Customer service; Element id: t\_inform)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Log the complaint | user task | Customer service | `t_log` |
+| FR-02 | Can it be solved on the spot? | exclusive gateway | Customer service | `g_quick` |
+| FR-03 | Solve it with the customer | user task | Customer service | `t_solve` |
+| FR-04 | Investigate the complaint | user task | Supervisor | `t_investigate` |
+| FR-05 | Close the ticket | user task | Customer service | `t_close` |
+| FR-06 | Is the complaint valid? | exclusive gateway | Supervisor | `g_valid` |
+| FR-07 | Correct the problem | user task | Operations | `t_fix` |
+| FR-08 | Tell the customer the outcome | send task | Customer service | `t_inform` |
+| BR-01 | Can it be solved on the spot? | exclusive gateway | Customer service | `g_quick` |
+| BR-02 | Is the complaint valid? | exclusive gateway | Supervisor | `g_valid` |
+| INT-01 | Tell the customer the outcome | send task | Customer service | `t_inform` |
 
 ## 12. Engine notes
 

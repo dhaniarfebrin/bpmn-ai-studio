@@ -113,20 +113,22 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Match invoice with purchase order (Type: user task; Lane: Finance staff; Element id: t\_check)
-- **FR-02** Invoice correct? (Type: exclusive gateway; Lane: Finance staff; Element id: g\_match)
-- **FR-03** Approve the invoice (Type: user task; Lane: Department head; Element id: t\_approve)
-- **FR-04** Return invoice to supplier (Type: send task; Lane: Finance staff; Element id: t\_return)
-- **FR-05** Approved? (Type: exclusive gateway; Lane: Department head; Element id: g\_approved)
-- **FR-06** Amount over the limit? (Type: exclusive gateway; Lane: Finance staff; Element id: g\_limit)
-- **FR-07** Review for final approval (Type: user task; Lane: Finance manager; Element id: t\_final)
-- **FR-08** Schedule payment (Type: user task; Lane: Finance staff; Element id: t\_pay)
-- **FR-09** Approved by finance manager? (Type: exclusive gateway; Lane: Finance manager; Element id: g\_final)
-- **BR-01** Invoice correct? (Type: exclusive gateway; Lane: Finance staff; Element id: g\_match)
-- **BR-02** Approved? (Type: exclusive gateway; Lane: Department head; Element id: g\_approved)
-- **BR-03** Amount over the limit? (Type: exclusive gateway; Lane: Finance staff; Element id: g\_limit)
-- **BR-04** Approved by finance manager? (Type: exclusive gateway; Lane: Finance manager; Element id: g\_final)
-- **INT-01** Return invoice to supplier (Type: send task; Lane: Finance staff; Element id: t\_return)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Match invoice with purchase order | user task | Finance staff | `t_check` |
+| FR-02 | Invoice correct? | exclusive gateway | Finance staff | `g_match` |
+| FR-03 | Approve the invoice | user task | Department head | `t_approve` |
+| FR-04 | Return invoice to supplier | send task | Finance staff | `t_return` |
+| FR-05 | Approved? | exclusive gateway | Department head | `g_approved` |
+| FR-06 | Amount over the limit? | exclusive gateway | Finance staff | `g_limit` |
+| FR-07 | Review for final approval | user task | Finance manager | `t_final` |
+| FR-08 | Schedule payment | user task | Finance staff | `t_pay` |
+| FR-09 | Approved by finance manager? | exclusive gateway | Finance manager | `g_final` |
+| BR-01 | Invoice correct? | exclusive gateway | Finance staff | `g_match` |
+| BR-02 | Approved? | exclusive gateway | Department head | `g_approved` |
+| BR-03 | Amount over the limit? | exclusive gateway | Finance staff | `g_limit` |
+| BR-04 | Approved by finance manager? | exclusive gateway | Finance manager | `g_final` |
+| INT-01 | Return invoice to supplier | send task | Finance staff | `t_return` |
 
 ## 12. Engine notes
 

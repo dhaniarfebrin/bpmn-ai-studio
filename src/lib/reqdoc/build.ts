@@ -17,9 +17,11 @@ import type {
   DocMeta,
   DocModel,
   DocSection,
+  DocTable,
   DocTemplate,
   SectionId,
 } from './model';
+import { placeTables } from './tables';
 import { templateSections } from './templates';
 import { fill, textTable } from './templates/text';
 import type { FormSpec } from '../forms/formSpec';
@@ -108,37 +110,48 @@ function uniqueText(items: DocItem[]): DocItem[] {
 
 const TRACE_KINDS = ['FR', 'BR', 'UI', 'INT', 'EVT', 'EXC'] as const;
 
-/** One line per requirement that points at a step of the diagram: what it traces to and its element id. */
-function traceItems(lang: DocLang, lists: DocItem[], steps: StepRef[]): DocItem[] {
+/** One row per requirement that points at a step of the diagram: what it traces to, its lane and element id. */
+function traceTable(lang: DocLang, lists: DocItem[], steps: StepRef[]): DocTable | undefined {
   const text = textTable(lang);
   const types = GRAPH_TEXT[lang];
   const byId = new Map(steps.map((s) => [s.id, s]));
   const rank = (reqId: string) => TRACE_KINDS.findIndex((k) => reqId.startsWith(`${k}-`));
-  const rows: { item: DocItem; step: StepRef }[] = [];
+  const rows: { reqId: string; step: StepRef }[] = [];
   const seen = new Set<string>();
   for (const item of lists) {
     if (!item.reqId || rank(item.reqId) < 0 || seen.has(item.reqId)) continue;
     const step = item.refs.map((ref) => byId.get(ref)).find((s) => s !== undefined);
     if (!step) continue;
     seen.add(item.reqId);
-    rows.push({ item, step });
+    rows.push({ reqId: item.reqId, step });
   }
-  rows.sort((a, b) => rank(a.item.reqId!) - rank(b.item.reqId!));
-  return rows.map(({ item, step }) => {
-    const typeKey = `type.${step.type}` as GraphTextKey;
-    const facts = [
-      `${text['trace.type']}: ${typeKey in types ? types[typeKey] : step.type}`,
-      step.lane ? `${text['trace.lane']}: ${step.lane}` : '',
-      `${text['trace.elementId']}: ${step.id}`,
-    ];
-    return {
-      reqId: item.reqId,
-      text: `${clean(step.name) || types['text.unnamed']} (${facts.filter(Boolean).join('; ')})`,
-      refs: [step.id],
-      status: 'ok',
-      origin: 'derived',
-    };
-  });
+  if (rows.length === 0) return undefined;
+  rows.sort((a, b) => rank(a.reqId) - rank(b.reqId));
+  return {
+    after: 0,
+    head: [
+      text['trace.reqId'],
+      text['trace.element'],
+      text['trace.type'],
+      text['trace.lane'],
+      text['trace.elementId'],
+    ],
+    code: [4],
+    rows: rows.map(({ reqId, step }) => {
+      const typeKey = `type.${step.type}` as GraphTextKey;
+      return {
+        cells: [
+          reqId,
+          clean(step.name) || types['text.unnamed'],
+          typeKey in types ? types[typeKey] : step.type,
+          step.lane ?? '',
+          step.id,
+        ],
+        status: 'ok',
+        refs: [step.id],
+      };
+    }),
+  };
 }
 
 export function build(
@@ -161,18 +174,9 @@ export function build(
     origin: 'derived',
   });
 
-  // Fixed order, one registry: graph, forms, rules, paths, questions, checklist.
+  // Fixed order, one registry: graph, questions, forms, rules, paths, checklist. The questions about
+  // the diagram and the engine are numbered before the stale-form questions, so they are listed first.
   const g = deriveGraphSections(graph, lang, registry);
-  const f = deriveForms({ graph, forms, lang, registry: g.registry });
-  const r = deriveRules({
-    graph,
-    dmn,
-    dmnUnreadable: issues.dmnUnreadable,
-    registry: f.registry,
-    lang,
-  });
-  const p = derivePaths(graph, lang, r.registry);
-
   const formTaskIds = graph.elements
     .filter((e) => e.type === 'bpmn:UserTask' && forms[e.id])
     .map((e) => e.id);
@@ -186,13 +190,23 @@ export function build(
     engineIssues: issues.engine,
   });
   const q = assignIds(
-    p.registry,
+    g.registry,
     'Q',
     asked.map((s) => s.sourceKey)
   );
+  const f = deriveForms({ graph, forms, lang, registry: q.registry });
+  const r = deriveRules({
+    graph,
+    dmn,
+    dmnUnreadable: issues.dmnUnreadable,
+    registry: f.registry,
+    lang,
+  });
+  const p = derivePaths(graph, lang, r.registry);
+
   const checklist = deriveNfr(lang);
   const n = assignIds(
-    q.registry,
+    p.registry,
     'NFR',
     checklist.map((s) => s.sourceKey)
   );
@@ -210,7 +224,7 @@ export function build(
 
   const rules = tidyRules(graph, lang, r.items);
   const interfaces = [...f.screens.items, ...g.integrations];
-  const questions = uniqueText([...f.questions.items, ...withId(asked, q.ids)]);
+  const questions = uniqueText([...withId(asked, q.ids), ...f.questions.items]);
   const requirements = [
     ...g.functional,
     ...rules,
@@ -250,21 +264,37 @@ export function build(
     data: f.data.items,
     events: g.events,
     nfr: withId(checklist, n.ids),
-    traceability: traceItems(lang, requirements, g.steps),
+    traceability: [],
     engine: g.engine,
     diagram: [note(say('diagram.note', { name: processName }), false)],
   };
 
+  const trace = traceTable(lang, requirements, g.steps);
+  const tableWords = {
+    field: words['table.field'],
+    type: words['table.type'],
+    required: words['table.required'],
+    validation: words['table.validation'],
+    showWhen: words['table.showWhen'],
+    notes: words['table.notes'],
+    rule: words['table.rule'],
+    note: words['table.note'],
+  };
   const digest = digestHash(input);
   const sections: DocSection[] = templateSections(template).map((t) => {
-    const items = uniqueText(content[t.id]);
+    const placed = placeTables(uniqueText(content[t.id]), f.screens.tables, r.tables, tableWords);
+    const tables = t.id === 'traceability' && trace ? [trace] : placed.tables;
     return {
       id: t.id,
       titleKey: t.titleKey,
       kind: t.kind,
       enabled: t.enabled,
-      items: items.length > 0 ? items : [note(say('empty.section'), false)],
-      hash: sectionHash(t.kind, items, digest),
+      items:
+        placed.items.length > 0 || tables.length > 0
+          ? placed.items
+          : [note(say('empty.section'), false)],
+      ...(tables.length > 0 ? { tables } : {}),
+      hash: sectionHash(t.kind, placed.items, digest, tables),
     };
   });
 

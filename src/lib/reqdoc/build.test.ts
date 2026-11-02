@@ -42,7 +42,7 @@ describe('build: sections', () => {
       expect(doc.sections.map((s) => s.id)).toEqual(list.map((s) => s.id));
       for (const s of doc.sections) {
         expect(s.hash, s.id).toMatch(/^[0-9a-f]+$/);
-        expect(s.items.length, s.id).toBeGreaterThan(0);
+        expect(s.items.length + (s.tables?.length ?? 0), s.id).toBeGreaterThan(0);
         expect(s.titleKey).toBe(`section.${s.id}`);
       }
     }
@@ -124,6 +124,49 @@ describe('build: sections', () => {
   });
 });
 
+describe('build: tables', () => {
+  const { doc } = run(richLeaveInput(), 'en', 'srs');
+
+  it('moves the screens into tables and keeps the screen heads as lines', () => {
+    const interfaces = section(doc, 'interfaces');
+    expect(interfaces.tables?.map((t) => t.head[0])).toEqual(['Field', 'Field', 'Field']);
+    expect(texts(doc, 'interfaces').join('\n')).not.toContain('Employee name: Short text');
+    expect(interfaces.items.filter((i) => i.reqId?.startsWith('UI-'))).toHaveLength(3);
+    // Each table prints right after the lines of its screen.
+    const after = interfaces.tables!.map((t) => interfaces.items[t.after - 1].refs[0]);
+    expect(after).toEqual(['t_form', 't_review', 't_hr']);
+  });
+
+  it('moves the decision rows into a table; a rule line is not said twice', () => {
+    const rules = section(doc, 'rules');
+    const [table] = rules.tables ?? [];
+    expect(table.head[0]).toBe('Rule');
+    expect(table.rows.map((r) => r.cells[0])).toEqual(['BR-04', 'BR-05', 'BR-06']);
+    expect(rules.items.filter((i) => i.reqId).map((i) => i.reqId)).toEqual([
+      'BR-01',
+      'BR-02',
+      'BR-03',
+    ]);
+  });
+
+  it('draws the traceability matrix as one table with the element id in the last column', () => {
+    const trace = section(doc, 'traceability');
+    expect(trace.items).toEqual([]);
+    const [table] = trace.tables ?? [];
+    expect(table.head).toEqual(['Requirement', 'Element', 'Type', 'Lane', 'Element id']);
+    expect(table.code).toEqual([4]);
+    expect(table.rows[0]).toEqual({
+      cells: ['FR-01', 'Fill in leave form', 'user task', 'Employee', 't_form'],
+      status: 'ok',
+      refs: ['t_form'],
+    });
+  });
+
+  it('a PRD has no screen tables', () => {
+    expect(section(run(richLeaveInput(), 'en', 'prd').doc, 'rules').tables).toHaveLength(1);
+  });
+});
+
 describe('build: ids and registry', () => {
   it('gives PRD and SRS the same ids for the same sources', () => {
     const prd = run(richLeaveInput(), 'en', 'prd');
@@ -148,6 +191,21 @@ describe('build: ids and registry', () => {
     expect(registry.next.DATA).toBe(9);
     expect(registry.next.UI).toBe(3);
     expect(registry.next.Q).toBe(q.length);
+  });
+
+  it('lists the questions about the diagram before the stale-form questions', () => {
+    const rich = richLeaveInput();
+    const form = rich.forms.t_form;
+    const input = {
+      ...rich,
+      forms: { ...rich.forms, t_form: { ...form, meta: { ...form.meta, contextHash: 'old' } } },
+    };
+    const { doc } = run(input, 'en', 'srs');
+    const q = section(doc, 'questions').items;
+    const stale = q.findIndex((i) => i.text.includes('may no longer match'));
+    expect(stale).toBeGreaterThan(0);
+    expect(q.slice(stale).every((i) => i.text.includes('may no longer match'))).toBe(true);
+    expect(q.map((i) => i.reqId)).toEqual(q.map((_, i) => `Q-0${i + 1}`));
   });
 
   it('keeps every number when the diagram changes and the registry is passed back', () => {

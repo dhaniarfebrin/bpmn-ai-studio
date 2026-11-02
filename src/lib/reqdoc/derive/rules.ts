@@ -35,6 +35,7 @@ export interface RuleTable {
   aggregation?: string;
   inputs: string[];
   outputs: string[];
+  /** `when` and `then` hold one value per input and output column, empty where the rule says nothing. */
   rows: { reqId: string; when: string[]; then: string[]; note?: string }[];
   /** Names of the Business Rule Tasks that call the decision. */
   usedBy: string[];
@@ -54,7 +55,10 @@ const GATEWAY_KIND: Record<string, 'exclusive' | 'inclusive' | 'complex' | 'even
   'bpmn:EventBasedGateway': 'eventBased',
 };
 const BRT = 'bpmn:BusinessRuleTask';
-const PLACEHOLDER_CONDITIONS = new Set<string>([PLACEHOLDER.c7.condition, PLACEHOLDER.c8.condition]);
+const PLACEHOLDER_CONDITIONS = new Set<string>([
+  PLACEHOLDER.c7.condition,
+  PLACEHOLDER.c8.condition,
+]);
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
 const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
@@ -70,7 +74,9 @@ function flowOrder(graph: RichGraph, out: Map<string, RichGraphFlow[]>): string[
   const boundaries = new Map<string, string[]>();
   for (const e of graph.elements)
     if (e.type === 'bpmn:BoundaryEvent' && e.attachedTo && ids.has(e.attachedTo))
-      (boundaries.get(e.attachedTo) ?? boundaries.set(e.attachedTo, []).get(e.attachedTo)!).push(e.id);
+      (boundaries.get(e.attachedTo) ?? boundaries.set(e.attachedTo, []).get(e.attachedTo)!).push(
+        e.id
+      );
   const order: string[] = [];
   const seen = new Set<string>();
   const queue = graph.elements.filter((e) => e.type === 'bpmn:StartEvent').map((e) => e.id);
@@ -94,7 +100,13 @@ interface Pending {
   confirm: boolean;
 }
 
-export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: RulesInput): RulesResult {
+export function deriveRules({
+  graph,
+  dmn,
+  dmnUnreadable,
+  registry,
+  lang,
+}: RulesInput): RulesResult {
   const t = RULES_TEXT[lang];
   const say = (key: RulesTextKey, vars?: Record<string, string | number>) => fill(t[key], vars);
 
@@ -122,10 +134,17 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
       const condition = realCondition(f.condition);
       const to = nameOf(els.get(f.to));
       const when =
-        label && condition ? say('branch.labelCondition', { label, condition }) : label || condition || '';
+        label && condition
+          ? say('branch.labelCondition', { label, condition })
+          : label || condition || '';
       if (kind !== 'eventBased' && !f.default && !condition) missing.push(label || to);
-      if (f.default) return when ? say('branch.whenDefault', { when, target: to }) : say('branch.otherwise', { target: to });
-      return when ? say('branch.when', { when, target: to }) : say('branch.noCondition', { target: to });
+      if (f.default)
+        return when
+          ? say('branch.whenDefault', { when, target: to })
+          : say('branch.otherwise', { target: to });
+      return when
+        ? say('branch.when', { when, target: to })
+        : say('branch.noCondition', { target: to });
     });
     const text = [
       say(`gateway.${kind}`, { name: clean(gateway.name) || say('gateway.unnamed') }),
@@ -134,7 +153,12 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
     ]
       .filter(Boolean)
       .join(' ');
-    list.push({ key: `gw:${gateway.id}`, text, refs: [gateway.id, ...flows.map((f) => f.id)], confirm: missing.length > 0 });
+    list.push({
+      key: `gw:${gateway.id}`,
+      text,
+      refs: [gateway.id, ...flows.map((f) => f.id)],
+      confirm: missing.length > 0,
+    });
   }
 
   // Repeating steps
@@ -146,7 +170,12 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
     let confirm = false;
     if (e.loop.type === 'standard') {
       if (condition) {
-        parts.push(say(e.loop.testBefore ? 'loop.standard.before' : 'loop.standard.after', { name, condition }));
+        parts.push(
+          say(e.loop.testBefore ? 'loop.standard.before' : 'loop.standard.after', {
+            name,
+            condition,
+          })
+        );
         if (e.loop.maximum) parts.push(say('loop.standard.maximum', { maximum: e.loop.maximum }));
       } else {
         parts.push(say('loop.standard.noCondition', { name }));
@@ -176,7 +205,9 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
   for (const decision of dmn?.decisions ?? []) {
     const name = clean(decision.name) || decision.id;
     const usedBy = tasksOf(decision.id);
-    const used = usedBy.length ? say('dmn.usedBy', { list: usedBy.map(nameOf).join(', ') }) : say('dmn.unused');
+    const used = usedBy.length
+      ? say('dmn.usedBy', { list: usedBy.map(nameOf).join(', ') })
+      : say('dmn.unused');
     const needs = requirements(dmn!, decision);
     const needsText = needs.length ? say('dmn.requires', { list: needs.join(', ') }) : '';
     const refs = [decision.id, ...usedBy.map((e) => e.id)];
@@ -198,14 +229,23 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
       });
     } else if (decision.logic === 'table' && decision.table) {
       const table = decision.table;
-      const inputs = table.inputs.map((c, i) => clean(c.label) || clean(c.expr) || say('dmn.unnamedInput', { n: i + 1 }));
-      const outputs = table.outputs.map((c, i) => clean(c.label) || clean(c.name) || say('dmn.unnamedOutput', { n: i + 1 }));
+      const inputs = table.inputs.map(
+        (c, i) => clean(c.label) || clean(c.expr) || say('dmn.unnamedInput', { n: i + 1 })
+      );
+      const outputs = table.outputs.map(
+        (c, i) => clean(c.label) || clean(c.name) || say('dmn.unnamedOutput', { n: i + 1 })
+      );
       const policy = table.hitPolicy.trim().toUpperCase();
       const aggregation = table.aggregation?.trim().toUpperCase();
-      const aggWord = aggregation ? ((t as Record<string, string>)[`agg.${aggregation}`] ?? aggregation) : '';
+      const aggWord = aggregation
+        ? ((t as Record<string, string>)[`agg.${aggregation}`] ?? aggregation)
+        : '';
       list.push({
         text: [
-          say('dmn.head', { name, policy: (t as Record<string, string>)[`hit.${policy}`] ?? table.hitPolicy }),
+          say('dmn.head', {
+            name,
+            policy: (t as Record<string, string>)[`hit.${policy}`] ?? table.hitPolicy,
+          }),
           inputs.length ? say('dmn.inputs', { list: inputs.join(', ') }) : '',
           outputs.length ? say('dmn.outputs', { list: outputs.join(', ') }) : '',
           aggWord ? say('dmn.aggregation', { aggregation: aggWord }) : '',
@@ -223,6 +263,12 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
           .map((v, i) => [labels[i] ?? '', clean(v)] as const)
           .filter(([, v]) => v !== '' && v !== '-')
           .map(([label, v]) => (label ? `${label}: ${v}` : v));
+      /** One cell per column, the value alone: a blank cell stays empty so the columns line up. */
+      const cells = (labels: string[], values: string[]) =>
+        Array.from({ length: Math.max(labels.length, values.length) }, (_, i) => {
+          const v = clean(values[i]);
+          return v === '-' ? '' : v;
+        });
       const view: RuleTable = {
         decisionId: decision.id,
         name,
@@ -239,15 +285,28 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
         const note = clean(rule.note);
         const text = [
           when.length
-            ? say('dmn.rule', { when: when.join('; '), then: then.join('; ') || say('dmn.noResult') })
+            ? say('dmn.rule', {
+                when: when.join('; '),
+                then: then.join('; ') || say('dmn.noResult'),
+              })
             : say('dmn.ruleAlways', { then: then.join('; ') || say('dmn.noResult') }),
-          note ? say('dmn.note', { note }) : '',
+          note ? say('dmn.note', { note: note.replace(/\.+$/, '') }) : '',
         ]
           .filter(Boolean)
           .join(' ');
         const key = `dmn:${decision.id}/${rule.id || `#${i + 1}`}`;
-        list.push({ key, text, refs: [decision.id, rule.id].filter(Boolean), confirm: then.length === 0 });
-        const row = { reqId: '', when, then, ...(note ? { note } : {}) };
+        list.push({
+          key,
+          text,
+          refs: [decision.id, rule.id].filter(Boolean),
+          confirm: then.length === 0,
+        });
+        const row = {
+          reqId: '',
+          when: cells(inputs, rule.when),
+          then: cells(outputs, rule.then),
+          ...(note ? { note } : {}),
+        };
         view.rows.push(row);
         rowKeys.push({ row, key });
       });
@@ -281,7 +340,10 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
       });
     } else {
       list.push({
-        text: say(dmn ? 'link.notFound' : 'link.noFile', { task: taskName, decision: decisionName }),
+        text: say(dmn ? 'link.notFound' : 'link.noFile', {
+          task: taskName,
+          decision: decisionName,
+        }),
         refs: [task.id, link.decisionId],
         confirm: true,
       });
@@ -289,7 +351,11 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
   }
 
   // One id pass over every requirement, so numbers follow print order.
-  const { registry: next, ids } = assignIds(registry, 'BR', list.flatMap((p) => (p.key ? [p.key] : [])));
+  const { registry: next, ids } = assignIds(
+    registry,
+    'BR',
+    list.flatMap((p) => (p.key ? [p.key] : []))
+  );
   for (const { row, key } of rowKeys) row.reqId = ids.get(key)!;
 
   const items: DocItem[] = list.map((p) => ({
@@ -299,7 +365,8 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
     status: p.confirm ? 'confirm' : 'ok',
     origin: 'derived',
   }));
-  if (items.length === 0) items.push({ text: say('none'), refs: [], status: 'ok', origin: 'derived' });
+  if (items.length === 0)
+    items.push({ text: say('none'), refs: [], status: 'ok', origin: 'derived' });
   return { items, tables, registry: next };
 }
 
@@ -307,5 +374,8 @@ export function deriveRules({ graph, dmn, dmnUnreadable, registry, lang }: Rules
 function requirements(dmn: DmnProjection, decision: ProjectedDecision): string[] {
   const names = (ids: string[], pool: { id: string; name?: string }[]) =>
     ids.map((id) => clean(pool.find((x) => x.id === id)?.name) || id);
-  return [...names(decision.requires.decisions, dmn.decisions), ...names(decision.requires.inputs, dmn.inputData)];
+  return [
+    ...names(decision.requires.decisions, dmn.decisions),
+    ...names(decision.requires.inputs, dmn.inputData),
+  ];
 }

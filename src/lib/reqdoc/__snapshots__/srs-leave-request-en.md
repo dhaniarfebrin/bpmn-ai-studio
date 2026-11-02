@@ -108,23 +108,25 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Fill in leave form (Type: user task; Lane: Employee; Element id: t\_form)
-- **FR-02** Review request (Type: user task; Lane: Manager; Element id: t\_review)
-- **FR-03** Approved by manager? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
-- **FR-04** More than 5 days? (Type: exclusive gateway; Lane: Manager; Element id: g\_long)
-- **FR-05** Notify employee: rejected (Type: send task; Lane: Manager; Element id: t\_reject\_mgr)
-- **FR-06** Approve long leave (Type: user task; Lane: HR; Element id: t\_hr)
-- **FR-07** Deduct leave balance in HRIS (Type: service task; Lane: HR; Element id: t\_deduct)
-- **FR-08** Approved by HR? (Type: exclusive gateway; Lane: HR; Element id: g\_hr)
-- **FR-09** Confirm leave to employee (Type: send task; Lane: HR; Element id: t\_confirm)
-- **FR-10** Notify employee: rejected by HR (Type: send task; Lane: HR; Element id: t\_reject\_hr)
-- **BR-01** Approved by manager? (Type: exclusive gateway; Lane: Manager; Element id: g\_ok)
-- **BR-02** More than 5 days? (Type: exclusive gateway; Lane: Manager; Element id: g\_long)
-- **BR-03** Approved by HR? (Type: exclusive gateway; Lane: HR; Element id: g\_hr)
-- **INT-01** Notify employee: rejected (Type: send task; Lane: Manager; Element id: t\_reject\_mgr)
-- **INT-02** Deduct leave balance in HRIS (Type: service task; Lane: HR; Element id: t\_deduct)
-- **INT-03** Confirm leave to employee (Type: send task; Lane: HR; Element id: t\_confirm)
-- **INT-04** Notify employee: rejected by HR (Type: send task; Lane: HR; Element id: t\_reject\_hr)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Fill in leave form | user task | Employee | `t_form` |
+| FR-02 | Review request | user task | Manager | `t_review` |
+| FR-03 | Approved by manager? | exclusive gateway | Manager | `g_ok` |
+| FR-04 | More than 5 days? | exclusive gateway | Manager | `g_long` |
+| FR-05 | Notify employee: rejected | send task | Manager | `t_reject_mgr` |
+| FR-06 | Approve long leave | user task | HR | `t_hr` |
+| FR-07 | Deduct leave balance in HRIS | service task | HR | `t_deduct` |
+| FR-08 | Approved by HR? | exclusive gateway | HR | `g_hr` |
+| FR-09 | Confirm leave to employee | send task | HR | `t_confirm` |
+| FR-10 | Notify employee: rejected by HR | send task | HR | `t_reject_hr` |
+| BR-01 | Approved by manager? | exclusive gateway | Manager | `g_ok` |
+| BR-02 | More than 5 days? | exclusive gateway | Manager | `g_long` |
+| BR-03 | Approved by HR? | exclusive gateway | HR | `g_hr` |
+| INT-01 | Notify employee: rejected | send task | Manager | `t_reject_mgr` |
+| INT-02 | Deduct leave balance in HRIS | service task | HR | `t_deduct` |
+| INT-03 | Confirm leave to employee | send task | HR | `t_confirm` |
+| INT-04 | Notify employee: rejected by HR | send task | HR | `t_reject_hr` |
 
 ## 12. Engine notes
 

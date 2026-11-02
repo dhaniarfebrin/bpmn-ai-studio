@@ -74,9 +74,13 @@
 - **BR-02** Decision "More than 5 days?": exactly one of these paths is taken. Yes (days \> 5) leads to "Approve long leave"; No (default) leads to "Deduct leave balance in HRIS".
 - **BR-03** [?] Decision "Approved by HR?": exactly one of these paths is taken. Yes leads to "Deduct leave balance in HRIS"; No (default) leads to "Notify employee: rejected by HR". The condition is not defined for: Yes.
 - Decision table "Leave approval": exactly one rule can match. Inputs: Leave type, Days. Outputs: Route. It also needs: Days. Used by: Check leave entitlement.
-- **BR-04** When Leave type: "annual"; Days: \<= 5, then Route: "manager".
-- **BR-05** When Leave type: "annual"; Days: \> 5, then Route: "hr".
-- **BR-06** When Leave type: "sick", then Route: "manager". Note: Sick leave needs no HR step..
+
+| Rule | Leave type | Days | Route | Note |
+| --- | --- | --- | --- | --- |
+| BR-04 | "annual" | \<= 5 | "manager" |  |
+| BR-05 | "annual" | \> 5 | "hr" |  |
+| BR-06 | "sick" |  | "manager" | Sick leave needs no HR step. |
+
 - Step "Check leave entitlement" evaluates decision "Leave approval".
 
 ## 9. Notifications and integrations

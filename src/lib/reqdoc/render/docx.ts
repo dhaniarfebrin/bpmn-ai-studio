@@ -1,7 +1,7 @@
 /**
  * DOCX renderer for the requirements document. Import it dynamically (`await import(...)`) from
  * the UI: the `docx` library is a separate chunk and must stay out of the first load.
- * Pure: a DocModel (plus optional tables and a PNG of the diagram) goes in, a Blob comes out.
+ * Pure: a DocModel (tables included) plus an optional PNG of the diagram goes in, a Blob comes out.
  */
 import {
   AlignmentType,
@@ -21,42 +21,13 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import type { DocItem, DocLang, DocModel, DocSection } from '../model';
-import type { ScreenTable } from '../derive/forms';
-import type { RuleTable } from '../derive/rules';
+import type { DocItem, DocModel, DocSection, DocTable } from '../model';
 import { fill, textTable, type TextKey } from '../templates/text';
 
 export interface DocxOptions {
   /** The diagram as PNG bytes; drawn in the `diagram` section. Other bytes are ignored. */
   diagramPng?: Uint8Array;
-  /** Screen tables from `deriveForms`; each sits under the item with the same requirement id. */
-  screens?: ScreenTable[];
-  /** Decision tables from `deriveRules`; each sits under the item that introduces the decision. */
-  rules?: RuleTable[];
 }
-
-const TABLE_TEXT = {
-  en: {
-    field: 'Field',
-    type: 'Type',
-    required: 'Required',
-    validation: 'Validation',
-    showWhen: 'Shown when',
-    notes: 'Notes',
-    rule: 'Rule',
-    note: 'Note',
-  },
-  id: {
-    field: 'Isian',
-    type: 'Tipe',
-    required: 'Wajib',
-    validation: 'Validasi',
-    showWhen: 'Ditampilkan jika',
-    notes: 'Catatan',
-    rule: 'Aturan',
-    note: 'Catatan',
-  },
-} satisfies Record<DocLang, Record<string, string>>;
 
 // A4 in twips; the library swaps width and height for landscape.
 const PAGE = { width: 11906, height: 16838 };
@@ -168,101 +139,30 @@ function spacer(): Paragraph {
   return new Paragraph({ spacing: { after: 120 } });
 }
 
-function screenTable(st: ScreenTable, lang: DocLang, confirmLabel: string): Table {
-  const c = TABLE_TEXT[lang];
+function modelTable(t: DocTable, confirmLabel: string): Table {
   return table(
-    [c.field, c.type, c.required, c.validation, c.showWhen, c.notes],
-    st.rows.map((r) => ({
-      cells: [r.label, r.type, r.required, r.validation, r.showWhen, r.note],
+    t.head,
+    t.rows.map((r) => ({
+      cells: t.head.map((_, col) => r.cells[col] ?? ''),
       confirm: r.status === 'confirm' ? confirmLabel : undefined,
-    }))
-  );
-}
-
-function ruleTable(
-  rt: RuleTable,
-  lang: DocLang,
-  confirmByReqId: Map<string, boolean>,
-  confirmLabel: string
-): Table {
-  const c = TABLE_TEXT[lang];
-  const withNote = rt.rows.some((r) => r.note);
-  const head = [c.rule, ...rt.inputs, ...rt.outputs, ...(withNote ? [c.note] : [])];
-  const pad = (a: string[], n: number) => Array.from({ length: n }, (_, i) => a[i] ?? '');
-  return table(
-    head,
-    rt.rows.map((r) => ({
-      cells: [
-        r.reqId,
-        ...pad(r.when, rt.inputs.length),
-        ...pad(r.then, rt.outputs.length),
-        ...(withNote ? [r.note ?? ''] : []),
-      ],
-      confirm: confirmByReqId.get(r.reqId) ? confirmLabel : undefined,
     }))
   );
 }
 
 type Block = Paragraph | Table;
 
-/** Items of one section with tables placed under their anchor item and duplicate lines dropped. */
-function sectionBlocks(
-  section: DocSection,
-  lang: DocLang,
-  t: Record<TextKey, string>,
-  tables: { screens: ScreenTable[]; rules: RuleTable[] }
-): Block[] {
+/** Items of one section with its tables placed between them. */
+function sectionBlocks(section: DocSection, t: Record<TextKey, string>): Block[] {
   if (section.override) return overrideParagraphs(section.override.text);
-
-  const screenByReq = new Map(
-    tables.screens.filter((s) => s.rows.length > 0).map((s) => [s.reqId, s])
-  );
-  const screenTasks = new Map(
-    tables.screens.filter((s) => s.rows.length > 0).map((s) => [s.taskId, s])
-  );
-  const ruleByReq = new Map(
-    tables.rules.flatMap((r) => r.rows.map((row) => [row.reqId, r] as const))
-  );
-  const ruleByDecision = new Map(tables.rules.map((r) => [r.decisionId, r]));
-
-  // A field line repeats a screen table row, a rule line repeats a decision table row.
-  const duplicate = (i: DocItem) => {
-    const screen = screenTasks.get(i.refs[0]);
-    if (screen && i.refs.length === 2 && !i.reqId && screen.rows.some((r) => r.key === i.refs[1]))
-      return true;
-    return !!i.reqId && ruleByReq.has(i.reqId);
-  };
-  const confirmByReqId = new Map(
-    section.items.filter((i) => i.reqId).map((i) => [i.reqId!, i.status === 'confirm'])
-  );
-
-  const kept = section.items.filter((i) => !duplicate(i));
-  // Anchor of a screen table: the last kept line of that screen. Of a decision table: its header line.
-  const after = new Map<DocItem, Block[]>();
-  const place = (anchor: DocItem | undefined, block: Block) => {
-    if (!anchor) return false;
-    after.set(anchor, [...(after.get(anchor) ?? []), block]);
-    return true;
-  };
-  const used = new Set<ScreenTable | RuleTable>();
-  for (const st of screenByReq.values()) {
-    const head = kept.find((i) => i.reqId === st.reqId);
-    if (!head) continue;
-    const lines = kept.filter((i) => i.refs[0] === st.taskId && (i === head || !i.reqId));
-    if (place(lines[lines.length - 1], screenTable(st, lang, t['status.confirm']))) used.add(st);
-  }
-  for (const rt of ruleByDecision.values()) {
-    if (rt.rows.length === 0) continue;
-    const head = kept.find((i) => !i.reqId && i.refs[0] === rt.decisionId);
-    if (place(head, ruleTable(rt, lang, confirmByReqId, t['status.confirm']))) used.add(rt);
-  }
-
-  const blocks: Block[] = [];
-  for (const item of kept) {
-    blocks.push(itemParagraph(item, t));
-    for (const b of after.get(item) ?? []) blocks.push(b, spacer());
-  }
-  return blocks;
+  const tables = section.tables ?? [];
+  const put = (after: number): Block[] =>
+    tables
+      .filter((tb) => tb.after === after)
+      .flatMap((tb) => [modelTable(tb, t['status.confirm']), spacer()]);
+  return [
+    ...put(0),
+    ...section.items.flatMap((item, i) => [itemParagraph(item, t), ...put(i + 1)]),
+  ];
 }
 
 /** Width and height of a PNG from its IHDR chunk; undefined for anything that is not a PNG. */
@@ -381,7 +281,6 @@ function footer(model: DocModel, t: Record<TextKey, string>): Footer {
  */
 export async function renderDocx(model: DocModel, options: DocxOptions = {}): Promise<Blob> {
   const t = textTable(model.lang);
-  const tables = { screens: options.screens ?? [], rules: options.rules ?? [] };
   const png = options.diagramPng ? pngSize(options.diagramPng) : undefined;
   const landscape = !!png && png.width > png.height;
 
@@ -410,7 +309,7 @@ export async function renderDocx(model: DocModel, options: DocxOptions = {}): Pr
       keepNext: true,
       children: [new TextRun(clean(`${n}. ${t[section.titleKey as TextKey] ?? section.titleKey}`))],
     });
-    let blocks = sectionBlocks(section, model.lang, t, tables);
+    let blocks = sectionBlocks(section, t);
     const isDiagram = section.id === 'diagram';
     if (isDiagram && png && options.diagramPng)
       blocks = [...blocks, diagramImage(options.diagramPng, landscape, png)];

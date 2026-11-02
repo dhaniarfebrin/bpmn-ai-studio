@@ -6,7 +6,7 @@ import type { EngineIssue } from '../engineLint/engineLint';
 import type { FormIssue } from '../forms/formValidate';
 import type { FormSpec } from '../forms/formSpec';
 import type { RichGraph } from '../richGraphSchema';
-import type { DocItem, SectionKind } from './model';
+import type { DocItem, DocTable, SectionKind } from './model';
 
 /**
  * The input bundle of the requirements document and the hashes of its slices. The caller runs the
@@ -58,10 +58,16 @@ export function digestHash(input: Pick<ReqDocInput, 'graph' | 'forms' | 'dmn'>):
 }
 
 /**
- * Hash of a section: what its items are made from. A derived section is made from its own items
+ * Hash of a section: what its items and tables are made from. A derived section is made from its own items
  * (they are the projection of the slice). A section the model may also write (`ai`, `mixed`) reads
  * the whole digest, so its text goes stale when anything in the diagram, forms or decisions changes.
  */
-export function sectionHash(kind: SectionKind, items: readonly DocItem[], digest: string): string {
-  return hashSlice(kind === 'derived' ? items : [digest, items]);
+export function sectionHash(
+  kind: SectionKind,
+  items: readonly DocItem[],
+  digest: string,
+  tables: readonly DocTable[] = []
+): string {
+  const slice = tables.length > 0 ? [items, tables] : items;
+  return hashSlice(kind === 'derived' ? slice : [digest, slice]);
 }

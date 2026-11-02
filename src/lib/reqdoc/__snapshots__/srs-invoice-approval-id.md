@@ -113,20 +113,22 @@
 
 ## 11. Matriks keterlacakan
 
-- **FR-01** Cocokkan tagihan dengan pesanan pembelian (Tipe: tugas pengguna; Lane: Staf keuangan; ID elemen: t\_check)
-- **FR-02** Tagihan sudah benar? (Tipe: gateway eksklusif; Lane: Staf keuangan; ID elemen: g\_match)
-- **FR-03** Setujui tagihan (Tipe: tugas pengguna; Lane: Kepala departemen; ID elemen: t\_approve)
-- **FR-04** Kembalikan tagihan ke pemasok (Tipe: tugas kirim; Lane: Staf keuangan; ID elemen: t\_return)
-- **FR-05** Disetujui? (Tipe: gateway eksklusif; Lane: Kepala departemen; ID elemen: g\_approved)
-- **FR-06** Nominal melebihi batas? (Tipe: gateway eksklusif; Lane: Staf keuangan; ID elemen: g\_limit)
-- **FR-07** Tinjau untuk persetujuan akhir (Tipe: tugas pengguna; Lane: Manajer keuangan; ID elemen: t\_final)
-- **FR-08** Jadwalkan pembayaran (Tipe: tugas pengguna; Lane: Staf keuangan; ID elemen: t\_pay)
-- **FR-09** Disetujui manajer keuangan? (Tipe: gateway eksklusif; Lane: Manajer keuangan; ID elemen: g\_final)
-- **BR-01** Tagihan sudah benar? (Tipe: gateway eksklusif; Lane: Staf keuangan; ID elemen: g\_match)
-- **BR-02** Disetujui? (Tipe: gateway eksklusif; Lane: Kepala departemen; ID elemen: g\_approved)
-- **BR-03** Nominal melebihi batas? (Tipe: gateway eksklusif; Lane: Staf keuangan; ID elemen: g\_limit)
-- **BR-04** Disetujui manajer keuangan? (Tipe: gateway eksklusif; Lane: Manajer keuangan; ID elemen: g\_final)
-- **INT-01** Kembalikan tagihan ke pemasok (Tipe: tugas kirim; Lane: Staf keuangan; ID elemen: t\_return)
+| Kebutuhan | Elemen | Tipe | Lane | ID elemen |
+| --- | --- | --- | --- | --- |
+| FR-01 | Cocokkan tagihan dengan pesanan pembelian | tugas pengguna | Staf keuangan | `t_check` |
+| FR-02 | Tagihan sudah benar? | gateway eksklusif | Staf keuangan | `g_match` |
+| FR-03 | Setujui tagihan | tugas pengguna | Kepala departemen | `t_approve` |
+| FR-04 | Kembalikan tagihan ke pemasok | tugas kirim | Staf keuangan | `t_return` |
+| FR-05 | Disetujui? | gateway eksklusif | Kepala departemen | `g_approved` |
+| FR-06 | Nominal melebihi batas? | gateway eksklusif | Staf keuangan | `g_limit` |
+| FR-07 | Tinjau untuk persetujuan akhir | tugas pengguna | Manajer keuangan | `t_final` |
+| FR-08 | Jadwalkan pembayaran | tugas pengguna | Staf keuangan | `t_pay` |
+| FR-09 | Disetujui manajer keuangan? | gateway eksklusif | Manajer keuangan | `g_final` |
+| BR-01 | Tagihan sudah benar? | gateway eksklusif | Staf keuangan | `g_match` |
+| BR-02 | Disetujui? | gateway eksklusif | Kepala departemen | `g_approved` |
+| BR-03 | Nominal melebihi batas? | gateway eksklusif | Staf keuangan | `g_limit` |
+| BR-04 | Disetujui manajer keuangan? | gateway eksklusif | Manajer keuangan | `g_final` |
+| INT-01 | Kembalikan tagihan ke pemasok | tugas kirim | Staf keuangan | `t_return` |
 
 ## 12. Catatan engine
 

@@ -86,16 +86,18 @@
 
 ## 11. Traceability matrix
 
-- **FR-01** Report the problem (Type: user task; Lane: User; Element id: t\_report)
-- **FR-02** Log and triage the ticket (Type: user task; Lane: Helpdesk; Element id: t\_triage)
-- **FR-03** Is it urgent? (Type: exclusive gateway; Lane: Helpdesk; Element id: g\_urgent)
-- **FR-04** Fix the problem (Type: user task; Lane: Engineer; Element id: t\_fix)
-- **FR-05** Solve with standard steps (Type: user task; Lane: Helpdesk; Element id: t\_solve)
-- **FR-06** Tell the user it is solved (Type: send task; Lane: Helpdesk; Element id: t\_notify)
-- **FR-07** Close the ticket (Type: user task; Lane: Helpdesk; Element id: t\_close)
-- **BR-01** Is it urgent? (Type: exclusive gateway; Lane: Helpdesk; Element id: g\_urgent)
-- **INT-01** Tell the user it is solved (Type: send task; Lane: Helpdesk; Element id: t\_notify)
-- **EXC-01** Not solved in 4 hours (Type: boundary event; Lane: Helpdesk; Element id: b\_timer)
+| Requirement | Element | Type | Lane | Element id |
+| --- | --- | --- | --- | --- |
+| FR-01 | Report the problem | user task | User | `t_report` |
+| FR-02 | Log and triage the ticket | user task | Helpdesk | `t_triage` |
+| FR-03 | Is it urgent? | exclusive gateway | Helpdesk | `g_urgent` |
+| FR-04 | Fix the problem | user task | Engineer | `t_fix` |
+| FR-05 | Solve with standard steps | user task | Helpdesk | `t_solve` |
+| FR-06 | Tell the user it is solved | send task | Helpdesk | `t_notify` |
+| FR-07 | Close the ticket | user task | Helpdesk | `t_close` |
+| BR-01 | Is it urgent? | exclusive gateway | Helpdesk | `g_urgent` |
+| INT-01 | Tell the user it is solved | send task | Helpdesk | `t_notify` |
+| EXC-01 | Not solved in 4 hours | boundary event | Helpdesk | `b_timer` |
 
 ## 12. Engine notes
 
