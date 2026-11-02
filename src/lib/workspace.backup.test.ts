@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from './richGraphSchema';
 import { saveRichGraph } from './richGraphStorage';
 import { blackBoxGraph } from './testing/blackBoxGraph';
@@ -149,7 +149,7 @@ describe('backup with decisions', () => {
   });
 
   it('registers the DMN keys after the existing ones and removes them with the diagram', async () => {
-    expect(SCOPED_BASE_KEYS.slice(-2)).toEqual([DMN, 'bpmn-studio.dmnSnapshots.v1']);
+    expect(SCOPED_BASE_KEYS.slice(-3, -1)).toEqual([DMN, 'bpmn-studio.dmnSnapshots.v1']);
     const { deleteDiagram } = await import('./workspace');
     const entry = createDiagram('Gone');
     localStorage.setItem(scopedKey(DMN, entry.id), '1');
@@ -192,5 +192,80 @@ describe('multi-tab keys', () => {
     for (const base of SCOPED_BASE_KEYS) localStorage.setItem(scopedKey(base, entry.id), '1');
     deleteDiagram(entry.id);
     for (const base of SCOPED_BASE_KEYS) expect(localStorage.getItem(scopedKey(base, entry.id))).toBeNull();
+  });
+});
+
+const REQDOC = 'bpmn-studio.reqdoc.v1';
+const reqdocMember = () => ({
+  version: 1,
+  registry: { issued: { 'FR:Task_1': 1 }, next: { FR: 1 } },
+  sections: { summary: { override: { text: 'Mine', baseHash: 'abc' } } },
+  meta: { author: 'Dee' },
+});
+const reqdocBackup = (member: unknown, richGraph: unknown = null) =>
+  JSON.stringify({ app: 'bpmn-ai-studio', version: 2, exportedAt: 'x', diagrams: [{ name: 'D', richGraph, chat: [], reqdoc: member }] });
+const storedReqdoc = () => JSON.parse(localStorage.getItem(importedKey(REQDOC))!);
+
+describe('backup with the requirements document', () => {
+  it('exports the record as a v1 member and omits it when there is none or it is empty', () => {
+    saveRichGraph(plain());
+    expect(JSON.parse(exportWorkspace()).diagrams[0].reqdoc).toBeUndefined();
+    localStorage.setItem(REQDOC, JSON.stringify({ version: 1, savedAt: 'a', registry: {}, sections: {}, meta: {} }));
+    expect(JSON.parse(exportWorkspace()).diagrams[0].reqdoc).toBeUndefined();
+    localStorage.setItem(REQDOC, JSON.stringify({ savedAt: 'a', ...reqdocMember() }));
+    expect(JSON.parse(exportWorkspace()).diagrams[0].reqdoc).toEqual(reqdocMember());
+  });
+
+  it('round-trips through export and import', () => {
+    saveRichGraph(plain());
+    localStorage.setItem(REQDOC, JSON.stringify({ savedAt: 'a', ...reqdocMember() }));
+    expect(importWorkspace(exportWorkspace())).toEqual({ imported: 1, skipped: 0 });
+    expect(storedReqdoc()).toMatchObject(reqdocMember());
+  });
+
+  it('imports a diagram that has only the requirements document', () => {
+    expect(importWorkspace(reqdocBackup(reqdocMember()))).toEqual({ imported: 1, skipped: 0 });
+    expect(storedReqdoc().meta).toEqual({ author: 'Dee' });
+  });
+
+  it('keeps the graph and drops an unusable member (wrong version, empty, over the size cap, not an object)', () => {
+    const bigAll = {
+      ...reqdocMember(),
+      registry: { issued: Object.fromEntries(Array.from({ length: 80_000 }, (_, i) => [`FR:t${i}`, i + 1])), next: {} },
+    };
+    expect(JSON.stringify(bigAll).length).toBeGreaterThan(1_000_000);
+    for (const member of [{ ...reqdocMember(), version: 2 }, { version: 1 }, bigAll, 'x']) {
+      expect(importWorkspace(reqdocBackup(member, plain()))).toEqual({ imported: 1, skipped: 0 });
+      expect(localStorage.getItem(importedKey(REQDOC))).toBeNull();
+    }
+  });
+
+  it('skips an entry with nothing but an unusable requirements member', () => {
+    expect(importWorkspace(reqdocBackup({ version: 2 }))).toEqual({ imported: 0, skipped: 1 });
+  });
+
+  it('refuses to export when the document was written by a newer build', () => {
+    localStorage.setItem(REQDOC, JSON.stringify({ version: 2 }));
+    expect(() => exportWorkspace()).toThrow(t('storage.newerVersion'));
+  });
+
+  it('registers the key last and removes it with the diagram', async () => {
+    expect(SCOPED_BASE_KEYS.at(-1)).toBe(REQDOC);
+    const { deleteDiagram } = await import('./workspace');
+    const entry = createDiagram('Gone');
+    localStorage.setItem(scopedKey(REQDOC, entry.id), '1');
+    deleteDiagram(entry.id);
+    expect(localStorage.getItem(scopedKey(REQDOC, entry.id))).toBeNull();
+  });
+
+  it('rolls back the requirements key when the import runs out of storage', () => {
+    const real = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key.startsWith('bpmn-studio.workspace')) throw new Error('quota');
+      real.call(this, key, value);
+    });
+    expect(() => importWorkspace(reqdocBackup(reqdocMember()))).toThrow();
+    expect(Object.keys(localStorage).filter((k) => k.startsWith(REQDOC + '@'))).toEqual([]);
+    vi.restoreAllMocks();
   });
 });
