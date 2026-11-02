@@ -69,7 +69,7 @@ function setup(graph: RichGraph | null, { reconciled }: { reconciled?: RichGraph
   );
   return {
     change: (target: Parameters<TargetChanger>[0]) => act(() => changer!(target)),
-    sync: () => act(() => syncer!()),
+    sync: (options?: Parameters<PlaceholderSyncer>[0]) => act(() => syncer!(options)),
     replaceDiagram,
     ensureModelerTarget,
     modelers,
@@ -181,6 +181,27 @@ describe('placeholder sync', () => {
     const b = setup(base());
     await b.sync();
     expect(b.replaceDiagram).not.toHaveBeenCalled();
+  });
+});
+
+describe('placeholder sync with adopt', () => {
+  const moved = (): RichGraph => ({ ...base(), description: 'edited by hand' });
+
+  it('stores the canvas edits of a plain diagram, without a render', async () => {
+    const { sync, replaceDiagram } = setup(base(), { reconciled: moved() });
+    await sync({ adopt: true });
+    expect(replaceDiagram).not.toHaveBeenCalled();
+    expect(useAppStore.getState().richGraph?.description).toBe('edited by hand');
+  });
+
+  it('leaves the stored graph alone when the canvas matches it, and without adopt', async () => {
+    const a = setup(base(), { reconciled: base() });
+    await a.sync({ adopt: true });
+    expect(useAppStore.getState().richGraph).toEqual(base());
+    cleanup();
+    const b = setup(base(), { reconciled: moved() });
+    await b.sync();
+    expect(useAppStore.getState().richGraph?.description).toBe('d');
   });
 });
 

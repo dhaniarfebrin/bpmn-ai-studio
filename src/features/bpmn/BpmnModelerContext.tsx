@@ -17,8 +17,9 @@ export type TargetChanger = (target: ExecutionTarget) => Promise<TargetChangeRes
 // they are, and leaves a restore point named `label`. Says why when it did not.
 export type GraphPatchResult = { ok: true; changed: boolean } | { ok: false; reason: 'busy' | 'failed' | 'no-diagram' };
 export type GraphPatcher = (patch: (graph: RichGraph) => RichGraph, label: string) => Promise<GraphPatchResult>;
-// Reads manual canvas edits into the graph and gives new steps their placeholders.
-export type PlaceholderSyncer = () => Promise<void>;
+// Reads manual canvas edits into the graph and gives new steps their placeholders. `adopt` also stores the edits
+// that need no placeholder (and works on a plain diagram), for a view that reads the graph, like the requirements document.
+export type PlaceholderSyncer = (options?: { adopt?: boolean }) => Promise<void>;
 // File actions of the canvas, run from the top bar. The canvas owns the modeler and the dialogs they open.
 export interface CanvasActions {
   openImport: () => void;
@@ -103,8 +104,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
     placeholderSyncerRef.current = syncer;
   }, []);
 
-  const syncPlaceholders = useCallback<PlaceholderSyncer>(async () => {
-    await placeholderSyncerRef.current?.();
+  const syncPlaceholders = useCallback<PlaceholderSyncer>(async (options) => {
+    await placeholderSyncerRef.current?.(options);
   }, []);
 
   const setGraphPatcher = useCallback((patcher: GraphPatcher | null) => {

@@ -82,7 +82,7 @@ function openRun(suffix: string) {
 async function runCase(c: ReqDocCase): Promise<{ view: NarrativeView; raw: unknown }> {
   const first = streamTap.replies.length;
   const started = Date.now();
-  let view = emptyView();
+  let view: NarrativeView;
   let diagnostics: { code: string; section?: string; detail?: string }[] = [];
   try {
     const result = await generateNarrative(inputOf(c), { template: c.template, lang: c.lang, model });
