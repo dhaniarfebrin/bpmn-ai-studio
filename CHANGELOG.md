@@ -4,6 +4,21 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **PRIORITY and OUTPUT ORDER tables the assistant can rank.** An output column now takes a list of values in rank order (highest priority first), written as the `outputValues` of the output, the same text the table's "Predefined values" editor writes. The assistant sets them when it creates a table with one of these hit policies or adds or changes an output, and it sees the values of an imported table. Without them Camunda 8 returns the rows in table order (PRIORITY gave "low" where "high" was meant). In the table, double-click a string output's header to edit its values.
+- **A warning for a ranking table with no output values** (Camunda 8 and no engine), in the issue menu of the Decisions workspace, in English and Indonesian. When the assistant's own reply creates the problem, it gets one correction call, like a FEEL error; a table that already had it, or a rename, does not cost a call.
+- A note on the result variable of a decision with several outputs in the **Decision** tab: it says whether the variable holds a map or a list of maps and lists the output names.
+
+### Changed
+
+- The default result variable of a decision with several outputs is the decision's name in camelCase (it was the first output's name, which read as one value but held a map of all outputs). Links that already have a variable keep it.
+- The Camunda smoke fixtures (`scripts/smoke`) now write output values through the app's own ops, and add fixtures for a value missing from the list and for a PRIORITY table with two outputs.
+
+### Verified
+
+- Camunda 7.22.0 and 8.8.5, run with `scripts/smoke`: on 8.8.5 PRIORITY returns "high" and OUTPUT ORDER returns `["high","low"]` with the values, and "low" and `["low","high"]` without them. A value that a rule returns but the list leaves out deploys and evaluates, and ranks last. A PRIORITY table with two outputs ranks by the first and returns both. Camunda 7.22 still rejects PRIORITY and OUTPUT ORDER (the app warns, with or without values).
+
 ## [0.10.0] — 2026-11-02
 
 ### Added
