@@ -7,7 +7,7 @@ From prototype to something a non-technical person can try, then to an agent and
 | Milestone | Goal | Audience | Status |
 |---|---|---|---|
 | **M0 — Hardened prototype** | Finish the current robustness and usability round | Developer | Done (merged to `main` 2026-10-28) |
-| **M1 — Closed alpha (MVP)** | 5–10 invited non-technical testers create a real diagram without help | Invited testers | In progress (live at `bpmn-ai-studio.pages.dev`) |
+| **M1 — Closed alpha (MVP)** | 5–10 invited non-technical testers create a real diagram without help | Invited testers | In progress (v0.11.0 live at `bpmn-ai-studio.pages.dev`) |
 | **M2 — Open beta** | Anyone can try it safely; learn from usage at scale | Public | Planned |
 | **M3 — Agent v1** | Harness extracted; tools + bounded agent loop | Public | Planned |
 | **M4 — Brain v1** | Memory, skill registry, small RAG | Public | Planned |
@@ -32,7 +32,7 @@ Rule: a milestone starts only when the previous one met its exit criteria. M3+ d
 
 **Exit criteria:**
 - [x] All plan tasks complete and the final whole-branch review is clean.
-- [x] `bun run build`, `bun run lint`, `bun run test` and `npx playwright test` are green (16 selfchecks, 181 Vitest, 67 E2E).
+- [x] `bun run build`, `bun run lint`, `bun run test` and `npx playwright test` were green at the time (16 selfchecks, 181 Vitest, 67 E2E; current counts are in the [README](../README.md#testing)).
 - [x] Branch merged to `main`.
 
 The live provider check and `bun run eval:live` moved to the M1 release gate (see FUTURE.md, Deferred release gates).
@@ -45,7 +45,7 @@ The live provider check and `bun run eval:live` moved to the M1 release gate (se
 
 ### In scope
 
-Status as of 2026-10-28. The scope changed on 2026-10-28: testers bring their own API key, so the trial provider and the access gate are no longer part of M1 (see Decisions).
+Status as of 2026-11-02 (v0.11.0). The scope changed on 2026-10-28: testers bring their own API key, so the trial provider and the access gate are no longer part of M1 (see Decisions).
 
 1. **A URL testers can open.** ✅ Done.
    - Cloudflare Pages builds the `release` branch and serves `https://bpmn-ai-studio.pages.dev`.
@@ -79,6 +79,13 @@ Also delivered for M1 before inviting testers:
 - **Maintainability split** of the largest modules (behavior-preserving; `docs/superpowers/plans/2026-10-28-module-split.md`).
 - **Tester polish:** Import and Reset lock while the assistant works; creating a diagram on full storage shows a message; the model history keeps the image tag in English; Safari's "Load failed" shows the friendly network message.
 - **Trust and precision round** (phases A–D, [plan](superpowers/plans/2026-10-28-trust-and-precision.md)): the assistant says so when nothing changed, highlights and names what it changed, changes only what was asked and keeps names the user edited, and asks when a request is ambiguous. It also adds a state invariant with heal, typed container ops with a scope freeze, six process templates that work without a key, round-trip property tests, a per-model precision eval and provider JSON mode. The defects it fixed and the limits it leaves are in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md).
+
+- **Releases since the first tester version (v0.1.0, 2026-10-28), through v0.11.0** ([CHANGELOG.md](../CHANGELOG.md)):
+  - Camunda engine selector with placeholders, an engine Properties panel, a hint to pick Camunda 7 or 8, open groups and field help, and live **Engine checks** (v0.5.0 to v0.11.0).
+  - A floating layout with one Assistant card (v0.6.0), safer ids and text handling (v0.6.2), and clear messages for exhausted provider credit (v0.6.3).
+  - Forms for every User Task, with AI generation and a walkthrough (v0.7.0), selection as context (v0.8.0), screen and forms context for answers (v0.8.1), and forms created and edited from the chat, also in batches (v0.10.0, v0.10.1).
+  - Decisions (DMN) with a Business Rule Task link and chat edits (v0.9.0), and output values for PRIORITY and OUTPUT ORDER tables (v0.10.1).
+  - The assistant draws what it makes (v0.10.0) and a short answer to a form or decisions question keeps its route (v0.11.0).
 
 ### Tester tasks (the MVP's acceptance script)
 

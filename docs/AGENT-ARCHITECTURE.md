@@ -1,6 +1,6 @@
 # Agent Architecture
 
-The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects `feat/future-development` as of 2026-10-28, after Tasks 2–17 and 19 landed; the DMN rows were added on `feat/dmn` on 2026-11-02.
+The reference model for growing BPMN AI Studio from a browser tool into an agent product and, later, a SaaS. Every new feature names the layer it belongs to and respects that layer's contract. Status reflects the app at v0.11.0 (2026-11-02), including forms, decisions (DMN), selection and screen context, and the technical Properties panel. How a request flows through the code today is in [INTERNALS.md](INTERNALS.md).
 
 ## 1. North star
 
@@ -170,7 +170,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Multimodal input (images) | `llmTransport.ts` (`analyzeRichGraphFromImage`) | 🟢 | Downscaled to 1568 px JPEG before sending; `modelCatalog.ts` lists DeepSeek Flash as image-capable (owner decision 2026-10-30, no live image run yet) and DeepSeek V4 Pro as not |
 | Structured output | `richGraphParse.ts`, `providers/jsonMode.ts`, schema/truncation retries | 🟡 | Native JSON mode for OpenAI-style providers and Gemini, with a per-session fallback when a model rejects it; Anthropic and router stay prompt-JSON. No schema or tool mode. Retry diagnostics carry provider and model: measure per provider before adopting more |
 | Per-step model routing (cheap classifier, strong generator) | — | ⬜ | Every call uses the selected model |
-| Usage and cost accounting | `usage.ts`, store `lastUsage` / `sessionTokens` | 🟡 | Tokens only; no budget caps, no cost |
+| Usage and cost accounting | `usage.ts`, `modelPricing.ts`, store `lastUsage` / `sessionTokens` / `sessionCost` | 🟡 | Tokens, plus a session cost estimate for models with a verified price (an upper estimate for DeepSeek); no budget caps; see KNOWN-ISSUES #19 |
 | Prompt caching | — | ⬜ | Worth it on the server (static system prompts) |
 | Key custody | store (`bpmn-ai-storage`) | 🟡 local / ⛔ SaaS | Server vault and proxy needed for SaaS |
 
@@ -178,18 +178,20 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 
 | Component | Code | Status | Gap / next step |
 |---|---|---|---|
-| Task router (talk / modify / generate / image) | `useChatLogic.onSubmit`, `determineIntent` | 🟢 | Regex pre-filter plus classifier; fine |
-| Decision router (diagram / decisions / both) with a code gate | `routing/decisionSignals.ts`, `routing/routeRequest.ts`, `routeModelRequest`, `runModel.ts` | 🟢 | A pre-check without a model call decides whether to ask; one JSON router call replaces the classifier when it opens. Live (DeepSeek flash): 21 of 23 correct after two prompt rounds, gate precision 90% and recall 100% on 44 prompts; other providers not run |
+| Task router (talk / modify / generate / image) | `runModel.ts`, `determineIntent` | 🟢 | Question-shaped prompts go through the classifier when the router gate stays closed; fine |
+| Router (`bpmn` / `dmn` / `both` / `form`, and `talk` / `modify`) with a code gate | `routing/decisionSignals.ts`, `routing/formSignals.ts`, `routing/routeRequest.ts`, `routeModelRequest`, `runModel.ts` | 🟢 | A pre-check without a model call decides whether to ask (a decision or form signal, an open workspace, a selected Business Rule Task, or a sticky follow-up); one JSON router call replaces the classifier when it opens, and a failed call falls back to a diagram edit. Live (DeepSeek flash): decisions 21 of 23 correct after two prompt rounds, gate precision 90% and recall 100% on 44 prompts; forms routing has its own live suite; other providers not run |
+| Sticky route (a short answer continues the form or decisions turn) | `routing/stickyRoute.ts`, `conversationContext.ts` (`stickyRouteOf`, `stampRoute`) | 🟢 | Only the next user turn, at most 120 characters and 16 words, and not a clear diagram edit (edit verb plus diagram noun); `e2e/sticky-route.spec.ts` and a key-gated live check |
+| Forms path (create drafts, edit fields by typed ops) | `submit/applyForms.ts`, `submit/formBatches.ts`, `submit/formTargets.ts`, `lib/forms/formEdit*.ts` | 🟢 | All-or-nothing apply, one schema retry and one correction turn; batches of up to 5 forms, at most 20 per request; live on DeepSeek flash only; see KNOWN-ISSUES #22 |
 | Two-commit chain (process, then its decisions) with an offer fallback | `chainDecisions.ts`, `applyDecisions.ts`, `DmnHost.tsx` | 🟢 | 3 of 3 live; the second commit failing keeps the process and offers the tables again |
-| Fixed pipeline: ops plan → full edit → one bounded repair | `llmTransport.ts`, `richGraphOps.ts`, `repairIfInvalid` in `useChatLogic` | 🟢 | Pipeline, not a model-driven loop |
+| Fixed pipeline: ops plan → full edit → one bounded repair | `llmTransport.ts`, `richGraphOps.ts`, `repairIfInvalid` in `runModel.ts` | 🟢 | Pipeline, not a model-driven loop |
 | Verification gates: schema, semantic, layout, post-apply semantic | `richGraphSchema.ts`, `semanticValidate.ts`, `layoutValidate.ts`, `applyVerify.ts` | ✅ | — |
-| Transactions and recovery: snapshots, restore/redo, rollback, kill switch | `graphSnapshotStorage.ts`, `useChatLogic`, `applyVerify.ts` | ✅ | — |
+| Transactions and recovery: snapshots, restore/redo, rollback, kill switch | `graphSnapshotStorage.ts`, `useChatLogic`, `applyVerify.ts`; forms and decisions have their own restore points | ✅ | — |
 | Cancellation, timeouts, single in-flight request, multi-tab guard | `useChatLogic`, `llmTransport`, `tabSync.ts` | ✅ | Diagram switch during an in-flight request is a narrow residual race |
-| Human-in-the-loop (structural review, replace/discard confirms) | `ConfirmDialog`, `requestConfirmation` | 🟢 | Coupled to React; should become a `confirm` harness event |
-| Context builder (stripped state, last 5 requests) | `richGraphStrip.ts`, `historyBlock` | 🟡 | No token budget or summarization for very large graphs |
-| **Harness portability** (framework-free, runs on a server) | logic lives in `useChatLogic.ts` (1,052 lines) | 🟡 | **Biggest blocker** for an agent loop and SaaS: extract into `src/agent/` |
+| Human-in-the-loop (structural review, replace/discard confirms, form draft Apply / Discard, clarify buttons) | `ConfirmDialog`, `requestConfirmation`, `FormsHost.tsx` | 🟢 | Coupled to React; should become a `confirm` harness event |
+| Context builder (stripped state, `[HISTORY]`, `[SELECTION]`, answer-only `[SCREEN]`, `[FORMS]`, `[DECISIONS]`) | `richGraphStrip.ts`, `historyBlock`, `conversationContext.ts`, `selectionContext.ts`, `screenContext.ts`, `forms/formChatContext.ts`, `dmn/dmnChatContext.ts` | 🟡 | `[HISTORY]` is capped at about 2,000 characters; no token budget or summarization for very large graphs |
+| **Harness portability** (framework-free, runs on a server) | logic lives in `useChatLogic.ts` (about 640 lines) and the React-free steps in `src/features/chat/submit/` | 🟡 | **Biggest blocker** for an agent loop and SaaS: extract into `src/agent/` |
 | Agent loop (multi-step, model chooses tools, observe → act → verify) | — | ⬜ | Needs Phase A and B |
-| Clarifying questions for vague prompts | — | ⬜ | Deferred until the live eval shows vague-prompt failure rates |
+| Clarifying questions for vague prompts | — | ⬜ | Deferred until the live eval shows vague-prompt failure rates; an ambiguous edit of an existing diagram already asks, with buttons (ops path, `richGraphOps.ts`) |
 
 ### L3 Tools & Environment
 
@@ -197,24 +199,27 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 |---|---|---|---|
 | Domain model (RichGraph schema + normalize) | `richGraphSchema.ts`, `richGraphNormalize.ts`, `graphSchema.ts` | ✅ | — |
 | Deterministic compiler and layout | `richGraphToRender.ts`, `graphToXml.ts`, `autoLayout.ts`, `layout.worker.ts`, `layoutValidate.ts` | ✅ | Forked engine in `src/lib/layoutEngine/`, gated by the layout quality corpus |
-| Canvas actuator (hybrid incremental apply + verification) | `applyGraphOps.ts`, `incrementalPlacement.ts`, `canvasSync.ts` | ✅ | Differential suite guards both paths |
+| Canvas actuator (hybrid incremental apply + verification, reveal of AI changes) | `applyGraphOps.ts`, `incrementalPlacement.ts`, `canvasSync.ts`, `features/bpmn/reveal/`, `lib/motion/` | ✅ | Differential suite guards both paths; the reveal is cosmetic and skippable |
 | Import / export (.bpmn, SVG, PNG, workspace backup) | `bpmnImport.ts`, `BpmnCanvas.tsx`, `exportPng.ts`, `workspace.ts` | 🟢 | Imported DI is recomputed; no PDF |
 | Analysis tools (semantic checks, explain) | `semanticValidate.ts`, explain skill | 🟡 | No best-practice lint, no path or KPI analysis |
 | Typed tool interface for the model | `GraphOp` protocol (`graphDiff.ts`, `richGraphOps.ts`) | 🟡 | The ops JSON protocol is the seed; expose it as Zod-typed tools |
 | Workspace storage (multi-diagram) | `workspace.ts` + scoped storage modules | 🟢 local / ⛔ SaaS | localStorage; IndexedDB or server when quota warnings appear |
 | Decisions (DMN): model, link, validation, workspace | `src/lib/dmn/*`, `src/features/dmn/*` (dmn-js 18, dmn-moddle, FEEL lint) | 🟢 | Typed ops applied headless, per-engine target, Business Rule Task link, `validate:dmn`; no deploy or evaluation, no cross-diagram library; see KNOWN-ISSUES #23 |
-| External connectors (Camunda/Zeebe deploy, Jira, Confluence, Drive) | — | ⬜ | Add one only with a target user |
+| Forms (model, generate, chat edit ops, walkthrough, storage) | `src/lib/forms/*`, `src/features/forms/*` | 🟢 | One form per User Task, stored beside the graph; no link to a `formRef` / `formDefinition` on export yet (FUTURE.md); measured on DeepSeek only |
+| Engine target, placeholders and engine checks | `engineTarget.ts`, `enginePlaceholders.ts`, `src/lib/engineLint/*`, `src/features/bpmn/panelConfig.ts` | 🟢 | Camunda 7 and 8; lint rules 7.20 to 7.24 and 8.6 to 8.11; no deploy; limits in KNOWN-ISSUES #24 |
+| External connectors (Camunda/Zeebe deploy, Jira, Confluence, Drive) | — | ⬜ | Add one only with a target user; the Docker smoke (`scripts/smoke/`) deploys fixtures by hand, not from the app |
 
 ### L4 Brain
 
 | Component | Code | Status | Gap / next step |
 |---|---|---|---|
-| Skills (analyze, edit, ops, explain, repair, intent, image, route) | `skill.ts` | 🟡 | One file of strings: no versioning, no registry; the route and decision skills have a live eval (`eval/dmn.json`, `eval/routing.json`), the others only the precision scenarios |
+| Skills (analyze, edit, ops, explain, repair, intent, image, route) | `skill.ts` | 🟡 | One file of strings: no versioning, no registry; the route and decision skills have a live eval (`eval/dmn.json`, `eval/routing.json`), the others only the precision scenarios and the guardrail cases |
+| Form skills (generate, edit ops) | `src/lib/forms/formSkill.ts`, `formEditSkill.ts` | 🟢 | Live evals `eval/forms.json` and `eval/formEdit.json`; generation first reply valid 94.7% over 57 calls on DeepSeek, every case complete after at most one retry |
 | Decision skill (typed ops over a JSON view) | `src/lib/dmn/dmnSkill.ts`, `dmnTransport.ts` | 🟢 | Static prompt per engine, one schema retry, one correction turn; first-reply validity 11 of 11 live on one model |
 | Domain knowledge (BPMN rules) | embedded in prompts and `semanticValidate.ts` | 🟡 | Not retrievable or extensible as data |
 | Working memory (current graph) | store `richGraph`, stripped state in prompts | ✅ | — |
-| Short-term memory (chat 50, edit history 20, `[HISTORY]` 5, canvas selection as `[SELECTION]`) | `chatHistoryStorage.ts`, `meta.editHistory`, `historyBlock`, `selectionContext.ts` | 🟢 | Local only |
-| Language and persona | answer-in-user-language prompts (`skill.ts`), English and Indonesian UI (`src/i18n/{en,id,index,locale}.ts`; locale auto-detected from the browser, persisted, switch in Settings) | 🟢 | A few messages stay English in the Indonesian UI (listed under Parked minors in FUTURE.md); no persona or per-user tone |
+| Short-term memory (chat 50, edit history 20, `[HISTORY]` about 2,000 characters, canvas selection as `[SELECTION]`) | `chatHistoryStorage.ts`, `meta.editHistory`, `conversationContext.ts`, `selectionContext.ts` | 🟢 | Local only |
+| Language and persona | answer-in-user-language prompts (`skill.ts`), English and Indonesian UI (`src/i18n/{en,id,index,locale}.ts`; locale auto-detected from the browser, persisted, switch in Settings) | 🟢 | A few messages stay English in the Indonesian UI (listed under Parked minors in FUTURE.md) and the Properties panel labels are English only (KNOWN-ISSUES #24); no persona or per-user tone |
 | Long-term memory (naming conventions, glossary, roles, preferences) | — | ⬜ | Start local (IndexedDB), explicit "remember this" |
 | Workspace memory (reuse across diagrams, shared sub-processes) | — | ⬜ | Workspace exists but is never used as context |
 | RAG (SOP documents, templates, process library) | — | ⬜ | Small client-side index is possible; server index for teams |
@@ -227,17 +232,17 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Deterministic E2E with mock LLM | `e2e/*.spec.ts`, `e2e/mock-llm-server.mjs` | ✅ | — |
 | Differential tests (incremental vs full) and regression intake | `e2e/differential.spec.ts`, `e2e/fixtures/regressions/` | ✅ | — |
 | Unit tests and selfchecks | `src/**/*.test.ts`, `src/lib/*.selfcheck.ts` | ✅ | — |
-| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; the DMN suites and the forms suites have run live on DeepSeek flash (`eval/results`, git-ignored); the corpus and precision suites are still deferred to the M1 release gate; no score history |
+| Live eval corpus | `eval/` (`bun run eval:live`) | 🟢 | Manual and key-gated; the DMN, forms, routing, guardrail and sticky-route suites have run live on DeepSeek flash (`eval/results`, git-ignored); the corpus and precision suites ran once on DeepSeek and need more models at the M1 release gate; no score history |
 | Observability | `diagnostics.ts` (local, coded) | 🟡 | No per-request trace of steps, tokens and latency; no telemetry |
-| Safety (trust boundaries, CSP, no model-owned coordinates) | import/backup/image validation, `public/_headers` | 🟢 | Prompt injection from imported files or images is not addressed |
+| Safety (trust boundaries, CSP, no model-owned coordinates) | import/backup/image validation, `public/_headers`, `disclosure.ts`, `productFacts.ts` | 🟢 | Ids from the model are escaped and block markers inside diagram text, imports and history are neutralised (v0.6.2); the guardrail cases (`eval/guardrails.json`) probe indirect injection in text; injection inside an image is not tested |
 | Privacy (privacy gate, BYOK, local data) | `OnboardingGate.tsx` | 🟢 local / ⛔ SaaS | SaaS needs retention, DPA and PII handling |
 
 ### Platform plane
 
 | Component | Status | Note |
 |---|---|---|
-| UI shell (canvas, chat, settings, onboarding, empty state, workspace, i18n) | 🟢 | English and Indonesian; desktop-first, no mobile pass |
-| Deployment (Cloudflare Pages + Access) | 🟡 | Prepared, not activated (user-owned) |
+| UI shell (floating canvas layout, assistant card, forms and decisions workspaces, settings, onboarding, empty state, workspace, i18n) | 🟢 | English and Indonesian; desktop-first, no mobile pass |
+| Deployment (Cloudflare Pages) | 🟢 | Live: the `release` branch is served at https://bpmn-ai-studio.pages.dev, public, no Access; see [DEPLOY.md](../DEPLOY.md) |
 | Identity and auth | ⛔ | SaaS only |
 | Multi-tenant storage and sync | ⛔ | SaaS only |
 | Metering, quotas and billing | ⛔ | Needs usage accounting from L1 |
@@ -249,11 +254,11 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Layer | ✅ | 🟢 | 🟡 | ⬜ | ⛔ | Verdict |
 |---|---|---|---|---|---|---|
 | L1 Model | 2 | 2 | 3 | 2 | (key custody) | Solid for BYOK; routing and caching are the next wins |
-| L2 Harness | 3 | 3 | 2 | 2 | — | Safe and reliable as a pipeline; not yet portable or agentic |
-| L3 Tools & Env | 3 | 2 | 2 | 1 | (server storage) | Strongest layer |
-| L4 Brain | 1 | 2 | 2 | 4 | — | Weakest layer; most agent value is here |
+| L2 Harness | 3 | 7 | 2 | 2 | — | Safe and reliable as a pipeline; not yet portable or agentic |
+| L3 Tools & Env | 3 | 5 | 2 | 1 | (server storage) | Strongest layer |
+| L4 Brain | 1 | 4 | 2 | 4 | — | Weakest layer; most agent value is here |
 | Trust & Quality | 3 | 3 | 1 | — | (SaaS privacy) | Strong testing, weak runtime observability |
-| Platform | — | 1 | 1 | — | 5 | Local product only |
+| Platform | — | 2 | — | — | 5 | Local product, hosted as a static site |
 
 ## 6. Roadmap toward an agent and a SaaS
 

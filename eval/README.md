@@ -1,6 +1,6 @@
 # Live eval
 
-Manual, key-gated checks against a real provider. Never part of `bun run test` or CI.
+Manual, key-gated checks against a real provider. Never part of `bun run test` or CI. The scoring code has key-free unit tests that do run in `bun run test`; each section below names them.
 
 ## Run
 
@@ -46,7 +46,7 @@ grep -rlE "sk-ant-|sk-proj-|AIza[0-9A-Za-z_-]{20}|sk-[A-Za-z0-9]{32}" eval/resul
 
 The harness does not log the key. Provider error text and raw replies can hold anything, so run the check.
 
-Four suites run with a key:
+These suites run with a key (the first six are the original ones; a `-t` filter runs one):
 
 - `live corpus`: six generation prompts with structural invariants (`corpus.json`).
 - `live precision`: eight edit scenarios scored for compliance and precision (`scenarios.json`).
@@ -273,3 +273,18 @@ Metrics. Routing: kind accuracy on the form prompts, precision and recall of the
 `routing.json` `form` object (a case with it is a forms case): `gate` (the forms pre-check should open), `action`, `all`, `tasks` (what a `form` verdict should say), `workspace` (task whose form is open), `fields` (labels picked there), `selectedTask` (a User Task selected on the canvas), `hasForm`. `formEdit.json` `cases[].expect`: `kind` (`applied`, `clarify`, `unsupported`), `orNote`, `maxChanges`, `fields` (per field: `task`, `label` regex, `notLabel`, `required`, `fieldKind`, `email`, `options`, `after`, `showIf`), `changes`, `protected` (hand-written fields the call touched, which the app must report), `lang`. Each case also holds a `reference` reply.
 
 Without a key nothing calls a provider: the dataset loads, every base form validates, the forms pre-check is tested on `routing.json` (every form prompt opens or does not open the gate as its `form.gate` says, and no plain diagram prompt opens it, with or without a User Task selected), and the real transport and apply run on each case's `reference` reply, which must score as a pass. The transport and the scoring are also covered by `src/lib/forms/formEdit*.test.ts` and `src/lib/routing/formSignals.test.ts`. `routing.json` stays free of a `bpmn` prompt with a form term, because `formSignals.test.ts` expects none; the one such case ("add a user task to fill the leave form") is `route` in `formEdit.json`.
+
+## Recorded manual runs
+
+The runs below were done by hand before the suites above existed; they are happy-path evidence, not a score. Result files of later runs are in `eval/results/` (git-ignored) and summarised in [KNOWN-ISSUES.md](../KNOWN-ISSUES.md) (#18, #22, #23).
+
+**Artifact and link paths (DeepSeek and Chromium, 2026-10-24).** A two-pool contract prompt asked for every new type at once. The app rendered two participants (`Contract Management` and `Contract Draft Subprocess`, 80 px apart, the second below the first), one text annotation, one data store reference and one group whose bounds enclosed its member, and a paired `link` throw and catch with no sequence flow between them. There were zero diagonal edges and zero edges crossing unrelated shapes, and the `.bpmn` export re-parsed with the same invariants with no amber fallback banner. This is not a claim of pixel fidelity with a hand-drawn reference.
+
+**Agent loop (same setup).**
+
+- A question about the approval gateway made two API posts (intent classification and explanation), returned an answer that cited `gateway_approval` and the two end events, and left every element id and flow unchanged.
+- A graph seeded with an invalid `link` StartEvent plus a rename prompt made two posts (edit and repair), removed the invalid event definition, and rendered 24 shapes with only the existing lane-coverage warnings.
+- A lane-change prompt opened the review dialog with `1 elements updated`. **Apply change** added the `Legal` lane and moved the task; repeating the prompt and choosing **Keep current diagram** left both unchanged.
+- A rename command returned one ops plan in a single API call and applied without a full-graph response.
+
+Later runs: the corpus passed 4 of 6 and the precision scenarios 10 of 10 on DeepSeek only (v0.3.2, 2026-10-30; that result file was not kept); the DMN, forms, routing, guardrail and sticky-route suites have run on DeepSeek flash (2026-11-01 and 2026-11-02). Anthropic, OpenAI and Gemini are not run yet. The corpus and precision runs on more models, and a JSON mode smoke test on each JSON-mode provider, are the M1 release gate ([docs/MILESTONES.md](../docs/MILESTONES.md)).

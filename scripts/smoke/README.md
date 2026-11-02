@@ -53,3 +53,7 @@ Each run script exits 1 when a check fails; the results JSON lists every check w
 
 C8 reads (`/v2/user-tasks/search`, `/v2/process-instances/{key}`) need the RDBMS exporter, which `run-c8.sh` names
 explicitly (`ZEEBE_BROKER_EXPORTERS_RDBMS_CLASSNAME`); without it H2 stays empty and every search returns no items.
+
+## Scope and limits
+
+Seven engine diagrams and one DMN fixture per hit policy are what is proven against a real engine; a clean result is not a promise that every diagram deploys ([KNOWN-ISSUES.md](../../KNOWN-ISSUES.md) #23 and #24). Camunda 8.6 (the oldest version the app checks for) is not covered. The smoke is run by hand and is not part of CI; the main README lists it under [Testing](../../README.md#testing).

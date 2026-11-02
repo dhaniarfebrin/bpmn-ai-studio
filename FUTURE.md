@@ -1,12 +1,14 @@
 # Future Development
 
-Review snapshot: 2026-10-28. Based on a full local run, a deterministic mock session, a live DeepSeek session and a code review of the current `main` (`b1bdab4`). This file replaces the previous backlog. `KNOWN-ISSUES.md` remains the defect list; the execution plan for everything below lives in [docs/superpowers/plans/2026-10-28-future-development.md](docs/superpowers/plans/2026-10-28-future-development.md).
+Review snapshot: 2026-10-28 (the record of the first two rounds; the status below is current to v0.11.0, 2026-11-02). Based on a full local run, a deterministic mock session, a live DeepSeek session and a code review of the current `main` (`b1bdab4`). This file replaces the previous backlog. `KNOWN-ISSUES.md` remains the defect list; the execution plan for everything below lives in [docs/superpowers/plans/2026-10-28-future-development.md](docs/superpowers/plans/2026-10-28-future-development.md).
 
 The longer-term agent / self-hosted / SaaS architecture, its layer contracts and per-component status live in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md); the milestone plan (M0–M6, MVP = M1 closed alpha) is in [docs/MILESTONES.md](docs/MILESTONES.md).
 
-**Status (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 180 Vitest tests in 28 files; Playwright lists 67 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+**Status at the end of the first round (2026-10-28):** roadmap phases 1–10 are done on `feat/future-development` (see the Roadmap for commits). Final run: `bun run test` passes 16 selfcheck files and 180 Vitest tests in 28 files; Playwright lists 67 E2E tests. Everything that needs an API key is deferred to the M1 release gate (see Deferred release gates). The review below is kept as the record of what was found; the fixes and their evidence are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 **Trust strategy (delivered 2026-10-29):** the follow-on round on `feat/trust-precision` made the assistant honest, precise and checkable, in phases A–D: honest no-change outcomes and a state invariant with heal, round-trip property tests, typed container ops with a scope freeze and name locks, change highlighting, a per-model precision eval, clarifying questions, process templates and provider JSON mode. The plan is [docs/superpowers/plans/2026-10-28-trust-and-precision.md](docs/superpowers/plans/2026-10-28-trust-and-precision.md); the defects it fixed and the limits it leaves are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md). Final run: `bun run test` passes 16 selfcheck files and 984 Vitest tests in 64 files; Playwright lists 85 E2E tests. Two items need a key and stay with the product owner: `bun run eval:live` for the precision scenarios and a JSON mode smoke test on DeepSeek (see Deferred release gates).
+
+**Status now (v0.11.0, 2026-11-02):** after those two rounds the app gained the Camunda engine selector with placeholders (v0.5.0), a floating layout (v0.6.0), forms for every User Task with AI generation and a walkthrough (v0.7.0), selection and screen context for the assistant (v0.8.0, v0.8.1), Decisions (DMN) with a Business Rule Task link and chat edits (v0.9.0, v0.10.1), forms created and edited from the chat, also in batches (v0.10.0, v0.10.1), the progressive reveal of AI changes (v0.10.0) and the technical Properties panel with live engine checks (v0.11.0); [CHANGELOG.md](CHANGELOG.md) has the detail. `bun run test` passes 16 selfcheck files and 3201 Vitest tests in 300 files; Playwright lists 432 E2E tests in 68 spec files. The next steps are the M1 release gate and the parked lists below.
 
 **Goal of the future-development round:** make the app robust and usable by a non-technical person who can describe a process in their own words but has never heard of BPMN.
 
@@ -180,8 +182,8 @@ Ordered; each phase shipped working software. All eleven phases are done.
 
 ### Deferred release gates (user-owned, manual)
 
-- Activate the Cloudflare Pages deployment (`DEPLOY.md`, `wrangler.toml`, `public/_headers` are ready).
-- Enable Cloudflare Access (email one-time PIN) on the production hostname and preview wildcard.
+- ~~Activate the Cloudflare Pages deployment~~ Done: the `release` branch is live at https://bpmn-ai-studio.pages.dev (v0.1.0, 2026-10-28; see `DEPLOY.md`).
+- ~~Enable Cloudflare Access~~ Dropped: the alpha is public and testers bring their own key (docs/MILESTONES.md, Decisions). Revisit if the link spreads.
 - Smoke-test the deployed URL in a private window: key, generate, reload, restore, export.
 - Live check with DeepSeek and one image-capable provider, and `bun run eval:live` with a key (the corpus and, since the trust round, the eight precision scenarios, run once per model you want to compare). Both are deferred to the M1 release gate ([docs/MILESTONES.md](docs/MILESTONES.md) M1 §6) because the coordinator holds no API key. The live check covers:
   1. generate from an example chip;
@@ -199,6 +201,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 ## Decisions (product owner, 2026-10-28)
 
 - **UI language (U7): English and Indonesian.** A small in-repo dictionary, no library. The locale comes from `navigator.language`, with a switch in Settings. Model prompts, diagnostics and ids stay English; model answers follow the user's language (I3).
+- **Properties panel labels stay English (v0.11.0).** The labels, group titles and tooltips come from `bpmn-js-properties-panel`; the 18 help texts, the engine hint and the engine checks follow the language of the screen. Translated labels are parked (below).
 - **Clarifying questions for vague prompts: deferred.** Decide after the live eval corpus shows how often vague prompts produce wrong processes. The corpus includes two vague prompts for this. The trust round added clarifying questions only for ambiguous edits of an existing diagram (the ops path); first prompts still never ask.
 
 ## Rabbit holes
@@ -209,10 +212,10 @@ Ordered; each phase shipped working software. All eleven phases are done.
 4. **Tuning the intent regex.** `looksLikeQuestion` is a cheap pre-filter; the LLM classifier decides.
 5. **Structured-output mode across five providers.** Measure retries first (I5). The trust round shipped JSON mode for OpenAI, DeepSeek and Gemini behind a one-retry fallback; do not extend it to Anthropic or the router without a live measurement.
 6. **Generating huge processes in one call.** Chunked or continued generation fights the output cap and the schema. Guide users to generate the main flow first, then refine (I7).
-7. **Documentation as a second codebase.** Keep three living documents and archive the rest.
+7. **Documentation as a second codebase.** Keep the living documents few (README, CHANGELOG, KNOWN-ISSUES, this file, `docs/INTERNALS.md`, `docs/AGENT-ARCHITECTURE.md`, `docs/MILESTONES.md`) and archive the rest.
 8. **Collaboration without a backend.** Stays parked.
 9. **Bundle trimming.** The 1.5 MB canvas chunk is lazy; further splitting has little user-visible gain.
-10. **Cost estimation in money.** Provider prices change often. Show tokens, not currency.
+10. **Cost estimation in money.** Provider prices change often. The app shows a session estimate only for models with a price verified on the provider's page (`src/lib/modelPricing.ts`, last checked 2026-10-29 and 2026-10-30), says when a model has none, and treats DeepSeek as an upper estimate (KNOWN-ISSUES #19). Keep the table small and dated; do not add unverified prices.
 
 ## Not doing (with reason)
 
@@ -260,7 +263,7 @@ Findings from the task reviews and the final review that were accepted and not f
 - **Heal once per revision.** The breaker key is `meta.updatedAt`, so a snapshot that shares a revision already healed in the session is checked but not healed again.
 - **Submit during restore or redo.** The prompt is not locked, so a submit between the heal's render and its commit could reconcile a half-healed canvas. The window is tiny and the race pre-dates the round.
 - **Templates, undo to empty.** A template or first diagram loaded onto an empty canvas leaves no Undo; Reset Diagram covers it. Supporting it needs a snapshot schema change and restore-to-null logic.
-- **Clarify tests and size.** No unit test for a cancel during the ops call followed by a clarify, and `useChatLogic.ts` is about 340 lines, over the 300-line rule for new files.
+- **Clarify tests and size.** No unit test for a cancel during the ops call followed by a clarify, and `useChatLogic.ts` is about 640 lines, over the 300-line rule for new files.
 - **Highlight, clearing.** Any `commandStack.changed` after marking clears the marks, and there is no way to tell a user command from a programmatic one.
 - **Highlight, colour.** The canvas has no dark theme, so one orange is used for both; the arrowhead exemption matches inline style text (`fill: white`, `fill: none`), so a custom fill in another format would turn orange on a highlighted conditional diamond.
 - **Summary line wording.** `Renamed start "…"` and `Renamed end "…"` use the bare kind label, and a process rename on a graph with pools prints a "Renamed process" line although the canvas shows no change.
@@ -277,7 +280,7 @@ None open from the earlier rounds. The participant-order restore that was listed
 
 ## Parked after the technical Properties panel round
 
-The panel round ships guidance, validation and polish on the official panel (CHANGELOG, Unreleased; limits in KNOWN-ISSUES #24). Later, as separate tasks, in this order:
+The panel round (v0.11.0) shipped guidance, validation and polish on the official panel (limits in KNOWN-ISSUES #24). Later, as separate tasks, in this order:
 
 1. **Engine version picker.** A choice of Camunda 7.20 to 7.24 and 8.6 to 8.11 that writes `modeler:executionPlatformVersion` and selects the rule set; today the version comes from the diagram.
 2. **Dependency upgrade** of `bpmn-js-properties-panel` (5.65), `zeebe-bpmn-moddle` (2) and `camunda-bpmn-moddle` (8), gated by the fixture round trip and the Docker smoke. Entry ids are internal to the panel package, so Show and the field errors need a re-check.
@@ -287,9 +290,20 @@ The panel round ships guidance, validation and polish on the official panel (CHA
 6. **Indonesian panel labels** (a translation layer over the package's labels and group titles).
 7. **Fill engine settings from business hints**, such as a lane role becoming a candidate group. A suggestion the user accepts, never the model writing `ext`.
 
+## Parked after the forms and decisions rounds
+
+Open items from v0.7.0 to v0.11.0 (details and evidence in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) #22 to #24 and the CHANGELOG known limits):
+
+1. **A smoke run on Camunda 8.6**, the minimum version; only 7.22.0 and 8.8.5 are tested against real engines.
+2. **A run of the live suites on a second provider** (forms, decisions, routing); everything measured so far is DeepSeek flash.
+3. **Interface texts loaded per language**, which would recover most of the first-load growth that went past the 10 kB budget in v0.9.0.
+4. **Walkthrough:** gateways whose condition is free text take the default branch (you can pick another), and branches that meet again before the end keep the previous layout order (v0.7.0).
+5. **Decisions across documents:** changing a decision id does not rewrite the tasks that call it, and decisions are not shared between diagrams or stored inside the `.bpmn` file.
+6. **Form requests:** a field-words-only prompt ("make the email required") reaches the forms path only with a User Task selected and a working router call; a request for more than 20 forms is refused.
+
 ## Definition of done for this round
 
 - Generate, import, edit, explain, restore and export work end to end, live and with the mock.
 - D1–D5, R1–R7 and U1–U6 are resolved, each with a test named in KNOWN-ISSUES.
 - Incremental and full paths pass the differential suite; diagnostics record every fallback with a code.
-- Build, lint, selfchecks, Vitest and Playwright pass in CI; the live corpus passes on DeepSeek and one image-capable provider (deferred to the M1 release gate, see Deferred release gates).
+- Build, lint, selfchecks, Vitest and Playwright pass (CI runs build and lint; the rest runs in the release check or the manual Full tests workflow); the live corpus passes on DeepSeek and one image-capable provider (deferred to the M1 release gate, see Deferred release gates).
