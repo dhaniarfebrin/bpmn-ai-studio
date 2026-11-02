@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-11-02
+
 ### Added
 
 - **A hint to pick Camunda 7 or 8.** With the engine on None, the Properties tab shows a short line with **Camunda 7** and **Camunda 8** buttons under the panel, because the engine settings (assignee, job type, listeners, timers and more) appear only after you pick one. The hint is always there on None; it is gone as soon as an engine is set.
@@ -407,7 +409,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...v0.9.0
