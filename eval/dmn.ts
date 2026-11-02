@@ -26,6 +26,8 @@ const Expect = z.strictObject({
   maxRules: z.number().int().min(0).optional(),
   inputs: z.number().int().min(1).optional(),
   hitPolicy: z.string().optional(),
+  /** The decision ranks (PRIORITY or OUTPUT ORDER) and an output of it lists its values. */
+  outputValues: z.boolean().optional(),
   /** Regexes that must match some cell, input expression or literal of the file. */
   cells: z.array(z.string()).optional(),
   /** Regexes that must still match a cell of the file (an edit keeps what it did not touch). */
@@ -143,6 +145,8 @@ export interface DmnView {
   correctionApply: boolean;
   /** The correction was for a FEEL syntax error. */
   correctionFeel: boolean;
+  /** The correction was for a ranking table with no output values. */
+  correctionRanking: boolean;
   /** Cells the app repaired before applying. */
   repairs: number;
   calls: number;
@@ -161,6 +165,8 @@ export interface DmnRow {
   opsFirst: boolean;
   feelErrors: number;
   feelFirst: boolean;
+  /** For a case that expects output values: the first reply had them (no correction for it). Null for the other cases. */
+  valuesFirst: boolean | null;
   corrected: boolean;
   repairs: number;
   calls: number;
@@ -187,6 +193,7 @@ export function scoreDmn(c: DmnCase, view: DmnView): DmnRow {
     opsFirst: !view.schemaRetry && !view.correctionApply && view.kind !== 'error',
     feelErrors,
     feelFirst: !view.correctionFeel,
+    valuesFirst: want.outputValues ? !view.correctionRanking : null,
     corrected: view.correction,
     repairs: view.repairs,
     calls: view.calls,
@@ -213,6 +220,12 @@ export function scoreDmn(c: DmnCase, view: DmnView): DmnRow {
     if (want.hitPolicy !== undefined && decisions[0]?.table?.hitPolicy !== want.hitPolicy) {
       problems.push(`hit policy ${decisions[0]?.table?.hitPolicy}, wanted ${want.hitPolicy}`);
     }
+    if (want.outputValues) {
+      const table = decisions[0]?.table;
+      const ranks = table?.hitPolicy === 'PRIORITY' || table?.hitPolicy === 'OUTPUT ORDER';
+      if (!ranks) problems.push(`hit policy ${table?.hitPolicy}, wanted PRIORITY or OUTPUT ORDER`);
+      else if (!table.outputs.some((output) => (output.values ?? []).length > 0)) problems.push('no output lists its values');
+    }
     for (const pattern of want.cells ?? []) if (!cells.some((cell) => new RegExp(pattern, 'i').test(cell))) problems.push(`no cell matches /${pattern}/`);
     for (const pattern of want.kept ?? []) if (!cells.some((cell) => new RegExp(pattern, 'i').test(cell))) problems.push(`lost /${pattern}/`);
     for (const { row, regex } of want.rowCells ?? []) {
@@ -238,6 +251,8 @@ export function dmnSummary(rows: DmnRow[]) {
     firstValid: count((r) => r.firstValid),
     opsFirst: count((r) => r.opsFirst),
     feelFirst: count((r) => r.feelFirst),
+    valuesCases: count((r) => r.valuesFirst !== null),
+    valuesFirst: count((r) => r.valuesFirst === true),
     feelClean: count((r) => r.feelErrors === 0),
     corrected: count((r) => r.corrected),
     repaired: count((r) => r.repairs > 0),
@@ -264,6 +279,7 @@ export function renderDmn(head: RunHead & { promptHash?: string }, rows: DmnRow[
     `- ops valid on the first reply (no schema retry, no apply failure): ${pct(s.opsFirst)}`,
     `- first reply needed nothing (no retry, no correction): ${pct(s.firstValid)}`,
     `- no FEEL syntax correction asked for: ${pct(s.feelFirst)}; no FEEL syntax error left in the file: ${pct(s.feelClean)}`,
+    ...(s.valuesCases > 0 ? [`- output values given on the first reply (cases that expect them): ${s.valuesFirst}/${s.valuesCases}`] : []),
     `- correction turn used: ${pct(s.corrected)}; cases where the app repaired cells: ${pct(s.repaired)}`,
     `- calls per case: ${s.callsPerCase.toFixed(2)}; median latency ${s.msMedian} ms`,
     '',

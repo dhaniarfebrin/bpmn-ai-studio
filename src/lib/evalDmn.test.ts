@@ -49,6 +49,7 @@ const view = (over: Partial<DmnView> = {}): DmnView => ({
   correction: false,
   correctionApply: false,
   correctionFeel: false,
+  correctionRanking: false,
   repairs: 0,
   calls: 1,
   ms: 10,
@@ -118,6 +119,25 @@ describe('scoreDmn', () => {
     expect(scoreDmn(noValues, view({ kind: 'clarify', after: null, summary: 'Which fee per day?' })).pass).toBe(true);
     expect(scoreDmn(noValues, view({ summary: 'Added a late fee table.' })).pass).toBe(false);
     expect(scoreDmn(noValues, view({ summary: 'Added a late fee table with sample values.' })).pass).toBe(true);
+  });
+
+  it('scores output values on a ranking table, and whether the first reply had them', () => {
+    const ranking = cases.find((c) => c.id === 'edit-en-ranking-c8') as DmnCase;
+    const ranked = (hitPolicy: string, values?: string[]): DmnProjection => {
+      const after = table([[['< 1'], ['"high"']], [['< 2'], ['"medium"']], [['-'], ['"low"']]], hitPolicy);
+      after.decisions[0].name = 'Risk';
+      if (values) after.decisions[0].table!.outputs[0].values = values;
+      return after;
+    };
+    const good = scoreDmn(ranking, view({ after: ranked('PRIORITY', ['"high"', '"medium"', '"low"']) }));
+    expect(good.pass).toBe(true);
+    expect(good.valuesFirst).toBe(true);
+    const corrected = scoreDmn(ranking, view({ after: ranked('PRIORITY', ['"high"']), correction: true, correctionRanking: true }));
+    expect(corrected.pass).toBe(true);
+    expect(corrected.valuesFirst).toBe(false);
+    expect(scoreDmn(ranking, view({ after: ranked('PRIORITY') })).problems.join(' | ')).toMatch(/no output lists its values/);
+    expect(scoreDmn(ranking, view({ after: ranked('FIRST', ['"high"']) })).problems.join(' | ')).toMatch(/wanted PRIORITY or OUTPUT ORDER/);
+    expect(scoreDmn(addRule, view()).valuesFirst).toBeNull();
   });
 
   it('checks a cell of a row and the hit policy', () => {
