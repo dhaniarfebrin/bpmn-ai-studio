@@ -1,5 +1,6 @@
 import { flat } from '@/lib/promptText';
 import { selectedSuffix } from '@/lib/selectionContext';
+import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { ChatMessage } from './types';
 
 // What the model sees of the conversation: `payload` lines, not what the user reads.
@@ -29,10 +30,8 @@ export function conversationLines(
   request: string,
   { budget = HISTORY_BUDGET_CHARS, maxLines = Infinity } = {},
 ): string[] {
-  const asked = flat(request);
-  let end = chat.length;
   // A failed attempt leaves the request in the chat; the model gets it as [REQ].
-  while (end > 0 && chat[end - 1].role === 'user' && flat(chat[end - 1].payload) === asked) end--;
+  const end = endBefore(chat, request);
   const lines: string[] = [];
   let used = 0;
   let latestReply = true;
@@ -52,4 +51,24 @@ export function conversationLines(
     lines.unshift(...block);
   }
   return lines;
+}
+
+// A failed attempt leaves the request in the chat; skip it, as `conversationLines` does.
+function endBefore(chat: ChatMessage[], request: string): number {
+  const asked = flat(request);
+  let end = chat.length;
+  while (end > 0 && chat[end - 1].role === 'user' && flat(chat[end - 1].payload) === asked) end--;
+  return end;
+}
+
+// The route of the assistant reply this request answers: only the immediate next user turn continues a form or decisions turn.
+export function stickyRouteOf(chat: ChatMessage[], request: string): StickyRoute | undefined {
+  const last = chat[endBefore(chat, request) - 1];
+  return last?.role === 'assistant' ? last.route : undefined;
+}
+
+// Marks the assistant messages an update added, so they carry the route of the turn.
+export function stampRoute(prev: ChatMessage[], next: ChatMessage[], route: StickyRoute | undefined): ChatMessage[] {
+  if (!route) return next;
+  return next.map((message, index) => (index >= prev.length && message.role === 'assistant' && !message.route ? { ...message, route } : message));
 }

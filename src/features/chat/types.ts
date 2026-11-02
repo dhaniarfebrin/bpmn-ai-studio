@@ -1,3 +1,5 @@
+import type { StickyRoute } from '@/lib/routing/stickyRoute';
+
 export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
 export type ChangeItem = { kind: ChangeKind; text: string };
 
@@ -19,6 +21,8 @@ export type ChatMessage = {
   // `openFormReview` the button is "Review" (the AI draft of that task waits for Apply or Discard).
   openForm?: string;
   openFormReview?: boolean;
+  // An assistant reply of a form or decisions turn. The next user turn, when short, continues that route.
+  route?: StickyRoute;
 };
 
 

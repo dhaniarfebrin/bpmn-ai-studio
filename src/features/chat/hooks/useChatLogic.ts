@@ -17,11 +17,13 @@ import { useDmnStore } from '@/features/dmn/dmnStore';
 import { dmnChips } from '@/features/dmn/dmnChips';
 import type { DmnSelected } from '@/features/dmn/dmnStore';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
+import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
-import { clarifyPayload, conversationLines } from '../conversationContext';
+import { clarifyPayload, conversationLines, stampRoute } from '../conversationContext';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
+import { routeOfOutcome } from '../submit/routeOfOutcome';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
@@ -347,6 +349,8 @@ export function useChatLogic() {
         return;
       }
 
+      // The route of this turn's reply, known once the model has answered: a short follow-up continues a form or decisions turn.
+      const turn: { route?: StickyRoute } = {};
       const ctx: SubmitContext = {
         modeler,
         signal: controller.signal,
@@ -356,12 +360,12 @@ export function useChatLogic() {
         releaseStatus,
         requestConfirmation,
         // What an apply posts waits behind the gate while its drawing plays.
-        updateMessages: (updater) => replyGate.run(() => updateMessages(updater)),
+        updateMessages: (updater) => replyGate.run(() => updateMessages((prev) => stampRoute(prev, updater(prev), turn.route))),
         notify: (notice) => replyGate.run(() => notifyCompletion(notice)),
       };
       const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
       const say = (text: string) =>
-        updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text }]);
+        updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text, ...(turn.route && { route: turn.route }) }]);
       const fail = (message: string) => {
         setRenderError(message);
         setLastFailedInput(prompt);
@@ -403,6 +407,7 @@ export function useChatLogic() {
       if (controller.signal.aborted) return;
       const forms = readForms(baseGraph, screen.forms.forms, formPicked);
       const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
+      turn.route = routeOfOutcome(outcome);
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
         say(t('chat.imageDiscarded'));
@@ -417,6 +422,7 @@ export function useChatLogic() {
             display: question,
             payload: clarifyPayload(question, options),
             clarify: { prompt, options },
+            ...(turn.route && { route: turn.route }),
           },
         ]);
         return;

@@ -180,6 +180,18 @@ describe('forms and screen rules', () => {
   });
 });
 
+describe('answer prompt and the cap on forms', () => {
+  it('never asks to narrow a form request down, and the old refusal in the history is out of date', () => {
+    expect(skill.RICH_GRAPH_EXPLAIN_PROMPT).toContain('Never ask the user to narrow a request down to one or two tasks');
+    expect(skill.RICH_GRAPH_EXPLAIN_PROMPT).toContain('is out of date');
+  });
+
+  it('says in the product facts that many forms change in one request, with the real ceiling', async () => {
+    const { MAX_BATCHES, MAX_CHANGE_FORMS } = await import('@/features/chat/submit/formBatches');
+    expect(PRODUCT_FACTS).toContain(`to many forms in one request (up to ${MAX_BATCHES * MAX_CHANGE_FORMS}`);
+  });
+});
+
 describe('route prompt and forms', () => {
   const route = skill.RICH_GRAPH_ROUTE_PROMPT;
 
@@ -190,6 +202,11 @@ describe('route prompt and forms', () => {
     expect(route).toContain('When the form workspace is open, a request about fields, labels, options or "this field" is "form"');
     expect(route).toContain('is "bpmn" even when it mentions a form');
     expect(route).toContain('"action" is "create" when the user asks to make, generate, write or rewrite whole forms');
+  });
+
+  it('continues a form or decisions turn with a short follow-up', () => {
+    expect(route).toContain('"Previous turn: forms" or "Previous turn: decisions" in [CONTEXT]');
+    expect(route).toContain('continues that request, so it is "modify" with kind "form"');
   });
 
   it('keeps only questions about forms as "talk"', () => {

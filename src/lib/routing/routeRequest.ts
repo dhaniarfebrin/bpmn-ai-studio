@@ -1,4 +1,5 @@
 import { decisionSignals } from './decisionSignals';
+import { stickyApplies, type StickyRoute } from './stickyRoute';
 
 /**
  * Routing of one chat request between the diagram and the decisions. The gate decides whether the router model is
@@ -22,11 +23,13 @@ export interface RouteGateInput {
   formFieldsSelected?: boolean;
   /** The prompt carries a form signal (`formSignals(...).hit`). */
   formSignal?: boolean;
+  /** The last assistant turn was a form or decisions turn: a short follow-up continues it. */
+  sticky?: StickyRoute;
 }
 
 /**
  * One router call when the prompt carries a signal, the user is working in the decisions or in a form, or asks
- * about the decisions.
+ * about the decisions, or the last assistant turn was about forms or decisions and this prompt is a short follow-up.
  */
 export function shouldRoute({
   prompt,
@@ -37,6 +40,7 @@ export function shouldRoute({
   formWorkspaceOpen = false,
   formFieldsSelected = false,
   formSignal = false,
+  sticky,
 }: RouteGateInput): boolean {
   return (
     workspaceOpen ||
@@ -45,7 +49,8 @@ export function shouldRoute({
     decisionSignals(prompt).hit ||
     formWorkspaceOpen ||
     formFieldsSelected ||
-    formSignal
+    formSignal ||
+    (sticky !== undefined && stickyApplies(prompt))
   );
 }
 

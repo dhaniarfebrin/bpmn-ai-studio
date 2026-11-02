@@ -11,6 +11,7 @@ import {
 import { DmnChangeError, dmnChangeMessage } from '@/lib/dmn/dmnChangeError';
 import { ROUTE_FALLBACK, shouldRoute, type RouteDecision, type RouteForm, type RouteKind } from '@/lib/routing/routeRequest';
 import { formSignals } from '@/lib/routing/formSignals';
+import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import { scrubReply } from '@/lib/disclosure';
 import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
 import { buildFormContext, type TaskContext } from '@/lib/forms/formContext';
@@ -34,7 +35,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ResolvedSelection } from '@/lib/selectionContext';
 import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
-import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines } from '../conversationContext';
+import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines, stickyRouteOf } from '../conversationContext';
 import { t } from '@/i18n';
 import {
   MAX_BATCHES,
@@ -212,6 +213,11 @@ function screenContext(
   ]
     .filter(Boolean)
     .join('\n\n');
+}
+
+// The answer or question of a form or decisions turn carries its route, so a short follow-up continues it.
+function tagRoute(outcome: ModelOutcome, route: StickyRoute): ModelOutcome {
+  return outcome.kind === 'answer' || outcome.kind === 'clarify' ? { ...outcome, route } : outcome;
 }
 
 const BRT = 'bpmn:BusinessRuleTask';
@@ -493,7 +499,7 @@ async function runModelRaw(
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
   const history = conversationLines(chat, prompt);
   if (decisionSteps && decisionSteps.length > 0) {
-    return changeDecisionsOutcome(ctx, { prompt, history, decisions, steps: usableSteps(baseGraph, decisionSteps) });
+    return tagRoute(await changeDecisionsOutcome(ctx, { prompt, history, decisions, steps: usableSteps(baseGraph, decisionSteps) }), 'dmn');
   }
 
   // Questions about an existing diagram should not mutate it, and a question on an empty canvas
@@ -510,6 +516,8 @@ async function runModelRaw(
   let steps: RouteDecision[] = [];
   let formRoute: RouteForm | undefined;
   let routed = false;
+  // The last reply was a form or decisions turn: a short follow-up goes to the router with that context.
+  const previous = stickyRouteOf(chat, prompt);
   if (
     shouldRoute({
       prompt,
@@ -520,6 +528,7 @@ async function runModelRaw(
       formWorkspaceOpen: forms !== undefined,
       formFieldsSelected: (forms?.fieldIds.length ?? 0) > 0,
       formSignal: formSignals(prompt, { userTaskSelected: selectedIdsOfType(baseGraph, selection, USER_TASK).length > 0 }).hit,
+      sticky: previous,
     })
   ) {
     try {
@@ -531,6 +540,7 @@ async function runModelRaw(
           workspaceOpen: decisions?.workspaceOpen ?? false,
           decisionNames: decisions?.names ?? [],
           selected: decisions?.workspaceOpen ? decisions.selectedLabels : (forms?.fieldLabels ?? []),
+          ...(previous && { previous }),
           formWorkspace: { open: forms !== undefined, task: tasksOf().find((task) => task.id === forms?.openTaskId)?.name },
           userTasks: tasksOf().map((task) => ({
             name: task.name,
@@ -573,7 +583,7 @@ async function runModelRaw(
   }
   if (intent === 'modify' && kind === 'form' && formRoute) {
     const outcome = await formsOutcome(ctx, { prompt, history, baseGraph, selection, screen, forms, route: formRoute, tasks: tasksOf() });
-    if (outcome) return outcome;
+    if (outcome) return tagRoute(outcome, 'form');
     // No diagram, no User Task or no task to name: nothing to change, so the answer call says so.
     intent = 'talk';
   }
@@ -587,10 +597,13 @@ async function runModelRaw(
         .join('\n\n'),
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
-    return { kind: 'answer', text: answer };
+    return { kind: 'answer', text: answer, ...(routed && (kind === 'form' || kind === 'dmn') && { route: kind }) };
   }
   if (kind === 'dmn') {
-    return changeDecisionsOutcome(ctx, { prompt, history, decisions, brtId: brtIds.length === 1 ? brtIds[0] : undefined, steps });
+    return tagRoute(
+      await changeDecisionsOutcome(ctx, { prompt, history, decisions, brtId: brtIds.length === 1 ? brtIds[0] : undefined, steps }),
+      'dmn',
+    );
   }
   // "both" (a process and the decisions behind it): the diagram is edited here with the decisions named as a hint, and
   // the caller writes the decisions once the diagram is stored. Without a named decision it is a plain diagram edit.

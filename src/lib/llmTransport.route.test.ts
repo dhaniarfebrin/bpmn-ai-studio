@@ -77,6 +77,20 @@ describe('routeModelRequest', () => {
     expect(JSON.stringify(call().system)).toContain('route a modeling request');
   });
 
+  it('tells the router what the previous turn was about', async () => {
+    streamText.mockResolvedValue(reply('{"intent":"modify","kind":"form","form":{"action":"change","tasks":["Collect Documents"],"all":false}}'));
+    await routeModelRequest('Collect Documents', graph, { workspaceOpen: false, decisionNames: [], previous: 'form' });
+    expect(call().messages[0]!.content).toContain('Previous turn: forms');
+    streamText.mockClear();
+    streamText.mockResolvedValue(reply('{"intent":"modify","kind":"dmn"}'));
+    await routeModelRequest('high', graph, { workspaceOpen: false, decisionNames: [], previous: 'dmn' });
+    expect(call().messages[0]!.content).toContain('Previous turn: decisions');
+    streamText.mockClear();
+    streamText.mockResolvedValue(reply('{}'));
+    await routeModelRequest('high', graph, { workspaceOpen: false, decisionNames: [] });
+    expect(call().messages[0]!.content).not.toContain('Previous turn');
+  });
+
   it('adds the form workspace and the User Tasks with their form state', async () => {
     streamText.mockResolvedValue(reply('{"intent":"modify","kind":"form","form":{"action":"change","tasks":["Approve"],"all":false}}'));
     const route = await routeModelRequest(

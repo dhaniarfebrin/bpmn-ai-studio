@@ -606,7 +606,7 @@ describe('runModel forms and screen context', () => {
       });
       vi.mocked(explainRichGraph).mockResolvedValue('Here are the fields.');
       const outcome = await runModel(context(), { prompt, image: null, baseGraph: graph(), screen: screen() });
-      expect(outcome).toEqual({ kind: 'answer', text: 'Here are the fields.' });
+      expect(outcome).toEqual({ kind: 'answer', text: 'Here are the fields.', route: 'form' });
       expect(routeModelRequest).toHaveBeenCalledTimes(1);
       expect(determineIntent).not.toHaveBeenCalled();
       expect(proposeGraphOps).not.toHaveBeenCalled();

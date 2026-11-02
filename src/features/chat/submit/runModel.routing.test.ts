@@ -28,6 +28,7 @@ import { createFormSpec, type FormSpec } from '@/lib/forms/formSpec';
 import { field } from '@/lib/forms/testUtils';
 import { determineIntent, editRichGraph, explainRichGraph, proposeGraphOps, routeModelRequest } from '@/lib/llmTransport';
 import { runModel } from './runModel';
+import type { ChatMessage } from '../types';
 import type { ChatDecisions, ChatForms, ChatScreen, SubmitContext } from './types';
 
 const XML = readFileSync(path.resolve(__dirname, '../../../lib/fixtures/dmn/c7.dmn'), 'utf8');
@@ -298,11 +299,13 @@ describe('dispatch', () => {
       kind: 'clarify',
       question: 'Which limit?',
       options: ['1000', '5000'],
+      route: 'dmn',
     });
     vi.mocked(changeDecisions).mockResolvedValueOnce({ kind: 'unsupported', reason: 'Not possible here.', summary: '' });
     expect(await runModel(context(), { prompt: 'decision table', image: null, baseGraph: null, decisions: decisions() })).toEqual({
       kind: 'answer',
       text: 'Not possible here.',
+      route: 'dmn',
     });
   });
 
@@ -535,7 +538,7 @@ describe('form requests', () => {
       screen: screen({ task_review: formOf('task_review') }),
       forms: workspace({ fieldIds: ['id_reason'], fieldLabels: ['Reason · Review request'] }),
     });
-    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.', route: 'form' });
     const opts = vi.mocked(explainRichGraph).mock.calls[0]![3]!;
     expect(opts.context).toContain('Fields of "Review request":');
     expect(opts.context).toContain('1. "Reason" short text, selected');
@@ -607,7 +610,7 @@ describe('form requests', () => {
   it('asks which task when nothing says it, with the task names and no model call', async () => {
     form('change');
     const outcome = await runModel(context(), { prompt: 'add an email field', image: null, baseGraph: formGraph(), screen: screen() });
-    expect(outcome).toEqual({ kind: 'clarify', question: 'Which task’s form?', options: ['Fill request', 'Review request'] });
+    expect(outcome).toEqual({ kind: 'clarify', question: 'Which task’s form?', options: ['Fill request', 'Review request'], route: 'form' });
     expect(changeForms).not.toHaveBeenCalled();
   });
 
@@ -741,9 +744,9 @@ describe('form requests', () => {
 
   it('answers as one call would when no batch applied: the first question, else the first refusal, else the first error', async () => {
     vi.mocked(changeForms).mockResolvedValue({ kind: 'clarify', question: 'Which one?', options: ['A'], summary: '' });
-    expect(await everyForm(7)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A'] });
+    expect(await everyForm(7)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A'], route: 'form' });
     vi.mocked(changeForms).mockReset().mockResolvedValue({ kind: 'unsupported', reason: 'Cannot copy fields.', summary: '' });
-    expect(await everyForm(7)).toEqual({ kind: 'answer', text: 'Cannot copy fields.' });
+    expect(await everyForm(7)).toEqual({ kind: 'answer', text: 'Cannot copy fields.', route: 'form' });
     vi.mocked(changeForms).mockReset().mockRejectedValue(new FormChangeError('invalid', 'x'));
     await expect(everyForm(7)).rejects.toThrow(/did not answer with usable changes/);
     vi.mocked(changeForms).mockReset().mockRejectedValue(new Error('HTTP 503'));
@@ -804,9 +807,9 @@ describe('form requests', () => {
     form('change');
     const base = { prompt: 'add an email field to the form', image: null, baseGraph: formGraph(), selection: pick('task_review'), screen: screen() };
     vi.mocked(changeForms).mockResolvedValueOnce({ kind: 'clarify', question: 'Which one?', options: ['A', 'B'], summary: '' });
-    expect(await runModel(context(), base)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A', 'B'] });
+    expect(await runModel(context(), base)).toEqual({ kind: 'clarify', question: 'Which one?', options: ['A', 'B'], route: 'form' });
     vi.mocked(changeForms).mockResolvedValueOnce({ kind: 'unsupported', reason: 'Cannot copy fields.', summary: '' });
-    expect(await runModel(context(), base)).toEqual({ kind: 'answer', text: 'Cannot copy fields.' });
+    expect(await runModel(context(), base)).toEqual({ kind: 'answer', text: 'Cannot copy fields.', route: 'form' });
     vi.mocked(changeForms).mockRejectedValueOnce(new FormChangeError('apply', 'op 1 (updateField): notFound'));
     await expect(runModel(context(), base)).rejects.toThrow(/did not fit the forms/);
   });
@@ -847,7 +850,123 @@ describe('form requests', () => {
   it('answers a form request when the diagram has no User Task', async () => {
     form('change');
     const outcome = await runModel(context(), { prompt: 'add an email field to the form', image: null, baseGraph: graph(), screen: screen() });
-    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.', route: 'form' });
     expect(changeForms).not.toHaveBeenCalled();
+  });
+});
+
+describe('sticky route (a short follow-up of a form or decisions turn)', () => {
+  const tasks = (): RichGraph => ({
+    ...graph(),
+    elements: [
+      { id: 'start', type: 'bpmn:StartEvent', name: 'Start' },
+      { id: 'task_fill', type: 'bpmn:UserTask', name: 'Collect Documents' },
+      { id: 'task_review', type: 'bpmn:UserTask', name: 'Extend Probation' },
+      { id: 'end', type: 'bpmn:EndEvent', name: 'End' },
+    ],
+    flows: [
+      { id: 'flow_1', from: 'start', to: 'task_fill', kind: 'sequence' },
+      { id: 'flow_2', from: 'task_fill', to: 'task_review', kind: 'sequence' },
+      { id: 'flow_3', from: 'task_review', to: 'end', kind: 'sequence' },
+    ],
+  });
+  const screen = (): ChatScreen => ({
+    diagramName: 'Onboarding',
+    warnings: [],
+    reviewIds: [],
+    forms: {
+      forms: {
+        task_fill: createFormSpec('task_fill', { fields: [field('name', { origin: 'ai', label: 'Nama' })] }),
+        task_review: createFormSpec('task_review', { fields: [field('result', { origin: 'ai', label: 'Hasil' })] }),
+      },
+    },
+  });
+  const after = (route?: 'form' | 'dmn'): ChatMessage[] => [
+    { role: 'user', display: 'rename the forms', payload: 'rename the forms' },
+    { role: 'assistant', display: 'Which ones?', payload: 'Which ones?', ...(route && { route }) },
+  ];
+  const named = '"Collect Documents" and "Extend Probation"';
+
+  beforeEach(() => {
+    vi.mocked(changeForms).mockResolvedValue({
+      kind: 'applied',
+      forms: [],
+      summary: 'Renamed.',
+      changes: [],
+      touchedProtected: [],
+      newForms: [],
+      issues: [],
+      repairs: [],
+      corrected: false,
+    });
+  });
+
+  it('opens the gate for a short answer after a form turn and changes the two named forms', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({
+      intent: 'modify',
+      kind: 'form',
+      decisions: [],
+      form: { action: 'change', tasks: ['Collect Documents', 'Extend Probation'], all: false },
+    });
+    const outcome = await runModel(context(), { prompt: named, image: null, baseGraph: tasks(), screen: screen(), chat: after('form') });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(routeModelRequest).mock.calls[0]![2]).toMatchObject({ previous: 'form' });
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(vi.mocked(changeForms).mock.calls[0]![0].targets.map((target) => target.taskId)).toEqual(['task_fill', 'task_review']);
+    expect(outcome.kind).toBe('forms-change');
+  });
+
+  it('keeps today\'s path (no router call) for the same prompt after a turn that was not a form turn', async () => {
+    await runModel(context(), { prompt: named, image: null, baseGraph: tasks(), screen: screen(), chat: after() });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+    expect(proposeGraphOps).toHaveBeenCalledTimes(1);
+  });
+
+  it('expires after one turn: a stamp two replies back does not open the gate', async () => {
+    const chat: ChatMessage[] = [
+      ...after('form'),
+      { role: 'user', display: 'ok', payload: 'ok' },
+      { role: 'assistant', display: 'Done.', payload: 'Done.' },
+    ];
+    await runModel(context(), { prompt: named, image: null, baseGraph: tasks(), screen: screen(), chat });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+  });
+
+  it('a clear diagram edit does not open the gate', async () => {
+    await runModel(context(), { prompt: 'add a task called Notify customer', image: null, baseGraph: tasks(), screen: screen(), chat: after('form') });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+  });
+
+  it('a long message does not open the gate', async () => {
+    const long = 'please also make sure that the process continues with a longer description of what we want here and there, as discussed';
+    await runModel(context(), { prompt: long, image: null, baseGraph: tasks(), screen: screen(), chat: after('dmn') });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+  });
+
+  it('opens the gate for a short answer after a decisions turn and changes the decisions', async () => {
+    route('dmn');
+    const outcome = await runModel(context(), { prompt: 'high', image: null, baseGraph: tasks(), decisions: decisions(), chat: after('dmn') });
+    expect(vi.mocked(routeModelRequest).mock.calls[0]![2]).toMatchObject({ previous: 'dmn' });
+    expect(outcome.kind).toBe('decisions');
+  });
+
+  it('marks an answer or a question of a form or decisions verdict, so the next turn can continue it', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'talk', kind: 'form', decisions: [], form: { action: 'change', tasks: [], all: false } });
+    expect(await runModel(context(), { prompt: 'which forms can you change?', image: null, baseGraph: tasks(), screen: screen() })).toEqual({
+      kind: 'answer',
+      text: 'An answer.',
+      route: 'form',
+    });
+    route('dmn');
+    vi.mocked(changeDecisions).mockResolvedValue({ kind: 'clarify', question: 'Which value wins?', options: ['high', 'low'], summary: '' });
+    expect(await runModel(context(), { prompt: 'buat tabel keputusan diskon', image: null, baseGraph: tasks(), decisions: decisions() })).toMatchObject({
+      kind: 'clarify',
+      route: 'dmn',
+    });
+    route('bpmn', 'talk');
+    expect(await runModel(context(), { prompt: 'what is in the diagram? tabel', image: null, baseGraph: tasks(), decisions: decisions({ workspaceOpen: true }) })).toEqual({
+      kind: 'answer',
+      text: 'An answer.',
+    });
   });
 });
