@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { en } from './en';
 import { id } from './id';
+import { panelEn } from './panel.en';
+import { panelId } from './panel.id';
 import { detectLocale, type Locale } from './locale';
 
 export { detectLocale } from './locale';
@@ -8,8 +10,12 @@ export type { Locale } from './locale';
 export { en } from './en';
 export { id } from './id';
 export type MessageKey = keyof typeof en;
+export type PanelKey = keyof typeof panelEn;
 
-const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, id };
+const dictionaries: Record<Locale, Record<MessageKey | PanelKey, string>> = {
+  en: { ...en, ...panelEn },
+  id: { ...id, ...panelId },
+};
 
 // The store pushes its persisted locale here, so this module never imports the
 // store: lib modules (workspace, providerErrors, ...) can import it without a
@@ -40,7 +46,7 @@ export function withLocale<T>(locale: Locale, build: () => T): T {
   }
 }
 
-export function t(key: MessageKey, vars?: Record<string, string | number>): string {
+export function t(key: MessageKey | PanelKey, vars?: Record<string, string | number>): string {
   const text = dictionaries[current][key];
   if (!vars) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>

@@ -8,6 +8,7 @@ import type { DraftModeler } from './useCanvasDraft';
 import { BpmnImporterModule } from './BpmnImporterModule';
 import { OutlineOffsetModule } from './OutlineOffsetModule';
 import { engineModules } from './engineModules';
+import { panelConfig } from './panelConfig';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -54,8 +55,8 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         container,
         propertiesPanel: {
           parent: panelParent,
-          // General and the engine's task definition start open, as in the design; the other groups start folded.
-          layout: { groups: { general: { open: true }, taskDefinition: { open: true } } },
+          // Open groups, engine tooltips and field help follow the target; the other groups start folded.
+          ...panelConfig(target),
         },
         // The panel and the modeling behaviors follow the target: Camunda 7 and 8 add their own
         // property groups and clean-ups, plain BPMN keeps the standard provider only.

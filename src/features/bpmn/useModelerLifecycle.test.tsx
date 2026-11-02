@@ -12,10 +12,12 @@ import { useModelerLifecycle } from './useModelerLifecycle';
 // The panel package only ships ES modules without file extensions, which vitest cannot load here.
 // Each provider is a module with one named service, so a test can tell which providers a modeler got.
 vi.mock('bpmn-js-properties-panel', () => ({
-  BpmnPropertiesPanelModule: {},
+  BpmnPropertiesPanelModule: { __init__: ['propertiesPanel'], propertiesPanel: ['value', { registerProvider: () => {} }] },
   BpmnPropertiesProviderModule: {},
   CamundaPlatformPropertiesProviderModule: { __init__: ['c7Provider'], c7Provider: ['value', 'c7'] },
   ZeebePropertiesProviderModule: { __init__: ['c8Provider'], c8Provider: ['value', 'c8'] },
+  CamundaPlatformTooltipProvider: {},
+  ZeebeTooltipProvider: {},
 }));
 
 beforeAll(stubSvg);
