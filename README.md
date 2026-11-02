@@ -4,7 +4,7 @@
 
 BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard BPMN process diagram. You then change it by chatting, ask questions about it, add the forms and decision tables behind its steps, and export it as a picture or a `.bpmn` file for other tools (Camunda, Signavio, bpmn.io). It runs in your browser with your own AI key; there is no account and no server of ours. English and Indonesian interface.
 
-![A leave-request process generated from one sentence, with the AI assistant's summary and its answer to "Who approves the leave request?"](docs/screenshots/diagram-en.png)
+![A leave-request process with three lanes generated from one sentence, with the assistant's summary and its answer to "Who approves leave of more than 5 days?"](docs/screenshots/diagram-en.png)
 
 **Try it:** https://bpmn-ai-studio.pages.dev (closed alpha, bring your own key). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -15,9 +15,15 @@ BPMN AI Studio turns a plain description such as *"the employee submits a leave 
 3. **Refine it by chatting.** Ask for a change (*"Add a document check by HR before approval"*), ask a question (*"Who approves leave longer than 5 days?"*), select shapes on the canvas and say *"rename this"*, or drag things yourself. **Undo AI change** rolls an edit back.
 4. **Save or share it:** PNG, SVG, `.bpmn`, `.dmn`, or a JSON backup of the whole workspace.
 
-| Start screen with example prompts | Indonesian interface | Choosing an AI provider |
+| Start screen with example prompts | Choosing an AI provider | Indonesian interface | Selected shapes as the context of a request |
+|---|---|---|---|
+| ![Empty start screen with three example prompts and six process templates](docs/screenshots/empty-state.png) | ![Settings dialog: language, AI provider, empty API key field and Test connection](docs/screenshots/settings.png) | ![The leave-request process with the interface in Indonesian](docs/screenshots/diagram-id.png) | ![Two selected steps shown as chips above the message box](docs/screenshots/selection.png) |
+
+| Form workspace | Decisions workspace | Camunda 8 Properties and engine checks |
 |---|---|---|
-| ![Empty start screen with three example prompts](docs/screenshots/empty-state.png) | ![The leave-request process with the interface in Indonesian](docs/screenshots/diagram-id.png) | ![Settings dialog: language, AI provider, API key and Test connection](docs/screenshots/settings.png) |
+| ![Form workspace: field palette, a leave form with five fields and the field inspector](docs/screenshots/forms.png) | ![Decisions workspace: a decision table with four rules and its details](docs/screenshots/decisions.png) | ![Camunda 8 Properties panel on a call activity with a red empty field, and the Engine checks list with Show links](docs/screenshots/properties.png) |
+
+Screenshots come from `bun run screenshots` (mock model, no key); the chat answers in them are canned.
 
 ## Features
 
@@ -76,6 +82,7 @@ bunx playwright install chromium   # once
 bun run e2e                   # 432 E2E tests in 68 spec files; production build, every viewport
 bun run e2e:quick             # fix rounds: skips the @viewport-matrix tests
 bunx playwright test --last-failed
+bun run screenshots           # rewrites docs/screenshots/*.png (mock LLM, own ports 5311 and 4511)
 bun run validate:bpmn <dir>   # structural checks on .bpmn files
 bun run validate:dmn <dir>    # FEEL, structure and per-engine checks on .dmn files
 bun run eval:live             # real provider, needs a key; manual, never in CI

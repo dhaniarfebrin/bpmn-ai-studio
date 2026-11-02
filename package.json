@@ -16,7 +16,8 @@
     "eval:live": "vitest run --config eval/vitest.config.ts",
     "e2e": "playwright test",
     "e2e:quick": "playwright test --grep-invert @viewport-matrix",
-    "e2e:dev": "E2E_SERVER=dev playwright test --grep-invert @viewport-matrix"
+    "e2e:dev": "E2E_SERVER=dev playwright test --grep-invert @viewport-matrix",
+    "screenshots": "playwright test --config scripts/screenshots/playwright.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.86",
