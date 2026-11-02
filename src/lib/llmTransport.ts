@@ -439,6 +439,8 @@ export interface RouteContext {
   formWorkspace?: { open: boolean; task?: string };
   /** Every User Task with the state of its form, as the user sees it. */
   userTasks?: { name: string; form: 'form' | 'no form' | 'form, kept as it is' }[];
+  /** The last assistant reply was about forms or about decisions. */
+  previous?: 'form' | 'dmn';
 }
 
 const MAX_ROUTE_DECISIONS = 20;
@@ -470,6 +472,7 @@ function routeContext(graph: RichGraphType | null, context: RouteContext): strin
       }`,
     );
   }
+  if (context.previous) lines.push(`Previous turn: ${context.previous === 'form' ? 'forms' : 'decisions'}`);
   const selected = (context.selected ?? []).filter((label) => flat(label)).slice(0, MAX_ROUTE_SELECTED);
   if (selected.length > 0) lines.push(`Selected in the workspace: ${quoted(selected)}`);
   return `\n\n[CONTEXT]\n${lines.join('\n')}`;

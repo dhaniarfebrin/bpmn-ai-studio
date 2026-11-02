@@ -71,6 +71,7 @@ import { loadForms, saveForm } from '@/lib/forms/formStorage';
 import { createFormSpec } from '@/lib/forms/formSpec';
 import { useFormsStore } from '@/features/forms/formsStore';
 import { useDmnStore } from '@/features/dmn/dmnStore';
+import { loadChatMessages } from '../chatHistoryStorage';
 
 function graph(taskName = 'Review'): RichGraph {
   return {
@@ -186,6 +187,36 @@ describe('useChatLogic screen and forms context', () => {
     expect(reply).toMatchObject({ role: 'assistant', display: 'Added Email.', openForm: 'task_review' });
     expect(reply.changes).toEqual([{ kind: 'added', text: 'Added “Email” to “Review”' }]);
     expect(result.current.state.messages[0]).toMatchObject({ selection: ['Review'] });
+  });
+
+  it('a short answer to a form question goes back to the router and the form; the turn after it does not', async () => {
+    seed();
+    const form = { intent: 'modify' as const, kind: 'form' as const, decisions: [], form: { action: 'change' as const, tasks: ['Review'], all: false } };
+    vi.mocked(routeModelRequest).mockResolvedValue(form);
+    vi.mocked(changeForms).mockResolvedValueOnce({ kind: 'clarify', question: 'Which field?', options: ['Reason'], summary: '' });
+    const { result } = await mountAndSettle();
+    await submit(result, 'rename the form fields');
+    expect(result.current.state.messages.at(-1)).toMatchObject({ display: 'Which field?', route: 'form' });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+
+    // No form word, nothing selected: only the previous turn opens the gate.
+    vi.mocked(changeForms).mockResolvedValueOnce(changed());
+    await submit(result, 'Review');
+    expect(routeModelRequest).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(routeModelRequest).mock.calls[1]![2]).toMatchObject({ previous: 'form' });
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(result.current.state.messages.at(-1)).toMatchObject({ display: 'Added Email.', route: 'form' });
+    expect(loadChatMessages().filter((message) => message.role === 'assistant').map((message) => message.route)).toEqual(['form', 'form']);
+
+    // The reply of a form turn is sticky once more, so a short non-edit follow-up is still routed; a diagram edit is not.
+    await submit(result, 'add a task called Notify customer');
+    expect(routeModelRequest).toHaveBeenCalledTimes(2);
+    expect(proposeGraphOps).toHaveBeenCalledTimes(1);
+    expect(result.current.state.messages.at(-1)).not.toHaveProperty('route');
+
+    // That diagram turn had no route: the next short message is a plain one again.
+    await submit(result, 'Review');
+    expect(routeModelRequest).toHaveBeenCalledTimes(2);
   });
 });
 

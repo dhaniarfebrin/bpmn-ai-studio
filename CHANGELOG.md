@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A short answer to a form or decisions question is no longer lost.** After the assistant asked about forms or decisions ("Which should I do now?", "Which value wins?"), an answer such as two task names, "yes" or "high" went to the diagram edit and ended in "I could not find anything to change". The next short message now continues that form or decisions request, and a clear diagram edit still goes to the diagram. The assistant also no longer asks you to narrow a form request down to one or two tasks: it changes many forms at once.
+
 ## [0.10.1] — 2026-11-02
 
 ### Added

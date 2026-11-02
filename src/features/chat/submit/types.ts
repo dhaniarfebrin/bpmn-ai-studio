@@ -5,6 +5,7 @@ import type { FormsInput } from '@/lib/forms/formChatContext';
 import type { EditTarget } from '@/lib/forms/formEditApply';
 import type { FormChangeResult } from '@/lib/forms/formEditTransport';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
+import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 import type { NotChanged } from './formBatches';
@@ -83,9 +84,10 @@ export type CanvasSync = {
 
 export type ModelOutcome =
   | { kind: 'cancelled' }
-  | { kind: 'answer'; text: string }
+  // `route`: the answer or question belongs to a form or decisions turn, so a short follow-up continues it.
+  | { kind: 'answer'; text: string; route?: StickyRoute }
   // The request is ambiguous: ask, change nothing.
-  | { kind: 'clarify'; question: string; options: string[] }
+  | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
   // frozen: how many out-of-scope items the freeze guard kept unchanged. chain: the decisions the request also needs

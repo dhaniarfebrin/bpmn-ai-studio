@@ -12,6 +12,8 @@ import {
   DECLINED_PAYLOAD,
   NO_CHANGE_PAYLOAD,
   NOT_DONE_PAYLOAD,
+  stampRoute,
+  stickyRouteOf,
 } from './conversationContext';
 
 const user = (text: string): ChatMessage => ({ role: 'user', display: text, payload: text });
@@ -160,5 +162,38 @@ describe('model-facing payloads', () => {
       const lines = conversationLines([selected('delete this', ['Review'])], 'delete this');
       expect(lines).toEqual([]);
     });
+  });
+});
+
+describe('sticky route', () => {
+  const formBot = (text: string): ChatMessage => ({ ...bot(text), route: 'form' });
+
+  it('is the route of the reply the request answers', () => {
+    expect(stickyRouteOf([user('rename the forms'), formBot('Which ones?')], 'Collect Documents')).toBe('form');
+    expect(stickyRouteOf([user('table'), { ...bot('Which value wins?'), route: 'dmn' }], 'high')).toBe('dmn');
+  });
+
+  it('is nothing when the last reply has no route, or the chat is empty', () => {
+    expect(stickyRouteOf([user('hi'), bot('Hello')], 'yes')).toBeUndefined();
+    expect(stickyRouteOf([], 'yes')).toBeUndefined();
+  });
+
+  it('expires after one turn: an older reply with a route does not count', () => {
+    expect(stickyRouteOf([user('a'), formBot('Which?'), user('b'), bot('Done.')], 'c')).toBeUndefined();
+  });
+
+  it('survives a failed attempt of the same request, but not another unanswered request', () => {
+    expect(stickyRouteOf([user('a'), formBot('Which?'), user('Collect Documents')], 'Collect Documents')).toBe('form');
+    expect(stickyRouteOf([user('a'), formBot('Which?'), user('something else')], 'Collect Documents')).toBeUndefined();
+  });
+
+  it('stamps only the assistant messages an update added', () => {
+    const prev = [user('a'), bot('old')];
+    const next = [...prev, bot('new'), { ...bot('kept'), route: 'dmn' as const }];
+    const out = stampRoute(prev, next, 'form');
+    expect(out[1]).not.toHaveProperty('route');
+    expect(out[2]).toMatchObject({ route: 'form' });
+    expect(out[3]).toMatchObject({ route: 'dmn' });
+    expect(stampRoute(prev, next, undefined)).toBe(next);
   });
 });

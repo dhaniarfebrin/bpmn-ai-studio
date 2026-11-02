@@ -25,8 +25,21 @@ describe('shouldRoute (the gate)', () => {
     ['the form workspace open', { formWorkspaceOpen: true }],
     ['fields selected in the form workspace', { formFieldsSelected: true }],
     ['a form signal in the prompt', { formSignal: true }],
+    ['a short follow-up after a form turn', { prompt: '"Collect Documents" and "Extend Probation"', sticky: 'form' }],
+    ['a short follow-up after a decisions turn', { prompt: 'high', sticky: 'dmn' }],
   ])('routes on %s', (_name, over) => {
     expect(shouldRoute({ ...base, ...over })).toBe(true);
+  });
+});
+
+describe('shouldRoute with a sticky route', () => {
+  it('stays shut without the previous turn', () => {
+    expect(shouldRoute({ ...base, prompt: 'yes' })).toBe(false);
+  });
+
+  it('stays shut when the follow-up is a clear diagram edit or a long message', () => {
+    expect(shouldRoute({ ...base, prompt: 'add a task called Notify customer', sticky: 'form' })).toBe(false);
+    expect(shouldRoute({ ...base, prompt: 'word '.repeat(20), sticky: 'dmn' })).toBe(false);
   });
 });
 

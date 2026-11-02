@@ -228,6 +228,11 @@ function formEditReply(user) {
       summary: target ? `Added a required Email field after "${target.label}".` : 'Added a required Email field.',
     };
   }
+  // A follow-up that only names tasks ("Collect Documents" and "Extend Probation"): the first field of every form of the view becomes required.
+  if (/^\s*"[^"]+"(?:\s*(?:and|,|dan)\s*"[^"]+")*\s*$/.test(request)) {
+    const ops = (view.forms ?? []).flatMap((entry) => (entry.fields?.[0] ? [{ op: 'updateField', id: entry.fields[0].id, required: true }] : []));
+    return { ops, summary: `Updated ${ops.length} forms.` };
+  }
   return ask('Which field do you mean?');
 }
 
@@ -246,17 +251,25 @@ function routeReply(user) {
   // The word "forms" inside another marker (`mock-forms-slow`) is no form word: that prompt creates a diagram.
   const plain = request.replace(/mock-[a-z0-9-]+/g, '');
   const talk = !formMarker && (/\?|\b(explain|what|why|how|jelaskan|apa)\b/i.test(request) || /\bforms?\b/i.test(plain));
+  const previous = user.includes('Previous turn: forms') ? 'form' : user.includes('Previous turn: decisions') ? 'dmn' : '';
   const workspaceOpen = user.includes('Decisions workspace: open');
   const formWorkspaceOpen = user.includes('Form workspace: open');
   let kind = 'bpmn';
   if (request.includes('mock-both')) kind = 'both';
   else if (formMarker) kind = 'form';
+  // A short answer after a form or decisions turn (`Previous turn: forms` or `Previous turn: decisions` in [CONTEXT]) continues it.
+  else if (!request.includes('mock-bpmn') && previous && !/mock-/.test(request)) kind = previous;
   else if (!request.includes('mock-bpmn') && (workspaceOpen || /\b(dmn|decisions?|decision tables?|rules?|rows?|columns?|tabel keputusan|aturan)\b/i.test(request))) kind = 'dmn';
   else if (formWorkspaceOpen && !request.includes('mock-bpmn')) kind = 'form';
   // `both` names the decisions the request puts in quotes ("Credit risk"), as the router prompt asks.
   const decisions = kind === 'both' ? [...request.matchAll(/"([^"]+)"/g)].slice(0, 3).map((match) => ({ name: match[1] })) : [];
   const form = kind === 'form'
-    ? { action: request.includes('mock-form-create') ? 'create' : 'change', tasks: [], all: request.includes('mock-form-all') }
+    ? {
+        action: request.includes('mock-form-create') ? 'create' : 'change',
+        // A follow-up names the tasks in quotes.
+        tasks: formMarker || !previous ? [] : [...request.matchAll(/"([^"]+)"/g)].map((match) => match[1]),
+        all: request.includes('mock-form-all'),
+      }
     : undefined;
   return { intent: talk ? 'talk' : 'modify', kind, decisions, ...(form ? { form } : {}) };
 }

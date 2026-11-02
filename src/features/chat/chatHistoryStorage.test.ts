@@ -112,4 +112,21 @@ describe('chat history storage', () => {
     expect(e.openForm).toBe('task_e');
     expect(e).not.toHaveProperty('openFormReview');
   });
+
+  it('keeps the route of an assistant reply, and drops a bad one or one on a user message', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', route: 'form' },
+        { role: 'assistant', display: 'b', payload: 'b', route: 'dmn' },
+        { role: 'assistant', display: 'c', payload: 'c', route: 'bpmn' },
+        { role: 'user', display: 'd', payload: 'd', route: 'form' },
+      ]),
+    );
+    const [a, b, c, d] = loadChatMessages();
+    expect(a.route).toBe('form');
+    expect(b.route).toBe('dmn');
+    expect(c).not.toHaveProperty('route');
+    expect(d).not.toHaveProperty('route');
+  });
 });
