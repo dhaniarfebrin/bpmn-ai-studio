@@ -200,3 +200,21 @@
     transition: none;
   }
 }
+
+/* Engine hint: the strip under the Properties tab while the diagram has no engine. */
+.engine-hint {
+  flex: none;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--hair);
+}
+.engine-hint .ft-hint {
+  margin: 0 0 8px;
+}
+.engine-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.engine-hint .engine-hint-blocked {
+  margin: 8px 0 0;
+}

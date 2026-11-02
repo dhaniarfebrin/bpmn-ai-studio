@@ -16,6 +16,7 @@ import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
 import { CanvasHint } from './CanvasHint';
+import { EngineHint } from './EngineHint';
 import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
 import { usePlaceholderFields } from './usePlaceholderFields';
@@ -336,6 +337,7 @@ export function BpmnCanvas() {
           ref={propertiesPanelRef}
           className={`relative flex min-h-0 w-full flex-1 flex-col${formTab !== 'properties' ? ' hidden' : ''}`}
         />
+        {formTab === 'properties' && <EngineHint />}
         {formTab === 'form' && (
           <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
             <FormTab />

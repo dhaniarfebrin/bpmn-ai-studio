@@ -599,6 +599,7 @@ export const en = {
   'skipped.defs.extensions': 'extra settings',
   // fix/ux-layout
   'target.blocked.dismiss': 'Dismiss engine message',
+  'engineHint.text': 'This diagram is a drawing only, so the panel shows just the basic settings. Pick an engine to get its settings here.',
   // forms (User Task forms)
   'forms.tabs.label': 'Panel view',
   'forms.tab.properties': 'Properties',

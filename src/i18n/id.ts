@@ -614,6 +614,7 @@ export const id: Record<keyof typeof en, string> = {
   'skipped.defs.extensions': 'pengaturan tambahan',
   // fix/ux-layout
   'target.blocked.dismiss': 'Tutup pesan mesin',
+  'engineHint.text': 'Diagram ini hanya gambar, jadi panel hanya menampilkan pengaturan dasar. Pilih mesin untuk mendapatkan pengaturannya di sini.',
   // forms (User Task forms)
   'forms.tabs.label': 'Tampilan panel',
   'forms.tab.properties': 'Properti',
