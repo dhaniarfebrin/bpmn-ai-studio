@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest';
+import type { DocItem, DocModel, DocSection } from '../model';
+import { escapeMarkdown, renderMarkdown } from './markdown';
+
+const item = (text: string, extra: Partial<DocItem> = {}): DocItem => ({
+  text,
+  refs: [],
+  status: 'ok',
+  origin: 'derived',
+  ...extra,
+});
+
+const section = (
+  id: DocSection['id'],
+  items: DocItem[],
+  extra: Partial<DocSection> = {}
+): DocSection => ({
+  id,
+  titleKey: `section.${id}`,
+  kind: 'derived',
+  enabled: true,
+  items,
+  hash: 'h',
+  ...extra,
+});
+
+const META: DocModel['meta'] = {
+  title: 'T',
+  version: '0.1',
+  date: '2026-11-02',
+  author: '',
+  client: '',
+  status: 'Draft',
+};
+
+const doc = (sections: DocSection[], extra: Partial<DocModel> = {}): DocModel => ({
+  template: 'prd',
+  lang: 'en',
+  meta: META,
+  sections,
+  ...extra,
+});
+
+describe('escapeMarkdown', () => {
+  it('escapes markup characters', () => {
+    expect(escapeMarkdown('a | b `c` <d> *e* _f_ [g] \\h')).toBe(
+      'a \\| b \\`c\\` \\<d\\> \\*e\\* \\_f\\_ \\[g\\] \\\\h'
+    );
+  });
+
+  it('escapes a line start that makes a block, on every line', () => {
+    expect(escapeMarkdown('# Title\n- item\n1. one\n> quote\n+ plus')).toBe(
+      '\\# Title\n\\- item\n\\1. one\n\\> quote\n\\+ plus'
+    );
+  });
+
+  it('leaves plain text, version numbers and negative numbers alone', () => {
+    expect(escapeMarkdown('0.1')).toBe('0.1');
+    expect(escapeMarkdown('-5 days')).toBe('-5 days');
+    expect(escapeMarkdown('Leave request: product')).toBe('Leave request: product');
+  });
+});
+
+describe('renderMarkdown', () => {
+  it('numbers the enabled sections and leaves out the disabled ones', () => {
+    const md = renderMarkdown(
+      doc([
+        section('users', [item('Employee')]),
+        section('goals', [item('x')], { enabled: false }),
+        section('stories', [item('As Employee, I can file.', { reqId: 'US-01' })]),
+      ])
+    );
+    expect(md).toContain('## 1. Users and roles');
+    expect(md).toContain('## 2. User stories');
+    expect(md).not.toContain('Problem and goals');
+  });
+
+  it('writes the id in bold and marks a to-confirm item', () => {
+    const md = renderMarkdown(
+      doc([
+        section('stories', [
+          item('Ask.', { reqId: 'US-01' }),
+          item('Open.', { reqId: 'Q-01', status: 'confirm' }),
+        ]),
+      ])
+    );
+    expect(md).toContain('- **US-01** Ask.');
+    expect(md).toContain('- **Q-01** [?] Open.');
+  });
+
+  it('numbers the process flow as an ordered list', () => {
+    const md = renderMarkdown(doc([section('flow', [item('A'), item('B')])]));
+    expect(md).toContain('1. A\n2. B');
+  });
+
+  it('keeps the lines of one item together', () => {
+    const md = renderMarkdown(
+      doc([section('acceptance', [item('Given a\nWhen b\nThen c', { reqId: 'AC-01' })])])
+    );
+    expect(md).toContain('- **AC-01** Given a  \n  When b  \n  Then c');
+  });
+
+  it('indents the field lines under a screen', () => {
+    const md = renderMarkdown(
+      doc([
+        section('interfaces', [
+          item('Screen one', { reqId: 'UI-01' }),
+          item('Name: text'),
+          item('A step', { reqId: 'INT-01' }),
+          item('Loose'),
+        ]),
+      ])
+    );
+    expect(md).toContain('- **UI-01** Screen one\n  - Name: text\n- **INT-01** A step\n- Loose');
+  });
+
+  it('cannot be broken out of by a name', () => {
+    const hostile = '| a |\n# Heading <script>alert(1)</script> `code` [x](http://evil)';
+    const md = renderMarkdown(
+      doc([section('users', [item(hostile)])], { meta: { ...META, title: '# Boss | <b>' } })
+    );
+    expect(md).not.toContain('<script>');
+    expect(md).not.toContain('<b>');
+    expect(md).not.toMatch(/^#+ Heading/m);
+    expect(md).toContain('\\<script\\>');
+    expect(md).toContain('\\[x\\](http://evil)');
+    expect(md.split('\n')[0]).toBe('# \\# Boss \\| \\<b\\>');
+  });
+
+  it('prints the document fields and "not set" for an empty one, with a blank approvals table', () => {
+    const md = renderMarkdown(doc([section('info', [])]));
+    expect(md).toContain('- **Title:** T');
+    expect(md).toContain('- **Author:** not set');
+    expect(md).toContain('- **Version:** 0.1');
+    expect(md).toContain('| Name | Role | Date | Signature |');
+    expect(md).toContain('[?] marks an item that is to confirm');
+  });
+
+  it('writes the section text of a user override instead of the items', () => {
+    const md = renderMarkdown(
+      doc([
+        section('users', [item('Generated')], {
+          override: { text: 'Written by hand.\n\n- one', baseHash: 'h' },
+        }),
+      ])
+    );
+    expect(md).toContain('Written by hand.\n\n- one');
+    expect(md).not.toContain('Generated');
+  });
+
+  it('closes with the source stamp when the diagram time is known', () => {
+    const md = renderMarkdown(
+      doc([], { meta: { ...META, sourceUpdatedAt: '2026-11-02T09:30:00.000Z' } })
+    );
+    expect(
+      md.trimEnd().endsWith('*Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*')
+    ).toBe(true);
+  });
+
+  it('ends with one newline and no triple blank lines', () => {
+    const md = renderMarkdown(
+      doc([section('users', [item('A')]), section('stories', [item('B')])])
+    );
+    expect(md.endsWith('\n')).toBe(true);
+    expect(md.endsWith('\n\n')).toBe(false);
+    expect(md).not.toMatch(/\n{3,}/);
+  });
+
+  it('uses the Indonesian headings', () => {
+    const md = renderMarkdown(doc([section('users', [item('A')])], { lang: 'id' }));
+    expect(md).toContain('## 1. Pengguna dan peran');
+  });
+});

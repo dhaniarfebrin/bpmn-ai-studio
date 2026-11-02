@@ -1,0 +1,348 @@
+{
+  "graph": {
+    "version": 1,
+    "description": "An employee files a leave request. The manager approves or rejects it. Leave of more than 5 days also needs HR approval, and then HR deducts the leave balance in the HRIS.",
+    "meta": {
+      "createdAt": "2026-11-02T08:00:00.000Z",
+      "updatedAt": "2026-11-02T09:30:00.000Z",
+      "originalPrompt": "Template: Leave request",
+      "editHistory": []
+    },
+    "process": {
+      "id": "process_leave",
+      "name": "Leave request",
+      "kind": "collaboration",
+      "goal": "Employees ask for leave and get a recorded decision."
+    },
+    "pools": [{ "id": "pool_leave", "name": "Leave request" }],
+    "lanes": [
+      { "id": "lane_employee", "name": "Employee", "order": 0, "poolId": "pool_leave" },
+      { "id": "lane_manager", "name": "Manager", "order": 1, "poolId": "pool_leave" },
+      { "id": "lane_hr", "name": "HR", "order": 2, "poolId": "pool_leave" }
+    ],
+    "elements": [
+      {
+        "id": "start",
+        "type": "bpmn:StartEvent",
+        "name": "Need time off",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "t_form",
+        "type": "bpmn:UserTask",
+        "name": "Fill in leave form",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "t_rules",
+        "type": "bpmn:BusinessRuleTask",
+        "name": "Check leave entitlement",
+        "laneId": "lane_hr",
+        "ext": { "attrs": { "studio:decisionRef": "leaveApproval" } }
+      },
+      {
+        "id": "t_review",
+        "type": "bpmn:UserTask",
+        "name": "Review request",
+        "laneId": "lane_manager"
+      },
+      {
+        "id": "b_wait",
+        "type": "bpmn:BoundaryEvent",
+        "name": "Manager silent for 2 days",
+        "laneId": "lane_manager",
+        "attachedTo": "t_review",
+        "cancelActivity": false,
+        "eventDefinition": "timer",
+        "timer": { "type": "duration", "value": "P2D" }
+      },
+      {
+        "id": "t_remind",
+        "type": "bpmn:SendTask",
+        "name": "Remind manager",
+        "laneId": "lane_manager",
+        "attributes": { "system": "Email" }
+      },
+      {
+        "id": "end_reminded",
+        "type": "bpmn:EndEvent",
+        "name": "Reminder sent",
+        "laneId": "lane_manager"
+      },
+      {
+        "id": "g_ok",
+        "type": "bpmn:ExclusiveGateway",
+        "name": "Approved by manager?",
+        "laneId": "lane_manager"
+      },
+      {
+        "id": "g_long",
+        "type": "bpmn:ExclusiveGateway",
+        "name": "More than 5 days?",
+        "laneId": "lane_manager"
+      },
+      { "id": "t_hr", "type": "bpmn:UserTask", "name": "Approve long leave", "laneId": "lane_hr" },
+      {
+        "id": "g_hr",
+        "type": "bpmn:ExclusiveGateway",
+        "name": "Approved by HR?",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "t_reject_mgr",
+        "type": "bpmn:SendTask",
+        "name": "Notify employee: rejected",
+        "laneId": "lane_manager",
+        "attributes": { "system": "Email" }
+      },
+      {
+        "id": "t_reject_hr",
+        "type": "bpmn:SendTask",
+        "name": "Notify employee: rejected by HR",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "end_rejected",
+        "type": "bpmn:EndEvent",
+        "name": "Leave rejected",
+        "laneId": "lane_employee"
+      },
+      {
+        "id": "t_deduct",
+        "type": "bpmn:ServiceTask",
+        "name": "Deduct leave balance in HRIS",
+        "laneId": "lane_hr",
+        "attributes": { "system": "HRIS" }
+      },
+      {
+        "id": "b_fail",
+        "type": "bpmn:BoundaryEvent",
+        "name": "HRIS update failed",
+        "laneId": "lane_hr",
+        "attachedTo": "t_deduct",
+        "eventDefinition": "error",
+        "ref": "err_hris"
+      },
+      {
+        "id": "t_alert",
+        "type": "bpmn:SendTask",
+        "name": "Alert HR: balance not updated",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "end_failed",
+        "type": "bpmn:EndEvent",
+        "name": "Balance not updated",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "t_confirm",
+        "type": "bpmn:SendTask",
+        "name": "Confirm leave to employee",
+        "laneId": "lane_hr"
+      },
+      {
+        "id": "end_ok",
+        "type": "bpmn:EndEvent",
+        "name": "Leave approved",
+        "laneId": "lane_employee"
+      }
+    ],
+    "flows": [
+      { "id": "f1", "from": "start", "to": "t_form" },
+      { "id": "f2", "from": "t_form", "to": "t_rules" },
+      { "id": "f2b", "from": "t_rules", "to": "t_review" },
+      { "id": "f3", "from": "t_review", "to": "g_ok" },
+      { "id": "f3b", "from": "b_wait", "to": "t_remind" },
+      { "id": "f3c", "from": "t_remind", "to": "end_reminded" },
+      {
+        "id": "f4",
+        "from": "g_ok",
+        "to": "g_long",
+        "label": "Yes",
+        "condition": "managerDecision = approved"
+      },
+      { "id": "f5", "from": "g_ok", "to": "t_reject_mgr", "label": "No", "default": true },
+      { "id": "f6", "from": "g_long", "to": "t_hr", "label": "Yes", "condition": "days > 5" },
+      { "id": "f7", "from": "g_long", "to": "t_deduct", "label": "No", "default": true },
+      { "id": "f8", "from": "t_hr", "to": "g_hr" },
+      { "id": "f9", "from": "g_hr", "to": "t_deduct", "label": "Yes" },
+      { "id": "f10", "from": "g_hr", "to": "t_reject_hr", "label": "No", "default": true },
+      { "id": "f11", "from": "t_reject_mgr", "to": "end_rejected" },
+      { "id": "f12", "from": "t_reject_hr", "to": "end_rejected" },
+      { "id": "f13", "from": "t_deduct", "to": "t_confirm" },
+      { "id": "f13b", "from": "b_fail", "to": "t_alert" },
+      { "id": "f13c", "from": "t_alert", "to": "end_failed" },
+      { "id": "f14", "from": "t_confirm", "to": "end_ok" }
+    ],
+    "errors": [{ "id": "err_hris", "name": "HRIS update failed", "code": "HRIS_UPDATE" }]
+  },
+  "forms": {
+    "t_form": {
+      "schemaVersion": 1,
+      "taskId": "t_form",
+      "title": "Leave request",
+      "description": "Tell us when you will be away.",
+      "meta": {},
+      "fields": [
+        {
+          "id": "f_name",
+          "origin": "user",
+          "key": "employeeName",
+          "kind": "text",
+          "label": "Employee name",
+          "required": true,
+          "rules": { "minLength": 2, "maxLength": 80 }
+        },
+        {
+          "id": "f_type",
+          "origin": "user",
+          "key": "leaveType",
+          "kind": "select",
+          "label": "Leave type",
+          "required": true,
+          "options": [
+            { "value": "annual", "label": "Annual" },
+            { "value": "sick", "label": "Sick" }
+          ]
+        },
+        {
+          "id": "f_start",
+          "origin": "user",
+          "key": "startDate",
+          "kind": "date",
+          "label": "Start date",
+          "required": true,
+          "rules": { "dateMin": "today+1" }
+        },
+        {
+          "id": "f_days",
+          "origin": "user",
+          "key": "days",
+          "kind": "number",
+          "label": "Days",
+          "required": true,
+          "rules": { "min": 1, "max": 30 }
+        },
+        {
+          "id": "f_reason",
+          "origin": "user",
+          "key": "reason",
+          "kind": "textarea",
+          "label": "Reason",
+          "showIf": { "field": "leaveType", "op": "eq", "value": "annual" }
+        }
+      ]
+    },
+    "t_review": {
+      "schemaVersion": 1,
+      "taskId": "t_review",
+      "title": "Review leave request",
+      "meta": {},
+      "fields": [
+        {
+          "id": "r_name",
+          "origin": "user",
+          "key": "employeeName",
+          "kind": "display",
+          "label": "Employee name",
+          "sourceTaskId": "t_form"
+        },
+        {
+          "id": "r_days",
+          "origin": "user",
+          "key": "days",
+          "kind": "display",
+          "label": "Days",
+          "sourceTaskId": "t_form"
+        },
+        {
+          "id": "r_decision",
+          "origin": "user",
+          "key": "managerDecision",
+          "kind": "radio",
+          "label": "Decision",
+          "required": true,
+          "options": [
+            { "value": "approved", "label": "Approve" },
+            { "value": "rejected", "label": "Reject" }
+          ]
+        },
+        {
+          "id": "r_comment",
+          "origin": "user",
+          "key": "managerComment",
+          "kind": "textarea",
+          "label": "Comment",
+          "rules": { "maxLength": 500 }
+        }
+      ]
+    },
+    "t_hr": {
+      "schemaVersion": 1,
+      "taskId": "t_hr",
+      "title": "Approve long leave",
+      "meta": {},
+      "fields": [
+        {
+          "id": "h_days",
+          "origin": "user",
+          "key": "days",
+          "kind": "display",
+          "label": "Days",
+          "sourceTaskId": "t_form"
+        },
+        {
+          "id": "h_decision",
+          "origin": "user",
+          "key": "hrDecision",
+          "kind": "select",
+          "label": "HR decision",
+          "required": true,
+          "options": [
+            { "value": "approved", "label": "Approve" },
+            { "value": "rejected", "label": "Reject" }
+          ]
+        },
+        {
+          "id": "h_remarks",
+          "origin": "user",
+          "key": "hrRemarks",
+          "kind": "textarea",
+          "label": "Remarks"
+        }
+      ]
+    }
+  },
+  "dmn": {
+    "target": "none",
+    "decisions": [
+      {
+        "id": "leaveApproval",
+        "name": "Leave approval",
+        "logic": "table",
+        "requires": { "decisions": [], "inputs": ["in_days"] },
+        "table": {
+          "hitPolicy": "UNIQUE",
+          "inputs": [
+            { "id": "i_type", "label": "Leave type", "expr": "leaveType", "type": "string" },
+            { "id": "i_days", "label": "Days", "expr": "days", "type": "number" }
+          ],
+          "outputs": [{ "id": "o_route", "label": "Route", "name": "route", "type": "string" }],
+          "rules": [
+            { "id": "r1", "when": ["\"annual\"", "<= 5"], "then": ["\"manager\""] },
+            { "id": "r2", "when": ["\"annual\"", "> 5"], "then": ["\"hr\""] },
+            {
+              "id": "r3",
+              "when": ["\"sick\"", "-"],
+              "then": ["\"manager\""],
+              "note": "Sick leave needs no HR step."
+            }
+          ]
+        }
+      }
+    ],
+    "inputData": [{ "id": "in_days", "name": "Days", "type": "number" }],
+    "other": []
+  }
+}
