@@ -26,7 +26,7 @@ export function EngineIssues() {
   const more = shown.length - MAX_ENGINE_ISSUES_SHOWN;
 
   return (
-    <Notice slot="issue" order={3} label={shown.length === 1 ? t('engine.issues.chipOne') : t('engine.issues.chip', { n: shown.length })}>
+    <Notice slot="issue" order={3} count={shown.length} label={shown.length === 1 ? t('engine.issues.chipOne') : t('engine.issues.chip', { n: shown.length })}>
       <IssueSection testId="engine-issues" title={t('engine.issues.title', { n: shown.length })}>
         <ul className="issue-list engine-issues-list" data-testid="engine-issues-list">
           {shown.slice(0, MAX_ENGINE_ISSUES_SHOWN).map((issue, index) => {

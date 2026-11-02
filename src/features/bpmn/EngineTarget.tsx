@@ -84,6 +84,7 @@ export function EngineTarget() {
         <Notice
           slot="issue"
           order={2}
+          count={items.length}
           label={items.length === 1 ? t('placeholder.chipOne') : t('placeholder.chip', { n: items.length })}
         >
           <IssueSection

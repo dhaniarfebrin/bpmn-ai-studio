@@ -27,6 +27,9 @@ test('Camunda 8: checks are listed, Show focuses the field, fixing it clears the
   await expect(items(page).filter({ hasText: 'Run subprocess' })).toHaveAttribute('data-severity', 'error');
   await expect(items(page).filter({ hasText: 'Post update' })).toContainText('not valid FEEL');
   await expect(section(page)).toContainText('never stop an export');
+  // The popover header counts the same items as the section it holds.
+  await expect(section(page)).toContainText('Engine checks (2)');
+  await expect(page.getByTestId('issues-banner')).toContainText('Issues (2)');
 
   // Show: the step is selected, the card opens on its panel and the field of the check has focus.
   await items(page).filter({ hasText: 'Run subprocess' }).getByRole('button', { name: 'Show' }).click();
@@ -40,6 +43,8 @@ test('Camunda 8: checks are listed, Show focuses the field, fixing it clears the
   await page.keyboard.press('Tab');
   await expect(items(page)).toHaveCount(1, { timeout: 5_000 });
   await expect(items(page).first()).toContainText('Post update');
+  await expect(section(page)).toContainText('Engine checks (1)');
+  await expect(page.getByTestId('issues-banner')).toContainText('Issues (1)');
 
   await expect(page.locator('.bio-properties-panel-entry[data-entry-id="targetProcessId"].has-error')).toHaveCount(0);
 
