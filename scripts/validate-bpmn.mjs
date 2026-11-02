@@ -14,44 +14,19 @@ import { fileURLToPath } from 'node:url';
 import bpmnlint from 'bpmnlint';
 import NodeResolver from 'bpmnlint/lib/resolver/node-resolver';
 import { createModdle, detectTarget } from '../src/lib/bpmnModdle.ts';
+import { configNameFor, declaredVersion } from '../src/lib/engineLint/engineConfig.ts';
 
 const require = createRequire(import.meta.url);
 
 // The OMG BPMN 2.0 XSD ships inside bpmn-moddle (MIT); no separate copy is kept here.
 const XSD = join(dirname(require.resolve('bpmn-moddle/package.json')), 'resources/bpmn/xsd/BPMN20.xsd');
 
-// Owner minimums. A version declared in `modeler:executionPlatformVersion` is used when it
-// is at least this and the plugin has a config for it; otherwise the minimum applies.
-const MIN_VERSION = { c7: [7, 20], c8: [8, 6] };
-const CONFIG_PREFIX = { c7: 'camunda-platform', c8: 'camunda-cloud' };
-
 const pluginConfigs = () => Object.keys(require('bpmnlint-plugin-camunda-compat').configs);
-
-/** `[major, minor]` of `modeler:executionPlatformVersion` on the root element, if any. */
-function declaredVersion(xml) {
-  const root = /<(?:[\w.-]+:)?definitions\b[^>]*>/.exec(xml)?.[0] ?? '';
-  const raw = /\b[\w.-]+:executionPlatformVersion\s*=\s*(["'])(.*?)\1/.exec(root)?.[2];
-  const match = raw && /^(\d+)\.(\d+)/.exec(raw.trim());
-  return match ? [Number(match[1]), Number(match[2])] : undefined;
-}
 
 /** bpmnlint `extends` list for a target, and a label for the report. */
 export function lintConfigFor(target, xml) {
   if (target === 'none') return { extends: ['bpmnlint:recommended'], label: 'bpmnlint:recommended' };
-  const [major, minMinor] = MIN_VERSION[target];
-  const declared = declaredVersion(xml);
-  const available = pluginConfigs();
-  const name = (minor) => `${CONFIG_PREFIX[target]}-${major}-${minor}`;
-  let minor = minMinor;
-  if (declared && declared[0] === major && declared[1] > minMinor) {
-    // Newest plugin config not above the declared version.
-    const candidates = available
-      .filter((c) => c.startsWith(`${CONFIG_PREFIX[target]}-${major}-`))
-      .map((c) => Number(c.split('-').pop()))
-      .filter((m) => m <= declared[1]);
-    if (candidates.length > 0) minor = Math.max(...candidates);
-  }
-  const config = name(minor);
+  const config = configNameFor(target, declaredVersion(xml), pluginConfigs());
   return { extends: ['bpmnlint:recommended', `plugin:camunda-compat/${config}`], label: `recommended + camunda-compat/${config}` };
 }
 
