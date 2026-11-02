@@ -330,6 +330,22 @@ The Properties panel has tooltips, help texts, a hidden marker row and engine ch
 
 Fix direction: an engine version picker; translated panel labels; drive Show from a panel event instead of delays.
 
+### 25. Requirements document (PRD / SRS): limits — P3
+
+The requirements document ships in the Export menu (`src/features/reqdoc/`, `src/lib/reqdoc/`; see INTERNALS). What is known to be open:
+
+- **PDF is the print dialog.** There is no PDF library: **Print / PDF** opens the browser dialog, so page breaks, headers and footers depend on the browser, and the document has no page-numbered footer of its own. Page breaks of wide tables and landscape pages are unproven in Firefox and Safari; only Chromium print emulation and `page.pdf()` were checked, not a real print dialog.
+- **AI text is not tied to the document language.** Applied AI items stay in the language they were written in; after switching the document language they stay until regenerated.
+- **The AI chip is on screen only.** The PDF, Word and Markdown files show AI text unmarked, with its `[?]` and "to confirm" kept.
+- **The no-key prompt is text only.** It tells the user to open Settings (the gear in the top bar); the top bar is hidden in the workspace and there is no button that opens Settings from there.
+- **Validation and engine messages are English** in an Indonesian document (form checks, linked decision issues, engine checks); headings, fixed phrases and the document's own questions follow the language. User content is never translated.
+- **Applying a draft drops a user override.** If you edited a section and then apply an AI draft for it, your text is replaced (the draft box says so before you apply).
+- **The document is built from the stored graph and reconciled on open.** The workspace reads hand edits from the canvas when it opens; the stored graph is updated without a re-render, so the chat reconciles once more later (harmless). A new requirement number stored on open counts as a diagram edit (timestamp).
+- **Editing a section replaces it, tables included.** The editor starts from the lines and shows table rows as "- a | b" bullets. Below 1024 px the rail (cover fields, section switches) is hidden.
+- **The eval exists, the live run has not been done.** `eval/reqdoc.json` and `eval/reqdoc.eval.test.ts` pass dry and against the mock; a run with a real key (invented numbers, refs, language, confirm ratio) is the owner's. A number written as a word ("five") is not caught by the number guard. Output on a bare diagram is mostly `[?]`; whether presales finds it useful is not measured.
+
+Fix direction: run the live eval; tie AI items to a language; mark AI text in the exports (an option); a Settings hook from the workspace; translate the validation messages.
+
 ## Suggested order
 
 1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)

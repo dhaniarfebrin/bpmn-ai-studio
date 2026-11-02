@@ -35,6 +35,9 @@ BPMN AI Studio turns a plain description such as *"the employee submits a leave 
 - A **Decisions** workspace (dmn-js) for decision tables, expressions and the DRD; import and export `.dmn` (1.1 and 1.2 are converted to 1.3); FEEL and per-engine checks.
 - A Business Rule Task calls a decision from its **Decision** tab. The chat writes decision tables, rows and hit policies, including PRIORITY and OUTPUT ORDER output values, and can draw a process and its decisions in one request. Nothing is deployed.
 
+**Requirements document**
+- **Export → Requirements document…** builds a PRD or an SRS (English or Indonesian) from the diagram, its forms and its decisions, with a traceability matrix and open questions; download it as PDF (print), Word or Markdown. **Write with AI** drafts the narrative sections, which you apply or discard.
+
 **Engines (Camunda 7 and 8)**
 - Pick None, Camunda 7 or Camunda 8 per diagram. The engine's Properties panel appears, empty required settings get placeholders so the file deploys, and **Engine checks** list problems with a **Show** button that opens the field. Checks never block an export.
 

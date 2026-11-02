@@ -4,6 +4,17 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **A requirements document (PRD or SRS) from your diagram.** **Export → Requirements document…** opens a page that reads the open diagram, its forms and its decisions and writes a product requirements document (lean, for the client) or a software requirements specification (for the development team), in English or Indonesian. It lists users and roles, steps, user stories, functional requirements with stable numbers (FR-03), business rules and decision tables, screens and the data dictionary, integrations, acceptance criteria per path, a traceability matrix and an open-questions list. What the diagram does not say shows as `[?]` and "to confirm" instead of being invented. Engine settings appear as a short summary, never raw values.
+- **Edit, switch and keep.** Turn sections on or off, edit a section in place, fill in title, client, author, version and status. When the diagram changes after you edited a section it is marked Outdated, and you choose Keep or Reset to generated. The document is saved with the diagram in the browser and is in the JSON backup.
+- **Download as PDF, Word or Markdown.** PDF goes through the browser print dialog (**Print / PDF**); Word (.docx) and Markdown are files. The Word library loads only when you click Word.
+- **Write with AI.** One button asks the assistant for the summary, goals, scope, success metrics and assumptions (PRD), or the introduction, overall description and non-functional notes (SRS). Each result is a draft you **Apply** or **Discard**, with **Regenerate** per section and **Apply all** and **Discard all**. A number the diagram does not contain is replaced by `[?]`, and the AI never proposes target values. Without a key you get a notice, and the document still works.
+
+### Known limits
+
+- PDF comes only from the browser print dialog and has no page-numbered footer. The AI text is not marked in the PDF, Word or Markdown files, and it is not tied to the document language. The assistant cannot create the document from chat yet. See KNOWN-ISSUES #25.
+
 ## [0.11.0] — 2026-11-02
 
 ### Added
