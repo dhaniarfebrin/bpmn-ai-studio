@@ -11,7 +11,8 @@ import type { StoragePort } from './storagePort';
 // or removed.
 // Forms (User Task sidecar, src/lib/forms/formRecord.ts) start at v1 under their own keys; they are not
 // part of the graph record, so no graph path can drop them. Decisions (DMN XML + engine target,
-// src/lib/dmn/dmnRecord.ts) follow the same rule under their own keys.
+// src/lib/dmn/dmnRecord.ts) follow the same rule under their own keys, and so does the requirements
+// document sidecar (id registry, edits, applied AI items; src/lib/reqdoc/reqdocRecord.ts).
 export const GRAPH_KEY_V1 = 'bpmn-studio.richGraph.v1';
 export const GRAPH_KEY_V2 = 'bpmn-studio.richGraph.v2';
 export const SNAPSHOT_KEY_V1 = 'bpmn-studio.graphSnapshots.v1';
@@ -20,6 +21,7 @@ export const FORMS_KEY_V1 = 'bpmn-studio.forms.v1';
 export const FORM_SNAPSHOT_KEY_V1 = 'bpmn-studio.formSnapshots.v1';
 export const DMN_KEY_V1 = 'bpmn-studio.dmn.v1';
 export const DMN_SNAPSHOT_KEY_V1 = 'bpmn-studio.dmnSnapshots.v1';
+export const REQDOC_KEY_V1 = 'bpmn-studio.reqdoc.v1';
 export const SCHEMA_VERSION = 2;
 
 // `migrated`: the graph differs from what was stored, because it was saved before the standard fields

@@ -162,21 +162,31 @@ export function useTargetChange({
 
   // Steps added by hand have no placeholders yet: read the canvas in and fill them, quietly (no
   // restore point, no chat message), so an export right after a manual edit is already deployable.
-  const syncPlaceholders = useCallback<PlaceholderSyncer>(async () => {
-    const modeler = getModeler();
-    const { richGraph, assistantBusy } = useAppStore.getState();
-    if (!modeler || !richGraph || assistantBusy || graphTarget(richGraph) === 'none') return;
-    useAppStore.getState().setAssistantBusy(true);
-    try {
-      const base = await reconcileCanvas({ modeler }, richGraph, { applied });
-      if (!base || !fillPlaceholders(base).changed) return;
-      await replaceDiagram(base, '', undefined, { keepPositions: true, snapshot: false });
-    } catch (err) {
-      recordDiagnostic('warn', 'Placeholder sync failed', err instanceof Error ? err.message : String(err));
-    } finally {
-      useAppStore.getState().setAssistantBusy(false);
-    }
-  }, [applied, getModeler, replaceDiagram]);
+  // With `adopt`, edits that need no placeholder are stored as well (no render: the canvas already shows them).
+  const syncPlaceholders = useCallback<PlaceholderSyncer>(
+    async ({ adopt = false } = {}) => {
+      const modeler = getModeler();
+      const { richGraph, assistantBusy } = useAppStore.getState();
+      if (!modeler || !richGraph || assistantBusy) return;
+      const plain = graphTarget(richGraph) === 'none';
+      if (plain && !adopt) return;
+      useAppStore.getState().setAssistantBusy(true);
+      try {
+        const base = await reconcileCanvas({ modeler }, richGraph, { applied });
+        if (!base) return;
+        if (!plain && fillPlaceholders(base).changed) {
+          await replaceDiagram(base, '', undefined, { keepPositions: true, snapshot: false });
+        } else if (adopt && base !== richGraph && JSON.stringify(base) !== JSON.stringify(richGraph)) {
+          useAppStore.getState().setRichGraph(base);
+        }
+      } catch (err) {
+        recordDiagnostic('warn', 'Placeholder sync failed', err instanceof Error ? err.message : String(err));
+      } finally {
+        useAppStore.getState().setAssistantBusy(false);
+      }
+    },
+    [applied, getModeler, replaceDiagram],
+  );
 
   useEffect(() => {
     setTargetChanger(changeTarget);

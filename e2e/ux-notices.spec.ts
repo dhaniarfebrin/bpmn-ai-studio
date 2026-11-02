@@ -186,12 +186,13 @@ for (const viewport of VIEWPORTS) {
       await page.setInputFiles('input[type=file]', C8_PLACEHOLDERS);
       const card = page.getByTestId('issues-banner');
       await expect(card).toBeVisible();
-      await expect(card).toContainText('Issues (2)');
+      // The header counts items, not sections: 2 import warnings and 6 placeholders.
+      await expect(card).toContainText('Issues (8)');
       await expect(card.getByTestId('import-banner')).toBeVisible();
       await expect(card.getByTestId('placeholder-summary')).toBeVisible();
       // The chip in the top-left cluster stands for the popover.
       const chip = page.getByTestId('issues-chip');
-      await expect(chip).toHaveText('Issues (2)');
+      await expect(chip).toHaveText('Issues (8)');
       await expect(chip).toHaveAttribute('aria-expanded', 'true');
       await card.getByRole('button', { name: 'Collapse issues' }).click();
       await expect(card).toBeHidden();
@@ -200,7 +201,9 @@ for (const viewport of VIEWPORTS) {
       await chip.click();
       await expect(card.getByTestId('import-banner')).toBeVisible();
       await page.getByRole('button', { name: 'Dismiss import warnings' }).click();
-      await expect(card).toContainText('Issues (1)');
+      await expect(card).toContainText('Issues (6)');
+      await expect(card.getByTestId('import-banner')).toBeHidden();
+      await expect(card.getByTestId('placeholder-summary')).toBeVisible();
     });
   });
 }

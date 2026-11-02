@@ -2,7 +2,7 @@
 
 How BPMN AI Studio works inside, for developers. The README is the short overview; the layer model and component status are in [AGENT-ARCHITECTURE.md](AGENT-ARCHITECTURE.md); what changed per release is in [CHANGELOG.md](../CHANGELOG.md). Status of this file: v0.11.0 (2026-11-02).
 
-Contents: [Request flow](#request-flow) · [Routing](#routing) · [Incremental apply and kill switches](#incremental-apply-and-kill-switches) · [Layout](#layout) · [Behaviours of the assistant](#behaviours-of-the-assistant) · [Forms, decisions and engines](#forms-decisions-and-engines) · [Data model](#data-model) · [Storage keys](#storage-keys) · [Source map](#source-map) · [Tests and fixtures](#tests-and-fixtures)
+Contents: [Request flow](#request-flow) · [Routing](#routing) · [Incremental apply and kill switches](#incremental-apply-and-kill-switches) · [Layout](#layout) · [Behaviours of the assistant](#behaviours-of-the-assistant) · [Forms, decisions and engines](#forms-decisions-and-engines) · [Requirements document](#requirements-document-prd--srs) · [Data model](#data-model) · [Storage keys](#storage-keys) · [Source map](#source-map) · [Tests and fixtures](#tests-and-fixtures)
 
 ## Request flow
 
@@ -92,6 +92,18 @@ Where the code that keeps the assistant honest and precise lives.
 - **Engines and the Properties panel.** The engine selector (None, Camunda 7, Camunda 8) writes `modeler:executionPlatform` (`engineTarget.ts`). `enginePlaceholders.ts` fills empty required settings so a Camunda diagram deploys and counts them as placeholders; they are removed when you leave the engine while unchanged. The panel is the official bpmn-js properties panel with our layer (`src/features/bpmn/panelConfig.ts`, `StudioPanelModule.ts`, `EngineHint.tsx`, `EngineIssues.tsx`, `useEngineReadiness.ts`, `usePanelErrors.ts`, `showEngineIssue.ts`, `src/i18n/panel.en.ts`, `panel.id.ts`). **Engine checks** (`src/lib/engineLint/`) run on the live canvas, debounced, in a lazy chunk of about 43 kB gzip: the `bpmnlint-plugin-camunda-compat` rules of the version the diagram declares (Camunda 7.20 to 7.24, 8.6 to 8.11) and our own Camunda 7 rules (`c7Rules.ts`). Results go to the issues card as **Engine checks (n)** with **Show**; an error also marks the field (`setErrors`). Checks never block an export. Limits: KNOWN-ISSUES #24.
 - **Docker smoke.** `scripts/smoke/` deploys DMN fixtures and diagrams with real panel values on Camunda 7.22.0 and 8.8.5. Not part of CI; see [scripts/smoke/README.md](../scripts/smoke/README.md).
 
+## Requirements document (PRD / SRS)
+
+Export → "Requirements document…" opens a workspace (`src/features/reqdoc/`, lazy) that turns the open diagram, its forms and its decisions into a PRD (lean, for the client) or an SRS (29148-style, for the development team), in English or Indonesian. Preview, **Print / PDF**, Word and Markdown. Not reachable from the chat yet (FUTURE.md).
+
+- **Deterministic first.** `build()` (`src/lib/reqdoc/build.ts`) runs the derivers in a fixed order (`derive/`: `graph`, `forms`, `rules`, `paths`, `questions`, plus the NFR checklist) over the stored graph and returns a `DocModel` (sections, items, tables) and the id registry. Both templates share the same ids. Every fact comes from code; what the diagram does not say becomes a `[?]` item that counts as "to confirm" and an open question. Engine settings appear as a summary only (target, kinds, refs, placeholders), never raw `ext` values. The original prompt is never printed. User content is not translated; only headings and fixed phrases follow the document language (`templates/text.{en,id}.ts`, `derive/*.text.ts`, `build.text.ts`; same keys, type-checked).
+- **Ids.** `ids.ts`: a requirement gets a kind prefix plus a stable number (FR-03, BR-02, Q-05). The registry is persisted, never reuses a retired number and gives a returning source its old number. Element ids appear only in the SRS traceability appendix.
+- **Storage.** One record per diagram under `bpmn-studio.reqdoc.v1` (`reqdocRecord.ts`, `reqdocStorage.ts`): the id registry, per section the switch, the user's override and the applied AI items, each with the `baseHash` of the input it was made from, and the cover fields, template and language. It is in the JSON backup (`reqdoc` member, newer-version guard, size caps) and is deleted with the diagram. Saving it touches the diagram's timestamp.
+- **Compose.** `compose.ts` lays switches, overrides and applied AI items over the built document. A section is **Outdated** when its `baseHash` (`digest.ts`: `fnv1a` of the graph without `ext`, `meta` and layout, plus forms and decisions) no longer matches; the user can keep their text or reset it. The workspace reads hand edits from the canvas when it opens (`syncPlaceholders` with `adopt`, via `reconcileCanvas`), so the document follows the diagram on screen, not only the stored graph.
+- **Renderers.** `render/markdown.ts` (escapes user text), `render/docx.ts` (library `docx`, loaded only on the Word click; the diagram goes in as one PNG from `diagramSvg.ts`, which strips `ai-changed`, `selected`, walk and hover classes), and PDF through the browser print dialog: a hidden copy of the page (`#reqdoc-print`) and a `@media print` sheet in `reqdoc.css`. No PDF library.
+- **AI narrative** (`src/lib/reqdoc/ai/`, `reqdocAi.ts`). The **Write with AI** button asks for the summary, goals, scope, metrics, assumptions (PRD) or introduction, overall description and NFR notes (SRS). `reqdocSkill.ts` builds an English payload with ids only as `ref=` markers; `reqdocTransport.ts` makes one JSON-mode call with one plain-text retry (`collectStream`, `ASSISTANT_SCOPE`); `reqdocCheck.ts` checks the reply: schema, allowed sections, refs that exist, a number guard (a number not in the payload becomes `[?]` and forces "to confirm"), `scrubInternal` and caps. Goals, metrics, assumptions, overall and NFR items are always "to confirm". The result is a draft per section; nothing reaches the document until the user clicks **Apply** (**Discard** drops it). No key means a notice, never an auto-apply. NFR target values are never proposed.
+- **Tests.** Unit tests next to the code; 28 golden Markdown files (`src/lib/reqdoc/__snapshots__/`, six templates plus a rich leave-request fixture, PRD and SRS, en and id); `e2e/reqdoc.spec.ts` (workspace, overrides, Outdated, DOCX unzip, print emulation, the AI flow against the mock server); `eval/reqdoc.json` with `eval/reqdoc.eval.test.ts` (key-gated live run, dry cases in CI).
+
 ## Data model
 
 Supported node types (26): `bpmn:StartEvent`, `bpmn:EndEvent`, `bpmn:Task`, `bpmn:UserTask`, `bpmn:ServiceTask`, `bpmn:ScriptTask`, `bpmn:ManualTask`, `bpmn:SendTask`, `bpmn:ReceiveTask`, `bpmn:BusinessRuleTask`, `bpmn:ExclusiveGateway`, `bpmn:InclusiveGateway`, `bpmn:ComplexGateway`, `bpmn:ParallelGateway`, `bpmn:EventBasedGateway`, `bpmn:IntermediateThrowEvent`, `bpmn:IntermediateCatchEvent`, `bpmn:DataObjectReference`, `bpmn:SubProcess`, `bpmn:Transaction`, `bpmn:AdHocSubProcess`, `bpmn:CallActivity`, `bpmn:BoundaryEvent`, `bpmn:TextAnnotation`, `bpmn:DataStoreReference`, `bpmn:Group` (`src/lib/graphSchema.ts`).
@@ -135,6 +147,7 @@ Everything is in `localStorage`. The default diagram uses the plain key; every o
 | `bpmn-studio.arranged.v1` | the "arranged by hand" flag |
 | `bpmn-studio.forms.v1`, `bpmn-studio.formSnapshots.v1` | forms and the Undo last AI forms state |
 | `bpmn-studio.dmn.v1`, `bpmn-studio.dmnSnapshots.v1` | the decisions file and its restore points |
+| `bpmn-studio.reqdoc.v1` | the requirements document sidecar: id registry, overrides, applied AI items, cover fields (in the backup) |
 | `bpmn-studio.diagnostics.v1` | the capped local diagnostics log |
 | `bpmn-studio.backupReminder.v1` | backup reminder state |
 
@@ -159,11 +172,15 @@ src/
                  components/ (AssistantSheet, Composer, ChatMessagesArea, EmptyState, ConfirmDialog, toasts)
     forms/       FormWorkspace.tsx, FormsHost.tsx, FormsPanel.tsx, FormTab.tsx, Walkthrough.tsx, formsStore.ts, ...
     dmn/         DmnWorkspace.tsx, DmnEditor.tsx, DmnHost.tsx, DecisionTab.tsx, dmnStore.ts, ...
+    reqdoc/      ReqDocHost.tsx (lazy), ReqDocWorkspace.tsx, ReqDocPaper.tsx, reqdocStore.ts, reqdocAi.ts,
+                 reqdocExport.ts, reqdocInput.ts, diagramSvg.ts, reqdoc.css (screen + print)
   components/    TopBar.tsx (Forms, Decisions, Import, Export), SettingsModal, DiagramsModal, OnboardingGate,
                  FeedbackDialog, SmallScreenNotice, BackupReminder, IssuesChip, ExportLossyModal, ui/
   i18n/          en.ts, id.ts, panel.en.ts, panel.id.ts, index.ts, locale.ts
   lib/           providers/ (adapters, jsonMode), routing/ (decisionSignals, formSignals, routeRequest, stickyRoute),
                  forms/ (form model, skills, transports, ops), dmn/ (decision model, skills, ops, validation),
+                 reqdoc/ (build, compose, digest, ids, reqdocRecord/Storage, derive/, render/ markdown + docx,
+                          templates/, ai/ skill + transport + check, fixtures/), hash.ts (fnv1a),
                  engineLint/, layoutEngine/ (forked engine), layoutQuality/, layoutValidate/, polishLayout/,
                  applyGraphOps/, bpmnImport/, semanticValidate/, motion/, testing/ (randomGraph, layout corpus),
                  skill.ts, llmTransport.ts, llmLimits.ts, productFacts.ts, disclosure.ts, screenContext.ts,

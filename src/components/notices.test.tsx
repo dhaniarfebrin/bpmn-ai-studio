@@ -100,4 +100,21 @@ describe('notices', () => {
     expect(screen.getByTestId('issues-chip').textContent).toBe(t('issues.title', { n: 2 }));
     expect(screen.getByTestId('issues-banner').hidden).toBe(false);
   });
+
+  it('counts the items of every section in the header and the chip, not the sections', () => {
+    render(
+      <NoticeProvider>
+        <IssuesChip />
+        <NoticeSlots />
+        <Notice slot="issue" order={1} label="5 engine checks" count={5}>
+          <IssueSection testId="issue-a" title="Engine checks (5)" />
+        </Notice>
+        <Notice slot="issue" order={2} label="2 placeholders" count={2}>
+          <IssueSection testId="issue-b" title="2 placeholders" />
+        </Notice>
+      </NoticeProvider>,
+    );
+    expect(screen.getByTestId('issues-chip').textContent).toBe(t('issues.title', { n: 7 }));
+    expect(screen.getByTestId('issues-banner').textContent).toContain(t('issues.title', { n: 7 }));
+  });
 });

@@ -236,6 +236,61 @@ function formEditReply(user) {
   return ask('Which field do you mean?');
 }
 
+// The requirements document narrative: `[DOCUMENT] ... | language: <name> | write: <section ids>` names what to write, and
+// `ref=<id>` marks the items it may point at (the process first). One reply per requested section, so a one-section
+// "Regenerate" gets one section. Items that restate the input are not to confirm and carry the process ref; proposals and
+// questions are to confirm. Markers (in the process name or description): `mock-reqdoc-numbers` adds an item with a
+// number the input does not hold, not marked to confirm (the check must force it); `mock-reqdoc-refs` points every item at a
+// ref that does not exist (the check must drop it); `mock-reqdoc-garbage` answers text that is not JSON, on every try; `mock-reqdoc-slow` streams the reply over about 2.5 seconds.
+const REQDOC_TEXT = {
+  en: {
+    summary: (name) => [{ text: `The process "${name}" is carried out by the people named in the diagram and ends when a path reaches an end.`, confirm: false }],
+    goals: () => [{ text: 'The goal of this process is to handle each request in one clear way; the owner should confirm it.', confirm: true }],
+    scope: () => [{ text: 'Is anything outside this process, such as payment or archiving, out of scope?', confirm: true }],
+    metrics: () => [{ text: 'How will the owner tell that this process works well, and who is responsible for that measure?', confirm: true }],
+    assumptions: () => [{ text: 'We assume that the people in each lane already have the tools they need for their steps.', confirm: true }],
+    introduction: () => [
+      { text: 'This document describes how the process runs from its start to its end.', confirm: false },
+      { text: 'Request: the item this process handles. Its definition is to be confirmed.', confirm: true },
+    ],
+    overall: () => [{ text: 'In which systems does this process run, and which limits apply to it?', confirm: true }],
+    nfr: () => [{ text: 'Who may see or change the data of this process, and what must be recorded?', confirm: true }],
+    invented: 'Each request must be answered within 37 hours at a cost of USD 91,250.',
+  },
+  id: {
+    summary: (name) => [{ text: `Proses "${name}" dijalankan oleh orang-orang yang disebut dalam diagram dan berakhir ketika sebuah jalur mencapai akhir.`, confirm: false }],
+    goals: () => [{ text: 'Tujuan proses ini adalah menangani setiap permintaan dengan satu cara yang jelas; pemilik perlu mengonfirmasinya.', confirm: true }],
+    scope: () => [{ text: 'Apakah ada hal di luar proses ini, seperti pembayaran atau pengarsipan, yang tidak termasuk cakupan?', confirm: true }],
+    metrics: () => [{ text: 'Bagaimana pemilik menilai bahwa proses ini berjalan baik, dan siapa yang bertanggung jawab atas ukuran itu?', confirm: true }],
+    assumptions: () => [{ text: 'Kami berasumsi bahwa orang di setiap lajur sudah memiliki alat yang mereka perlukan untuk langkahnya.', confirm: true }],
+    introduction: () => [
+      { text: 'Dokumen ini menjelaskan bagaimana proses berjalan dari awal sampai akhir.', confirm: false },
+      { text: 'Permintaan: hal yang ditangani oleh proses ini. Definisinya masih perlu dikonfirmasi.', confirm: true },
+    ],
+    overall: () => [{ text: 'Proses ini berjalan di sistem apa saja, dan batasan apa yang berlaku untuknya?', confirm: true }],
+    nfr: () => [{ text: 'Siapa yang boleh melihat atau mengubah data proses ini, dan apa yang harus dicatat?', confirm: true }],
+    invented: 'Setiap permintaan harus dijawab dalam 37 jam dengan biaya Rp 91.250.',
+  },
+};
+
+function reqdocReply(user) {
+  if (user.includes('mock-reqdoc-garbage')) return 'not json at all';
+  const head = user.match(/^\[DOCUMENT\] (.+)$/m)?.[1] ?? '';
+  const lang = /language: Indonesian/.test(head) ? 'id' : 'en';
+  const write = (head.match(/write: (.+)$/)?.[1] ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+  const process = user.match(/^\[PROCESS\] ref=(\S+) "(.*?)"/m);
+  const processRef = process?.[1];
+  const name = process?.[2] ?? 'Process';
+  const texts = REQDOC_TEXT[lang];
+  const refsFor = (confirm) => (user.includes('mock-reqdoc-refs') ? ['ref_does_not_exist'] : confirm ? [] : processRef ? [processRef] : []);
+  const sections = write.filter((id) => typeof texts[id] === 'function').map((id) => {
+    const items = texts[id](name).map((item) => ({ ...item, refs: refsFor(item.confirm) }));
+    if (user.includes('mock-reqdoc-numbers')) items.push({ text: texts.invented, refs: refsFor(false), confirm: false });
+    return { id, items };
+  });
+  return { sections };
+}
+
 // The router: `intent` is "talk" for a question or an explain request, else "modify"; `kind` is "dmn" when the request or the
 // open Decisions workspace is about decisions. Markers: `mock-both` answers "both", `mock-bpmn` answers "bpmn" even in the
 // workspace, `mock-route-garbage` answers text that is not JSON (the app falls back to its old path). `kind` is "form" for
@@ -313,6 +368,7 @@ function seenFor(ns) {
 }
 
 function kindOf(system) {
+  if (system.includes('narrative parts of a requirements document')) return 'reqdoc';
   if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('You design DMN decisions')) return 'dmn';
@@ -617,6 +673,13 @@ const server = http.createServer(async (req, res) => {
   }
   if (kind === 'dmn') {
     send(res, JSON.stringify(dmnReply(user)));
+    return;
+  }
+  if (kind === 'reqdoc') {
+    const reply = reqdocReply(user);
+    const body = typeof reply === 'string' ? reply : JSON.stringify(reply);
+    if (user.includes('mock-reqdoc-slow')) await sendSlow(res, body);
+    else send(res, body);
     return;
   }
   if (kind === 'route') {

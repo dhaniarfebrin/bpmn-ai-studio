@@ -323,5 +323,14 @@ describe('product facts match the app', () => {
 
   it('lists exactly the export formats the app has', () => {
     expect(PRODUCT_FACTS).toContain('Export: .bpmn, .svg and .png; the decisions export as .dmn');
+    expect(PRODUCT_FACTS).toContain('no PDF, Word or Visio of the diagram');
+  });
+
+  it('names the requirements document controls exactly as the screen does and says it is not in the chat', () => {
+    for (const key of ['topbar.export', 'reqdoc.export', 'reqdoc.print', 'reqdoc.ai'] as const) expect(PRODUCT_FACTS, key).toContain(en[key].replace('…', ''));
+    for (const name of ['pdf', 'word', 'markdown', 'apply or discard', 'to confirm']) expect(facts).toContain(name);
+    expect(facts).toContain('cannot create or change the document yet');
+    expect(facts).toContain('not available from chat');
+    expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
   });
 });

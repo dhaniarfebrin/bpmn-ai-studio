@@ -1,4 +1,5 @@
 import { PLACEHOLDER } from '../enginePlaceholders';
+import { fnv1a } from '../hash';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '../richGraphSchema';
 
 /**
@@ -7,6 +8,8 @@ import type { RichGraph, RichGraphElement, RichGraphFlow } from '../richGraphSch
  * context changed. The outline is a compact text block, the first block of the user message, so
  * its bytes stay the same across generate and regenerate calls (prefix cache).
  */
+
+export { fnv1a };
 
 export interface GatewayBranch {
   label: string;
@@ -105,16 +108,6 @@ export function oneLine(text: string | undefined, max: number): string {
     .replace(/\]/g, ')')
     .trim();
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
-}
-
-/** FNV-1a, 32 bit, as 8 hex digits. Not a security hash: it only detects change. */
-function fnv1a(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 export function buildFormContext(graph: RichGraph, opts: ContextOptions = {}): FormContext {

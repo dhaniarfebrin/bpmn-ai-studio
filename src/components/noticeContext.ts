@@ -8,8 +8,9 @@ export const NoticeSlotContext = createContext<Slots | undefined>(undefined);
 
 export interface NoticeControl {
   setSlot: (kind: SlotKind, slot: HTMLElement | null) => void;
-  /** Counts one issue section; `label` is the short chip text when this is the only one. Returns the unregister. */
-  registerIssue: (label?: string) => () => void;
+  /** Registers one issue section; `label` is the short chip text when this is the only one, `count` how many items it lists (default 1). Returns the unregister. */
+  registerIssue: (label?: string, count?: number) => () => void;
+  /** All items of all sections, the number in "Issues (n)". */
   issueCount: number;
   /** The chip text: the only section's own label, else "Issues (n)". Empty when there are no issues. */
   issueLabel: string;

@@ -200,7 +200,8 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Domain model (RichGraph schema + normalize) | `richGraphSchema.ts`, `richGraphNormalize.ts`, `graphSchema.ts` | ✅ | — |
 | Deterministic compiler and layout | `richGraphToRender.ts`, `graphToXml.ts`, `autoLayout.ts`, `layout.worker.ts`, `layoutValidate.ts` | ✅ | Forked engine in `src/lib/layoutEngine/`, gated by the layout quality corpus |
 | Canvas actuator (hybrid incremental apply + verification, reveal of AI changes) | `applyGraphOps.ts`, `incrementalPlacement.ts`, `canvasSync.ts`, `features/bpmn/reveal/`, `lib/motion/` | ✅ | Differential suite guards both paths; the reveal is cosmetic and skippable |
-| Import / export (.bpmn, SVG, PNG, workspace backup) | `bpmnImport.ts`, `BpmnCanvas.tsx`, `exportPng.ts`, `workspace.ts` | 🟢 | Imported DI is recomputed; no PDF |
+| Import / export (.bpmn, SVG, PNG, workspace backup) | `bpmnImport.ts`, `BpmnCanvas.tsx`, `exportPng.ts`, `workspace.ts` | 🟢 | Imported DI is recomputed; the diagram itself has no PDF export |
+| Requirements document (PRD / SRS: derive, compose, Markdown, DOCX, PDF via the print dialog, sidecar in the backup) | `src/lib/reqdoc/*`, `src/features/reqdoc/*` (`docx` loaded lazily) | 🟢 | Deterministic from graph, forms and decisions; PDF only through the browser print dialog; no chat entry, HTML export, form images or document history yet (FUTURE.md) |
 | Analysis tools (semantic checks, explain) | `semanticValidate.ts`, explain skill | 🟡 | No best-practice lint, no path or KPI analysis |
 | Typed tool interface for the model | `GraphOp` protocol (`graphDiff.ts`, `richGraphOps.ts`) | 🟡 | The ops JSON protocol is the seed; expose it as Zod-typed tools |
 | Workspace storage (multi-diagram) | `workspace.ts` + scoped storage modules | 🟢 local / ⛔ SaaS | localStorage; IndexedDB or server when quota warnings appear |
@@ -215,6 +216,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 |---|---|---|---|
 | Skills (analyze, edit, ops, explain, repair, intent, image, route) | `skill.ts` | 🟡 | One file of strings: no versioning, no registry; the route and decision skills have a live eval (`eval/dmn.json`, `eval/routing.json`), the others only the precision scenarios and the guardrail cases |
 | Form skills (generate, edit ops) | `src/lib/forms/formSkill.ts`, `formEditSkill.ts` | 🟢 | Live evals `eval/forms.json` and `eval/formEdit.json`; generation first reply valid 94.7% over 57 calls on DeepSeek, every case complete after at most one retry |
+| Requirements narrative skill (summary, goals, scope, NFR notes as drafts) | `src/lib/reqdoc/ai/reqdocSkill.ts`, `reqdocTransport.ts`, `reqdocCheck.ts` | 🟡 | JSON mode, one retry, refs and number guard, Apply or Discard by the user; mock e2e and a dry eval (`eval/reqdoc.json`) pass, the live run with a key has not been done |
 | Decision skill (typed ops over a JSON view) | `src/lib/dmn/dmnSkill.ts`, `dmnTransport.ts` | 🟢 | Static prompt per engine, one schema retry, one correction turn; first-reply validity 11 of 11 live on one model |
 | Domain knowledge (BPMN rules) | embedded in prompts and `semanticValidate.ts` | 🟡 | Not retrievable or extensible as data |
 | Working memory (current graph) | store `richGraph`, stripped state in prompts | ✅ | — |

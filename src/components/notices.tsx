@@ -24,7 +24,7 @@ import {
 export function NoticeProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const [slots, setSlots] = useState<Slots>({ toast: null, issue: null });
-  const [issues, setIssues] = useState<ReadonlyMap<number, string | undefined>>(() => new Map());
+  const [issues, setIssues] = useState<ReadonlyMap<number, { label?: string; count: number }>>(() => new Map());
   const [issuesOpen, setIssuesOpen] = useState(true);
   const [chipLeft, setChipLeft] = useState(0);
   const nextId = useRef(0);
@@ -32,9 +32,9 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     (kind: SlotKind, slot: HTMLElement | null) => setSlots((prev) => (prev[kind] === slot ? prev : { ...prev, [kind]: slot })),
     [],
   );
-  const registerIssue = useCallback((label?: string) => {
+  const registerIssue = useCallback((label?: string, count = 1) => {
     const id = nextId.current++;
-    setIssues((prev) => new Map(prev).set(id, label));
+    setIssues((prev) => new Map(prev).set(id, { label, count }));
     return () =>
       setIssues((prev) => {
         const next = new Map(prev);
@@ -42,14 +42,14 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
         return next;
       });
   }, []);
-  const issueCount = issues.size;
+  const issueCount = [...issues.values()].reduce((sum, section) => sum + section.count, 0);
   // A new issue opens a folded popover again, so a fresh warning is never hidden.
   const [seen, setSeen] = useState(0);
   if (issueCount !== seen) {
     setSeen(issueCount);
     if (issueCount > seen) setIssuesOpen(true);
   }
-  const onlyLabel = issueCount === 1 ? [...issues.values()][0] : undefined;
+  const onlyLabel = issues.size === 1 ? [...issues.values()][0].label : undefined;
   const issueLabel = issueCount === 0 ? '' : (onlyLabel ?? t('issues.title', { n: issueCount }));
   const control = useMemo(
     () => ({ setSlot, registerIssue, issueCount, issueLabel, issuesOpen, setIssuesOpen, chipLeft, setChipLeft }),
@@ -107,19 +107,22 @@ export function Notice({
   slot = 'toast',
   order,
   label,
+  count = 1,
   children,
 }: {
   slot?: SlotKind;
   order: number;
   /** Issues only: the chip text while this is the only issue, e.g. "2 placeholders". */
   label?: string;
+  /** Issues only: how many items this section lists, so "Issues (n)" counts items, not sections. */
+  count?: number;
   children: ReactNode;
 }) {
   const slots = useContext(NoticeSlotContext);
   const { registerIssue } = useNoticeControl();
   const target = slots?.[slot] ?? null;
   const counted = slot === 'issue' && target !== null;
-  useEffect(() => (counted ? registerIssue(label) : undefined), [counted, registerIssue, label]);
+  useEffect(() => (counted ? registerIssue(label, count) : undefined), [counted, registerIssue, label, count]);
   if (slots === undefined) return <>{children}</>;
   if (target === null) return null;
   return createPortal(

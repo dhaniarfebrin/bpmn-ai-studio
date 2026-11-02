@@ -9,6 +9,7 @@ import {
   ImageDown,
   MessageSquare,
   PanelRight,
+  ScrollText,
   Settings,
   Table2,
   Upload,
@@ -19,6 +20,7 @@ import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { openFormsWorkspace } from '@/features/forms/formsEntry';
 import { useFormsStore } from '@/features/forms/formsStore';
+import { useReqdocStore } from '@/features/reqdoc/reqdocStore';
 import { useTaskRows } from '@/features/forms/taskRows';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
@@ -133,6 +135,7 @@ function ExportMenu() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const hasDecisions = useDmnStore((state) => state.xml !== null);
+  const hasDiagram = useAppStore((state) => state.richGraph !== null);
 
   useEffect(() => {
     if (!open) return;
@@ -161,6 +164,13 @@ function ExportMenu() {
       run: () => import('@/features/dmn/dmnFiles').then((m) => m.exportDmn()),
       disabled: !hasDecisions,
     },
+    {
+      label: t('reqdoc.export'),
+      icon: ScrollText,
+      // The workspace, the builder and the renderers load when it opens, not with the top bar.
+      run: () => useReqdocStore.getState().openWorkspace(),
+      disabled: !hasDiagram,
+    },
   ];
 
   return (
@@ -183,7 +193,7 @@ function ExportMenu() {
         <div
           role="menu"
           aria-label={t('topbar.export')}
-          className="absolute right-0 top-full z-40 mt-2 w-48 rounded-nested border border-hair bg-surface p-1 shadow-pop"
+          className="absolute right-0 top-full z-40 mt-2 w-56 rounded-nested border border-hair bg-surface p-1 shadow-pop"
         >
           {items.map(({ label, icon: Icon, run, disabled }) => (
             <button

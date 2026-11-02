@@ -1,0 +1,11 @@
+{
+  "description": "Cases of the requirements document narrative eval. `source` is a chat template (bare diagram) or the rich leave request fixture (forms, a decision table, a timer and an error boundary). `template` is the document template, `lang` the document language.",
+  "cases": [
+    { "id": "leave-prd-en", "source": { "kind": "template", "id": "leave-request" }, "template": "prd", "lang": "en" },
+    { "id": "leave-srs-id", "source": { "kind": "template", "id": "leave-request" }, "template": "srs", "lang": "id" },
+    { "id": "purchase-prd-id", "source": { "kind": "template", "id": "purchase-order" }, "template": "prd", "lang": "id" },
+    { "id": "incident-srs-en", "source": { "kind": "template", "id": "it-incident" }, "template": "srs", "lang": "en" },
+    { "id": "rich-leave-prd-en", "source": { "kind": "rich" }, "template": "prd", "lang": "en" },
+    { "id": "rich-leave-srs-id", "source": { "kind": "rich" }, "template": "srs", "lang": "id" }
+  ]
+}

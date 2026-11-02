@@ -301,6 +301,20 @@ Open items from v0.7.0 to v0.11.0 (details and evidence in [KNOWN-ISSUES.md](KNO
 5. **Decisions across documents:** changing a decision id does not rewrite the tasks that call it, and decisions are not shared between diagrams or stored inside the `.bpmn` file.
 6. **Form requests:** a field-words-only prompt ("make the email required") reaches the forms path only with a User Task selected and a working router call; a request for more than 20 forms is refused.
 
+## Parked after the requirements document round
+
+The requirements document (unreleased, PRD and SRS, preview, PDF via print, Word, Markdown, AI narrative with Apply or Discard) is in; details and limits in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) #25. Later:
+
+1. **A chat entry** ("make a PRD"): the assistant opens the workspace or drafts a section.
+2. **HTML file export** of the document.
+3. **Form mockup images** in the screens section (today a field table only).
+4. **Document history**: a changelog per version of the document.
+5. **Custom templates and branding** (logo, section lists, wording).
+6. **Push to Google Docs or Confluence** (needs OAuth; see the connectors row in [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md)).
+7. **Engine lint results in the SRS** (today a summary of the engine settings only).
+8. **SLM per-item enrichment** once the small model is primary.
+9. **Translation of user content** (names, labels and conditions stay as written; only headings and fixed phrases follow the document language).
+
 ## Definition of done for this round
 
 - Generate, import, edit, explain, restore and export work end to end, live and with the mock.
