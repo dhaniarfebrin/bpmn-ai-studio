@@ -80,7 +80,9 @@ describe('renderDocx', () => {
     const { files, text } = await unpack(await renderDocx(model([section('info', [])])));
     expect(Object.keys(files)).toContain('[Content_Types].xml');
     expect(Object.keys(files)).toContain('word/document.xml');
-    expect(text).toContain('Leave request: software requirements specification');
+    // The title is the document title as it is, not the template pattern filled with it again.
+    expect(text.match(/Leave request/g)).toHaveLength(2);
+    expect(text).not.toContain('software requirements specification');
     for (const w of ['Version', '0.1', 'Author', 'Dhaniar', 'Client', 'Acme', 'Draft'])
       expect(text).toContain(w);
     expect(text).toContain('Generated from the diagram saved at 2026-11-01T10:00:00Z.');

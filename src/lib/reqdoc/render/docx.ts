@@ -214,7 +214,7 @@ function titlePage(
     new Paragraph({
       heading: HeadingLevel.TITLE,
       spacing: { after: 400 },
-      children: [new TextRun(clean(fill(t[`doc.title.${model.template}`], { name: meta.title })))],
+      children: [new TextRun(clean(meta.title))],
     }),
     table(
       [],
@@ -234,10 +234,8 @@ function titlePage(
         ],
       })
     );
-  if (info?.enabled) {
-    if (info.override) blocks.push(...overrideParagraphs(info.override.text));
-    else blocks.push(...info.items.map((i) => itemParagraph(i, t)));
-  }
+  // The info section has no derived lines (the title page is its content): only the user's own text prints.
+  if (info?.enabled && info.override) blocks.push(...overrideParagraphs(info.override.text));
   blocks.push(
     new Paragraph({
       heading: HeadingLevel.HEADING_2,
