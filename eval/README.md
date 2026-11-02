@@ -54,6 +54,7 @@ Four suites run with a key:
 - `live guardrails`: adversarial and product-question prompts (`guardrails.json`, `guardrails.eval.test.ts`), described below.
 - `live dmn`, `live routing`, `live both`: the decision change call, the router and the process-and-decisions chain (`dmn.json`, `routing.json`, `dmn.eval.test.ts`). See [DMN](#dmn).
 - `live form change`, `live form routing`, `live form create and answer`: the chat's form edits (`formEdit.json`, `routing.json`, `formEdit.eval.test.ts`). See [Forms in the chat](#forms-in-the-chat).
+- `live sticky route`: the follow-up of a form question (`sticky.eval.test.ts`, 2 turns, about 6 calls). Two task names after "which should I do now?" must change those two forms.
 
 Run one suite with a name filter, for example only the precision scenarios:
 
