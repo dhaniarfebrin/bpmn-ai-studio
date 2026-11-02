@@ -30,6 +30,10 @@ import type { RootListKey } from './rootElements';
  * `ref` and the root as created: URI-encoded name and, for error and escalation, code), `key:<rootId>`
  * (C8 correlation key on the message root), `default:<flowId>` and `condition:<flowId>` (on the
  * gateway), `executable` and `historyTimeToLive` (on the process).
+ * A Camunda 8 user task also gets `userTask` (an empty `zeebe:UserTask`, the Camunda user task
+ * implementation) and `userTask.form` (a `zeebe:FormDefinition` with a placeholder `externalReference`), so
+ * a fresh task passes the user task checks. Neither needs replacing: `placeholderItems` does not
+ * report them, they only let strip undo them while nothing was changed.
  * A token counts only while the value it stands for is still the placeholder: once the user or the
  * model replaces it (a new reference, another body, a renamed root), the token is dead and
  * `placeholderItems` no longer reports it and `stripPlaceholders` no longer removes it. A value
@@ -56,6 +60,7 @@ export const PLACEHOLDER = {
     scriptResult: 'placeholderResult',
     condition: '=false',
     correlationKey: '="placeholder"',
+    formReference: 'placeholder',
   },
   timer: 'PT1M',
   // A blank timer keeps its type, so each type needs a value of its own.
@@ -399,6 +404,32 @@ function fillTimer(work: Work, element: RichGraphElement): void {
   addTokens(work, element.id, [element.timer ? `timer.${type}` : 'timer']);
 }
 
+const USER_TASK = 'zeebe:UserTask';
+const FORM_DEFINITION = 'zeebe:FormDefinition';
+
+// A C8 user task is a Camunda user task with a form definition. A job-worker user task (it has a task
+// definition) and a form the Camunda user task cannot take (a form key, or a definition with no
+// reference) are the user's own and stay as they are.
+function fillUserTask(work: Work, element: RichGraphElement): void {
+  const { ext } = element;
+  if (extensionOf(ext, 'zeebe:TaskDefinition')) return;
+  const form = extensionOf(ext, FORM_DEFINITION);
+  if (form && (!isBlank(form.formKey) || (isBlank(form.formId) && isBlank(form.externalReference)))) return;
+  const tokens: string[] = [];
+  if (!extensionOf(ext, USER_TASK)) {
+    patchElement(work, element.id, (e) => ({ ...e, ext: setExtension(e.ext, { $type: USER_TASK }) }));
+    tokens.push('userTask');
+  }
+  if (!form) {
+    patchElement(work, element.id, (e) => ({
+      ...e,
+      ext: setExtension(e.ext, { $type: FORM_DEFINITION, externalReference: PLACEHOLDER.c8.formReference }),
+    }));
+    tokens.push('userTask.form');
+  }
+  if (tokens.length > 0) addTokens(work, element.id, tokens);
+}
+
 // A C8 multi-instance loop needs a collection to loop over; the zeebe extension was there but had none.
 function fillLoop(work: Work, element: RichGraphElement): void {
   if (work.target !== 'c8' || !element.loop || element.loop.type === 'standard') return;
@@ -601,6 +632,7 @@ export function fillPlaceholders(source: RichGraph): PlaceholderFill {
     else if (element.type === 'bpmn:ScriptTask') fillScript(work, element);
     else if (GATEWAY_TYPES.has(element.type)) fillGateway(work, element);
     else if (element.type === 'bpmn:ReceiveTask') fillRootReference(work, element, 'message');
+    else if (element.type === 'bpmn:UserTask' && work.target === 'c8') fillUserTask(work, element);
     const kind = element.eventDefinition ? ROOT_EVENTS[element.eventDefinition] : undefined;
     if (kind) {
       fillRootReference(work, current(work, id), kind);
@@ -611,6 +643,9 @@ export function fillPlaceholders(source: RichGraph): PlaceholderFill {
   }
   return work.filled ? { graph: work.graph, changed: true } : { graph: source, changed: false };
 }
+
+// Tokens that stand for a value nobody has to replace (see the user task note at the top).
+const SILENT_KINDS = new Set(['userTask']);
 
 export interface PlaceholderItem {
   id: string;
@@ -658,6 +693,13 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
       return field
         ? element.timer?.type === field && element.timer.value === PLACEHOLDER.timerOf[field as keyof typeof PLACEHOLDER.timerOf]
         : Object.entries(PLACEHOLDER.timerOf).some(([type, value]) => element.timer?.type === type && element.timer.value === value);
+    case 'userTask': {
+      if (!field) return extensionOf(ext, USER_TASK) !== undefined;
+      const form = extensionOf(ext, FORM_DEFINITION);
+      return (
+        form?.externalReference === PLACEHOLDER.c8.formReference && isBlank(form.formId) && isBlank(form.formKey)
+      );
+    }
     case 'loop':
       return (
         element.ext?.nested?.loopCharacteristics?.extensions?.find((e) => e.$type === LOOP_TYPE)?.inputCollection ===
@@ -695,6 +737,7 @@ export function placeholderItems(graph: RichGraph): PlaceholderItem[] {
     const kinds = tokensOf(element.ext, target)
       .filter((token) => tokenActive(graph, target, element, token))
       .map((token) => token.split(':')[0].split('.')[0])
+      .filter((kind) => !SILENT_KINDS.has(kind))
       .map((kind) => (kind === 'key' ? 'message' : kind));
     if (kinds.length > 0) {
       items.push({ id: element.id, name: element.name.trim() || element.id, kinds: [...new Set(kinds)] });
@@ -741,6 +784,8 @@ function stripElement(work: Work, element: RichGraphElement, released: Set<strin
       // A timer that was there with a blank value comes back with its type and a blank value.
       if (field) next.timer = { type: field as 'duration' | 'cycle' | 'date', value: ' ' };
       else delete next.timer;
+    } else if (kind === 'userTask') {
+      next.ext = dropExtension(next.ext, field ? FORM_DEFINITION : USER_TASK);
     } else if (kind === 'loop') {
       next.ext = mapLoopEntry(next.ext, (entry) => withoutField(entry, 'inputCollection'));
     } else if (kind === 'default' || kind === 'condition') {

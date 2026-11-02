@@ -1105,3 +1105,87 @@ describe('the implementation of a Business Rule Task, for the decision link', ()
     expect(tokensOn(released)).not.toContain('implementation');
   });
 });
+
+describe('c8 user task', () => {
+  const task = (ext?: RichGraphElement['ext']) => retarget(only('U', 'bpmn:UserTask', { name: 'Approve', ext }), 'c8');
+  const typesOf = (g: RichGraph) => (elementOf(g, 'U').ext?.extensions ?? []).map((e) => e.$type);
+  const tokenText = (g: RichGraph) => JSON.stringify(elementOf(g, 'U').ext?.extensions ?? []);
+
+  it('gets the Camunda user task and a form reference, marked', () => {
+    const { graph: filled, changed } = fillPlaceholders(task());
+    expect(changed).toBe(true);
+    expect(elementOf(filled, 'U').ext?.extensions).toEqual(
+      expect.arrayContaining([
+        { $type: 'zeebe:UserTask' },
+        { $type: 'zeebe:FormDefinition', externalReference: PLACEHOLDER.c8.formReference },
+      ]),
+    );
+    expect(tokenText(filled)).toContain('userTask;userTask.form');
+  });
+
+  it('is not a placeholder to replace: not reported, and a second pass changes nothing', () => {
+    const filled = fillPlaceholders(task()).graph;
+    expect(placeholderItems(filled)).toEqual([]);
+    const again = fillPlaceholders(filled);
+    expect(again.changed).toBe(false);
+    expect(again.graph).toBe(filled);
+  });
+
+  it('strip is the inverse of fill', () => {
+    const base = task();
+    expect(stripPlaceholders(fillPlaceholders(base).graph)).toEqual(base);
+  });
+
+  it('c7 and plain BPMN user tasks get no Camunda 8 data', () => {
+    expect(typesOf(fillPlaceholders(only('U', 'bpmn:UserTask')).graph)).toEqual([]);
+    expect(fillPlaceholders(retarget(only('U', 'bpmn:UserTask'), 'none')).changed).toBe(false);
+  });
+
+  it('keeps a job-worker user task and a form it cannot take', () => {
+    const jobWorker = task({ extensions: [{ $type: 'zeebe:TaskDefinition', type: 'approve' }] });
+    expect(typesOf(fillPlaceholders(jobWorker).graph)).toEqual(['zeebe:TaskDefinition']);
+    const formKey = task({ extensions: [{ $type: 'zeebe:FormDefinition', formKey: 'camunda-forms:bpmn:f1' }] });
+    expect(typesOf(fillPlaceholders(formKey).graph)).toEqual(['zeebe:FormDefinition']);
+    const empty = task({ extensions: [{ $type: 'zeebe:FormDefinition' }] });
+    expect(typesOf(fillPlaceholders(empty).graph)).toEqual(['zeebe:FormDefinition']);
+  });
+
+  it('adds only what is missing: the user task beside a linked form, the form beside a user task', () => {
+    const linked = fillPlaceholders(task({ extensions: [{ $type: 'zeebe:FormDefinition', formId: 'review' }] })).graph;
+    expect(elementOf(linked, 'U').ext?.extensions).toContainEqual({ $type: 'zeebe:FormDefinition', formId: 'review' });
+    expect(tokenText(linked)).toContain('"value":"userTask"');
+    expect(stripPlaceholders(linked)).toEqual(task({ extensions: [{ $type: 'zeebe:FormDefinition', formId: 'review' }] }));
+
+    const bare = fillPlaceholders(task({ extensions: [{ $type: 'zeebe:UserTask' }] })).graph;
+    expect(tokenText(bare)).toContain('"value":"userTask.form"');
+    expect(stripPlaceholders(bare)).toEqual(task({ extensions: [{ $type: 'zeebe:UserTask' }] }));
+  });
+
+  it('a form reference the user replaced is theirs: not stripped, not filled again', () => {
+    const filled = fillPlaceholders(task()).graph;
+    const edited: RichGraph = {
+      ...filled,
+      elements: filled.elements.map((e) =>
+        e.id === 'U'
+          ? { ...e, ext: { ...e.ext, extensions: (e.ext?.extensions ?? []).map((x) => (x.$type === 'zeebe:FormDefinition' ? { ...x, externalReference: 'https://forms/approve' } : x)) } }
+          : e,
+      ),
+    };
+    const stripped = stripPlaceholders(edited);
+    expect(elementOf(stripped, 'U').ext?.extensions).toEqual([{ $type: 'zeebe:FormDefinition', externalReference: 'https://forms/approve' }]);
+    expect(fillPlaceholders(edited).changed).toBe(false);
+  });
+
+  it('lints clean on 8.6 with no warning, and survives an export and an import', async () => {
+    const filled = fillPlaceholders(task()).graph;
+    const { xml } = await buildDiagramXml(filled);
+    const result = await validateBpmn(xml, { xsd: false });
+    expect(result.target).toBe('c8');
+    expect(result.lint.filter((l) => l.rule.startsWith('camunda-compat/'))).toEqual([]);
+
+    const { graph: imported } = await importBpmnXml(xml);
+    expect(typesOf(imported)).toEqual(typesOf(filled));
+    expect(fillPlaceholders(imported).changed).toBe(false);
+    expect(typesOf(stripPlaceholders(imported))).toEqual([]);
+  });
+});

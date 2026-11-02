@@ -103,6 +103,7 @@ The rest of this README is for developers.
 - **Forms from the chat** — ask the assistant to create the form of a User Task (or of all of them) and it generates a draft you review with **Apply** or **Discard**, or to change fields (add, remove, rename, make required, reorder, change the type or the options, show a field only when another has an answer) and it applies them at once with the changes listed and an **Open form** button. A change is one step of the form workspace's Undo, and **Undo last AI forms** takes back all forms the chat changed. A form kept as it is asks first. Select fields in the form workspace (chips above the prompt box) for "this field"; with the workspace open, the open form is the implicit context. Changes are typed ops applied together or not at all, checked and corrected once when they fail. A router call decides between diagram, form and answer only when the request carries a form signal
 - **Decisions (DMN)** — the **Decisions** button in the top bar opens a second workspace on the same canvas for decision tables, expressions and the DRD, edited with dmn-js (the bpmn.io watermark stays visible). Decisions live per diagram in the browser (and in the JSON backup), follow the diagram's engine (None, Camunda 7 or Camunda 8: platform attributes, the Camunda 7 history time to live, per-engine warnings) and are imported and exported as `.dmn` (DMN 1.1 and 1.2 files are migrated to 1.3). A Business Rule Task has a **Decision** tab in the Properties panel that picks or creates the decision it calls (`camunda:decisionRef`, `zeebe:calledDecision`, or the neutral `studio:decisionRef` without an engine). Validation (ids, FEEL syntax with `@bpmn-io/feel-lint`, engine rules) feeds the Issues list in the language of the screen; `bun run validate:dmn <dir>` runs the same checks on files. Nothing is deployed
 - **Decisions from the chat** — a request that gives rules, bands or DMN words ("tabel keputusan kredit: skor di bawah 600 ditolak ...") is routed by one extra router call (a code gate decides first, so plain diagram requests cost nothing extra; three `if ... then` clauses or two numeric bands with a condition open it) to the diagram, the decisions or both. Decision changes are typed ops (add or change rows, columns, hit policy, expressions) applied headless, checked (FEEL, column counts) and corrected once if they fail; the file is written only when everything applies, with **Undo AI change** in the Decisions workspace. Selecting a decision, row or column in the workspace gives the assistant "this row" as context (`[SELECTION]`), and questions are answered from a `[DECISIONS]` block. A request for a process and the decisions behind it is two commits: the diagram first (one Business Rule Task per decision), then the tables and their links; if the second fails the process stays and a card offers to create the tables
+- **Technical Properties panel (Camunda 7 and 8)** — the official bpmn-js properties panel with a technical layer around it (`src/features/bpmn/panelConfig.ts`, `StudioPanelModule.ts`, `src/lib/engineLint/`). On engine None a hint under the panel offers **Camunda 7** and **Camunda 8**. For an engine, the groups you reach for most start open, the fields carry the package's tooltips, and 18 fields have a one-line help in English and Indonesian (`src/i18n/panel.en.ts`, `panel.id.ts`). The app's own `bpmnStudio.placeholder` marker row is hidden in the panel (it stays in the XML). **Engine checks** run on the live canvas (debounced, in a lazy chunk of about 51 kB gzip): the `bpmnlint-plugin-camunda-compat` rules of the version the diagram declares (Camunda 7.20 to 7.24, 8.6 to 8.11) and our own Camunda 7 rules (`c7Rules.ts`). Results go to the issues card as **Engine checks (n)** with **Show**, which opens the Properties tab and focuses the field, and an error also marks the field in the panel (`setErrors`). Warnings appear only in the list, and `info` is hidden. The placeholder count in the engine card follows panel edits, a Camunda 8 user task gets a `zeebe:userTask` and a form reference placeholder, and checks never block an export. A Docker smoke (`scripts/smoke/`, not part of CI) deploys diagrams with real panel values on Camunda 7.22 and 8.8.5. Limits: [KNOWN-ISSUES.md](KNOWN-ISSUES.md) #24
 - **Send feedback** — when `VITE_FEEDBACK_URL` is set, a header button opens a short form: the tester describes the problem, optionally includes the diagram, previews exactly what is sent (recent diagnostics, locale, provider, browser; API keys are redacted), then the text is copied and the feedback form opens in a new tab
 - **Small-screen notice** — on screens narrower than 768 px a one-time notice says the app works best on a laptop or desktop, with **Continue anyway**
 - **Completion feedback** — a toast reports generated/updated diagrams, answers, imports and restores; a hidden tab gets a title marker until you return
@@ -238,6 +239,14 @@ src/
       BpmnImporterModule.ts        # forwards import warnings onto the event bus
       canvasSync.ts                # buildDiagramXml, renderToModeler, position capture/restore, fit
       highlightChanges.ts          # ai-changed canvas marker for what the assistant changed, changed-id mapping
+      panelConfig.ts               # Properties panel layout (open groups), tooltip provider and field help per engine
+      StudioPanelModule.ts         # hides the app's placeholder marker row in the Camunda panels
+      EngineHint.tsx               # None hint with Camunda 7 / Camunda 8 buttons
+      EngineIssues.tsx             # "Engine checks (n)" in the issues card, Show per item
+      useEngineReadiness.ts        # live placeholders and engine issues from the canvas (debounced)
+      usePanelErrors.ts            # field errors in the panel for the selected step
+      showEngineIssue.ts           # Show: select the step, open the card, focus the entry
+      engineIssueText.ts           # en/id sentence per engine check code
     chat/
       ChatWindow.tsx               # Assistant sheet (left column) with the composer docked in it, minimized rail, Ctrl/Cmd+K
       chatHistoryStorage.ts        # last 50 messages per diagram
@@ -273,10 +282,12 @@ src/
     ui/                            # button, dialog, input, textarea
   i18n/
     en.ts, id.ts                   # UI dictionaries
+    panel.en.ts, panel.id.ts       # field help texts of the Properties panel
     index.ts, locale.ts            # t(), locale detection and persistence
   lib/
     providers/                     # OpenAI / Anthropic / Gemini / DeepSeek / Router adapters
                                    # jsonMode.ts: JSON output spec, rejection matcher, per-model memory
+    engineLint/                    # engine checks: lintDefinitions, version configs, generated rule cache, entry ids, own Camunda 7 rules
     providerModels.ts              # model-list fetch and Test connection
     providerErrors.ts              # status -> plain-language provider errors
     skill.ts                       # analyze / edit / ops / explain / repair / intent / image prompts
@@ -347,7 +358,7 @@ docs/
 Deployment and release: `DEPLOY.md`, `wrangler.toml`, and `public/_headers`.
 
 
-E2E (`e2e/`, 412 tests in 61 spec files; the shared helpers are `helpers.ts`):
+E2E (`e2e/`, 432 tests in 68 spec files; the shared helpers are `helpers.ts`):
 
 ```
 e2e/
@@ -356,6 +367,7 @@ e2e/
   edit-review.spec.ts             # explain without change, structural review, pool ids after manual edit
   restore.spec.ts                 # manual-edit draft after reload, restore before AI edit, manual deletion
   validation.spec.ts              # semantic warnings and repair
+  properties-*.spec.ts            # Properties panel: engine hint, open groups and help, hidden marker, live placeholder count, engine checks with Show
   onboarding-settings.spec.ts     # privacy gate, sample without key, settings and provider defaults
   feedback.spec.ts                # Send feedback and the small-screen notice
   busy-toolbar.spec.ts            # Import and Reset locked while the assistant works
@@ -481,7 +493,7 @@ bun run eval:live
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. It sets up Bun and Node 22.20, then runs `bun install --frozen-lockfile`, `bun run build` and `bun run lint`. Unit and E2E tests run locally before a release, or through the manual Full tests workflow (`.github/workflows/full-tests.yml`: `bun run test`, then Chromium install and `bun run e2e`). The selfcheck runner is `scripts/run-selfchecks.mjs`; Vitest runs `src/**/*.test.ts(x)`.
 
-Final counts on this branch: `bun run test` runs 16 selfcheck files and 3071 Vitest tests in 287 files (as listed by `bunx vitest list src`), and `bunx playwright test --list` lists 412 E2E tests in 61 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
+Final counts on this branch: `bun run test` runs 16 selfcheck files and 3198 Vitest tests in 300 files (as listed by `bunx vitest list src`), and `bunx playwright test --list` lists 432 E2E tests in 68 spec files. The Vitest files sit next to the code they cover (`src/**/*.test.ts(x)`: store, chat hook, transport, storage modules, workspace, tab sync, provider errors, friendly messages, apply verification, incremental placement, i18n, templates, the state invariant, scope freeze, JSON mode, the property tests and more). The live corpus and precision scenarios under `eval/` are excluded from `bun run test` and run only with `bun run eval:live` (the scoring code has key-free tests in `src/lib/evalPrecision.test.ts`).
 
 Selfcheck files (16):
 

@@ -8,6 +8,8 @@ import type { DraftModeler } from './useCanvasDraft';
 import { BpmnImporterModule } from './BpmnImporterModule';
 import { OutlineOffsetModule } from './OutlineOffsetModule';
 import { engineModules } from './engineModules';
+import { panelConfig } from './panelConfig';
+import type { AttachReadiness } from './useEngineReadiness';
 import { fitCanvas } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { recordDiagnostic } from '@/lib/diagnostics';
@@ -16,7 +18,7 @@ import { t } from '@/i18n';
 // Draft hook callback: attaches draft persistence to a fresh modeler, returns its teardown.
 type AttachDraft = (modeler: DraftModeler) => () => void;
 
-export function useModelerLifecycle(attachDraft: AttachDraft) {
+export function useModelerLifecycle(attachDraft: AttachDraft, attachReadiness: AttachReadiness) {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const modelerRef = useRef<any>(null);
@@ -54,8 +56,8 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         container,
         propertiesPanel: {
           parent: panelParent,
-          // General and the engine's task definition start open, as in the design; the other groups start folded.
-          layout: { groups: { general: { open: true }, taskDefinition: { open: true } } },
+          // Open groups, engine tooltips and field help follow the target; the other groups start folded.
+          ...panelConfig(target),
         },
         // The panel and the modeling behaviors follow the target: Camunda 7 and 8 add their own
         // property groups and clean-ups, plain BPMN keeps the standard provider only.
@@ -72,6 +74,9 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
 
       // 2.7. Persist manual canvas edits (see useCanvasDraft).
       const detachDraft = attachDraft(activeModeler);
+
+      // 2.75. Keep the engine readiness (placeholders, checks) of the live canvas in the store.
+      const detachReadiness = attachReadiness(activeModeler, target);
 
       // 2.6. Forward import warnings from the modeler to the store
       const onImportWarnings = ({ warnings }: { warnings: string[] }) => {
@@ -169,6 +174,7 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
         activeModeler.off('commandStack.element.updateModdleProperties.postExecuted', onProcessIdEdit);
         activeModeler.off('commandStack.element.updateProperties.postExecuted', onProcessIdEdit);
         detachDraft();
+        detachReadiness();
         setModeler(null);
         activeModeler.destroy();
         if (modelerRef.current === activeModeler) modelerRef.current = null;
@@ -190,7 +196,7 @@ export function useModelerLifecycle(attachDraft: AttachDraft) {
       setModelerRetargeter(null);
       session.dispose();
     };
-  }, [setModeler, setModelerRetargeter, setBpmnImportWarnings, attachDraft, updateZoomLevel]);
+  }, [setModeler, setModelerRetargeter, setBpmnImportWarnings, attachDraft, attachReadiness, updateZoomLevel]);
 
   return {
     containerRef,

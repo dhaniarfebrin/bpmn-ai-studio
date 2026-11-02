@@ -18,5 +18,7 @@ describe.each(['c7', 'c8'] as const satisfies readonly ExecutionTarget[])('place
     const result = await validateBpmn(built.xml);
     expect(result.target).toBe(target);
     expect(errorsOf(result)).toEqual([]);
+    // Not even a warning: a fresh user task has its user task implementation and form definition too.
+    expect(result.lint.filter((l) => l.rule.startsWith('camunda-compat/'))).toEqual([]);
   });
 });

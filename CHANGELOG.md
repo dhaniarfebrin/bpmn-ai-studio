@@ -4,9 +4,28 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **A hint to pick Camunda 7 or 8.** With the engine on None, the Properties tab shows a short line with **Camunda 7** and **Camunda 8** buttons under the panel, because the engine settings (assignee, job type, listeners, timers and more) appear only after you pick one. The hint is always there on None; it is gone as soon as an engine is set.
+- **Help and open groups in the Properties panel.** For Camunda 7 and 8 the groups you reach for most start open (general, implementation or task definition, assignment, external task or called decision), and the fields carry a tooltip. 18 fields also have a one-line help text in English and Indonesian (assignee, candidate groups, form key, async before and after, external topic, history time to live, called element, condition and others). The tooltips of the panel itself stay English.
+- **Engine checks.** For a Camunda 7 or 8 diagram the app checks the engine settings as you edit and lists the problems in the issues card under **Engine checks (n)**: the Camunda compatibility rules (for versions 7.20 to 7.24 and 8.6 to 8.11, by the version the diagram declares, or the oldest when it declares none) plus our own checks for Camunda 7 (a service task with no implementation, an external task with no topic, a call activity with no called element, an invalid timer or retry cycle, a multi-instance step with no collection). Each item has **Show**, which opens the Properties tab and puts the cursor in the field; an error also marks the field itself in the panel. The list shows five items and "+N more". The checks never stop an export or a request, and they are written in the language of the screen.
+- **The placeholder count follows panel edits.** The engine card and the summary under it now count the placeholders of the live canvas, so an edit in the Properties panel (a job type, an assignee) lowers the count at once instead of at the next assistant edit.
+- **A new Camunda 8 user task is deployable.** A user task on Camunda 8 now gets an empty Zeebe user task and a form reference placeholder, so the Camunda 8.6 warnings about the user task definition and form disappear on a fresh diagram. They are temporary like the other placeholders: counted in Issues, removed again when you leave Camunda 8 while unchanged.
+
+### Changed
+
+- **The internal marker row is hidden in the panel.** The `bpmnStudio.placeholder` extension property no longer shows in the Extension properties group of Camunda 7 and 8. It is still in the exported XML, and **Add** still works in that group.
+- Smoke deploys against real engines (not part of the app or CI): Camunda 7.22 and 8.8.5 now also run diagrams that carry the values the panel writes (topic, async, input and output mappings, listener, history time to live, assignee, job type, retries, headers, message correlation key). See [scripts/smoke/README.md](scripts/smoke/README.md).
+
 ### Fixed
 
 - **A short answer to a form or decisions question is no longer lost.** After the assistant asked about forms or decisions ("Which should I do now?", "Which value wins?"), an answer such as two task names, "yes" or "high" went to the diagram edit and ended in "I could not find anything to change". The next short message now continues that form or decisions request, and a clear diagram edit still goes to the diagram. The assistant also no longer asks you to narrow a form request down to one or two tasks: it changes many forms at once.
+
+### Known limits
+
+- The labels of the Properties panel are English only; the help texts and the engine checks follow the language of the screen. See KNOWN-ISSUES #24.
+- Engine checks cover the Camunda compatibility rules and our Camunda 7 checks, not every mistake. There is no engine version picker yet; the version comes from the diagram.
+- A warning shows in the issues list only, not on the field. A hint-level finding is not shown.
 
 ## [0.10.1] — 2026-11-02
 

@@ -25,8 +25,12 @@ export function EngineTarget() {
   const [blocked, setBlocked] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
 
+  const livePlaceholders = useAppStore((state) => state.engineReadiness.placeholders);
+
   const current = graph ? graphTarget(graph) : pending;
-  const items = useMemo(() => (graph ? placeholderItems(graph) : []), [graph]);
+  // The live canvas knows about a panel edit before the stored graph does; until it is measured the graph answers.
+  const graphItems = useMemo(() => (graph ? placeholderItems(graph) : []), [graph]);
+  const items = graph ? (livePlaceholders ?? graphItems) : [];
 
   const onChange = async (event: ChangeEvent<HTMLSelectElement>) => {
     const next = event.target.value as ExecutionTarget;

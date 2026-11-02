@@ -246,3 +246,20 @@
     animation: none;
   }
 }
+
+/* ---- Engine checks section ---- */
+/* Errors read like the Decisions issues (danger text); warnings are plain secondary text, so they do not shout. */
+.engine-issues-list > li[data-severity='error'] > span {
+  color: var(--danger);
+}
+.engine-issues-list > li[data-severity='warn'] > span {
+  color: var(--text-2);
+}
+.engine-issues-list > li + li {
+  margin-top: 4px;
+}
+.engine-issues-more,
+.engine-issues-note {
+  margin-top: 4px;
+  color: var(--text-3);
+}

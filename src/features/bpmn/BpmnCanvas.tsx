@@ -16,8 +16,12 @@ import { exportBpmn, exportPng, exportSvg } from './canvasExport';
 import { useCanvasDraft } from './useCanvasDraft';
 import { TidyLayoutButton } from './TidyLayoutButton';
 import { CanvasHint } from './CanvasHint';
+import { EngineHint } from './EngineHint';
 import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
+import { attachEngineReadiness } from './useEngineReadiness';
+import { EngineIssues } from './EngineIssues';
+import { usePanelErrors } from './usePanelErrors';
 import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
 import { FormsHost } from '@/features/forms/FormsHost';
@@ -46,8 +50,9 @@ export function BpmnCanvas() {
     canvasRef,
     zoom,
     updateZoomLevel,
-  } = useModelerLifecycle(attachDraft);
+  } = useModelerLifecycle(attachDraft, attachEngineReadiness);
   usePlaceholderFields(propertiesPanelRef, modelerRef);
+  usePanelErrors();
 
   // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
   const { tab: formTab } = useVisibleTab();
@@ -269,6 +274,9 @@ export function BpmnCanvas() {
           </Notice>
         )}
 
+        {/* Engine checks of the live canvas (Camunda 7 or 8), another section of the issues card */}
+        <EngineIssues />
+
         {/* View pill: zoom, fit and tidy, bottom right next to the bpmn.io watermark */}
         <div
           data-testid="zoom-toolbar"
@@ -336,6 +344,7 @@ export function BpmnCanvas() {
           ref={propertiesPanelRef}
           className={`relative flex min-h-0 w-full flex-1 flex-col${formTab !== 'properties' ? ' hidden' : ''}`}
         />
+        {formTab === 'properties' && <EngineHint />}
         {formTab === 'form' && (
           <div id="forms-tabpanel" role="tabpanel" aria-labelledby="forms-tab-form" className="flex min-h-0 flex-1 flex-col">
             <FormTab />
