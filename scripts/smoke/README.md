@@ -16,8 +16,10 @@ scripts/smoke/run-c8.sh && bun scripts/smoke/c8-run.ts $OUT $OUT/c8-results.json
 scripts/smoke/stop.sh
 ```
 
-One fixture per hit policy per engine. `*Ov` fixtures add `outputValues` by hand, which the op vocabulary cannot write.
+One fixture per hit policy per engine. `*Ov` fixtures give the output `values` through the app's own ops (written as `outputValues`);
+`*OvPartial` fixtures return a value that the list leaves out. The result variable is the app's default: the output name,
+or the decision name when the table has several outputs.
 Each result line says: deploy status, the decision evaluated alone, the process started with `amount = 5000`, and whether
 the result variable reached the process with the expected value. Expect on Camunda 7: PRIORITY and OUTPUT ORDER refuse to
 deploy (the app warns `c7-hit-policy-unsupported`). Camunda 8 deploys all of them; PRIORITY and OUTPUT ORDER without
-`outputValues` evaluate in rule order.
+`outputValues` evaluate in rule order (the app warns `hit-policy-no-output-values`).
