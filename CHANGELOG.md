@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-11-02
+
 ### Added
 
 - **A requirements document (PRD or SRS) from your diagram.** **Export → Requirements document…** opens a page that reads the open diagram, its forms and its decisions and writes a product requirements document (lean, for the client) or a software requirements specification (for the development team), in English or Indonesian. It lists users and roles, steps, user stories, functional requirements with stable numbers (FR-03), business rules and decision tables, screens and the data dictionary, integrations, acceptance criteria per path, a traceability matrix and an open-questions list. What the diagram does not say shows as `[?]` and "to confirm" instead of being invented. Engine settings appear as a short summary, never raw values.
@@ -420,7 +422,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...v0.10.0
