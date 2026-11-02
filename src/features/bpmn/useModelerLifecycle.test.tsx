@@ -27,13 +27,14 @@ afterEach(() => {
 });
 
 const attachDraft = () => () => {};
+const attachReadiness = () => () => {};
 
 type Context = ReturnType<typeof useBpmnModeler>;
 // Filled by Host once it mounted; the tests read the live context from here.
 const holder: { context: Context } = { context: undefined as unknown as Context };
 
 function Host() {
-  const { containerRef, propertiesPanelRef } = useModelerLifecycle(attachDraft);
+  const { containerRef, propertiesPanelRef } = useModelerLifecycle(attachDraft, attachReadiness);
   const context = useBpmnModeler();
   useEffect(() => {
     holder.context = context;

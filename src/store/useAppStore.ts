@@ -5,6 +5,8 @@ import type { ModelOption } from '@/lib/providerModels';
 import { normalizeSavedModels } from '@/lib/modelCatalog';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import type { PlaceholderItem } from '@/lib/enginePlaceholders';
+import type { EngineIssue } from '@/lib/engineLint/engineLint';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
@@ -99,6 +101,17 @@ const bootGraph = loadSettledRichGraph();
 export const ONE_SHEET_BELOW = 1280;
 const isOneSheetViewport = () => typeof window !== 'undefined' && window.innerWidth < ONE_SHEET_BELOW;
 
+/**
+ * `placeholders` are the steps of the live canvas that hold a placeholder (null: not measured, the stored graph
+ * answers). `issues` are the engine checks of the live canvas.
+ */
+export interface EngineReadiness {
+  placeholders: PlaceholderItem[] | null;
+  issues: EngineIssue[];
+}
+
+export const NO_READINESS: EngineReadiness = { placeholders: null, issues: [] };
+
 interface AppState {
   provider: ProviderId;
   apiKey: string;
@@ -147,6 +160,9 @@ interface AppState {
   setComposerModel: (model: string) => void;
   assistantBusy: boolean;
   setAssistantBusy: (busy: boolean) => void;
+  /** What the live canvas says about engine readiness (see useEngineReadiness). Not persisted. */
+  engineReadiness: EngineReadiness;
+  setEngineReadiness: (readiness: EngineReadiness) => void;
   /** `model` is the call's own provider and model, so a later model switch does not reprice it. */
   recordUsage: (usage: UsageTotals, model?: { provider: ProviderId; model: string }) => void;
   setProvider: (provider: ProviderId) => void;
@@ -230,6 +246,8 @@ export const useAppStore = create<AppState>()(
       setComposerModel: (model: string) => set((state) => (state.composerModel === model ? {} : { composerModel: model })),
       assistantBusy: false,
       setAssistantBusy: (busy: boolean) => set({ assistantBusy: busy }),
+      engineReadiness: NO_READINESS,
+      setEngineReadiness: (readiness: EngineReadiness) => set({ engineReadiness: readiness }),
       recordUsage: (usage: UsageTotals, model) =>
         set((state) => {
           const cost = model ? estimateCost(model.provider, model.model, usage) : null;
@@ -327,6 +345,8 @@ export const useAppStore = create<AppState>()(
           recordUsage: _ru,
           assistantBusy: _ab,
           setAssistantBusy: _sab,
+          engineReadiness: _er,
+          setEngineReadiness: _ser,
           composerModel: _cm,
           setComposerModel: _scm,
           activeFormTaskId: _aft,
@@ -335,7 +355,7 @@ export const useAppStore = create<AppState>()(
           setSelectedFieldId: _ssf,
           ...rest
         } = state;
-        void _r; void _re; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab; void _cm; void _scm; void _aft; void _saft; void _sf; void _ssf;
+        void _r; void _re; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab; void _er; void _ser; void _cm; void _scm; void _aft; void _saft; void _sf; void _ssf;
         return rest;
       },
     }

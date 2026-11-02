@@ -19,6 +19,7 @@ import { CanvasHint } from './CanvasHint';
 import { EngineHint } from './EngineHint';
 import { IssueSection, Notice, NoticeSlots } from '@/components/notices';
 import { useModelerLifecycle } from './useModelerLifecycle';
+import { attachEngineReadiness } from './useEngineReadiness';
 import { usePlaceholderFields } from './usePlaceholderFields';
 import { t, useT } from '@/i18n';
 import { FormsHost } from '@/features/forms/FormsHost';
@@ -47,7 +48,7 @@ export function BpmnCanvas() {
     canvasRef,
     zoom,
     updateZoomLevel,
-  } = useModelerLifecycle(attachDraft);
+  } = useModelerLifecycle(attachDraft, attachEngineReadiness);
   usePlaceholderFields(propertiesPanelRef, modelerRef);
 
   // User Task forms: the Form tab of the properties card, and the workspace and walkthrough modes of the canvas.
