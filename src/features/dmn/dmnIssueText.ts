@@ -24,6 +24,7 @@ const KEYS = {
   'c7-bkm-not-executable': 'dmn.v.c7-bkm-not-executable',
   'c7-decision-service-not-executable': 'dmn.v.c7-decision-service-not-executable',
   'c7-hit-policy-unsupported': 'dmn.v.c7-hit-policy-unsupported',
+  'hit-policy-no-output-values': 'dmn.v.hit-policy-no-output-values',
   'c8-feel-only': 'dmn.v.c8-feel-only',
   'c8-bkm-literal-only': 'dmn.v.c8-bkm-literal-only',
 } as const satisfies Record<string, MessageKey>;

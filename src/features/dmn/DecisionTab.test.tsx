@@ -104,6 +104,33 @@ describe('the Decision tab', () => {
     expect(readLink(stored(), 'c8')?.decisionId).toBe('Decision_label');
   });
 
+  it('names the result variable after the decision when it has several outputs, and says what the variable holds', async () => {
+    const multi = `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="D" name="M" namespace="http://example.org/dmn">
+  <decision id="Decision_offer" name="Credit offer">
+    <decisionTable id="T" hitPolicy="UNIQUE">
+      <input id="I1"><inputExpression id="IE1" typeRef="number"><text>amount</text></inputExpression></input>
+      <output id="O1" name="tier" typeRef="string" />
+      <output id="O2" name="limit" typeRef="number" />
+      <rule id="R1"><inputEntry id="R1i"><text>&gt; 1</text></inputEntry><outputEntry id="R1a"><text>"a"</text></outputEntry><outputEntry id="R1b"><text>1</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>`;
+    mount(graph('c8'), multi);
+    select('Decision_offer');
+    const result = (await screen.findByTestId('decision-result')) as HTMLInputElement;
+    await waitFor(() => expect(result.value).toBe('creditOffer'));
+    expect(readLink(stored(), 'c8')?.resultVariable).toBe('creditOffer');
+    expect(screen.getByTestId('decision-result-multi').textContent).toBe(t('dmn.tab.result.multi', { outputs: 'tier, limit' }));
+  });
+
+  it('shows no multi-output hint for a single-output decision', async () => {
+    mount(graph('c8'));
+    select('Decision_risk');
+    await screen.findByTestId('decision-result');
+    expect(screen.queryByTestId('decision-result-multi')).toBeNull();
+  });
+
   it('puts back the stored name when the result variable is not a name', async () => {
     mount(graph('c8'));
     select('Decision_risk');

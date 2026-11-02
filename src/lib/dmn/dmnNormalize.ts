@@ -106,6 +106,13 @@ class Normalizer {
     return quoted;
   }
 
+  // Values of an output column are quoted like its cells; a changed list is a new array.
+  private values(values: string[] | undefined, type: string | undefined): string[] | undefined {
+    if (!values) return values;
+    const fixed = values.map((value) => this.cell(value, 'output', type));
+    return fixed.every((value, index) => value === values[index]) ? values : fixed;
+  }
+
   private cells(values: string[], columns: Column[], kind: 'input' | 'output'): string[] {
     const fixed = values.map((value, index) => this.cell(value, kind, columns[index]?.type));
     return fixed.every((value, index) => value === values[index]) ? values : fixed;
@@ -147,13 +154,15 @@ class Normalizer {
         };
         table.inputs.forEach((input) => (this.know(input.expr), this.know(input.label)));
         table.outputs.forEach((output) => this.know(output.name));
+        const outputs = table.outputs.map((output) => this.same(output, { ...output, values: this.values(output.values, output.type) }));
         const rules = table.rules.map((rule) =>
           this.same(rule, { ...rule, when: this.cells(rule.when, shape.inputs, 'input'), then: this.cells(rule.then, shape.outputs, 'output') }),
         );
         // Without a key the id comes from the name; a later clash makes code pick another id, so this is a best guess.
         const id = op.key ?? ncNameFromText(op.name, 'decision');
         if (!this.shapes.has(id)) this.learnTable(id, shape);
-        return rules.every((rule, index) => rule === table.rules[index]) ? op : { ...op, table: { ...table, rules } };
+        const same = rules.every((rule, index) => rule === table.rules[index]) && outputs.every((output, index) => output === table.outputs[index]);
+        return same ? op : { ...op, table: { ...table, outputs, rules } };
       }
       case 'addInput': {
         this.know(op.expr);
@@ -179,15 +188,18 @@ class Normalizer {
         this.know(op.name);
         const shape = this.shapes.get(op.decisionId);
         shape?.outputs.splice(Math.min(op.at ?? shape.outputs.length, shape.outputs.length), 0, { type: op.type });
-        return op;
+        return this.same(op, { ...op, values: this.values(op.values, op.type) });
       }
       case 'updateOutput': {
         this.know(op.name);
+        let type = op.type === '' ? undefined : op.type;
         for (const shape of this.shapes.values()) {
           const column = shape.outputs.find((candidate) => candidate.id === op.id);
-          if (column && op.type !== undefined) column.type = op.type === '' ? undefined : op.type;
+          if (!column) continue;
+          if (op.type !== undefined) column.type = type;
+          else type = column.type;
         }
-        return op;
+        return this.same(op, { ...op, values: this.values(op.values, type) });
       }
       case 'removeOutput': {
         for (const shape of this.shapes.values()) shape.outputs = shape.outputs.filter((column) => column.id !== op.id);

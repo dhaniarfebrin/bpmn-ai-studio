@@ -25,6 +25,8 @@ export interface DmnIssue {
 const NCNAME = /^[\p{L}_][\p{L}\p{N}._\-·]*$/u;
 const FEEL_LANGUAGE = /feel/i;
 const C7_UNSUPPORTED_HIT_POLICIES = new Set(['PRIORITY', 'OUTPUT ORDER']);
+// These two rank the matches by the output values; the engines that run them have no other ranking.
+const RANKED_HIT_POLICIES = C7_UNSUPPORTED_HIT_POLICIES;
 
 const list = (element: DmnElement, key: string) => (element[key] as DmnElement[] | undefined) ?? [];
 const one = (element: DmnElement, key: string) => element[key] as DmnElement | undefined;
@@ -233,6 +235,24 @@ function engineIssues(target: ExecutionTarget, definitions: DmnElement, elements
   }
 }
 
+// C7 rejects these policies outright (`c7-hit-policy-unsupported`), so it gets no second warning.
+function rankingIssues(target: ExecutionTarget, elements: DmnElement[], issues: DmnIssue[]): void {
+  if (target === 'c7') return;
+  for (const table of elements.filter(isDecisionTable)) {
+    if (!RANKED_HIT_POLICIES.has(table.hitPolicy as string)) continue;
+    if (list(table, 'output').some((output) => textOf(one(output, 'outputValues')) !== '')) continue;
+    const decision = table.$parent as DmnElement | undefined;
+    const name = decision ? label(decision) : (table.id ?? 'Table');
+    issues.push({
+      severity: 'warning',
+      code: 'hit-policy-no-output-values',
+      ids: [table.id ?? '', decision?.id ?? ''].filter(Boolean),
+      text: `"${name}" uses hit policy ${table.hitPolicy as string}, but no output lists its values in rank order, so the engine returns the rows in table order. Give the output its values, highest priority first.`,
+      params: { name, policy: table.hitPolicy as string },
+    });
+  }
+}
+
 /** Issues of a parsed definitions tree for `target`, in a stable order: structure, FEEL, engine. */
 export function validateDmn(definitions: DmnElement, target: ExecutionTarget): DmnIssue[] {
   const elements = [...walk(definitions)];
@@ -240,6 +260,7 @@ export function validateDmn(definitions: DmnElement, target: ExecutionTarget): D
   structureIssues(definitions, elements, issues);
   feelIssues(definitions, elements, issues);
   engineIssues(target, definitions, elements, issues);
+  rankingIssues(target, elements, issues);
   return issues;
 }
 

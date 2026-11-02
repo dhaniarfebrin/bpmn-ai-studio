@@ -101,8 +101,13 @@ function camelCase(text: string): string {
   return /^\p{N}/u.test(joined) ? `_${joined}` : joined;
 }
 
-/** Name for the variable that takes the result: the output's name (camelCase), else the decision id. */
+/**
+ * Name for the variable that takes the result: the output's name (camelCase), else the decision id. A table with
+ * several outputs returns all of them in one value, so the first output's name would mislead: it takes the
+ * decision's name instead.
+ */
 export function defaultResultVariable(decision: LinkableDecision): string {
+  if ((decision.table?.outputs.length ?? 0) > 1) return camelCase(decision.name?.trim() ?? '') || decision.id;
   const output = decision.table?.outputs[0];
   const name = camelCase(output?.name?.trim() || output?.label?.trim() || decision.literal?.variable?.trim() || '');
   return name || decision.id;
@@ -129,6 +134,19 @@ export function mapDecisionResult(
   if (policy === 'COLLECT' && !isBlank(aggregation) && count === 1) return 'singleEntry';
   if (LIST_HIT.has(policy) && count === 1) return 'collectEntries';
   return 'resultList';
+}
+
+// The policies that return one row's outputs as one map.
+const SINGLE_RESULT = new Set([...SINGLE_HIT, 'PRIORITY']);
+
+/** What the result variable holds when the table has several outputs: one map, or a list of maps; the output names. */
+export function multiOutputResult(decision: LinkableDecision | undefined): { list: boolean; outputs: string[] } | undefined {
+  const table = decision?.table;
+  if (!table || table.outputs.length < 2) return undefined;
+  return {
+    list: !SINGLE_RESULT.has((table.hitPolicy ?? 'UNIQUE').trim().toUpperCase()),
+    outputs: table.outputs.map((output, i) => output.name?.trim() || output.label?.trim() || `#${i + 1}`),
+  };
 }
 
 const mappingOf = (decision: LinkableDecision | undefined): C7ResultMapping | undefined =>

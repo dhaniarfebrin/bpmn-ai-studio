@@ -354,4 +354,69 @@ describe('ids', () => {
     const rule = applyDmnOps(definitions, ops({ op: 'addRule', decisionId: 'Decision_risk', when: ['1', '2'], then: ['"x"'] }), source);
     expect(rule.ok && rule.created[0].id).toBe('Rule_n2');
   });
+
+describe('output values', () => {
+  const RANKED = {
+    op: 'addDecision',
+    key: 'risk',
+    name: 'Risk',
+    table: {
+      hitPolicy: 'PRIORITY',
+      inputs: [{ expr: 'amount', type: 'number' }],
+      outputs: [{ name: 'risk', type: 'string', values: ['"high"', ' "mid" ', '', '"low"'] }],
+      rules: [{ when: ['> 1'], then: ['"low"'] }],
+    },
+  };
+
+  it('writes the values as one outputValues text on a new table and reads them back', async () => {
+    const definitions = emptyDefinitions('c8', 'x');
+    applyOk(definitions, RANKED);
+    const xml = await serializeDmn(definitions);
+    expect(xml).toMatch(/<(?:dmn:)?outputValues id="[^"]+">\s*<(?:dmn:)?text>"high","mid","low"<\/(?:dmn:)?text>/);
+    expect(tableOf(definitions, 'risk').outputs[0].values).toEqual(['"high"', '"mid"', '"low"']);
+    const reparsed = await parseDmn(xml, 'c8');
+    expect(reparsed.warnings).toEqual([]);
+    expect(tableOf(reparsed.definitions, 'risk').outputs[0].values).toEqual(['"high"', '"mid"', '"low"']);
+  });
+
+  it('sets values on addOutput, replaces them on updateOutput and clears them with []', async () => {
+    const definitions = emptyDefinitions('none', 'x');
+    const created = applyOk(definitions, { ...RANKED, table: { ...RANKED.table, outputs: [{ name: 'risk', type: 'string' }] } });
+    const [output] = created.created.filter((entry) => entry.kind === 'output');
+    expect(tableOf(definitions, 'risk').outputs[0].values).toBeUndefined();
+    const added = applyOk(definitions, { op: 'addOutput', decisionId: 'risk', name: 'tier', values: ['"a"', '"b"'] });
+    expect(tableOf(definitions, 'risk').outputs[1].values).toEqual(['"a"', '"b"']);
+    expect(added.changed.outputs).toHaveLength(1);
+    const first = applyOk(definitions, { op: 'updateOutput', id: output.id, values: ['"x"', '"y"'] });
+    expect(first.changed.outputs).toEqual([output.id]);
+    expect(tableOf(definitions, 'risk').outputs[0].values).toEqual(['"x"', '"y"']);
+    expect((await serializeDmn(definitions)).match(/outputValues id=/g)).toHaveLength(2);
+    const replaced = applyOk(definitions, { op: 'updateOutput', id: output.id, values: ['"z"'] });
+    expect(replaced.removed.length).toBeGreaterThan(0);
+    expect(tableOf(definitions, 'risk').outputs[0].values).toEqual(['"z"']);
+    applyOk(definitions, { op: 'updateOutput', id: output.id, values: [] });
+    expect(tableOf(definitions, 'risk').outputs[0].values).toBeUndefined();
+    expect((await serializeDmn(definitions)).match(/outputValues id=/g)).toHaveLength(1);
+  });
+
+  it('leaves the values alone when updateOutput has no "values"', () => {
+    const definitions = emptyDefinitions('none', 'x');
+    const [output] = applyOk(definitions, RANKED).created.filter((entry) => entry.kind === 'output');
+    applyOk(definitions, { op: 'updateOutput', id: output.id, label: 'Risk level' });
+    expect(tableOf(definitions, 'risk').outputs[0].values).toHaveLength(3);
+  });
+
+  it('rolls the values back when a later op of the batch fails', async () => {
+    const definitions = emptyDefinitions('none', 'x');
+    const [output] = applyOk(definitions, RANKED).created.filter((entry) => entry.kind === 'output');
+    const before = await serializeDmn(definitions);
+    const result = apply(
+      definitions,
+      { op: 'updateOutput', id: output.id, values: ['"only"'] },
+      { op: 'removeRule', id: 'nope' },
+    );
+    expect(result.ok).toBe(false);
+    expect(await serializeDmn(definitions)).toBe(before);
+  });
+});
 });

@@ -233,6 +233,66 @@ describe('repairs and the one correction turn', () => {
   });
 });
 
+describe('ranking needs output values', () => {
+  const ranked = (values?: string[]) => ({
+    op: 'addDecision',
+    key: 'level',
+    name: 'Level',
+    table: {
+      hitPolicy: 'PRIORITY',
+      inputs: [{ label: 'Amount', expr: 'amount', type: 'number' }],
+      outputs: [{ label: 'Level', name: 'level', type: 'string', ...(values ? { values } : {}) }],
+      rules: [
+        { when: ['> 100'], then: ['"low"'] },
+        { when: ['> 1000'], then: ['"high"'] },
+      ],
+    },
+  });
+
+  it('sends one correction when a new PRIORITY table has no values, and applies the values from the second reply', async () => {
+    say({ ops: [ranked()], summary: 'first' }, { ops: [ranked(['"high"', '"low"'])], summary: 'second' });
+    const result = await changeDecisions({ xml: null, target: 'c8', request: 'level', idSource: counterIds() });
+    expect(streamText).toHaveBeenCalledTimes(2);
+    expect(calls()[1]!.messages[2]!.content).toMatch(/^\[PROBLEMS\]\n- hit-policy-no-output-values: /);
+    expect(result.kind).toBe('applied');
+    if (result.kind !== 'applied') return;
+    expect([result.corrected, result.issues]).toEqual([true, []]);
+    expect(result.xml).toMatch(/<(?:dmn:)?text>"high","low"<\/(?:dmn:)?text>/);
+  });
+
+  it('applies the table with the warning when the second reply still has no values', async () => {
+    say({ ops: [ranked()], summary: 'first' }, { ops: [ranked()], summary: 'second' });
+    const result = await changeDecisions({ xml: null, target: 'none', request: 'level', idSource: counterIds() });
+    expect(streamText).toHaveBeenCalledTimes(2);
+    expect(result.kind === 'applied' && result.issues.map((issue) => issue.code)).toEqual(['hit-policy-no-output-values']);
+  });
+
+  it('makes no correction when the first reply has the values', async () => {
+    say({ ops: [ranked(['"high"', '"low"'])], summary: 'ok' });
+    const result = await changeDecisions({ xml: null, target: 'c8', request: 'level', idSource: counterIds() });
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(result.kind === 'applied' && [result.corrected, result.issues]).toEqual([false, []]);
+  });
+
+  it('corrects when setHitPolicy turns an existing table into PRIORITY', async () => {
+    say(
+      { ops: [{ op: 'setHitPolicy', decisionId: 'Decision_risk', hitPolicy: 'PRIORITY' }], summary: 'first' },
+      { ops: [{ op: 'setHitPolicy', decisionId: 'Decision_risk', hitPolicy: 'PRIORITY' }, { op: 'updateOutput', id: 'Output_1', values: ['"high"', '"low"'] }], summary: 'second' },
+    );
+    const result = await run({ target: 'c8', request: 'priority' });
+    expect(streamText).toHaveBeenCalledTimes(2);
+    expect(result.kind === 'applied' && [result.corrected, result.issues]).toEqual([true, []]);
+  });
+
+  it('does not correct for a table that already lacks values, even when the decision is renamed', async () => {
+    const flawed = c7.replace('hitPolicy="FIRST"', 'hitPolicy="PRIORITY"');
+    say({ ops: [{ op: 'renameDecision', id: 'Decision_risk', name: 'Credit risk' }], summary: 'ok' });
+    const result = await run({ xml: flawed, target: 'c8', request: 'x' });
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(result.kind === 'applied' && [result.corrected, result.issues]).toEqual([false, []]);
+  });
+});
+
 describe('words for the user', () => {
   it('scrubs tags and op names from the summary', async () => {
     say({ ops: [{ op: 'renameDecision', id: 'Decision_risk', name: 'Credit risk' }], summary: 'I used addRule on [DMN] and [PROBLEMS].' });

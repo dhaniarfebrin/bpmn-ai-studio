@@ -117,4 +117,32 @@ describe('normalizeDmnOps', () => {
     const rule = projectDmn(definitions, 'none').decisions[0].table!.rules.at(-1)!;
     expect(rule).toMatchObject({ when: ['70', '-'], then: ['"medium"'] });
   });
+
+  it('quotes bare output values in a string column, on a new table, addOutput and updateOutput', async () => {
+    const { ops: out, diagnostics } = await normalize([
+      {
+        op: 'addDecision',
+        key: 'p',
+        name: 'P',
+        table: { inputs: [], outputs: [{ name: 'risk', type: 'string', values: ['high', '"mid"', 'low'] }], rules: [] },
+      },
+      { op: 'addOutput', decisionId: 'Decision_risk', name: 'tier', type: 'string', values: ['gold', 'silver'] },
+      { op: 'updateOutput', id: 'Output_1', values: ['high', 'low'] },
+    ]);
+    expect((out[0] as Op<'addDecision'>).table!.outputs[0].values).toEqual(['"high"', '"mid"', '"low"']);
+    expect((out[1] as Op<'addOutput'>).values).toEqual(['"gold"', '"silver"']);
+    expect((out[2] as Op<'updateOutput'>).values).toEqual(['"high"', '"low"']);
+    expect(diagnostics.map((d) => d.code)).toEqual(Array(6).fill('quoted'));
+  });
+
+  it('keeps the same op object when output values need no repair, and leaves number columns alone', async () => {
+    const input = ops(
+      { op: 'addOutput', decisionId: 'Decision_risk', name: 'tier', type: 'string', values: ['"a"'] },
+      { op: 'addOutput', decisionId: 'Decision_risk', name: 'n', type: 'number', values: ['1', '2'] },
+      { op: 'updateOutput', id: 'Output_1', values: [] },
+    );
+    const result = normalizeDmnOps(input, await full());
+    expect(result.diagnostics).toEqual([]);
+    result.ops.forEach((op, index) => expect(op).toBe(input[index]));
+  });
 });
