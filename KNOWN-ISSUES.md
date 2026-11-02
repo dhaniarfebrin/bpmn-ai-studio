@@ -294,6 +294,21 @@ Decisions (decision tables, expressions, DRD) ship in the Decisions workspace, t
 
 Fix direction: smoke deploy with a decision per hit policy on Camunda 7.22 and 8.8; a run of the live suites on a second provider; lazy interface texts per language.
 
+### 24. Properties panel and engine checks: limits — P3
+
+The Properties panel has tooltips, help texts, a hidden marker row and engine checks (CHANGELOG, Unreleased). What is known to be open:
+
+- **Panel labels are English.** The labels, group titles and tooltips come from `bpmn-js-properties-panel` and are not translated. Only our 18 help texts, the hint under the panel and the engine checks follow the language of the screen (owner decision D5). A mixed-language panel is expected.
+- **Checks cover less than the engine does.** The lint is `bpmnlint-plugin-camunda-compat` (Camunda 7.20 to 7.24, 8.6 to 8.11) plus our own Camunda 7 rules (service task implementation, external task topic, call activity called element, timer and retry cycle format, multi-instance collection). Timer and retry formats are regex checks, and a JUEL expression is always accepted. A clean list is not a promise that the engine deploys the diagram; the Docker smoke covers seven diagrams only.
+- **No engine version picker.** The rule set follows the version the diagram declares (`modeler:executionPlatformVersion`), capped to 7.24 and 8.11, and is the oldest one (7.20 or 8.6) when none is declared. A diagram built for a newer engine than the app knows is checked as the newest known.
+- **The marker is still in the XML.** The `bpmnStudio.placeholder` property is hidden in the panel only; export and the file keep it. The hide relies on the item label being the property name, so an upgrade of the panel package can bring the row back (the e2e would show it).
+- **Show uses fixed delays.** It focuses the field 80 ms after selecting the step, 280 ms when the card was collapsed, because the panel offers no event for "entry visible". A slow machine can focus late. The field is found by the panel's own entry id, which is internal to the package and can change on an upgrade (an unmapped issue stays in the list without Show).
+- **Warnings are in the list only.** Only an error marks the field in the panel (it uses a red error text); a warning, such as an odd retry cycle, shows in the engine checks list in a softer tone. A finding of level info (the missing history time to live on Camunda 7) is not shown anywhere.
+- **Up to 5 items are listed**, then "+N more". A step that no longer exists is dropped at the next check, up to about half a second later.
+- The checks load as a separate chunk (about 51 kB gzip) on the first Camunda 7 or 8 diagram. Panel edits show in the placeholder count and the checks about 500 ms after the edit.
+
+Fix direction: an engine version picker; translated panel labels; drive Show from a panel event instead of delays.
+
 ## Suggested order
 
 1. **Engineering** — alpha upgrade plan (#6), fallback-code frequencies (#2). (#13, participant order after layout, is resolved.)

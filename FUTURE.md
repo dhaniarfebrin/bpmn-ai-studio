@@ -273,7 +273,19 @@ Findings from the task reviews and the final review that were accepted and not f
 
 ## Follow-up ideas
 
-None open. The participant-order restore that was listed here shipped (KNOWN-ISSUES #13).
+None open from the earlier rounds. The participant-order restore that was listed here shipped (KNOWN-ISSUES #13).
+
+## Parked after the technical Properties panel round
+
+The panel round ships guidance, validation and polish on the official panel (CHANGELOG, Unreleased; limits in KNOWN-ISSUES #24). Later, as separate tasks, in this order:
+
+1. **Engine version picker.** A choice of Camunda 7.20 to 7.24 and 8.6 to 8.11 that writes `modeler:executionPlatformVersion` and selects the rule set; today the version comes from the diagram.
+2. **Dependency upgrade** of `bpmn-js-properties-panel` (5.65), `zeebe-bpmn-moddle` (2) and `camunda-bpmn-moddle` (8), gated by the fixture round trip and the Docker smoke. Entry ids are internal to the panel package, so Show and the field errors need a re-check.
+3. **FEEL variable autocomplete** with `@bpmn-io/variable-resolver`.
+4. **Form tab to `formRef` / `formDefinition` link on export**, so a form made in the Forms workspace is referenced by its user task.
+5. **Element templates and connectors.**
+6. **Indonesian panel labels** (a translation layer over the package's labels and group titles).
+7. **Fill engine settings from business hints**, such as a lane role becoming a candidate group. A suggestion the user accepts, never the model writing `ext`.
 
 ## Definition of done for this round
 
