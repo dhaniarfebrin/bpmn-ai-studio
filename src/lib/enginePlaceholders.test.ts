@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDiagramXml } from '@/features/bpmn/canvasSync';
 import { errorsOf, validateBpmn } from '../../scripts/validate-bpmn.mjs';
 import { importBpmnXml } from './bpmnImport';
-import type { ExecutionTarget } from './bpmnModdle';
+import { createModdle, type ExecutionTarget } from './bpmnModdle';
 import {
   fillPlaceholders,
   hasPlaceholderDecisionId,
@@ -13,6 +13,7 @@ import {
   releaseImplementation,
   stripPlaceholders,
 } from './enginePlaceholders';
+import { lintDefinitions } from './engineLint/engineLint';
 import { withTarget } from './engineTarget';
 import { extMismatches } from './extDigest';
 import calledDecisionC8 from './fixtures/camunda/c8/business-rule-called-decision.bpmn?raw';
@@ -903,6 +904,56 @@ describe('extensions that exist but are empty', () => {
       expect(kindsOf(fillPlaceholders(own).graph, 'T')).not.toContain('loop');
       const standard = retarget(only('T', 'bpmn:ServiceTask', { loop: { type: 'standard' }, ...loopExt({}) }), 'c8');
       expect(loopEntry(fillPlaceholders(standard).graph)).toEqual({ $type: 'zeebe:LoopCharacteristics' });
+    });
+
+    it('c8: a multi-instance loop without the zeebe loop extension gets one, and strip takes it out again', () => {
+      const base = retarget(only('T', 'bpmn:Task', { loop: { type: 'parallel' } }), 'c8');
+      const loopEntry = (g: RichGraph) => elementOf(g, 'T').ext?.nested?.loopCharacteristics?.extensions?.[0];
+      const filled = fillPlaceholders(base).graph;
+      expect(loopEntry(filled)).toEqual({ $type: 'zeebe:LoopCharacteristics', inputCollection: '=[]' });
+      expect(placeholderItems(filled).map((i) => [i.id, i.kinds])).toEqual([['T', ['loop']]]);
+      expect(fillPlaceholders(filled).changed).toBe(false);
+      expect(elementOf(stripPlaceholders(filled), 'T').ext).toBeUndefined();
+      // An empty zeebe loop extension of the user comes back empty, not removed.
+      const empty = retarget(
+        only('T', 'bpmn:ServiceTask', {
+          loop: { type: 'sequential' },
+          ext: { nested: { loopCharacteristics: { extensions: [{ $type: 'zeebe:LoopCharacteristics' }] } } },
+        }),
+        'c8',
+      );
+      expect(loopEntry(stripPlaceholders(fillPlaceholders(empty).graph))).toEqual({ $type: 'zeebe:LoopCharacteristics' });
+    });
+
+    it('c7: a multi-instance loop without a collection or a cardinality gets a collection, and strip takes it out again', () => {
+      const collection = (g: RichGraph) => elementOf(g, 'T').ext?.nested?.loopCharacteristics?.props?.['camunda:collection'];
+      const base = only('T', 'bpmn:UserTask', { loop: { type: 'parallel' } });
+      const filled = fillPlaceholders(base).graph;
+      expect(collection(filled)).toBe(PLACEHOLDER.c7.collection);
+      expect(placeholderItems(filled).map((i) => [i.id, i.kinds])).toEqual([['T', ['loop']]]);
+      expect(fillPlaceholders(filled).changed).toBe(false);
+      expect(elementOf(stripPlaceholders(filled), 'T').ext).toBeUndefined();
+      const counted = only('T', 'bpmn:UserTask', { loop: { type: 'sequential', cardinality: '3' } });
+      expect(collection(fillPlaceholders(counted).graph)).toBeUndefined();
+      const own = only('T', 'bpmn:UserTask', {
+        loop: { type: 'parallel' },
+        ext: { nested: { loopCharacteristics: { props: { 'camunda:collection': '${items}' } } } },
+      });
+      expect(collection(fillPlaceholders(own).graph)).toBe('${items}');
+      expect(collection(fillPlaceholders(only('T', 'bpmn:UserTask', { loop: { type: 'standard' } })).graph)).toBeUndefined();
+    });
+
+    it.each(['c7', 'c8'] as const)('%s: the filled loop lints clean and survives an export and an import', async (target) => {
+      const filled = fillPlaceholders(retarget(only('T', 'bpmn:UserTask', { loop: { type: 'parallel' } }), target)).graph;
+      const { xml } = await buildDiagramXml(filled);
+      const result = await validateBpmn(xml);
+      expect(result.lint.filter((l) => l.id === 'T')).toEqual([]);
+      const { rootElement } = await createModdle(target).fromXML(xml);
+      expect((await lintDefinitions(rootElement, target)).filter((i) => i.elementId === 'T')).toEqual([]);
+      const { graph: imported } = await importBpmnXml(xml);
+      expect(extMismatches(imported, filled).filter((o) => o !== 'engine data docAttrs')).toEqual([]);
+      expect(placeholderItems(imported)).toEqual(placeholderItems(filled));
+      expect(fillPlaceholders(imported).changed).toBe(false);
     });
   });
 

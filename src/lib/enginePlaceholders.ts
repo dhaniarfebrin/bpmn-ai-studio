@@ -22,7 +22,8 @@ import type { RootListKey } from './rootElements';
  * snapshots whether the value it marks is engine data or a field of the graph.
  *
  * Tokens: `implementation`, `script`, `scriptFormat` (C7 language the app wrote), `timer`,
- * `timer.<type>` (a timer that had a type but a blank value), `loop.inputCollection` (C8 multi-instance),
+ * `timer.<type>` (a timer that had a type but a blank value), `loop.inputCollection` (C8 multi-instance), `loop.entry` (C8: the whole zeebe loop extension was missing),
+ * `loop.collection` (C7 multi-instance),
  * `implementation.type|decisionId|resultVariable|topic` and `script.expression|resultVariable` (one
  * attribute filled inside an engine element the user already had; strip removes only that attribute),
  * `message.name:<rootId>:<name>` and `error.code:<rootId>:<code>` (the same for a name or code of a
@@ -51,6 +52,7 @@ export const PLACEHOLDER = {
     condition: '${false}',
     historyTimeToLive: '180',
     topic: 'placeholder',
+    collection: '${placeholderCollection}',
   },
   c8: {
     jobType: 'placeholder',
@@ -165,6 +167,19 @@ function mapLoopEntry(ext: Ext | undefined, fn: (entry: ExtObject) => ExtObject)
   if (!ext || !body) return ext;
   const extensions = (body.extensions ?? []).map((e) => (e.$type === LOOP_TYPE ? fn(e) : e));
   return { ...ext, nested: { ...ext.nested, loopCharacteristics: { ...body, extensions } } };
+}
+
+type ExtBody = NonNullable<Ext['nested']>[string];
+
+// The `loopCharacteristics` body of `ext.nested`, rewritten; an empty body leaves with its key.
+function mapLoopBody(ext: Ext | undefined, fn: (body: ExtBody) => ExtBody): Ext | undefined {
+  const { loopCharacteristics, ...siblings } = ext?.nested ?? {};
+  const body = fn(loopCharacteristics ?? {});
+  const clean = { ...body };
+  if (clean.props && Object.keys(clean.props).length === 0) delete clean.props;
+  if (clean.extensions && clean.extensions.length === 0) delete clean.extensions;
+  const nested = Object.keys(clean).length > 0 ? { ...siblings, loopCharacteristics: clean } : siblings;
+  return normalizeExt({ ...ext, nested });
 }
 
 const dropExtension = (ext: Ext | undefined, type: string): Ext | undefined =>
@@ -430,14 +445,37 @@ function fillUserTask(work: Work, element: RichGraphElement): void {
   if (tokens.length > 0) addTokens(work, element.id, tokens);
 }
 
-// A C8 multi-instance loop needs a collection to loop over; the zeebe extension was there but had none.
+// A multi-instance loop needs something to loop over. C8: the zeebe loop extension with an input
+// collection (the extension may be missing, or there without one). C7: a collection or a cardinality;
+// the cardinality is a field of the graph, the collection is engine data.
 function fillLoop(work: Work, element: RichGraphElement): void {
-  if (work.target !== 'c8' || !element.loop || element.loop.type === 'standard') return;
+  if (!element.loop || element.loop.type === 'standard') return;
   const body = element.ext?.nested?.loopCharacteristics;
-  const entry = body?.extensions?.find((e) => e.$type === LOOP_TYPE);
-  if (!body || !entry || !isBlank(entry.inputCollection)) return;
-  patchElement(work, element.id, (e) => ({ ...e, ext: mapLoopEntry(e.ext, (old) => ({ ...old, inputCollection: PLACEHOLDER.c8.inputCollection })) }));
-  addTokens(work, element.id, ['loop.inputCollection']);
+  if (work.target === 'c8') {
+    const entry = body?.extensions?.find((e) => e.$type === LOOP_TYPE);
+    if (entry && !isBlank(entry.inputCollection)) return;
+    if (entry) {
+      patchElement(work, element.id, (e) => ({ ...e, ext: mapLoopEntry(e.ext, (old) => ({ ...old, inputCollection: PLACEHOLDER.c8.inputCollection })) }));
+      addTokens(work, element.id, ['loop.inputCollection']);
+    } else {
+      patchElement(work, element.id, (e) => ({
+        ...e,
+        ext: mapLoopBody(e.ext, (old) => ({
+          ...old,
+          extensions: [...(old.extensions ?? []), { $type: LOOP_TYPE, inputCollection: PLACEHOLDER.c8.inputCollection }],
+        })),
+      }));
+      addTokens(work, element.id, ['loop.entry']);
+    }
+    return;
+  }
+  const has = (name: string) => !isBlank(body?.props?.[name]) || !isBlank(body?.attrs?.[name]);
+  if (!isBlank(element.loop.cardinality) || has('camunda:collection') || has('loopDataInputRef')) return;
+  patchElement(work, element.id, (e) => ({
+    ...e,
+    ext: mapLoopBody(e.ext, (old) => ({ ...old, props: { ...old.props, 'camunda:collection': PLACEHOLDER.c7.collection } })),
+  }));
+  addTokens(work, element.id, ['loop.collection']);
 }
 
 function fillGateway(work: Work, element: RichGraphElement): void {
@@ -700,11 +738,11 @@ function tokenActive(graph: RichGraph, target: Engine, element: RichGraphElement
         form?.externalReference === PLACEHOLDER.c8.formReference && isBlank(form.formId) && isBlank(form.formKey)
       );
     }
-    case 'loop':
-      return (
-        element.ext?.nested?.loopCharacteristics?.extensions?.find((e) => e.$type === LOOP_TYPE)?.inputCollection ===
-        PLACEHOLDER.c8.inputCollection
-      );
+    case 'loop': {
+      const body = element.ext?.nested?.loopCharacteristics;
+      if (target === 'c7') return body?.props?.['camunda:collection'] === PLACEHOLDER.c7.collection;
+      return body?.extensions?.find((e) => e.$type === LOOP_TYPE)?.inputCollection === PLACEHOLDER.c8.inputCollection;
+    }
     case 'default':
       return graph.flows.some((flow) => flow.id === arg && flow.default === true);
     case 'condition': {
@@ -787,7 +825,15 @@ function stripElement(work: Work, element: RichGraphElement, released: Set<strin
     } else if (kind === 'userTask') {
       next.ext = dropExtension(next.ext, field ? FORM_DEFINITION : USER_TASK);
     } else if (kind === 'loop') {
-      next.ext = mapLoopEntry(next.ext, (entry) => withoutField(entry, 'inputCollection'));
+      if (target === 'c7') {
+        next.ext = mapLoopBody(next.ext, (body) => {
+          const { 'camunda:collection': _gone, ...props } = body.props ?? {};
+          void _gone;
+          return { ...body, props };
+        });
+      } else if (field === 'entry') {
+        next.ext = mapLoopBody(next.ext, (body) => ({ ...body, extensions: (body.extensions ?? []).filter((e) => e.$type !== LOOP_TYPE) }));
+      } else next.ext = mapLoopEntry(next.ext, (entry) => withoutField(entry, 'inputCollection'));
     } else if (kind === 'default' || kind === 'condition') {
       const i = work.graph.flows.findIndex((flow) => flow.id === arg);
       if (i >= 0) {
