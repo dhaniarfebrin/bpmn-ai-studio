@@ -205,7 +205,7 @@ export default function VideoDialog() {
         className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
         data-testid="video-dialog"
       >
-        <DialogHeader className="px-6 pb-3 pt-6">
+        <DialogHeader className="mb-4 shrink-0 border-b border-slate-200 px-6 pb-3 pt-6">
           <DialogTitle className="flex items-center gap-2">
             <Clapperboard className="h-5 w-5" />
             {t('video.title')}
