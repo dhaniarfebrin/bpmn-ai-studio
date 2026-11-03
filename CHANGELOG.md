@@ -4,6 +4,22 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-11-04
+
+### Added
+
+- **Delete all decisions.** The decision picker has a **Delete all decisions** item (with a confirmation); a toast offers **Undo**. **Reset diagram** can also delete the decisions through an **Also delete N decisions** checkbox, off by default.
+- **A zip of your videos.** Once two or more videos are done, **Download all (.zip)** saves them in one file.
+
+### Changed
+
+- **The video walkthrough form is easier to use.** Render, the total and any error stay in a footer that does not scroll away, with overall progress while rendering. Quality is one choice (Quick 720p/30, Sharp 1080p/30, Smooth 1080p/60) and form detail and sound effects are under **Advanced**. Each group has **Select all / None**, the requirements video is one checkbox in its group, and your options (not AI narration) are remembered. 720p at 60 fps is no longer offered.
+
+### Fixed
+
+- **The examples show again after Reset diagram** when decisions are left. Before, one stored decision hid them and the chat looked empty.
+- **Changing the main path no longer keeps the old "what if" picks.** Their ids are counters, so a kept pick could point at a different scenario.
+
 ## [0.13.0] — 2026-11-04
 
 ### Added
@@ -434,7 +450,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...v0.11.0
