@@ -1,0 +1,138 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { importBpmnXml } from '../bpmnImport';
+import { buildScenarios } from './scenarios';
+import { collectForm, onboarding, TODAY, trEn } from './testkit';
+
+const opts = { detail: 'summary', today: TODAY, locale: 'en' } as const;
+
+describe('storyboard of the onboarding process', () => {
+  const withForm = buildScenarios(onboarding, { task_collect: collectForm }, {}, trEn, opts)
+    .scenarios[0];
+  const without = buildScenarios(onboarding, {}, {}, trEn, opts).scenarios[0];
+
+  it('shows a form scene only on a user task that has a form', () => {
+    const forms = withForm.scenes.filter((s) => s.kind === 'form');
+    expect(forms.map((s) => s.elId)).toEqual(['task_collect']);
+    expect(without.scenes.filter((s) => s.kind === 'form')).toHaveLength(0);
+    const scene = forms[0];
+    expect(scene.formFields).toHaveLength(4);
+    expect(scene.moreFields).toBe(1);
+    expect(scene.totalFields).toBe(5);
+    expect(scene.formFields?.find((f) => f.kind === 'date')?.value).toMatch(/2026/);
+    expect(scene.formFields?.find((f) => f.kind === 'file')?.value).toBe('document.pdf');
+  });
+
+  it('shows more fields in full detail', () => {
+    const full = buildScenarios(onboarding, { task_collect: collectForm }, {}, trEn, {
+      ...opts,
+      detail: 'full',
+    });
+    const scene = full.scenarios[0].scenes.find((s) => s.kind === 'form');
+    expect(scene?.formFields).toHaveLength(5);
+    expect(scene?.moreFields).toBe(0);
+  });
+
+  it('gives the same sample values on the same day', () => {
+    const again = buildScenarios(onboarding, { task_collect: collectForm }, {}, trEn, opts)
+      .scenarios[0];
+    expect(again.scenes.find((s) => s.kind === 'form')?.formFields).toEqual(
+      withForm.scenes.find((s) => s.kind === 'form')?.formFields
+    );
+  });
+
+  it('numbers the steps and starts every video with an intro', () => {
+    expect(withForm.scenes[0].kind).toBe('intro');
+    const last = withForm.scenes.filter((s) => s.elId);
+    expect(last[last.length - 1].pos).toEqual({ i: last.length, n: last.length });
+  });
+
+  it('shows the incoming message on the start event and the parallel group as tracks', () => {
+    const start = withForm.scenes.find((s) => s.kind === 'start');
+    expect(start?.msgIn[0].name).toBe('Offer Accepted');
+    expect(withForm.scenes.find((s) => s.kind === 'parallel')?.tracks).toHaveLength(3);
+  });
+
+  it('draws the message overview with one scene per message flow', () => {
+    const overview = buildScenarios(onboarding, {}, {}, trEn, opts).scenarios.find(
+      (s) => s.group === 'messages'
+    );
+    expect(overview?.scenes.filter((s) => s.kind === 'message')).toHaveLength(3);
+    expect(overview?.scenes.every((s) => s.dur > 0 && s.caption.length > 0)).toBe(true);
+  });
+});
+
+describe('exceptions', () => {
+  it('turns a boundary event on a main-path task into its own scenario', async () => {
+    const xml = readFileSync(join(process.cwd(), 'e2e/fixtures/coverage-valid.bpmn'), 'utf8');
+    const { graph } = await importBpmnXml(xml, 'coverage-valid.bpmn');
+    const set = buildScenarios(graph, {}, {}, trEn, opts);
+    const exc = set.scenarios.filter((s) => s.group === 'exception');
+    expect(exc.length).toBeGreaterThan(0);
+    for (const s of exc) {
+      expect(s.scenes.some((x) => x.kind === 'exception')).toBe(true);
+      expect(s.question).toBeTruthy();
+    }
+  });
+});
+
+const loadFixture = async (file: string) => {
+  const { graph } = await importBpmnXml(readFileSync(join(process.cwd(), file), 'utf8'), file);
+  return graph;
+};
+
+describe('subprocess, link and multi-instance scenes', () => {
+  it('frames the steps inside a subprocess between an enter and a leave scene', async () => {
+    const set = buildScenarios(
+      await loadFixture('e2e/fixtures/nested-boundary.bpmn'),
+      {},
+      {},
+      trEn,
+      opts
+    );
+    const main = set.scenarios[0].scenes;
+    const kinds = main.map((s) => s.kind);
+    expect(kinds.indexOf('enter')).toBeLessThan(kinds.indexOf('leave'));
+    const inner = main.find((s) => s.elId === 'check');
+    expect(inner?.frameId).toBe('review');
+    expect(main.find((s) => s.kind === 'enter')?.innerCount).toBe(3);
+    expect(main.find((s) => s.elId === 'end')?.frameId).toBeUndefined();
+  });
+
+  it('turns a link throw and catch pair into one jump scene', async () => {
+    const set = buildScenarios(await loadFixture('src/lib/fixtures/link.bpmn'), {}, {}, trEn, opts);
+    const jump = set.scenarios[0].scenes.find((s) => s.kind === 'jump');
+    expect(jump?.jump).toEqual({ from: 'throw1', to: 'catch1', name: 'LINK_A' });
+    expect(jump?.hl).toEqual(['throw1', 'catch1']);
+    expect(set.unreached).toEqual([]);
+  });
+
+  it('tells how a multi-instance task repeats and keeps a standard loop plain', async () => {
+    const xml = `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d" targetNamespace="x"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:serviceTask id="m" name="Notify"><bpmn:multiInstanceLoopCharacteristics isSequential="true"><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics></bpmn:serviceTask><bpmn:task id="l" name="Retry"><bpmn:standardLoopCharacteristics/></bpmn:task><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="a" sourceRef="s" targetRef="m"/><bpmn:sequenceFlow id="b" sourceRef="m" targetRef="l"/><bpmn:sequenceFlow id="c" sourceRef="l" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+    const { graph } = await importBpmnXml(xml, 'multi.bpmn');
+    const scenes = buildScenarios(graph, {}, {}, trEn, opts).scenarios[0].scenes;
+    const multi = scenes.find((s) => s.elId === 'm');
+    expect(multi?.multi).toEqual({ mode: 'sequential' });
+    expect(multi?.chips.map((c) => c.k)).toContain('Times');
+    expect(scenes.find((s) => s.elId === 'l')?.multi).toBeUndefined();
+  });
+
+  it('keeps every new scene sane: duration, caption and lit ids that exist', async () => {
+    for (const file of [
+      'e2e/fixtures/nested-boundary.bpmn',
+      'e2e/fixtures/event-subprocess.bpmn',
+      'e2e/fixtures/transaction.bpmn',
+      'src/lib/fixtures/link.bpmn',
+    ]) {
+      const graph = await loadFixture(file);
+      const ids = new Set(graph.elements.map((e) => e.id));
+      for (const sc of buildScenarios(graph, {}, {}, trEn, opts).scenarios)
+        for (const scene of sc.scenes) {
+          expect(scene.dur, scene.id).toBeGreaterThan(0);
+          expect(scene.caption.trim(), scene.id).not.toBe('');
+          for (const h of scene.hl) expect(ids.has(h), `${scene.id} ${h}`).toBe(true);
+        }
+    }
+  });
+});
