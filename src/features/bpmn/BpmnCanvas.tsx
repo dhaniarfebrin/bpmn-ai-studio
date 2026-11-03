@@ -32,6 +32,7 @@ import { useVisibleTab } from '@/features/forms/useVisibleTab';
 import { DecisionTab } from '@/features/dmn/DecisionTab';
 import { DmnHost } from '@/features/dmn/DmnHost';
 import { ReqDocHost } from '@/features/reqdoc/ReqDocHost';
+import { VideoHost } from '@/features/video/VideoHost';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 
 const VIEW_BUTTON = 'fl-btn icon';
@@ -361,6 +362,7 @@ export function BpmnCanvas() {
       <FormsHost />
       <DmnHost />
       <ReqDocHost />
+      <VideoHost />
 
       <ResetConfirmModal
         open={isResetModalOpen}
