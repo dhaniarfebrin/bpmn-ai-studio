@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, FIXTURE, importCoverage, openApp, waitAssistant } from './helpers';
+import { chatLength, FIXTURE, importCoverage, openApp, resetDiagram, waitAssistant } from './helpers';
 
 // The requirements document (PRD / SRS), the parts that need no model: opening it from the Export menu, the template and
 // language switches, section switches, edits that survive a reload and go Outdated when the diagram changes, the three
@@ -646,4 +646,24 @@ test('screenshots of the workspace', async ({ page }) => {
     path: path.join(SHOT_DIR as string, 'srs-print-body.png'),
     fullPage: true,
   });
+});
+
+test('Reset diagram clears the requirements document, so a new diagram starts with an empty cover', async ({
+  page,
+}) => {
+  await openLeaveRequest(page);
+  await openDoc(page);
+  await page.getByTestId('rd-field-client').fill('Acme Corp');
+  await page.getByTestId('rd-field-client').press('Enter');
+  await closeDoc(page);
+
+  await resetDiagram(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Leave request/ }).click();
+  await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toBeVisible({
+    timeout: 15_000,
+  });
+  await openDoc(page);
+  await expect(page.getByTestId('rd-field-client')).toHaveValue('');
 });

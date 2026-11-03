@@ -6,6 +6,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearReqdoc } from '@/lib/reqdoc/reqdocStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { fitCanvas, refitIfCovered } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
@@ -198,6 +199,8 @@ export function BpmnCanvas() {
       try {
         clearRichGraph();
         clearCanvasDraft();
+        // The requirements document (id registry, edited sections, cover fields) belongs to the diagram being cleared.
+        clearReqdoc();
         clearArrangedByHand();
         forgetSavedDraft();
         resetEngineLossy();
