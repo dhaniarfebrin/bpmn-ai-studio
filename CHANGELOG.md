@@ -4,6 +4,13 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.14.1] — 2026-11-04
+
+### Fixed
+
+- **Reset diagram now also clears the requirements document and the forms.** Before, the cover fields, edited sections and forms of the old diagram stayed and came back on the next one. Decisions are still kept unless you tick **Also delete N decisions**.
+- **The video walkthrough form no longer lets text show under the footer.** The title and the Render footer stay in place while the options scroll, and **Advanced** is no longer cut off. The decisions of **Set main path** use two columns.
+
 ## [0.14.0] — 2026-11-04
 
 ### Added
@@ -450,7 +457,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...v0.12.0
