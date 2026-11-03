@@ -94,6 +94,8 @@ export const id: Record<keyof typeof en, string> = {
   'dialog.reset.body':
     'Yakin ingin mengosongkan kanvas? Semua pekerjaan yang belum disimpan akan hilang permanen, dan diagram kembali kosong.',
   'dialog.reset.confirm': 'Kosongkan Diagram',
+  'dialog.reset.alsoDecisions': 'Hapus juga {n} keputusan',
+  'dialog.reset.alsoDecisions.one': 'Hapus juga 1 keputusan',
 
   // workspace (diagrams) modal
   'workspace.title': 'Diagram',
@@ -1128,6 +1130,12 @@ export const id: Record<keyof typeof en, string> = {
   'dmn.list.rules': '{n} aturan',
   'dmn.list.rules.one': '1 aturan',
   'dmn.list.new': 'Tabel keputusan baru',
+  'dmn.list.deleteAll': 'Hapus semua keputusan',
+  'dmn.delete.title': 'Hapus semua keputusan?',
+  'dmn.delete.body': 'Ini menghapus semua {n} keputusan di diagram ini. Anda bisa mengurungkannya setelahnya.',
+  'dmn.delete.body.one': 'Ini menghapus 1 keputusan di diagram ini. Anda bisa mengurungkannya setelahnya.',
+  'dmn.delete.confirm': 'Hapus',
+  'dmn.delete.undoText': 'Keputusan dihapus.',
   'dmn.newDecision.name': 'Keputusan {n}',
   'dmn.newDecision.failed': 'Tabel keputusan tidak bisa ditambahkan.',
   'dmn.empty.title': 'Belum ada keputusan',

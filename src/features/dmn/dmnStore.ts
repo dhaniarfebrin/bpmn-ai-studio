@@ -141,6 +141,9 @@ interface DmnState {
   setNotice: (notice: Omit<DmnNotice, 'id'> | null) => void;
   removed: DmnRemoved | null;
   setRemoved: (removed: Omit<DmnRemoved, 'id'> | null) => void;
+  /** The "Delete all decisions" dialog is open. */
+  confirmDelete: boolean;
+  setConfirmDelete: (open: boolean) => void;
   pendingImport: PendingDmnImport | null;
   setPendingImport: (pending: PendingDmnImport | null) => void;
 }
@@ -215,6 +218,8 @@ export const useDmnStore = create<DmnState>()((set, get) => ({
   setNotice: (notice) => set({ notice: notice ? { ...notice, id: ++noticeId } : null }),
   removed: null,
   setRemoved: (removed) => set({ removed: removed ? { ...removed, id: ++noticeId } : null }),
+  confirmDelete: false,
+  setConfirmDelete: (confirmDelete) => set({ confirmDelete }),
   pendingImport: null,
   setPendingImport: (pendingImport) => set({ pendingImport }),
 }));

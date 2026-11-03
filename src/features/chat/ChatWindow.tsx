@@ -39,6 +39,8 @@ export function ChatWindow() {
   const decisionCount = useDmnStore((store) => store.count);
   const hasDecisions = workspaceOpen || decisionCount > 0;
   const emptyStart = !hasGraph && state.messages.length === 0 && !hasDecisions;
+  // The examples only need an empty chat and diagram: stored decisions do not hide them (a reset that kept them).
+  const showExamples = !hasGraph && state.messages.length === 0 && !workspaceOpen;
   const sheet = useAssistantSheet({
     emptyStart,
     replies: state.messages.filter((message) => message.role === 'assistant').length,
@@ -116,7 +118,7 @@ export function ChatWindow() {
         progress={state.progress}
         revealStatus={state.revealStatus}
         onSkipReveal={actions.skipReveal}
-        showExamples={emptyStart && !state.isLoading}
+        showExamples={showExamples && !state.isLoading}
         onPickOption={(prompt, option) => void actions.pickOption(prompt, option, focusInput)}
         onPickExample={(text) => {
           actions.setInput(text);

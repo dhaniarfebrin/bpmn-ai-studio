@@ -15,6 +15,7 @@ import {
   importDmnText,
   newDecisionTable,
   undoAiChange,
+  deleteAllDecisions,
 } from './dmnFiles';
 import { countDecisions, useDmnStore } from './dmnStore';
 
@@ -232,5 +233,19 @@ describe('undoAiChange', () => {
     saveDmn(FULL, 'none');
     await undoAiChange();
     expect(loadDmn()?.xml).toBe(FULL);
+  });
+});
+
+describe('deleteAllDecisions', () => {
+  it('clears the stored decisions, keeps a snapshot, and undo brings them back', async () => {
+    saveDmn(FULL, 'none');
+    useDmnStore.getState().reload();
+    const revision = useDmnStore.getState().revision;
+    await deleteAllDecisions();
+    expect(loadDmn()).toBeNull();
+    expect(useDmnStore.getState()).toMatchObject({ xml: null, count: 0, snapshotCount: 1, revision: revision + 1 });
+    await undoAiChange();
+    expect(loadDmn()?.xml).toBe(FULL);
+    expect(useDmnStore.getState().count).toBe(countDecisions(FULL));
   });
 });

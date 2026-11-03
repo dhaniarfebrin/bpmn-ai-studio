@@ -1,4 +1,4 @@
-import { ChevronDown, Network, Plus } from 'lucide-react';
+import { ChevronDown, Network, Plus, Trash2 } from 'lucide-react';
 import { Popover } from '@/features/forms/Popover';
 import { useT } from '@/i18n';
 import type { DmnViewItem } from './dmnStore';
@@ -9,10 +9,11 @@ interface Props {
   active: DmnViewItem | undefined;
   onPick: (id: string) => void;
   onNew: () => void;
+  onDeleteAll: () => void;
 }
 
 /** The picker in the top-left pill: the diagram of requirements, every decision, and "New decision table". */
-export function DecisionList({ views, active, onPick, onNew }: Props) {
+export function DecisionList({ views, active, onPick, onNew, onDeleteAll }: Props) {
   const t = useT();
   const kind = useViewKind();
   const meta = useViewMeta();
@@ -109,6 +110,20 @@ export function DecisionList({ views, active, onPick, onNew }: Props) {
             <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
             {t('dmn.list.new')}
           </button>
+          {count > 0 && (
+            <button
+              type="button"
+              className="dm-menu-danger"
+              data-testid="dmn-delete-all"
+              onClick={() => {
+                onDeleteAll();
+                close();
+              }}
+            >
+              <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+              {t('dmn.list.deleteAll')}
+            </button>
+          )}
         </div>
       )}
     </Popover>

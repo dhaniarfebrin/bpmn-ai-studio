@@ -31,6 +31,8 @@ export function DmnHost() {
   const removed = useDmnStore((s) => s.removed);
   const pending = useDmnStore((s) => s.pendingImport);
   const offer = useDmnStore((s) => s.offer);
+  const confirmDelete = useDmnStore((s) => s.confirmDelete);
+  const decisionCount = useDmnStore((s) => s.count);
 
   useEffect(() => {
     useDmnStore.getState().reload();
@@ -49,6 +51,18 @@ export function DmnHost() {
   }, [removed]);
 
   const dismissNotice = () => useDmnStore.getState().setNotice(null);
+
+  const deleteAll = async () => {
+    const store = useDmnStore.getState();
+    store.setConfirmDelete(false);
+    const files = await import('./dmnFiles');
+    await files.deleteAllDecisions();
+    useDmnStore.getState().closeWorkspace();
+    useDmnStore.getState().setRemoved({
+      text: t('dmn.delete.undoText'),
+      undo: () => void files.undoAiChange(),
+    });
+  };
 
   return (
     <>
@@ -140,6 +154,29 @@ export function DmnHost() {
               onClick={() => void import('./dmnFiles').then((m) => m.confirmPendingImport())}
             >
               {t('dmn.replace.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={confirmDelete} onOpenChange={(next) => useDmnStore.getState().setConfirmDelete(next)}>
+        <DialogContent className="sm:max-w-md" data-testid="dmn-delete-dialog">
+          <DialogHeader>
+            <DialogTitle className="text-red-600">{t('dmn.delete.title')}</DialogTitle>
+            <DialogDescription>
+              {t(decisionCount === 1 ? 'dmn.delete.body.one' : 'dmn.delete.body', { n: decisionCount })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex justify-end gap-2 sm:justify-end">
+            <Button variant="outline" onClick={() => useDmnStore.getState().setConfirmDelete(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              className="bg-red-600 text-white hover:bg-red-700"
+              data-testid="dmn-delete-confirm"
+              onClick={() => void deleteAll()}
+            >
+              {t('dmn.delete.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

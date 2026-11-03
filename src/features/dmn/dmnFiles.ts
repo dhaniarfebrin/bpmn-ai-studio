@@ -8,7 +8,7 @@ import {
   type DmnElement,
 } from '@/lib/dmn/dmnModdle';
 import { looksLikeDmnXml, MAX_DMN_XML_CHARS } from '@/lib/dmn/dmnRecord';
-import { loadDmn, saveDmn, undoToDmnSnapshot } from '@/lib/dmn/dmnStorage';
+import { clearDmn, loadDmn, pushDmnSnapshot, saveDmn, undoToDmnSnapshot } from '@/lib/dmn/dmnStorage';
 import { applyDmnTarget, detectDmnTarget, withDmnTarget } from '@/lib/dmn/dmnTarget';
 import { diagramFileName, getActiveDiagramName } from '@/lib/workspace';
 import { useAppStore } from '@/store/useAppStore';
@@ -256,4 +256,16 @@ export async function undoAiChange(): Promise<void> {
   }
   store.reload();
   useDmnStore.setState((state) => ({ revision: state.revision + 1, focusId: null }));
+}
+
+// ---- delete all ---------------------------------------------------------------------------------
+
+/** Removes every decision. The document is kept as a snapshot first, so `undoAiChange` brings it back. */
+export async function deleteAllDecisions(): Promise<void> {
+  const store = useDmnStore.getState();
+  await store.api?.flush();
+  pushDmnSnapshot('delete');
+  clearDmn();
+  store.reload();
+  useDmnStore.setState((state) => ({ revision: state.revision + 1, focusId: null, changedRules: [], loadError: null }));
 }

@@ -301,6 +301,12 @@
   font-weight: 500;
   color: var(--accent);
 }
+.dm-menu button.dm-menu-danger {
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--danger, #dc2626);
+}
 .dm-issue {
   padding: 7px 8px;
   font-size: 13px;

@@ -153,7 +153,13 @@ export default function DmnWorkspace() {
           {hasDoc && (
             <>
               <div className="fl-sep" aria-hidden="true" />
-              <DecisionList views={views} active={active} onPick={(id) => api?.open(id)} onNew={newTable} />
+              <DecisionList
+                views={views}
+                active={active}
+                onPick={(id) => api?.open(id)}
+                onNew={newTable}
+                onDeleteAll={() => useDmnStore.getState().setConfirmDelete(true)}
+              />
             </>
           )}
         </Pill>

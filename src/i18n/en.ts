@@ -89,6 +89,8 @@ export const en = {
   'dialog.reset.body':
     'Are you sure you want to reset the canvas? All unsaved progress will be permanently lost, and the diagram will return to its default empty state.',
   'dialog.reset.confirm': 'Reset Diagram',
+  'dialog.reset.alsoDecisions': 'Also delete {n} decisions',
+  'dialog.reset.alsoDecisions.one': 'Also delete 1 decision',
 
   // workspace (diagrams) modal
   'workspace.title': 'Diagrams',
@@ -1113,6 +1115,12 @@ export const en = {
   'dmn.list.rules': '{n} rules',
   'dmn.list.rules.one': '1 rule',
   'dmn.list.new': 'New decision table',
+  'dmn.list.deleteAll': 'Delete all decisions',
+  'dmn.delete.title': 'Delete all decisions?',
+  'dmn.delete.body': 'This deletes all {n} decisions of this diagram. You can undo it right after.',
+  'dmn.delete.body.one': 'This deletes the 1 decision of this diagram. You can undo it right after.',
+  'dmn.delete.confirm': 'Delete',
+  'dmn.delete.undoText': 'Decisions deleted.',
   'dmn.newDecision.name': 'Decision {n}',
   'dmn.newDecision.failed': 'The decision table could not be added.',
   'dmn.empty.title': 'No decisions yet',

@@ -111,6 +111,33 @@ describe('replace decisions (D4)', () => {
   });
 });
 
+describe('delete all decisions', () => {
+  it('lists the item in the picker and asks before deleting', async () => {
+    await openWorkspace();
+    fireEvent.click(screen.getByTestId('dmn-picker'));
+    fireEvent.click(screen.getByTestId('dmn-delete-all'));
+    expect(useDmnStore.getState().confirmDelete).toBe(true);
+    const dialog = await screen.findByTestId('dmn-delete-dialog');
+    expect(loadDmn()?.xml).toBe(XML);
+    fireEvent.click(within(dialog).getByTestId('dmn-delete-confirm'));
+    await waitFor(() => expect(loadDmn()).toBeNull());
+    await waitFor(() => expect(useDmnStore.getState().workspaceOpen).toBe(false));
+    expect(useDmnStore.getState()).toMatchObject({ count: 0, confirmDelete: false });
+    expect(useDmnStore.getState().removed).not.toBeNull();
+    await act(async () => useDmnStore.getState().removed?.undo());
+    await waitFor(() => expect(loadDmn()?.xml).toBe(XML));
+  });
+
+  it('keeps the decisions on Cancel', async () => {
+    saveDmn(XML, 'none');
+    mount();
+    await act(async () => useDmnStore.getState().setConfirmDelete(true));
+    fireEvent.click(within(await screen.findByTestId('dmn-delete-dialog')).getByRole('button', { name: t('common.cancel') }));
+    expect(useDmnStore.getState().confirmDelete).toBe(false);
+    expect(loadDmn()?.xml).toBe(XML);
+  });
+});
+
 describe('the workspace', () => {
   it('shows an empty state with the ways to start while there are no decisions', async () => {
     mount();

@@ -62,6 +62,7 @@ export function BpmnCanvas() {
   const formWalkOpen = useFormsStore((state) => state.walkOpen);
   // The Decisions workspace: a mode of the canvas like the form workspace.
   const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
+  const dmnDecisionCount = useDmnStore((state) => state.count);
 
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
@@ -191,7 +192,8 @@ export function BpmnCanvas() {
     }
   };
 
-  const handleResetDiagram = useCallback(async () => {
+  const handleResetDiagram = useCallback(async (alsoDecisions: boolean) => {
+    if (alsoDecisions) await import('@/features/dmn/dmnFiles').then((m) => m.deleteAllDecisions());
     if (modelerRef.current) {
       try {
         clearRichGraph();
@@ -367,6 +369,7 @@ export function BpmnCanvas() {
       <ResetConfirmModal
         open={isResetModalOpen}
         onOpenChange={setIsResetModalOpen}
+        decisionCount={dmnDecisionCount}
         onConfirm={handleResetDiagram}
       />
 
