@@ -6,6 +6,18 @@ import { arrangedFlagKnown, clearArrangedByHand, markArrangedByHand, shapeBounds
 import { clearCanvasDraft, loadCanvasDraft, markProgrammaticCanvasXml } from '@/lib/canvasDraftStorage';
 import { healIfDiverged } from '../submit/healIfDiverged';
 import type { AppliedCanvas } from '../submit/types';
+import { recordDiagnostic } from '@/lib/diagnostics';
+import { useAppStore } from '@/store/useAppStore';
+import { t } from '@/i18n';
+
+const MODELER_POLL_MS = 50;
+// The modeler lives in a lazy chunk; a cold cache or dev server can take many seconds.
+const MODELER_WAIT_MS = 30_000;
+
+function reportBootFailure(reason: string) {
+  recordDiagnostic('error', 'Boot render failed', reason);
+  useAppStore.getState().setBpmnImportWarnings([t('canvas.renderFailed', { message: reason })]);
+}
 
 // Boot-time: render persisted richGraph into modeler once available.
 export function useBootRender(
@@ -18,19 +30,25 @@ export function useBootRender(
     let cancelled = false;
     const waitForModeler = async () => {
       // Modeler may not be ready on first tick.
-      for (let i = 0; i < 20 && !cancelled; i++) {
+      const deadline = Date.now() + MODELER_WAIT_MS;
+      while (!cancelled && Date.now() < deadline) {
         const modeler = getModeler();
         if (modeler) return modeler;
-        await new Promise((r) => setTimeout(r, 50));
+        await new Promise((r) => setTimeout(r, MODELER_POLL_MS));
       }
       return null;
     };
     const tryRender = async () => {
       // A StrictMode remount destroys the first modeler mid-import; retry on
       // whatever modeler is current instead of leaving an empty canvas.
+      let lastError = '';
       for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
         const modeler = await waitForModeler();
-        if (!modeler || cancelled) return;
+        if (cancelled) return;
+        if (!modeler) {
+          reportBootFailure('The canvas did not load in time.');
+          return;
+        }
         try {
           const draftXml = loadCanvasDraft(richGraph.meta.updatedAt);
           const flagKnown = arrangedFlagKnown();
@@ -66,9 +84,11 @@ export function useBootRender(
           return;
         } catch (err) {
           console.warn('Failed to render persisted RichGraph:', err);
+          lastError = err instanceof Error ? err.message : String(err);
           await new Promise((r) => setTimeout(r, 100));
         }
       }
+      if (!cancelled && lastError) reportBootFailure(lastError);
     };
     void tryRender();
     return () => {
