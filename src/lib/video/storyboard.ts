@@ -162,8 +162,19 @@ function chipsOf(el: El, tr: Tr): Chip[] {
 
 const FAIL_WORDS = /not passed|reject|fail|cancel|declin|denied|ditolak|gagal|tidak lulus|batal/i;
 
+const FAIL_DEFS = new Set(['error', 'escalation', 'cancel', 'terminate']);
+
+/** The event definition decides first (language-free); the name regex is only a fallback for plain ends. */
 const outcomeOf = (el: El): 'ok' | 'fail' =>
-  el.eventDefinition === 'terminate' || FAIL_WORDS.test(el.name ?? '') ? 'fail' : 'ok';
+  (el.eventDefinition && FAIL_DEFS.has(el.eventDefinition)) || FAIL_WORDS.test(el.name ?? '') ? 'fail' : 'ok';
+
+/** Name of a message peer (pool, participant or element); never the raw id. */
+export function peerName(ix: GraphIndex, id: string, tr: Tr): string {
+  const el = ix.els.get(id);
+  if (el) return nameOrType(el, tr);
+  const named = ix.nameOf(id);
+  return named && named !== id ? named : tr('video.peer.unnamed');
+}
 
 /** Outcome of the end element of a trace (used by the scenarios for the chip and the colour). */
 export const endOutcome = outcomeOf;
@@ -229,10 +240,10 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
   const msgsOf = (el: El) => ({
     msgOut: ix.msg
       .filter((m) => m.from === el.id)
-      .map((m) => ({ flowId: m.id, name: messageName(ix, m, tr), peer: ix.nameOf(m.to) })),
+      .map((m) => ({ flowId: m.id, name: messageName(ix, m, tr), peer: peerName(ix, m.to, tr) })),
     msgIn: ix.msg
       .filter((m) => m.to === el.id)
-      .map((m) => ({ flowId: m.id, name: messageName(ix, m, tr), peer: ix.nameOf(m.from) })),
+      .map((m) => ({ flowId: m.id, name: messageName(ix, m, tr), peer: peerName(ix, m.from, tr) })),
   });
 
   push('intro', 'intro', {
@@ -397,7 +408,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
 
     if (it.t === 'decision') {
       const chosen = it.branches.find((b) => b.flowId === it.chosen);
-      const pick = chosen?.label || chosen?.targetName || '';
+      const pick = chosen?.label || (chosen ? peerName(ix, chosen.targetId, tr) : '');
       const name = nameOrType(it.el, tr);
       push('decision', it.el.id, {
         elId: it.el.id,
@@ -409,7 +420,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
         branches: it.branches.map((b) => ({
           flowId: b.flowId,
           label: b.label,
-          targetName: b.targetName,
+          targetName: peerName(ix, b.targetId, tr),
         })),
         chosen: it.chosen,
         reasonText: tr(it.wait ? 'video.wait.reason' : 'video.decision.reason', { branch: pick }),
@@ -643,8 +654,8 @@ export function buildMessageScenes(flows: RichGraphFlow[], ctx: StoryCtx): Scene
   });
   for (const m of flows) {
     const name = messageName(ix, m, tr);
-    const from = ix.nameOf(m.from);
-    const to = ix.nameOf(m.to);
+    const from = peerName(ix, m.from, tr);
+    const to = peerName(ix, m.to, tr);
     scenes.push({
       ...EMPTY_BASE,
       walkedEl: [],

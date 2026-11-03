@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { importBpmnXml } from '../bpmnImport';
 import { FORM_POP_LAG, FORM_START, FORM_STEP, MAX_TRACKS } from './layout';
 import { buildScenarios } from './scenarios';
+import { endOutcome, peerName } from './storyboard';
+import type { GraphIndex } from './trace';
+import type { El } from './types';
 import { createFormSpec } from '../forms/formSpec';
 import { collectForm, onboarding, TODAY, trEn } from './testkit';
 
@@ -212,5 +215,30 @@ describe('card caps and cue timing', () => {
     )!;
     for (const scene of msg.scenes.filter((s) => s.kind === 'message'))
       expect(scene.cues.find((c) => c.d)?.t).toBe(0.6);
+  });
+});
+
+describe('end outcome and unnamed peers', () => {
+  const end = (name: string, eventDefinition?: string) => ({ type: 'bpmn:EndEvent', name, eventDefinition }) as unknown as El;
+
+  it('takes the outcome from the event definition, whatever the language', () => {
+    for (const d of ['error', 'escalation', 'cancel', 'terminate'])
+      expect(endOutcome(end('Selesai', d))).toBe('fail');
+    expect(endOutcome(end('完了', 'error'))).toBe('fail');
+  });
+
+  it('falls back to the name only for a plain end', () => {
+    expect(endOutcome(end('Rejected'))).toBe('fail');
+    expect(endOutcome(end('Done'))).toBe('ok');
+  });
+
+  it('never shows a raw id for an unnamed peer', () => {
+    const ix = {
+      els: new Map([['t1', { id: 't1', type: 'bpmn:Task', name: '' }]]),
+      nameOf: (id: string) => (id === 'p1' ? 'Customer' : id),
+    } as unknown as GraphIndex;
+    expect(peerName(ix, 'p1', trEn)).toBe('Customer');
+    expect(peerName(ix, 'pool_9', trEn)).toBe('another party');
+    expect(peerName(ix, 't1', trEn)).not.toContain('t1');
   });
 });

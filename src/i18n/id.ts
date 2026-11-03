@@ -1409,6 +1409,7 @@ export const id: Record<keyof typeof en, string> = {
   'video.exception.question': 'Bagaimana jika "{name}" terjadi saat "{host}"?',
   'video.exception.body': 'Ini menghentikan "{host}".',
   'video.msg.unnamed': 'sebuah pesan',
+  'video.peer.unnamed': 'pihak lain',
   'video.msg.unnamedFlow': 'Alur pesan {id}',
   'video.file.sample': 'dokumen.pdf',
   'video.yes': 'Ya',

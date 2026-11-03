@@ -1,4 +1,4 @@
-import { fitText, memo } from '@/lib/video/textFit';
+import { breakWord, fitText, memo } from '@/lib/video/textFit';
 import { FORM_START, FORM_STEP, MAX_BRANCHES, fitRows, visibleBranches } from '@/lib/video/layout';
 import type { Accent, FieldView, Scenario, Scene, Tr } from '@/lib/video/types';
 import type { Box, Geometry, Pt } from './geometry';
@@ -86,12 +86,16 @@ function measure(s: string, px: number, weight = 400): number {
 function wrapLinesRaw(s: string, maxW: number, px: number, weight = 400): string[] {
   const out: string[] = [];
   let line = '';
+  const m = (t: string) => measure(t, px, weight);
   for (const w of s.split(' ')) {
-    const t = line ? `${line} ${w}` : w;
-    if (measure(t, px, weight) > maxW && line) {
-      out.push(line);
-      line = w;
-    } else line = t;
+    const pieces = m(w) > maxW ? breakWord(w, maxW, m) : [w];
+    for (const piece of pieces) {
+      const t = line ? `${line} ${piece}` : piece;
+      if (m(t) > maxW && line) {
+        out.push(line);
+        line = piece;
+      } else line = t;
+    }
   }
   if (line) out.push(line);
   return out;
@@ -481,7 +485,9 @@ export function makeRenderer(input: RendererInput) {
     pill(ctx, ix + 82, CARD.y + 36, fit(sc.kindLabel, iw - 90, 19, 600), tc, ts, 19);
     const sub = sc.kind === 'intro' ? tr('video.r.roles', { n: lanes.length }) : (lanes.find((l) => l.id === sc.laneId)?.name ?? '');
     txt(ctx, fit(sub, iw - 90, 20), ix + 82, CARD.y + 90, { px: 20, c: T.muted });
-    const tl = wrapLines(sc.title, iw, 34, 700).slice(0, 2);
+    const tAll = wrapLines(sc.title, iw, 34, 700);
+    const tl = tAll.slice(0, 2);
+    if (tAll.length > 2) tl[1] = fit(`${tl[1]} ${tAll[2]}`, iw, 34, 700);
     tl.forEach((l, i) => txt(ctx, l, ix, CARD.y + 148 + i * 42, { px: 34, w: 700, c: T.ink }));
     let y = CARD.y + 148 + tl.length * 42 + 6;
     if (sc.chips.length && sc.kind !== 'intro') {
@@ -810,7 +816,12 @@ export function makeRenderer(input: RendererInput) {
   function drawCaption(sc: TimedScene, local: number) {
     const a = easeOut(seg(local, 0.4, 0.8)) * (1 - seg(local, sc.dur - 0.4, sc.dur - 0.05));
     if (a <= 0 || !sc.caption) return;
-    const lines = wrapLines(sc.caption, 1500, 30, 600).slice(0, 3);
+    const all = wrapLines(sc.caption, 1500, 30, 600);
+    const lines = all.slice(0, 3);
+    // Cut lines end in an ellipsis; the cut word is dropped from the reveal count below.
+    if (all.length > 3) lines[2] = fit(`${lines[2]} ${all[3]}`, 1500, 30, 600);
+    const words = lines.reduce((n, l) => n + l.split(' ').length, 0);
+    const step = Math.min(0.06, Math.max(0.015, (sc.dur - 1.6 - 0.5) / words));
     const lh = 44;
     const bw = Math.min(1500, Math.max(...lines.map((l) => measure(l, 30, 600)))) + 72;
     const bh = lines.length * lh + 28;
@@ -826,7 +837,7 @@ export function makeRenderer(input: RendererInput) {
     lines.forEach((l, li) => {
       let cx = x + 36;
       for (const w of l.split(' ')) {
-        const wa = easeOut(seg(local, 0.5 + wi * 0.06, 0.5 + wi * 0.06 + 0.3));
+        const wa = easeOut(seg(local, 0.5 + wi * step, 0.5 + wi * step + 0.3));
         const ww = txt(ctx, w, cx, y + 14 + lh * li + lh / 2, { px: 30, w: 600, c: T.ink, b: 'middle', alpha: wa });
         cx += ww + measure(' ', 30, 600);
         wi++;

@@ -11,6 +11,7 @@ import {
   emptyWalked,
   endOutcome,
   makeFormSampler,
+  peerName,
   walkedBefore,
   type FormSampler,
   type IntroInfo,
@@ -161,7 +162,7 @@ export function buildScenarios(
         branches: it.branches.map((b) => ({
           flowId: b.flowId,
           label: b.label,
-          targetName: b.targetName,
+          targetName: peerName(ix, b.targetId, tr),
         })),
         chosen: it.chosen,
       });
@@ -236,7 +237,7 @@ export function buildScenarios(
         const accent = ACCENT_OF[res.outcome];
         const id = `alt${++altN}`;
         const name = nameOrType(it.el, tr);
-        const branch = b.label || b.targetName;
+        const branch = b.label || peerName(ix, b.targetId, tr);
         const question = tr('video.alt.question', { name, branch });
         const walked = priorWalked(idx);
         walked.el.delete(it.el.id);

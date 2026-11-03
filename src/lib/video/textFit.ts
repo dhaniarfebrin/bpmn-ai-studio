@@ -26,3 +26,17 @@ export function memo<A extends unknown[], R>(key: (...a: A) => string, fn: (...a
     return v;
   };
 }
+
+/** Splits a word wider than `maxW` into pieces that each fit, by code point (never a surrogate pair). */
+export function breakWord(word: string, maxW: number, width: (s: string) => number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const ch of Array.from(word)) {
+    if (cur && width(cur + ch) > maxW) {
+      out.push(cur);
+      cur = ch;
+    } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}

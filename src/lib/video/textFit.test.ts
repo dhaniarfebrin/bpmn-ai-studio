@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fitText, memo } from './textFit';
+import { breakWord, fitText, memo } from './textFit';
 
 const w = (s: string) => Array.from(s).length * 10;
 
@@ -37,5 +37,20 @@ describe('memo', () => {
     const m = memo((s: string) => s, fn, 2);
     m('a'); m('b'); m('c'); m('a');
     expect(fn).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('breakWord', () => {
+  it('keeps every character, fits maxW and never splits a surrogate pair', () => {
+    const word = 'ab😀cd😀😀efghij'.repeat(3);
+    const parts = breakWord(word, 45, w);
+    expect(parts.join('')).toBe(word);
+    for (const p of parts) {
+      expect(w(p)).toBeLessThanOrEqual(45);
+      expect(p).not.toMatch(/^[\udc00-\udfff]|[\ud800-\udbff]$/);
+    }
+  });
+  it('returns a short word as it is', () => {
+    expect(breakWord('hi', 45, w)).toEqual(['hi']);
   });
 });

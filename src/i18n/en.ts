@@ -1394,6 +1394,7 @@ export const en = {
   'video.exception.question': 'What if "{name}" happens during "{host}"?',
   'video.exception.body': 'This interrupts "{host}".',
   'video.msg.unnamed': 'a message',
+  'video.peer.unnamed': 'another party',
   'video.msg.unnamedFlow': 'Message flow {id}',
   'video.file.sample': 'document.pdf',
   'video.yes': 'Yes',
