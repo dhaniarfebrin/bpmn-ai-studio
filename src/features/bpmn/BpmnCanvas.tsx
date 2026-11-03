@@ -6,6 +6,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearForms } from '@/lib/forms/formStorage';
 import { clearReqdoc } from '@/lib/reqdoc/reqdocStorage';
 import { clearArrangedByHand } from '@/lib/arrangedByHand';
 import { fitCanvas, refitIfCovered } from './canvasSync';
@@ -201,6 +202,9 @@ export function BpmnCanvas() {
         clearCanvasDraft();
         // The requirements document (id registry, edited sections, cover fields) belongs to the diagram being cleared.
         clearReqdoc();
+        // The forms follow the tasks of the diagram being cleared; the store mirrors the stored record.
+        clearForms();
+        useFormsStore.getState().reloadForms();
         clearArrangedByHand();
         forgetSavedDraft();
         resetEngineLossy();

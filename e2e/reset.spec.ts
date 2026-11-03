@@ -69,3 +69,24 @@ test('a manual edit keeps edit history', async ({ page }) => {
   );
   expect(history).toHaveLength(2);
 });
+
+test('reset drops the forms of the old diagram', async ({ page }) => {
+  await openApp(page);
+  await page.getByRole('button', { name: /^Leave request/ }).click();
+  await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Create forms' }).click();
+  await expect(page.getByTestId('review-pill')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('review-apply').click();
+  await page.getByTestId('form-done').click();
+  await expect(page.getByTestId('form-workspace')).toBeHidden();
+
+  const storedForms = () =>
+    page.evaluate(() => {
+      const raw = localStorage.getItem('bpmn-studio.forms.v1');
+      return raw ? Object.keys(JSON.parse(raw).forms ?? {}).length : 0;
+    });
+  expect(await storedForms()).toBeGreaterThan(0);
+
+  await resetDiagram(page);
+  await expect.poll(storedForms).toBe(0);
+});
