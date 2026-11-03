@@ -573,6 +573,8 @@ exports[`semantic validation characterization > pins issues for every selfcheck 
 
 exports[`semantic validation characterization > pins issues for fixture black-boxes-only.bpmn 1`] = `[]`;
 
+exports[`semantic validation characterization > pins issues for fixture business-rule.bpmn 1`] = `[]`;
+
 exports[`semantic validation characterization > pins issues for fixture coverage-valid.bpmn 1`] = `
 [
   {
@@ -585,7 +587,13 @@ exports[`semantic validation characterization > pins issues for fixture coverage
 ]
 `;
 
+exports[`semantic validation characterization > pins issues for fixture engine-lint-c7.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture engine-lint-c8.bpmn 1`] = `[]`;
+
 exports[`semantic validation characterization > pins issues for fixture event-subprocess.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture flow-label-far.bpmn 1`] = `[]`;
 
 exports[`semantic validation characterization > pins issues for fixture nested-boundary.bpmn 1`] = `[]`;
 
