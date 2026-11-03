@@ -14,6 +14,8 @@ async function renderFirstVideo(page: Page) {
 
   // The main scenario is ticked; AI is off, so the cost block says no tokens are used.
   await expect(page.getByTestId('video-cost')).toContainText('0 tokens, rendering runs in your browser');
+  // Sound effects sit under Advanced, which starts closed.
+  await dialog.getByText('Advanced', { exact: true }).click();
   await dialog.getByLabel('Sound effects').uncheck();
   await expect(dialog.getByTestId('video-render')).toBeEnabled();
   await dialog.getByTestId('video-render').click();
