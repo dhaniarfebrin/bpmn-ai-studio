@@ -2,7 +2,7 @@
 
 **Describe how work gets done in your own words, and get a clear process diagram back.**
 
-BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard BPMN process diagram. You then change it by chatting, ask questions about it, add the forms and decision tables behind its steps, and export it as a picture or a `.bpmn` file for other tools (Camunda, Signavio, bpmn.io). It runs in your browser with your own AI key; there is no account and no server of ours. English and Indonesian interface.
+BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard BPMN process diagram. You then change it by chatting, ask questions about it, add the forms and decision tables behind its steps, and export it as a picture, a `.bpmn` file for other tools (Camunda, Signavio, bpmn.io), a requirements document, or a video walkthrough that plays the process step by step. It runs in your browser with your own AI key; there is no account and no server of ours. English and Indonesian interface.
 
 ![A leave-request process with three lanes generated from one sentence, with the assistant's summary and its answer to "Who approves leave of more than 5 days?"](docs/screenshots/diagram-en.png)
 
@@ -13,7 +13,7 @@ BPMN AI Studio turns a plain description such as *"the employee submits a leave 
 1. **Connect an AI provider.** Settings (gear icon): pick a provider and paste your API key. DeepSeek is the default and the cheapest. Without a key you can still open the sample or a template.
 2. **Describe the process** in English or Indonesian, click an example, or attach a photo of a whiteboard sketch (providers with image support).
 3. **Refine it by chatting.** Ask for a change (*"Add a document check by HR before approval"*), ask a question (*"Who approves leave longer than 5 days?"*), select shapes on the canvas and say *"rename this"*, or drag things yourself. **Undo AI change** rolls an edit back.
-4. **Save or share it:** PNG, SVG, `.bpmn`, `.dmn`, or a JSON backup of the whole workspace.
+4. **Save or share it:** PNG, SVG, `.bpmn`, `.dmn`, a requirements document (PDF, Word, Markdown), MP4 walkthrough videos, or a JSON backup of the whole workspace.
 
 | Start screen with example prompts | Choosing an AI provider | Indonesian interface | Selected shapes as the context of a request |
 |---|---|---|---|
@@ -38,14 +38,15 @@ Screenshots come from `bun run screenshots` (mock model, no key); the chat answe
 - **Generate with AI** drafts forms for all User Tasks; the chat creates and edits forms too (drafts you review with **Apply** or **Discard**, changes applied at once), with **Undo last AI forms**.
 
 **Decisions (DMN)**
-- A **Decisions** workspace (dmn-js) for decision tables, expressions and the DRD; import and export `.dmn` (1.1 and 1.2 are converted to 1.3); FEEL and per-engine checks.
+- A **Decisions** workspace (dmn-js) for decision tables, expressions and the DRD; import and export `.dmn` (1.1 and 1.2 are converted to 1.3); FEEL and per-engine checks; **Delete all decisions** (with Undo) clears them in one step.
 - A Business Rule Task calls a decision from its **Decision** tab. The chat writes decision tables, rows and hit policies, including PRIORITY and OUTPUT ORDER output values, and can draw a process and its decisions in one request. Nothing is deployed.
 
 **Requirements document**
 - **Export → Requirements document…** builds a PRD or an SRS (English or Indonesian) from the diagram, its forms and its decisions, with a traceability matrix and open questions; download it as PDF (print), Word or Markdown. **Write with AI** drafts the narrative sections, which you apply or discard.
 
 **Video walkthrough**
-- **Export → Video walkthrough…** films the process as MP4 videos in your browser (Chrome, Edge or Firefox with WebCodecs): pick the main path, what-if alternatives, exceptions and the message exchange, with data captions, form fill-ins, optional sound effects and optional AI narration. It goes inside subprocesses, covers event subprocesses, link jumps, multi-instance tasks and compensation, checks linked decision tables with sample values, can add a requirements overview video, and plays a finished video in the form. The form shows a token and cost estimate before anything is sent.
+- **Export → Video walkthrough…** films the process as MP4 videos in your browser (Chrome, Edge or Firefox with WebCodecs): pick the main path, what-if alternatives, exceptions and the message exchange, with data captions, form fill-ins, optional sound effects and optional AI narration. It goes inside subprocesses, covers event subprocesses, link jumps, multi-instance tasks and compensation, checks linked decision tables with sample values, can add a requirements overview video, and plays a finished video in the form. Quality is one choice (Quick 720p, Sharp 1080p, Smooth 1080p/60 fps); two or more finished videos download as one zip. The form shows a token and cost estimate before anything is sent; without AI narration no request is made at all.
+- Limits: needs WebCodecs (the menu item is hidden otherwise); Firefox renders slower than real time and writes no AAC audio; a call activity stays one step; subprocesses deeper than two levels stay one step; decision-table sample values are made up from the table. Details in the [0.13.0 release notes](CHANGELOG.md).
 
 **Engines (Camunda 7 and 8)**
 - Pick None, Camunda 7 or Camunda 8 per diagram. The engine's Properties panel appears, empty required settings get placeholders so the file deploys, and **Engine checks** list problems with a **Show** button that opens the field. Checks never block an export.
@@ -56,7 +57,7 @@ Screenshots come from `bun run screenshots` (mock model, no key); the chat answe
 
 **Privacy and cost.** Diagrams, chat and settings stay in this browser. Prompts and diagram contents go straight from your browser to the provider you chose, never to us, so do not paste what you may not share with it. Your key stays in this browser (**Clear stored key** in Settings); use a key with a spending limit. A typical diagram costs a fraction of a cent with DeepSeek.
 
-*Ringkasan:* BPMN AI Studio mengubah penjelasan proses kerja dalam bahasa sehari-hari menjadi diagram BPMN, lengkap dengan form dan tabel keputusan. Tempel API key di Settings, ketik prosesnya, lalu minta perubahan lewat chat. Semua data tersimpan di browser Anda.
+*Ringkasan:* BPMN AI Studio mengubah penjelasan proses kerja dalam bahasa sehari-hari menjadi diagram BPMN, lengkap dengan form dan tabel keputusan. Dari diagram itu Anda bisa membuat dokumen kebutuhan (PRD/SRS) dan video walkthrough MP4 yang memutar prosesnya langkah demi langkah, langsung di browser. Tempel API key di Settings, ketik prosesnya, lalu minta perubahan lewat chat. Semua data tersimpan di browser Anda.
 
 ## Quick start
 
@@ -82,10 +83,10 @@ Tip: the pipeline needs a model with solid structured JSON output (GPT, Claude, 
 
 ```bash
 bun run lint
-bun run test                  # 16 selfcheck files + 3201 Vitest tests in 300 files
+bun run test                  # 16 selfcheck files + 3629 Vitest tests in 338 files
 bun run test:unit             # Vitest only
 bunx playwright install chromium   # once
-bun run e2e                   # 432 E2E tests in 68 spec files; production build, every viewport
+bun run e2e                   # 452 E2E tests in 70 spec files; production build, every viewport
 bun run e2e:quick             # fix rounds: skips the @viewport-matrix tests
 bunx playwright test --last-failed
 bun run screenshots           # rewrites docs/screenshots/*.png (mock LLM, own ports 5311 and 4511)
@@ -94,7 +95,7 @@ bun run validate:dmn <dir>    # FEEL, structure and per-engine checks on .dmn fi
 bun run eval:live             # real provider, needs a key; manual, never in CI
 ```
 
-- Counts come from `bunx vitest list src` and `bunx playwright test --list` at v0.11.0. E2E uses a deterministic mock LLM server and runs against a production build by default; details in [docs/INTERNALS.md](docs/INTERNALS.md#tests-and-fixtures).
+- Counts come from `bunx vitest list src` and `bunx playwright test --list` at v0.14.0. E2E uses a deterministic mock LLM server and runs against a production build by default; details in [docs/INTERNALS.md](docs/INTERNALS.md#tests-and-fixtures).
 - Live evaluation (setup, keys, suites, metrics): [eval/README.md](eval/README.md).
 - Camunda smoke deploys with Docker (7.22 and 8.8.5, not in CI): [scripts/smoke/README.md](scripts/smoke/README.md).
 - CI (`.github/workflows/ci.yml`) runs build and lint on `main` and pull requests; tests run before a release or in the manual **Full tests** workflow.
@@ -106,9 +107,11 @@ Static Vite site on Cloudflare Pages; the `release` branch is what testers see. 
 ## Project structure
 
 ```
-src/features/   bpmn (canvas, Properties panel, reveal), chat (assistant, submit pipeline), forms, dmn
+src/features/   bpmn (canvas, Properties panel, reveal), chat (assistant, submit pipeline), forms, dmn,
+                reqdoc (requirements document page), video (walkthrough dialog, canvas renderer, encoder)
 src/components/ top bar, settings, workspace, onboarding, shared dialogs
-src/lib/        providers, routing, RichGraph model, validators, layout, forms, dmn, engine checks, transports
+src/lib/        providers, routing, RichGraph model, validators, layout, forms, dmn, engine checks, transports,
+                reqdoc (document model and DOCX/Markdown renderers), video (scenario walker, storyboard, cost estimate)
 src/i18n/       English and Indonesian texts
 src/store/      Zustand store
 e2e/            Playwright specs and the mock LLM server
@@ -117,7 +120,7 @@ scripts/        selfchecks, validate-bpmn, validate-dmn, Camunda smoke
 docs/           internals, architecture, milestones, screenshots, archive
 ```
 
-Tech: React 19, Tailwind, Radix, Zustand, bpmn-js 18, dmn-js 18, Vercel AI SDK 6, Zod 4, Vite 8, TypeScript 6, Vitest 5, Playwright. Layout runs in a Web Worker on a vendored fork of `bpmn-auto-layout` 2.0.0-alpha.2 (`src/lib/layoutEngine/`).
+Tech: React 19, Tailwind, Radix, Zustand, bpmn-js 18, dmn-js 18, Vercel AI SDK 6, Zod 4, Vite 8, TypeScript 6, Vitest 5, Playwright, docx 9 (Word export), mediabunny 1 (in-browser MP4/WebM encoding). Layout runs in a Web Worker on a vendored fork of `bpmn-auto-layout` 2.0.0-alpha.2 (`src/lib/layoutEngine/`).
 
 ## Documentation
 
