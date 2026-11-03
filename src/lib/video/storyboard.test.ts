@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importBpmnXml } from '../bpmnImport';
+import { MAX_TRACKS } from './layout';
 import { buildScenarios } from './scenarios';
 import { collectForm, onboarding, TODAY, trEn } from './testkit';
 
@@ -134,5 +135,35 @@ describe('subprocess, link and multi-instance scenes', () => {
           for (const h of scene.hl) expect(ids.has(h), `${scene.id} ${h}`).toBe(true);
         }
     }
+  });
+});
+
+const gateway = (n: number) => {
+  const branches = Array.from({ length: n }, (_, i) => i + 1);
+  return `<?xml version="1.0"?><bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d" targetNamespace="x"><bpmn:process id="p"><bpmn:startEvent id="s"/><bpmn:parallelGateway id="g"/>${branches
+    .map((i) => `<bpmn:task id="t${i}" name="Task ${i}"/>`)
+    .join(
+      ''
+    )}<bpmn:parallelGateway id="j"/><bpmn:endEvent id="e"/><bpmn:sequenceFlow id="f0" sourceRef="s" targetRef="g"/>${branches
+    .map(
+      (i) =>
+        `<bpmn:sequenceFlow id="a${i}" sourceRef="g" targetRef="t${i}"/><bpmn:sequenceFlow id="b${i}" sourceRef="t${i}" targetRef="j"/>`
+    )
+    .join(
+      ''
+    )}<bpmn:sequenceFlow id="fe" sourceRef="j" targetRef="e"/></bpmn:process></bpmn:definitions>`;
+};
+
+describe('card caps and cue timing', () => {
+  it('shows at most the cap of tracks and counts what is shown in the subtitle, caption and dings', async () => {
+    const { graph } = await importBpmnXml(gateway(6), 'six.bpmn');
+    const scene = buildScenarios(graph, {}, {}, trEn, opts).scenarios[0].scenes.find(
+      (s) => s.kind === 'parallel'
+    )!;
+    expect(scene.tracks).toHaveLength(MAX_TRACKS);
+    expect(scene.moreTracks).toBe(2);
+    expect(scene.subtitle).toBe(`${MAX_TRACKS} paths run together`);
+    expect(scene.caption).toContain(`${MAX_TRACKS} tasks run at the same time`);
+    expect(scene.cues.filter((c) => c.kind === 'ding')).toHaveLength(MAX_TRACKS);
   });
 });

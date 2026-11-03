@@ -1,4 +1,5 @@
-import type { Accent, Scenario, Scene, Tr } from '@/lib/video/types';
+import { FORM_START, FORM_STEP, MAX_BRANCHES, fitRows, visibleBranches } from '@/lib/video/layout';
+import type { Accent, FieldView, Scenario, Scene, Tr } from '@/lib/video/types';
 import type { Box, Geometry, Pt } from './geometry';
 import { drawJumpArc, drawMultiBadge, drawSubCard, drawSubprocessFrame, type Kit } from './renderer.sub';
 
@@ -534,51 +535,71 @@ export function makeRenderer(input: RendererInput) {
       });
     } else if (sc.kind === 'form') {
       const fields = sc.formFields ?? [];
-      let fy = by + 4;
-      let i = 0;
-      while (i < fields.length) {
-        const f = fields[i];
+      // two short fields share a row; the rows get the height that is left, else the last ones are left out
+      const rows: { f: FieldView; nxt?: FieldView; i: number }[] = [];
+      for (let i = 0; i < fields.length; ) {
         const nxt = fields[i + 1];
-        const pair = f.kind !== 'textarea' && !!nxt && nxt.kind !== 'textarea';
-        const colW = pair ? (iw - 16) / 2 : iw;
-        fieldBlock(f, ix, fy, colW, L, 0.9 + i * 0.65, accent);
-        if (pair) fieldBlock(nxt, ix + colW + 16, fy, colW, L, 0.9 + (i + 1) * 0.65, accent);
-        fy += 108;
+        const pair = fields[i].kind !== 'textarea' && !!nxt && nxt.kind !== 'textarea';
+        rows.push({ f: fields[i], nxt: pair ? nxt : undefined, i });
         i += pair ? 2 : 1;
       }
-      if ((sc.moreFields ?? 0) > 0) {
-        const al = easeOut(seg(L, 0.9 + fields.length * 0.65, 1.4 + fields.length * 0.65));
+      const lay = fitRows(rows.length, CARD.y + CARD.h - pad + 10 - (by + 4), 108, 94, 44, (sc.moreFields ?? 0) > 0);
+      let fy = by + 4;
+      for (const r of rows.slice(0, lay.rows)) {
+        const colW = r.nxt ? (iw - 16) / 2 : iw;
+        fieldBlock(r.f, ix, fy, colW, L, FORM_START + r.i * FORM_STEP, accent);
+        if (r.nxt) fieldBlock(r.nxt, ix + colW + 16, fy, colW, L, FORM_START + (r.i + 1) * FORM_STEP, accent);
+        fy += lay.pitch;
+      }
+      const shownFields = rows.slice(0, lay.rows).reduce((n, r) => n + (r.nxt ? 2 : 1), 0);
+      const moreFields = (sc.moreFields ?? 0) + fields.length - shownFields;
+      if (moreFields > 0) {
+        const al = easeOut(seg(L, FORM_START + fields.length * FORM_STEP, FORM_START + 0.5 + fields.length * FORM_STEP));
         ctx.save();
         ctx.globalAlpha *= al;
-        pill(ctx, ix, fy + 2, tr('video.r.moreFields', { n: sc.moreFields ?? 0 }), T.muted, '#E2E8F0', 18);
+        pill(ctx, ix, fy + 2, tr('video.r.moreFields', { n: moreFields }), T.muted, '#E2E8F0', 18);
         ctx.restore();
       }
     } else if (sc.kind === 'decision') {
-      const ch = 112;
-      const list = (sc.branches ?? []).slice(0, 4);
+      const reason = wrapLines(sc.reasonText ?? '', iw, 22).slice(0, 3);
+      const all = sc.branches ?? [];
+      // the card has room for what is left under the title; the chosen branch is always one of the rows
+      const capped = visibleBranches(all, sc.chosen, MAX_BRANCHES);
+      const top = by + 40;
+      const lay = fitRows(capped.length, CARD.y + CARD.h - pad + 10 - top - (reason.length ? 26 + reason.length * 30 : 0), 126, 96, 40);
+      const list = visibleBranches(capped, sc.chosen, lay.rows);
+      const ch = lay.pitch - 14;
+      const squeeze = clamp01((ch - 78) / 34) * 8;
       txt(ctx, tr('video.r.branches'), ix, by + 20, { px: 19, w: 600, c: T.muted, alpha: easeOut(seg(L, 0.5, 0.9)) });
       const reveal = easeOut(seg(L, 2.1, 2.6));
       list.forEach((b, i) => {
         const al = easeOut(seg(L, 0.8 + i * 0.2, 1.2 + i * 0.2));
         if (al <= 0) return;
-        const yy = by + 40 + i * (ch + 14) + (1 - al) * 14;
+        const yy = top + i * lay.pitch + (1 - al) * 14;
         const chosen = b.flowId === sc.chosen;
         ctx.save();
         ctx.globalAlpha *= al * (chosen ? 1 : lerp(1, 0.38, reveal));
         const hot = chosen && reveal > 0;
         ctx.fillStyle = hot ? SOFT[sc.accent] : '#F8FAFC'; rr(ctx, ix, yy, iw, ch, 18); ctx.fill();
         ctx.strokeStyle = hot ? accent : T.line; ctx.lineWidth = hot ? 4 : 2; ctx.stroke();
-        pill(ctx, ix + 20, yy + 16, fit(b.label || tr('video.r.branch'), iw - 140, 21, 600), hot ? accent : T.primary, hot ? '#fff' : T.primarySoft, 21);
-        txt(ctx, fit(tr('video.r.toTarget', { name: b.targetName }), iw - 120, 25, 600), ix + 20, yy + 80, { px: 25, w: 600, c: T.ink, b: 'middle' });
+        pill(ctx, ix + 20, yy + 8 + squeeze, fit(b.label || tr('video.r.branch'), iw - 140, 21, 600), hot ? accent : T.primary, hot ? '#fff' : T.primarySoft, 21);
+        txt(ctx, fit(tr('video.r.toTarget', { name: b.targetName }), iw - 120, 25, 600), ix + 20, yy + ch - 24 - squeeze, { px: 25, w: 600, c: T.ink, b: 'middle' });
         if (hot) {
           ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(ix + iw - 44, yy + ch / 2, 21 * easeOutBack(reveal), 0, Math.PI * 2); ctx.fill();
           glyph(ctx, 'check', ix + iw - 44, yy + ch / 2, 29 * reveal, '#fff');
         }
         ctx.restore();
       });
-      const by2 = by + 40 + list.length * (ch + 14) + 26;
-      wrapLines(sc.reasonText ?? '', iw, 22).slice(0, 3).forEach((l, i) =>
-        txt(ctx, l, ix, by2 + i * 30, { px: 22, w: 500, c: T.ink2, alpha: easeOut(seg(L, 2.7, 3.2)) }));
+      let by2 = top + list.length * lay.pitch + 26;
+      const moreBranches = all.length - list.length;
+      if (moreBranches > 0) {
+        ctx.save();
+        ctx.globalAlpha *= easeOut(seg(L, 0.8 + list.length * 0.2, 1.3 + list.length * 0.2));
+        pill(ctx, ix, by2 - 22, tr('video.r.more', { n: moreBranches }), T.muted, '#E2E8F0', 18);
+        ctx.restore();
+        by2 += 40;
+      }
+      reason.forEach((l, i) => txt(ctx, l, ix, by2 + i * 30, { px: 22, w: 500, c: T.ink2, alpha: easeOut(seg(L, 2.7, 3.2)) }));
     } else if (sc.kind === 'auto' || sc.kind === 'exception') {
       const p = easeInOut(seg(L, 1.0, 2.2));
       wrapLines(sc.subtitle ?? '', iw, 22).slice(0, 2).forEach((l, i) =>
@@ -613,32 +634,47 @@ export function makeRenderer(input: RendererInput) {
         ctx.restore();
       }
     } else if (sc.kind === 'parallel') {
-      const tracks = (sc.tracks ?? []).slice(0, 4);
-      const rowH = 128;
+      const all = sc.tracks ?? [];
+      const start = by + 6;
+      // the rows share the height under the title; what does not fit is told as "+n more", above the join pill
+      const lay = fitRows(all.length, CARD.y + CARD.h - pad + 10 - start - 62, 138, 96, 40, (sc.moreTracks ?? 0) > 0);
+      const tracks = all.slice(0, lay.rows);
+      const rowH = lay.pitch - 10;
+      const tight = clamp01((rowH - 86) / 42);
       tracks.forEach((t, i) => {
         const al = easeOut(seg(L, 0.7 + i * 0.15, 1.1 + i * 0.15));
         if (al <= 0) return;
-        const yy = by + 6 + i * (rowH + 10) + (1 - al) * 12;
+        const yy = start + i * lay.pitch + (1 - al) * 12;
         const p = easeInOut(seg(L, t.at, t.at + t.dur));
+        const barY = yy + rowH - 14 - tight * 20;
         ctx.save();
         ctx.globalAlpha *= al; rr(ctx, ix, yy, iw, rowH, 16); ctx.fillStyle = '#F8FAFC'; ctx.fill();
         ctx.strokeStyle = p >= 1 ? T.ok : T.line; ctx.lineWidth = 2; ctx.stroke();
-        pill(ctx, ix + 16, yy + 14, fit(t.laneName || tr('video.r.branch'), iw - 60, 18, 600), accent, SOFT[sc.accent], 18);
-        txt(ctx, fit(t.names.join('  >  '), iw - 100, 21, 600), ix + 16, yy + 70, { px: 21, w: 600, c: T.ink, b: 'middle' });
-        rr(ctx, ix + 16, yy + 94, iw - 90, 12, 6); ctx.fillStyle = '#E2E8F0'; ctx.fill();
-        rr(ctx, ix + 16, yy + 94, Math.max(12, (iw - 90) * p), 12, 6); ctx.fillStyle = p >= 1 ? T.ok : accent; ctx.fill();
+        pill(ctx, ix + 16, yy + 8 + tight * 6, fit(t.laneName || tr('video.r.branch'), iw - 60, 18, 600), accent, SOFT[sc.accent], 18);
+        txt(ctx, fit(t.names.join('  >  '), iw - 100, 21, 600), ix + 16, yy + 57 + (rowH - 86) / 3, { px: 21, w: 600, c: T.ink, b: 'middle' });
+        rr(ctx, ix + 16, barY, iw - 90, 12, 6); ctx.fillStyle = '#E2E8F0'; ctx.fill();
+        rr(ctx, ix + 16, barY, Math.max(12, (iw - 90) * p), 12, 6); ctx.fillStyle = p >= 1 ? T.ok : accent; ctx.fill();
         if (p >= 1) {
           const s = easeOutBack(seg(L, t.at + t.dur, t.at + t.dur + 0.3));
-          ctx.fillStyle = T.ok; ctx.beginPath(); ctx.arc(ix + iw - 32, yy + 100, 16 * s, 0, Math.PI * 2); ctx.fill();
-          glyph(ctx, 'check', ix + iw - 32, yy + 100, 22 * s, '#fff');
+          ctx.fillStyle = T.ok; ctx.beginPath(); ctx.arc(ix + iw - 32, yy + rowH - 28, 16 * s, 0, Math.PI * 2); ctx.fill();
+          glyph(ctx, 'check', ix + iw - 32, yy + rowH - 28, 22 * s, '#fff');
         }
         ctx.restore();
       });
+      let endY = start + tracks.length * lay.pitch;
+      const moreTracks = all.length - tracks.length + (sc.moreTracks ?? 0);
+      if (moreTracks > 0) {
+        ctx.save();
+        ctx.globalAlpha *= easeOut(seg(L, 0.7 + tracks.length * 0.15, 1.2 + tracks.length * 0.15));
+        pill(ctx, ix, endY - 4, tr('video.r.more', { n: moreTracks }), T.muted, '#E2E8F0', 18);
+        ctx.restore();
+        endY += 40;
+      }
       const allDone = Math.max(0, ...tracks.map((t) => t.at + t.dur));
       const ja = easeOutBack(seg(L, allDone + 0.2, allDone + 0.7));
       if (ja > 0) {
         ctx.save();
-        ctx.translate(ix + iw / 2, by + 6 + tracks.length * (rowH + 10) + 36); ctx.scale(ja, ja);
+        ctx.translate(ix + iw / 2, endY + 36); ctx.scale(ja, ja);
         rr(ctx, -210, -26, 420, 52, 26); ctx.fillStyle = T.okSoft; ctx.fill();
         txt(ctx, fit(tr('video.r.allDone'), 380, 22, 700), 0, 1, { px: 22, w: 700, c: T.ok, a: 'center', b: 'middle' });
         ctx.restore();

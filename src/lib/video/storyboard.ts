@@ -14,6 +14,7 @@ import {
   timerPhrase,
   timerWords,
 } from './notation';
+import { MAX_TRACKS } from './layout';
 import { flowsOf, idsOf, type GraphIndex, type Item } from './trace';
 import type {
   Accent,
@@ -430,7 +431,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
     }
 
     if (it.t === 'parallel') {
-      const tracks = it.branches
+      const allTracks = it.branches
         .filter((b) => b.items.length > 0)
         .map((b, i) => ({
           laneName: lane(b.items[0].el.laneId),
@@ -438,6 +439,8 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
           at: 0.9 + i * 0.15,
           dur: 1.2 + b.items.length * 1.1,
         }));
+      // the card shows MAX_TRACKS rows; the subtitle, caption and dings count what is shown
+      const tracks = allTracks.slice(0, MAX_TRACKS);
       const hl = idsOf(it);
       const flows = [
         ...it.via.map((id) => ({ id, delay: 0 })),
@@ -461,6 +464,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
         subtitle: tr('video.parallel.sub', { n: tracks.length }),
         kindLabel: tr('video.kind.parallel'),
         tracks,
+        moreTracks: allTracks.length - tracks.length,
         dur: Math.max(8, lastEnd + 2.2),
         caption: tr('video.cap.parallel', { n: tracks.length, lanes: lanesText }),
         cues: [

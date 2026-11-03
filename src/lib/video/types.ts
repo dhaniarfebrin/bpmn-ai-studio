@@ -116,6 +116,8 @@ export interface Scene {
   chosen?: string;
   reasonText?: string;
   tracks?: TrackView[];
+  /** Tracks of the group the card has no room for (shown as "+n more"). */
+  moreTracks?: number;
   mergeMode?: 'rejoin' | 'loopback';
   targetName?: string;
   outcome?: 'ok' | 'fail';
