@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ChevronDown,
+  Clapperboard,
   Download,
   FileCode2,
   FileImage,
@@ -21,6 +22,7 @@ import { useDmnStore } from '@/features/dmn/dmnStore';
 import { openFormsWorkspace } from '@/features/forms/formsEntry';
 import { useFormsStore } from '@/features/forms/formsStore';
 import { useReqdocStore } from '@/features/reqdoc/reqdocStore';
+import { useVideoStore } from '@/features/video/videoStore';
 import { useTaskRows } from '@/features/forms/taskRows';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
@@ -171,7 +173,16 @@ function ExportMenu() {
       run: () => useReqdocStore.getState().openWorkspace(),
       disabled: !hasDiagram,
     },
-  ];
+    {
+      label: t('video.export'),
+      icon: Clapperboard,
+      // The dialog, the scenario builder and the encoder load when it opens or renders, not with the top bar.
+      run: () => useVideoStore.getState().openDialog(),
+      disabled: !hasDiagram,
+      // No WebCodecs, no video: the item is not offered at all.
+      hidden: typeof VideoEncoder === 'undefined',
+    },
+  ].filter((item) => !('hidden' in item && item.hidden));
 
   return (
     <div ref={rootRef} className="relative">
