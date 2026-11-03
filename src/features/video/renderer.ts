@@ -1,3 +1,4 @@
+import { fitText, memo } from '@/lib/video/textFit';
 import { FORM_START, FORM_STEP, MAX_BRANCHES, fitRows, visibleBranches } from '@/lib/video/layout';
 import type { Accent, FieldView, Scenario, Scene, Tr } from '@/lib/video/types';
 import type { Box, Geometry, Pt } from './geometry';
@@ -72,12 +73,17 @@ function txt(c: Ctx, s: string, x: number, y: number, o: TxtOpt = {}): number {
 }
 
 let measureCtx: Ctx | null = null;
+let measureFont = '';
 function measure(s: string, px: number, weight = 400): number {
   measureCtx ??= document.createElement('canvas').getContext('2d')!;
-  measureCtx.font = `${weight} ${px}px ${FONT}`;
+  const font = `${weight} ${px}px ${FONT}`;
+  if (font !== measureFont) {
+    measureCtx.font = font;
+    measureFont = font;
+  }
   return measureCtx.measureText(s).width;
 }
-function wrapLines(s: string, maxW: number, px: number, weight = 400): string[] {
+function wrapLinesRaw(s: string, maxW: number, px: number, weight = 400): string[] {
   const out: string[] = [];
   let line = '';
   for (const w of s.split(' ')) {
@@ -90,11 +96,17 @@ function wrapLines(s: string, maxW: number, px: number, weight = 400): string[] 
   if (line) out.push(line);
   return out;
 }
-const fit = (s: string, maxW: number, px: number, weight = 400): string => {
-  let out = s;
-  while (out.length > 3 && measure(out, px, weight) > maxW) out = out.slice(0, -2);
-  return out === s ? s : `${out}…`;
-};
+const wrapMemo = memo(
+  (s: string, maxW: number, px: number, weight: number) => `${px}|${weight}|${maxW}|${s}`,
+  wrapLinesRaw
+);
+/** Callers only slice and iterate the result, so the cached array is shared. */
+const wrapLines = (s: string, maxW: number, px: number, weight = 400): string[] => wrapMemo(s, maxW, px, weight);
+const fitMemo = memo(
+  (s: string, maxW: number, px: number, weight: number) => `${px}|${weight}|${maxW}|${s}`,
+  (s: string, maxW: number, px: number, weight: number) => fitText(s, maxW, (t) => measure(t, px, weight))
+);
+const fit = (s: string, maxW: number, px: number, weight = 400): string => fitMemo(s, maxW, px, weight);
 const typed = (s: string, t: number, a: number, b: number) => s.slice(0, Math.floor(s.length * seg(t, a, b)));
 const initial = (s: string) => (s.trim()[0] ?? '?').toUpperCase();
 
@@ -259,7 +271,7 @@ export function makeRenderer(input: RendererInput) {
     const kk = easeInOut(seg(local, 0, 1.1));
     const cam = { cx: lerp(from.cx, to.cx, kk), cy: lerp(from.cy, to.cy, kk), s: lerp(from.s, to.s, kk) };
     ctx.save();
-    ctx.shadowColor = T.shadow; ctx.shadowBlur = 36; ctx.shadowOffsetY = 14; ctx.fillStyle = T.surface;
+    ctx.shadowColor = T.shadow; ctx.shadowBlur = 36 * k; ctx.shadowOffsetY = 14 * k; ctx.fillStyle = T.surface;
     rr(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 28); ctx.fill();
     ctx.restore();
     ctx.save();
@@ -324,7 +336,7 @@ export function makeRenderer(input: RendererInput) {
       if (p > 0 && p < 1) tokens.push(pointAt(pts, p));
     }
     // the subprocess this scene sits in, the multi-instance badge and the link arc
-    const kit = subKit();
+    const kit = subKit;
     const frameBox = sc.frameId ? geo.boxes[sc.frameId] : undefined;
     if (frameBox && sc.frameName)
       drawSubprocessFrame(kit, frameBox, sc.kind === 'enter' || sc.kind === 'leave' ? sc.frameName : tr('video.r.inside', { name: sc.frameName }), px, accent, local);
@@ -379,7 +391,7 @@ export function makeRenderer(input: RendererInput) {
       ctx.font = `600 22px ${FONT}`;
       const w = ctx.measureText(label).width + 62;
       ctx.globalAlpha = easeOut(seg(local, 0.2, 0.6));
-      ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.shadowColor = T.shadow; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.shadowColor = T.shadow; ctx.shadowBlur = 14 * k; ctx.shadowOffsetY = 4 * k;
       rr(ctx, PANEL.x + 20, PANEL.y + 20, w, 48, 24); ctx.fill();
       ctx.shadowColor = 'transparent'; ctx.fillStyle = accent;
       ctx.beginPath(); ctx.arc(PANEL.x + 46, PANEL.y + 44, 16, 0, Math.PI * 2); ctx.fill();
@@ -389,11 +401,11 @@ export function makeRenderer(input: RendererInput) {
     }
   }
 
-  const subKit = (): Kit => ({
-    c: ctx, tr,
+  const subKit: Kit = {
+    c: ctx, tr, k,
     colors: { ink: T.ink, ink2: T.ink2, muted: T.muted, line: T.line, ok: T.ok, okSoft: T.okSoft, warn: T.warn, warnSoft: T.warnSoft, fail: T.fail },
     rr, txt, fit, wrapLines, measure, seg, easeOut, easeOutBack, easeInOut,
-  });
+  };
 
   function pill(c: Ctx, x: number, y: number, label: string, color: string, soft: string, px = 20) {
     const w = measure(label, px, 600) + 26;
@@ -416,7 +428,7 @@ export function makeRenderer(input: RendererInput) {
     if (g.kind === 'boolean') {
       const on = easeInOut(seg(local, start + 0.45, start + 0.75));
       rr(ctx, x, fy + 36, 64, 36, 18); ctx.fillStyle = on > 0.5 && yes ? T.ok : '#CBD5E1'; ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 18 + on * 28, fy + 54, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 18 + (yes ? on : 0) * 28, fy + 54, 13, 0, Math.PI * 2); ctx.fill();
       txt(ctx, fit(g.label, w - 140, 21, 600), x + 78, fy + 55, { px: 21, w: 600, c: T.ink, b: 'middle' });
       txt(ctx, on > 0.5 ? g.value : tr('video.no'), x + w, fy + 55, { px: 20, w: 700, c: on > 0.5 && yes ? T.ok : T.muted, a: 'right', b: 'middle' });
     } else {
@@ -456,7 +468,7 @@ export function makeRenderer(input: RendererInput) {
     ctx.save();
     ctx.translate((1 - a) * 46, 0);
     ctx.globalAlpha = a;
-    ctx.shadowColor = T.shadow; ctx.shadowBlur = 36; ctx.shadowOffsetY = 14; ctx.fillStyle = T.surface;
+    ctx.shadowColor = T.shadow; ctx.shadowBlur = 36 * k; ctx.shadowOffsetY = 14 * k; ctx.fillStyle = T.surface;
     rr(ctx, CARD.x, CARD.y, CARD.w, CARD.h, 28); ctx.fill();
     ctx.shadowColor = 'transparent';
     const pad = 40;
@@ -479,12 +491,20 @@ export function makeRenderer(input: RendererInput) {
         const al = easeOut(seg(local, 0.5 + i * 0.12, 0.9 + i * 0.12));
         const lab = `${c.k}: ${c.v}`;
         const w = measure(lab, 17, 600) + 24;
-        if (cx + w > ix + iw) return;
+        let shown = lab;
+        let cw = w;
+        const room = ix + iw - cx;
+        if (w > room) {
+          // a chip that does not fit is shortened while it still has room, never dropped for a long value
+          if (room < 90) return;
+          shown = fit(lab, room - 24, 17, 600);
+          cw = measure(shown, 17, 600) + 24;
+        }
         ctx.save();
-        ctx.globalAlpha *= al; ctx.fillStyle = '#F1F5F9'; rr(ctx, cx, base, w, 32, 16); ctx.fill();
-        txt(ctx, lab, cx + 12, base + 17, { px: 17, w: 600, c: T.ink2, b: 'middle' });
+        ctx.globalAlpha *= al; ctx.fillStyle = '#F1F5F9'; rr(ctx, cx, base, cw, 32, 16); ctx.fill();
+        txt(ctx, shown, cx + 12, base + 17, { px: 17, w: 600, c: T.ink2, b: 'middle' });
         ctx.restore();
-        cx += w + 8;
+        cx += cw + 8;
       });
       y += 44;
     }
@@ -495,24 +515,62 @@ export function makeRenderer(input: RendererInput) {
     if (sc.kind === 'intro') {
       wrapLines(sc.description ?? '', iw, 23).slice(0, 3).forEach((l, i) =>
         txt(ctx, l, ix, by + 26 + i * 33, { px: 23, c: T.ink2, alpha: easeOut(seg(L, 0.5 + i * 0.1, 1.0 + i * 0.1)) }));
-      let cx = ix;
-      let cy = by + 150;
+      const cy = by + 150;
       if (lanes.length > 0) txt(ctx, tr('video.r.rolesTitle'), ix, cy - 14, { px: 19, w: 600, c: T.muted });
-      lanes.slice(0, 10).forEach((l, i) => {
-        const s = easeOutBack(seg(L, 1.0 + i * 0.2, 1.4 + i * 0.2));
-        if (s <= 0) return;
+      // roles are placed first; the ones that would run into the outcome box (or the card bottom) become "+n"
+      const limitY = (sc.outcomeText ? CARD.y + CARD.h - 130 : CARD.y + CARD.h - pad + 10) - 8;
+      const pills: { name: string; w: number; x: number; y: number; i: number }[] = [];
+      let px0 = ix;
+      let py0 = cy;
+      const place = (name: string, w: number, i: number) => {
+        if (px0 + w > ix + iw && px0 > ix) { px0 = ix; py0 += 70; }
+        const p = { name, w, x: px0, y: py0, i };
+        px0 += w + 12;
+        return p;
+      };
+      for (const [i, l] of lanes.entries()) {
         const name = fit(l.name || '·', iw - 80, 21, 600);
-        const w = measure(name, 21, 600) + 76;
-        if (cx + w > ix + iw) { cx = ix; cy += 70; }
+        const p = place(name, measure(name, 21, 600) + 76, i);
+        if (p.y + 84 > limitY) break;
+        pills.push(p);
+      }
+      let hidden = lanes.length - pills.length;
+      let more: (typeof pills)[number] | null = null;
+      if (hidden > 0) {
+        // the "+n" pill needs a slot too: drop trailing role pills until it fits
+        for (;;) {
+          const moreLabel = tr('video.r.more', { n: hidden });
+          const last = pills[pills.length - 1];
+          px0 = last ? last.x + last.w + 12 : ix;
+          py0 = last ? last.y : cy;
+          more = place(moreLabel, measure(moreLabel, 21, 600) + 40, -1);
+          if (more.y + 84 <= limitY || pills.length === 0) break;
+          pills.pop();
+          hidden++;
+        }
+      }
+      for (const p of pills) {
+        const s = easeOutBack(seg(L, 1.0 + p.i * 0.2, 1.4 + p.i * 0.2));
+        if (s <= 0) continue;
         ctx.save();
-        ctx.translate(cx + w / 2, cy + 42); ctx.scale(s, s);
-        ctx.fillStyle = SOFT[sc.accent]; rr(ctx, -w / 2, -26, w, 52, 26); ctx.fill();
-        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-w / 2 + 28, 0, 18, 0, Math.PI * 2); ctx.fill();
-        txt(ctx, initial(name), -w / 2 + 28, 1, { px: 18, w: 700, c: '#fff', a: 'center', b: 'middle' });
-        txt(ctx, name, -w / 2 + 54, 1, { px: 21, w: 600, c: accent, b: 'middle' });
+        ctx.translate(p.x + p.w / 2, p.y + 42); ctx.scale(s, s);
+        ctx.fillStyle = SOFT[sc.accent]; rr(ctx, -p.w / 2, -26, p.w, 52, 26); ctx.fill();
+        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(-p.w / 2 + 28, 0, 18, 0, Math.PI * 2); ctx.fill();
+        txt(ctx, initial(p.name), -p.w / 2 + 28, 1, { px: 18, w: 700, c: '#fff', a: 'center', b: 'middle' });
+        txt(ctx, p.name, -p.w / 2 + 54, 1, { px: 21, w: 600, c: accent, b: 'middle' });
         ctx.restore();
-        cx += w + 12;
-      });
+      }
+      if (more) {
+        const m = more;
+        const s = easeOutBack(seg(L, 1.0 + pills.length * 0.2, 1.4 + pills.length * 0.2));
+        if (s > 0) {
+          ctx.save();
+          ctx.translate(m.x + m.w / 2, m.y + 42); ctx.scale(s, s);
+          ctx.fillStyle = '#E2E8F0'; rr(ctx, -m.w / 2, -26, m.w, 52, 26); ctx.fill();
+          txt(ctx, m.name, 0, 1, { px: 21, w: 600, c: T.muted, a: 'center', b: 'middle' });
+          ctx.restore();
+        }
+      }
       if (sc.outcomeText) {
         const oy = CARD.y + CARD.h - 130;
         const al = easeOut(seg(L, 2.0, 2.6));
@@ -690,7 +748,7 @@ export function makeRenderer(input: RendererInput) {
         txt(ctx, fit(`${sc.mergeMode === 'loopback' ? '↺' : '→'}  ${sc.targetName ?? ''}`, 460, 26, 700), 0, 1, { px: 26, w: 700, c: accent, a: 'center', b: 'middle' });
         ctx.restore();
       }
-    } else if (drawSubCard(subKit(), sc, ix, by, iw, accent, SOFT[sc.accent], L)) {
+    } else if (drawSubCard(subKit, sc, ix, by, iw, accent, SOFT[sc.accent], L, CARD.y + CARD.h - pad + 10)) {
       // enter, leave and jump are drawn in renderer.sub.ts
     } else if (sc.kind === 'end') {
       const al = easeOut(seg(L, 0.6, 1.1));
@@ -712,8 +770,10 @@ export function makeRenderer(input: RendererInput) {
   function topBar(sc: TimedScene, local: number) {
     ctx.fillStyle = T.primary; rr(ctx, 64, 40, 44, 44, 12); ctx.fill();
     glyph(ctx, 'decision', 86, 62, 30, '#fff');
-    txt(ctx, fit(processName, 560, 30, 700), 124, 63, { px: 30, w: 700, c: T.ink, b: 'middle' });
-    const label = fit(scenario.group === 'main' ? tr('video.scenario.main') : (scenario.question ?? scenario.title), 760, 21, 700);
+    const name = fit(processName, 560, 30, 700);
+    txt(ctx, name, 124, 63, { px: 30, w: 700, c: T.ink, b: 'middle' });
+    const processEnd = 124 + measure(name, 30, 700);
+    const label = fit(scenario.group === 'main' ? tr('video.scenario.main') : (scenario.question ?? scenario.title), 640, 21, 700);
     const w = measure(label, 21, 700) + 34;
     ctx.fillStyle = SOFT[sceneAccent]; rr(ctx, 1856 - w, 38, w, 48, 24); ctx.fill();
     txt(ctx, label, 1856 - w / 2, 63, { px: 21, w: 700, c: hex, a: 'center', b: 'middle' });
@@ -721,9 +781,12 @@ export function makeRenderer(input: RendererInput) {
     if (pos.i > 0) {
       const n = pos.n;
       const x1 = 1856 - w - 40;
-      const x0 = x1 - Math.min(560, 56 * (n - 1));
-      txt(ctx, tr('video.r.step', { i: pos.i, n }), x0 - 22, 63, { px: 20, w: 600, c: T.muted, a: 'right', b: 'middle' });
-      const gap = n > 1 ? (x1 - x0) / (n - 1) : 0;
+      const stepText = tr('video.r.step', { i: pos.i, n });
+      // the dots give way to the process name and the step text when the name is long
+      const x0 = Math.max(x1 - Math.min(560, 56 * (n - 1)), processEnd + 24 + measure(stepText, 20, 600) + 22);
+      txt(ctx, stepText, x0 - 22, 63, { px: 20, w: 600, c: T.muted, a: 'right', b: 'middle' });
+      const gap = n > 1 ? Math.max(0, (x1 - x0) / (n - 1)) : 0;
+      const dots = gap >= 14;
       ctx.lineCap = 'round'; ctx.strokeStyle = '#D5DCEB'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(x0, 62); ctx.lineTo(x1, 62); ctx.stroke();
       const idx = pos.i - 1;
@@ -733,6 +796,7 @@ export function makeRenderer(input: RendererInput) {
       }
       const accent = ACCENT[sc.accent];
       for (let i = 0; i < n; i++) {
+        if (!dots && i !== idx) continue;
         const x = x0 + gap * i;
         const dn = i < idx;
         const cur = i === idx;
@@ -754,7 +818,7 @@ export function makeRenderer(input: RendererInput) {
     const y = 884 + (1 - a) * 14;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.shadowColor = T.shadow; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.shadowColor = T.shadow; ctx.shadowBlur = 24 * k; ctx.shadowOffsetY = 8 * k;
     rr(ctx, x, y, bw, bh, 22); ctx.fill();
     ctx.shadowColor = 'transparent'; ctx.fillStyle = ACCENT[sc.accent];
     rr(ctx, x, y + 14, 6, bh - 28, 3); ctx.fill();
@@ -771,6 +835,8 @@ export function makeRenderer(input: RendererInput) {
     ctx.restore();
   }
 
+  let dotPattern: CanvasPattern | null = null;
+
   function background(t: number) {
     const g = ctx.createLinearGradient(0, 0, LW, LH);
     g.addColorStop(0, T.bg0); g.addColorStop(1, T.bg1);
@@ -782,8 +848,26 @@ export function makeRenderer(input: RendererInput) {
     };
     blob(300 + Math.sin(t * 0.25) * 60, 980, 520, 'rgba(79,70,229,0.10)');
     blob(1700 + Math.cos(t * 0.22) * 60, 160, 480, 'rgba(14,116,144,0.09)');
-    ctx.fillStyle = 'rgba(100,116,139,0.10)';
-    for (let gx = 40; gx < LW; gx += 48) for (let gy = 40; gy < LH; gy += 48) ctx.fillRect(gx, gy, 2, 2);
+    if (!dotPattern) {
+      const size = Math.max(1, Math.round(48 * k));
+      const tile = document.createElement('canvas');
+      tile.width = size;
+      tile.height = size;
+      const tc = tile.getContext('2d')!;
+      tc.scale(size / 48, size / 48);
+      tc.fillStyle = 'rgba(100,116,139,0.10)';
+      tc.fillRect(0, 0, 2, 2);
+      dotPattern = ctx.createPattern(tile, 'repeat');
+      // the tile is already at output scale, so undo the scale of the context
+      dotPattern?.setTransform(new DOMMatrix().scale(48 / size));
+    }
+    if (dotPattern) {
+      ctx.save();
+      ctx.translate(40, 40);
+      ctx.fillStyle = dotPattern;
+      ctx.fillRect(0, 0, LW - 40, LH - 40);
+      ctx.restore();
+    }
   }
 
   const sceneAt = (t: number) => {

@@ -12,6 +12,8 @@ type Ctx = CanvasRenderingContext2D;
 export interface Kit {
   c: Ctx;
   tr: Tr;
+  /** Output scale (height / 1080): canvas shadows ignore the context transform, so they scale by it. */
+  k: number;
   colors: {
     ink: string;
     ink2: string;
@@ -178,7 +180,7 @@ export function drawJumpArc(
   } else {
     c.fillStyle = accent;
     c.shadowColor = accent;
-    c.shadowBlur = 16;
+    c.shadowBlur = 16 * kit.k;
     c.beginPath();
     c.arc(head.x, head.y, px(10), 0, Math.PI * 2);
     c.fill();
@@ -212,12 +214,13 @@ export function drawSubCard(
   iw: number,
   accent: string,
   soft: string,
-  local: number
+  local: number,
+  bottom: number
 ): boolean {
   const { c, tr, colors } = kit;
   if (!SUB_CARD_KINDS.has(sc.kind)) return false;
   if (sc.kind === 'rule' && sc.rule)
-    return drawRuleBody(kit, sc, sc.rule, ix, by, iw, accent, soft, local);
+    return drawRuleBody(kit, sc, sc.rule, ix, by, iw, accent, soft, local, bottom);
   if (sc.kind === 'requirements' && sc.req)
     return drawRequirementsBody(kit, sc, sc.req, ix, by, iw, accent, soft, local);
   const al = kit.easeOut(kit.seg(local, 0.6, 1.1));
@@ -302,7 +305,8 @@ function drawRuleBody(
   iw: number,
   accent: string,
   soft: string,
-  local: number
+  local: number,
+  bottom: number
 ): true {
   const { c, tr, colors } = kit;
   const rowH = 44;
@@ -322,8 +326,18 @@ function drawRuleBody(
     c: colors.muted,
     alpha: kit.easeOut(kit.seg(local, 0.7, 1.1)),
   });
-  const inputs = rule.inputs.slice(0, 3);
-  const outputs = rule.outputs.slice(0, 2);
+  // rows fit what is left under the title, at least one input and one output; what is left out is told in the foot line
+  const pitch = rowH + 6;
+  let nIn = Math.min(3, rule.inputs.length);
+  let nOut = Math.min(2, rule.outputs.length);
+  while (nIn + nOut > 2 && by + 118 + (nIn + nOut) * pitch + 80 > bottom) {
+    if (nIn > 1 && nIn >= nOut) nIn--;
+    else if (nOut > 1) nOut--;
+    else break;
+  }
+  const inputs = rule.inputs.slice(0, nIn);
+  const outputs = rule.outputs.slice(0, nOut);
+  const leftOut = rule.inputs.length - nIn + (rule.outputs.length - nOut);
   const hit = kit.easeOut(kit.seg(local, 2.0, 2.5));
   inputs.forEach((row, i) => {
     const a = kit.easeOut(kit.seg(local, 0.9 + i * 0.25, 1.3 + i * 0.25));
@@ -388,9 +402,10 @@ function drawRuleBody(
       b: 'middle',
     });
   });
-  const foot = rule.matched
+  const footBase = rule.matched
     ? tr('video.r.rowOf', { i: rule.index, n: rule.total })
     : tr('video.r.noMatch');
+  const foot = leftOut > 0 ? `${footBase} · ${tr('video.r.more', { n: leftOut })}` : footBase;
   kit.txt(c, kit.fit(foot, iw, 19, 600), ix, thenY + 26 + outputs.length * (rowH + 6) + 14, {
     px: 19,
     w: 600,
@@ -488,8 +503,10 @@ function drawRequirementsBody(
         a: 'right',
         b: 'middle',
       });
-    kit
-      .wrapLines(item.text, iw - 28, 19)
+    const lines = [...kit.wrapLines(item.text, iw - 28, 19)];
+    // a third line means the text is longer than the card shows: the second line ends with an ellipsis
+    if (lines.length > 2) lines[1] = kit.fit(lines.slice(1).join(' '), iw - 28, 19);
+    lines
       .slice(0, 2)
       .forEach((l, k) =>
         kit.txt(c, l, ix + 14, y + 50 + k * 26, { px: 19, c: colors.ink, b: 'middle' })
