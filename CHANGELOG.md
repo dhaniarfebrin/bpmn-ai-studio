@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-11-04
+
 ### Added
 
 - **A video walkthrough of your process.** **Export → Video walkthrough…** opens a form where you pick scenarios (the main path, one what-if per decision branch, one per boundary event, and the message exchange between pools), set the main path, form detail, 720p or 1080p, 30 or 60 fps, sound effects and optional AI narration. Each scenario renders in your browser to its own MP4 (WebM where the browser has no MP4 codec). The form shows a live token and cost estimate, and the actual tokens and cost after a run. Elements no video shows are listed in the form.
@@ -432,7 +434,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...v0.10.1
