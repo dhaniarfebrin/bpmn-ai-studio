@@ -142,4 +142,11 @@ describe('buildScenarios on subprocesses', () => {
     expect(withHandler[0].scenes.find((x) => x.kind === 'exception')?.undo).toBe(true);
     expect(set.unreached).toEqual([]);
   });
+
+  it('ends the first sentence of an exception caption before the second one starts', async () => {
+    const { graph } = await importBpmnXml(compensation, 'comp.bpmn');
+    const set = buildScenarios(graph, {}, {}, trEn, opts);
+    const scene = set.scenarios.flatMap((s) => s.scenes).find((x) => x.kind === 'exception');
+    expect(scene?.caption).toMatch(/event\. This interrupts "Book hotel"\.$/);
+  });
 });
