@@ -22,7 +22,7 @@ beforeEach(() => {
     isConfigured: true,
     assistantBusy: false,
   });
-  useVideoStore.setState({ open: true, selected: null, choices: {}, ai: false, withRequirements: false, jobs: [], usage: null, notice: null, running: false });
+  useVideoStore.setState({ open: true, selected: null, choices: {}, ai: false, height: 720, fps: 30, withRequirements: false, jobs: [], usage: null, notice: null, running: false });
 });
 afterEach(() => {
   cleanup();
@@ -71,6 +71,69 @@ describe('VideoDialog cost block', () => {
   });
 });
 
+describe('VideoDialog selection and options', () => {
+  it('drops alt and exc ids when a main-path choice changes, keeping the others', () => {
+    useVideoStore.setState({ selected: ['main', 'messages', 'alt1', 'exc1'] });
+    render(<VideoDialog />);
+    const select = screen.getByLabelText('Onboarding Path?') as HTMLSelectElement;
+    const other = Array.from(select.options).find((o) => o.value !== select.value)!;
+    fireEvent.change(select, { target: { value: other.value } });
+    const sel = useVideoStore.getState().selected!;
+    expect(sel.some((id) => /^(alt|exc)\d+$/.test(id))).toBe(false);
+    expect(sel).toEqual(expect.arrayContaining(['main', 'messages']));
+  });
+
+  it('selects all and none per group', () => {
+    render(<VideoDialog />);
+    const groups = ['main', 'messages', 'alt', 'exception'].filter(
+      (g) => screen.queryByTestId(`video-select-all-${g}`)
+    );
+    expect(groups.length).toBeGreaterThan(0);
+    const g = groups[0];
+    fireEvent.click(screen.getByTestId(`video-select-all-${g}`));
+    const after = useVideoStore.getState().selected!;
+    fireEvent.click(screen.getByTestId(`video-select-none-${g}`));
+    const none = useVideoStore.getState().selected!;
+    expect(none.length).toBeLessThan(after.length);
+  });
+
+  it('has one requirements control that turns the video on and off', async () => {
+    render(<VideoDialog />);
+    expect(screen.getAllByLabelText(/requirements overview/i)).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Add a requirements overview video'));
+    await waitFor(() => expect(screen.getByTestId('video-scenario-requirements')).toBeDefined());
+    expect(screen.getAllByLabelText(/requirements overview/i)).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText('Requirements overview'));
+    expect(useVideoStore.getState().withRequirements).toBe(false);
+  });
+
+  it('sets height and fps from a quality preset', () => {
+    render(<VideoDialog />);
+    fireEvent.click(screen.getByTestId('video-preset-smooth'));
+    expect(useVideoStore.getState()).toMatchObject({ height: 1080, fps: 60 });
+    fireEvent.click(screen.getByTestId('video-preset-quick'));
+    expect(useVideoStore.getState()).toMatchObject({ height: 720, fps: 30 });
+  });
+
+  it('says "Render 1 video" for one scenario and "Render 2 videos" for two', () => {
+    render(<VideoDialog />);
+    expect(screen.getByTestId('video-render').textContent).toBe('Render 1 video');
+    fireEvent.click(screen.getByLabelText('Message exchange between the parties'));
+    expect(screen.getByTestId('video-render').textContent).toBe('Render 2 videos');
+  });
+
+  it('offers Download all only with two or more finished videos', () => {
+    const job = (id: string) => ({ id, title: id, status: 'done' as const, progress: 1, narrated: false, blob: new Blob(['x']), container: 'mp4' as const });
+    useVideoStore.setState({ jobs: [job('main')] });
+    const { unmount } = render(<VideoDialog />);
+    expect(screen.queryByTestId('video-download-all')).toBeNull();
+    unmount();
+    useVideoStore.setState({ jobs: [job('main'), job('messages')] });
+    render(<VideoDialog />);
+    expect(screen.getByTestId('video-download-all')).toBeDefined();
+  });
+});
+
 describe('VideoDialog requirements video and preview', () => {
   it('adds the requirements overview when the box is ticked and counts it in the cost', async () => {
     render(<VideoDialog />);
@@ -80,7 +143,7 @@ describe('VideoDialog requirements video and preview', () => {
     await waitFor(() => expect(screen.getByTestId('video-scenario-requirements')).toBeDefined());
     expect((screen.getByLabelText('Requirements overview') as HTMLInputElement).checked).toBe(true);
     expect(cost()).toContain('in 2 calls');
-    fireEvent.click(screen.getByLabelText('Add a requirements overview video'));
+    fireEvent.click(screen.getByLabelText('Requirements overview'));
     await waitFor(() => expect(screen.queryByTestId('video-scenario-requirements')).toBeNull());
     expect(cost()).toContain('in 1 calls');
   });

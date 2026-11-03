@@ -55,19 +55,54 @@ interface VideoStore {
   patchJob: (id: string, patch: Partial<VideoJob>) => void;
 }
 
-export const useVideoStore = create<VideoStore>()((set) => ({
+const OPTIONS_KEY = 'bpmn-ai-studio:video-options:v1';
+type SavedOptions = Pick<VideoStore, 'detail' | 'height' | 'fps' | 'sfx'>;
+const DEFAULT_OPTIONS: SavedOptions = { detail: 'summary', height: 720, fps: 30, sfx: true };
+
+/** The saved quality options, or the defaults when nothing valid is stored. `ai` is never saved. */
+export function loadVideoOptions(): SavedOptions {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? 'null');
+    if (!raw || typeof raw !== 'object') return DEFAULT_OPTIONS;
+    const o = raw as Record<string, unknown>;
+    const height = o.height === 1080 ? 1080 : 720;
+    const fps = o.fps === 60 && height === 1080 ? 60 : 30;
+    return {
+      detail: o.detail === 'full' ? 'full' : 'summary',
+      height,
+      fps,
+      sfx: typeof o.sfx === 'boolean' ? o.sfx : true,
+    };
+  } catch {
+    return DEFAULT_OPTIONS;
+  }
+}
+
+function saveVideoOptions(s: SavedOptions): void {
+  try {
+    localStorage.setItem(
+      OPTIONS_KEY,
+      JSON.stringify({ detail: s.detail, height: s.height, fps: s.fps, sfx: s.sfx })
+    );
+  } catch {
+    // Private mode or a full quota: the options just do not persist.
+  }
+}
+
+export const useVideoStore = create<VideoStore>()((set, get) => ({
   open: false,
   openDialog: () => set({ open: true }),
   closeDialog: () => set({ open: false }),
   selected: null,
   choices: {},
-  detail: 'summary',
-  height: 720,
-  fps: 30,
-  sfx: true,
+  ...loadVideoOptions(),
   ai: false,
   withRequirements: false,
-  setOptions: (patch) => set(patch),
+  setOptions: (patch) => {
+    set(patch);
+    if ('detail' in patch || 'height' in patch || 'fps' in patch || 'sfx' in patch)
+      saveVideoOptions(get());
+  },
   running: false,
   jobs: [],
   usage: null,
