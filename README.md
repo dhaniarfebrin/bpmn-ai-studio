@@ -44,6 +44,9 @@ Screenshots come from `bun run screenshots` (mock model, no key); the chat answe
 **Requirements document**
 - **Export → Requirements document…** builds a PRD or an SRS (English or Indonesian) from the diagram, its forms and its decisions, with a traceability matrix and open questions; download it as PDF (print), Word or Markdown. **Write with AI** drafts the narrative sections, which you apply or discard.
 
+**Video walkthrough**
+- **Export → Video walkthrough…** films the process as MP4 videos in your browser (Chrome, Edge or Firefox with WebCodecs): pick the main path, what-if alternatives, exceptions and the message exchange, with data captions, form fill-ins, optional sound effects and optional AI narration. It goes inside subprocesses, covers event subprocesses, link jumps, multi-instance tasks and compensation, checks linked decision tables with sample values, can add a requirements overview video, and plays a finished video in the form. The form shows a token and cost estimate before anything is sent.
+
 **Engines (Camunda 7 and 8)**
 - Pick None, Camunda 7 or Camunda 8 per diagram. The engine's Properties panel appears, empty required settings get placeholders so the file deploys, and **Engine checks** list problems with a **Show** button that opens the field. Checks never block an export.
 

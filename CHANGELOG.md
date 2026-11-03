@@ -4,6 +4,16 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **A video walkthrough of your process.** **Export → Video walkthrough…** opens a form where you pick scenarios (the main path, one what-if per decision branch, one per boundary event, and the message exchange between pools), set the main path, form detail, 720p or 1080p, 30 or 60 fps, sound effects and optional AI narration. Each scenario renders in your browser to its own MP4 (WebM where the browser has no MP4 codec). The form shows a live token and cost estimate, and the actual tokens and cost after a run. Elements no video shows are listed in the form.
+- **The walkthrough goes inside subprocesses and knows more notations.** A subprocess, transaction or ad-hoc subprocess is entered and left in the same video (up to two levels deep, framed on the diagram); an event subprocess is its own "what if" video; a link throw event jumps to its catch event; a multi-instance task shows a badge and how it repeats; a call activity names the process it calls; a cancel or compensation boundary event is a "what if" video with its compensation handler.
+- **Decision tables and a requirements overview in the walkthrough.** A Business Rule Task linked to a decision table gets a scene that checks the table with sample values (illustrative) and shows the matching row. **Add a requirements overview video** films counts per requirement kind and the top items of a few sections, with the items still to confirm flagged; it is made from the requirements document without AI. Finished videos can be played in the form before downloading.
+
+### Known limits
+
+- Needs a browser with WebCodecs (the menu item is hidden otherwise). Firefox renders slower than real time and cannot write AAC audio. A call activity is shown as one step (its called process is not filmed), subprocesses nested deeper than two levels stay one step, and the sample values of a decision table are made up from the table. The token estimate is a heuristic.
+
 ## [0.12.0] — 2026-11-02
 
 ### Added
