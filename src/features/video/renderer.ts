@@ -372,7 +372,7 @@ export function makeRenderer(input: RendererInput) {
     ctx.restore();
     // the role chip
     const names = sc.laneIds.map((id) => lanes.find((l) => l.id === id)?.name).filter(Boolean) as string[];
-    const label = names.length > 1 ? names.join(' · ') : (names[0] ?? '');
+    const label = fit(names.length > 1 ? names.join(' · ') : (names[0] ?? ''), PANEL.w - 120, 22, 600);
     if (label) {
       ctx.save();
       ctx.font = `600 22px ${FONT}`;
