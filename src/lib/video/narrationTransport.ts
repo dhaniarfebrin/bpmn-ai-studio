@@ -40,7 +40,7 @@ export async function narrateScenario(
     [...messages, ...retryTurns(first.text, RETRY_HINT)],
     NARRATION_SYSTEM_PROMPT,
     request.model,
-    { signal: request.signal }
+    { signal: request.signal, json: true }
   );
   const retried =
     second.finishReason === 'length' ? null : parseNarration(second.text, payload.ids);

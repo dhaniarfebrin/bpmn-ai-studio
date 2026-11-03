@@ -76,7 +76,10 @@ export async function encodeScenario(opts: EncodeOptions): Promise<EncodedVideo>
     await output.start();
     if (audioSource) {
       const cues = scenes.flatMap((s) => s.cues.map((c) => ({ ...c, t: c.t + s.t0 })));
-      await audioSource.add(await synthAudio(cues, total));
+      if (opts.signal?.aborted) throw new Error(ABORT);
+      const audio = await synthAudio(cues, total);
+      if (opts.signal?.aborted) throw new Error(ABORT);
+      await audioSource.add(audio);
       audioSource.close();
     }
     const frames = Math.round(total * fps);

@@ -106,9 +106,15 @@ export default function VideoDialog() {
   const aiPossible = isConfigured && !assistantBusy;
   const ai = v.ai && aiPossible;
   const estimate = useMemo(
-    () => estimateNarration(picked, NARRATION_SYSTEM_PROMPT, t('video.langName')),
+    () =>
+      estimateNarration(
+        picked,
+        NARRATION_SYSTEM_PROMPT,
+        t('video.langName'),
+        (id) => set?.lanes.find((l) => l.id === id)?.name ?? ''
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [picked, locale]
+    [picked, set, locale]
   );
   const costLine = estimateCostLine({ ai, estimate, provider, model }, appTr);
 

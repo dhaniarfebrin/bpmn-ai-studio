@@ -22,13 +22,14 @@ const round10 = (n: number) => Math.round(n / 10) * 10;
 export function estimateNarration(
   scenarios: readonly Scenario[],
   systemPrompt: string,
-  lang = 'English'
+  lang = 'English',
+  laneName: (id?: string) => string = () => ''
 ): NarrationEstimate {
   if (scenarios.length === 0) return { calls: 0, input: 0, output: 0 };
   let chars = 0;
   let scenes = 0;
   for (const s of scenarios) {
-    chars += systemPrompt.length + narrationPayload(s, lang, () => '').text.length;
+    chars += systemPrompt.length + narrationPayload(s, lang, laneName).text.length;
     scenes += s.scenes.length;
   }
   return {

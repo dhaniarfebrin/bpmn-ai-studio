@@ -27,6 +27,17 @@ describe('estimateNarration', () => {
     expect(all.input).toBeGreaterThan(one.input);
     expect(all.output).toBeGreaterThan(one.output);
   });
+
+  it('counts the lane names that the real payload carries', () => {
+    const bare = estimateNarration(set.scenarios, NARRATION_SYSTEM_PROMPT);
+    const named = estimateNarration(
+      set.scenarios,
+      NARRATION_SYSTEM_PROMPT,
+      'English',
+      () => 'A very long lane name for the test'
+    );
+    expect(named.input).toBeGreaterThan(bare.input);
+  });
 });
 
 describe('estimateCostLine', () => {
