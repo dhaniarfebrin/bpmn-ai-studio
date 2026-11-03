@@ -45,6 +45,66 @@ exports[`importBpmnXml characterization > imports e2e fixture black-boxes-only.b
 }
 `;
 
+exports[`importBpmnXml characterization > imports e2e fixture business-rule.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported business-rule.bpmn.",
+    "elements": [
+      {
+        "id": "Start",
+        "name": "Request received",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "CheckRisk",
+        "name": "Check risk",
+        "type": "bpmn:BusinessRuleTask",
+      },
+      {
+        "id": "End",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "Start",
+        "id": "F1",
+        "kind": "sequence",
+        "to": "CheckRisk",
+      },
+      {
+        "from": "CheckRisk",
+        "id": "F2",
+        "kind": "sequence",
+        "to": "End",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file business-rule.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_1",
+      "kind": "process",
+      "name": "business-rule",
+      "processId": "Process_1",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpmn 1`] = `
 {
   "graph": {
@@ -176,6 +236,168 @@ exports[`importBpmnXml characterization > imports e2e fixture coverage-valid.bpm
 }
 `;
 
+exports[`importBpmnXml characterization > imports e2e fixture engine-lint-c7.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported engine-lint-c7.bpmn.",
+    "docAttrs": {
+      "attrs": {
+        "modeler:executionPlatform": "Camunda Platform",
+        "modeler:executionPlatformVersion": "7.20.0",
+      },
+      "namespaces": {
+        "camunda": "http://camunda.org/schema/1.0/bpmn",
+        "modeler": "http://camunda.org/schema/modeler/1.0",
+      },
+    },
+    "elements": [
+      {
+        "id": "Start",
+        "name": "Started",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "Sub",
+        "name": "Run subprocess",
+        "type": "bpmn:CallActivity",
+      },
+      {
+        "id": "End",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "Start",
+        "id": "F1",
+        "kind": "sequence",
+        "to": "Sub",
+      },
+      {
+        "from": "Sub",
+        "id": "F2",
+        "kind": "sequence",
+        "to": "End",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file engine-lint-c7.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "camunda:historyTimeToLive": "P1D",
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_1",
+      "kind": "process",
+      "name": "engine-lint-c7",
+      "processId": "Process_1",
+    },
+    "target": "c7",
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture engine-lint-c8.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported engine-lint-c8.bpmn.",
+    "docAttrs": {
+      "attrs": {
+        "modeler:executionPlatform": "Camunda Cloud",
+        "modeler:executionPlatformVersion": "8.6.0",
+      },
+      "namespaces": {
+        "modeler": "http://camunda.org/schema/modeler/1.0",
+        "zeebe": "http://camunda.org/schema/zeebe/1.0",
+      },
+    },
+    "elements": [
+      {
+        "id": "Start",
+        "name": "Started",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "Sub",
+        "name": "Run subprocess",
+        "type": "bpmn:CallActivity",
+      },
+      {
+        "ext": {
+          "extensions": [
+            {
+              "$type": "zeebe:TaskDefinition",
+              "type": "=a +",
+            },
+          ],
+        },
+        "id": "Post",
+        "name": "Post update",
+        "type": "bpmn:ServiceTask",
+      },
+      {
+        "id": "End",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "Start",
+        "id": "F1",
+        "kind": "sequence",
+        "to": "Sub",
+      },
+      {
+        "from": "Sub",
+        "id": "F2",
+        "kind": "sequence",
+        "to": "Post",
+      },
+      {
+        "from": "Post",
+        "id": "F3",
+        "kind": "sequence",
+        "to": "End",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file engine-lint-c8.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "ext": {
+        "props": {
+          "isExecutable": true,
+        },
+      },
+      "id": "Process_1",
+      "kind": "process",
+      "name": "engine-lint-c8",
+      "processId": "Process_1",
+    },
+    "target": "c8",
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.bpmn 1`] = `
 {
   "graph": {
@@ -259,6 +481,91 @@ exports[`importBpmnXml characterization > imports e2e fixture event-subprocess.b
       "kind": "process",
       "name": "event-subprocess",
       "processId": "event_subprocess_process",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture flow-label-far.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported flow-label-far.bpmn.",
+    "elements": [
+      {
+        "id": "s",
+        "name": "Go",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "g",
+        "name": "Route",
+        "type": "bpmn:ExclusiveGateway",
+      },
+      {
+        "id": "e",
+        "name": "",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "a",
+        "name": "Standard",
+        "type": "bpmn:Task",
+      },
+      {
+        "id": "b",
+        "name": "Fast",
+        "type": "bpmn:Task",
+      },
+    ],
+    "flows": [
+      {
+        "from": "s",
+        "id": "f_s",
+        "kind": "sequence",
+        "to": "g",
+      },
+      {
+        "from": "a",
+        "id": "f_e",
+        "kind": "sequence",
+        "to": "e",
+      },
+      {
+        "from": "b",
+        "id": "f_e2",
+        "kind": "sequence",
+        "to": "e",
+      },
+      {
+        "from": "g",
+        "id": "f_std",
+        "kind": "sequence",
+        "label": "Standar",
+        "to": "a",
+      },
+      {
+        "from": "g",
+        "id": "f_fast",
+        "kind": "sequence",
+        "label": "Cepat",
+        "to": "b",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file flow-label-far.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "P",
+      "kind": "process",
+      "name": "flow-label-far",
+      "processId": "P",
     },
     "version": 1,
   },
