@@ -14,7 +14,7 @@ import {
   timerPhrase,
   timerWords,
 } from './notation';
-import { MAX_TRACKS } from './layout';
+import { FORM_POP_LAG, FORM_START, FORM_STEP, FORM_TYPE_LAG, MAX_TRACKS } from './layout';
 import { flowsOf, idsOf, type GraphIndex, type Item } from './trace';
 import type {
   Accent,
@@ -550,10 +550,12 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
       const dur = 2.2 + form.fields.length * 0.75;
       const cues: Cue[] = [{ t: 0.1, kind: 'whoosh' }];
       form.fields.forEach((f, k) => {
-        const a = 0.95 + k * 0.7;
+        const start = FORM_START + k * FORM_STEP;
+        const a = start + FORM_POP_LAG;
         cues.push({ t: a, kind: 'pop' });
         if (['text', 'date', 'select', 'textarea', 'number', 'currency'].includes(f.kind))
-          for (let c = 0; c < 5; c++) cues.push({ t: a + 0.25 + c * 0.08, kind: 'click' });
+          for (let c = 0; c < 5; c++)
+            cues.push({ t: start + FORM_TYPE_LAG + c * 0.08, kind: 'click' });
       });
       cues.push({ t: dur - 0.6, kind: 'ding' });
       push('form', el.id, {
@@ -577,7 +579,8 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
         { t: 1.0, kind: 'tick' },
         { t: 2.2, kind: 'ding' },
       ];
-      if (msgOut[0]) cues.push({ t: 2.5, kind: 'whoosh', d: 0.5 });
+      // the envelope leaves at 1.5 s (renderer.ts, drawDiagram)
+      if (msgOut[0]) cues.push({ t: 1.5, kind: 'whoosh', d: 0.5 });
       push('auto', el.id, {
         ...base,
         kindLabel: labelFor(el, tr),
@@ -661,7 +664,7 @@ export function buildMessageScenes(flows: RichGraphFlow[], ctx: StoryCtx): Scene
       caption: tr('video.cap.message', { name, from, to }),
       cues: [
         { t: 0.1, kind: 'whoosh' },
-        { t: 1.5, kind: 'whoosh', d: 0.5 },
+        { t: 0.6, kind: 'whoosh', d: 0.5 },
         { t: 3.0, kind: 'ding' },
       ],
       pos: { i: 0, n: 0 },

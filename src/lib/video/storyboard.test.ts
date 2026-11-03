@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { importBpmnXml } from '../bpmnImport';
-import { MAX_TRACKS } from './layout';
+import { FORM_POP_LAG, FORM_START, FORM_STEP, MAX_TRACKS } from './layout';
 import { buildScenarios } from './scenarios';
 import { createFormSpec } from '../forms/formSpec';
 import { collectForm, onboarding, TODAY, trEn } from './testkit';
@@ -156,6 +156,9 @@ const gateway = (n: number) => {
 };
 
 describe('card caps and cue timing', () => {
+  const withForm = buildScenarios(onboarding, { task_collect: collectForm }, {}, trEn, opts)
+    .scenarios[0];
+
   it('shows at most the cap of tracks and counts what is shown in the subtitle, caption and dings', async () => {
     const { graph } = await importBpmnXml(gateway(6), 'six.bpmn');
     const scene = buildScenarios(graph, {}, {}, trEn, opts).scenarios[0].scenes.find(
@@ -194,5 +197,20 @@ describe('card caps and cue timing', () => {
     const scene = scenes.find((s) => s.elId === 'task_collect')!;
     expect(scene.kind).toBe('auto');
     expect(scene.formFields).toBeUndefined();
+  });
+
+  it('puts the pop cue of each form field where the renderer starts that field', () => {
+    const scene = withForm.scenes.find((s) => s.kind === 'form')!;
+    const pops = scene.cues.filter((c) => c.kind === 'pop').map((c) => c.t);
+    expect(pops).toHaveLength(scene.formFields!.length);
+    pops.forEach((t, k) => expect(t).toBeCloseTo(FORM_START + k * FORM_STEP + FORM_POP_LAG, 6));
+  });
+
+  it('starts the whoosh of a travelling envelope when the renderer sends it', () => {
+    const msg = buildScenarios(onboarding, {}, {}, trEn, opts).scenarios.find(
+      (s) => s.group === 'messages'
+    )!;
+    for (const scene of msg.scenes.filter((s) => s.kind === 'message'))
+      expect(scene.cues.find((c) => c.d)?.t).toBe(0.6);
   });
 });
