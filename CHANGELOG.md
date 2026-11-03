@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.14.2] — 2026-11-04
+
+### Fixed
+
+- **The diagram and the properties panel no longer stay blank after a reload.** On a slow connection or a cold cache the app gave up drawing your saved diagram after one second, and it only came back after reloading a few more times. It now waits for the canvas to load, and shows a warning if the diagram still cannot be drawn.
+
 ## [0.14.1] — 2026-11-04
 
 ### Fixed
@@ -457,7 +463,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...v0.13.0
