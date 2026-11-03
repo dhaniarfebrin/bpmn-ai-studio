@@ -495,6 +495,9 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
       el.type === 'bpmn:BusinessRuleTask' ? readLink(el, graphTarget(ix.graph)) : undefined;
     const view = link ? ctx.decisions?.get(link.decisionId) : undefined;
     const rule = view ? ruleScene(el, view, tr, lane(el.laneId)) : null;
+    // a form whose fields are all hidden by its rules has nothing to show: it plays as a plain step
+    const form =
+      el.type === 'bpmn:UserTask' && sampler.has(el.id) ? sampler.view(el.id) : undefined;
     if (rule) {
       push('rule', el.id, {
         ...base,
@@ -543,8 +546,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
           { t: 1.3, kind: outcome === 'fail' ? 'pop' : 'chime' },
         ],
       });
-    } else if (el.type === 'bpmn:UserTask' && sampler.has(el.id)) {
-      const form = sampler.view(el.id)!;
+    } else if (form && form.fields.length > 0) {
       const dur = 2.2 + form.fields.length * 0.75;
       const cues: Cue[] = [{ t: 0.1, kind: 'whoosh' }];
       form.fields.forEach((f, k) => {

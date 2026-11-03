@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { importBpmnXml } from '../bpmnImport';
 import { MAX_TRACKS } from './layout';
 import { buildScenarios } from './scenarios';
+import { createFormSpec } from '../forms/formSpec';
 import { collectForm, onboarding, TODAY, trEn } from './testkit';
 
 const opts = { detail: 'summary', today: TODAY, locale: 'en' } as const;
@@ -165,5 +166,33 @@ describe('card caps and cue timing', () => {
     expect(scene.subtitle).toBe(`${MAX_TRACKS} paths run together`);
     expect(scene.caption).toContain(`${MAX_TRACKS} tasks run at the same time`);
     expect(scene.cues.filter((c) => c.kind === 'ding')).toHaveLength(MAX_TRACKS);
+  });
+
+  it('plays a form whose fields are all hidden by its rules as a plain step', () => {
+    const hidden = createFormSpec('task_collect', {
+      fields: [
+        {
+          id: 'a',
+          origin: 'user',
+          key: 'a',
+          kind: 'text',
+          label: 'A',
+          showIf: { field: 'b', op: 'eq', value: 'zz-never' },
+        },
+        {
+          id: 'b',
+          origin: 'user',
+          key: 'b',
+          kind: 'text',
+          label: 'B',
+          showIf: { field: 'a', op: 'eq', value: 'zz-never' },
+        },
+      ],
+    });
+    const scenes = buildScenarios(onboarding, { task_collect: hidden }, {}, trEn, opts).scenarios[0]
+      .scenes;
+    const scene = scenes.find((s) => s.elId === 'task_collect')!;
+    expect(scene.kind).toBe('auto');
+    expect(scene.formFields).toBeUndefined();
   });
 });
