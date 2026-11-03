@@ -54,3 +54,30 @@ describe('buildRequirementScenario', () => {
     expect(withDoc.omitted).toBe(plain.omitted);
   });
 });
+
+describe('buildRequirementScenario with nothing but items to confirm', () => {
+  const confirmOnly = {
+    ...doc,
+    sections: doc.sections.map((s) => ({
+      ...s,
+      items: s.items.map((i) => ({ ...i, reqId: undefined, status: 'confirm' as const })),
+    })),
+  };
+
+  it('lists the items to confirm and draws no empty counts card', () => {
+    const scenario = buildRequirementScenario(confirmOnly, trEn, 'Onboarding')!;
+    expect(scenario).not.toBeNull();
+    expect(scenario.scenes.some((s) => s.id === 'requirements:counts')).toBe(false);
+    const rows = scenario.scenes.flatMap((s) => s.req?.section?.items ?? []);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.confirm)).toBe(true);
+  });
+
+  it('is null when there is nothing at all', () => {
+    const empty = {
+      ...doc,
+      sections: doc.sections.map((s) => ({ ...s, items: [] })),
+    };
+    expect(buildRequirementScenario(empty, trEn, 'Onboarding')).toBeNull();
+  });
+});

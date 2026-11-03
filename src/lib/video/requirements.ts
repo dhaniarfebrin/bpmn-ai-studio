@@ -59,10 +59,12 @@ export function buildRequirementScenario(
   processName: string
 ): Scenario | null {
   const overview = requirementCounts(doc);
+  // with no requirement at all the sections list the items to confirm instead, and the counts card is left out
+  const onlyConfirm = overview.total === 0;
   const sections = doc.sections
-    .filter((s) => s.enabled && s.items.some((i) => worth(i) && i.reqId))
+    .filter((s) => s.enabled && s.items.some((i) => (onlyConfirm ? worth(i) : worth(i) && i.reqId)))
     .slice(0, MAX_SECTIONS);
-  if (overview.total === 0 && overview.confirm === 0) return null;
+  if (overview.total === 0 && (overview.confirm === 0 || sections.length === 0)) return null;
 
   const id = 'requirements';
   const mk = (
@@ -95,19 +97,23 @@ export function buildRequirementScenario(
       dur: 3.6,
       caption: tr('video.cap.intro.requirements', { name: processName }),
     }),
-    mk('counts', 'requirements', {
-      elId: `${id}:counts`,
-      title: tr('video.req.countsTitle'),
-      subtitle: summary,
-      kindLabel: tr('video.kind.requirements'),
-      req: { counts: overview.counts, total: overview.total, confirm: overview.confirm },
-      dur: 3.4 + overview.counts.length * 0.3,
-      caption: tr('video.cap.reqCounts', {
-        n: overview.total,
-        kinds: overview.counts.length,
-        c: overview.confirm,
-      }),
-    }),
+    ...(onlyConfirm
+      ? []
+      : [
+          mk('counts', 'requirements', {
+            elId: `${id}:counts`,
+            title: tr('video.req.countsTitle'),
+            subtitle: summary,
+            kindLabel: tr('video.kind.requirements'),
+            req: { counts: overview.counts, total: overview.total, confirm: overview.confirm },
+            dur: 3.4 + overview.counts.length * 0.3,
+            caption: tr('video.cap.reqCounts', {
+              n: overview.total,
+              kinds: overview.counts.length,
+              c: overview.confirm,
+            }),
+          }),
+        ]),
   ];
   for (const s of sections) {
     const picked = s.items.filter((i) => worth(i) && i.reqId);
