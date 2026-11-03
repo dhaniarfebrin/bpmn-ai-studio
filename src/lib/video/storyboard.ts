@@ -162,11 +162,17 @@ function chipsOf(el: El, tr: Tr): Chip[] {
 
 const FAIL_WORDS = /not passed|reject|fail|cancel|declin|denied|ditolak|gagal|tidak lulus|batal/i;
 
-const FAIL_DEFS = new Set(['error', 'escalation', 'cancel', 'terminate']);
+// `cancel` is left out and wins over the name regex: a cancel end inside a transaction is an expected path.
+const FAIL_DEFS = new Set(['error', 'escalation', 'terminate']);
 
 /** The event definition decides first (language-free); the name regex is only a fallback for plain ends. */
-const outcomeOf = (el: El): 'ok' | 'fail' =>
-  (el.eventDefinition && FAIL_DEFS.has(el.eventDefinition)) || FAIL_WORDS.test(el.name ?? '') ? 'fail' : 'ok';
+const outcomeOf = (el: El): 'ok' | 'fail' => {
+  if (el.eventDefinition === 'cancel') return 'ok';
+  return (el.eventDefinition && FAIL_DEFS.has(el.eventDefinition)) || FAIL_WORDS.test(el.name ?? '') ? 'fail' : 'ok';
+};
+
+/** The caption with a closing full stop when it has no end punctuation, so a second sentence can follow it. */
+const endSentence = (text: string): string => (/[.!?…]$/.test(text.trim()) ? text : `${text}.`);
 
 /** Name of a message peer (pool, participant or element); never the raw id. */
 export function peerName(ix: GraphIndex, id: string, tr: Tr): string {
@@ -394,7 +400,7 @@ export function buildScenes(items: Item[], ctx: StoryCtx): Scene[] {
         undo,
         dur: 4,
         caption:
-          captionFor(it.el, tr, { lane: lane(it.host.laneId) }) +
+          endSentence(captionFor(it.el, tr, { lane: lane(it.host.laneId) })) +
           ' ' +
           tr('video.cap.exception', { host }),
         cues: [

@@ -222,9 +222,13 @@ describe('end outcome and unnamed peers', () => {
   const end = (name: string, eventDefinition?: string) => ({ type: 'bpmn:EndEvent', name, eventDefinition }) as unknown as El;
 
   it('takes the outcome from the event definition, whatever the language', () => {
-    for (const d of ['error', 'escalation', 'cancel', 'terminate'])
+    for (const d of ['error', 'escalation', 'terminate'])
       expect(endOutcome(end('Selesai', d))).toBe('fail');
     expect(endOutcome(end('完了', 'error'))).toBe('fail');
+  });
+
+  it('treats a cancel end as an expected path, not a failure', () => {
+    expect(endOutcome(end('Trip cancelled by design', 'cancel'))).toBe('ok');
   });
 
   it('falls back to the name only for a plain end', () => {
