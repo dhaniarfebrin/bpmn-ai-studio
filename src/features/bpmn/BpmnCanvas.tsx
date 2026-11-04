@@ -6,10 +6,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { graphTarget } from '@/lib/graphTarget';
-import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
-import { clearForms } from '@/lib/forms/formStorage';
-import { clearReqdoc } from '@/lib/reqdoc/reqdocStorage';
-import { clearArrangedByHand } from '@/lib/arrangedByHand';
+import { clearDiagramStorage } from '@/lib/resetDiagramStorage';
 import { fitCanvas, refitIfCovered } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';
@@ -76,11 +73,9 @@ export function BpmnCanvas() {
   );
   const togglePropertiesPanel = useAppStore((state) => state.togglePropertiesPanel);
   const assistantSheetCollapsed = useAppStore((state) => state.assistantSheetCollapsed);
-  const clearRichGraph = useAppStore((state) => state.clearRichGraph);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
   const engineLossy = useAppStore((state) => state.engineLossy);
   const markEngineLossySeen = useAppStore((state) => state.markEngineLossySeen);
-  const resetEngineLossy = useAppStore((state) => state.resetEngineLossy);
   const diagramTarget = useAppStore((state) => state.richGraph?.target);
   const setBpmnImportWarnings = useAppStore(
     (state) => state.setBpmnImportWarnings
@@ -206,16 +201,9 @@ export function BpmnCanvas() {
     if (alsoDecisions) await import('@/features/dmn/dmnFiles').then((m) => m.deleteAllDecisions());
     if (modelerRef.current) {
       try {
-        clearRichGraph();
-        clearCanvasDraft();
-        // The requirements document (id registry, edited sections, cover fields) belongs to the diagram being cleared.
-        clearReqdoc();
-        // The forms follow the tasks of the diagram being cleared; the store mirrors the stored record.
-        clearForms();
+        clearDiagramStorage();
         useFormsStore.getState().reloadForms();
-        clearArrangedByHand();
         forgetSavedDraft();
-        resetEngineLossy();
         // The blank diagram is plain BPMN: a canvas built for an engine's extension package is
         // replaced first, as when a diagram of another target is loaded (modelerRef follows).
         ensureModelerTarget('none');
@@ -227,7 +215,7 @@ export function BpmnCanvas() {
         console.error('Failed to reset diagram:', err);
       }
     }
-  }, [clearRichGraph, ensureModelerTarget, forgetSavedDraft, modelerRef, resetEngineLossy, updateZoomLevel]);
+  }, [ensureModelerTarget, forgetSavedDraft, modelerRef, updateZoomLevel]);
 
   // The top bar runs these; the canvas keeps the modeler and the dialogs they open.
   useEffect(() => {
