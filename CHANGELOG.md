@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **A refresh keeps you in the workspace.** Reloading the page now reopens Forms on the same task, Decisions or the requirements document instead of the canvas. A new tab still starts on the canvas.
+
 ## [0.15.1] — 2026-11-04
 
 ### Added

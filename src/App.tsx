@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider, useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { useRememberWorkspace } from '@/features/workspace/useRememberWorkspace';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
 import { watchOtherTabs } from '@/lib/tabSync';
@@ -55,6 +56,7 @@ function App() {
 
   useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
   useCloseTabGuard(assistantBusy);
+  useRememberWorkspace();
 
   useEffect(() => {
     document.documentElement.lang = locale;
