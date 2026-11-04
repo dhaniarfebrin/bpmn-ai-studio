@@ -58,11 +58,22 @@ async function prompt(p: Page, text: string) {
   await p.waitForTimeout(1500); // let the canvas apply
 }
 
+// Drop every stored diagram, draft and chat (the key and settings live under another prefix), then reload.
+async function freshDiagram(p: Page) {
+  await p.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('bpmn-studio.')) localStorage.removeItem(k);
+  });
+  await p.reload();
+}
+
+// Export is a menu: open it, then pick the item.
+async function pickExport(p: Page, item: 'Export BPMN' | 'Export SVG' | 'Export PNG') {
+  await p.getByRole('button', { name: 'Export', exact: true }).click();
+  await p.getByRole('menuitem', { name: item }).click();
+}
+
 async function exportXml(p: Page, save?: string) {
-  const [dl] = await Promise.all([
-    p.waitForEvent('download'),
-    p.getByRole('button', { name: 'Export BPMN' }).click(),
-  ]);
+  const [dl] = await Promise.all([p.waitForEvent('download'), pickExport(p, 'Export BPMN')]);
   const file = await dl.path();
   const xml = fs.readFileSync(file, 'utf8');
   if (save) fs.writeFileSync(path.join(OUT, save), xml);
@@ -275,11 +286,7 @@ test('S4 prompt edit is precise and Undo AI change restores', async () => {
 
 test('S5 two pools with message flow: stretched, start left', async () => {
   // Fresh diagram state so the previous process does not interfere.
-  await page.evaluate(() => {
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
-    localStorage.removeItem('bpmn-studio.chat.v1');
-  });
-  await page.reload();
+  await freshDiagram(page);
   await expect(page.locator(promptBox)).toBeVisible();
   await prompt(
     page,
@@ -312,11 +319,7 @@ test('S5 two pools with message flow: stretched, start left', async () => {
 });
 
 test('S5b asymmetric pools: message flow targets a far-right task (the v0.3.1 case)', async () => {
-  await page.evaluate(() => {
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
-    localStorage.removeItem('bpmn-studio.chat.v1');
-  });
-  await page.reload();
+  await freshDiagram(page);
   await expect(page.locator(promptBox)).toBeVisible();
   await prompt(
     page,
@@ -347,24 +350,15 @@ test('S5b asymmetric pools: message flow targets a far-right task (the v0.3.1 ca
 test('S6 export BPMN/SVG/PNG and re-import the XML', async () => {
   const xml = await exportXml(page, 's6.bpmn');
   expect(xml).toContain('<bpmn:definitions');
-  const [svgDl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export SVG' }).click(),
-  ]);
+  const [svgDl] = await Promise.all([page.waitForEvent('download'), pickExport(page, 'Export SVG')]);
   const svg = fs.readFileSync(await svgDl.path(), 'utf8');
   expect(svg).toMatch(/<svg[\s>]/);
-  const [pngDl] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export PNG' }).click(),
-  ]);
+  const [pngDl] = await Promise.all([page.waitForEvent('download'), pickExport(page, 'Export PNG')]);
   const png = fs.readFileSync(await pngDl.path());
   expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const before = await layoutOf(page, xml);
 
-  await page.evaluate(() => {
-    localStorage.removeItem('bpmn-studio.richGraph.v1');
-  });
-  await page.reload();
+  await freshDiagram(page);
   await expect(page.locator(promptBox)).toBeVisible();
   await page.setInputFiles('input[type=file]', path.join(OUT, 's6.bpmn'));
   const dlg = page.getByRole('dialog');
