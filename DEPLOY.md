@@ -96,6 +96,8 @@ Then smoke-test the deployed URL in a private window:
 7. If `VITE_FEEDBACK_URL` is set, open **Send feedback** and confirm the form opens.
 8. Open the browser console and confirm there are no CSP violations.
 
+Steps 2 to 6 and 8 are automated by `e2e/live/playwright.live.config.ts` (needs `LIVE_E2E_KEY`, a DeepSeek key, read from the environment only). `e2e/live/playwright.keyless.config.ts` needs no key and covers a throttled reload, the CSP console check and one video render. Run either against another site with `LIVE_URL`.
+
 ## Releasing a version
 
 Each promotion of `release` is a version, recorded in [CHANGELOG.md](CHANGELOG.md), a git tag and a GitHub Release.

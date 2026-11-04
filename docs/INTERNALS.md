@@ -190,7 +190,7 @@ src/
   store/         useAppStore.ts (Zustand: settings, locale, richGraph, usage, session cost)
   styles/        float.css, assistant.css, bpmn-chrome.css, notices.css, motion.css
 eval/            key-gated live evaluation, see eval/README.md
-e2e/             Playwright specs, helpers.ts, mock-llm-server.mjs, fixtures/ (incl. regressions/)
+e2e/             Playwright specs, helpers.ts, mock-llm-server.mjs, fixtures/ (incl. regressions/), live/ (smoke against the deployed site, own configs, not in `bun run e2e`)
 scripts/         run-selfchecks.mjs, validate-bpmn.mjs, validate-dmn.mjs, gen-engine-lint-cache.mjs, smoke/
 docs/            this file, AGENT-ARCHITECTURE.md, MILESTONES.md, archive/, screenshots/, superpowers/plans/
 public/          _headers (CSP and security headers), og-image.jpg

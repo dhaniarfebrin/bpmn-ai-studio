@@ -68,11 +68,11 @@ Status as of 2026-11-02 (v0.11.0). The scope changed on 2026-10-28: testers brin
    - Five tasks to try (below).
    - How to send feedback.
    - The privacy note (prompts go to the AI provider; the key stays in the browser).
-6. **Release gate.** To do.
-   - `bun run eval:live` passes on DeepSeek for the four concrete prompts.
-   - `bun run eval:live` with a key also runs the eight precision scenarios (`eval/scenarios.json`). Run it once per model you want to compare, read `eval/results/<date>-<model>.md`, and tune the scenarios after the first run. Owner: product owner (needs an API key).
-   - A smoke test of JSON mode on DeepSeek passes: generate, edit and ask a question, then check the diagnostics. A `JSON mode unsupported` entry means DeepSeek refused the option and the app fell back to plain text; record it. Owner: product owner (needs an API key).
-   - A smoke test on the deployed URL in a private window passes: generate, edit, explain, undo/redo, export PNG, and no CSP errors in the console.
+6. **Release gate.** In progress.
+   - `bun run eval:live` passes on DeepSeek for the four concrete prompts. Done 2026-11-04 on DeepSeek flash: corpus 6/6 prompts without a semantic or layout issue.
+   - `bun run eval:live` with a key also runs the eight precision scenarios (`eval/scenarios.json`). Run it once per model you want to compare, read `eval/results/<date>-<model>.md`, and tune the scenarios after the first run. Owner: product owner (needs an API key). Done 2026-11-04 on DeepSeek flash: precision 10/10 steps.
+   - A smoke test of JSON mode on DeepSeek passes: generate, edit and ask a question, then check the diagnostics. A `JSON mode unsupported` entry means DeepSeek refused the option and the app fell back to plain text; record it. Owner: product owner (needs an API key). Partly done 2026-11-04: `JSON mode unsupported` 0 and schema retry 0 over the 19 calls of the two runs above; the diagnostics panel was not inspected.
+   - A smoke test on the deployed URL in a private window passes: generate, edit, explain, undo/redo, export PNG, and no CSP errors in the console. Mostly done 2026-11-04 on v0.14.2 (`e2e/live/`, 8 of 8 keyed scenarios and the keyless smoke pass): generate, edit, Undo AI change, export BPMN/SVG/PNG with re-import, wrong-key error and no CSP errors. Not covered: explain and redo.
    - Cloudflare preview deployments are off, so only `release` is public.
 
 Also delivered for M1 before inviting testers:

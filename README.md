@@ -97,6 +97,7 @@ bun run eval:live             # real provider, needs a key; manual, never in CI
 
 - Counts come from `bunx vitest list src` and `bunx playwright test --list` at v0.14.0. E2E uses a deterministic mock LLM server and runs against a production build by default; details in [docs/INTERNALS.md](docs/INTERNALS.md#tests-and-fixtures).
 - Live evaluation (setup, keys, suites, metrics): [eval/README.md](eval/README.md).
+- Smoke tests against the deployed site (not in CI, no mock server): `bunx playwright test -c e2e/live/playwright.keyless.config.ts` needs no key (throttled reload, CSP errors, one video render); `LIVE_E2E_KEY=<DeepSeek key> bunx playwright test -c e2e/live/playwright.live.config.ts` generates, edits, undoes and exports with the real provider. `LIVE_URL` points either at another site.
 - Camunda smoke deploys with Docker (7.22 and 8.8.5, not in CI): [scripts/smoke/README.md](scripts/smoke/README.md).
 - CI (`.github/workflows/ci.yml`) runs build and lint on `main` and pull requests; tests run before a release or in the manual **Full tests** workflow.
 
