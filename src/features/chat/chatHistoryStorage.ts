@@ -31,7 +31,7 @@ const CHANGE_KINDS = ['added', 'removed', 'updated', 'renamed', 'other'];
 
 // Malformed extras are dropped; the message itself still loads.
 function withValidExtras(message: ChatMessage): ChatMessage {
-  const { changes, cancelled, selection, openDecision, openForm, openFormReview, route, ...rest } = message;
+  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, ...rest } = message;
   const validChanges =
     Array.isArray(changes) &&
     changes.length > 0 &&
@@ -47,6 +47,7 @@ function withValidExtras(message: ChatMessage): ChatMessage {
     ...(validChanges && { changes }),
     ...(cancelled === true && message.role === 'user' && { cancelled }),
     ...(message.role === 'assistant' && typeof openDecision === 'string' && openDecision !== '' && { openDecision }),
+    ...(message.role === 'assistant' && (openReqdoc === 'prd' || openReqdoc === 'srs') && { openReqdoc }),
     ...(message.role === 'assistant' && (route === 'form' || route === 'dmn') && { route }),
     ...(message.role === 'assistant' && typeof openForm === 'string' && openForm !== '' && {
       openForm,

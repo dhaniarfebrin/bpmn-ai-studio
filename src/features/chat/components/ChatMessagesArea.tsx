@@ -5,6 +5,7 @@ import { ChangeList } from './ChangeList';
 import { SparkIcon } from './SparkIcon';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { openForm } from '@/features/forms/useFormsActions';
+import { openReqdocWith } from '@/features/reqdoc/reqdocStore';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
 
@@ -166,6 +167,17 @@ export function ChatMessagesArea({
                     >
                       <FileText aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
                       {t(message.openFormReview ? 'forms.chat.review' : 'forms.chat.open')}
+                    </button>
+                  )}
+                  {message.openReqdoc && (
+                    <button
+                      type="button"
+                      data-testid="chat-open-reqdoc"
+                      onClick={() => openReqdocWith(message.openReqdoc as 'prd' | 'srs')}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-hair bg-white px-2.5 py-1 text-[12.5px] text-slate-600 transition-colors duration-150 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 motion-reduce:transition-none"
+                    >
+                      <FileText aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+                      {t('reqdoc.chat.open')}
                     </button>
                   )}
                 </AssistantRow>

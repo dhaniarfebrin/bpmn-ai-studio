@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Ask for the requirements document in chat.** Typing "make a PRD" or "buat dokumen SRS" answers at once, with no AI call, and shows a button that opens the requirements document on that template. With no diagram yet, it tells you to draw one first.
+
 ## [0.15.0] — 2026-11-04
 
 ### Added

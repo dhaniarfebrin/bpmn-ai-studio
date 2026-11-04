@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { DocItem, SectionId } from '@/lib/reqdoc/model';
+import type { DocItem, DocTemplate, SectionId } from '@/lib/reqdoc/model';
 import { emptyReqdoc, type ReqdocState } from '@/lib/reqdoc/reqdocRecord';
 import { loadReqdoc, saveReqdoc } from '@/lib/reqdoc/reqdocStorage';
 
@@ -69,3 +69,10 @@ export const useReqdocStore = create<ReqdocStore>()((set, get) => ({
   setAi: (patch) =>
     set((s) => ({ ai: { ...s.ai, ...(typeof patch === 'function' ? patch(s.ai) : patch) } })),
 }));
+
+/** Opens the workspace on `template`, as the Export menu does, then switches the template. */
+export function openReqdocWith(template: DocTemplate): void {
+  const store = useReqdocStore.getState();
+  store.openWorkspace();
+  store.change((state) => ({ ...state, meta: { ...state.meta, template } }));
+}

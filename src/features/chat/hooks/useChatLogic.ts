@@ -445,6 +445,11 @@ export function useChatLogic() {
         if (decisionsOutcome.kind === 'failed') fail(decisionsOutcome.renderError);
         return;
       }
+      if (outcome.kind === 'reqdoc') {
+        const { postReqdocReply } = await import('../submit/postReqdocReply');
+        postReqdocReply(ctx, outcome.template);
+        return;
+      }
       if (outcome.kind === 'forms-blocked' || outcome.kind === 'forms-change' || outcome.kind === 'forms-generate') {
         // Only a form request needs these: they load with it, not with the page.
         const { applyForms, postFormsReply } = await import('../submit/applyForms');

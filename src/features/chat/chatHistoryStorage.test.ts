@@ -113,6 +113,23 @@ describe('chat history storage', () => {
     expect(e).not.toHaveProperty('openFormReview');
   });
 
+  it('keeps the document template a reply opens, and drops a bad value or one on a user message', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', openReqdoc: 'prd' },
+        { role: 'assistant', display: 'b', payload: 'b', openReqdoc: 'srs' },
+        { role: 'assistant', display: 'c', payload: 'c', openReqdoc: 'doc' },
+        { role: 'user', display: 'd', payload: 'd', openReqdoc: 'prd' },
+      ]),
+    );
+    const [a, b, c, d] = loadChatMessages();
+    expect(a.openReqdoc).toBe('prd');
+    expect(b.openReqdoc).toBe('srs');
+    expect(c).not.toHaveProperty('openReqdoc');
+    expect(d).not.toHaveProperty('openReqdoc');
+  });
+
   it('keeps the route of an assistant reply, and drops a bad one or one on a user message', () => {
     localStorage.setItem(
       scopedKey(CHAT_STORAGE_KEY),

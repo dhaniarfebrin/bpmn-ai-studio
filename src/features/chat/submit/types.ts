@@ -4,6 +4,7 @@ import type { DmnChangeResult } from '@/lib/dmn/dmnTransport';
 import type { FormsInput } from '@/lib/forms/formChatContext';
 import type { EditTarget } from '@/lib/forms/formEditApply';
 import type { FormChangeResult } from '@/lib/forms/formEditTransport';
+import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -102,7 +103,9 @@ export type ModelOutcome =
   // The request asks for whole forms: the generator writes a draft for review. Nothing is stored or called yet.
   | { kind: 'forms-generate'; taskIds: string[]; request: string }
   // A form request that was refused before any model call; the text is the reply. `review`: the button opens the draft, not the form.
-  | { kind: 'forms-blocked'; text: string; openForm?: string; review?: boolean };
+  | { kind: 'forms-blocked'; text: string; openForm?: string; review?: boolean }
+  // The request asks for the requirements document: code posts the reply and the button; no model call.
+  | { kind: 'reqdoc'; template: DocTemplate };
 
 // 'applied', 'declined' and 'no-change' already posted their chat message;
 // 'no-change' wrote nothing because the result equals the base. 'failed' carries

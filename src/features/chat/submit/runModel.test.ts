@@ -126,6 +126,39 @@ describe('runModel without a diagram', () => {
   });
 });
 
+describe('runModel requirements document gate', () => {
+  function noModelCalls() {
+    for (const fn of [analyzeRichGraph, analyzeRichGraphFromImage, determineIntent, editRichGraph, explainRichGraph, proposeGraphOps, routeModelRequest]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
+  }
+
+  it('answers "make a PRD" with a reqdoc outcome and no model call', async () => {
+    vi.mocked(proposeGraphOps).mockClear();
+    expect(await runModel(context(), { prompt: 'make a PRD', image: null, baseGraph: graph() })).toEqual({ kind: 'reqdoc', template: 'prd' });
+    expect(await runModel(context(), { prompt: 'buat dokumen SRS', image: null, baseGraph: graph() })).toEqual({ kind: 'reqdoc', template: 'srs' });
+    noModelCalls();
+  });
+
+  it('tells the user to draw a diagram first when there is none', async () => {
+    vi.mocked(proposeGraphOps).mockClear();
+    const outcome = await runModel(context(), { prompt: 'make a PRD', image: null, baseGraph: null });
+    expect(outcome).toMatchObject({ kind: 'answer', text: expect.stringContaining('diagram') });
+    noModelCalls();
+  });
+
+  it('skips the gate when an image is attached', async () => {
+    vi.mocked(analyzeRichGraphFromImage).mockResolvedValue(graph());
+    const outcome = await runModel(context(), {
+      prompt: 'make a PRD',
+      image: { dataUrl: 'data:image/png;base64,AAAA', mimeType: 'image/png', name: 'a.png' } as never,
+      baseGraph: null,
+    });
+    expect(outcome.kind).not.toBe('reqdoc');
+    expect(analyzeRichGraphFromImage).toHaveBeenCalled();
+  });
+});
+
 describe('runModel', () => {
   it('routes a question through the classifier to explain', async () => {
     vi.mocked(determineIntent).mockResolvedValue('talk');

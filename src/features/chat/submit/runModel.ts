@@ -36,6 +36,7 @@ import type { ResolvedSelection } from '@/lib/selectionContext';
 import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines, stickyRouteOf } from '../conversationContext';
+import { reqdocRequest } from '@/lib/routing/reqdocSignals';
 import { t } from '@/i18n';
 import {
   MAX_BATCHES,
@@ -496,6 +497,11 @@ async function runModelRaw(
 ): Promise<ModelOutcome> {
   // Engine data an earlier, unapplied edit dropped is not this edit's to report.
   discardHeldEngineLossy();
+  // "make a PRD": answered by code, no model call; the reply carries the button.
+  const reqdoc = image ? null : reqdocRequest(prompt);
+  if (reqdoc) {
+    return baseGraph ? { kind: 'reqdoc', template: reqdoc.template } : { kind: 'answer', text: t('reqdoc.chat.noDiagram') };
+  }
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
   const history = conversationLines(chat, prompt);
   if (decisionSteps && decisionSteps.length > 0) {

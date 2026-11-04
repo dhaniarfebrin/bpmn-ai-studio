@@ -1,3 +1,4 @@
+import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 
 export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
@@ -21,6 +22,8 @@ export type ChatMessage = {
   // `openFormReview` the button is "Review" (the AI draft of that task waits for Apply or Discard).
   openForm?: string;
   openFormReview?: boolean;
+  // An assistant reply about the requirements document: the template the "Open document" button opens it on.
+  openReqdoc?: DocTemplate;
   // An assistant reply of a form or decisions turn. The next user turn, when short, continues that route.
   route?: StickyRoute;
 };
