@@ -26,6 +26,7 @@ export interface CanvasActions {
   exportBpmn: () => Promise<void>;
   exportSvg: () => Promise<void>;
   exportPng: () => Promise<void>;
+  exportFormsZip: () => Promise<void>;
   requestReset: () => void;
 }
 
@@ -129,6 +130,7 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       exportBpmn: async () => void (await canvasActionsRef.current?.exportBpmn()),
       exportSvg: async () => void (await canvasActionsRef.current?.exportSvg()),
       exportPng: async () => void (await canvasActionsRef.current?.exportPng()),
+      exportFormsZip: async () => void (await canvasActionsRef.current?.exportFormsZip()),
       requestReset: () => canvasActionsRef.current?.requestReset(),
     }),
     [],

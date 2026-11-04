@@ -374,3 +374,11 @@ bun run build
 bun run lint
 for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
 ```
+
+### 26. Forms export (BPMN + forms zip): limits — P3
+
+- **Deploy and lookup are proven on Camunda 7.22.0 and 8.8.5 (2026-11-04, `scripts/smoke/`, "Forms export").** The `.bpmn` and `.form` deploy in one deployment, the engine resolves the task's form (`camunda:formRef` on 7, `zeebe:formDefinition formId` on 8, also where it replaced the placeholder) and returns the JSON we wrote, and the task completes. Not proven: how the Tasklist or Camunda Modeler draws the form, Camunda 8.6, and a form with a file field (the smoke form has none).
+- **Checked against the real form-js viewer (2026-11-04, @bpmn-io/form-js-viewer 2.1.1, jsdom).** A sample with every field kind, both targets, imports with 0 warnings and renders prefix/suffix, the date and file pickers and the separator. The conditions show and hide as written (matching data, non-matching data, empty data). The package sources show the property names (`appearance.prefixAdorner`, `validate.validationType`, `disallowPassedDates`, `decimalDigits`, `increment`). A form with a file field is written as `schemaVersion` 17, because `filepicker` arrived with form-js 1.12; every other form is 16. A Camunda release that bundles form-js older than 1.12 will not render the file field.
+- **Some settings have no twin in the form file** and are not written: placeholders, the textarea row count, the earliest and latest date, the file size limit, the currency format and locale, the pattern message and the tone of a note. A display field becomes a text component that reads the variable. The export records these in the diagnostics log.
+- **Show conditions** become FEEL `conditional.hide` expressions; they are covered by unit tests and one manual run in the form-js viewer (see above), not by an automated viewer test.
+- A C8 task keeps the `bpmnStudio.placeholder` token of the form placeholder it replaced; it is dead once the reference changes.

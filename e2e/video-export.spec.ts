@@ -50,3 +50,24 @@ test('a diagram with a subprocess renders to a video file', async ({ page }) => 
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await renderFirstVideo(page);
 });
+
+// The film needs a diagram and, when the diagram has User Tasks, at least one form.
+test('the video item is off, with a reason, until a User Task has a form', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openApp(page);
+  await page.getByRole('button', { name: /^Leave request/ }).click();
+  await expect(page.locator('.djs-element[data-element-id="lane_hr"]')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const video = page.getByRole('menuitem', { name: 'Video walkthrough…' });
+  await expect(video).toBeDisabled();
+  await expect(video).toHaveAttribute('title', /Make a form/);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Create forms' }).click();
+  await expect(page.getByTestId('review-pill')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('review-apply').click();
+  await page.getByTestId('form-done').click();
+  await expect(page.getByTestId('form-workspace')).toBeHidden();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(video).toBeEnabled();
+});

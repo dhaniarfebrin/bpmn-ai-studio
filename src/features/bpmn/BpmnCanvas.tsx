@@ -5,6 +5,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
+import { graphTarget } from '@/lib/graphTarget';
 import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
 import { clearForms } from '@/lib/forms/formStorage';
 import { clearReqdoc } from '@/lib/reqdoc/reqdocStorage';
@@ -146,6 +147,13 @@ export function BpmnCanvas() {
     await exportBpmn(modelerRef.current);
   };
 
+  const handleExportFormsZip = async () => {
+    if (!modelerRef.current) return;
+    await syncPlaceholders();
+    const { exportFormsZip } = await import('@/features/forms/exportFormsZip');
+    await exportFormsZip(modelerRef.current, graphTarget(useAppStore.getState().richGraph));
+  };
+
   const handleExportAnyway = async () => {
     markEngineLossySeen();
     if (modelerRef.current) await exportBpmn(modelerRef.current);
@@ -228,6 +236,7 @@ export function BpmnCanvas() {
       exportBpmn: handleExportBpmn,
       exportSvg: handleExportSvg,
       exportPng: handleExportPng,
+      exportFormsZip: handleExportFormsZip,
       requestReset: () => setIsResetModalOpen(true),
     });
   });

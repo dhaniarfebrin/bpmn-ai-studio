@@ -6,6 +6,7 @@ import {
   Download,
   FileCode2,
   FileImage,
+  FileArchive,
   FileText,
   ImageDown,
   MessageSquare,
@@ -24,6 +25,8 @@ import { useFormsStore } from '@/features/forms/formsStore';
 import { useReqdocStore } from '@/features/reqdoc/reqdocStore';
 import { useVideoStore } from '@/features/video/videoStore';
 import { useTaskRows } from '@/features/forms/taskRows';
+import { exportGate } from '@/lib/exportGate';
+import { graphTarget } from '@/lib/graphTarget';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -138,6 +141,15 @@ function ExportMenu() {
   const rootRef = useRef<HTMLDivElement>(null);
   const hasDecisions = useDmnStore((state) => state.xml !== null);
   const hasDiagram = useAppStore((state) => state.richGraph !== null);
+  const target = useAppStore((state) => graphTarget(state.richGraph));
+  const { rows } = useTaskRows();
+  const gateState = {
+    hasDiagram,
+    hasDecisions,
+    target,
+    userTaskCount: rows.length,
+    formCount: rows.filter((row) => row.status !== 'none').length,
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -156,29 +168,36 @@ function ExportMenu() {
   }, [open]);
 
   const items = [
-    { label: t('canvas.exportBpmn'), icon: FileCode2, run: canvasActions.exportBpmn, disabled: false },
-    { label: t('canvas.exportSvg'), icon: FileImage, run: canvasActions.exportSvg, disabled: false },
-    { label: t('canvas.exportPng'), icon: ImageDown, run: canvasActions.exportPng, disabled: false },
+    { label: t('canvas.exportBpmn'), icon: FileCode2, run: canvasActions.exportBpmn, gate: exportGate(gateState, 'bpmn') },
+    {
+      label: t('canvas.exportFormsZip'),
+      icon: FileArchive,
+      // fflate and the form converter load when the zip is made, not with the top bar.
+      run: canvasActions.exportFormsZip,
+      gate: exportGate(gateState, 'zip'),
+    },
+    { label: t('canvas.exportSvg'), icon: FileImage, run: canvasActions.exportSvg, gate: exportGate(gateState, 'svg') },
+    { label: t('canvas.exportPng'), icon: ImageDown, run: canvasActions.exportPng, gate: exportGate(gateState, 'png') },
     {
       label: t('dmn.export'),
       icon: Table2,
       // dmn-moddle loads when decisions are exported, not with the top bar.
       run: () => import('@/features/dmn/dmnFiles').then((m) => m.exportDmn()),
-      disabled: !hasDecisions,
+      gate: exportGate(gateState, 'dmn'),
     },
     {
       label: t('reqdoc.export'),
       icon: ScrollText,
       // The workspace, the builder and the renderers load when it opens, not with the top bar.
       run: () => useReqdocStore.getState().openWorkspace(),
-      disabled: !hasDiagram,
+      gate: exportGate(gateState, 'reqdoc'),
     },
     {
       label: t('video.export'),
       icon: Clapperboard,
       // The dialog, the scenario builder and the encoder load when it opens or renders, not with the top bar.
       run: () => useVideoStore.getState().openDialog(),
-      disabled: !hasDiagram,
+      gate: exportGate(gateState, 'video'),
       // No WebCodecs, no video: the item is not offered at all.
       hidden: typeof VideoEncoder === 'undefined',
     },
@@ -206,12 +225,13 @@ function ExportMenu() {
           aria-label={t('topbar.export')}
           className="absolute right-0 top-full z-40 mt-2 w-56 rounded-nested border border-hair bg-surface p-1 shadow-pop"
         >
-          {items.map(({ label, icon: Icon, run, disabled }) => (
+          {items.map(({ label, icon: Icon, run, gate }) => (
             <button
               key={label}
               type="button"
               role="menuitem"
-              disabled={disabled}
+              disabled={!gate.enabled}
+              title={gate.reason ? t(gate.reason) : undefined}
               onClick={() => {
                 setOpen(false);
                 void run();

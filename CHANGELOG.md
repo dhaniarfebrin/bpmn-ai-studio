@@ -4,6 +4,14 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Export your forms with the diagram.** **Export > BPMN + forms (.zip)** gives one `.bpmn` file plus a Camunda Forms `.form` file per User Task that has a form, and each task points at its form (Camunda 8 form definition, Camunda 7 form reference). A task that already has a form of its own is left as it is and listed. Plain **Export BPMN** is unchanged. The item is off, with the reason on hover, until the engine is Camunda 7 or 8 and a form exists. Checked by deploying the pair on Camunda 7.22.0 and 8.8.5 (the engine finds the form and the task completes); not checked in the Tasklist or Camunda Modeler.
+
+### Changed
+
+- **The Export menu says why an item is off.** The video walkthrough now needs a diagram and, when the diagram has User Tasks, at least one form.
+
 ## [0.14.2] — 2026-11-04
 
 ### Fixed

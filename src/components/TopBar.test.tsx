@@ -41,6 +41,7 @@ function mount(overrides: Partial<CanvasActions> = {}) {
     exportBpmn: vi.fn().mockResolvedValue(undefined),
     exportSvg: vi.fn().mockResolvedValue(undefined),
     exportPng: vi.fn().mockResolvedValue(undefined),
+    exportFormsZip: vi.fn().mockResolvedValue(undefined),
     requestReset: vi.fn(),
     ...overrides,
   };

@@ -1,0 +1,46 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`toFormJs > matches the stored shape 1`] = `
+{
+  "components": [
+    {
+      "id": "Field_id_name",
+      "key": "name",
+      "label": "name",
+      "layout": {
+        "columns": 16,
+        "row": "Row_1",
+      },
+      "type": "textfield",
+      "validate": {
+        "required": true,
+      },
+    },
+    {
+      "id": "Field_id_ok",
+      "key": "ok",
+      "label": "ok",
+      "layout": {
+        "columns": 16,
+        "row": "Row_2",
+      },
+      "type": "checkbox",
+    },
+    {
+      "action": "submit",
+      "id": "Field_submit",
+      "label": "Submit",
+      "layout": {
+        "columns": 16,
+        "row": "Row_3",
+      },
+      "type": "button",
+    },
+  ],
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.8.0",
+  "id": "Form_t1",
+  "schemaVersion": 16,
+  "type": "default",
+}
+`;
