@@ -4,6 +4,8 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.15.2] — 2026-11-04
+
 ### Added
 
 - **A refresh keeps you in the workspace.** Reloading the page now reopens Forms on the same task, Decisions or the requirements document instead of the canvas. A new tab still starts on the canvas.
@@ -483,7 +485,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.1...v0.14.2
