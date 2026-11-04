@@ -1,0 +1,15 @@
+import { step3 } from './graphs.mjs';
+import { normalizeRichGraph } from '../../src/lib/richGraphNormalize';
+import { richGraphToRenderGraph } from '../../src/lib/richGraphToRender';
+import { graphToXml } from '../../src/lib/graphToXml';
+import { autoLayoutXml } from '../../src/lib/autoLayout';
+const g = normalizeRichGraph(step3 as never).graph;
+const base = graphToXml(richGraphToRenderGraph(g));
+const r = await autoLayoutXml(base);
+if (!r.ok) throw new Error(r.error);
+const xml = r.xml;
+const shape = (id: string) => xml.match(new RegExp(`<bpmndi:BPMNShape[^>]*bpmnElement="${id}"[\\s\\S]*?</bpmndi:BPMNShape>`))?.[0];
+const edge = (id: string) => xml.match(new RegExp(`<bpmndi:BPMNEdge[^>]*bpmnElement="${id}"[\\s\\S]*?</bpmndi:BPMNEdge>`))?.[0];
+console.log(shape('end_q')); console.log(shape('gq')); console.log(shape('gw'));
+for (const id of ['fq1','fq2','fq3','f4','f6']) console.log(edge(id)?.replace(/\s+/g,' '));
+console.log('BASE label for end_q:', base.match(/<bpmndi:BPMNShape[^>]*bpmnElement="end_q"[\s\S]*?<\/bpmndi:BPMNShape>/)?.[0].replace(/\s+/g,' '));
