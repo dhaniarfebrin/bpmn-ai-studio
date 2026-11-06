@@ -195,8 +195,22 @@ function chooseBranch(
   used: Set<string>,
   manual: string | undefined
 ): Choice {
+  // The automatic pick runs first even when the presenter overrides it, so the field it would have read stays
+  // spent here and a later gateway does not read the same answer again.
+  const auto = autoBranch(ix, gateway, flows, branches, data, recent, used);
   if (manual && flows.some((f) => f.id === manual)) return { flowId: manual, reason: 'manual' };
+  return auto;
+}
 
+function autoBranch(
+  ix: GraphIndex,
+  gateway: RichGraphElement,
+  flows: RichGraphFlow[],
+  branches: WalkBranch[],
+  data: FormValues,
+  recent: readonly RecentForm[],
+  used: Set<string>
+): Choice {
   // 1. A condition on the flows that the app can read.
   let readable = false;
   let hit: string | undefined;

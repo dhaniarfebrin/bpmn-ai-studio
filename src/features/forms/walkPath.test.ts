@@ -215,6 +215,20 @@ describe('the leave request walk', () => {
     });
   });
 
+  it('does not let a later gateway read the answer a manual pick overrode', () => {
+    const flows = leave().flows;
+    const toYes = flows.find((f) => f.from === 'g_ok' && f.to === 'g_long')!;
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      edits: { t_review: { approved: false } },
+      choices: { g_ok: toYes.id },
+      today: TODAY,
+    });
+    expect(ids(steps)).toContain('t_hr');
+    expect(steps.find((s) => s.id === 'g_long')!.decision!.reason).toBe('default');
+  });
+
   it('ignores a choice that is not a branch of the gateway', () => {
     const { steps } = computeWalk({
       graph: leave(),

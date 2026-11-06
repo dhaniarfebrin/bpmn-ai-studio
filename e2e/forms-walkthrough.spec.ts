@@ -43,7 +43,7 @@ test('steps through the process with Prev and Next, lighting the step on the can
 }) => {
   await startWalkthrough(page);
   await expect(title(page)).toHaveText('Need time off');
-  await expect(position(page)).toHaveText('Step 1 of 8');
+  await expect(position(page)).toHaveText('Step 1 of 10');
   await expect(page.getByTestId('walk-prev')).toBeDisabled();
   await expect(current(page)).toHaveAttribute('data-element-id', 'start');
   // The editing chrome is gone.
@@ -89,7 +89,7 @@ test('a decision follows the value entered, and the presenter can pick another b
   await expect(title(page)).toHaveText('Approved by manager?');
   await expect(page.getByTestId('walk-because')).toContainText('Approve this request?');
   await expect(page.getByTestId('walk-branch').first()).toHaveAttribute('aria-pressed', 'true');
-  await expect(position(page)).toHaveText('Step 4 of 8');
+  await expect(position(page)).toHaveText('Step 4 of 10');
   await shot(page, 'decision-yes');
 
   // Say No in the review: the path turns to the rejection and gets shorter.
@@ -115,7 +115,7 @@ test('a decision follows the value entered, and the presenter can pick another b
   await page.getByTestId('walk-prev').click();
   await page.getByTestId('walk-branch').first().click();
   await expect(page.getByTestId('walk-because')).toHaveAttribute('data-reason', 'manual');
-  await expect(position(page)).toHaveText('Step 4 of 8');
+  await expect(position(page)).toHaveText('Step 4 of 10');
 });
 
 test('Escape leaves, keeps the diagram untouched and brings the chrome back', async ({ page }) => {
