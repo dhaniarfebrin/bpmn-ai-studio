@@ -428,6 +428,7 @@ export const en = {
     'Pool "{name}" is empty because the model did not say which pool its lanes belong to. Ask again with the lanes placed in their pools.',
 
   // feedback and small screens
+  'topbar.docs': 'Docs',
   'feedback.open': 'Send feedback',
   'feedback.title': 'Send feedback',
   'feedback.body': 'Tell us what happened or what was confusing. The text below is copied, then the feedback form opens in a new tab: paste it there.',

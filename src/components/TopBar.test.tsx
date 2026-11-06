@@ -104,6 +104,14 @@ describe('TopBar', () => {
     expect(screen.getByRole('button', { name: t('canvas.hidePropertiesPanel') }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('links to the docs page in a new tab', () => {
+    mount();
+    const link = screen.getByRole('link', { name: t('topbar.docs') });
+    expect(link.getAttribute('href')).toBe('/docs/');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
   it('hides Feedback without a form link', () => {
     render(
       <BpmnModelerProvider>

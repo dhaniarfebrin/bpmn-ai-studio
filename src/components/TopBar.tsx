@@ -8,6 +8,7 @@ import {
   FileImage,
   FileArchive,
   FileText,
+  BookOpen,
   ImageDown,
   MessageSquare,
   PanelRight,
@@ -315,6 +316,16 @@ export function TopBar({
               <MessageSquare className={ICON} />
             </button>
           )}
+          <a
+            href="/docs/"
+            target="_blank"
+            rel="noopener"
+            className="fl-btn icon"
+            aria-label={t('topbar.docs')}
+            title={t('topbar.docs')}
+          >
+            <BookOpen className={ICON} />
+          </a>
           <button
             type="button"
             onClick={onOpenSettings}

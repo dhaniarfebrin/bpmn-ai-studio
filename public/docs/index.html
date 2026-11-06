@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panduan BPMN AI Studio</title>
+    <meta name="description" content="Panduan BPMN AI Studio: fitur, cara pakai, panduan tester alpha, privasi, dan tanya jawab. Tulis proses kerja dengan kata-kata sendiri, dapatkan diagram BPMN." />
+    <meta name="theme-color" content="#4f46e5" />
+    <link rel="canonical" href="https://bpmn-ai-studio.pages.dev/docs/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BPMN AI Studio" />
+    <meta property="og:url" content="https://bpmn-ai-studio.pages.dev/docs/" />
+    <meta property="og:title" content="Panduan BPMN AI Studio" />
+    <meta property="og:description" content="Fitur, cara pakai, panduan tester alpha, privasi, dan tanya jawab." />
+    <meta property="og:image" content="https://bpmn-ai-studio.pages.dev/og-image.jpg" />
+    <meta property="og:locale" content="id_ID" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Panduan BPMN AI Studio" />
+    <meta name="twitter:description" content="Fitur, cara pakai, panduan tester alpha, privasi, dan tanya jawab." />
+    <meta name="twitter:image" content="https://bpmn-ai-studio.pages.dev/og-image.jpg" />
+    <link rel="stylesheet" href="/docs/docs.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <nav class="nav-inner" aria-label="Navigasi panduan">
+        <a class="brand" href="#mulai">Panduan<span class="brand-long"> BPMN AI Studio</span></a>
+        <div class="links">
+          <a class="link" href="#fitur">Fitur</a>
+          <a class="link" href="#cara-pakai">Cara pakai</a>
+          <a class="link" href="#penguji">Tester</a>
+          <a class="link" href="#privasi">Privasi</a>
+          <a class="link" href="#faq">FAQ</a>
+        </div>
+        <a class="cta" href="/">Buka aplikasi</a>
+      </nav>
+    </header>
+
+    <main>
+      <section id="mulai">
+        <h1>Panduan BPMN AI Studio</h1>
+        <p class="lead">Tulis proses kerja dengan kata-kata sendiri, dapatkan diagram proses (BPMN) yang rapi. Ubah lewat chat, tambahkan form dan keputusan, lalu ekspor.</p>
+        <p>Aplikasi berjalan di browser Anda dengan API key milik Anda sendiri. Tidak ada akun dan tidak ada server kami. Anda tidak perlu tahu BPMN. Aplikasi ini masih dalam alpha tertutup, jadi beberapa bagian masih kasar.</p>
+        <p><a href="/">Buka aplikasi</a>. Paling nyaman di laptop atau desktop, dengan Chrome atau Firefox.</p>
+      </section>
+
+      <section id="fitur">
+        <h2>Fitur</h2>
+
+        <h3>Chat membuat dan mengubah diagram</h3>
+        <ul>
+          <li><strong>Buat:</strong> tulis proses dalam bahasa biasa, pilih salah satu contoh, atau unggah foto alur yang digambar tangan.</li>
+          <li><strong>Ubah:</strong> minta perubahan, misalnya <em>"Tambahkan langkah verifikasi dokumen oleh HR sebelum persetujuan"</em>. Hanya bagian yang Anda minta yang berubah; nama dan susunan yang sudah Anda ubah sendiri dipertahankan.</li>
+          <li><strong>Tanya:</strong> pertanyaan dijawab dari diagram, form, dan keputusan, tanpa mengubah apa pun.</li>
+          <li>Pilih bentuk di kanvas, lalu tulis "ubah ini". Bentuk yang dipilih menjadi konteks permintaan.</li>
+          <li>Tombol <kbd>Batalkan perubahan AI</kbd> dan <kbd>Ulangi perubahan AI</kbd> membatalkan dan mengulang perubahan dari AI.</li>
+        </ul>
+
+        <h3>Template tanpa API key</h3>
+        <p>Enam template proses bisa dipakai tanpa key, lewat bagian <kbd>Atau mulai dari template</kbd> di Asisten.</p>
+
+        <h3>Beberapa diagram</h3>
+        <p>Satu browser bisa menyimpan beberapa diagram. Buat yang baru lewat <kbd>Diagram baru</kbd>. Tombol <kbd>Rapikan tata letak</kbd> merapikan susunan tanpa mengubah isi proses.</p>
+
+        <h3>Form</h3>
+        <p>Satu form untuk tiap User Task, di ruang kerja Form: seret kolom, atur validasi dan "tampilkan hanya bila". Form bisa dibuat dengan AI atau lewat chat, dan hasilnya Anda tinjau dulu.</p>
+
+        <h3>Keputusan (DMN)</h3>
+        <p>Ruang kerja Keputusan berisi tabel keputusan. Chat bisa menulis tabel dan barisnya. Business Rule Task memanggil keputusan dari tab Keputusan. Tombol <kbd>Hapus semua keputusan</kbd> membersihkannya sekaligus (bisa dibatalkan). Tidak ada yang dideploy.</p>
+
+        <h3>Dokumen kebutuhan (PRD/SRS)</h3>
+        <p>Menu Ekspor punya <kbd>Dokumen kebutuhan…</kbd>: PRD atau SRS dari diagram, form, dan keputusan Anda, lengkap dengan matriks keterlacakan dan pertanyaan terbuka. Unduh sebagai PDF, Word, atau Markdown.</p>
+
+        <h3>Video penelusuran</h3>
+        <p>Menu Ekspor punya <kbd>Video penelusuran…</kbd>: video MP4 yang memutar proses langkah demi langkah, dibuat di browser Anda.</p>
+        <p class="note">Batas: butuh Chrome, Edge, atau Firefox dengan WebCodecs. Di Safari menu ini tidak tampil. Firefox merender lebih lambat dari waktu nyata.</p>
+
+        <h3>Input gambar</h3>
+        <p>Unggah foto alur dari tombol lampiran di kotak chat. Tombolnya nonaktif bila model yang dipilih tidak mendukung gambar.</p>
+
+        <h3>Panel Properti dan pemeriksaan mesin</h3>
+        <p>Pilih Camunda 7 atau Camunda 8 per diagram, lalu panel <kbd>Properti</kbd> khusus mesin itu muncul. Pemeriksaan mesin menunjukkan masalah dan membuka kolom yang bermasalah; pemeriksaan tidak pernah menghalangi ekspor.</p>
+        <p class="note">Batas: Camunda 8.6 belum diuji.</p>
+
+        <h3>Ekspor</h3>
+        <ul>
+          <li><kbd>Ekspor BPMN</kbd>, <kbd>Ekspor SVG</kbd>, <kbd>Ekspor PNG</kbd>.</li>
+          <li><kbd>BPMN + form (.zip)</kbd> untuk diagram beserta form-nya.</li>
+          <li><kbd>Impor BPMN</kbd> membuka file <code>.bpmn</code> dari alat lain, lalu bisa Anda ubah lewat chat.</li>
+        </ul>
+
+        <h3>Cadangan dan reset</h3>
+        <p><kbd>Unduh cadangan</kbd> menyimpan seluruh ruang kerja sebagai satu file JSON, dan <kbd>Pulihkan dari cadangan</kbd> memulihkannya. <kbd>Kosongkan Diagram</kbd> mengosongkan kanvas yang sedang dibuka.</p>
+
+        <h3>API key sendiri</h3>
+        <p>Pilih penyedia: OpenAI, Anthropic, Google Gemini, DeepSeek, atau router yang kompatibel dengan OpenAI. DeepSeek adalah bawaan dan yang termurah. Lihat bagian <a href="#privasi">Privasi</a>.</p>
+      </section>
+
+      <section id="cara-pakai">
+        <h2>Cara pakai</h2>
+        <ol>
+          <li>Buka <a href="/">aplikasi</a>. Tanpa key pun Anda bisa membuka contoh atau template.</li>
+          <li>Buka Pengaturan (ikon roda gigi), pilih penyedia, lalu tempel key di kolom <kbd>API Key</kbd>.</li>
+          <li>Di Asisten, tulis prosesnya, misalnya <em>"Buat proses pengajuan cuti karyawan"</em>.</li>
+          <li>Minta perubahan lewat chat, atau tanyakan sesuatu tentang diagramnya.</li>
+          <li>Ekspor lewat menu Ekspor, atau unduh cadangan seluruh ruang kerja.</li>
+        </ol>
+      </section>
+
+      <section id="penguji">
+        <h2>Panduan tester alpha</h2>
+        <p>Terima kasih sudah mau mencoba. Waktu yang dibutuhkan sekitar 20 sampai 30 menit.</p>
+
+        <h3>1. Siapkan API key DeepSeek (sekali saja)</h3>
+        <p>Aplikasi memakai API key milik Anda sendiri. Tidak ada biaya ke kami.</p>
+        <ol>
+          <li>Daftar di <strong>platform.deepseek.com</strong>.</li>
+          <li>Isi saldo prabayar yang kecil. Satu diagram biasanya hanya sepersekian sen, jadi saldo kecil cukup untuk seluruh sesi ini.</li>
+          <li>Buka menu <strong>API keys</strong>, buat key, lalu salin.</li>
+          <li>Di aplikasi: Pengaturan, pilih penyedia <strong>DeepSeek</strong>, tempel key di kolom <kbd>API Key</kbd>.</li>
+        </ol>
+
+        <h3>2. Tugas yang dicoba</h3>
+        <p>Kerjakan berurutan. Catat bila Anda bingung, macet, atau butuh bantuan. Tidak apa-apa bila ada tugas yang gagal; itu justru informasi yang kami cari.</p>
+        <ol>
+          <li><strong>Buat proses.</strong> Di Asisten, tulis: <em>"Buat proses pengajuan cuti karyawan"</em> (atau pilih salah satu contoh).</li>
+          <li><strong>Tambah langkah.</strong> Tulis: <em>"Tambahkan langkah verifikasi dokumen oleh HR sebelum persetujuan"</em>.</li>
+          <li><strong>Tanya.</strong> Tulis: <em>"Siapa yang menyetujui cuti lebih dari 5 hari?"</em></li>
+          <li><strong>Batalkan dan ulangi.</strong> Klik <kbd>Batalkan perubahan AI</kbd>, lalu <kbd>Ulangi perubahan AI</kbd>.</li>
+          <li><strong>Ekspor.</strong> Klik <kbd>Ekspor PNG</kbd>, lalu tempel gambarnya ke dokumen atau chat.</li>
+          <li>
+            <strong>Cari yang tidak cocok.</strong> Buat diagram baru (<kbd>Diagram baru</kbd>), lalu di Asisten pilih template <strong>Pengajuan cuti</strong> (bagian <kbd>Atau mulai dari template</kbd>). Baca diagramnya, lalu bandingkan dengan aturan perusahaan berikut:
+            <blockquote>"Atasan boleh menyetujui cuti sampai 3 hari. Cuti <strong>lebih dari 3 hari</strong> juga harus disetujui HR. Setelah disetujui, HR memotong saldo cuti dan memberi tahu karyawan."</blockquote>
+            Temukan bagian diagram yang <strong>tidak sesuai</strong> dengan aturan itu, lalu perbaiki <strong>lewat chat</strong> (jangan edit manual). Tugas selesai bila diagram sudah sesuai aturan.
+          </li>
+        </ol>
+        <p>Opsional: unggah foto alur yang digambar tangan (butuh model yang mendukung gambar; tombolnya nonaktif bila modelnya tidak mendukung).</p>
+
+        <h3>3. Kirim masukan</h3>
+        <p>Klik <kbd>Kirim masukan</kbd> di aplikasi. Pratinjau laporan akan muncul dan bisa Anda baca dulu; API key Anda tidak pernah ikut. Isi juga:</p>
+        <ul>
+          <li>Tugas mana yang berhasil sendiri, dan mana yang perlu bantuan.</li>
+          <li>Waktu kira-kira sampai diagram pertama muncul.</li>
+          <li>Apakah biaya key Anda wajar.</li>
+          <li>Bagian yang membingungkan, hasil AI yang salah, atau fitur yang Anda cari tapi tidak ada.</li>
+        </ul>
+        <p class="note">Bila tombol <kbd>Kirim masukan</kbd> belum tampil di aplikasi, kirim masukan lewat orang yang mengundang Anda.</p>
+      </section>
+
+      <section id="privasi">
+        <h2>Privasi</h2>
+        <ul>
+          <li>Diagram, chat, dan pengaturan <strong>tersimpan di browser Anda</strong>, bukan di server kami.</li>
+          <li>Teks yang Anda tulis dan isi diagram <strong>dikirim langsung dari browser Anda ke penyedia AI yang Anda pilih</strong>, tidak lewat kami. Jangan menulis data yang tidak boleh dibagikan ke pihak ketiga (data pribadi, rahasia perusahaan). Contoh proses fiktif sudah cukup.</li>
+          <li>API key hanya disimpan di browser ini, dan aplikasi tidak bisa mencabutnya untuk Anda. Pakai saldo kecil atau key dengan batas pengeluaran. Setelah selesai, hapus lewat Pengaturan, <kbd>Hapus key tersimpan</kbd>, lalu cabut key di situs penyedianya bila tidak dipakai lagi. Bila memakai komputer bersama, matikan opsi simpan key dan hapus key setelah selesai.</li>
+          <li>Diagram ikut dalam laporan masukan hanya bila Anda mencentang kotaknya.</li>
+        </ul>
+      </section>
+
+      <section id="faq">
+        <h2>Tanya jawab</h2>
+        <details>
+          <summary>Apakah saya perlu membayar?</summary>
+          <p>Aplikasinya gratis. Anda hanya membayar pemakaian API key ke penyedia AI pilihan Anda. Satu diagram biasanya hanya sepersekian sen dengan DeepSeek.</p>
+        </details>
+        <details>
+          <summary>Apakah saya perlu akun?</summary>
+          <p>Tidak. Semua tersimpan di browser Anda. Karena itu, simpan cadangan bila diagramnya penting.</p>
+        </details>
+        <details>
+          <summary>Tombol lampirkan gambar nonaktif.</summary>
+          <p>Model yang dipilih tidak menerima gambar. Pilih model lain di Pengaturan.</p>
+        </details>
+        <details>
+          <summary>Menu video tidak muncul.</summary>
+          <p>Video butuh WebCodecs (Chrome, Edge, atau Firefox). Di Safari menu ini disembunyikan.</p>
+        </details>
+        <details>
+          <summary>Apakah file hasil ekspor bisa dibuka di Camunda?</summary>
+          <p>File <code>.bpmn</code> bisa dibuka di alat BPMN lain. Pengiriman ke Camunda 7.22 dan 8.8 sudah diuji; Camunda 8.6 belum diuji.</p>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <p><a href="/">Buka aplikasi</a> · <a href="#mulai">Kembali ke atas</a></p>
+    </footer>
+  </body>
+</html>

@@ -443,6 +443,7 @@ export const id: Record<keyof typeof en, string> = {
     'Pool "{name}" kosong karena model tidak menyebut lane-nya masuk pool mana. Minta lagi dengan lane yang sudah ditempatkan di pool-nya.',
 
   // feedback dan layar kecil
+  'topbar.docs': 'Panduan',
   'feedback.open': 'Kirim masukan',
   'feedback.title': 'Kirim masukan',
   'feedback.body': 'Ceritakan apa yang terjadi atau apa yang membingungkan. Teks di bawah akan disalin, lalu formulir masukan terbuka di tab baru: tempel teksnya di sana.',
