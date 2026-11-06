@@ -247,3 +247,38 @@ describe('JSON mode fallback', () => {
     expect(streamText).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('JSON mode rejection persistence', () => {
+  const KEY = 'bpmn-studio.jsonModeRejected.v1';
+
+  beforeEach(() => {
+    localStorage.removeItem(KEY);
+  });
+
+  it('survives a module reload', async () => {
+    const first = await import('./providers/jsonMode');
+    first.rememberJsonModeRejection('openai', 'm1');
+    vi.resetModules();
+    const second = await import('./providers/jsonMode');
+    expect(second.jsonModeAvailable('openai', 'openai', 'm1')).toBe(false);
+    expect(second.jsonModeAvailable('openai', 'openai', 'm2')).toBe(true);
+    second.resetJsonModeRejections();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it.each(['not json', '{"a":1}', '[1,2]'])('ignores corrupt storage %s', async (raw) => {
+    localStorage.setItem(KEY, raw);
+    vi.resetModules();
+    const mod = await import('./providers/jsonMode');
+    expect(mod.jsonModeAvailable('openai', 'openai', 'm1')).toBe(true);
+    mod.rememberJsonModeRejection('openai', 'm1');
+    expect(mod.jsonModeAvailable('openai', 'openai', 'm1')).toBe(false);
+  });
+
+  it('keeps at most 50 entries', async () => {
+    vi.resetModules();
+    const mod = await import('./providers/jsonMode');
+    for (let i = 0; i < 60; i++) mod.rememberJsonModeRejection('openai', `m${i}`);
+    expect((JSON.parse(localStorage.getItem(KEY)!) as string[]).length).toBe(50);
+  });
+});

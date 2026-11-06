@@ -33,20 +33,49 @@ export function isJsonModeError(error: unknown): boolean {
   return namesOption(error);
 }
 
-// Models that rejected JSON mode this session, as `provider:model`; later calls skip it quietly.
-const rejected = new Set<string>();
+// Models that rejected JSON mode, as `provider:model`; later calls skip it quietly. Persisted so a
+// reload does not pay the rejected request again. Not cleared on API key change: rejection is per model.
+const STORAGE_KEY = 'bpmn-studio.jsonModeRejected.v1';
+const MAX_REMEMBERED = 50;
+let rejected: Set<string> | null = null;
+
+function loadRejected(): Set<string> {
+  if (rejected) return rejected;
+  rejected = new Set();
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (Array.isArray(parsed)) {
+      for (const v of parsed) if (typeof v === 'string') rejected.add(v);
+    }
+  } catch {
+    // unreadable storage or corrupt JSON: start empty
+  }
+  return rejected;
+}
 
 export function rememberJsonModeRejection(provider: ProviderId, model: string): void {
-  rejected.add(`${provider}:${model}`);
+  const set = loadRejected();
+  set.add(`${provider}:${model}`);
+  while (set.size > MAX_REMEMBERED) set.delete(set.values().next().value as string);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+  } catch {
+    // storage full or blocked: the session memory still works
+  }
 }
 
 export function resetJsonModeRejections(): void {
-  rejected.clear();
+  loadRejected().clear();
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 /** Whether to ask this provider/model for native JSON mode. Gemma models on Gemini reject it. */
 export function jsonModeAvailable(provider: ProviderId, mode: ProviderAdapter['jsonMode'], model: string): boolean {
   if (!mode || mode === 'none') return false;
   if (provider === 'gemini' && /^gemma-/i.test(model)) return false;
-  return !rejected.has(`${provider}:${model}`);
+  return !loadRejected().has(`${provider}:${model}`);
 }

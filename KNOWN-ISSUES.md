@@ -249,11 +249,9 @@ Fix direction: import the drawn canvas into a RichGraph and snapshot it before r
 
 The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram. An image prompt and an edit after an invalid ops plan (which falls back to the full-graph edit) never ask. A first prompt on an empty canvas asks only when it names no subject at all ("buat diagram"; code check `isBareRequest`, no model call). A vague prompt that has a subject still draws: both vague corpus prompts gave sensible diagrams (eval 2026-11-04).
 
-### 17. The JSON mode rejection memory lasts per session only — P3
+### 17. The JSON mode rejection memory — resolved
 
-When a provider answers 400 or 422 naming a JSON option, the call retries once without it and the rejection is remembered per `provider:model` in a module-level set. A reload forgets it, so the first call after a reload pays one rejected request and one `JSON mode unsupported` info diagnostic. Changing the API key does not clear it. A 400 that names none of the known option names or "JSON mode is not enabled/supported" phrasings does not trigger the fallback and surfaces as a normal provider error.
-
-Fix direction: persist the rejection per model in `localStorage`, once a live run shows which providers refuse the option.
+When a provider answers 400 or 422 naming a JSON option, the call retries once without it and the rejection is remembered per `provider:model`. It is persisted in `localStorage` (`bpmn-studio.jsonModeRejected.v1`, at most 50 entries), so a reload no longer pays the rejected request. Changing the API key does not clear it, since the rejection is per model. A model that later gains JSON support stays on plain text until its entry is removed (no expiry). A 400 that names none of the known option names or "JSON mode is not enabled/supported" phrasings does not trigger the fallback and surfaces as a normal provider error. Evidence: `src/lib/llmTransport.jsonMode.test.ts`.
 
 ### 18. Live-provider verification of JSON mode and of the precision eval is pending — P2
 
