@@ -7,6 +7,11 @@ const canvas = vi.hoisted(() => ({
 }));
 vi.mock('@/features/bpmn/canvasSync', () => canvas);
 // The state-invariant heal has its own tests; here it would re-render against the mocked XML.
+const bpmnImport = vi.hoisted(() => ({ importBpmnXml: vi.fn() }));
+vi.mock('@/lib/bpmnImport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/bpmnImport')>()),
+  importBpmnXml: bpmnImport.importBpmnXml,
+}));
 vi.mock('../submit/healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 
 import { BLANK_START_EVENT_ID } from '@/lib/constants';
@@ -54,6 +59,8 @@ beforeEach(() => {
   canvas.readXml.mockResolvedValue('<xml/>');
   canvas.renderToModeler.mockResolvedValue(undefined);
   registry = BLANK_CANVAS;
+  bpmnImport.importBpmnXml.mockReset();
+  bpmnImport.importBpmnXml.mockRejectedValue(new Error('unreadable'));
 });
 afterEach(() => {
   cleanup();
@@ -156,6 +163,26 @@ describe('loadTemplate', () => {
     expect(deps.requestConfirmation).toHaveBeenCalledTimes(1);
     expect(canvas.renderToModeler).not.toHaveBeenCalled();
     expect(deps.setRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('snapshots a hand-drawn canvas by importing it, so Undo can restore it', async () => {
+    const drawn = { process: { id: 'Process_1' }, elements: [] };
+    bpmnImport.importBpmnXml.mockResolvedValueOnce({ graph: drawn, skipped: [] });
+    registry = [...BLANK_CANVAS, child('Drawn_1', 'bpmn:Task')];
+    const { deps, load } = setup();
+    await load('leave-request');
+
+    expect(bpmnImport.importBpmnXml).toHaveBeenCalledWith('<xml/>', 'canvas.bpmn');
+    expect(deps.saveSnapshot).toHaveBeenCalledWith('<xml/>', drawn, 'Before loading the template Leave request');
+  });
+
+  it('still loads the template when the hand-drawn canvas cannot be imported', async () => {
+    registry = [...BLANK_CANVAS, child('Drawn_1', 'bpmn:Task')];
+    const { deps, load } = setup();
+    await load('leave-request');
+
+    expect(deps.saveSnapshot).toHaveBeenCalledWith('<xml/>', null, 'Before loading the template Leave request');
+    expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
   });
 
   it('asks about a canvas holding only a pool and lane, then replaces it once confirmed', async () => {

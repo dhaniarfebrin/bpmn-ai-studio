@@ -237,11 +237,11 @@ Still open, and not an order problem: elements placed directly in a parent lane 
 
 A hand-typed name is kept through a full-graph edit by `meta.lockedNames` (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/editScope.ts`). Element, lane and pool locks work: the renderer keeps pool ids (`resolveContainerIds` in `src/lib/containerIds.ts`), so a pool renamed on the canvas still matches its stored id. A canvas drawn before ids were kept (`Participant_N`) falls back to a by-name match in `alignContainerIds`, so a rename on such a canvas records no lock until the diagram is redrawn. Evidence: `reconcileCanvas.test.ts` (pool rename), `editScope.test.ts` (locked pool name).
 
-### 15. A hand-drawn canvas without a stored graph gets a confirm but no restore point — P3
+### 15. Undo after replacing a hand-drawn canvas — partly resolved, P3
 
-Loading a template over shapes that were drawn by hand, with no stored RichGraph behind them, asks for confirmation (`loadTemplate` in `useBpmnImport.ts`). Snapshots need a RichGraph, so the replacement cannot be undone, and the confirm is the only protection. For the same reason a template or first diagram loaded onto an empty canvas leaves no Undo; **Reset Diagram** returns to the empty state.
+Loading a template over shapes drawn by hand, with no stored RichGraph behind them, asks for confirmation (`loadTemplate` in `useBpmnImport.ts`). `replaceDiagram` now imports the drawn canvas into a RichGraph and snapshots it before replacing, so Undo restores the drawing (the restore prefers the snapshot XML). Evidence: `useBpmnImport.template.test.tsx`.
 
-Fix direction: import the drawn canvas into a RichGraph and snapshot it before replacing; support restoring to an empty canvas.
+Still open: a template or first diagram loaded onto an empty canvas leaves no Undo, because a snapshot of an empty canvas needs an empty-snapshot flag (`clearRichGraph` bumps `resetEpoch` and wipes redo and chat); **Reset Diagram** returns to the empty state.
 
 ### 16. Clarifying questions run only on the ops path — P3
 

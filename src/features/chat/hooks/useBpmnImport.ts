@@ -105,7 +105,15 @@ export function useBpmnImport({
       const previousXml = await readXml(modeler);
       // Manual canvas edits exist only in previousXml: reconcile them into the
       // snapshot graph so a later undo restores them and the guard keeps them.
-      const previousGraph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
+      let previousGraph = await reconcileCanvas({ modeler }, applied.graph(), { applied });
+      // A hand-drawn canvas has no stored graph; import it so the replacement still leaves a restore point.
+      if (!previousGraph && previousXml) {
+        try {
+          if (canvasHasDrawing(modeler)) previousGraph = (await importBpmnXml(previousXml, 'canvas.bpmn')).graph;
+        } catch {
+          /* an unreadable canvas leaves no restore point, as before */
+        }
+      }
       // The canvas moddle knows only its own target's extension package: a graph of another
       // target gets a new modeler, after the old canvas was read and reconciled above.
       const previousTarget = ensureModelerTarget?.(graphTarget(graph)) ?? null;
