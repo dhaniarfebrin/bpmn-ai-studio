@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Indonesian Properties panel.** With the screen in Indonesian, the panel's labels, group titles, descriptions and the element type in its header show in Indonesian. A string without a translation stays English. The panel shows a language switch at the next selection.
+
 ## [0.16.0] — 2026-11-06
 
 ### Added

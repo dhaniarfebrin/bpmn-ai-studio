@@ -3,6 +3,7 @@ import * as BpmnJsPropertiesPanel from 'bpmn-js-properties-panel';
 import type { ModuleDeclaration } from 'didi';
 import type { ExecutionTarget } from '@/lib/bpmnModdle';
 import { behaviorsFor } from './engineBehaviors';
+import { PanelTranslateModule } from './panelTranslate';
 import { StudioPanelModule } from './StudioPanelModule';
 
 /**
@@ -14,6 +15,7 @@ export function engineModules(target: ExecutionTarget): ModuleDeclaration[] {
   const base: ModuleDeclaration[] = [
     BpmnJsPropertiesPanel.BpmnPropertiesPanelModule,
     BpmnJsPropertiesPanel.BpmnPropertiesProviderModule,
+    PanelTranslateModule,
   ];
   if (target === 'c7') {
     return [...base, BpmnJsPropertiesPanel.CamundaPlatformPropertiesProviderModule, StudioPanelModule, ...behaviorsFor(target)];

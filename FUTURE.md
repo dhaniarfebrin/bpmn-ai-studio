@@ -201,7 +201,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 ## Decisions (product owner, 2026-10-28)
 
 - **UI language (U7): English and Indonesian.** A small in-repo dictionary, no library. The locale comes from `navigator.language`, with a switch in Settings. Model prompts, diagnostics and ids stay English; model answers follow the user's language (I3).
-- **Properties panel labels stay English (v0.11.0).** The labels, group titles and tooltips come from `bpmn-js-properties-panel`; the 18 help texts, the engine hint and the engine checks follow the language of the screen. Translated labels are parked (below).
+- **Properties panel labels: English in v0.11.0, translated since (unreleased).** A dictionary (`src/i18n/panelLabels.id.ts`) behind the panel's `translate` service; the 18 help texts, the engine hint and the engine checks follow the screen language as before.
 - **Clarifying questions for vague prompts: only for bare prompts.** The live eval (2026-11-04) gave sensible diagrams for both vague corpus prompts, so a vague prompt with a subject still draws. A first prompt that names no subject ("buat diagram") gets one question with four picks, decided in code with no model call. The trust round added model-asked questions only for ambiguous edits of an existing diagram (the ops path).
 
 ## Rabbit holes
@@ -287,7 +287,7 @@ The panel round (v0.11.0) shipped guidance, validation and polish on the officia
 3. **FEEL variable autocomplete** with `@bpmn-io/variable-resolver`.
 4. ~~Form tab to `formRef` / `formDefinition` link on export~~ Done (unreleased): Export > **BPMN + forms (.zip)**. Still open: proving the zip on a real engine (Docker smoke).
 5. **Element templates and connectors.**
-6. **Indonesian panel labels** (a translation layer over the package's labels and group titles).
+6. ~~Indonesian panel labels~~ Done (unreleased): a dictionary behind the panel's `translate` service. Still open: owner review of the wording.
 7. **Fill engine settings from business hints**, such as a lane role becoming a candidate group. A suggestion the user accepts, never the model writing `ext`.
 
 ## Parked after the forms and decisions rounds
