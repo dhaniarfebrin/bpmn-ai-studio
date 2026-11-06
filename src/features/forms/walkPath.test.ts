@@ -48,7 +48,13 @@ const leave = () => getTemplate('leave-request', 'en');
 
 describe('the leave request walk', () => {
   it('goes from the start through the forms to the approval, skipping HR for a short leave', () => {
-    const { steps } = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY });
+    const short = leave().flows.find((f) => f.from === 'g_long' && f.to === 't_deduct')!;
+    const { steps } = computeWalk({
+      graph: leave(),
+      forms: leaveForms(),
+      choices: { g_long: short.id },
+      today: TODAY,
+    });
     expect(ids(steps)).toEqual([
       'start',
       't_form',
@@ -69,6 +75,11 @@ describe('the leave request walk', () => {
       'auto',
       'end',
     ]);
+  });
+
+  it('takes the happy path through HR when nothing decides the long-leave gateway', () => {
+    const { steps } = computeWalk({ graph: leave(), forms: leaveForms(), today: TODAY });
+    expect(ids(steps)).toContain('t_hr');
   });
 
   it('goes through HR when the presenter picks the long leave', () => {
@@ -137,7 +148,7 @@ describe('the leave request walk', () => {
     expect(samples.t_form).toEqual(expect.objectContaining({ fullName: 'Rina Wijaya' }));
   });
 
-  it('decides with the yes/no field of the form before it, then falls back to the default branch', () => {
+  it('decides with the yes/no field of the form before it, then falls back to the happy-path branch', () => {
     const toHr = leave().flows.find((f) => f.from === 'g_long' && f.to === 't_hr')!;
     const { steps } = computeWalk({
       graph: leave(),
@@ -153,7 +164,7 @@ describe('the leave request walk', () => {
       (s) => s.id === 'g_long'
     )!.decision!;
     expect(long.reason).toBe('default');
-    expect(long.branches.find((b) => b.flowId === long.chosen)!.label).toBe('No');
+    expect(long.branches.find((b) => b.flowId === long.chosen)!.label).toBe('Yes');
     // The HR form has its own `approved`.
     expect(steps.find((s) => s.id === 'g_hr')!.decision).toMatchObject({
       reason: 'field',
@@ -216,7 +227,11 @@ describe('the leave request walk', () => {
 
   it('shows a task without a form as a step with no values', () => {
     const { steps, values } = computeWalk({ graph: leave(), forms: {}, today: TODAY });
-    expect(steps.filter((s) => s.kind === 'form').map((s) => s.id)).toEqual(['t_form', 't_review']);
+    expect(steps.filter((s) => s.kind === 'form').map((s) => s.id)).toEqual([
+      't_form',
+      't_review',
+      't_hr',
+    ]);
     expect(values).toEqual({});
   });
 });
@@ -485,6 +500,151 @@ describe('edits and the collected data', () => {
     expect(rows.find((r) => r.key === 'approved')).toMatchObject({
       label: 'Approve this request?',
       value: true,
+    });
+  });
+});
+
+describe('the walk follows the same path as the video', () => {
+  it('starts at the top-level start even when a subprocess is declared first', () => {
+    const g = graph(
+      [
+        { ...el('sub', 'bpmn:SubProcess') },
+        { ...el('is', 'bpmn:StartEvent'), subprocessId: 'sub' },
+        { ...el('in', 'bpmn:ServiceTask'), subprocessId: 'sub' },
+        el('s', 'bpmn:StartEvent'),
+        el('T', 'bpmn:UserTask'),
+      ],
+      [flow('s', 'T'), flow('is', 'in')]
+    );
+    const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'T']);
+  });
+
+  it('picks the yes-labelled branch over a default flag, and the longer branch without labels', () => {
+    const base = (flows: RichGraphFlow[]) =>
+      graph(
+        [
+          el('s', 'bpmn:StartEvent'),
+          el('g', 'bpmn:ExclusiveGateway'),
+          el('a', 'bpmn:ServiceTask'),
+          el('b', 'bpmn:ServiceTask'),
+          el('b2', 'bpmn:ServiceTask'),
+          el('e', 'bpmn:EndEvent'),
+        ],
+        [flow('s', 'g'), flow('b', 'b2'), flow('a', 'e'), flow('b2', 'e'), ...flows]
+      );
+    const labelled = computeWalk({
+      graph: base([flow('g', 'a', { label: 'Yes' }), flow('g', 'b', { label: 'No', default: true })]),
+      forms: {},
+      today: TODAY,
+    });
+    expect(ids(labelled.steps)).toEqual(['s', 'g', 'a', 'e']);
+    const plain = computeWalk({
+      graph: base([flow('g', 'a', { default: true }), flow('g', 'b')]),
+      forms: {},
+      today: TODAY,
+    });
+    expect(ids(plain.steps)).toEqual(['s', 'g', 'b', 'b2', 'e']);
+  });
+
+  describe('subprocesses', () => {
+    const sub = (type = 'bpmn:SubProcess', extra: Partial<RichGraphElement> = {}) =>
+      graph(
+        [
+          el('s', 'bpmn:StartEvent'),
+          { ...el('sub', type), ...extra },
+          { ...el('is', 'bpmn:StartEvent'), subprocessId: 'sub' },
+          { ...el('in', 'bpmn:UserTask'), subprocessId: 'sub' },
+          { ...el('ie', 'bpmn:EndEvent'), subprocessId: 'sub' },
+          el('after', 'bpmn:ServiceTask'),
+          el('e', 'bpmn:EndEvent'),
+        ],
+        [
+          flow('s', 'sub'),
+          flow('is', 'in'),
+          flow('in', 'ie'),
+          flow('sub', 'after'),
+          flow('after', 'e'),
+        ]
+      );
+
+    it('enters the subprocess and gives its start and end the auto kind', () => {
+      const { steps } = computeWalk({ graph: sub(), forms: {}, today: TODAY });
+      expect(ids(steps)).toEqual(['s', 'sub', 'is', 'in', 'ie', 'after', 'e']);
+      expect(steps.find((x) => x.id === 'in')!.kind).toBe('form');
+      expect(steps.find((x) => x.id === 'is')!.kind).toBe('auto');
+      expect(steps.find((x) => x.id === 'ie')!.kind).toBe('auto');
+      expect(steps.at(-1)!.kind).toBe('end');
+    });
+
+    it('does not enter an event subprocess', () => {
+      const { steps } = computeWalk({
+        graph: sub('bpmn:SubProcess', { triggeredByEvent: true }),
+        forms: {},
+        today: TODAY,
+      });
+      expect(ids(steps)).toEqual(['s', 'sub', 'after', 'e']);
+    });
+
+    it('keeps a subprocess nested past MAX_DEPTH as one step', () => {
+      const g = graph(
+        [
+          el('s', 'bpmn:StartEvent'),
+          el('a', 'bpmn:SubProcess'),
+          { ...el('as', 'bpmn:StartEvent'), subprocessId: 'a' },
+          { ...el('b', 'bpmn:SubProcess'), subprocessId: 'a' },
+          { ...el('bs', 'bpmn:StartEvent'), subprocessId: 'b' },
+          { ...el('c', 'bpmn:SubProcess'), subprocessId: 'b' },
+          { ...el('cs', 'bpmn:StartEvent'), subprocessId: 'c' },
+          { ...el('ce', 'bpmn:EndEvent'), subprocessId: 'c' },
+          { ...el('be', 'bpmn:EndEvent'), subprocessId: 'b' },
+          { ...el('ae', 'bpmn:EndEvent'), subprocessId: 'a' },
+          el('e', 'bpmn:EndEvent'),
+        ],
+        [
+          flow('s', 'a'),
+          flow('as', 'b'),
+          flow('bs', 'c'),
+          flow('cs', 'ce'),
+          flow('c', 'be'),
+          flow('b', 'ae'),
+          flow('a', 'e'),
+        ]
+      );
+      const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+      expect(ids(steps)).toEqual(['s', 'a', 'as', 'b', 'bs', 'c', 'be', 'ae', 'e']);
+    });
+  });
+
+  describe('link events', () => {
+    const link = (withCatch: boolean) =>
+      graph(
+        [
+          el('s', 'bpmn:StartEvent'),
+          { ...el('throw', 'bpmn:IntermediateThrowEvent'), eventDefinition: 'link', linkName: 'L' },
+          ...(withCatch
+            ? [
+                {
+                  ...el('catch', 'bpmn:IntermediateCatchEvent'),
+                  eventDefinition: 'link',
+                  linkName: 'L',
+                } as RichGraphElement,
+              ]
+            : []),
+          el('T', 'bpmn:UserTask'),
+          el('e', 'bpmn:EndEvent'),
+        ],
+        [flow('s', 'throw'), ...(withCatch ? [flow('catch', 'T')] : []), flow('T', 'e')]
+      );
+
+    it('continues at the catch event after a throw', () => {
+      const { steps } = computeWalk({ graph: link(true), forms: {}, today: TODAY });
+      expect(ids(steps)).toEqual(['s', 'throw', 'catch', 'T', 'e']);
+    });
+
+    it('ends the walk without error when the catch is missing', () => {
+      const { steps } = computeWalk({ graph: link(false), forms: {}, today: TODAY });
+      expect(ids(steps)).toEqual(['s', 'throw']);
     });
   });
 });

@@ -482,7 +482,7 @@ export function traceScenario(
 }
 
 /** The catch event a link throw event jumps to (same link name, same scope). */
-function linkTarget(ix: GraphIndex, el: El): El | undefined {
+export function linkTarget(ix: GraphIndex, el: El): El | undefined {
   if (el.type !== 'bpmn:IntermediateThrowEvent' || el.eventDefinition !== 'link' || !el.linkName)
     return undefined;
   return ix.graph.elements.find(

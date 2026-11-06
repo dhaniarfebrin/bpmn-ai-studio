@@ -2,6 +2,15 @@ import { isFilled, matches, visibleValues } from '@/lib/forms/formConditions';
 import type { FormValue, FormValues } from '@/lib/forms/formConditions';
 import type { Cond, Field, FormSpec } from '@/lib/forms/formSpec';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '@/lib/richGraphSchema';
+import {
+  childStart,
+  indexGraph,
+  isContainer,
+  linkTarget,
+  MAX_DEPTH,
+  pickBranch,
+  type GraphIndex,
+} from '@/lib/video/trace';
 import { sampleValues } from './walkSample';
 
 /**
@@ -177,6 +186,7 @@ interface Choice {
 }
 
 function chooseBranch(
+  ix: GraphIndex,
   gateway: RichGraphElement,
   flows: RichGraphFlow[],
   branches: WalkBranch[],
@@ -238,8 +248,8 @@ function chooseBranch(
     };
   }
 
-  // 3. Nothing to read: the default flow, else the first.
-  return { flowId: flows.find((f) => f.default)?.id ?? flows[0].id, reason: 'default' };
+  // 3. Nothing to read: the happy-path branch, the same one the video takes.
+  return { flowId: pickBranch(ix, gateway.id), reason: 'default' };
 }
 
 /** A choice shown to a reader by its label, not its stored value. Anything else stays as it is. */
@@ -264,11 +274,19 @@ export function computeWalk(input: WalkInput): WalkResult {
     (into.get(f.to) ?? into.set(f.to, []).get(f.to)!).push(f);
   }
 
+  const ix = indexGraph(graph);
+  const topLevel = (e: RichGraphElement) => !e.subprocessId && !e.triggeredByEvent;
   const first =
-    graph.elements.find((e) => e.type === 'bpmn:StartEvent' && !e.triggeredByEvent) ??
+    graph.elements.find((e) => e.type === 'bpmn:StartEvent' && topLevel(e)) ??
     graph.elements.find(
-      (e) => !into.has(e.id) && e.type !== 'bpmn:BoundaryEvent' && !GATEWAYS.has(e.type)
+      (e) =>
+        topLevel(e) && !into.has(e.id) && e.type !== 'bpmn:BoundaryEvent' && !GATEWAYS.has(e.type)
     );
+  const depthOf = (e: RichGraphElement) => {
+    let d = 0;
+    for (let p = e.subprocessId; p; p = els.get(p)?.subprocessId) d++;
+    return d;
+  };
   const result: WalkResult = { steps: [], values: {}, samples: {} };
   if (!first) return result;
 
@@ -280,6 +298,8 @@ export function computeWalk(input: WalkInput): WalkResult {
   let deferred = 0;
   // By element: the flows walked to reach it, those through the gateways that are not steps included.
   const reached = new Map<string, Set<string>>();
+  // Subprocesses whose way out has been queued (by their first inner end).
+  const left = new Set<string>();
 
   while (queue.length > 0 && result.steps.length < MAX_STEPS) {
     const item = queue.shift()!;
@@ -326,7 +346,7 @@ export function computeWalk(input: WalkInput): WalkResult {
           targetId: f.to,
           targetName: els.get(f.to)?.name ?? f.to,
         }));
-        const choice = chooseBranch(el, outgoing, branches, data, recent, used, choices[el.id]);
+        const choice = chooseBranch(ix, el, outgoing, branches, data, recent, used, choices[el.id]);
         result.steps.push({
           ...base,
           kind: 'decision',
@@ -367,10 +387,43 @@ export function computeWalk(input: WalkInput): WalkResult {
       continue;
     }
 
-    const kind: WalkKind =
-      el.type === 'bpmn:StartEvent' ? 'start' : el.type === 'bpmn:EndEvent' ? 'end' : 'auto';
+    // A subprocess is walked from the inside: its container, then its inner start, on to the flows after it.
+    const inner = isContainer(el) && !el.triggeredByEvent && depthOf(el) < MAX_DEPTH;
+    const innerStart = inner ? childStart(ix, el.id) : undefined;
+    if (innerStart) {
+      result.steps.push({ ...base, kind: 'auto' });
+      const set = reached.get(innerStart) ?? reached.set(innerStart, new Set()).get(innerStart)!;
+      here.forEach((id) => set.add(id));
+      queue.push({ id: innerStart });
+      continue;
+    }
+
+    // A link throw event jumps to its catch event, which has no flow into it.
+    if (el.type === 'bpmn:IntermediateThrowEvent') {
+      const catchEl = linkTarget(ix, el);
+      if (catchEl) {
+        result.steps.push({ ...base, kind: 'auto' });
+        const set = reached.get(catchEl.id) ?? reached.set(catchEl.id, new Set()).get(catchEl.id)!;
+        here.forEach((id) => set.add(id));
+        queue.push({ id: catchEl.id });
+        continue;
+      }
+    }
+
+    // The start and end of a subprocess are not the start and end of the process.
+    const kind: WalkKind = el.subprocessId
+      ? 'auto'
+      : el.type === 'bpmn:StartEvent'
+        ? 'start'
+        : el.type === 'bpmn:EndEvent'
+          ? 'end'
+          : 'auto';
     result.steps.push({ ...base, kind });
     enqueue(outgoing);
+    if (el.subprocessId && el.type === 'bpmn:EndEvent' && !left.has(el.subprocessId)) {
+      left.add(el.subprocessId);
+      enqueue(out.get(el.subprocessId) ?? []);
+    }
   }
   return result;
 }
