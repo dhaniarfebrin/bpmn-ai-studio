@@ -23,6 +23,8 @@ describe('dmnEmbed', () => {
       expect(after.graph.elements.length).toBe(before.graph.elements.length);
       expect(after.skipped).toEqual(before.skipped);
       expect(after.warnings).toEqual(before.warnings);
+      // The decisions live in dmnStorage; a copy in the graph would bloat it and every snapshot.
+      expect({ ...after.graph, meta: null }).toEqual({ ...before.graph, meta: null });
     });
   }
 

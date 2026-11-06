@@ -1,4 +1,5 @@
 import { createModdle, detectTarget } from './bpmnModdle';
+import { withoutDecisions } from './dmn/dmnEmbed';
 import { RichGraph } from './richGraphSchema';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
 import { createImportContext } from './bpmnImport/context';
@@ -26,6 +27,7 @@ export async function importBpmnXml(
   xml: string,
   fileName = 'diagram.bpmn',
 ): Promise<BpmnImportResult> {
+  xml = withoutDecisions(xml);
   const target = detectTarget(xml);
   let root: ModdleElement;
   let residual: Residuals;

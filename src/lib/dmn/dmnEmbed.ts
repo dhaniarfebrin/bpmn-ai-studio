@@ -84,6 +84,14 @@ export function embedDecisions(bpmnXml: string, dmnXml: string | null): string {
   return serialize(doc);
 }
 
+/**
+ * The BPMN without the decisions carrier, for the graph import: the app keeps the decisions in dmnStorage, so a copy
+ * in the graph would only add its size to the stored graph and to every snapshot. Returned as is when it has none.
+ */
+export function withoutDecisions(bpmnXml: string): string {
+  return bpmnXml.includes('decisions') ? embedDecisions(bpmnXml, null) : bpmnXml;
+}
+
 /** The embedded DMN XML, or null when the file has none (or it is not readable DMN). */
 export function extractDecisions(bpmnXml: string): string | null {
   if (!bpmnXml.includes('decisions')) return null;
