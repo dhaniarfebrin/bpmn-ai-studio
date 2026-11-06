@@ -1,6 +1,9 @@
 import { ARTIFACT_TYPES } from '../graphSchema';
-import type { RichGraph, RichGraphFlow } from '../richGraphSchema';
+import type { RichGraphFlow } from '../richGraphSchema';
+import { ancestors, indexGraph, pickBranch, type GraphIndex } from '../graphTopology';
 import type { El } from './types';
+
+export { indexGraph, pickBranch, type GraphIndex };
 
 /**
  * The token walker behind the video. It follows sequence flows like a token would, which `computeWalk`
@@ -8,50 +11,6 @@ import type { El } from './types';
  * event, a loop is walked once and ends with a "back to X" step, a path that meets the main path ends
  * with a "joins X" step. Pure; the same graph and choices always give the same items.
  */
-
-export interface GraphIndex {
-  graph: RichGraph;
-  els: Map<string, El>;
-  flowById: Map<string, RichGraphFlow>;
-  seq: RichGraphFlow[];
-  msg: RichGraphFlow[];
-  outOf: (id: string) => RichGraphFlow[];
-  intoOf: (id: string) => RichGraphFlow[];
-  laneName: (id?: string) => string;
-  /** Name of an element, or of a pool when the id is a (black-box) pool. */
-  nameOf: (id: string) => string;
-  poolOf: (el: El) => string | undefined;
-  boundariesOf: (hostId: string) => El[];
-}
-
-export function indexGraph(graph: RichGraph): GraphIndex {
-  const els = new Map(graph.elements.map((e) => [e.id, e]));
-  const flowById = new Map(graph.flows.map((f) => [f.id, f]));
-  const seq = graph.flows.filter((f) => f.kind === 'sequence');
-  const msg = graph.flows.filter((f) => f.kind === 'message');
-  const outs = new Map<string, RichGraphFlow[]>();
-  const ins = new Map<string, RichGraphFlow[]>();
-  for (const f of seq) {
-    outs.set(f.from, [...(outs.get(f.from) ?? []), f]);
-    ins.set(f.to, [...(ins.get(f.to) ?? []), f]);
-  }
-  const lanes = graph.lanes ?? [];
-  const pools = graph.pools ?? [];
-  return {
-    graph,
-    els,
-    flowById,
-    seq,
-    msg,
-    outOf: (id) => outs.get(id) ?? [],
-    intoOf: (id) => ins.get(id) ?? [],
-    laneName: (id) => lanes.find((l) => l.id === id)?.name ?? '',
-    nameOf: (id) => els.get(id)?.name || pools.find((p) => p.id === id)?.name || id,
-    poolOf: (el) => lanes.find((l) => l.id === el.laneId)?.poolId,
-    boundariesOf: (hostId) =>
-      graph.elements.filter((e) => e.type === 'bpmn:BoundaryEvent' && e.attachedTo === hostId),
-  };
-}
 
 export interface BranchRef {
   flowId: string;
@@ -184,57 +143,8 @@ export function traceEventSubprocess(ix: GraphIndex, sub: El): Item[] {
   ];
 }
 
-const YES =
-  /^\s*(yes|ya|y|true|ok|approved?|disetujui|setuju|lulus|passed?|valid|accepted?|diterima|complete[d]?|success(ful)?)\b/i;
-
 export const isGateway = (el: El) => el.type.endsWith('Gateway');
 export const isFlowNode = (el: El) => !ARTIFACT_TYPES[el.type] && el.type !== 'bpmn:BoundaryEvent';
-
-/** Elements reachable from a node by sequence flows, not entering `block`. */
-function reachable(ix: GraphIndex, from: string, block: ReadonlySet<string>): Set<string> {
-  const out = new Set<string>();
-  const stack = [from];
-  while (stack.length > 0) {
-    const id = stack.pop()!;
-    if (out.has(id) || block.has(id)) continue;
-    out.add(id);
-    for (const f of ix.outOf(id)) stack.push(f.to);
-  }
-  return out;
-}
-
-function ancestors(ix: GraphIndex, of: string): Set<string> {
-  const out = new Set<string>();
-  const stack = [of];
-  while (stack.length > 0) {
-    const id = stack.pop()!;
-    if (out.has(id)) continue;
-    out.add(id);
-    for (const f of ix.intoOf(id)) stack.push(f.from);
-  }
-  return out;
-}
-
-/**
- * The branch of a decision a "happy" run takes: the yes-labelled one, else the one with the most steps
- * ahead that does not loop back. The `default` flag is never trusted: models and humans set it carelessly.
- */
-export function pickBranch(ix: GraphIndex, gatewayId: string): string {
-  const outs = ix.outOf(gatewayId);
-  const yes = outs.find((f) => YES.test(f.label ?? ''));
-  if (yes) return yes.id;
-  const back = ancestors(ix, gatewayId);
-  let best = outs[0];
-  let bestSize = -1;
-  for (const f of outs) {
-    const size = reachable(ix, f.to, back).size;
-    if (size > bestSize) {
-      best = f;
-      bestSize = size;
-    }
-  }
-  return best.id;
-}
 
 const validChoice = (ix: GraphIndex, gw: string, flowId: string | undefined): flowId is string =>
   !!flowId && ix.outOf(gw).some((f) => f.id === flowId);
