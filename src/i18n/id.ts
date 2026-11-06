@@ -481,6 +481,11 @@ export const id: Record<keyof typeof en, string> = {
   'chat.frozenNote': '{count} item lain tetap tidak diubah.',
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
+  'chat.bare.question': "Diagram tentang apa? Pilih salah satu atau ketik sendiri.",
+  'chat.bare.option1': 'Persetujuan pengajuan cuti',
+  'chat.bare.option2': 'Persetujuan pembelian',
+  'chat.bare.option3': 'Onboarding karyawan',
+  'chat.bare.option4': 'Penanganan keluhan pelanggan',
   // Task C1: one-line summary of what the assistant changed
   'chat.changed': 'Yang berubah: {items}',
   'chat.changedMore': 'Yang berubah: {items} (+{n} lagi)',

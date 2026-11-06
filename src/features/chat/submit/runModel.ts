@@ -37,7 +37,8 @@ import type { ImageAttachment } from '../imageAttachment';
 import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines, stickyRouteOf } from '../conversationContext';
 import { reqdocRequest } from '@/lib/routing/reqdocSignals';
-import { t } from '@/i18n';
+import { t, type MessageKey } from '@/i18n';
+import { isBareRequest } from '../bareRequest';
 import {
   MAX_BATCHES,
   MAX_CHANGE_FORMS,
@@ -503,6 +504,14 @@ async function runModelRaw(
     return baseGraph ? { kind: 'reqdoc', template: reqdoc.template } : { kind: 'answer', text: t('reqdoc.chat.noDiagram') };
   }
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
+  // No subject to draw: ask what, with picks, instead of guessing. No model call.
+  if (!baseGraph && !decisions?.workspaceOpen && forms === undefined && isBareRequest(prompt)) {
+    return {
+      kind: 'clarify',
+      question: t('chat.bare.question'),
+      options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)),
+    };
+  }
   const history = conversationLines(chat, prompt);
   if (decisionSteps && decisionSteps.length > 0) {
     return tagRoute(await changeDecisionsOutcome(ctx, { prompt, history, decisions, steps: usableSteps(baseGraph, decisionSteps) }), 'dmn');

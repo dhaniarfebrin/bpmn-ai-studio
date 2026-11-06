@@ -247,7 +247,7 @@ Fix direction: import the drawn canvas into a RichGraph and snapshot it before r
 
 ### 16. Clarifying questions run only on the ops path — P3
 
-The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram. A first prompt, an image prompt and an edit after an invalid ops plan (which falls back to the full-graph edit) never ask. Whether vague first prompts should ask too is still an open decision (see FUTURE.md, Decisions); the two vague prompts in `eval/corpus.json` are meant to inform it.
+The model can ask a clarifying question only inside the ops plan, so only for a follow-up edit of an existing diagram. An image prompt and an edit after an invalid ops plan (which falls back to the full-graph edit) never ask. A first prompt on an empty canvas asks only when it names no subject at all ("buat diagram"; code check `isBareRequest`, no model call). A vague prompt that has a subject still draws: both vague corpus prompts gave sensible diagrams (eval 2026-11-04).
 
 ### 17. The JSON mode rejection memory lasts per session only — P3
 

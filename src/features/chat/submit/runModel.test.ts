@@ -117,6 +117,24 @@ describe('runModel without a diagram', () => {
     },
   );
 
+  it('asks what to draw for a bare prompt on an empty canvas, with no model call', async () => {
+    const outcome = await runModel(context(), { prompt: 'buat diagram', image: null, baseGraph: null });
+    expect(outcome.kind).toBe('clarify');
+    if (outcome.kind === 'clarify') expect(outcome.options).toHaveLength(4);
+    expect(analyzeRichGraph).not.toHaveBeenCalled();
+    expect(determineIntent).not.toHaveBeenCalled();
+  });
+
+  it('does not ask about a bare prompt when a diagram is on the canvas or the decisions workspace is open', async () => {
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    const edit = await runModel(context(), { prompt: 'buat diagram', image: null, baseGraph: graph() });
+    expect(edit.kind).not.toBe('clarify');
+    const decisions = { workspaceOpen: true, names: [], selectedLabels: [] } as never;
+    const inWorkspace = await runModel(context(), { prompt: 'buat diagram', image: null, baseGraph: null, decisions });
+    expect(inWorkspace.kind).not.toBe('clarify');
+  });
+
   it('keeps one model call for a plain generate prompt', async () => {
     vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
     const outcome = await runModel(context(), { prompt: 'buat proses cuti karyawan', image: null, baseGraph: null });

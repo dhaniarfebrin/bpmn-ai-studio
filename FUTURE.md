@@ -202,7 +202,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 
 - **UI language (U7): English and Indonesian.** A small in-repo dictionary, no library. The locale comes from `navigator.language`, with a switch in Settings. Model prompts, diagnostics and ids stay English; model answers follow the user's language (I3).
 - **Properties panel labels stay English (v0.11.0).** The labels, group titles and tooltips come from `bpmn-js-properties-panel`; the 18 help texts, the engine hint and the engine checks follow the language of the screen. Translated labels are parked (below).
-- **Clarifying questions for vague prompts: deferred.** Decide after the live eval corpus shows how often vague prompts produce wrong processes. The corpus includes two vague prompts for this. The trust round added clarifying questions only for ambiguous edits of an existing diagram (the ops path); first prompts still never ask.
+- **Clarifying questions for vague prompts: only for bare prompts.** The live eval (2026-11-04) gave sensible diagrams for both vague corpus prompts, so a vague prompt with a subject still draws. A first prompt that names no subject ("buat diagram") gets one question with four picks, decided in code with no model call. The trust round added model-asked questions only for ambiguous edits of an existing diagram (the ops path).
 
 ## Rabbit holes
 
