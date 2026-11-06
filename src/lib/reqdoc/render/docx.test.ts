@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import type { DocItem, DocModel, DocSection } from '../model';
+import type { DocItem, DocModel, DocSection, DocStep } from '../model';
 import { pngSize, renderDocx } from './docx';
 
 const item = (text: string, extra: Partial<DocItem> = {}): DocItem => ({
@@ -10,6 +10,43 @@ const item = (text: string, extra: Partial<DocItem> = {}): DocItem => ({
   status: 'ok',
   origin: 'derived',
   ...extra,
+});
+
+const step = (over: Partial<DocStep> = {}): DocStep => ({
+  elementId: 't_form',
+  number: 2,
+  title: 'Fill in form',
+  type: 'user task',
+  lane: 'Employee',
+  depth: 0,
+  reqIds: ['FR-01', 'UI-01'],
+  items: [
+    {
+      text: 'The system shall let Employee fill in the form.',
+      reqId: 'FR-01',
+      refs: ['t_form'],
+      status: 'ok',
+      origin: 'derived',
+    },
+    {
+      text: 'Screen "Leave form".',
+      reqId: 'UI-01',
+      refs: ['t_form'],
+      status: 'ok',
+      origin: 'derived',
+    },
+  ],
+  tables: [
+    {
+      after: 2,
+      head: ['Field', 'Type'],
+      rows: [{ cells: ['Days', 'Number'], status: 'confirm' }],
+    },
+  ],
+  next: ['Next: 3. Review'],
+  scenarios: ['AC-01'],
+  questions: ['Q-01'],
+  ...over,
 });
 
 const section = (
@@ -141,6 +178,29 @@ describe('renderDocx', () => {
     expect(text).toContain('My own text.');
     expect(text).toContain('point two');
     expect(text).not.toContain('Generated line.');
+  });
+
+  it('renders a journey card: heading, facts, lines, table, next, scenarios', async () => {
+    const journey = section('journey', [], { steps: [step()] });
+    const { xml, text } = await unpack(await renderDocx(model([journey])));
+    expect(text).toContain('2. Fill in form');
+    for (const w of ['Type: user task', 'Lane: Employee', 'Requirements: FR-01, UI-01'])
+      expect(text).toContain(w);
+    expect(xml).toContain('<w:tbl>');
+    expect(text.indexOf('Screen "Leave form".')).toBeLessThan(text.indexOf('Days'));
+    expect(text.indexOf('Days')).toBeLessThan(text.indexOf('Next: 3. Review'));
+    expect(text).toContain('Acceptance criteria: AC-01');
+    expect(text).toContain('Open questions: Q-01');
+  });
+
+  it('prints an edited journey as the user wrote it, without the cards', async () => {
+    const journey = section('journey', [], {
+      steps: [step()],
+      override: { text: 'Mine.', baseHash: 'h' },
+    });
+    const { text } = await unpack(await renderDocx(model([journey])));
+    expect(text).toContain('Mine.');
+    expect(text).not.toContain('Fill in form');
   });
 
   it('renders the tables of a section between its lines, a row to confirm is marked', async () => {

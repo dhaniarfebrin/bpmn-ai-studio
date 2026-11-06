@@ -21,7 +21,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import type { DocItem, DocModel, DocSection, DocTable } from '../model';
+import type { DocItem, DocModel, DocSection, DocStep, DocTable } from '../model';
 import { fill, textTable, type TextKey } from '../templates/text';
 
 export interface DocxOptions {
@@ -151,17 +151,63 @@ function modelTable(t: DocTable, confirmLabel: string): Table {
 
 type Block = Paragraph | Table;
 
-/** Items of one section with its tables placed between them. */
-function sectionBlocks(section: DocSection, t: Record<TextKey, string>): Block[] {
-  if (section.override) return overrideParagraphs(section.override.text);
-  const tables = section.tables ?? [];
+/** Items with their tables placed between them. */
+function itemBlocks(
+  part: { items: DocItem[]; tables?: DocTable[] },
+  t: Record<TextKey, string>
+): Block[] {
+  const tables = part.tables ?? [];
   const put = (after: number): Block[] =>
     tables
       .filter((tb) => tb.after === after)
       .flatMap((tb) => [modelTable(tb, t['status.confirm']), spacer()]);
+  return [...put(0), ...part.items.flatMap((item, i) => [itemParagraph(item, t), ...put(i + 1)])];
+}
+
+/** One card of the journey: a heading, the facts as bold-label lines, the lines and tables, the ways on. */
+function stepBlocks(step: DocStep, t: Record<TextKey, string>): Block[] {
+  const fact = (label: string, value: string) =>
+    new Paragraph({
+      spacing: { after: 40 },
+      indent: { left: step.depth * 360 },
+      children: [new TextRun({ text: `${label}: `, bold: true }), new TextRun(clean(value))],
+    });
+  const facts: [TextKey, string][] = [
+    ['step.type', step.type],
+    ['step.lane', step.lane ?? ''],
+    ['step.from', step.via ?? ''],
+    ['step.requirements', step.reqIds.join(', ')],
+  ];
+  const title = step.elementId ? `${step.number}. ${step.title}` : step.title;
   return [
-    ...put(0),
-    ...section.items.flatMap((item, i) => [itemParagraph(item, t), ...put(i + 1)]),
+    new Paragraph({
+      heading: HeadingLevel.HEADING_2,
+      spacing: { before: 240, after: 80 },
+      keepNext: true,
+      indent: { left: step.depth * 360 },
+      children: [new TextRun(clean(title))],
+    }),
+    ...facts.filter(([, v]) => v).map(([key, v]) => fact(t[key], v)),
+    ...itemBlocks(step, t),
+    ...(step.next ?? []).map(
+      (line) =>
+        new Paragraph({
+          children: [new TextRun(clean(line))],
+          spacing: { after: 60 },
+          bullet: { level: 0 },
+        })
+    ),
+    ...(step.scenarios.length ? [fact(t['step.scenarios'], step.scenarios.join(', '))] : []),
+    ...(step.questions.length ? [fact(t['step.questions'], step.questions.join(', '))] : []),
+  ];
+}
+
+/** Items of one section with its tables placed between them, then its journey cards. */
+function sectionBlocks(section: DocSection, t: Record<TextKey, string>): Block[] {
+  if (section.override) return overrideParagraphs(section.override.text);
+  return [
+    ...itemBlocks(section, t),
+    ...(section.steps ?? []).flatMap((step) => stepBlocks(step, t)),
   ];
 }
 
