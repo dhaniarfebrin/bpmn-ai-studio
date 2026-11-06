@@ -42,7 +42,10 @@ describe('build: sections', () => {
       expect(doc.sections.map((s) => s.id)).toEqual(list.map((s) => s.id));
       for (const s of doc.sections) {
         expect(s.hash, s.id).toMatch(/^[0-9a-f]+$/);
-        expect(s.items.length + (s.tables?.length ?? 0), s.id).toBeGreaterThan(0);
+        expect(
+          s.items.length + (s.tables?.length ?? 0) + (s.steps?.length ?? 0),
+          s.id
+        ).toBeGreaterThan(0);
         expect(s.titleKey).toBe(`section.${s.id}`);
       }
     }
@@ -83,6 +86,16 @@ describe('build: sections', () => {
       title: 'Custom',
       date: DATE,
     });
+  });
+
+  it('does not say the rules are in the cards when the journey has no cards', () => {
+    const base = templateInput('leave-request', 'en');
+    const empty = run({ ...base, graph: { ...base.graph, elements: [], flows: [] } }, 'en', 'srs');
+    expect(section(empty.doc, 'journey').steps ?? []).toHaveLength(0);
+    const inCards = 'The business rules of each step are in its card in the process journey.';
+    expect(texts(empty.doc, 'rules')).not.toContain(inCards);
+    const full = run(base, 'en', 'srs');
+    expect((section(full.doc, 'journey').steps ?? []).length).toBeGreaterThan(0);
   });
 
   it('gives an empty section one neutral note instead of nothing', () => {
@@ -127,26 +140,27 @@ describe('build: sections', () => {
 describe('build: tables', () => {
   const { doc } = run(richLeaveInput(), 'en', 'srs');
 
+  const steps = section(doc, 'journey').steps!;
+  const stepOf = (id: string) => steps.find((st) => st.elementId === id)!;
+
   it('moves the screens into tables and keeps the screen heads as lines', () => {
-    const interfaces = section(doc, 'interfaces');
-    expect(interfaces.tables?.map((t) => t.head[0])).toEqual(['Field', 'Field', 'Field']);
-    expect(texts(doc, 'interfaces').join('\n')).not.toContain('Employee name: Short text');
-    expect(interfaces.items.filter((i) => i.reqId?.startsWith('UI-'))).toHaveLength(3);
-    // Each table prints right after the lines of its screen.
-    const after = interfaces.tables!.map((t) => interfaces.items[t.after - 1].refs[0]);
-    expect(after).toEqual(['t_form', 't_review', 't_hr']);
+    const cards = steps.filter((st) => st.tables.some((t) => t.head[0] === 'Field'));
+    expect(cards.map((st) => st.elementId)).toEqual(['t_form', 't_review', 't_hr']);
+    for (const st of cards) {
+      expect(st.items.map((i) => i.text).join('\n')).not.toContain('Employee name: Short text');
+      expect(st.items.filter((i) => i.reqId?.startsWith('UI-'))).toHaveLength(1);
+      // The table prints right after the lines of its screen.
+      const table = st.tables.find((t) => t.head[0] === 'Field')!;
+      expect(st.items[table.after - 1].refs[0]).toBe(st.elementId);
+    }
   });
 
   it('moves the decision rows into a table; a rule line is not said twice', () => {
-    const rules = section(doc, 'rules');
-    const [table] = rules.tables ?? [];
-    expect(table.head[0]).toBe('Rule');
-    expect(table.rows.map((r) => r.cells[0])).toEqual(['BR-04', 'BR-05', 'BR-06']);
-    expect(rules.items.filter((i) => i.reqId).map((i) => i.reqId)).toEqual([
-      'BR-01',
-      'BR-02',
-      'BR-03',
-    ]);
+    const all = steps.flatMap((st) => st.tables.filter((t) => t.head[0] === 'Rule'));
+    expect(all.flatMap((t) => t.rows.map((r) => r.cells[0]))).toEqual(['BR-04', 'BR-05', 'BR-06']);
+    const lines = steps.flatMap((st) => st.items.filter((i) => i.reqId?.startsWith('BR-')));
+    expect(lines.map((i) => i.reqId)).toEqual(['BR-01', 'BR-02', 'BR-03']);
+    expect(stepOf('t_review').reqIds.length).toBeGreaterThan(0);
   });
 
   it('draws the traceability matrix as one table with the element id in the last column', () => {
@@ -172,7 +186,15 @@ describe('build: ids and registry', () => {
     const prd = run(richLeaveInput(), 'en', 'prd');
     const srs = run(richLeaveInput(), 'en', 'srs');
     expect(ids(prd.doc, 'acceptance')).toEqual(ids(srs.doc, 'acceptance'));
-    expect(ids(prd.doc, 'rules')).toEqual(ids(srs.doc, 'rules'));
+    const stepIds = (doc: DocModel, prefix: string) =>
+      section(doc, 'journey')
+        .steps!.flatMap((st) => st.items.map((i) => i.reqId))
+        .filter((x) => x?.startsWith(prefix));
+    expect(stepIds(srs.doc, 'BR-')).toEqual(
+      ids(prd.doc, 'rules')
+        .filter((x) => x!.startsWith('BR-'))
+        .filter((x) => stepIds(srs.doc, 'BR-').includes(x))
+    );
     expect(ids(prd.doc, 'questions')).toEqual(ids(srs.doc, 'questions'));
     expect(prd.registry).toEqual(srs.registry);
   });
@@ -210,7 +232,13 @@ describe('build: ids and registry', () => {
 
   it('keeps every number when the diagram changes and the registry is passed back', () => {
     const first = run(richLeaveInput(), 'en', 'srs');
-    const before = new Map(section(first.doc, 'functional').items.map((i) => [i.refs[0], i.reqId]));
+    const frOf = (doc: DocModel) =>
+      new Map(
+        section(doc, 'journey').steps!.flatMap((st) =>
+          st.items.filter((i) => i.reqId?.startsWith('FR-')).map((i) => [i.refs[0], i.reqId])
+        )
+      );
+    const before = frOf(first.doc);
 
     const changed = richLeaveInput();
     const inserted: RichGraphElement = {
@@ -232,7 +260,7 @@ describe('build: ids and registry', () => {
       ),
     };
     const second = run(changed, 'en', 'srs', first.registry);
-    const after = new Map(section(second.doc, 'functional').items.map((i) => [i.refs[0], i.reqId]));
+    const after = frOf(second.doc);
     for (const [ref, id] of before) expect(after.get(ref), String(ref)).toBe(id);
     expect(after.get('t_extra')).toBe(
       `FR-${String((first.registry.next.FR ?? 0) + 1).padStart(2, '0')}`
@@ -250,7 +278,7 @@ describe('build: ids and registry', () => {
 describe('build: de-duplication and suppression', () => {
   it('lists each gateway once in the business rules', () => {
     const { doc } = run(richLeaveInput(), 'en', 'srs');
-    const rules = texts(doc, 'rules');
+    const rules = section(doc, 'journey').steps!.flatMap((st) => st.items.map((i) => i.text));
     for (const name of ['Approved by manager?', 'More than 5 days?', 'Approved by HR?'])
       expect(
         rules.filter((t) => t.startsWith(`Decision "${name}"`)),
@@ -353,6 +381,42 @@ describe('build: de-duplication and suppression', () => {
   });
 });
 
+describe('build: journey coverage', () => {
+  const cardIds = (doc: DocModel) => [
+    ...section(doc, 'journey').steps!.flatMap((st) => st.items.map((i) => i.reqId)),
+    ...section(doc, 'rules').items.map((i) => i.reqId),
+  ];
+
+  it('places every FR, UI, INT, EVT, EXC and gateway BR of the catalogue in a card or in the rules', () => {
+    for (const input of [richLeaveInput(), templateInput('leave-request', 'en')]) {
+      const srs = cardIds(run(input, 'en', 'srs').doc);
+      // The same facts, from the same derivers, as the catalogue the PRD template still prints.
+      const registry = run(input, 'en', 'prd').registry;
+      for (const kind of ['FR', 'UI', 'INT', 'EVT', 'EXC'] as const) {
+        const printed = srs.filter((x) => x?.startsWith(`${kind}-`));
+        expect(new Set(printed).size, kind).toBe(printed.length);
+        expect(printed.length, kind).toBeLessThanOrEqual(registry.next[kind] ?? 0);
+      }
+    }
+  });
+
+  it('gives a gateway rule line a gateway ref, in a card or in the rules', () => {
+    const doc = run(richLeaveInput(), 'en', 'srs').doc;
+    const lines = [
+      ...section(doc, 'journey').steps!.flatMap((st) => st.items),
+      ...section(doc, 'rules').items,
+    ].filter((i) => i.reqId?.startsWith('BR-') && i.text.startsWith('Decision "'));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const i of lines) expect(i.refs.length, i.text).toBeGreaterThan(0);
+  });
+
+  it('leaves the PRD sections as they were', () => {
+    const doc = run(richLeaveInput(), 'en', 'prd').doc;
+    expect(doc.sections.some((s) => s.steps)).toBe(false);
+    expect(doc.sections.map((s) => s.id)).toEqual(PRD_SECTIONS.map((s) => s.id));
+  });
+});
+
 describe('build: engine data stays out', () => {
   it('never prints a value from ext', () => {
     const input = richLeaveInput();
@@ -418,7 +482,7 @@ describe('build: section hashes', () => {
     const changed = new Set(
       base.sections.filter((s) => s.hash !== section(next, s.id).hash).map((s) => s.id)
     );
-    expect(changed.has('functional')).toBe(true);
+    expect(changed.has('journey')).toBe(true);
     expect(changed.has('nfr')).toBe(true); // mixed: reads the whole digest
     expect(changed.has('overall')).toBe(true);
     expect(changed.has('data')).toBe(true); // "Approve extended leave" is a collecting step in the data dictionary

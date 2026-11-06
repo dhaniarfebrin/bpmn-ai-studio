@@ -1,6 +1,13 @@
 import type { BuildOptions } from './build';
 import type { IdRegistry } from './ids';
-import { REQ_KINDS, type DocItem, type DocModel, type DocSection, type SectionId } from './model';
+import {
+  REQ_KINDS,
+  type DocItem,
+  type DocModel,
+  type DocSection,
+  type DocTable,
+  type SectionId,
+} from './model';
 import type { ReqdocState, StoredAiItem, StoredMeta, StoredSection } from './reqdocRecord';
 
 /**
@@ -74,18 +81,18 @@ export interface Readiness {
   outdated: number;
 }
 
+const toConfirm = (items: readonly DocItem[], tables: readonly DocTable[] = []): number =>
+  items.filter((i) => i.status === 'confirm').length +
+  tables.reduce((n, table) => n + table.rows.filter((r) => r.status === 'confirm').length, 0);
+
 export function readiness(doc: DocModel): Readiness {
   const out: Readiness = { confirm: 0, questions: 0, outdated: 0 };
   for (const section of doc.sections) {
     if (!section.enabled) continue;
     if (isOutdated(section)) out.outdated += 1;
     if (section.override) continue;
-    out.confirm +=
-      section.items.filter((i) => i.status === 'confirm').length +
-      (section.tables ?? []).reduce(
-        (n, table) => n + table.rows.filter((r) => r.status === 'confirm').length,
-        0
-      );
+    out.confirm += toConfirm(section.items, section.tables);
+    for (const step of section.steps ?? []) out.confirm += toConfirm(step.items, step.tables);
     if (section.id === 'questions') out.questions += section.items.filter((i) => i.reqId).length;
   }
   return out;
@@ -184,13 +191,19 @@ export function withMeta(state: ReqdocState, patch: StoredMeta): ReqdocState {
 
 /** The plain text an edit starts from: each line and each table row as a bullet. */
 export function sectionText(section: DocSection): string {
-  const lines = section.items.map((item) =>
-    `- ${[item.reqId, item.text].filter(Boolean).join(' ')}`.replace(/\n/g, ' ')
-  );
-  const rows = (section.tables ?? []).flatMap((table) =>
-    table.rows.map((row) => `- ${row.cells.filter(Boolean).join(' | ')}`)
-  );
-  return [...lines, ...rows].join('\n');
+  const bullets = (items: readonly DocItem[], tables: readonly DocTable[] = []) => [
+    ...items.map((item) =>
+      `- ${[item.reqId, item.text].filter(Boolean).join(' ')}`.replace(/\n/g, ' ')
+    ),
+    ...tables.flatMap((table) =>
+      table.rows.map((row) => `- ${row.cells.filter(Boolean).join(' | ')}`)
+    ),
+  ];
+  const cards = (section.steps ?? []).flatMap((step) => [
+    `${step.number}. ${step.title}`,
+    ...bullets(step.items, step.tables),
+  ]);
+  return [...bullets(section.items, section.tables), ...cards].join('\n');
 }
 
 /** The same numbers issued and the same highest number per kind, whatever the key order. */

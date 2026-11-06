@@ -20,6 +20,7 @@ export const TEXT_ID: Record<TextKey, string> = {
   'section.overall': 'Deskripsi umum',
   'section.interfaces': 'Antarmuka eksternal',
   'section.functional': 'Kebutuhan fungsional',
+  'section.journey': 'Alur proses langkah demi langkah',
   'section.data': 'Kebutuhan data',
   'section.events': 'Kejadian, waktu, dan pengecualian',
   'section.nfr': 'Kebutuhan non-fungsional',
@@ -74,6 +75,14 @@ export const TEXT_ID: Record<TextKey, string> = {
   'phrase.ac.then': 'Maka {text}',
   'phrase.more': '+{count} lagi',
   'phrase.confirmValue': '{what}: perlu dikonfirmasi',
+
+  // Journey cards
+  'step.type': 'Jenis',
+  'step.lane': 'Lane',
+  'step.from': 'Dicapai lewat',
+  'step.requirements': 'Kebutuhan',
+  'step.scenarios': 'Kriteria penerimaan',
+  'step.questions': 'Pertanyaan terbuka',
 
   // Traceability matrix columns
   'trace.reqId': 'Kebutuhan',

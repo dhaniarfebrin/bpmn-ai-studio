@@ -6,7 +6,7 @@ import type { EngineIssue } from '../engineLint/engineLint';
 import type { FormIssue } from '../forms/formValidate';
 import type { FormSpec } from '../forms/formSpec';
 import type { RichGraph } from '../richGraphSchema';
-import type { DocItem, DocTable, SectionKind } from './model';
+import type { DocItem, DocStep, DocTable, SectionKind } from './model';
 
 /**
  * The input bundle of the requirements document and the hashes of its slices. The caller runs the
@@ -66,8 +66,10 @@ export function sectionHash(
   kind: SectionKind,
   items: readonly DocItem[],
   digest: string,
-  tables: readonly DocTable[] = []
+  tables: readonly DocTable[] = [],
+  steps: readonly DocStep[] = []
 ): string {
-  const slice = tables.length > 0 ? [items, tables] : items;
+  const slice =
+    steps.length > 0 ? [items, tables, steps] : tables.length > 0 ? [items, tables] : items;
   return hashSlice(kind === 'derived' ? slice : [digest, slice]);
 }

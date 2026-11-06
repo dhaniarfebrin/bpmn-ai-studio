@@ -22,6 +22,7 @@ export const TEXT_EN = {
   'section.overall': 'Overall description',
   'section.interfaces': 'External interfaces',
   'section.functional': 'Functional requirements',
+  'section.journey': 'Process journey',
   'section.data': 'Data requirements',
   'section.events': 'Events, timing and exceptions',
   'section.nfr': 'Non-functional requirements',
@@ -76,6 +77,14 @@ export const TEXT_EN = {
   'phrase.ac.then': 'Then {text}',
   'phrase.more': '+{count} more',
   'phrase.confirmValue': '{what}: to confirm',
+
+  // Journey cards
+  'step.type': 'Type',
+  'step.lane': 'Lane',
+  'step.from': 'Reached by',
+  'step.requirements': 'Requirements',
+  'step.scenarios': 'Acceptance criteria',
+  'step.questions': 'Open questions',
 
   // Traceability matrix columns
   'trace.reqId': 'Requirement',

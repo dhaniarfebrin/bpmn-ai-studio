@@ -39,18 +39,18 @@ describe('composeDoc', () => {
     const doc = built();
     const state = withOverride(
       withEnabled(emptyReqdoc(), 'nfr', false, true),
-      'rules',
-      'My rules.',
-      find(doc, 'rules').hash
+      'journey',
+      'My journey.',
+      find(doc, 'journey').hash
     );
     const out = composeDoc(doc, state);
     expect(find(out, 'nfr').enabled).toBe(false);
-    expect(find(out, 'rules').override).toEqual({
-      text: 'My rules.',
-      baseHash: find(doc, 'rules').hash,
+    expect(find(out, 'journey').override).toEqual({
+      text: 'My journey.',
+      baseHash: find(doc, 'journey').hash,
     });
-    expect(find(out, 'rules').items).toEqual(find(doc, 'rules').items);
-    expect(find(out, 'functional').enabled).toBe(true);
+    expect(find(out, 'journey').steps).toEqual(find(doc, 'journey').steps);
+    expect(find(out, 'rules').enabled).toBe(true);
   });
 });
 
@@ -157,9 +157,25 @@ describe('helpers', () => {
   });
 
   it('starts an edit from the lines and table rows of the section', () => {
-    const text = sectionText(find(built(), 'rules'));
+    const text = sectionText(find(built(), 'journey'));
     expect(text).toContain('- BR-01 Decision');
     expect(text).toContain('- BR-04 | "annual" | <= 5 | "manager"');
+  });
+});
+
+describe('readiness with steps', () => {
+  it('counts the to-confirm lines inside the cards, and not those of an edited section', () => {
+    const doc = built();
+    const inCards = (doc.sections.find((s) => s.id === 'journey')?.steps ?? []).reduce(
+      (n, st) => n + st.items.filter((i) => i.status === 'confirm').length,
+      0
+    );
+    expect(inCards).toBeGreaterThan(0);
+    const edited = composeDoc(
+      doc,
+      withOverride(emptyReqdoc(), 'journey', 'Mine.', find(doc, 'journey').hash)
+    );
+    expect(readiness(doc).confirm - readiness(edited).confirm).toBeGreaterThanOrEqual(inCards);
   });
 });
 

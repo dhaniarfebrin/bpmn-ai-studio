@@ -5,6 +5,7 @@ import { BUILD_EN, BUILD_ID, type BuildTextKey } from './build.text';
 import { digestHash, sectionHash, type ReqDocInput, type ReqDocIssues } from './digest';
 import { deriveForms } from './derive/forms';
 import { deriveGraphSections, type StepRef } from './derive/graph';
+import { groupSteps, journeyOrder } from './derive/journey';
 import { GRAPH_TEXT, type GraphTextKey } from './derive/graph.text';
 import { derivePaths } from './derive/paths';
 import { deriveNfr, deriveQuestions, type SourcedItem } from './derive/questions';
@@ -21,7 +22,7 @@ import type {
   DocTemplate,
   SectionId,
 } from './model';
-import { placeTables } from './tables';
+import { placeTables, uniqueText } from './tables';
 import { templateSections } from './templates';
 import { fill, textTable } from './templates/text';
 import type { FormSpec } from '../forms/formSpec';
@@ -94,17 +95,6 @@ export function tidyRules(graph: RichGraph, lang: DocLang, items: DocItem[]): Do
     if (!element?.loop || element.loop.type === 'standard' || !hasEngineLoopEntry(graph, element))
       return item;
     return { ...item, text: withoutSentence(item.text, noCardinality), status: 'ok' };
-  });
-}
-
-/** The same sentence twice in one section is said once. */
-function uniqueText(items: DocItem[]): DocItem[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const key = `${item.reqId ?? ''}\u0000${item.text}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
   });
 }
 
@@ -233,6 +223,36 @@ export function build(
     ...g.events,
   ];
 
+  const tableWords = {
+    field: words['table.field'],
+    type: words['table.type'],
+    required: words['table.required'],
+    validation: words['table.validation'],
+    showWhen: words['table.showWhen'],
+    notes: words['table.notes'],
+    rule: words['table.rule'],
+    note: words['table.note'],
+  };
+  // SRS: the journey regroups what the derivers made by step; only the rules that point at no step stay in `rules`.
+  const journey =
+    template === 'srs'
+      ? groupSteps(
+          graph,
+          lang,
+          journeyOrder(graph),
+          {
+            items: [...g.functional, ...f.screens.items, ...rules, ...g.integrations, ...g.events],
+            rules,
+            acceptance: p.items,
+            questions,
+            data: f.data.items,
+            screens: f.screens.tables,
+            ruleTables: r.tables,
+          },
+          tableWords
+        )
+      : undefined;
+
   const content: Record<SectionId, DocItem[]> = {
     info: [],
     summary,
@@ -241,7 +261,13 @@ export function build(
     scope: [note(say('scope.in', { count: g.flow.length }), false), note(say('scope.out'), true)],
     stories: g.stories,
     flow: g.flow,
-    rules,
+    rules: journey
+      ? journey.restRules.length > 0
+        ? journey.restRules
+        : journey.steps.length > 0
+          ? [note(say('rules.inJourney'), false)]
+          : rules
+      : rules,
     integrations: g.integrations,
     acceptance: p.items,
     metrics: [note(say('metrics.empty'), true)],
@@ -259,6 +285,7 @@ export function build(
       note(say('overall.constraints'), true),
       note(say('overall.assumptions'), true),
     ],
+    journey: [],
     interfaces,
     functional: g.functional,
     data: f.data.items,
@@ -270,18 +297,20 @@ export function build(
   };
 
   const trace = traceTable(lang, requirements, g.steps);
-  const tableWords = {
-    field: words['table.field'],
-    type: words['table.type'],
-    required: words['table.required'],
-    validation: words['table.validation'],
-    showWhen: words['table.showWhen'],
-    notes: words['table.notes'],
-    rule: words['table.rule'],
-    note: words['table.note'],
-  };
   const digest = digestHash(input);
   const sections: DocSection[] = templateSections(template).map((t) => {
+    if (t.id === 'journey') {
+      const steps = journey?.steps ?? [];
+      return {
+        id: t.id,
+        titleKey: t.titleKey,
+        kind: t.kind,
+        enabled: t.enabled,
+        items: steps.length > 0 ? [] : [note(say('empty.section'), false)],
+        ...(steps.length > 0 ? { steps } : {}),
+        hash: sectionHash(t.kind, [], digest, [], steps),
+      };
+    }
     const placed = placeTables(uniqueText(content[t.id]), f.screens.tables, r.tables, tableWords);
     const tables = t.id === 'traceability' && trace ? [trace] : placed.tables;
     return {

@@ -1,15 +1,16 @@
 import { section as s, type TemplateSection } from './section';
 
-/** SRS (29148-style): numbered, testable, for the development team. */
+/**
+ * SRS (29148-style): numbered, testable, for the development team. The process journey replaces the
+ * catalogue of interfaces, functional requirements and events: the same requirements, one card per step.
+ */
 export const SRS_SECTIONS: readonly TemplateSection[] = [
   s('info', 'derived'),
   s('introduction', 'mixed'),
   s('overall', 'mixed'),
-  s('interfaces', 'derived'),
-  s('functional', 'derived'),
-  s('rules', 'derived'),
+  s('journey', 'derived'),
   s('data', 'derived'),
-  s('events', 'derived'),
+  s('rules', 'derived'),
   s('nfr', 'mixed'),
   s('acceptance', 'derived'),
   s('traceability', 'derived'),
