@@ -14,10 +14,10 @@ const restoreButton = (page: Page) => page.getByRole('button', { name: /^Undo la
 test('reset starts a clean session', async ({ page }) => {
   await openApp(page);
   await importCoverage(page);
-  // The first edit saves the snapshot the restore button counts.
+  // The import leaves the empty canvas as a restore point; the first edit adds the snapshot the button counts.
   await submit(page, 'Add Notify Legal');
   const label = await restoreButton(page).getAttribute('aria-label');
-  expect(label).toMatch(/1 saved/);
+  expect(label).toMatch(/2 saved/);
 
   await resetDiagram(page);
   await submit(page, 'Create a simple approval process');
@@ -25,7 +25,8 @@ test('reset starts a clean session', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const chat = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]'));
   expect(chat).toHaveLength(2);
-  await expect(restoreButton(page)).toHaveAttribute('aria-label', label as string);
+  // Snapshots survive a reset on purpose; the new first diagram adds the empty canvas as one more.
+  await expect(restoreButton(page)).toHaveAttribute('aria-label', /3 saved/);
 });
 
 test('restore after reset brings the diagram back', async ({ page }) => {

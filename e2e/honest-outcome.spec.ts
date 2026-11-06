@@ -15,9 +15,9 @@ test('an edit that changes nothing says so and writes nothing', async ({ page })
   await openApp(page);
   await submit(page, 'Create an order process');
   await expect(page.locator('.djs-element').first()).toBeVisible();
-  // Importing over a diagram leaves one restore point, so Undo is visible.
+  // The first diagram leaves the empty canvas as a restore point; importing over it adds one more.
   await page.setInputFiles('input[type=file]', FIXTURE);
-  await expect(undoButton(page)).toHaveAttribute('aria-label', /1 saved/);
+  await expect(undoButton(page)).toHaveAttribute('aria-label', /2 saved/);
   const updatedAt = await storedUpdatedAt(page);
   expect(updatedAt).not.toBeNull();
 
@@ -37,6 +37,6 @@ test('an edit that changes nothing says so and writes nothing', async ({ page })
   await expect(page.locator('[role=status] [data-icon="info"]')).toBeVisible();
   await expect(page.locator('[role=status] [data-icon="success"]')).toHaveCount(0);
   // Guard only, not red evidence: base never snapshotted a no-op either.
-  await expect(undoButton(page)).toHaveAttribute('aria-label', /1 saved/);
+  await expect(undoButton(page)).toHaveAttribute('aria-label', /2 saved/);
   expect(await storedUpdatedAt(page)).toBe(updatedAt);
 });
