@@ -1084,6 +1084,11 @@ export const en = {
   'forms.walk.end.title': 'The process ends here.',
   'forms.walk.end.collected': 'Data collected along the way',
   'forms.walk.end.none': 'No data was collected: the forms on this path are empty or missing.',
+  'forms.walk.boundary.title': 'What can interrupt this step',
+  'forms.walk.boundary.stops': 'Stops this step',
+  'forms.walk.boundary.continues': 'The step carries on',
+  'forms.walk.unwalked.title': 'Not shown on this walk',
+  'forms.walk.unwalked.hint': 'Pick another branch at a decision, or take a boundary event, to see these.',
   'forms.walk.keys': 'Left and right arrows to move, Esc to exit',
   'forms.walk.empty': 'Nothing to walk through yet. Draw or generate a diagram first.',
 

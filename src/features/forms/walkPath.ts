@@ -6,6 +6,7 @@ import {
   childStart,
   indexGraph,
   isContainer,
+  isFlowNode,
   linkTarget,
   MAX_DEPTH,
   pickBranch,
@@ -39,6 +40,16 @@ export interface WalkDecision {
   field?: { taskId: string; key: string; label: string; value: FormValue };
 }
 
+export interface WalkBoundary {
+  id: string;
+  name: string;
+  eventDefinition?: string;
+  /** Interrupting: taking it drops the host's normal way on. */
+  interrupting: boolean;
+  /** The presenter took it: the walk follows this event. */
+  taken: boolean;
+}
+
 export interface WalkStep {
   /** Element id: the key of the highlight on the canvas, and of a form when `kind` is `form`. */
   id: string;
@@ -46,6 +57,10 @@ export interface WalkStep {
   name: string;
   type: string;
   laneId?: string;
+  /** Pool of the lane; shown when the diagram has more than one. */
+  poolId?: string;
+  /** The boundary events a reader can take on this step, when it has any. */
+  boundaries?: WalkBoundary[];
   /** Flow taken to get here. */
   viaFlowId?: string;
   /**
@@ -63,6 +78,8 @@ export interface WalkInput {
   edits?: Readonly<Record<string, FormValues>>;
   /** Branch the presenter picked, by gateway id (a flow id). */
   choices?: Readonly<Record<string, string>>;
+  /** Boundary event the presenter took, by host id (a boundary event id). */
+  exceptions?: Readonly<Record<string, string>>;
   /** Anchor of the sample dates. */
   today?: Date;
 }
@@ -73,6 +90,8 @@ export interface WalkResult {
   values: Record<string, FormValues>;
   /** Sample data alone, by task id: what an edit is compared with. */
   samples: Record<string, FormValues>;
+  /** Flow nodes the walk never reached: untaken branches and boundary events, pools nothing led to. */
+  unwalked: { id: string; name: string; type: string }[];
 }
 
 export const MAX_STEPS = 200;
@@ -278,7 +297,7 @@ function optionLabels(source: FormSpec | undefined, key: string, value: FormValu
 // ---------- The walk ----------
 
 export function computeWalk(input: WalkInput): WalkResult {
-  const { graph, forms, edits = {}, choices = {}, today = new Date() } = input;
+  const { graph, forms, edits = {}, choices = {}, exceptions = {}, today = new Date() } = input;
   const els = new Map<string, RichGraphElement>(graph.elements.map((e) => [e.id, e]));
   const out = new Map<string, RichGraphFlow[]>();
   const into = new Map<string, RichGraphFlow[]>();
@@ -301,7 +320,7 @@ export function computeWalk(input: WalkInput): WalkResult {
     for (let p = e.subprocessId; p; p = els.get(p)?.subprocessId) d++;
     return d;
   };
-  const result: WalkResult = { steps: [], values: {}, samples: {} };
+  const result: WalkResult = { steps: [], values: {}, samples: {}, unwalked: [] };
   if (!first) return result;
 
   const visited = new Set<string>();
@@ -314,13 +333,46 @@ export function computeWalk(input: WalkInput): WalkResult {
   const reached = new Map<string, Set<string>>();
   // Subprocesses whose way out has been queued (by their first inner end).
   const left = new Set<string>();
+  // Hosts whose interrupting boundary event was taken: nothing goes on from them but the event.
+  const interrupted = new Set<string>();
+  const poolsReached = new Set<string>();
+  // A pool nothing led to starts a new pass at its plain start events, one pool at a time.
+  const plainStart = (e: RichGraphElement) =>
+    e.type === 'bpmn:StartEvent' && topLevel(e) && !e.eventDefinition && !visited.has(e.id);
+  const seed = () => {
+    const next = graph.elements.find((e) => {
+      const pool = ix.poolOf(e);
+      return plainStart(e) && !!pool && !poolsReached.has(pool);
+    });
+    const pool = next && ix.poolOf(next);
+    if (!pool) return false;
+    poolsReached.add(pool);
+    graph.elements
+      .filter((e) => plainStart(e) && ix.poolOf(e) === pool)
+      .forEach((e) => queue.push({ id: e.id }));
+    return true;
+  };
+  // Boundary events a reader can take: not compensation or cancel, and only with a way on.
+  const offeredOf = (host: RichGraphElement) =>
+    ix
+      .boundariesOf(host.id)
+      .filter(
+        (b) =>
+          b.eventDefinition !== 'compensate' &&
+          b.eventDefinition !== 'cancel' &&
+          (out.get(b.id)?.length ?? 0) > 0
+      );
 
-  while (queue.length > 0 && result.steps.length < MAX_STEPS) {
+  while (result.steps.length < MAX_STEPS) {
+    if (queue.length === 0 && !seed()) break;
     const item = queue.shift()!;
     const el = els.get(item.id)!;
     if (visited.has(el.id)) continue;
     const incoming = into.get(el.id) ?? [];
-    const outgoing = out.get(el.id) ?? [];
+    const offered = offeredOf(el);
+    const taken = offered.find((b) => b.id === exceptions[el.id]);
+    if (taken && taken.cancelActivity !== false) interrupted.add(el.id);
+    const outgoing = interrupted.has(el.id) ? [] : (out.get(el.id) ?? []);
 
     // A parallel or inclusive join waits for the branches that lead to it.
     const join =
@@ -333,6 +385,8 @@ export function computeWalk(input: WalkInput): WalkResult {
     }
     deferred = 0;
     visited.add(el.id);
+    const pool = ix.poolOf(el);
+    if (pool) poolsReached.add(pool);
 
     const here = reached.get(el.id) ?? new Set<string>();
     // `through`: this element is not a step, so the flows that led to it go on to what follows.
@@ -348,8 +402,33 @@ export function computeWalk(input: WalkInput): WalkResult {
       name: el.name,
       type: el.type,
       laneId: el.laneId,
+      poolId: pool,
+      boundaries: offered.length
+        ? offered.map<WalkBoundary>((b) => ({
+            id: b.id,
+            name: b.name,
+            eventDefinition: b.eventDefinition,
+            interrupting: b.cancelActivity !== false,
+            taken: b.id === taken?.id,
+          }))
+        : undefined,
       viaFlowId: item.via,
       flowIds: [...here],
+    };
+    // After a step: the boundary event the presenter took, and the messages it sends to another pool.
+    const handOver = () => {
+      if (taken) {
+        const set = reached.get(taken.id) ?? reached.set(taken.id, new Set()).get(taken.id)!;
+        here.forEach((id) => set.add(id));
+        queue.push({ id: taken.id });
+      }
+      for (const m of ix.msg) {
+        const target = m.from === el.id ? els.get(m.to) : undefined;
+        if (!target || !isFlowNode(target)) continue;
+        const set = reached.get(target.id) ?? reached.set(target.id, new Set()).get(target.id)!;
+        set.add(m.id);
+        queue.push({ id: target.id, via: m.id });
+      }
     };
 
     if (GATEWAYS.has(el.type)) {
@@ -398,6 +477,7 @@ export function computeWalk(input: WalkInput): WalkResult {
         data = { ...data, ...collected };
       }
       enqueue(outgoing);
+      handOver();
       continue;
     }
 
@@ -409,6 +489,7 @@ export function computeWalk(input: WalkInput): WalkResult {
       const set = reached.get(innerStart) ?? reached.set(innerStart, new Set()).get(innerStart)!;
       here.forEach((id) => set.add(id));
       queue.push({ id: innerStart });
+      handOver();
       continue;
     }
 
@@ -420,6 +501,7 @@ export function computeWalk(input: WalkInput): WalkResult {
         const set = reached.get(catchEl.id) ?? reached.set(catchEl.id, new Set()).get(catchEl.id)!;
         here.forEach((id) => set.add(id));
         queue.push({ id: catchEl.id });
+        handOver();
         continue;
       }
     }
@@ -434,11 +516,30 @@ export function computeWalk(input: WalkInput): WalkResult {
           : 'auto';
     result.steps.push({ ...base, kind });
     enqueue(outgoing);
-    if (el.subprocessId && el.type === 'bpmn:EndEvent' && !left.has(el.subprocessId)) {
+    handOver();
+    if (
+      el.subprocessId &&
+      el.type === 'bpmn:EndEvent' &&
+      !left.has(el.subprocessId) &&
+      !interrupted.has(el.subprocessId)
+    ) {
       left.add(el.subprocessId);
       enqueue(out.get(el.subprocessId) ?? []);
     }
   }
+
+  // Inner nodes of a container count only when the walk entered it; gateways are routing, not steps.
+  result.unwalked = graph.elements
+    .filter(
+      (e) =>
+        !visited.has(e.id) &&
+        (isFlowNode(e) || e.type === 'bpmn:BoundaryEvent') &&
+        !GATEWAYS.has(e.type) &&
+        !e.isForCompensation &&
+        !e.triggeredByEvent &&
+        (!e.subprocessId || (visited.has(e.subprocessId) && !els.get(e.subprocessId)?.triggeredByEvent))
+    )
+    .map((e) => ({ id: e.id, name: e.name, type: e.type }));
   return result;
 }
 

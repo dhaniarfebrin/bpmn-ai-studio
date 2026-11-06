@@ -93,6 +93,33 @@ function DecisionStep({ walk, step }: BodyProps) {
   );
 }
 
+function Boundaries({ walk, step }: BodyProps) {
+  const list = step.boundaries;
+  if (!list?.length) return null;
+  return (
+    <div className="wk-boundaries">
+      <h3 className="wk-sub">{t('forms.walk.boundary.title')}</h3>
+      <div className="wk-branches" role="group" aria-label={t('forms.walk.boundary.title')}>
+        {list.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            className="wk-branch"
+            aria-pressed={b.taken}
+            data-testid="walk-boundary"
+            onClick={() => walk.takeBoundary(step.id, b.taken ? null : b.id)}
+          >
+            <b>{b.name || b.eventDefinition || b.id}</b>
+            <span>
+              {t(b.interrupting ? 'forms.walk.boundary.stops' : 'forms.walk.boundary.continues')}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function EndStep({ walk, forms }: BodyProps) {
   const rows = collectedRows(walk.steps, forms, walk.walk.values);
   return (
@@ -116,6 +143,17 @@ function EndStep({ walk, forms }: BodyProps) {
           ))}
         </dl>
       )}
+      {walk.walk.unwalked.length > 0 && (
+        <>
+          <h3 className="wk-sub">{t('forms.walk.unwalked.title')}</h3>
+          <p className="fl-meta">{t('forms.walk.unwalked.hint')}</p>
+          <ul className="wk-unwalked" data-testid="walk-unwalked">
+            {walk.walk.unwalked.map((u) => (
+              <li key={u.id}>{u.name || u.id}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }
@@ -123,6 +161,16 @@ function EndStep({ walk, forms }: BodyProps) {
 /** What the presenter card shows for one step. */
 export function WalkStepBody(props: BodyProps) {
   useT();
+  const { step } = props;
+  return (
+    <>
+      <StepBody {...props} />
+      {step.kind !== 'decision' && step.kind !== 'end' && <Boundaries {...props} />}
+    </>
+  );
+}
+
+function StepBody(props: BodyProps) {
   const { step, graph, walk } = props;
   switch (step.kind) {
     case 'form':

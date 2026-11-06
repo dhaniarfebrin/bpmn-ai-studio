@@ -1099,6 +1099,11 @@ export const id: Record<keyof typeof en, string> = {
   'forms.walk.end.title': 'Proses berakhir di sini.',
   'forms.walk.end.collected': 'Data yang terkumpul sepanjang jalan',
   'forms.walk.end.none': 'Belum ada data: form di jalur ini kosong atau belum ada.',
+  'forms.walk.boundary.title': 'Apa yang bisa menyela langkah ini',
+  'forms.walk.boundary.stops': 'Menghentikan langkah ini',
+  'forms.walk.boundary.continues': 'Langkah tetap berjalan',
+  'forms.walk.unwalked.title': 'Tidak tampil di jalur ini',
+  'forms.walk.unwalked.hint': 'Pilih cabang lain di sebuah keputusan, atau ambil boundary event, untuk melihatnya.',
   'forms.walk.keys': 'Panah kiri dan kanan untuk pindah, Esc untuk keluar',
   'forms.walk.empty': 'Belum ada yang bisa ditelusuri. Gambar atau buat diagram dulu.',
 

@@ -662,3 +662,120 @@ describe('the walk follows the same path as the video', () => {
     });
   });
 });
+
+describe('boundary events, other pools and what the walk did not reach', () => {
+  const withBoundary = (cancelActivity?: boolean) =>
+    graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('work', 'bpmn:UserTask', 'Work'),
+        { ...el('late', 'bpmn:BoundaryEvent', 'Too late'), attachedTo: 'work', cancelActivity },
+        el('escalate', 'bpmn:ServiceTask', 'Escalate'),
+        el('e', 'bpmn:EndEvent'),
+        el('e2', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'work'),
+        flow('work', 'e'),
+        flow('late', 'escalate'),
+        flow('escalate', 'e2'),
+      ]
+    );
+
+  it('lists a boundary event on its host and leaves the default walk alone', () => {
+    const { steps, unwalked } = computeWalk({ graph: withBoundary(), forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'work', 'e']);
+    expect(steps[1].boundaries).toEqual([
+      { id: 'late', name: 'Too late', eventDefinition: undefined, interrupting: true, taken: false },
+    ]);
+    expect(unwalked.map((u) => u.id)).toEqual(['late', 'escalate', 'e2']);
+  });
+
+  it('drops the way on when an interrupting boundary event is taken', () => {
+    const { steps } = computeWalk({
+      graph: withBoundary(),
+      forms: {},
+      exceptions: { work: 'late' },
+      today: TODAY,
+    });
+    expect(ids(steps)).toEqual(['s', 'work', 'late', 'escalate', 'e2']);
+    expect(steps[1].boundaries![0].taken).toBe(true);
+  });
+
+  it('keeps the way on when a non-interrupting boundary event is taken', () => {
+    const { steps } = computeWalk({
+      graph: withBoundary(false),
+      forms: {},
+      exceptions: { work: 'late' },
+      today: TODAY,
+    });
+    expect(ids(steps)).toEqual(['s', 'work', 'e', 'late', 'escalate', 'e2']);
+  });
+
+  const twoPools = (message: boolean) => {
+    const g = graph(
+      [
+        { ...el('s', 'bpmn:StartEvent'), laneId: 'l1' },
+        { ...el('ask', 'bpmn:SendTask', 'Ask'), laneId: 'l1' },
+        { ...el('e', 'bpmn:EndEvent'), laneId: 'l1' },
+        { ...el('s2', 'bpmn:StartEvent'), laneId: 'l2' },
+        { ...el('reply', 'bpmn:ServiceTask', 'Reply'), laneId: 'l2' },
+        { ...el('e2', 'bpmn:EndEvent'), laneId: 'l2' },
+      ],
+      [
+        flow('s', 'ask'),
+        flow('ask', 'e'),
+        flow('s2', 'reply'),
+        flow('reply', 'e2'),
+        ...(message ? [flow('ask', 'reply', { id: 'm1', kind: 'message' })] : []),
+      ]
+    );
+    return {
+      ...g,
+      pools: [
+        { id: 'pa', name: 'A' },
+        { id: 'pb', name: 'B' },
+      ],
+      lanes: [
+        { id: 'l1', name: 'L1', order: 0, poolId: 'pa' },
+        { id: 'l2', name: 'L2', order: 0, poolId: 'pb' },
+      ],
+    } as RichGraph;
+  };
+
+  it('hands over to the other pool along a message flow', () => {
+    const { steps, unwalked } = computeWalk({ graph: twoPools(true), forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'ask', 'e', 'reply', 'e2']);
+    expect(steps[3].viaFlowId).toBe('m1');
+    expect(steps[3].poolId).toBe('pb');
+    expect(unwalked.map((u) => u.id)).toEqual(['s2']);
+  });
+
+  it('starts a pool nothing led to at its plain start event', () => {
+    const { steps, unwalked } = computeWalk({ graph: twoPools(false), forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'ask', 'e', 's2', 'reply', 'e2']);
+    expect(unwalked).toEqual([]);
+  });
+
+  it('lists the branch the walk did not take', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('g', 'bpmn:ExclusiveGateway', 'Pick'),
+        el('a', 'bpmn:ServiceTask', 'A'),
+        el('b', 'bpmn:ServiceTask', 'B'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [flow('s', 'g'), flow('g', 'a'), flow('g', 'b'), flow('a', 'e'), flow('b', 'e')]
+    );
+    const { unwalked } = computeWalk({ graph: g, forms: {}, choices: { g: 'g_b' }, today: TODAY });
+    expect(unwalked.map((u) => u.id)).toEqual(['a']);
+  });
+
+  it('keeps the leave request at ten steps and lists the rejection path as not walked', () => {
+    const forms = leaveForms();
+    const walk = computeWalk({ graph: leave(), forms, today: TODAY });
+    expect(walk.steps).toHaveLength(10);
+    expect(walk.unwalked.map((u) => u.id)).toEqual(['t_reject_mgr', 't_reject_hr', 'end_rejected']);
+  });
+});

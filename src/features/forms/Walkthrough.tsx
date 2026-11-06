@@ -89,6 +89,10 @@ export default function Walkthrough() {
 
   if (!graph) return null;
   const lane = step?.laneId ? graph.lanes?.find((l) => l.id === step.laneId)?.name : undefined;
+  const pool =
+    step?.poolId && (graph.pools?.length ?? 0) > 1
+      ? graph.pools?.find((p) => p.id === step.poolId)?.name
+      : undefined;
   const kindLabel = step ? t(`forms.walk.kind.${step.kind}` as MessageKey) : '';
   const title = step?.name || kindLabel;
 
@@ -180,7 +184,11 @@ export default function Walkthrough() {
                 <h2 className="fl-title" data-testid="walk-title">
                   {title}
                 </h2>
-                {lane && <span className="fl-meta">{lane}</span>}
+                {(pool || lane) && (
+                  <span className="fl-meta" data-testid="walk-lane">
+                    {[pool, lane].filter(Boolean).join(' / ')}
+                  </span>
+                )}
               </div>
             </header>
             <div className="wk-body" data-testid="walk-body">

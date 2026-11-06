@@ -4,7 +4,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useFormsStore } from './formsStore';
 import { computeWalk, editsFrom, type WalkResult, type WalkStep } from './walkPath';
 
-const NO_WALK: WalkResult = { steps: [], values: {}, samples: {} };
+const NO_WALK: WalkResult = { steps: [], values: {}, samples: {}, unwalked: [] };
 
 export interface Walkthrough {
   walk: WalkResult;
@@ -21,6 +21,8 @@ export interface Walkthrough {
   hasEdits: (taskId: string) => boolean;
   /** The presenter picked a branch of a gateway. */
   choose: (gatewayId: string, flowId: string) => void;
+  /** The presenter took a boundary event of a step, or `null` to go back to the normal way on. */
+  takeBoundary: (hostId: string, boundaryId: string | null) => void;
 }
 
 /**
@@ -33,11 +35,12 @@ export function useWalkthrough(): Walkthrough {
   const [today] = useState(() => new Date());
   const [edits, setEdits] = useState<Record<string, FormValues>>({});
   const [choices, setChoices] = useState<Record<string, string>>({});
+  const [exceptions, setExceptions] = useState<Record<string, string>>({});
   const [cursor, setCursor] = useState(0);
 
   const walk = useMemo(
-    () => (graph ? computeWalk({ graph, forms, edits, choices, today }) : NO_WALK),
-    [graph, forms, edits, choices, today]
+    () => (graph ? computeWalk({ graph, forms, edits, choices, exceptions, today }) : NO_WALK),
+    [graph, forms, edits, choices, exceptions, today]
   );
   const last = Math.max(0, walk.steps.length - 1);
   const index = Math.min(cursor, last);
@@ -75,6 +78,15 @@ export function useWalkthrough(): Walkthrough {
     (gatewayId: string, flowId: string) => setChoices((prev) => ({ ...prev, [gatewayId]: flowId })),
     []
   );
+  const takeBoundary = useCallback(
+    (hostId: string, boundaryId: string | null) =>
+      setExceptions((prev) => {
+        const { [hostId]: _gone, ...rest } = prev;
+        void _gone;
+        return boundaryId ? { ...rest, [hostId]: boundaryId } : rest;
+      }),
+    []
+  );
 
   return {
     walk,
@@ -87,5 +99,6 @@ export function useWalkthrough(): Walkthrough {
     resetSample,
     hasEdits: (taskId) => taskId in edits,
     choose,
+    takeBoundary,
   };
 }
