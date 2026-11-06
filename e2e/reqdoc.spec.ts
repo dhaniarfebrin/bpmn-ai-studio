@@ -3,7 +3,14 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
-import { chatLength, FIXTURE, importCoverage, openApp, resetDiagram, waitAssistant } from './helpers';
+import {
+  chatLength,
+  FIXTURE,
+  importCoverage,
+  openApp,
+  resetDiagram,
+  waitAssistant,
+} from './helpers';
 
 // The requirements document (PRD / SRS), the parts that need no model: opening it from the Export menu, the template and
 // language switches, section switches, edits that survive a reload and go Outdated when the diagram changes, the three
@@ -249,15 +256,15 @@ test('an edit goes Outdated when the diagram changes, and Keep clears the mark',
   await openDoc(page);
   await page.getByTestId('rd-template-srs').click();
 
-  await page.getByTestId('rd-edit-functional').click();
-  await page.getByTestId('rd-editor-functional').fill('The system does what the diagram says.');
-  await page.getByTestId('rd-save-functional').click();
-  await expect(page.getByTestId('rd-edited-functional')).toBeVisible();
-  await expect(page.getByTestId('rd-outdated-functional')).toHaveCount(0);
+  await page.getByTestId('rd-edit-journey').click();
+  await page.getByTestId('rd-editor-journey').fill('The system does what the diagram says.');
+  await page.getByTestId('rd-save-journey').click();
+  await expect(page.getByTestId('rd-edited-journey')).toBeVisible();
+  await expect(page.getByTestId('rd-outdated-journey')).toHaveCount(0);
   expect(await readiness(page, 'outdated')).toBe(0);
   await closeDoc(page);
 
-  // A step is renamed through the Assistant: what the functional requirements are made from changes.
+  // A step is renamed through the Assistant: what the journey cards are made from changes.
   await page.locator('.djs-element[data-element-id="send"]').first().click();
   const before = await chatLength(page);
   const composer = page.locator('.assistant-composer textarea');
@@ -270,15 +277,15 @@ test('an edit goes Outdated when the diagram changes, and Keep clears the mark',
 
   await openDoc(page);
   await expect(page.getByTestId('rd-template-srs')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('rd-outdated-functional')).toBeVisible();
+  await expect(page.getByTestId('rd-outdated-journey')).toBeVisible();
   expect(await readiness(page, 'outdated')).toBe(1);
   await expect(
-    section(page, 'functional').getByText('The system does what the diagram says.')
+    section(page, 'journey').getByText('The system does what the diagram says.')
   ).toBeVisible();
 
-  await page.getByTestId('rd-keep-functional').click();
-  await expect(page.getByTestId('rd-outdated-functional')).toHaveCount(0);
-  await expect(page.getByTestId('rd-edited-functional')).toBeVisible();
+  await page.getByTestId('rd-keep-journey').click();
+  await expect(page.getByTestId('rd-outdated-journey')).toHaveCount(0);
+  await expect(page.getByTestId('rd-edited-journey')).toBeVisible();
   expect(await readiness(page, 'outdated')).toBe(0);
 });
 
@@ -295,9 +302,11 @@ test('the Markdown download carries the sections, the tables, and the switches a
   await page.getByTestId('rd-save-overall').click();
 
   // Screens from the forms are tables on the page and in the file.
-  await expect(
-    section(page, 'interfaces').getByRole('columnheader', { name: 'Field' }).first()
-  ).toBeVisible();
+  const card = section(page, 'journey').locator('.rd-step', {
+    has: page.getByRole('columnheader', { name: 'Field' }),
+  });
+  await expect(card.first()).toBeVisible();
+  await expect(card.first().getByText('user task')).toBeVisible();
 
   const md = await downloadText(page, 'rd-markdown');
   expect(md.name).toMatch(/-srs\.md$/);
@@ -311,6 +320,7 @@ test('the Markdown download carries the sections, the tables, and the switches a
   expect(md.text).toMatch(/\| `[A-Za-z0-9_]+` \|/);
   expect(md.text).not.toMatch(/\\_/);
   expect(md.text).toContain('**FR-01**');
+  expect(md.text).toMatch(/### \d+\. .+\n\n- \*\*Type:\*\* user task/);
   expect(md.text).toContain('[?]');
 });
 
@@ -339,7 +349,8 @@ test('the Word download is a real .docx with the title, the sections, a table an
   expect(text).not.toContain('specification: software');
   expect(text).not.toContain('Nothing is modelled');
   expect(text).toContain('Acme Corp');
-  expect(text).toContain('Functional requirements');
+  expect(text).toContain('Process journey');
+  expect(text).toMatch(/Type:\s+user task/);
   expect(text).toContain('Traceability matrix');
   expect(xml).toContain('<w:tbl>');
   // The diagram is a PNG in the file, rendered from the canvas.

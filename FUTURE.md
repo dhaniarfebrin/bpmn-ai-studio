@@ -315,6 +315,100 @@ The requirements document (unreleased, PRD and SRS, preview, PDF via print, Word
 8. **SLM per-item enrichment** once the small model is primary.
 9. **Translation of user content** (names, labels and conditions stay as written; only headings and fixed phrases follow the document language).
 
+## Requirements document round 2: the SRS as a journey, analyst notes and a developer handoff
+
+Proposed 2026-11-07. Status: plan only, nothing built. Phase A goes first and alone (owner, 2026-11-07); B and C stay planned (see Decisions). Builds on the round above and on [KNOWN-ISSUES.md](KNOWN-ISSUES.md) #25; milestone entry in [docs/MILESTONES.md](docs/MILESTONES.md).
+
+**Need.** The document is the hand-over from an analyst to a developer or a coding agent. Today the SRS is a catalogue by requirement kind: in `src/lib/reqdoc/__snapshots__/srs-leave-rich-id.md` the step "Review request" is spread over FR-03, UI-02, DATA-06/07, EXC-01, AC-01..04 and one traceability row, and the reader has to reassemble it. Wanted: the process read in order, one self-contained card per step (a user task shows its form and field list), and a pack a coding agent can read one step at a time.
+
+**What the code already gives (checked 2026-11-07)**
+- Every fact a card needs is derived already: screens and field tables (`derive/forms.ts`), gateway branches, events and integrations (`derive/graph.ts`), decision tables (`derive/rules.ts`), start-to-end paths (`derive/paths.ts`).
+- `derivePaths` lists paths, repeats shared steps and skips subprocess insides, so it cannot give a reading order. A step-order walker is new work (NOTES: `computeWalk` does not narrate a whole diagram either).
+- A free-text note per element exists: `description` in the RichGraph round-trips as `bpmn:documentation` (`graphToXml.ts`, `bpmnImport/documentation.ts`), the Properties panel shows it as "Element documentation", and `derive/graph.ts` appends it to the flow line. Phase B starts from it.
+- Still blank in the leave-rich fixture, and the reason a card looks thin: service task input, output and failure handling; send task channel, recipient and content (INT-04..06, Q-01..03); every NFR target.
+
+**Fixtures.** `srs-leave-rich-{en,id}` (user tasks with forms, DMN, service task, send tasks, timer and error boundary) plus new ones: a loop-back, a parallel gateway, a subprocess with a boundary event, two pools with a message flow.
+
+### Phase A — journey layout (no new input)
+
+Goal: the SRS reads as the process. Same facts, same requirement ids, new order.
+
+1. **Model** (`src/lib/reqdoc/model.ts`): section id `journey`; `DocSection.steps?: DocStep[]` where a step holds element id, reading number, title, BPMN type, lane, requirement ids, ordered blocks (`DocItem`s) and `DocTable`s, and where the flow goes next.
+2. **Reading order** (new `derive/journey.ts`): depth-first from the plain starts. At a gateway the default or yes-labelled branch comes first, then the others as grouped branches; a join already printed becomes "continues at step N"; a loop-back becomes "returns to step N". Subprocess insides nest under their card, boundary events attach to the host card, event subprocesses follow the main flow, and each further pool follows with its message-flow hand-over lines. Numbers are for reading only; identity stays the requirement id and element id.
+3. **Card contents by type** (all from existing derivers, nothing guessed, a missing fact stays `[?]`):
+   - User task: lane as actor, the element note as purpose, data shown from earlier steps, the form's field table (type, required, validation, show-when, options), variables it writes.
+   - Service or script task: purpose, kind of implementation (never raw `ext` values), failure path from its error boundary, input and output as `[?]` until Phase B.
+   - Send or receive task: channel, recipient, content as `[?]` with their Q ids.
+   - Business rule task: the decision table in the card of the first task that uses it; later cards point to it.
+   - Gateway: the question, a branch table (answer, condition, goes to), the default.
+   - Events: trigger for start and intermediate, resulting state for end; timers with their duration.
+   - Every card ends with its scenarios (AC ids that pass through it) and its open questions (Q ids), plus the next step.
+4. **Template and build** (`templates/srs.ts`, `build.ts`): `journey` replaces `interfaces`, `functional` and `events` in the SRS; `data` stays as the consolidated data dictionary and `rules` keeps the decision tables; the gateway BR lines fold into the gateway cards. Ids come from the same registry in the same order, so PRD and SRS still share every number and the SRS ids do not change.
+5. **Renderers:** `ReqDocPaper.tsx` with `reqdoc.css` (screen and print), `render/markdown.ts`, `render/docx.ts`. Step blocks are compact: empty rows are omitted and consecutive unnamed events merge.
+6. **Text:** headings and fixed phrases in `templates/text.{en,id}.ts` and a `derive/journey.text.ts` (same keys in both languages, type-checked).
+7. **Docs:** `docs/INTERNALS.md` requirements section, README line, CHANGELOG.
+
+Tests (written first): every top-level element appears in exactly one card or in an "unreached" note; every FR, UI, INT, BR and EXC id of the old layout appears in a card (no requirement lost); the id registry after the build equals the one from the old layout; the PRD output is unchanged; loop, parallel, subprocess and two-pool fixtures give a stable order; the 14 SRS golden files are regenerated and the diff reviewed; `e2e/reqdoc.spec.ts` checks one user-task card (field table, timer exception, scenarios) in the preview and in the Word unzip.
+
+Done when: in the leave-rich fixture "Review request" shows its form, its data from "Fill in leave form", the timer exception, the next gateway and AC-01..04 in one card.
+
+### Phase B — analyst input, only where Phase A shows a gap
+
+Goal: the analyst fills what the diagram cannot say, and the card changes from `[?]` to fact. Nothing is invented by the model; AI only drafts, and the user applies.
+
+1. **Surface what exists:** the element note is already the card's purpose; add a one-line hint in the Properties panel that it feeds the document.
+2. **Structured step notes** in the requirements record (`reqdocRecord.ts`, same storage key, inside the JSON backup, existing size caps), keyed by element id with a small fixed field set per type: service task (input, output, on failure, notes), send task (channel, recipient, content), user task (SLA, assignment rule). A filled field replaces the `[?]` on the card; a deleted element drops its notes with a notice.
+3. **Answer open questions in place:** each Q row in the workspace gets an input. The answer is written to the matching step field, the question moves to "answered" and its number is retired, never reused (the registry already does this).
+4. **NFR targets** get a value field per item instead of a whole-section override.
+5. **Form wireframe** on the user-task card: a deterministic SVG drawn from the form spec (boxes by field type), PNG in Word, the same approach as `diagramSvg.ts`. This is parked item 3 above.
+6. **AI draft per step** (optional, last): reuse `reqdocTransport` and `reqdocCheck` with the number guard; Apply or Discard as today.
+
+Tests: filling a field flips the card and the readiness count; an answered question leaves the open list; a deleted element drops its notes; backup round-trip with notes; the AI draft never reaches the document without Apply.
+
+### Phase C — developer and agent handoff
+
+Goal: a coding agent understands the analysis without a person re-explaining it. A static pack, no server (Guardrails).
+
+1. **Export → Spec pack (.zip):**
+   - `README.md`: how to read the pack and the status legend.
+   - `AGENTS.snippet.md`: a block to paste into the repo's `AGENTS.md` or `CLAUDE.md` (read `steps/` first; never implement an item marked `[?]`; ask or add to `open-questions.md`; cite requirement ids in tests and commits).
+   - `steps/NN-<slug>.md`: one file per card, with front matter (requirement ids, element id, type, lane, next, scenarios).
+   - `spec.json`: the whole document as data, with a schema version.
+   - `process.bpmn` (decisions embedded) and `forms/*.json`, reusing the forms zip builder.
+   - `acceptance/*.feature`: the AC items as Gherkin.
+   - `open-questions.md`.
+2. **Contract with the code:** requirement ids are the shared key (`// implements FR-03`, `describe('AC-02')`). Because ids are stable, two `spec.json` files can be diffed into a "what changed" list; that gives parked item 4 (document history) cheaply.
+3. **Not now:** an MCP server or live sync (needs a backend, out of scope in the Brief); revisit when the harness API of M3 or M5 exists.
+
+Tests: the pack's file list and a golden `steps/` file; every requirement id used in `steps/` exists in `spec.json`; the `.feature` files parse; the zip unzips in e2e like the Word test. Optional dry eval in `eval/reqdoc`: give the pack to a model and ask extraction questions (which fields does step 3 collect; where does the flow go on rejection).
+
+### After B: a data model (parked, not a prerequisite)
+
+An ERD or data model is not derived from the diagram: form fields are process variables, not entities, and keys, relations and cardinality appear nowhere in it, so a generated ERD would be guesses. It needs analyst input (entities, which fields belong to them, relations), as a new editor like Forms and Decisions. Revisit after Phase B; what Phase A and B already give is the data dictionary and, per step, the variables it reads and writes.
+
+### Follow-up: one home for graph topology (owner, 2026-11-07)
+
+Four walkers now read the same graph (`computeWalk`, `traceScenario`, `derivePaths`, and the journey order). They differ in output (one run with data, video tokens, all paths, structure cover) and are not merged into one engine. What they share is topology: the sequence-flow test, gateway sets, start selection, subprocess depth, boundary host and branch choice. These are copied across `walkPath.ts`, `derive/paths.ts`, `derive/rules.ts`, `derive/graph.ts` and `derive/questions.ts`. Phase A starts `src/lib/graphTopology.ts` (stage 0) and builds the journey on it. Afterwards, one behaviour-preserving commit per older walker moves it onto the module, with its existing tests as the safety net. Known divergence to settle there: `indexGraph` treats only `kind === 'sequence'` as a sequence flow, the others also accept a missing kind.
+
+### Order and size
+
+A (large: new walker, three renderers, golden churn, shared topology module) ships alone. B1 and B3 are small; B2 is medium and depends on A. C depends on A and is medium; Phase B is not required for it, only makes it fuller. The owner picks the version bump and when to release.
+
+### Decisions (owner, confirmed 2026-11-07)
+
+Confirmed: (1) replace the layout, (2) step notes in the sidecar, (3) Phase A first and alone. The options as first written:
+
+1. **Replace or switch the layout.** Recommended: replace the SRS catalogue by the journey, because no testers hold stored documents. Edits on sections that leave the template (`interfaces`, `functional`, `events`) stay in the record but are not shown; say so in KNOWN-ISSUES. The alternative is a layout switch per document, which costs a second template path.
+2. **Where step notes live** (Phase B). Recommended: the sidecar record. The alternative, keeping them in the `.bpmn` as extension elements, travels with the file but risks engine XSD rejection (see the NOTES entry on embedded decisions).
+3. **Scope before the alpha:** A only, A and B, or all three.
+
+### Risks
+
+- Reading order on loops, parallel splits, merging branches and several pools is the hard part; the fixtures above exist to catch it.
+- Three renderers for one structure; a golden test per renderer, not only Markdown.
+- A document of 50 steps becomes long; compact cards and the omit-empty rule are part of Phase A, not polish.
+- More fields invite filling gaps with plausible guesses. Keep `[?]` and the number guard; AI output never applies on its own.
+
 ## Definition of done for this round
 
 - Generate, import, edit, explain, restore and export work end to end, live and with the mock.
