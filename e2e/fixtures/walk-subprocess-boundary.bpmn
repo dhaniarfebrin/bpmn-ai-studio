@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="walk_subprocess_boundary" isExecutable="false">
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:userTask id="collect" name="Collect request" />
+    <bpmn:boundaryEvent id="reminder" name="Reminder" attachedToRef="collect" cancelActivity="false">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:subProcess id="handle" name="Handle request">
+      <bpmn:startEvent id="handle_start" name="Start handling" />
+      <bpmn:userTask id="inner_check" name="Check details" />
+      <bpmn:endEvent id="handle_end" name="Handled" />
+      <bpmn:sequenceFlow id="hf1" sourceRef="handle_start" targetRef="inner_check" />
+      <bpmn:sequenceFlow id="hf2" sourceRef="inner_check" targetRef="handle_end" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="deadline" name="Deadline passed" attachedToRef="handle">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>P1D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="escalate" name="Escalate request" />
+    <bpmn:serviceTask id="remind" name="Send reminder" />
+    <bpmn:endEvent id="reminded_end" name="Reminded" />
+    <bpmn:endEvent id="end" name="Done" />
+    <bpmn:endEvent id="escalated_end" name="Escalated" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="collect" />
+    <bpmn:sequenceFlow id="f2" sourceRef="collect" targetRef="handle" />
+    <bpmn:sequenceFlow id="f3" sourceRef="handle" targetRef="end" />
+    <bpmn:sequenceFlow id="f4" sourceRef="deadline" targetRef="escalate" />
+    <bpmn:sequenceFlow id="f6" sourceRef="reminder" targetRef="remind" />
+    <bpmn:sequenceFlow id="f7" sourceRef="remind" targetRef="reminded_end" />
+    <bpmn:sequenceFlow id="f5" sourceRef="escalate" targetRef="escalated_end" />
+  </bpmn:process>
+</bpmn:definitions>

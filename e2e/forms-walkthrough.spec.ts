@@ -32,6 +32,22 @@ async function startWalkthrough(page: Page, template = /^Leave request/, ready =
   await expect(page.getByTestId('walkthrough')).toBeVisible();
 }
 
+/** An imported fixture with the forms of the mock model applied, then the walkthrough open on the first step. */
+async function startImportedWalkthrough(page: Page, fixture: string, ready: string) {
+  await openApp(page);
+  await page.setInputFiles('input[type=file]', path.resolve('e2e/fixtures', fixture));
+  await expect(page.locator(`.djs-element[data-element-id="${ready}"]`)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Create forms' }).click();
+  await expect(page.getByTestId('review-pill')).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId('review-apply').click();
+  await page.getByTestId('form-done').click();
+  await expect(page.getByTestId('form-workspace')).toBeHidden();
+  await page.getByRole('button', { name: 'Show Properties Panel' }).click();
+  await page.getByTestId('forms-tab-form').click();
+  await page.getByTestId('walk-start').click();
+  await expect(page.getByTestId('walkthrough')).toBeVisible();
+}
+
 const title = (page: Page) => page.getByTestId('walk-title');
 const position = (page: Page) => page.getByTestId('walk-position');
 const current = (page: Page) => page.locator('.djs-element.wk-current');
@@ -152,4 +168,44 @@ test('every flow of the parallel branches shows as walked, the ones into the joi
   await page.getByTestId('walk-prev').click();
   for (const id of ['f6', 'f7', 'f8', 'f9']) await expect(flow(id)).not.toHaveClass(/wk-done/);
   for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) await expect(flow(id)).toHaveClass(/wk-done/);
+});
+
+test('a loop ends the walk on its last step and says where it goes back to', async ({ page }) => {
+  await startImportedWalkthrough(page, 'walk-loop.bpmn', 'review');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Fill request');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Review request');
+  await expect(page.getByTestId('walk-next')).toBeDisabled();
+  await expect(page.getByTestId('walk-loop-back')).toContainText('Fill request');
+  await expect(page.getByTestId('walk-collected')).toBeVisible();
+});
+
+test('a boundary event on a subprocess skips its inner steps, and a boundary on a User Task is offered', async ({ page }) => {
+  await startImportedWalkthrough(page, 'walk-subprocess-boundary.bpmn', 'escalate');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Collect request');
+  await expect(page.getByTestId('walk-boundary')).toContainText('Reminder');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Handle request');
+  // Not taken: the walk goes inside.
+  await expect(page.getByTestId('walk-boundary')).toContainText('Deadline passed');
+  await page.getByTestId('walk-boundary').click();
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Deadline passed');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Escalate request');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Escalated');
+  await expect(page.getByTestId('walk-unwalked')).toContainText('Check details');
+});
+
+test('a message flow carries the walk into the other pool', async ({ page }) => {
+  await startImportedWalkthrough(page, 'walk-pools.bpmn', 'supplier_receive');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Request');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('End');
+  await page.getByTestId('walk-next').click();
+  await expect(title(page)).toHaveText('Receive request');
 });

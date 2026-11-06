@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="walk_loop" isExecutable="false">
+    <bpmn:startEvent id="start" name="Start" />
+    <bpmn:userTask id="fill" name="Fill request" />
+    <bpmn:userTask id="review" name="Review request" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="fill" />
+    <bpmn:sequenceFlow id="f2" sourceRef="fill" targetRef="review" />
+    <bpmn:sequenceFlow id="f3" sourceRef="review" targetRef="fill" />
+  </bpmn:process>
+</bpmn:definitions>

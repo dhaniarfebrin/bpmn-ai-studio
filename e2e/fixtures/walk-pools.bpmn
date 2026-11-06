@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="collab">
+    <bpmn:participant id="pool_customer" name="Customer" processRef="customer_process" />
+    <bpmn:participant id="pool_supplier" name="Supplier" processRef="supplier_process" />
+    <bpmn:messageFlow id="mf1" sourceRef="customer_task" targetRef="supplier_receive" />
+  </bpmn:collaboration>
+  <bpmn:process id="customer_process" isExecutable="false">
+    <bpmn:startEvent id="customer_start" name="Start" />
+    <bpmn:userTask id="customer_task" name="Request" />
+    <bpmn:endEvent id="customer_end" name="End" />
+    <bpmn:sequenceFlow id="cf1" sourceRef="customer_start" targetRef="customer_task" />
+    <bpmn:sequenceFlow id="cf2" sourceRef="customer_task" targetRef="customer_end" />
+  </bpmn:process>
+  <bpmn:process id="supplier_process" isExecutable="false">
+    <bpmn:startEvent id="supplier_start" name="Start" />
+    <bpmn:userTask id="supplier_receive" name="Receive request" />
+    <bpmn:endEvent id="supplier_end" name="End" />
+    <bpmn:sequenceFlow id="sf1" sourceRef="supplier_start" targetRef="supplier_receive" />
+    <bpmn:sequenceFlow id="sf2" sourceRef="supplier_receive" targetRef="supplier_end" />
+  </bpmn:process>
+</bpmn:definitions>
