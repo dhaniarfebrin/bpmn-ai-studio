@@ -39,6 +39,18 @@ describe('formSignals', () => {
     expect(signals.hit).toBe(false);
   });
 
+  it('counts two field words as a signal when the diagram has forms, even with nothing selected', () => {
+    expect(formSignals('make the email required', { userTaskSelected: false, hasForms: true }).hit).toBe(true);
+    expect(formSignals('jadikan email wajib', { userTaskSelected: false, hasForms: true }).hit).toBe(true);
+  });
+
+  it('does not count one field word without a selection, even when the diagram has forms', () => {
+    const input = { userTaskSelected: false, hasForms: true };
+    expect(formSignals('rename the email task', input).hit).toBe(false);
+    expect(formSignals('add a label to the pool', input).hit).toBe(false);
+    expect(formSignals('make the email required', { userTaskSelected: false, hasForms: false }).hit).toBe(false);
+  });
+
   it('counts the field words', () => {
     expect(formSignals('email and phone, both optional', on).fieldWords).toBe(3);
     expect(formSignals('add a task called Notify customer', on).fieldWords).toBe(0);

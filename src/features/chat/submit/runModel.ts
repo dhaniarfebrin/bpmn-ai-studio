@@ -533,21 +533,28 @@ async function runModelRaw(
   let routed = false;
   // The last reply was a form or decisions turn: a short follow-up goes to the router with that context.
   const previous = stickyRouteOf(chat, prompt);
-  if (
-    shouldRoute({
-      prompt,
-      workspaceOpen: decisions?.workspaceOpen ?? false,
-      selectionHasBrt: brtIds.length > 0,
-      hasDecisions: Boolean(decisions?.xml),
-      questionShaped,
-      formWorkspaceOpen: forms !== undefined,
-      formFieldsSelected: (forms?.fieldIds.length ?? 0) > 0,
-      formSignal: formSignals(prompt, { userTaskSelected: selectedIdsOfType(baseGraph, selection, USER_TASK).length > 0 }).hit,
-      sticky: previous,
-    })
-  ) {
+  const stored = screen?.forms.forms ?? {};
+  const selectedUserTasks = selectedIdsOfType(baseGraph, selection, USER_TASK);
+  const signals = formSignals(prompt, {
+    userTaskSelected: selectedUserTasks.length > 0,
+    hasForms: tasksOf().some((task) => stored[task.id]),
+  });
+  const gate = {
+    prompt,
+    workspaceOpen: decisions?.workspaceOpen ?? false,
+    selectionHasBrt: brtIds.length > 0,
+    hasDecisions: Boolean(decisions?.xml),
+    questionShaped,
+    formWorkspaceOpen: forms !== undefined,
+    formFieldsSelected: (forms?.fieldIds.length ?? 0) > 0,
+    formSignal: signals.hit,
+    sticky: previous,
+  };
+  // The gate opened on field words alone (no "form" word): if the router then fails, the prompt may be about
+  // a form, so the diagram is not edited on a guess. A prompt that names a form keeps the edit fallback.
+  const formSignalOnly = signals.hit && !signals.formTerm && !shouldRoute({ ...gate, formSignal: false });
+  if (shouldRoute(gate)) {
     try {
-      const stored = screen?.forms.forms ?? {};
       const route = await routeModelRequest(
         prompt,
         baseGraph,
@@ -580,6 +587,12 @@ async function runModelRaw(
       if (ctx.signal.aborted) throw err;
       // Router failure must not block the request.
     }
+  }
+  if (!routed && formSignalOnly) {
+    // Editing the diagram on a guess could change tasks the user meant to leave alone: ask instead.
+    const hint = tasksOf().find((task) => task.id === selectedUserTasks[0]) ?? tasksOf().find((task) => stored[task.id]);
+    recordDiagnostic('info', 'Form request not routed', prompt.slice(0, 80));
+    return { kind: 'answer', text: t('forms.chat.routeFailed', { task: hint?.name || t('forms.chat.thisTask') }) };
   }
   if (!routed && questionShaped) {
     try {

@@ -18,6 +18,8 @@ export interface FormSignals {
 export interface FormSignalsInput {
   /** A User Task is selected on the canvas: field words alone then count as a form request. */
   userTaskSelected: boolean;
+  /** The diagram has at least one stored form: two field words then count without a selection. */
+  hasForms?: boolean;
 }
 
 const FIELD_WORD = new RegExp(
@@ -53,8 +55,11 @@ const FIELD_WORD = new RegExp(
   'gi',
 );
 
-export function formSignals(prompt: string, { userTaskSelected }: FormSignalsInput): FormSignals {
+// With a selected User Task one field word is enough. Without one, a diagram with forms needs two:
+// single words such as "email" or "label" are common in prompts about the diagram itself.
+export function formSignals(prompt: string, { userTaskSelected, hasForms = false }: FormSignalsInput): FormSignals {
   const formTerm = FORM_RE.test(prompt);
   const fieldWords = prompt.match(FIELD_WORD)?.length ?? 0;
-  return { formTerm, fieldWords, hit: formTerm || (userTaskSelected && fieldWords >= 1) };
+  const needed = userTaskSelected ? 1 : hasForms ? 2 : Infinity;
+  return { formTerm, fieldWords, hit: formTerm || fieldWords >= needed };
 }

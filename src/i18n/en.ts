@@ -686,6 +686,8 @@ export const en = {
   'forms.chat.notChanged': 'Not changed: {tasks}. {reason}',
   'forms.chat.batch': 'Updating forms {n}/{total}…',
   'forms.chat.whichTask': 'Which task’s form?',
+  'forms.chat.routeFailed': 'I could not tell whether you mean the form of “{task}” or the diagram, so I changed nothing. Say “form” and the task name, or select the task.',
+  'forms.chat.thisTask': 'a task',
   'forms.chat.error.apply': 'The AI’s change did not fit the forms, so nothing was changed. Try again, or select the field you mean.',
   'forms.chat.error.invalid': 'The AI did not answer with usable changes to the forms. Try again, or rephrase the request.',
   'forms.chat.error.input': 'The saved forms could not be read, so nothing was changed. Open the Form tab to check them.',

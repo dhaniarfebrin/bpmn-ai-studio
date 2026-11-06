@@ -701,6 +701,8 @@ export const id: Record<keyof typeof en, string> = {
   'forms.chat.notChanged': 'Tidak diubah: {tasks}. {reason}',
   'forms.chat.batch': 'Memperbarui form {n}/{total}…',
   'forms.chat.whichTask': 'Form tugas yang mana?',
+  'forms.chat.routeFailed': 'Saya tidak bisa memastikan apakah maksud Anda form “{task}” atau diagram, jadi tidak ada yang diubah. Sebut “form” dan nama tugasnya, atau pilih tugasnya.',
+  'forms.chat.thisTask': 'sebuah tugas',
   'forms.chat.error.apply': 'Perubahan dari AI tidak cocok dengan form, jadi tidak ada yang diubah. Coba lagi, atau pilih isian yang dimaksud.',
   'forms.chat.error.invalid': 'AI tidak menjawab dengan perubahan form yang bisa dipakai. Coba lagi, atau ubah kalimat permintaan.',
   'forms.chat.error.input': 'Form tersimpan tidak bisa dibaca, jadi tidak ada yang diubah. Buka tab Form untuk memeriksanya.',

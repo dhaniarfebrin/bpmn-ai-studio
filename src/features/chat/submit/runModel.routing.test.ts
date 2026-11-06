@@ -471,6 +471,44 @@ describe('form requests', () => {
     expect(proposeGraphOps).toHaveBeenCalledTimes(1);
   });
 
+  it('routes field words without a selection when the diagram has forms', async () => {
+    form('change', { tasks: ['Review request'] });
+    await runModel(context(), {
+      prompt: 'make the email required',
+      image: null,
+      baseGraph: formGraph(),
+      screen: screen({ task_review: formOf('task_review') }),
+    });
+    expect(routeModelRequest).toHaveBeenCalledTimes(1);
+    expect(changeForms).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not route a single field word without a selection, even when the diagram has forms', async () => {
+    await runModel(context(), {
+      prompt: 'rename the email task',
+      image: null,
+      baseGraph: formGraph(),
+      screen: screen({ task_review: formOf('task_review') }),
+    });
+    expect(routeModelRequest).not.toHaveBeenCalled();
+  });
+
+  it('asks instead of editing the diagram when the form signal opened the gate and the router failed', async () => {
+    vi.mocked(routeModelRequest).mockRejectedValue(new Error('router down'));
+    const outcome = await runModel(context(), {
+      prompt: 'make the email required',
+      image: null,
+      baseGraph: formGraph(),
+      selection: pick('task_review'),
+      screen: screen({ task_review: formOf('task_review') }),
+    });
+    expect(outcome.kind).toBe('answer');
+    expect((outcome as { text: string }).text).toContain('Review request');
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(changeForms).not.toHaveBeenCalled();
+  });
+
   it('routes field words when a User Task is selected, tells the router the tasks, and changes the selected form', async () => {
     form('change');
     const stored = { task_review: formOf('task_review'), task_fill: formOf('task_fill', true) };
