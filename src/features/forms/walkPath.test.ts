@@ -591,6 +591,16 @@ describe('the walk follows the same path as the video', () => {
       expect(steps.at(-1)!.kind).toBe('end');
     });
 
+    it('does not enter a subprocess an interrupting boundary event was taken on, and lists its inner steps as not reached', () => {
+      const g = sub();
+      g.elements.push({ ...el('late', 'bpmn:BoundaryEvent', 'Too late'), attachedTo: 'sub' } as RichGraphElement);
+      g.elements.push(el('escalate', 'bpmn:ServiceTask', 'Escalate'));
+      g.flows.push(flow('late', 'escalate'));
+      const { steps, unwalked } = computeWalk({ graph: g, forms: {}, exceptions: { sub: 'late' }, today: TODAY });
+      expect(ids(steps)).toEqual(['s', 'sub', 'late', 'escalate']);
+      expect(unwalked.map((u) => u.id)).toEqual(expect.arrayContaining(['is', 'in', 'ie', 'after']));
+    });
+
     it('does not enter an event subprocess', () => {
       const { steps } = computeWalk({
         graph: sub('bpmn:SubProcess', { triggeredByEvent: true }),

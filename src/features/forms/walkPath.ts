@@ -482,7 +482,8 @@ export function computeWalk(input: WalkInput): WalkResult {
     }
 
     // A subprocess is walked from the inside: its container, then its inner start, on to the flows after it.
-    const inner = isContainer(el) && !el.triggeredByEvent && depthOf(el) < MAX_DEPTH;
+    // A subprocess an interrupting boundary event was taken on is cut short: it is not entered.
+    const inner = isContainer(el) && !el.triggeredByEvent && !interrupted.has(el.id) && depthOf(el) < MAX_DEPTH;
     const innerStart = inner ? childStart(ix, el.id) : undefined;
     if (innerStart) {
       result.steps.push({ ...base, kind: 'auto' });
