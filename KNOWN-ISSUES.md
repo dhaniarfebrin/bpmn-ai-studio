@@ -233,11 +233,9 @@ The vendored layout engine (`src/lib/layoutEngine/`, see its `UPSTREAM.md`) now 
 
 Still open, and not an order problem: elements placed directly in a parent lane of nested lanes, where the engine overlaps shapes in about 4% of generated nested graphs and can route an edge through a gateway (`edge-through-shape`). Those fall back to the base geometry with the amber warning; the generator keeps elements in leaf lanes to avoid the overlap.
 
-### 14. Pool name locks do not work — P3
+### 14. Pool name locks — resolved
 
-A hand-typed name is kept through a full-graph edit by `meta.lockedNames` (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/editScope.ts`). Element and lane locks work. Pool locks do not: the renderer writes `Participant_N` ids, `alignContainerIds` matches pools to the stored graph by unique name, and a pool renamed on the canvas therefore no longer matches its stored id, so no lock is recorded. A later full-graph edit can therefore overwrite the pool name.
-
-Fix direction: carry the stored pool ids through render and import so a rename can still be matched.
+A hand-typed name is kept through a full-graph edit by `meta.lockedNames` (`src/features/chat/submit/reconcileCanvas.ts`, `src/lib/editScope.ts`). Element, lane and pool locks work: the renderer keeps pool ids (`resolveContainerIds` in `src/lib/containerIds.ts`), so a pool renamed on the canvas still matches its stored id. A canvas drawn before ids were kept (`Participant_N`) falls back to a by-name match in `alignContainerIds`, so a rename on such a canvas records no lock until the diagram is redrawn. Evidence: `reconcileCanvas.test.ts` (pool rename), `editScope.test.ts` (locked pool name).
 
 ### 15. A hand-drawn canvas without a stored graph gets a confirm but no restore point — P3
 

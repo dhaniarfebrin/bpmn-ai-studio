@@ -48,6 +48,21 @@ describe('reconcileCanvas name locks', () => {
     expect(base?.meta.lockedNames).toEqual(['review', 'lane_sales']);
   });
 
+  it('locks a pool the user renamed on the canvas, matched by its kept id', async () => {
+    const withPool = (name: string): RichGraph => ({
+      ...graph('Review'),
+      pools: [{ id: 'pool_shop', name }],
+      lanes: [{ id: 'lane_sales', name: 'Sales', order: 0, poolId: 'pool_shop' }],
+    });
+    vi.mocked(importBpmnXml).mockResolvedValue({ graph: withPool('Webshop'), skipped: [] } as never);
+    const stored = withPool('Shop');
+
+    const base = await reconcileCanvas(ctx, stored, { applied: appliedCanvas(stored) });
+
+    expect(base?.pools?.[0]).toMatchObject({ id: 'pool_shop', name: 'Webshop' });
+    expect(base?.meta.lockedNames).toEqual(['pool_shop']);
+  });
+
   it('keeps earlier locks and adds none when names match', async () => {
     vi.mocked(importBpmnXml).mockResolvedValue({ graph: graph('Review'), skipped: [] } as never);
     const stored = graph('Review');
