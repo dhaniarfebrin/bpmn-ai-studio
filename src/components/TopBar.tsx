@@ -316,16 +316,19 @@ export function TopBar({
               <MessageSquare className={ICON} />
             </button>
           )}
-          <a
-            href="/docs/"
-            target="_blank"
-            rel="noopener"
-            className="fl-btn icon"
-            aria-label={t('topbar.docs')}
-            title={t('topbar.docs')}
-          >
-            <BookOpen className={ICON} />
-          </a>
+          {/* Hidden from 1024 to 1279 px: the button labels appear there and the bar has no room for one more icon. */}
+          <span className="contents lg:max-xl:hidden">
+            <a
+              href="/docs/"
+              target="_blank"
+              rel="noopener"
+              className="fl-btn icon"
+              aria-label={t('topbar.docs')}
+              title={t('topbar.docs')}
+            >
+              <BookOpen className={ICON} />
+            </a>
+          </span>
           <button
             type="button"
             onClick={onOpenSettings}
