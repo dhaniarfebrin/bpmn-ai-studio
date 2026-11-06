@@ -481,6 +481,43 @@
   margin: 8px 0 0;
   white-space: pre-line;
 }
+.rd-step {
+  margin-top: 18px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rd-step-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rd-step-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.rd-step-facts div {
+  display: flex;
+  gap: 6px;
+}
+.rd-step-facts dt {
+  color: var(--text-3);
+}
+.rd-step-facts dd {
+  margin: 0;
+}
+.rd-step-refs {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.rd-next li::marker {
+  content: '\2192  ';
+}
 .rd-table-wrap {
   margin: 12px 0 4px;
   overflow-x: auto;
@@ -687,6 +724,9 @@
   .rd-print .rd-table tr,
   .rd-print .rd-figure {
     break-inside: avoid;
+  }
+  .rd-print .rd-step-title {
+    break-after: avoid;
   }
   .rd-print .rd-table thead {
     display: table-header-group;

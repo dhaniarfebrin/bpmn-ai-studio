@@ -45,7 +45,7 @@ describe('ReqDocPaper', () => {
     const out = composeDoc(built, { ...emptyReqdoc(), sections: { nfr: { enabled: false } } });
     render(<ReqDocPaper doc={out} diagramSrc={null} actions={actions()} />);
     expect(screen.queryByTestId('rd-section-nfr')).toBeNull();
-    expect(screen.getByTestId('rd-section-functional')).not.toBeNull();
+    expect(screen.getByTestId('rd-section-journey')).not.toBeNull();
   });
 
   it('flags the lines and rows that are to confirm, and prints ids as code', () => {
@@ -59,10 +59,22 @@ describe('ReqDocPaper', () => {
         .getAllByRole('columnheader')
         .map((h) => h.textContent)
     ).toEqual(['Requirement', 'Element', 'Type', 'Lane', 'Element id']);
-    // A screen table sits in the interfaces section; its field lines are not repeated as text.
-    const interfaces = screen.getByTestId('rd-section-interfaces');
-    expect(within(interfaces).getAllByRole('table')).toHaveLength(3);
-    expect(within(interfaces).queryByText(/^Employee name: Short text/)).toBeNull();
+    // A screen table sits in the card of its user task; its field lines are not repeated as text.
+    const journey = screen.getByTestId('rd-section-journey');
+    const card = journey.querySelector('[data-step="t_form"]') as HTMLElement;
+    expect(within(card).getByRole('heading', { level: 3 }).textContent).toContain(
+      'Fill in leave form'
+    );
+    expect(within(card).getByText('user task')).not.toBeNull();
+    expect(within(card).getAllByRole('table')).toHaveLength(1);
+    expect(within(card).getByText('FR-01')).not.toBeNull();
+    expect(within(card).queryByText(/^Employee name: Short text/)).toBeNull();
+    expect(within(journey).getAllByRole('table')).toHaveLength(4);
+  });
+
+  it('draws no journey cards in the PRD', () => {
+    render(<ReqDocPaper doc={doc('prd')} diagramSrc={null} />);
+    expect(document.querySelector('[data-step]')).toBeNull();
   });
 
   it('shows an edited section as the user wrote it, with an Edited chip and no Outdated mark', () => {
@@ -98,14 +110,14 @@ describe('ReqDocPaper', () => {
   it('opens the editor from the pencil and saves the text against the section', () => {
     const act = actions();
     const { rerender } = render(<ReqDocPaper doc={doc()} diagramSrc={null} actions={act} />);
-    fireEvent.click(screen.getByTestId('rd-edit-rules'));
-    expect(act.onEdit).toHaveBeenCalledWith('rules');
-    rerender(<ReqDocPaper doc={doc()} diagramSrc={null} actions={{ ...act, editing: 'rules' }} />);
-    const box = screen.getByTestId('rd-editor-rules') as HTMLTextAreaElement;
+    fireEvent.click(screen.getByTestId('rd-edit-journey'));
+    expect(act.onEdit).toHaveBeenCalledWith('journey');
+    rerender(<ReqDocPaper doc={doc()} diagramSrc={null} actions={{ ...act, editing: 'journey' }} />);
+    const box = screen.getByTestId('rd-editor-journey') as HTMLTextAreaElement;
     expect(box.value).toContain('- BR-01 Decision');
     fireEvent.change(box, { target: { value: 'Rewritten.' } });
-    fireEvent.click(screen.getByTestId('rd-save-rules'));
-    expect(act.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'rules' }), 'Rewritten.');
+    fireEvent.click(screen.getByTestId('rd-save-journey'));
+    expect(act.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'journey' }), 'Rewritten.');
     fireEvent.keyDown(box, { key: 'Escape' });
     expect(act.onCancel).toHaveBeenCalled();
   });

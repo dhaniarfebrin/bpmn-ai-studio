@@ -1,7 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Pencil, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { isOutdated, sectionText } from '@/lib/reqdoc/compose';
-import type { DocItem, DocModel, DocSection, DocTable, SectionId } from '@/lib/reqdoc/model';
+import type {
+  DocItem,
+  DocModel,
+  DocSection,
+  DocStep,
+  DocTable,
+  SectionId,
+} from '@/lib/reqdoc/model';
 import { fill, textTable, type TextKey } from '@/lib/reqdoc/templates/text';
 import { useT } from '@/i18n';
 
@@ -98,7 +105,13 @@ function Grid({ table, confirm }: { table: DocTable; confirm: string }) {
 }
 
 /** The lines of a section with its tables between them; the process flow is a numbered list. */
-function Body({ section, confirm }: { section: DocSection; confirm: string }) {
+function Body({
+  section,
+  confirm,
+}: {
+  section: { id?: string; items: DocItem[]; tables?: DocTable[] };
+  confirm: string;
+}) {
   const tables = section.tables ?? [];
   const blocks: ReactNode[] = [];
   let from = 0;
@@ -130,6 +143,66 @@ function Body({ section, confirm }: { section: DocSection; confirm: string }) {
   }
   lines(section.items.length);
   return <>{blocks}</>;
+}
+
+/** One card of the journey: the step, how it is reached, its lines and tables, and the ways on. */
+function StepCard({
+  step,
+  t,
+  confirm,
+}: {
+  step: DocStep;
+  t: Record<TextKey, string>;
+  confirm: string;
+}) {
+  const facts: [TextKey, string][] = [
+    ['step.type', step.type],
+    ['step.lane', step.lane ?? ''],
+    ['step.from', step.via ?? ''],
+    ['step.requirements', step.reqIds.join(', ')],
+  ];
+  return (
+    <div
+      className="rd-step"
+      data-depth={step.depth}
+      data-step={step.elementId || 'general'}
+      style={{ marginLeft: `${Math.min(step.depth, 4) * 18}px` }}
+    >
+      <h3 className="rd-step-title">
+        {step.elementId && <span className="rd-num">{step.number}.</span>} {step.title}
+      </h3>
+      <dl className="rd-step-facts">
+        {facts
+          .filter(([, value]) => value)
+          .map(([key, value]) => (
+            <div key={key}>
+              <dt>{t[key]}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
+      <Body section={step} confirm={confirm} />
+      {step.next && step.next.length > 0 && (
+        <ul className="rd-list rd-next">
+          {step.next.map((line, i) => (
+            <li key={i}>
+              <span className="rd-text">{line}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {step.scenarios.length > 0 && (
+        <p className="rd-step-refs">
+          <strong>{t['step.scenarios']}:</strong> {step.scenarios.join(', ')}
+        </p>
+      )}
+      {step.questions.length > 0 && (
+        <p className="rd-step-refs">
+          <strong>{t['step.questions']}:</strong> {step.questions.join(', ')}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** An edited section: blank lines split paragraphs, `- ` starts a bullet (as the Word export reads it). */
@@ -477,7 +550,17 @@ export function ReqDocPaper({ doc, diagramSrc, actions }: PaperProps) {
             ) : section.override ? (
               <EditedText text={section.override.text} />
             ) : (
-              <Body section={section} confirm={t['status.confirm']} />
+              <>
+                <Body section={section} confirm={t['status.confirm']} />
+                {section.steps?.map((step) => (
+                  <StepCard
+                    key={`${step.number}-${step.elementId}`}
+                    step={step}
+                    t={t}
+                    confirm={t['status.confirm']}
+                  />
+                ))}
+              </>
             )}
             {section.id === 'diagram' && diagramSrc && !editing && (
               <figure className="rd-figure">
