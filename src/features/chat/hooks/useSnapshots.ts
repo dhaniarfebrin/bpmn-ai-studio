@@ -11,6 +11,7 @@ import {
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { emptyBpmnXML } from '@/lib/constants';
+import { emptyRichGraph } from '@/lib/emptyRichGraph';
 import { graphTarget } from '@/lib/graphTarget';
 import { settleGraph } from '@/lib/settleGraph';
 import { followTaskMoves } from '@/features/forms/followTaskMoves';
@@ -40,7 +41,7 @@ type SnapshotDeps = {
   setRenderError: (error: string | null) => void;
 };
 
-type RestorePoint = { graph: RichGraph; xml: string | null; label: string; arranged?: boolean };
+type RestorePoint = { graph: RichGraph; xml: string | null; label: string; arranged?: boolean; empty?: boolean };
 
 // Restore points before each applied edit, plus one redo slot to undo a restore.
 export function useSnapshots({
@@ -60,7 +61,17 @@ export function useSnapshots({
 
   // `arranged` is the flag of the canvas being saved; callers that already changed it pass the old value.
   const saveSnapshot = useCallback(
-    (xml: string | null, graph: RichGraph | null, label: string, arranged = isArrangedByHand()) => {
+    (
+      xml: string | null,
+      graph: RichGraph | null,
+      label: string,
+      arranged = isArrangedByHand(),
+      empty = false,
+    ) => {
+      if (empty) {
+        setSnapshotCount(pushGraphSnapshot({ graph: emptyRichGraph(), xml: emptyBpmnXML, label, arranged: false, empty: true }));
+        return;
+      }
       if (!xml || !graph) return;
       setSnapshotCount(pushGraphSnapshot({ graph, xml, label, arranged }));
     },
@@ -84,11 +95,31 @@ export function useSnapshots({
     [applied],
   );
 
+  // Back to the blank canvas. The graph is dropped, not cleared: a reset would wipe the chat and the redo slot.
+  const restoreEmpty = useCallback(
+    async (modeler: unknown) => {
+      const m = modeler as ModelerLike;
+      useAppStore.getState().resetEngineLossy();
+      await m.importXML(emptyBpmnXML);
+      fitCanvas(m);
+      markProgrammaticCanvasXml(await readXml(modeler));
+      clearCanvasDraft();
+      clearArrangedByHand();
+      applied.commitApplied(null, null);
+      useAppStore.getState().dropRichGraph();
+    },
+    [applied],
+  );
+
   const applyRestoredState = useCallback(
     async (modeler: unknown, restored: Omit<RestorePoint, 'label'>, reason: string) => {
       // A restore point saved by an older build may hold a raw graph; its XML was drawn from the repaired one,
       // so the graph put back must be the repaired one too. Only the stored graph is repaired: a render
       // without XML still gets it as it came, and reports what it repairs.
+      if (restored.empty) {
+        await restoreEmpty(modeler);
+        return;
+      }
       const settled = settleGraph(restored.graph, false);
       const state = { ...restored, graph: settled.graph };
       const restoreOnto = async (target: unknown) => {
@@ -142,7 +173,7 @@ export function useSnapshots({
         throw err;
       }
     },
-    [applied, ensureModelerTarget, getModeler, setRichGraph],
+    [applied, ensureModelerTarget, getModeler, restoreEmpty, setRichGraph],
   );
 
   const restorePrevious = useCallback(async () => {
@@ -165,7 +196,7 @@ export function useSnapshots({
           ? t('dialog.restore.previousEdit', { label: snapshot.label })
           : t('dialog.restore.previousSnapshot'),
         t('dialog.restore.saved', { date: new Date(snapshot.savedAt).toLocaleString() }),
-        t('dialog.restore.replaced'),
+        t(snapshot.empty ? 'dialog.restore.emptied' : 'dialog.restore.replaced'),
       ],
       confirmLabel: t('dialog.restore.confirm'),
       cancelLabel: t('common.keepCurrentDiagram'),

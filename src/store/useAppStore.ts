@@ -132,6 +132,8 @@ interface AppState {
   richGraph: RichGraph | null;
   /** Counts diagram resets, so the chat can tell a reset of an already empty canvas. Not persisted. */
   resetEpoch: number;
+  /** Counts graph drops that are not a reset (a restore to an empty canvas); chat history survives them. */
+  dropEpoch: number;
   /** The engine picked for a diagram that does not exist yet; the first generated or loaded diagram takes it. */
   pendingTarget: ExecutionTarget;
   setPendingTarget: (target: ExecutionTarget) => void;
@@ -173,6 +175,8 @@ interface AppState {
   togglePropertiesPanel: () => void;
   setRichGraph: (g: RichGraph) => void;
   clearRichGraph: () => void;
+  /** Forgets the graph without a reset: chat history and the redo slot stay. */
+  dropRichGraph: () => void;
   setBpmnImportWarnings: (warnings: string[]) => void;
   addEngineLossy: (items: string[]) => void;
   /** The user saw the current items: they leave the banner and are not announced again. */
@@ -223,6 +227,7 @@ export const useAppStore = create<AppState>()(
       setRouterModels: (models: ModelOption[]) => set({ routerModels: models }),
       richGraph: bootGraph,
       resetEpoch: 0,
+      dropEpoch: 0,
       // Decisions without a process still have an engine: the choice that is kept for the first diagram.
       pendingTarget: bootGraph ? 'none' : (loadDmnTarget() ?? 'none'),
       setPendingTarget: (target: ExecutionTarget) => set({ pendingTarget: target }),
@@ -301,6 +306,16 @@ export const useAppStore = create<AppState>()(
           selectedFieldId: null,
         }));
       },
+      dropRichGraph: () => {
+        clearStoredRichGraph();
+        set((state) => ({
+          richGraph: null,
+          dropEpoch: state.dropEpoch + 1,
+          pendingTarget: loadDmnTarget() ?? 'none',
+          activeFormTaskId: null,
+          selectedFieldId: null,
+        }));
+      },
       togglePropertiesPanel: () =>
         set((state) => ({
           propertiesPanelCollapsed: !state.propertiesPanelCollapsed,
@@ -325,10 +340,12 @@ export const useAppStore = create<AppState>()(
         const {
           richGraph: _r,
           resetEpoch: _re,
+          dropEpoch: _de,
           pendingTarget: _pt,
           setPendingTarget: _spt,
           setRichGraph: _s,
           clearRichGraph: _c,
+          dropRichGraph: _dr,
           bpmnImportWarnings: _w,
           setBpmnImportWarnings: _sw,
           engineLossy: _el,
@@ -355,7 +372,7 @@ export const useAppStore = create<AppState>()(
           setSelectedFieldId: _ssf,
           ...rest
         } = state;
-        void _r; void _re; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab; void _er; void _ser; void _cm; void _scm; void _aft; void _saft; void _sf; void _ssf;
+        void _r; void _re; void _de; void _dr; void _pt; void _spt; void _s; void _c; void _w; void _sw; void _el; void _els; void _ael; void _mels; void _rel; void _u; void _t; void _si; void _so; void _sc; void _sup; void _ru; void _ab; void _sab; void _er; void _ser; void _cm; void _scm; void _aft; void _saft; void _sf; void _ssf;
         return rest;
       },
     }

@@ -335,6 +335,7 @@ export const en = {
   'dialog.restore.previousSnapshot': 'Previous diagram snapshot',
   'dialog.restore.saved': 'Saved: {date}',
   'dialog.restore.replaced': 'The current diagram will be replaced.',
+  'dialog.restore.emptied': 'The canvas will go back to empty.',
   'dialog.restore.confirm': 'Restore diagram',
 
   // change summaries

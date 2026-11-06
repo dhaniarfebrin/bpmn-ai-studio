@@ -7,6 +7,9 @@ import { field, form } from '@/lib/forms/testUtils';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useBpmnImport } from './useBpmnImport';
 
+// These fakes have no element registry; the empty-canvas restore point has its own tests.
+vi.mock('@/features/bpmn/canvasHasDrawing', () => ({ canvasHasDrawing: () => true }));
+
 vi.mock('@/features/bpmn/canvasSync', () => ({ readXml: vi.fn(), renderToModeler: vi.fn() }));
 vi.mock('../submit/healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 

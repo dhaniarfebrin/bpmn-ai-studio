@@ -9,6 +9,9 @@ import { applyResult } from './applyResult';
 import { healIfDiverged } from './healIfDiverged';
 import type { CanvasSync, SubmitContext } from './types';
 
+// These fakes have no element registry; the empty-canvas restore point has its own tests.
+vi.mock('@/features/bpmn/canvasHasDrawing', () => ({ canvasHasDrawing: () => true }));
+
 vi.mock('@/features/bpmn/canvasSync', () => ({
   buildDiagramXml: vi.fn(),
   captureCanvasPositions: vi.fn(),

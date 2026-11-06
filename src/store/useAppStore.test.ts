@@ -81,6 +81,17 @@ describe('useAppStore', () => {
     expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toBeNull();
   });
 
+  it('dropRichGraph forgets the graph but keeps resetEpoch, unlike clearRichGraph', () => {
+    useAppStore.getState().setRichGraph(graph());
+    const epoch = useAppStore.getState().resetEpoch;
+    useAppStore.getState().dropRichGraph();
+    expect(useAppStore.getState().richGraph).toBeNull();
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toBeNull();
+    expect(useAppStore.getState().resetEpoch).toBe(epoch);
+    useAppStore.getState().clearRichGraph();
+    expect(useAppStore.getState().resetEpoch).toBe(epoch + 1);
+  });
+
   it('keeps the assistant-busy flag out of persisted state', () => {
     useAppStore.getState().setAssistantBusy(true);
     useAppStore.getState().togglePropertiesPanel();

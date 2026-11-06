@@ -345,6 +345,7 @@ export const id: Record<keyof typeof en, string> = {
   'dialog.restore.previousSnapshot': 'Salinan diagram sebelumnya',
   'dialog.restore.saved': 'Disimpan: {date}',
   'dialog.restore.replaced': 'Diagram saat ini akan diganti.',
+  'dialog.restore.emptied': 'Kanvas akan kembali kosong.',
   'dialog.restore.confirm': 'Pulihkan diagram',
 
   // change summaries

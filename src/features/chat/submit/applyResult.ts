@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store/useAppStore';
+import { canvasHasDrawing } from '@/features/bpmn/canvasHasDrawing';
 import {
   buildDiagramXml,
   captureCanvasPositions,
@@ -141,6 +142,7 @@ export async function applyResult(
   // Read the pre-edit XML now, but only save the snapshot once the edit
   // is applied: a failed or cancelled edit must not add a restore point.
   const preEditXml = await readXml(modeler);
+  const preEditHadDrawing = previousGraph !== null || canvasHasDrawing(modeler);
   if (signal.aborted) return { kind: 'cancelled' };
 
   let synced = false;
@@ -289,6 +291,9 @@ export async function applyResult(
   if (previousGraph && changed) {
     // The edit may have laid the diagram out afresh; the snapshot keeps the flag the canvas had before.
     saveSnapshot(preEditXml, previousGraph, prompt, arranged);
+  } else if (!previousGraph && canvasReplaced && !preEditHadDrawing) {
+    // The first diagram on an empty canvas: Undo goes back to the empty canvas.
+    saveSnapshot(null, null, prompt, arranged, true);
   }
   if (canvasReplaced) {
     applied.commitGraph(result);

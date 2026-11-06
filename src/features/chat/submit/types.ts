@@ -78,7 +78,14 @@ export type AppliedCanvas = {
 // Hook state the submit steps read and write.
 export type CanvasSync = {
   applied: AppliedCanvas;
-  saveSnapshot: (xml: string | null, graph: RichGraph | null, label: string, arranged?: boolean) => void;
+  saveSnapshot: (
+    xml: string | null,
+    graph: RichGraph | null,
+    label: string,
+    arranged?: boolean,
+    // The canvas was empty: the restore point is the empty canvas, with no graph to keep.
+    empty?: boolean,
+  ) => void;
   setRichGraph: (graph: RichGraph) => void;
   clearRedo: () => void;
 };

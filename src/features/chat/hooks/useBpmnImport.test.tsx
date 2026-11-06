@@ -11,6 +11,9 @@ import { useAppStore } from '@/store/useAppStore';
 import { useBpmnImport } from './useBpmnImport';
 import delegate from '@/lib/fixtures/camunda/c7/loan-approval-delegate.bpmn?raw';
 
+// These fakes have no element registry; the empty-canvas restore point has its own tests.
+vi.mock('@/features/bpmn/canvasHasDrawing', () => ({ canvasHasDrawing: () => true }));
+
 vi.mock('@/features/bpmn/canvasSync', () => ({ readXml: vi.fn(), renderToModeler: vi.fn() }));
 vi.mock('../submit/healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 

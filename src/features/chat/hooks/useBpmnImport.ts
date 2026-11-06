@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { BpmnImporter, ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
+import { canvasHasDrawing } from '@/features/bpmn/canvasHasDrawing';
 import {
   captureCanvasPositions,
   readXml,
@@ -21,7 +22,7 @@ import { settleGraph } from '@/lib/settleGraph';
 import { followTaskMoves } from '@/features/forms/followTaskMoves';
 import { adoptPendingTarget } from '@/lib/engineTarget';
 import { clearArrangedByHand, isArrangedByHand } from '@/lib/arrangedByHand';
-import { BLANK_START_EVENT_ID, emptyBpmnXML } from '@/lib/constants';
+import { emptyBpmnXML } from '@/lib/constants';
 import { graphTarget } from '@/lib/graphTarget';
 import type { CompletionNotice, RequestConfirmation } from '../types';
 import { healIfDiverged } from '../submit/healIfDiverged';
@@ -33,17 +34,6 @@ import { loadDmn } from '@/lib/dmn/dmnStorage';
 import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
-
-type RegistryElement = { id?: string; type?: string; parent?: unknown };
-
-// True when the canvas holds anything beyond the blank canvas's lone start event: every
-// shape and connection counts, containers included. The root and labels do not.
-function canvasHasDrawing(modeler: BpmnModeler): boolean {
-  const registry = modeler.get<{ getAll: () => RegistryElement[] }>('elementRegistry');
-  return registry
-    .getAll()
-    .some((el) => el.parent && el.type !== 'label' && el.id !== BLANK_START_EVENT_ID);
-}
 
 type BpmnImportDeps = {
   getModeler: () => BpmnModeler | null;
@@ -114,6 +104,7 @@ export function useBpmnImport({
           /* an unreadable canvas leaves no restore point, as before */
         }
       }
+      const hadDrawing = previousGraph !== null || canvasHasDrawing(modeler);
       // The canvas moddle knows only its own target's extension package: a graph of another
       // target gets a new modeler, after the old canvas was read and reconciled above.
       const previousTarget = ensureModelerTarget?.(graphTarget(graph)) ?? null;
@@ -145,7 +136,11 @@ export function useBpmnImport({
         throw err;
       }
       // Only a successful render leaves a restore point.
-      if (options.snapshot !== false) saveSnapshot(previousXml, previousGraph, label);
+      if (options.snapshot !== false) {
+        // An empty canvas has no graph to keep; its restore point is the empty state itself.
+        if (!previousGraph && !hadDrawing) saveSnapshot(null, null, label, undefined, true);
+        else saveSnapshot(previousXml, previousGraph, label);
+      }
       applied.commitGraph(stored);
       applied.commitXml(await readXml(live));
       clearRedo();

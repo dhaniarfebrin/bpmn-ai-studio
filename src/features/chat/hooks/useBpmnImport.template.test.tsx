@@ -80,10 +80,13 @@ describe('loadTemplate', () => {
       'Manager',
       'HR',
     ]);
+    // An empty canvas leaves an empty restore point, so Undo can go back to it.
     expect(deps.saveSnapshot).toHaveBeenCalledWith(
-      '<xml/>',
+      null,
       null,
       'Before loading the template Leave request',
+      undefined,
+      true,
     );
     expect(deps.applied.commitGraph).toHaveBeenCalledWith(graph);
     expect(deps.setRichGraph).toHaveBeenCalledWith(graph);

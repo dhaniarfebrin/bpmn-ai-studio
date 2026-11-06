@@ -127,6 +127,7 @@ export function useChatLogic() {
   const provider = useAppStore((state) => state.provider);
   const richGraph = useAppStore((state) => state.richGraph);
   const resetEpoch = useAppStore((state) => state.resetEpoch);
+  const dropEpoch = useAppStore((state) => state.dropEpoch);
   // While the Decisions workspace is open the canvas is out of sight: the chips are what the user picked in dmn-js.
   const dmnWorkspaceOpen = useDmnStore((state) => state.workspaceOpen);
   const dmnSelected = useDmnStore((state) => state.selected);
@@ -191,8 +192,11 @@ export function useChatLogic() {
   // on an already empty canvas changes no graph, so the reset count is the signal.
   const previousRichGraphRef = useRef(richGraph);
   const previousResetEpochRef = useRef(resetEpoch);
+  const previousDropEpochRef = useRef(dropEpoch);
   useEffect(() => {
-    if ((previousRichGraphRef.current && !richGraph) || previousResetEpochRef.current !== resetEpoch) {
+    // A drop (restore to an empty canvas) empties the graph without ending the session.
+    const dropped = previousDropEpochRef.current !== dropEpoch;
+    if ((previousRichGraphRef.current && !richGraph && !dropped) || previousResetEpochRef.current !== resetEpoch) {
       applied.commitApplied(null, null);
       clearRedo();
       setLastFailedInput(null);
@@ -202,7 +206,8 @@ export function useChatLogic() {
     }
     previousRichGraphRef.current = richGraph;
     previousResetEpochRef.current = resetEpoch;
-  }, [richGraph, resetEpoch, applied, clearRedo, updateMessages]);
+    previousDropEpochRef.current = dropEpoch;
+  }, [richGraph, resetEpoch, dropEpoch, applied, clearRedo, updateMessages]);
 
   const { availableModels, modelsFromFallback, defaultModel, effectiveSelectedModel, vision } =
     useModelSelection(provider, selectedModel);
