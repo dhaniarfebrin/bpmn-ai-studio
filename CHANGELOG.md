@@ -4,9 +4,26 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-11-07
+
 ### Added
 
+- **Decisions travel inside the `.bpmn` file.** Export BPMN and the forms zip now carry your decision tables, and importing such a file brings them back. Camunda 7.22 and 8.8 still deploy the file.
 - **Indonesian Properties panel.** With the screen in Indonesian, the panel's labels, group titles, descriptions and the element type in its header show in Indonesian. A string without a translation stays English. The panel shows a language switch at the next selection.
+- **A first prompt with no subject gets a question.** Typing only "buat diagram" asks what to draw and offers four picks. A prompt that names a subject still draws at once.
+- **The walkthrough reaches more of the diagram.** It follows boundary events when you take them, hands over to other pools through message flows, lists what it did not reach, and says where a loop goes back to.
+
+### Changed
+
+- **Undo goes back to the empty canvas.** The first diagram, a template or an import on an empty canvas leaves a restore point, so Undo can return to nothing without losing the chat.
+- **A hand-drawn canvas is saved before a template replaces it.**
+- **Field words in chat reach the form.** When the diagram has forms, a request about a field is routed to the form, and the chat asks "did you mean the form of X?" when it cannot tell.
+- **The app remembers models that rejected JSON mode** across reloads.
+
+### Fixed
+
+- **A manual branch pick in the walkthrough** no longer lets a later gateway re-read the answer it overrode.
+- **The walkthrough no longer enters a subprocess** that a boundary event cuts short.
 
 ## [0.16.0] — 2026-11-06
 
@@ -496,7 +513,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.0...v0.15.1
