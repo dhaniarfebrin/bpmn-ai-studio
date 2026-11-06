@@ -35,36 +35,129 @@
 - [?] Constraints (policy, regulation, deadlines) are to confirm.
 - [?] Assumptions and dependencies are to confirm.
 
-## 4. External interfaces
+## 4. Process journey
 
-- **INT-01** [?] The step "Tell the customer the outcome" sends a message: the channel is to confirm.
+### 1. Complaint received
 
-## 5. Functional requirements
+- **Type:** start event
+- **Lane:** Customer service
+
+- Next: 2. Log the complaint
+
+### 2. Log the complaint
+
+- **Type:** user task
+- **Lane:** Customer service
+- **Requirements:** FR-01
 
 - **FR-01** The system shall let Customer service log the complaint.
+
+- Next: 3. Can it be solved on the spot?
+
+- **Acceptance criteria:** AC-01, AC-02, AC-03
+- **Open questions:** Q-01
+
+### 3. Can it be solved on the spot?
+
+- **Type:** exclusive gateway
+- **Lane:** Customer service
+- **Requirements:** FR-02, BR-01
+
 - **FR-02** The system shall route the request by "Can it be solved on the spot?".
-- **FR-03** The system shall let Customer service solve it with the customer.
-- **FR-04** The system shall let Supervisor investigate the complaint.
-- **FR-05** The system shall let Customer service close the ticket.
-- **FR-06** The system shall route the request by "Is the complaint valid?".
-- **FR-07** The system shall let Operations correct the problem.
-- **FR-08** The system shall send a message in the step "Tell the customer the outcome".
-
-## 6. Business rules
-
 - **BR-01** [?] Decision "Can it be solved on the spot?": exactly one of these paths is taken. Yes leads to "Solve it with the customer"; No (default) leads to "Investigate the complaint". The condition is not defined for: Yes.
+
+- If "Yes": 4. Solve it with the customer
+- If "No": 7. Investigate the complaint
+
+### 4. Solve it with the customer
+
+- **Type:** user task
+- **Lane:** Customer service
+- **Reached by:** From 3. Can it be solved on the spot?, answer "Yes"
+- **Requirements:** FR-03
+
+- **FR-03** The system shall let Customer service solve it with the customer.
+
+- Next: 5. Close the ticket
+
+### 5. Close the ticket
+
+- **Type:** user task
+- **Lane:** Customer service
+- **Requirements:** FR-05
+
+- **FR-05** The system shall let Customer service close the ticket.
+
+- Next: 6. Complaint closed
+
+### 6. Complaint closed
+
+- **Type:** end event
+- **Lane:** Customer service
+
+### 7. Investigate the complaint
+
+- **Type:** user task
+- **Lane:** Supervisor
+- **Reached by:** From 3. Can it be solved on the spot?, answer "No"
+- **Requirements:** FR-04
+
+- **FR-04** The system shall let Supervisor investigate the complaint.
+
+- Next: 8. Is the complaint valid?
+
+### 8. Is the complaint valid?
+
+- **Type:** exclusive gateway
+- **Lane:** Supervisor
+- **Requirements:** FR-06, BR-02
+
+- **FR-06** The system shall route the request by "Is the complaint valid?".
 - **BR-02** [?] Decision "Is the complaint valid?": exactly one of these paths is taken. Yes leads to "Correct the problem"; No (default) leads to "Tell the customer the outcome". The condition is not defined for: Yes.
 
-## 7. Data requirements
+- If "Yes": 9. Correct the problem
+- If "No": 10. Tell the customer the outcome
 
-- Nothing is modelled for this section yet.
+### 9. Correct the problem
 
-## 8. Events, timing and exceptions
+- **Type:** user task
+- **Lane:** Operations
+- **Reached by:** From 8. Is the complaint valid?, answer "Yes"
+- **Requirements:** FR-07
+
+- **FR-07** The system shall let Operations correct the problem.
+
+- Next: 10. Tell the customer the outcome
+
+### 10. Tell the customer the outcome
+
+- **Type:** send task
+- **Lane:** Customer service
+- **Requirements:** FR-08, INT-01
+
+- **FR-08** The system shall send a message in the step "Tell the customer the outcome".
+- **INT-01** [?] The step "Tell the customer the outcome" sends a message: the channel is to confirm.
+
+- Next: joins 5. Close the ticket
+
+- **Open questions:** Q-02
+
+### Requirements without a step
+
+- **Requirements:** EVT-01, EXC-01
 
 - **EVT-01** [?] No timers, durations or deadlines are modelled: response times and deadlines (SLA) are to confirm.
 - **EXC-01** [?] No error handling is modelled: what happens when a step fails is to confirm.
 
-## 9. Non-functional requirements
+## 5. Data requirements
+
+- Nothing is modelled for this section yet.
+
+## 6. Business rules
+
+- The business rules of each step are in its card in the process journey.
+
+## 7. Non-functional requirements
 
 - **NFR-01** [?] Functional suitability: to confirm. Which cases must the process cover completely and correctly?
 - **NFR-02** [?] Performance efficiency: to confirm. How fast must a step respond, and how many requests are expected in a period?
@@ -76,7 +169,7 @@
 - **NFR-08** [?] Flexibility and portability: to confirm. In which environments must the process run, and how easily must it adapt?
 - **NFR-09** [?] Safety: to confirm. Can a wrong or late outcome harm people or property? Which limits apply?
 
-## 10. Acceptance criteria
+## 8. Acceptance criteria
 
 - **AC-01** Given the process starts at "Complaint received"  
   When the answer to "Can it be solved on the spot?" is "Yes"  
@@ -93,7 +186,7 @@
   Then these steps are done in this order: "Log the complaint" → "Investigate the complaint" → "Tell the customer the outcome" → "Close the ticket"  
   And the process ends at "Complaint closed"
 
-## 11. Traceability matrix
+## 9. Traceability matrix
 
 | Requirement | Element | Type | Lane | Element id |
 | --- | --- | --- | --- | --- |
@@ -109,17 +202,17 @@
 | BR-02 | Is the complaint valid? | exclusive gateway | Supervisor | `g_valid` |
 | INT-01 | Tell the customer the outcome | send task | Customer service | `t_inform` |
 
-## 12. Engine notes
+## 10. Engine notes
 
 - No execution engine is chosen: the diagram is plain BPMN, so no implementation details are recorded.
 
-## 13. Open questions
+## 11. Open questions
 
 - **Q-01** [?] No form is defined for these User Tasks: "Log the complaint", "Solve it with the customer", "Investigate the complaint", "Correct the problem", "Close the ticket". Which information does each one collect?
 - **Q-02** [?] Through which channel does "Tell the customer the outcome" send its message, and to whom?
 - **Q-03** [?] No deadline or timer is modelled. What happens when a step is not done in time?
 
-## 14. Diagram
+## 12. Diagram
 
 - The diagram of "Customer complaint" is included as a picture in the Word and PDF export.
 

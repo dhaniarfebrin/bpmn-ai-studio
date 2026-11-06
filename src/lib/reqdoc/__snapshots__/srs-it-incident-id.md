@@ -35,33 +35,112 @@
 - [?] Batasan (kebijakan, regulasi, tenggat) perlu dikonfirmasi.
 - [?] Asumsi dan ketergantungan perlu dikonfirmasi.
 
-## 4. Antarmuka eksternal
+## 4. Alur proses langkah demi langkah
 
-- **INT-01** [?] Langkah "Beri tahu pengguna: sudah teratasi" mengirim pesan: salurannya perlu dikonfirmasi.
+### 1. Masalah ditemukan
 
-## 5. Kebutuhan fungsional
+- **Jenis:** start event
+- **Lane:** Pengguna
+
+- Berikutnya: 2. Laporkan masalah
+
+### 2. Laporkan masalah
+
+- **Jenis:** tugas pengguna
+- **Lane:** Pengguna
+- **Kebutuhan:** FR-01
 
 - **FR-01** Sistem harus memungkinkan Pengguna laporkan masalah.
+
+- Berikutnya: 3. Catat dan periksa tiket
+
+- **Pertanyaan terbuka:** Q-01
+
+### 3. Catat dan periksa tiket
+
+- **Jenis:** tugas pengguna
+- **Lane:** Helpdesk
+- **Kebutuhan:** FR-02
+
 - **FR-02** Sistem harus memungkinkan Helpdesk catat dan periksa tiket.
+
+- Berikutnya: 4. Mendesak?
+
+- **Kriteria penerimaan:** AC-01, AC-02
+
+### 4. Mendesak?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Helpdesk
+- **Kebutuhan:** FR-03, BR-01
+
 - **FR-03** Sistem harus mengarahkan permintaan berdasarkan "Mendesak?".
-- **FR-04** Sistem harus memungkinkan Teknisi perbaiki masalahnya.
-- **FR-05** Sistem harus memungkinkan Helpdesk selesaikan dengan langkah standar.
-- **FR-06** Sistem harus mengirim pesan pada langkah "Beri tahu pengguna: sudah teratasi".
-- **FR-07** Sistem harus memungkinkan Helpdesk tutup tiket.
-
-## 6. Aturan bisnis
-
 - **BR-01** [?] Keputusan "Mendesak?": tepat satu dari jalur berikut yang diambil. Ya menuju "Perbaiki masalahnya"; Tidak (bawaan) menuju "Selesaikan dengan langkah standar". Kondisi belum ditentukan untuk: Ya.
 
-## 7. Kebutuhan data
+- Jika "Ya": 5. Perbaiki masalahnya
+- Jika "Tidak": 9. Selesaikan dengan langkah standar
+
+### 5. Perbaiki masalahnya
+
+- **Jenis:** tugas pengguna
+- **Lane:** Teknisi
+- **Dicapai lewat:** Dari 4. Mendesak?, jawaban "Ya"
+- **Kebutuhan:** FR-04
+
+- **FR-04** Sistem harus memungkinkan Teknisi perbaiki masalahnya.
+
+- Berikutnya: 6. Beri tahu pengguna: sudah teratasi
+
+### 6. Beri tahu pengguna: sudah teratasi
+
+- **Jenis:** tugas kirim
+- **Lane:** Helpdesk
+- **Kebutuhan:** FR-06, INT-01
+
+- **FR-06** Sistem harus mengirim pesan pada langkah "Beri tahu pengguna: sudah teratasi".
+- **INT-01** [?] Langkah "Beri tahu pengguna: sudah teratasi" mengirim pesan: salurannya perlu dikonfirmasi.
+
+- Berikutnya: 7. Tutup tiket
+
+- **Pertanyaan terbuka:** Q-02
+
+### 7. Tutup tiket
+
+- **Jenis:** tugas pengguna
+- **Lane:** Helpdesk
+- **Kebutuhan:** FR-07
+
+- **FR-07** Sistem harus memungkinkan Helpdesk tutup tiket.
+
+- Berikutnya: 8. Masalah teratasi
+
+### 8. Masalah teratasi
+
+- **Jenis:** end event
+- **Lane:** Pengguna
+
+### 9. Selesaikan dengan langkah standar
+
+- **Jenis:** tugas pengguna
+- **Lane:** Helpdesk
+- **Dicapai lewat:** Dari 4. Mendesak?, jawaban "Tidak"
+- **Kebutuhan:** FR-05, EXC-01
+
+- **FR-05** Sistem harus memungkinkan Helpdesk selesaikan dengan langkah standar.
+- **EXC-01** Event timer "Belum selesai dalam 4 jam" pada langkah "Selesaikan dengan langkah standar" menghentikan langkah itu. Waktu: PT4H. Langkah berikutnya: "Perbaiki masalahnya".
+
+- Berikutnya: bergabung di 6. Beri tahu pengguna: sudah teratasi
+- Pada "Belum selesai dalam 4 jam": bergabung di 5. Perbaiki masalahnya
+
+## 5. Kebutuhan data
 
 - Belum ada yang dimodelkan untuk bagian ini.
 
-## 8. Kejadian, waktu, dan pengecualian
+## 6. Aturan bisnis
 
-- **EXC-01** Event timer "Belum selesai dalam 4 jam" pada langkah "Selesaikan dengan langkah standar" menghentikan langkah itu. Waktu: PT4H. Langkah berikutnya: "Perbaiki masalahnya".
+- Aturan bisnis tiap langkah ada di kartunya dalam alur proses.
 
-## 9. Kebutuhan non-fungsional
+## 7. Kebutuhan non-fungsional
 
 - **NFR-01** [?] Kesesuaian fungsional: perlu dikonfirmasi. Kasus apa saja yang harus ditangani proses secara lengkap dan benar?
 - **NFR-02** [?] Efisiensi kinerja: perlu dikonfirmasi. Seberapa cepat satu langkah harus merespons, dan berapa banyak permintaan yang diharapkan dalam satu periode?
@@ -73,7 +152,7 @@
 - **NFR-08** [?] Fleksibilitas dan portabilitas: perlu dikonfirmasi. Di lingkungan apa proses harus berjalan, dan seberapa mudah proses harus beradaptasi?
 - **NFR-09** [?] Keselamatan: perlu dikonfirmasi. Dapatkah hasil yang salah atau terlambat membahayakan orang atau harta benda? Batasan apa yang berlaku?
 
-## 10. Kriteria penerimaan
+## 8. Kriteria penerimaan
 
 - **AC-01** Diketahui proses dimulai di "Masalah ditemukan"  
   Ketika jawaban untuk "Mendesak?" adalah "Ya"  
@@ -84,7 +163,7 @@
   Maka langkah berikut dikerjakan dengan urutan ini: "Laporkan masalah" → "Catat dan periksa tiket" → "Selesaikan dengan langkah standar" → "Beri tahu pengguna: sudah teratasi" → "Tutup tiket"  
   Dan proses berakhir di "Masalah teratasi"
 
-## 11. Matriks keterlacakan
+## 9. Matriks keterlacakan
 
 | Kebutuhan | Elemen | Tipe | Lane | ID elemen |
 | --- | --- | --- | --- | --- |
@@ -99,16 +178,16 @@
 | INT-01 | Beri tahu pengguna: sudah teratasi | tugas kirim | Helpdesk | `t_notify` |
 | EXC-01 | Belum selesai dalam 4 jam | boundary event | Helpdesk | `b_timer` |
 
-## 12. Catatan engine
+## 10. Catatan engine
 
 - Belum ada engine eksekusi yang dipilih: diagram berupa BPMN biasa, jadi tidak ada detail implementasi yang dicatat.
 
-## 13. Pertanyaan terbuka
+## 11. Pertanyaan terbuka
 
 - **Q-01** [?] Belum ada formulir untuk User Task berikut: "Laporkan masalah", "Catat dan periksa tiket", "Selesaikan dengan langkah standar", "Perbaiki masalahnya", "Tutup tiket". Informasi apa yang dikumpulkan masing-masing?
 - **Q-02** [?] Lewat saluran apa "Beri tahu pengguna: sudah teratasi" mengirim pesannya, dan ke siapa?
 
-## 14. Diagram
+## 12. Diagram
 
 - Diagram "Insiden IT" disertakan sebagai gambar pada ekspor Word dan PDF.
 

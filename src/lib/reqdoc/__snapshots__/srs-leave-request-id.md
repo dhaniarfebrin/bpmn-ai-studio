@@ -35,42 +35,170 @@
 - [?] Batasan (kebijakan, regulasi, tenggat) perlu dikonfirmasi.
 - [?] Asumsi dan ketergantungan perlu dikonfirmasi.
 
-## 4. Antarmuka eksternal
+## 4. Alur proses langkah demi langkah
 
-- **INT-01** [?] Langkah "Beri tahu karyawan: ditolak" mengirim pesan: salurannya perlu dikonfirmasi.
-- **INT-02** [?] Langkah otomatis "Potong saldo cuti di HRIS" memakai sistem eksternal: sistem dan antarmukanya perlu dikonfirmasi.
-- **INT-03** [?] Langkah "Konfirmasi cuti ke karyawan" mengirim pesan: salurannya perlu dikonfirmasi.
-- **INT-04** [?] Langkah "Beri tahu karyawan: ditolak HR" mengirim pesan: salurannya perlu dikonfirmasi.
+### 1. Perlu cuti
 
-## 5. Kebutuhan fungsional
+- **Jenis:** start event
+- **Lane:** Karyawan
+
+- Berikutnya: 2. Isi form cuti
+
+### 2. Isi form cuti
+
+- **Jenis:** tugas pengguna
+- **Lane:** Karyawan
+- **Kebutuhan:** FR-01
 
 - **FR-01** Sistem harus memungkinkan Karyawan isi form cuti.
+
+- Berikutnya: 3. Tinjau pengajuan
+
+- **Pertanyaan terbuka:** Q-02
+
+### 3. Tinjau pengajuan
+
+- **Jenis:** tugas pengguna
+- **Lane:** Atasan
+- **Kebutuhan:** FR-02
+
 - **FR-02** Sistem harus memungkinkan Atasan tinjau pengajuan.
+
+- Berikutnya: 4. Disetujui atasan?
+
+- **Kriteria penerimaan:** AC-01, AC-02, AC-03, AC-04
+
+### 4. Disetujui atasan?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Atasan
+- **Kebutuhan:** FR-03, BR-01
+
 - **FR-03** Sistem harus mengarahkan permintaan berdasarkan "Disetujui atasan?".
-- **FR-04** Sistem harus mengarahkan permintaan berdasarkan "Lebih dari 5 hari?".
-- **FR-05** Sistem harus mengirim pesan pada langkah "Beri tahu karyawan: ditolak".
-- **FR-06** Sistem harus memungkinkan HR setujui cuti panjang.
-- **FR-07** Sistem harus secara otomatis potong saldo cuti di HRIS.
-- **FR-08** Sistem harus mengarahkan permintaan berdasarkan "Disetujui HR?".
-- **FR-09** Sistem harus mengirim pesan pada langkah "Konfirmasi cuti ke karyawan".
-- **FR-10** Sistem harus mengirim pesan pada langkah "Beri tahu karyawan: ditolak HR".
-
-## 6. Aturan bisnis
-
 - **BR-01** [?] Keputusan "Disetujui atasan?": tepat satu dari jalur berikut yang diambil. Ya menuju "Lebih dari 5 hari?"; Tidak (bawaan) menuju "Beri tahu karyawan: ditolak". Kondisi belum ditentukan untuk: Ya.
+
+- Jika "Ya": 5. Lebih dari 5 hari?
+- Jika "Tidak": 13. Beri tahu karyawan: ditolak
+
+### 5. Lebih dari 5 hari?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Atasan
+- **Dicapai lewat:** Dari 4. Disetujui atasan?, jawaban "Ya"
+- **Kebutuhan:** FR-04, BR-02
+
+- **FR-04** Sistem harus mengarahkan permintaan berdasarkan "Lebih dari 5 hari?".
 - **BR-02** [?] Keputusan "Lebih dari 5 hari?": tepat satu dari jalur berikut yang diambil. Ya menuju "Setujui cuti panjang"; Tidak (bawaan) menuju "Potong saldo cuti di HRIS". Kondisi belum ditentukan untuk: Ya.
+
+- Jika "Ya": 6. Setujui cuti panjang
+- Jika "Tidak": 8. Potong saldo cuti di HRIS
+
+- **Pertanyaan terbuka:** Q-01
+
+### 6. Setujui cuti panjang
+
+- **Jenis:** tugas pengguna
+- **Lane:** HR
+- **Dicapai lewat:** Dari 5. Lebih dari 5 hari?, jawaban "Ya"
+- **Kebutuhan:** FR-06
+
+- **FR-06** Sistem harus memungkinkan HR setujui cuti panjang.
+
+- Berikutnya: 7. Disetujui HR?
+
+### 7. Disetujui HR?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** HR
+- **Kebutuhan:** FR-08, BR-03
+
+- **FR-08** Sistem harus mengarahkan permintaan berdasarkan "Disetujui HR?".
 - **BR-03** [?] Keputusan "Disetujui HR?": tepat satu dari jalur berikut yang diambil. Ya menuju "Potong saldo cuti di HRIS"; Tidak (bawaan) menuju "Beri tahu karyawan: ditolak HR". Kondisi belum ditentukan untuk: Ya.
 
-## 7. Kebutuhan data
+- Jika "Ya": 8. Potong saldo cuti di HRIS
+- Jika "Tidak": 11. Beri tahu karyawan: ditolak HR
 
-- Belum ada yang dimodelkan untuk bagian ini.
+### 8. Potong saldo cuti di HRIS
 
-## 8. Kejadian, waktu, dan pengecualian
+- **Jenis:** tugas layanan
+- **Lane:** HR
+- **Dicapai lewat:** Dari 7. Disetujui HR?, jawaban "Ya"
+- **Kebutuhan:** FR-07, INT-02
+
+- **FR-07** Sistem harus secara otomatis potong saldo cuti di HRIS.
+- **INT-02** [?] Langkah otomatis "Potong saldo cuti di HRIS" memakai sistem eksternal: sistem dan antarmukanya perlu dikonfirmasi.
+
+- Berikutnya: 9. Konfirmasi cuti ke karyawan
+
+- **Pertanyaan terbuka:** Q-05, Q-07
+
+### 9. Konfirmasi cuti ke karyawan
+
+- **Jenis:** tugas kirim
+- **Lane:** HR
+- **Kebutuhan:** FR-09, INT-03
+
+- **FR-09** Sistem harus mengirim pesan pada langkah "Konfirmasi cuti ke karyawan".
+- **INT-03** [?] Langkah "Konfirmasi cuti ke karyawan" mengirim pesan: salurannya perlu dikonfirmasi.
+
+- Berikutnya: 10. Cuti disetujui
+
+- **Pertanyaan terbuka:** Q-06
+
+### 10. Cuti disetujui
+
+- **Jenis:** end event
+- **Lane:** Karyawan
+
+### 11. Beri tahu karyawan: ditolak HR
+
+- **Jenis:** tugas kirim
+- **Lane:** HR
+- **Dicapai lewat:** Dari 7. Disetujui HR?, jawaban "Tidak"
+- **Kebutuhan:** FR-10, INT-04
+
+- **FR-10** Sistem harus mengirim pesan pada langkah "Beri tahu karyawan: ditolak HR".
+- **INT-04** [?] Langkah "Beri tahu karyawan: ditolak HR" mengirim pesan: salurannya perlu dikonfirmasi.
+
+- Berikutnya: 12. Cuti ditolak
+
+- **Pertanyaan terbuka:** Q-04
+
+### 12. Cuti ditolak
+
+- **Jenis:** end event
+- **Lane:** Karyawan
+
+### 13. Beri tahu karyawan: ditolak
+
+- **Jenis:** tugas kirim
+- **Lane:** Atasan
+- **Dicapai lewat:** Dari 4. Disetujui atasan?, jawaban "Tidak"
+- **Kebutuhan:** FR-05, INT-01
+
+- **FR-05** Sistem harus mengirim pesan pada langkah "Beri tahu karyawan: ditolak".
+- **INT-01** [?] Langkah "Beri tahu karyawan: ditolak" mengirim pesan: salurannya perlu dikonfirmasi.
+
+- Berikutnya: bergabung di 12. Cuti ditolak
+
+- **Pertanyaan terbuka:** Q-03
+
+### Kebutuhan tanpa langkah
+
+- **Kebutuhan:** EVT-01, EXC-01
 
 - **EVT-01** [?] Tidak ada timer, durasi, atau tenggat yang dimodelkan: waktu respons dan tenggat (SLA) perlu dikonfirmasi.
 - **EXC-01** [?] Tidak ada penanganan error yang dimodelkan: apa yang terjadi saat sebuah langkah gagal perlu dikonfirmasi.
 
-## 9. Kebutuhan non-fungsional
+## 5. Kebutuhan data
+
+- Belum ada yang dimodelkan untuk bagian ini.
+
+## 6. Aturan bisnis
+
+- Aturan bisnis tiap langkah ada di kartunya dalam alur proses.
+
+## 7. Kebutuhan non-fungsional
 
 - **NFR-01** [?] Kesesuaian fungsional: perlu dikonfirmasi. Kasus apa saja yang harus ditangani proses secara lengkap dan benar?
 - **NFR-02** [?] Efisiensi kinerja: perlu dikonfirmasi. Seberapa cepat satu langkah harus merespons, dan berapa banyak permintaan yang diharapkan dalam satu periode?
@@ -82,7 +210,7 @@
 - **NFR-08** [?] Fleksibilitas dan portabilitas: perlu dikonfirmasi. Di lingkungan apa proses harus berjalan, dan seberapa mudah proses harus beradaptasi?
 - **NFR-09** [?] Keselamatan: perlu dikonfirmasi. Dapatkah hasil yang salah atau terlambat membahayakan orang atau harta benda? Batasan apa yang berlaku?
 
-## 10. Kriteria penerimaan
+## 8. Kriteria penerimaan
 
 - **AC-01** Diketahui proses dimulai di "Perlu cuti"  
   Ketika jawaban untuk "Disetujui atasan?" adalah "Ya"  
@@ -106,7 +234,7 @@
   Maka langkah berikut dikerjakan dengan urutan ini: "Isi form cuti" → "Tinjau pengajuan" → "Beri tahu karyawan: ditolak"  
   Dan proses berakhir di "Cuti ditolak"
 
-## 11. Matriks keterlacakan
+## 9. Matriks keterlacakan
 
 | Kebutuhan | Elemen | Tipe | Lane | ID elemen |
 | --- | --- | --- | --- | --- |
@@ -128,11 +256,11 @@
 | INT-03 | Konfirmasi cuti ke karyawan | tugas kirim | HR | `t_confirm` |
 | INT-04 | Beri tahu karyawan: ditolak HR | tugas kirim | HR | `t_reject_hr` |
 
-## 12. Catatan engine
+## 10. Catatan engine
 
 - Belum ada engine eksekusi yang dipilih: diagram berupa BPMN biasa, jadi tidak ada detail implementasi yang dicatat.
 
-## 13. Pertanyaan terbuka
+## 11. Pertanyaan terbuka
 
 - **Q-01** [?] Belum ada kondisi untuk keputusan berikut: "Lebih dari 5 hari?". Aturan apa yang menentukan masing-masing?
 - **Q-02** [?] Belum ada formulir untuk User Task berikut: "Isi form cuti", "Tinjau pengajuan", "Setujui cuti panjang". Informasi apa yang dikumpulkan masing-masing?
@@ -143,7 +271,7 @@
 - **Q-07** [?] Belum ada jalur galat untuk langkah otomatis berikut: "Potong saldo cuti di HRIS". Apa yang terjadi bila salah satunya gagal?
 - **Q-08** [?] Belum ada tenggat atau timer. Apa yang terjadi bila suatu langkah tidak selesai tepat waktu?
 
-## 14. Diagram
+## 12. Diagram
 
 - Diagram "Pengajuan cuti" disertakan sebagai gambar pada ekspor Word dan PDF.
 

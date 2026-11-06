@@ -35,35 +35,136 @@
 - [?] Batasan (kebijakan, regulasi, tenggat) perlu dikonfirmasi.
 - [?] Asumsi dan ketergantungan perlu dikonfirmasi.
 
-## 4. Antarmuka eksternal
+## 4. Alur proses langkah demi langkah
 
-- Belum ada yang dimodelkan untuk bagian ini.
+### 1. Tawaran kerja diterima
 
-## 5. Kebutuhan fungsional
+- **Jenis:** start event
+- **Lane:** HR
+
+- Berikutnya: 2. Siapkan kontrak dan berkas karyawan
+
+### 2. Siapkan kontrak dan berkas karyawan
+
+- **Jenis:** tugas pengguna
+- **Lane:** HR
+- **Kebutuhan:** FR-01
 
 - **FR-01** Sistem harus memungkinkan HR siapkan kontrak dan berkas karyawan.
+
+- Berikutnya: 3. (tanpa nama)
+
+- **Pertanyaan terbuka:** Q-01
+
+### 3. (tanpa nama)
+
+- **Jenis:** gateway paralel
+- **Lane:** HR
+
+- Bersamaan: 4. Siapkan meja dan kartu akses
+- Bersamaan: 10. Siapkan laptop dan akun
+- Bersamaan: 11. Siapkan rencana kerja 30 hari
+
+### 4. Siapkan meja dan kartu akses
+
+- **Jenis:** tugas pengguna
+- **Lane:** HR
+- **Dicapai lewat:** Paralel, dari 3. (tanpa nama)
+- **Kebutuhan:** FR-02
+
 - **FR-02** Sistem harus memungkinkan HR siapkan meja dan kartu akses.
-- **FR-03** Sistem harus memungkinkan IT siapkan laptop dan akun.
-- **FR-04** Sistem harus memungkinkan Atasan siapkan rencana kerja 30 hari.
+
+- Berikutnya: 5. Adakan orientasi hari pertama
+
+### 5. Adakan orientasi hari pertama
+
+- **Jenis:** tugas pengguna
+- **Lane:** HR
+- **Kebutuhan:** FR-05
+
 - **FR-05** Sistem harus memungkinkan HR adakan orientasi hari pertama.
+
+- Berikutnya: 6. Evaluasi setelah 30 hari
+
+### 6. Evaluasi setelah 30 hari
+
+- **Jenis:** tugas pengguna
+- **Lane:** Atasan
+- **Kebutuhan:** FR-06
+
 - **FR-06** Sistem harus memungkinkan Atasan evaluasi setelah 30 hari.
+
+- Berikutnya: 7. Sudah beradaptasi dengan baik?
+
+- **Kriteria penerimaan:** AC-01, AC-02
+
+### 7. Sudah beradaptasi dengan baik?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Atasan
+- **Kebutuhan:** FR-07, BR-01
+
 - **FR-07** Sistem harus mengarahkan permintaan berdasarkan "Sudah beradaptasi dengan baik?".
-- **FR-08** Sistem harus memungkinkan HR sepakati pendampingan tambahan.
-
-## 6. Aturan bisnis
-
 - **BR-01** [?] Keputusan "Sudah beradaptasi dengan baik?": tepat satu dari jalur berikut yang diambil. Ya menuju "Onboarding selesai"; Tidak (bawaan) menuju "Sepakati pendampingan tambahan". Kondisi belum ditentukan untuk: Ya.
 
-## 7. Kebutuhan data
+- Jika "Ya": 8. Onboarding selesai
+- Jika "Tidak": 9. Sepakati pendampingan tambahan
 
-- Belum ada yang dimodelkan untuk bagian ini.
+### 8. Onboarding selesai
 
-## 8. Kejadian, waktu, dan pengecualian
+- **Jenis:** end event
+- **Lane:** Atasan
+- **Dicapai lewat:** Dari 7. Sudah beradaptasi dengan baik?, jawaban "Ya"
+
+### 9. Sepakati pendampingan tambahan
+
+- **Jenis:** tugas pengguna
+- **Lane:** HR
+- **Dicapai lewat:** Dari 7. Sudah beradaptasi dengan baik?, jawaban "Tidak"
+- **Kebutuhan:** FR-08
+
+- **FR-08** Sistem harus memungkinkan HR sepakati pendampingan tambahan.
+
+- Berikutnya: bergabung di 8. Onboarding selesai
+
+### 10. Siapkan laptop dan akun
+
+- **Jenis:** tugas pengguna
+- **Lane:** IT
+- **Dicapai lewat:** Paralel, dari 3. (tanpa nama)
+- **Kebutuhan:** FR-03
+
+- **FR-03** Sistem harus memungkinkan IT siapkan laptop dan akun.
+
+- Berikutnya: bergabung di 5. Adakan orientasi hari pertama
+
+### 11. Siapkan rencana kerja 30 hari
+
+- **Jenis:** tugas pengguna
+- **Lane:** Atasan
+- **Dicapai lewat:** Paralel, dari 3. (tanpa nama)
+- **Kebutuhan:** FR-04
+
+- **FR-04** Sistem harus memungkinkan Atasan siapkan rencana kerja 30 hari.
+
+- Berikutnya: bergabung di 5. Adakan orientasi hari pertama
+
+### Kebutuhan tanpa langkah
+
+- **Kebutuhan:** EVT-01, EXC-01
 
 - **EVT-01** [?] Tidak ada timer, durasi, atau tenggat yang dimodelkan: waktu respons dan tenggat (SLA) perlu dikonfirmasi.
 - **EXC-01** [?] Tidak ada penanganan error yang dimodelkan: apa yang terjadi saat sebuah langkah gagal perlu dikonfirmasi.
 
-## 9. Kebutuhan non-fungsional
+## 5. Kebutuhan data
+
+- Belum ada yang dimodelkan untuk bagian ini.
+
+## 6. Aturan bisnis
+
+- Aturan bisnis tiap langkah ada di kartunya dalam alur proses.
+
+## 7. Kebutuhan non-fungsional
 
 - **NFR-01** [?] Kesesuaian fungsional: perlu dikonfirmasi. Kasus apa saja yang harus ditangani proses secara lengkap dan benar?
 - **NFR-02** [?] Efisiensi kinerja: perlu dikonfirmasi. Seberapa cepat satu langkah harus merespons, dan berapa banyak permintaan yang diharapkan dalam satu periode?
@@ -75,7 +176,7 @@
 - **NFR-08** [?] Fleksibilitas dan portabilitas: perlu dikonfirmasi. Di lingkungan apa proses harus berjalan, dan seberapa mudah proses harus beradaptasi?
 - **NFR-09** [?] Keselamatan: perlu dikonfirmasi. Dapatkah hasil yang salah atau terlambat membahayakan orang atau harta benda? Batasan apa yang berlaku?
 
-## 10. Kriteria penerimaan
+## 8. Kriteria penerimaan
 
 - **AC-01** Diketahui proses dimulai di "Tawaran kerja diterima"  
   Ketika jawaban untuk "Sudah beradaptasi dengan baik?" adalah "Ya"  
@@ -88,7 +189,7 @@
   Dan sebagian langkah ini dapat berjalan bersamaan  
   Dan proses berakhir di "Onboarding selesai"
 
-## 11. Matriks keterlacakan
+## 9. Matriks keterlacakan
 
 | Kebutuhan | Elemen | Tipe | Lane | ID elemen |
 | --- | --- | --- | --- | --- |
@@ -102,16 +203,16 @@
 | FR-08 | Sepakati pendampingan tambahan | tugas pengguna | HR | `t_support` |
 | BR-01 | Sudah beradaptasi dengan baik? | gateway eksklusif | Atasan | `g_ok` |
 
-## 12. Catatan engine
+## 10. Catatan engine
 
 - Belum ada engine eksekusi yang dipilih: diagram berupa BPMN biasa, jadi tidak ada detail implementasi yang dicatat.
 
-## 13. Pertanyaan terbuka
+## 11. Pertanyaan terbuka
 
 - **Q-01** [?] Belum ada formulir untuk User Task berikut: "Siapkan kontrak dan berkas karyawan", "Siapkan meja dan kartu akses", "Siapkan laptop dan akun", "Siapkan rencana kerja 30 hari", "Adakan orientasi hari pertama", +2 lagi. Informasi apa yang dikumpulkan masing-masing?
 - **Q-02** [?] Belum ada tenggat atau timer. Apa yang terjadi bila suatu langkah tidak selesai tepat waktu?
 
-## 14. Diagram
+## 12. Diagram
 
 - Diagram "Onboarding karyawan baru" disertakan sebagai gambar pada ekspor Word dan PDF.
 

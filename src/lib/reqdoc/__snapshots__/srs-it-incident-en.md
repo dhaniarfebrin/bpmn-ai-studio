@@ -35,33 +35,112 @@
 - [?] Constraints (policy, regulation, deadlines) are to confirm.
 - [?] Assumptions and dependencies are to confirm.
 
-## 4. External interfaces
+## 4. Process journey
 
-- **INT-01** [?] The step "Tell the user it is solved" sends a message: the channel is to confirm.
+### 1. Problem noticed
 
-## 5. Functional requirements
+- **Type:** start event
+- **Lane:** User
+
+- Next: 2. Report the problem
+
+### 2. Report the problem
+
+- **Type:** user task
+- **Lane:** User
+- **Requirements:** FR-01
 
 - **FR-01** The system shall let User report the problem.
+
+- Next: 3. Log and triage the ticket
+
+- **Open questions:** Q-01
+
+### 3. Log and triage the ticket
+
+- **Type:** user task
+- **Lane:** Helpdesk
+- **Requirements:** FR-02
+
 - **FR-02** The system shall let Helpdesk log and triage the ticket.
+
+- Next: 4. Is it urgent?
+
+- **Acceptance criteria:** AC-01, AC-02
+
+### 4. Is it urgent?
+
+- **Type:** exclusive gateway
+- **Lane:** Helpdesk
+- **Requirements:** FR-03, BR-01
+
 - **FR-03** The system shall route the request by "Is it urgent?".
-- **FR-04** The system shall let Engineer fix the problem.
-- **FR-05** The system shall let Helpdesk solve with standard steps.
-- **FR-06** The system shall send a message in the step "Tell the user it is solved".
-- **FR-07** The system shall let Helpdesk close the ticket.
-
-## 6. Business rules
-
 - **BR-01** [?] Decision "Is it urgent?": exactly one of these paths is taken. Yes leads to "Fix the problem"; No (default) leads to "Solve with standard steps". The condition is not defined for: Yes.
 
-## 7. Data requirements
+- If "Yes": 5. Fix the problem
+- If "No": 9. Solve with standard steps
+
+### 5. Fix the problem
+
+- **Type:** user task
+- **Lane:** Engineer
+- **Reached by:** From 4. Is it urgent?, answer "Yes"
+- **Requirements:** FR-04
+
+- **FR-04** The system shall let Engineer fix the problem.
+
+- Next: 6. Tell the user it is solved
+
+### 6. Tell the user it is solved
+
+- **Type:** send task
+- **Lane:** Helpdesk
+- **Requirements:** FR-06, INT-01
+
+- **FR-06** The system shall send a message in the step "Tell the user it is solved".
+- **INT-01** [?] The step "Tell the user it is solved" sends a message: the channel is to confirm.
+
+- Next: 7. Close the ticket
+
+- **Open questions:** Q-02
+
+### 7. Close the ticket
+
+- **Type:** user task
+- **Lane:** Helpdesk
+- **Requirements:** FR-07
+
+- **FR-07** The system shall let Helpdesk close the ticket.
+
+- Next: 8. Problem solved
+
+### 8. Problem solved
+
+- **Type:** end event
+- **Lane:** User
+
+### 9. Solve with standard steps
+
+- **Type:** user task
+- **Lane:** Helpdesk
+- **Reached by:** From 4. Is it urgent?, answer "No"
+- **Requirements:** FR-05, EXC-01
+
+- **FR-05** The system shall let Helpdesk solve with standard steps.
+- **EXC-01** The timer event "Not solved in 4 hours" on the step "Solve with standard steps" interrupts the step. Time: PT4H. Next step: "Fix the problem".
+
+- Next: joins 6. Tell the user it is solved
+- On "Not solved in 4 hours": joins 5. Fix the problem
+
+## 5. Data requirements
 
 - Nothing is modelled for this section yet.
 
-## 8. Events, timing and exceptions
+## 6. Business rules
 
-- **EXC-01** The timer event "Not solved in 4 hours" on the step "Solve with standard steps" interrupts the step. Time: PT4H. Next step: "Fix the problem".
+- The business rules of each step are in its card in the process journey.
 
-## 9. Non-functional requirements
+## 7. Non-functional requirements
 
 - **NFR-01** [?] Functional suitability: to confirm. Which cases must the process cover completely and correctly?
 - **NFR-02** [?] Performance efficiency: to confirm. How fast must a step respond, and how many requests are expected in a period?
@@ -73,7 +152,7 @@
 - **NFR-08** [?] Flexibility and portability: to confirm. In which environments must the process run, and how easily must it adapt?
 - **NFR-09** [?] Safety: to confirm. Can a wrong or late outcome harm people or property? Which limits apply?
 
-## 10. Acceptance criteria
+## 8. Acceptance criteria
 
 - **AC-01** Given the process starts at "Problem noticed"  
   When the answer to "Is it urgent?" is "Yes"  
@@ -84,7 +163,7 @@
   Then these steps are done in this order: "Report the problem" → "Log and triage the ticket" → "Solve with standard steps" → "Tell the user it is solved" → "Close the ticket"  
   And the process ends at "Problem solved"
 
-## 11. Traceability matrix
+## 9. Traceability matrix
 
 | Requirement | Element | Type | Lane | Element id |
 | --- | --- | --- | --- | --- |
@@ -99,16 +178,16 @@
 | INT-01 | Tell the user it is solved | send task | Helpdesk | `t_notify` |
 | EXC-01 | Not solved in 4 hours | boundary event | Helpdesk | `b_timer` |
 
-## 12. Engine notes
+## 10. Engine notes
 
 - No execution engine is chosen: the diagram is plain BPMN, so no implementation details are recorded.
 
-## 13. Open questions
+## 11. Open questions
 
 - **Q-01** [?] No form is defined for these User Tasks: "Report the problem", "Log and triage the ticket", "Solve with standard steps", "Fix the problem", "Close the ticket". Which information does each one collect?
 - **Q-02** [?] Through which channel does "Tell the user it is solved" send its message, and to whom?
 
-## 14. Diagram
+## 12. Diagram
 
 - The diagram of "IT incident" is included as a picture in the Word and PDF export.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocItem, DocModel, DocSection } from '../model';
+import type { DocItem, DocModel, DocSection, DocStep } from '../model';
 import { escapeMarkdown, renderMarkdown } from './markdown';
 
 const item = (text: string, extra: Partial<DocItem> = {}): DocItem => ({
@@ -8,6 +8,39 @@ const item = (text: string, extra: Partial<DocItem> = {}): DocItem => ({
   status: 'ok',
   origin: 'derived',
   ...extra,
+});
+
+const step = (over: Partial<DocStep> = {}): DocStep => ({
+  elementId: 't_form',
+  number: 2,
+  title: 'Fill in form',
+  type: 'user task',
+  lane: 'Employee',
+  depth: 0,
+  reqIds: ['FR-01', 'UI-01'],
+  items: [
+    {
+      text: 'The system shall let Employee fill in the form.',
+      reqId: 'FR-01',
+      refs: ['t_form'],
+      status: 'ok',
+      origin: 'derived',
+    },
+    {
+      text: 'Screen "Leave form".',
+      reqId: 'UI-01',
+      refs: ['t_form'],
+      status: 'ok',
+      origin: 'derived',
+    },
+  ],
+  tables: [
+    { after: 2, head: ['Field', 'Type'], rows: [{ cells: ['Days', 'Number'], status: 'confirm' }] },
+  ],
+  next: ['Next: 3. Review'],
+  scenarios: ['AC-01'],
+  questions: ['Q-01'],
+  ...over,
 });
 
 const section = (
@@ -112,6 +145,33 @@ describe('renderMarkdown', () => {
       ])
     );
     expect(md).toContain('- **UI-01** Screen one\n  - Name: text\n- **INT-01** A step\n- Loose');
+  });
+
+  it('draws a journey card with its facts, lines, table and ways on; a deeper card gets a deeper heading', () => {
+    const md = renderMarkdown(
+      doc([
+        section('journey', [], {
+          steps: [
+            step(),
+            step({ elementId: 'inner', number: 3, title: 'Inner', depth: 1, tables: [] }),
+          ],
+        }),
+      ])
+    );
+    expect(md).toContain('### 2. Fill in form\n\n- **Type:** user task\n- **Lane:** Employee');
+    expect(md).toContain('- **Requirements:** FR-01, UI-01');
+    expect(md).toContain('| Field | Type |');
+    expect(md).toContain('| Days [?] | Number |');
+    expect(md).toContain('- Next: 3. Review');
+    expect(md).toContain('- **Acceptance criteria:** AC-01');
+    expect(md).toContain('#### 3. Inner');
+  });
+
+  it('escapes a step title', () => {
+    const md = renderMarkdown(
+      doc([section('journey', [], { steps: [step({ title: '# <b>x</b>' })] })])
+    );
+    expect(md).not.toContain('<b>');
   });
 
   it('cannot be broken out of by a name', () => {

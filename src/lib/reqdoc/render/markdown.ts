@@ -1,5 +1,5 @@
 import { BUILD_EN, BUILD_ID } from '../build.text';
-import type { DocItem, DocModel, DocSection, DocTable } from '../model';
+import type { DocItem, DocModel, DocStep, DocTable } from '../model';
 import { fill, textTable, type TextKey } from '../templates/text';
 
 /**
@@ -70,8 +70,8 @@ function tableLines(table: DocTable, mark: string): string[] {
  * Items as a list, with the section's tables between them: a numbered list for the process flow, a
  * field line under its screen is indented.
  */
-function itemList(section: DocSection): string[] {
-  const numbered = PLAIN_LIST.has(section.id);
+function itemList(section: { id?: string; items: DocItem[]; tables?: DocTable[] }): string[] {
+  const numbered = PLAIN_LIST.has(section.id ?? '');
   const tables = (after: number) => (section.tables ?? []).filter((t) => t.after === after);
   const out: string[] = [];
   const put = (after: number) => {
@@ -87,6 +87,30 @@ function itemList(section: DocSection): string[] {
     out.push(nested ? line.replace(/^/gm, '  ') : line);
     put(i + 1);
   });
+  return out;
+}
+
+/** One card of the journey: a heading by depth, a key/value list, its lines and tables, the ways on. */
+function stepLines(step: DocStep, t: Record<TextKey, string>): string[] {
+  const hashes = '#'.repeat(Math.min(3 + step.depth, 6));
+  const title = step.elementId
+    ? `${step.number}. ${escapeMarkdown(step.title)}`
+    : escapeMarkdown(step.title);
+  const facts: [TextKey, string][] = [
+    ['step.type', step.type],
+    ['step.lane', step.lane ?? ''],
+    ['step.from', step.via ?? ''],
+    ['step.requirements', step.reqIds.join(', ')],
+  ];
+  const out = [`${hashes} ${title}`, ''];
+  for (const [key, value] of facts)
+    if (value) out.push(`- **${t[key]}:** ${escapeMarkdown(value)}`);
+  if (out.length > 2) out.push('');
+  const body = itemList(step);
+  if (body.length) out.push(...body, '');
+  if (step.next?.length) out.push(...step.next.map((n) => `- ${escapeMarkdown(n)}`), '');
+  if (step.scenarios.length) out.push(`- **${t['step.scenarios']}:** ${step.scenarios.join(', ')}`);
+  if (step.questions.length) out.push(`- **${t['step.questions']}:** ${step.questions.join(', ')}`);
   return out;
 }
 
@@ -136,7 +160,10 @@ export function renderMarkdown(doc: DocModel): string {
     out.push(`## ${number}. ${title}`, '');
     if (section.override) out.push(section.override.text.trimEnd());
     else if (section.id === 'info') out.push(...infoBlock(doc, t, words));
-    else out.push(...itemList(section));
+    else {
+      out.push(...itemList(section));
+      for (const step of section.steps ?? []) out.push('', ...stepLines(step, t));
+    }
     out.push('');
   }
   if (doc.meta.sourceUpdatedAt)

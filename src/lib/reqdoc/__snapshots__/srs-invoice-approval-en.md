@@ -35,39 +35,152 @@
 - [?] Constraints (policy, regulation, deadlines) are to confirm.
 - [?] Assumptions and dependencies are to confirm.
 
-## 4. External interfaces
+## 4. Process journey
 
-- **INT-01** [?] The step "Return invoice to supplier" sends a message: the channel is to confirm.
+### 1. Invoice received
 
-## 5. Functional requirements
+- **Type:** start event
+- **Lane:** Finance staff
+
+- Next: 2. Match invoice with purchase order
+
+### 2. Match invoice with purchase order
+
+- **Type:** user task
+- **Lane:** Finance staff
+- **Requirements:** FR-01
 
 - **FR-01** The system shall let Finance staff match invoice with purchase order.
+
+- Next: 3. Invoice correct?
+
+- **Acceptance criteria:** AC-01, AC-02, AC-03, AC-04, AC-05
+- **Open questions:** Q-02
+
+### 3. Invoice correct?
+
+- **Type:** exclusive gateway
+- **Lane:** Finance staff
+- **Requirements:** FR-02, BR-01
+
 - **FR-02** The system shall route the request by "Invoice correct?".
-- **FR-03** The system shall let Department head approve the invoice.
-- **FR-04** The system shall send a message in the step "Return invoice to supplier".
-- **FR-05** The system shall route the request by "Approved?".
-- **FR-06** The system shall route the request by "Amount over the limit?".
-- **FR-07** The system shall let Finance manager review for final approval.
-- **FR-08** The system shall let Finance staff schedule payment.
-- **FR-09** The system shall route the request by "Approved by finance manager?".
-
-## 6. Business rules
-
 - **BR-01** [?] Decision "Invoice correct?": exactly one of these paths is taken. Yes leads to "Approve the invoice"; No (default) leads to "Return invoice to supplier". The condition is not defined for: Yes.
+
+- If "Yes": 4. Approve the invoice
+- If "No": 11. Return invoice to supplier
+
+### 4. Approve the invoice
+
+- **Type:** user task
+- **Lane:** Department head
+- **Reached by:** From 3. Invoice correct?, answer "Yes"
+- **Requirements:** FR-03
+
+- **FR-03** The system shall let Department head approve the invoice.
+
+- Next: 5. Approved?
+
+### 5. Approved?
+
+- **Type:** exclusive gateway
+- **Lane:** Department head
+- **Requirements:** FR-05, BR-02
+
+- **FR-05** The system shall route the request by "Approved?".
 - **BR-02** [?] Decision "Approved?": exactly one of these paths is taken. Yes leads to "Amount over the limit?"; No (default) leads to "Return invoice to supplier". The condition is not defined for: Yes.
+
+- If "Yes": 6. Amount over the limit?
+- If "No": 11. Return invoice to supplier
+
+### 6. Amount over the limit?
+
+- **Type:** exclusive gateway
+- **Lane:** Finance staff
+- **Reached by:** From 5. Approved?, answer "Yes"
+- **Requirements:** FR-06, BR-03
+
+- **FR-06** The system shall route the request by "Amount over the limit?".
 - **BR-03** [?] Decision "Amount over the limit?": exactly one of these paths is taken. Yes leads to "Review for final approval"; No (default) leads to "Schedule payment". The condition is not defined for: Yes.
+
+- If "Yes": 7. Review for final approval
+- If "No": 9. Schedule payment
+
+- **Open questions:** Q-01
+
+### 7. Review for final approval
+
+- **Type:** user task
+- **Lane:** Finance manager
+- **Reached by:** From 6. Amount over the limit?, answer "Yes"
+- **Requirements:** FR-07
+
+- **FR-07** The system shall let Finance manager review for final approval.
+
+- Next: 8. Approved by finance manager?
+
+### 8. Approved by finance manager?
+
+- **Type:** exclusive gateway
+- **Lane:** Finance manager
+- **Requirements:** FR-09, BR-04
+
+- **FR-09** The system shall route the request by "Approved by finance manager?".
 - **BR-04** [?] Decision "Approved by finance manager?": exactly one of these paths is taken. Yes leads to "Schedule payment"; No (default) leads to "Return invoice to supplier". The condition is not defined for: Yes.
 
-## 7. Data requirements
+- If "Yes": 9. Schedule payment
+- If "No": 11. Return invoice to supplier
 
-- Nothing is modelled for this section yet.
+### 9. Schedule payment
 
-## 8. Events, timing and exceptions
+- **Type:** user task
+- **Lane:** Finance staff
+- **Reached by:** From 8. Approved by finance manager?, answer "Yes"
+- **Requirements:** FR-08
+
+- **FR-08** The system shall let Finance staff schedule payment.
+
+- Next: 10. Invoice paid
+
+### 10. Invoice paid
+
+- **Type:** end event
+- **Lane:** Finance staff
+
+### 11. Return invoice to supplier
+
+- **Type:** send task
+- **Lane:** Finance staff
+- **Reached by:** From 8. Approved by finance manager?, answer "No"
+- **Requirements:** FR-04, INT-01
+
+- **FR-04** The system shall send a message in the step "Return invoice to supplier".
+- **INT-01** [?] The step "Return invoice to supplier" sends a message: the channel is to confirm.
+
+- Next: 12. Invoice returned
+
+- **Open questions:** Q-03
+
+### 12. Invoice returned
+
+- **Type:** end event
+- **Lane:** Finance staff
+
+### Requirements without a step
+
+- **Requirements:** EVT-01, EXC-01
 
 - **EVT-01** [?] No timers, durations or deadlines are modelled: response times and deadlines (SLA) are to confirm.
 - **EXC-01** [?] No error handling is modelled: what happens when a step fails is to confirm.
 
-## 9. Non-functional requirements
+## 5. Data requirements
+
+- Nothing is modelled for this section yet.
+
+## 6. Business rules
+
+- The business rules of each step are in its card in the process journey.
+
+## 7. Non-functional requirements
 
 - **NFR-01** [?] Functional suitability: to confirm. Which cases must the process cover completely and correctly?
 - **NFR-02** [?] Performance efficiency: to confirm. How fast must a step respond, and how many requests are expected in a period?
@@ -79,7 +192,7 @@
 - **NFR-08** [?] Flexibility and portability: to confirm. In which environments must the process run, and how easily must it adapt?
 - **NFR-09** [?] Safety: to confirm. Can a wrong or late outcome harm people or property? Which limits apply?
 
-## 10. Acceptance criteria
+## 8. Acceptance criteria
 
 - **AC-01** Given the process starts at "Invoice received"  
   When the answer to "Invoice correct?" is "Yes"  
@@ -111,7 +224,7 @@
   Then these steps are done in this order: "Match invoice with purchase order" → "Return invoice to supplier"  
   And the process ends at "Invoice returned"
 
-## 11. Traceability matrix
+## 9. Traceability matrix
 
 | Requirement | Element | Type | Lane | Element id |
 | --- | --- | --- | --- | --- |
@@ -130,18 +243,18 @@
 | BR-04 | Approved by finance manager? | exclusive gateway | Finance manager | `g_final` |
 | INT-01 | Return invoice to supplier | send task | Finance staff | `t_return` |
 
-## 12. Engine notes
+## 10. Engine notes
 
 - No execution engine is chosen: the diagram is plain BPMN, so no implementation details are recorded.
 
-## 13. Open questions
+## 11. Open questions
 
 - **Q-01** [?] No condition is defined for these decisions: "Amount over the limit?". What rule decides each one?
 - **Q-02** [?] No form is defined for these User Tasks: "Match invoice with purchase order", "Approve the invoice", "Review for final approval", "Schedule payment". Which information does each one collect?
 - **Q-03** [?] Through which channel does "Return invoice to supplier" send its message, and to whom?
 - **Q-04** [?] No deadline or timer is modelled. What happens when a step is not done in time?
 
-## 14. Diagram
+## 12. Diagram
 
 - The diagram of "Invoice approval" is included as a picture in the Word and PDF export.
 

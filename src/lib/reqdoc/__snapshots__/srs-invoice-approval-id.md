@@ -35,39 +35,152 @@
 - [?] Batasan (kebijakan, regulasi, tenggat) perlu dikonfirmasi.
 - [?] Asumsi dan ketergantungan perlu dikonfirmasi.
 
-## 4. Antarmuka eksternal
+## 4. Alur proses langkah demi langkah
 
-- **INT-01** [?] Langkah "Kembalikan tagihan ke pemasok" mengirim pesan: salurannya perlu dikonfirmasi.
+### 1. Tagihan diterima
 
-## 5. Kebutuhan fungsional
+- **Jenis:** start event
+- **Lane:** Staf keuangan
+
+- Berikutnya: 2. Cocokkan tagihan dengan pesanan pembelian
+
+### 2. Cocokkan tagihan dengan pesanan pembelian
+
+- **Jenis:** tugas pengguna
+- **Lane:** Staf keuangan
+- **Kebutuhan:** FR-01
 
 - **FR-01** Sistem harus memungkinkan Staf keuangan cocokkan tagihan dengan pesanan pembelian.
+
+- Berikutnya: 3. Tagihan sudah benar?
+
+- **Kriteria penerimaan:** AC-01, AC-02, AC-03, AC-04, AC-05
+- **Pertanyaan terbuka:** Q-02
+
+### 3. Tagihan sudah benar?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Staf keuangan
+- **Kebutuhan:** FR-02, BR-01
+
 - **FR-02** Sistem harus mengarahkan permintaan berdasarkan "Tagihan sudah benar?".
-- **FR-03** Sistem harus memungkinkan Kepala departemen setujui tagihan.
-- **FR-04** Sistem harus mengirim pesan pada langkah "Kembalikan tagihan ke pemasok".
-- **FR-05** Sistem harus mengarahkan permintaan berdasarkan "Disetujui?".
-- **FR-06** Sistem harus mengarahkan permintaan berdasarkan "Nominal melebihi batas?".
-- **FR-07** Sistem harus memungkinkan Manajer keuangan tinjau untuk persetujuan akhir.
-- **FR-08** Sistem harus memungkinkan Staf keuangan jadwalkan pembayaran.
-- **FR-09** Sistem harus mengarahkan permintaan berdasarkan "Disetujui manajer keuangan?".
-
-## 6. Aturan bisnis
-
 - **BR-01** [?] Keputusan "Tagihan sudah benar?": tepat satu dari jalur berikut yang diambil. Ya menuju "Setujui tagihan"; Tidak (bawaan) menuju "Kembalikan tagihan ke pemasok". Kondisi belum ditentukan untuk: Ya.
+
+- Jika "Ya": 4. Setujui tagihan
+- Jika "Tidak": 11. Kembalikan tagihan ke pemasok
+
+### 4. Setujui tagihan
+
+- **Jenis:** tugas pengguna
+- **Lane:** Kepala departemen
+- **Dicapai lewat:** Dari 3. Tagihan sudah benar?, jawaban "Ya"
+- **Kebutuhan:** FR-03
+
+- **FR-03** Sistem harus memungkinkan Kepala departemen setujui tagihan.
+
+- Berikutnya: 5. Disetujui?
+
+### 5. Disetujui?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Kepala departemen
+- **Kebutuhan:** FR-05, BR-02
+
+- **FR-05** Sistem harus mengarahkan permintaan berdasarkan "Disetujui?".
 - **BR-02** [?] Keputusan "Disetujui?": tepat satu dari jalur berikut yang diambil. Ya menuju "Nominal melebihi batas?"; Tidak (bawaan) menuju "Kembalikan tagihan ke pemasok". Kondisi belum ditentukan untuk: Ya.
+
+- Jika "Ya": 6. Nominal melebihi batas?
+- Jika "Tidak": 11. Kembalikan tagihan ke pemasok
+
+### 6. Nominal melebihi batas?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Staf keuangan
+- **Dicapai lewat:** Dari 5. Disetujui?, jawaban "Ya"
+- **Kebutuhan:** FR-06, BR-03
+
+- **FR-06** Sistem harus mengarahkan permintaan berdasarkan "Nominal melebihi batas?".
 - **BR-03** [?] Keputusan "Nominal melebihi batas?": tepat satu dari jalur berikut yang diambil. Ya menuju "Tinjau untuk persetujuan akhir"; Tidak (bawaan) menuju "Jadwalkan pembayaran". Kondisi belum ditentukan untuk: Ya.
+
+- Jika "Ya": 7. Tinjau untuk persetujuan akhir
+- Jika "Tidak": 9. Jadwalkan pembayaran
+
+- **Pertanyaan terbuka:** Q-01
+
+### 7. Tinjau untuk persetujuan akhir
+
+- **Jenis:** tugas pengguna
+- **Lane:** Manajer keuangan
+- **Dicapai lewat:** Dari 6. Nominal melebihi batas?, jawaban "Ya"
+- **Kebutuhan:** FR-07
+
+- **FR-07** Sistem harus memungkinkan Manajer keuangan tinjau untuk persetujuan akhir.
+
+- Berikutnya: 8. Disetujui manajer keuangan?
+
+### 8. Disetujui manajer keuangan?
+
+- **Jenis:** gateway eksklusif
+- **Lane:** Manajer keuangan
+- **Kebutuhan:** FR-09, BR-04
+
+- **FR-09** Sistem harus mengarahkan permintaan berdasarkan "Disetujui manajer keuangan?".
 - **BR-04** [?] Keputusan "Disetujui manajer keuangan?": tepat satu dari jalur berikut yang diambil. Ya menuju "Jadwalkan pembayaran"; Tidak (bawaan) menuju "Kembalikan tagihan ke pemasok". Kondisi belum ditentukan untuk: Ya.
 
-## 7. Kebutuhan data
+- Jika "Ya": 9. Jadwalkan pembayaran
+- Jika "Tidak": 11. Kembalikan tagihan ke pemasok
 
-- Belum ada yang dimodelkan untuk bagian ini.
+### 9. Jadwalkan pembayaran
 
-## 8. Kejadian, waktu, dan pengecualian
+- **Jenis:** tugas pengguna
+- **Lane:** Staf keuangan
+- **Dicapai lewat:** Dari 8. Disetujui manajer keuangan?, jawaban "Ya"
+- **Kebutuhan:** FR-08
+
+- **FR-08** Sistem harus memungkinkan Staf keuangan jadwalkan pembayaran.
+
+- Berikutnya: 10. Tagihan dibayar
+
+### 10. Tagihan dibayar
+
+- **Jenis:** end event
+- **Lane:** Staf keuangan
+
+### 11. Kembalikan tagihan ke pemasok
+
+- **Jenis:** tugas kirim
+- **Lane:** Staf keuangan
+- **Dicapai lewat:** Dari 8. Disetujui manajer keuangan?, jawaban "Tidak"
+- **Kebutuhan:** FR-04, INT-01
+
+- **FR-04** Sistem harus mengirim pesan pada langkah "Kembalikan tagihan ke pemasok".
+- **INT-01** [?] Langkah "Kembalikan tagihan ke pemasok" mengirim pesan: salurannya perlu dikonfirmasi.
+
+- Berikutnya: 12. Tagihan dikembalikan
+
+- **Pertanyaan terbuka:** Q-03
+
+### 12. Tagihan dikembalikan
+
+- **Jenis:** end event
+- **Lane:** Staf keuangan
+
+### Kebutuhan tanpa langkah
+
+- **Kebutuhan:** EVT-01, EXC-01
 
 - **EVT-01** [?] Tidak ada timer, durasi, atau tenggat yang dimodelkan: waktu respons dan tenggat (SLA) perlu dikonfirmasi.
 - **EXC-01** [?] Tidak ada penanganan error yang dimodelkan: apa yang terjadi saat sebuah langkah gagal perlu dikonfirmasi.
 
-## 9. Kebutuhan non-fungsional
+## 5. Kebutuhan data
+
+- Belum ada yang dimodelkan untuk bagian ini.
+
+## 6. Aturan bisnis
+
+- Aturan bisnis tiap langkah ada di kartunya dalam alur proses.
+
+## 7. Kebutuhan non-fungsional
 
 - **NFR-01** [?] Kesesuaian fungsional: perlu dikonfirmasi. Kasus apa saja yang harus ditangani proses secara lengkap dan benar?
 - **NFR-02** [?] Efisiensi kinerja: perlu dikonfirmasi. Seberapa cepat satu langkah harus merespons, dan berapa banyak permintaan yang diharapkan dalam satu periode?
@@ -79,7 +192,7 @@
 - **NFR-08** [?] Fleksibilitas dan portabilitas: perlu dikonfirmasi. Di lingkungan apa proses harus berjalan, dan seberapa mudah proses harus beradaptasi?
 - **NFR-09** [?] Keselamatan: perlu dikonfirmasi. Dapatkah hasil yang salah atau terlambat membahayakan orang atau harta benda? Batasan apa yang berlaku?
 
-## 10. Kriteria penerimaan
+## 8. Kriteria penerimaan
 
 - **AC-01** Diketahui proses dimulai di "Tagihan diterima"  
   Ketika jawaban untuk "Tagihan sudah benar?" adalah "Ya"  
@@ -111,7 +224,7 @@
   Maka langkah berikut dikerjakan dengan urutan ini: "Cocokkan tagihan dengan pesanan pembelian" → "Kembalikan tagihan ke pemasok"  
   Dan proses berakhir di "Tagihan dikembalikan"
 
-## 11. Matriks keterlacakan
+## 9. Matriks keterlacakan
 
 | Kebutuhan | Elemen | Tipe | Lane | ID elemen |
 | --- | --- | --- | --- | --- |
@@ -130,18 +243,18 @@
 | BR-04 | Disetujui manajer keuangan? | gateway eksklusif | Manajer keuangan | `g_final` |
 | INT-01 | Kembalikan tagihan ke pemasok | tugas kirim | Staf keuangan | `t_return` |
 
-## 12. Catatan engine
+## 10. Catatan engine
 
 - Belum ada engine eksekusi yang dipilih: diagram berupa BPMN biasa, jadi tidak ada detail implementasi yang dicatat.
 
-## 13. Pertanyaan terbuka
+## 11. Pertanyaan terbuka
 
 - **Q-01** [?] Belum ada kondisi untuk keputusan berikut: "Nominal melebihi batas?". Aturan apa yang menentukan masing-masing?
 - **Q-02** [?] Belum ada formulir untuk User Task berikut: "Cocokkan tagihan dengan pesanan pembelian", "Setujui tagihan", "Tinjau untuk persetujuan akhir", "Jadwalkan pembayaran". Informasi apa yang dikumpulkan masing-masing?
 - **Q-03** [?] Lewat saluran apa "Kembalikan tagihan ke pemasok" mengirim pesannya, dan ke siapa?
 - **Q-04** [?] Belum ada tenggat atau timer. Apa yang terjadi bila suatu langkah tidak selesai tepat waktu?
 
-## 14. Diagram
+## 12. Diagram
 
 - Diagram "Persetujuan tagihan" disertakan sebagai gambar pada ekspor Word dan PDF.
 
