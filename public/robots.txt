@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://bpmn-ai-studio.pages.dev/sitemap.xml
