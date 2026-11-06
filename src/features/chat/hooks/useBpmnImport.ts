@@ -28,6 +28,8 @@ import { healIfDiverged } from '../submit/healIfDiverged';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import type { AppliedCanvas, CanvasSync, SubmitContext } from '../submit/types';
 import { followImportedTarget, importedTargetText } from '@/features/dmn/dmnTargetFollow';
+import { extractDecisions } from '@/lib/dmn/dmnEmbed';
+import { loadDmn } from '@/lib/dmn/dmnStorage';
 import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
@@ -160,6 +162,7 @@ export function useBpmnImport({
       setCompletion(null);
       useAppStore.getState().setBpmnImportWarnings([]);
 
+      const embeddedDmn = extractDecisions(xml);
       let imported: BpmnImportResult;
       try {
         imported = await importBpmnXml(xml, fileName);
@@ -208,7 +211,16 @@ export function useBpmnImport({
         throw err;
       }
 
+      // Decisions the file carries go through the same import as a .dmn file (conversion, "Replace decisions?"). The
+      // copy this diagram exported itself is skipped: nothing to replace.
+      if (embeddedDmn && loadDmn()?.xml.trim() !== embeddedDmn) {
+        const { importDmnText } = await import('@/features/dmn/dmnFiles');
+        await importDmnText(embeddedDmn, fileName);
+      }
+
       // The decisions stored for this diagram follow the file's engine, or are kept as they are and the chat says so.
+      // After a committed embedded import they already match (null); when it was cancelled, failed or is waiting for
+      // the answer, the stored ones still need to follow.
       const decisionsNote = await followImportedTarget(graphTarget(imported.graph));
 
       // Content of an engine diagram that cannot be written back is engine data lost, and is shown

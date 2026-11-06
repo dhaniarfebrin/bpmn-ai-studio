@@ -3,6 +3,7 @@ import { ensureEdgeWaypoints } from '@/lib/diGuard';
 import { downloadBlob } from '@/lib/download';
 import { diagramFileName } from '@/lib/workspace';
 import { svgToPng } from '@/lib/exportPng';
+import { embedStoredDecisions } from '@/features/dmn/embedStoredDecisions';
 
 // The slice of the bpmn-js modeler the exports use.
 interface ExportModeler {
@@ -14,7 +15,7 @@ export async function exportBpmn(modeler: ExportModeler) {
   try {
     const { xml } = await modeler.saveXML({ format: true });
     downloadBlob(
-      new Blob([await ensureEdgeWaypoints(xml ?? '')], { type: 'application/xml' }),
+      new Blob([await embedStoredDecisions(await ensureEdgeWaypoints(xml ?? ''))], { type: 'application/xml' }),
       diagramFileName('bpmn')
     );
   } catch (err: unknown) {

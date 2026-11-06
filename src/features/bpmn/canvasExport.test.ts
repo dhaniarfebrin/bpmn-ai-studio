@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '@/lib/download';
+import { saveDmn, clearDmn } from '@/lib/dmn/dmnStorage';
+import { extractDecisions } from '@/lib/dmn/dmnEmbed';
 import { exportBpmn } from './canvasExport';
 
 vi.mock('@/lib/download', () => ({ downloadBlob: vi.fn() }));
@@ -22,7 +24,10 @@ const exported = async (xml: string) => {
   return blob.text();
 };
 
-beforeEach(() => vi.mocked(downloadBlob).mockClear());
+beforeEach(() => {
+  vi.mocked(downloadBlob).mockClear();
+  clearDmn();
+});
 
 describe('exportBpmn', () => {
   it('writes waypoints into an edge the canvas left bare', async () => {
@@ -33,5 +38,22 @@ describe('exportBpmn', () => {
   it('downloads valid XML unchanged', async () => {
     const xml = xmlWith('<bpmndi:BPMNEdge id="EF" bpmnElement="F"><di:waypoint x="36" y="18" /><di:waypoint x="200" y="18" /></bpmndi:BPMNEdge>');
     expect(await exported(xml)).toBe(xml);
+  });
+
+  it('carries the stored decisions inside the file', async () => {
+    const dmn = '<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d"><decision id="x" name="x" /></definitions>';
+    saveDmn(dmn, 'none');
+    const out = await exported(xmlWith('<bpmndi:BPMNEdge id="EF" bpmnElement="F"><di:waypoint x="36" y="18" /><di:waypoint x="200" y="18" /></bpmndi:BPMNEdge>'));
+    expect(extractDecisions(out)).toBe(dmn);
+  });
+
+  it('does not carry on decisions that were deleted since the file was imported', async () => {
+    const dmn = '<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d"><decision id="x" name="x" /></definitions>';
+    const edge = '<bpmndi:BPMNEdge id="EF" bpmnElement="F"><di:waypoint x="36" y="18" /><di:waypoint x="200" y="18" /></bpmndi:BPMNEdge>';
+    saveDmn(dmn, 'none');
+    const withCopy = await exported(xmlWith(edge));
+    vi.mocked(downloadBlob).mockClear();
+    clearDmn();
+    expect(extractDecisions(await exported(withCopy))).toBeNull();
   });
 });

@@ -298,7 +298,7 @@ Open items from v0.7.0 to v0.11.0 (details and evidence in [KNOWN-ISSUES.md](KNO
 2. **A run of the live suites on a second provider** (forms, decisions, routing); everything measured so far is DeepSeek flash.
 3. **Interface texts loaded per language**, which would recover most of the first-load growth that went past the 10 kB budget in v0.9.0.
 4. **Walkthrough:** gateways whose condition is free text take the default branch (you can pick another), and branches that meet again before the end keep the previous layout order (v0.7.0).
-5. **Decisions across documents:** changing a decision id does not rewrite the tasks that call it, and decisions are not shared between diagrams or stored inside the `.bpmn` file.
+5. **Decisions across documents:** changing a decision id does not rewrite the tasks that call it, and decisions are not shared between diagrams. Export BPMN carries them in the file (first process, `studio:decisions`); other tools may drop that element.
 6. **Form requests:** a field-words-only prompt ("make the email required") reaches the forms path only with a User Task selected and a working router call; a request for more than 20 forms is refused.
 
 ## Parked after the requirements document round

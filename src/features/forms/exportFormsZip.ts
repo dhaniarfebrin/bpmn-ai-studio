@@ -8,6 +8,7 @@ import { linkFormsInXml } from '@/lib/forms/formLink';
 import { loadForms } from '@/lib/forms/formStorage';
 import { diagramFileName } from '@/lib/workspace';
 import { t } from '@/i18n';
+import { embedStoredDecisions } from '@/features/dmn/embedStoredDecisions';
 import { useFormsStore } from './formsStore';
 
 interface ZipModeler {
@@ -42,7 +43,7 @@ export async function buildFormsZip(
 export async function exportFormsZip(modeler: ZipModeler, target: ExecutionTarget) {
   try {
     const { xml } = await modeler.saveXML({ format: true });
-    const bpmn = await ensureEdgeWaypoints(xml ?? '');
+    const bpmn = await embedStoredDecisions(await ensureEdgeWaypoints(xml ?? ''));
     const zip = await buildFormsZip(bpmn, loadForms().forms, target, diagramFileName('bpmn'));
     downloadBlob(new Blob([zip.bytes as BlobPart], { type: 'application/zip' }), diagramFileName('zip'));
     if (zip.skipped.length > 0) {

@@ -2,6 +2,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { createFormSpec } from '@/lib/forms/formSpec';
 import { field } from '@/lib/forms/testUtils';
+import { embedDecisions, extractDecisions } from '@/lib/dmn/dmnEmbed';
 import { buildFormsZip } from './exportFormsZip';
 
 const xml =
@@ -22,5 +23,11 @@ describe('buildFormsZip', () => {
     const zip = await buildFormsZip(xml, {}, 'c7', 'order.bpmn');
     expect(Object.keys(unzipSync(zip.bytes))).toEqual(['order.bpmn']);
     expect(strFromU8(unzipSync(zip.bytes)['order.bpmn'])).toBe(xml);
+  });
+
+  it('keeps decisions embedded in the BPMN it is given', async () => {
+    const dmn = '<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="d" />';
+    const zip = await buildFormsZip(embedDecisions(xml, dmn), {}, 'c7', 'order.bpmn');
+    expect(extractDecisions(strFromU8(unzipSync(zip.bytes)['order.bpmn']))).toBe(dmn);
   });
 });
