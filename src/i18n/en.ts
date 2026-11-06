@@ -1089,6 +1089,7 @@ export const en = {
   'forms.walk.because.default': 'Nothing to read here, so it takes the default branch. Pick another below.',
   'forms.walk.because.manual': 'Your choice.',
   'forms.walk.end.title': 'The process ends here.',
+  'forms.walk.end.loop': 'This path goes back to “{name}”, so the walk stops here.',
   'forms.walk.end.collected': 'Data collected along the way',
   'forms.walk.end.none': 'No data was collected: the forms on this path are empty or missing.',
   'forms.walk.boundary.title': 'What can interrupt this step',

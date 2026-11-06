@@ -451,6 +451,17 @@ describe('gateway conditions and other shapes', () => {
     expect(steps.length).toBeLessThan(MAX_STEPS);
   });
 
+  it('records where a loop goes back to, and not for a plain end', () => {
+    const g = graph(
+      [el('s', 'bpmn:StartEvent'), el('a', 'bpmn:UserTask', 'Fill'), el('b', 'bpmn:UserTask')],
+      [flow('s', 'a'), flow('a', 'b'), flow('b', 'a')]
+    );
+    const { loopBack } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    expect(loopBack).toEqual({ id: 'a', name: 'Fill', flow: g.flows.find((f) => f.from === 'b')!.id });
+    const plain = graph([el('s', 'bpmn:StartEvent'), el('e', 'bpmn:EndEvent')], [flow('s', 'e')]);
+    expect(computeWalk({ graph: plain, forms: {}, today: TODAY }).loopBack).toBeUndefined();
+  });
+
   it('starts at the first element nothing leads to when there is no start event', () => {
     const g = graph([el('a', 'bpmn:UserTask'), el('b', 'bpmn:EndEvent')], [flow('a', 'b')]);
     expect(ids(computeWalk({ graph: g, forms: {}, today: TODAY }).steps)).toEqual(['a', 'b']);

@@ -92,6 +92,8 @@ export interface WalkResult {
   samples: Record<string, FormValues>;
   /** Flow nodes the walk never reached: untaken branches and boundary events, pools nothing led to. */
   unwalked: { id: string; name: string; type: string }[];
+  /** The walk stopped because the last step's flow goes back to a step already walked (a loop). `steps` is unchanged. */
+  loopBack?: { id: string; name: string; flow: string };
 }
 
 export const MAX_STEPS = 200;
@@ -363,11 +365,16 @@ export function computeWalk(input: WalkInput): WalkResult {
           (out.get(b.id)?.length ?? 0) > 0
       );
 
+  // The first flow that led back to a visited element; it counts as a loop only when the walk ends on its source.
+  let loopCandidate: WalkResult['loopBack'];
   while (result.steps.length < MAX_STEPS) {
     if (queue.length === 0 && !seed()) break;
     const item = queue.shift()!;
     const el = els.get(item.id)!;
-    if (visited.has(el.id)) continue;
+    if (visited.has(el.id)) {
+      if (item.via && !loopCandidate) loopCandidate = { id: el.id, name: el.name, flow: item.via };
+      continue;
+    }
     const incoming = into.get(el.id) ?? [];
     const offered = offeredOf(el);
     const taken = offered.find((b) => b.id === exceptions[el.id]);
@@ -527,6 +534,11 @@ export function computeWalk(input: WalkInput): WalkResult {
       left.add(el.subprocessId);
       enqueue(out.get(el.subprocessId) ?? []);
     }
+  }
+
+  const lastId = result.steps.at(-1)?.id;
+  if (loopCandidate && lastId !== undefined && graph.flows.some((f) => f.id === loopCandidate!.flow && f.from === lastId)) {
+    result.loopBack = loopCandidate;
   }
 
   // Inner nodes of a container count only when the walk entered it; gateways are routing, not steps.

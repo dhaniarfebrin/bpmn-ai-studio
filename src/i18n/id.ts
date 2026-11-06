@@ -1104,6 +1104,7 @@ export const id: Record<keyof typeof en, string> = {
   'forms.walk.because.default': 'Tidak ada nilai yang bisa dibaca, jadi memakai cabang bawaan. Pilih cabang lain di bawah.',
   'forms.walk.because.manual': 'Pilihan Anda.',
   'forms.walk.end.title': 'Proses berakhir di sini.',
+  'forms.walk.end.loop': 'Jalur ini kembali ke “{name}”, jadi penelusuran berhenti di sini.',
   'forms.walk.end.collected': 'Data yang terkumpul sepanjang jalan',
   'forms.walk.end.none': 'Belum ada data: form di jalur ini kosong atau belum ada.',
   'forms.walk.boundary.title': 'Apa yang bisa menyela langkah ini',

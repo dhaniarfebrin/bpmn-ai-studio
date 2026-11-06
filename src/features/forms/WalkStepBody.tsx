@@ -4,7 +4,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import { t, useT } from '@/i18n';
 import { FormPreview } from './FormPreview';
 import { formatValue } from './walkFormat';
-import { collectedRows, type WalkStep } from './walkPath';
+import { collectedRows, type WalkResult, type WalkStep } from './walkPath';
 import type { Walkthrough } from './useWalkthrough';
 
 interface BodyProps {
@@ -120,11 +120,13 @@ function Boundaries({ walk, step }: BodyProps) {
   );
 }
 
-function EndStep({ walk, forms }: BodyProps) {
+function EndStep({ walk, forms, loopBack }: BodyProps & { loopBack?: WalkResult['loopBack'] }) {
   const rows = collectedRows(walk.steps, forms, walk.walk.values);
   return (
     <>
-      <p className="wk-lead">{t('forms.walk.end.title')}</p>
+      <p className="wk-lead" data-testid={loopBack ? 'walk-loop-back' : undefined}>
+        {loopBack ? t('forms.walk.end.loop', { name: loopBack.name || loopBack.id }) : t('forms.walk.end.title')}
+      </p>
       <h3 className="wk-sub">{t('forms.walk.end.collected')}</h3>
       {rows.length === 0 ? (
         <p className="fl-meta">{t('forms.walk.end.none')}</p>
@@ -161,10 +163,13 @@ function EndStep({ walk, forms }: BodyProps) {
 /** What the presenter card shows for one step. */
 export function WalkStepBody(props: BodyProps) {
   useT();
-  const { step } = props;
+  const { step, walk } = props;
+  // A loop ends the walk on a step that is not an end event: show where it goes back to and what was collected.
+  const loopBack = walk.walk.loopBack && step.id === walk.steps.at(-1)?.id ? walk.walk.loopBack : undefined;
   return (
     <>
       <StepBody {...props} />
+      {loopBack && <EndStep {...props} loopBack={loopBack} />}
       {step.kind !== 'decision' && step.kind !== 'end' && <Boundaries {...props} />}
     </>
   );
