@@ -16,6 +16,8 @@ Aplikasi memakai API key milik Anda sendiri. Tidak ada biaya ke kami.
 3. Buka menu **API keys**, buat key, lalu salin.
 4. Di aplikasi: **Pengaturan**, pilih penyedia **DeepSeek**, tempel key di kolom **API Key**.
 
+Belum punya key? Di jendela pengaturan pertama, pilih **Pakai template** atau **Coba contoh** untuk melihat contoh dulu. Jendela itu baru bisa ditutup setelah key tersimpan atau Anda memilih salah satunya.
+
 ## 2. Tugas yang dicoba
 Kerjakan berurutan. Catat bila Anda bingung, macet, atau butuh bantuan. Tidak apa-apa bila ada tugas yang gagal; itu justru informasi yang kami cari.
 
