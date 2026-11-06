@@ -22,6 +22,17 @@ export interface TableWords {
 
 type Placed = { anchor: DocItem; table: Omit<DocTable, 'after'> };
 
+/** The same sentence twice in one list is said once. */
+export function uniqueText(items: DocItem[]): DocItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.reqId ?? ''}\u0000${item.text}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 const pad = (a: string[], n: number) => Array.from({ length: n }, (_, i) => a[i] ?? '');
 
 export function placeTables(

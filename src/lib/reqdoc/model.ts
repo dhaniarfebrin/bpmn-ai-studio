@@ -48,6 +48,7 @@ export const SECTION_IDS = [
   'overall',
   'interfaces',
   'functional',
+  'journey',
   'data',
   'events',
   'nfr',
@@ -98,6 +99,37 @@ export interface DocTable {
   code?: number[];
 }
 
+/**
+ * One card of the SRS journey: a step of the process in reading order, with the requirements,
+ * screen and rules that belong to it. Everything on it is regrouped from items the derivers made,
+ * so its requirement ids are the ones the other sections use.
+ */
+export interface DocStep {
+  /** Diagram element id; empty on the closing "general" card of items that point at no step. */
+  elementId: string;
+  /** Position in the journey, from 1 (cards that were left out are not counted). */
+  number: number;
+  title: string;
+  /** Printed element type (`user task`); empty on the general card. */
+  type: string;
+  lane?: string;
+  /** Subprocess nesting (0 at the top level). */
+  depth: number;
+  /** How the process gets here when it is not simply the previous card (branch, exception, not reached). */
+  via?: string;
+  /** Requirement ids printed on the card, with the data items it collects or shows. */
+  reqIds: string[];
+  items: DocItem[];
+  /** Tables of the card (screen fields, a decision table); `after` counts the card's own items. */
+  tables: DocTable[];
+  /** Where the process goes next, one line per way out. */
+  next?: string[];
+  /** Ids of the acceptance criteria whose paths split at this step. */
+  scenarios: string[];
+  /** Ids of the open questions about this step. */
+  questions: string[];
+}
+
 export interface DocSection {
   id: SectionId;
   /** Key of the heading in the text tables (`templates/text.en.ts`). */
@@ -107,6 +139,8 @@ export interface DocSection {
   items: DocItem[];
   /** Tables of the section. A line that a table row says again is not in `items`. */
   tables?: DocTable[];
+  /** The `journey` section: one card per step, in reading order. */
+  steps?: DocStep[];
   /** FNV-1a of the input slice this section was derived from. */
   hash: string;
   override?: SectionOverride;
