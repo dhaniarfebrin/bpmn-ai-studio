@@ -21,3 +21,12 @@ export function isBareRequest(prompt: string): boolean {
   if (!words.some((w) => CORE.has(w))) return false;
   return rest.length === 0 || (rest.length === 1 && STOP_LIKE.has(rest[0]));
 }
+
+const MAX_SHORT_WORDS = 10;
+
+/** A first prompt short enough that it may carry no subject, so the subject check is worth one call. Longer ones nearly always name one. */
+export function isShortPrompt(prompt: string): boolean {
+  if (/[0-9"'“”‘’`]/.test(prompt)) return false;
+  const words = prompt.split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.length <= MAX_SHORT_WORDS;
+}

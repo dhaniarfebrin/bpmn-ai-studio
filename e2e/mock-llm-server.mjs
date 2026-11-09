@@ -372,6 +372,7 @@ function kindOf(system) {
   if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('You design DMN decisions')) return 'dmn';
+  if (system.includes('check a short first request')) return 'subject';
   if (system.includes('route a modeling request')) return 'route';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
@@ -680,6 +681,16 @@ const server = http.createServer(async (req, res) => {
     const body = typeof reply === 'string' ? reply : JSON.stringify(reply);
     if (user.includes('mock-reqdoc-slow')) await sendSlow(res, body);
     else send(res, body);
+    return;
+  }
+  if (kind === 'subject') {
+    // `mock-nosubject` in the request: it names nothing to draw. `mock-subject-fail`: the check itself fails.
+    if (user.includes('mock-subject-fail')) {
+      res.writeHead(500, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify({ error: { message: 'subject check failed' } }));
+      return;
+    }
+    send(res, JSON.stringify({ hasSubject: !user.includes('mock-nosubject') }));
     return;
   }
   if (kind === 'route') {

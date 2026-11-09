@@ -46,6 +46,7 @@ vi.mock('@/lib/llmTransport', () => ({
   determineIntent: vi.fn(),
   editRichGraph: vi.fn(),
   explainRichGraph: vi.fn(),
+  hasProcessSubject: vi.fn(async () => true),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
 }));

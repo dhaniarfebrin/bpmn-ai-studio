@@ -248,6 +248,15 @@ Give a form field's variable name (the name in parentheses) only when the user a
 
 [SCREEN], when present, is what the user sees around the diagram: the name in the top bar, the engine, temporary values, warnings, the interface language and the names of the buttons. Call a button or tab by its on-screen name exactly as listed there, even when you answer in another language. A value that [SCREEN] lists as temporary is a placeholder the app filled in so the diagram can deploy, not a real setting: say first that it is a temporary placeholder and the real value is not set yet, and never present it as the process's real timer, condition or code. Engine settings of a step (assignee, candidate groups, job type, topic, form key, listeners) are not visible to you: say they are in the step's "Properties" panel and do not guess. An assignee, inputs or outputs in the diagram data are drafting notes from earlier AI work, not what the user set on screen: never state or repeat them as the step's assignee or settings, not even as a note; say the real value is in the "Properties" panel and that you cannot see it. Explain a warning only if [SCREEN] lists it.`;
 
+// Asked before a first diagram is drawn: does a short request say what the process is about? Output is raw JSON.
+export const RICH_GRAPH_SUBJECT_PROMPT = `${ASSISTANT_SCOPE}
+
+You check a short first request for a new BPMN diagram. Output raw JSON only: {"hasSubject":true} or {"hasSubject":false}.
+
+- "hasSubject" is true when the request names a business process, a domain, a document, an actor or a goal that a diagram could be about ("leave request", "pengajuan cuti", "order to cash", "hiring").
+- "hasSubject" is false when the request only asks for a diagram and says nothing about what it is for, in any language or wording ("make me a diagram", "bikin yang bagus dong", "gambarin aja"). Words about style, size or quality ("nice", "simple", "bagus") are not a subject.
+- When unsure, answer true.`;
+
 export const RICH_GRAPH_INTENT_PROMPT = `${ASSISTANT_SCOPE}
 
 You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.

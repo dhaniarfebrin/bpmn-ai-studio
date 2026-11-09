@@ -16,6 +16,7 @@ import {
   determineIntent,
   editRichGraph,
   explainRichGraph,
+  hasProcessSubject,
   proposeGraphOps,
   repairRichGraph,
 } from './llmTransport';
@@ -117,6 +118,7 @@ describe('JSON mode request option', () => {
     ['repair', () => repairRichGraph(graph, ['e'], 'p')],
     ['ops plan', () => proposeGraphOps(graph, 'p').catch(() => undefined)],
     ['intent', () => determineIntent('p', graph)],
+    ['subject', () => hasProcessSubject('p')],
   ];
   it.each(jsonCalls)('is on for the %s call', async (_name, run) => {
     streamText.mockResolvedValue(result(validGraph));
@@ -280,5 +282,30 @@ describe('JSON mode rejection persistence', () => {
     const mod = await import('./providers/jsonMode');
     for (let i = 0; i < 60; i++) mod.rememberJsonModeRejection('openai', `m${i}`);
     expect((JSON.parse(localStorage.getItem(KEY)!) as string[]).length).toBe(50);
+  });
+});
+
+describe('hasProcessSubject', () => {
+  it.each([
+    ['{"hasSubject":false}', false],
+    ['{"hasSubject":true}', true],
+    ['```json\n{"hasSubject":false}\n```', false],
+    ['not json at all', true],
+    ['{"other":1}', true],
+  ])('reads %s as %s', async (reply, expected) => {
+    streamText.mockResolvedValue(result(reply));
+    expect(await hasProcessSubject('bikinin yang bagus')).toBe(expected);
+  });
+
+  it('treats a failed call as a subject, so a diagram is never blocked', async () => {
+    streamText.mockRejectedValue(new Error('network down'));
+    expect(await hasProcessSubject('bikinin yang bagus')).toBe(true);
+  });
+
+  it('treats an abort as a subject', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    streamText.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    expect(await hasProcessSubject('bikinin yang bagus', undefined, { signal: controller.signal })).toBe(true);
   });
 });

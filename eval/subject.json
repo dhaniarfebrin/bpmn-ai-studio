@@ -1,0 +1,105 @@
+{
+  "description": "Short first prompts on an empty canvas. `subject` is whether the prompt names something a diagram could be about. Scored by subject.eval.test.ts against hasProcessSubject. The target is that no prompt with a subject is answered false (a wrongly blocked prompt costs the user a click); a missed no-subject prompt only keeps today's behaviour.",
+  "cases": [
+    {
+      "id": "s01",
+      "prompt": "bikinin yang bagus",
+      "subject": false
+    },
+    {
+      "id": "s02",
+      "prompt": "gambarin dong",
+      "subject": false
+    },
+    {
+      "id": "s03",
+      "prompt": "bikin diagram aja",
+      "subject": false
+    },
+    {
+      "id": "s04",
+      "prompt": "buatin yang simpel ya",
+      "subject": false
+    },
+    {
+      "id": "s05",
+      "prompt": "make me something nice",
+      "subject": false
+    },
+    {
+      "id": "s06",
+      "prompt": "draw something cool please",
+      "subject": false
+    },
+    {
+      "id": "s07",
+      "prompt": "tolong dibuatin yang rapi",
+      "subject": false
+    },
+    {
+      "id": "s08",
+      "prompt": "bikinin yang lengkap dong",
+      "subject": false
+    },
+    {
+      "id": "s09",
+      "prompt": "i need a chart",
+      "subject": false
+    },
+    {
+      "id": "s10",
+      "prompt": "coba bikin sesuatu",
+      "subject": false
+    },
+    {
+      "id": "s11",
+      "prompt": "leave request",
+      "subject": true
+    },
+    {
+      "id": "s12",
+      "prompt": "pengajuan cuti karyawan",
+      "subject": true
+    },
+    {
+      "id": "s13",
+      "prompt": "order to cash",
+      "subject": true
+    },
+    {
+      "id": "s14",
+      "prompt": "proses rekrutmen",
+      "subject": true
+    },
+    {
+      "id": "s15",
+      "prompt": "bikinin alur pembelian dong",
+      "subject": true
+    },
+    {
+      "id": "s16",
+      "prompt": "klaim asuransi",
+      "subject": true
+    },
+    {
+      "id": "s17",
+      "prompt": "customer refund approval",
+      "subject": true
+    },
+    {
+      "id": "s18",
+      "prompt": "onboarding karyawan baru",
+      "subject": true
+    },
+    {
+      "id": "s19",
+      "prompt": "gambarin proses persetujuan invoice",
+      "subject": true
+    },
+    {
+      "id": "s20",
+      "prompt": "kyc",
+      "subject": true
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import {
   determineIntent,
   editRichGraph,
   explainRichGraph,
+  hasProcessSubject,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -38,7 +39,7 @@ import type { ChatMessage } from '../types';
 import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines, stickyRouteOf } from '../conversationContext';
 import { reqdocRequest } from '@/lib/routing/reqdocSignals';
 import { t, type MessageKey } from '@/i18n';
-import { isBareRequest } from '../bareRequest';
+import { isBareRequest, isShortPrompt } from '../bareRequest';
 import {
   MAX_BATCHES,
   MAX_CHANGE_FORMS,
@@ -504,13 +505,17 @@ async function runModelRaw(
     return baseGraph ? { kind: 'reqdoc', template: reqdoc.template } : { kind: 'answer', text: t('reqdoc.chat.noDiagram') };
   }
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
-  // No subject to draw: ask what, with picks, instead of guessing. No model call.
-  if (!baseGraph && !decisions?.workspaceOpen && forms === undefined && isBareRequest(prompt)) {
-    return {
-      kind: 'clarify',
-      question: t('chat.bare.question'),
-      options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)),
-    };
+  // No subject to draw: ask what, with picks, instead of guessing. A word list decides the plain cases with no model
+  // call; a short prompt it does not catch ("bikinin yang bagus") takes one small subject check. The check fails open.
+  if (!baseGraph && !decisions?.workspaceOpen && forms === undefined) {
+    if (isBareRequest(prompt) || (isShortPrompt(prompt) && !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal })))) {
+      if (ctx.signal.aborted) return { kind: 'cancelled' };
+      return {
+        kind: 'clarify',
+        question: t('chat.bare.question'),
+        options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)),
+      };
+    }
   }
   const history = conversationLines(chat, prompt);
   if (decisionSteps && decisionSteps.length > 0) {

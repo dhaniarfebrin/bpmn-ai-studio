@@ -10,6 +10,7 @@ vi.mock('@/lib/llmTransport', () => ({
   determineIntent: vi.fn(),
   editRichGraph: vi.fn(),
   explainRichGraph: vi.fn(),
+  hasProcessSubject: vi.fn(async () => true),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
   routeModelRequest: vi.fn(),
@@ -21,6 +22,7 @@ import {
   determineIntent,
   editRichGraph,
   explainRichGraph,
+  hasProcessSubject,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -123,6 +125,29 @@ describe('runModel without a diagram', () => {
     if (outcome.kind === 'clarify') expect(outcome.options).toHaveLength(4);
     expect(analyzeRichGraph).not.toHaveBeenCalled();
     expect(determineIntent).not.toHaveBeenCalled();
+  });
+
+  it('asks what to draw when the subject check finds none in a short prompt, and draws when it fails open', async () => {
+    vi.mocked(hasProcessSubject).mockResolvedValueOnce(false);
+    const asked = await runModel(context(), { prompt: 'bikinin yang bagus', image: null, baseGraph: null });
+    expect(asked.kind).toBe('clarify');
+    if (asked.kind === 'clarify') expect(asked.options).toHaveLength(4);
+    expect(analyzeRichGraph).not.toHaveBeenCalled();
+
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    vi.mocked(hasProcessSubject).mockResolvedValueOnce(true);
+    expect((await runModel(context(), { prompt: 'leave request', image: null, baseGraph: null })).kind).toBe('graph');
+  });
+
+  it('skips the subject check for a long prompt, a prompt with digits, a bare one and a non-empty canvas', async () => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    const long = 'tolong buatkan sesuatu yang bagus untuk kebutuhan kami di kantor hari ini';
+    await runModel(context(), { prompt: long, image: null, baseGraph: null });
+    await runModel(context(), { prompt: 'bikinin 3 langkah', image: null, baseGraph: null });
+    await runModel(context(), { prompt: 'buat diagram', image: null, baseGraph: null });
+    await runModel(context(), { prompt: 'bikinin yang bagus', image: null, baseGraph: graph() });
+    expect(hasProcessSubject).not.toHaveBeenCalled();
   });
 
   it('does not ask about a bare prompt when a diagram is on the canvas or the decisions workspace is open', async () => {

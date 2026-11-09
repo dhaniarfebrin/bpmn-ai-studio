@@ -55,6 +55,7 @@ These suites run with a key (the first six are the original ones; a `-t` filter 
 - `live dmn`, `live routing`, `live both`: the decision change call, the router and the process-and-decisions chain (`dmn.json`, `routing.json`, `dmn.eval.test.ts`). See [DMN](#dmn).
 - `live form change`, `live form routing`, `live form create and answer`: the chat's form edits (`formEdit.json`, `routing.json`, `formEdit.eval.test.ts`). See [Forms in the chat](#forms-in-the-chat).
 - `live sticky route`: the follow-up of a form question (`sticky.eval.test.ts`, 2 turns, about 6 calls). Two task names after "which should I do now?" must change those two forms.
+- `live subject check`: the first-prompt subject check (`subject.json`, `subject.eval.test.ts`, 20 short prompts, 20 calls). A prompt with a subject must never be answered false.
 
 Run one suite with a name filter, for example only the precision scenarios:
 

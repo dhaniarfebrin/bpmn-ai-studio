@@ -24,6 +24,7 @@ import {
   RICH_GRAPH_IMAGE_ADDENDUM,
   RICH_GRAPH_EDIT_PROMPT,
   RICH_GRAPH_INTENT_PROMPT,
+  RICH_GRAPH_SUBJECT_PROMPT,
   RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
@@ -425,6 +426,26 @@ export async function determineIntent(
     return parsed.intent === 'talk' ? 'talk' : 'modify';
   } catch {
     return 'modify';
+  }
+}
+
+/** Whether a short first request says what the diagram is about. Any failure or unreadable reply is `true`: a failed check never blocks a diagram. */
+export async function hasProcessSubject(
+  prompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<boolean> {
+  try {
+    const { text } = await collectStream(
+      [{ role: 'user', content: `[REQUEST]\n${prompt}` }],
+      RICH_GRAPH_SUBJECT_PROMPT,
+      customModel,
+      { ...opts, json: true },
+    );
+    const parsed = JSON.parse(extractJson(text)) as { hasSubject?: unknown };
+    return parsed.hasSubject !== false;
+  } catch {
+    return true;
   }
 }
 
