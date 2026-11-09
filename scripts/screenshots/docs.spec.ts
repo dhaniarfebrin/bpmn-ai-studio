@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { submit } from '../../e2e/helpers';
-import { TEXT, answerCalls, clearNotices, fit, hideContextPad, openApp, shot as takeShot, stream } from './shots';
+import { clearNotices, fit, hideContextPad, openApp, shot as takeShot, stream } from './shots';
 
 // Writes the screenshots of the docs page (public/docs) as PNG into .ai/docs-shots/ (or SHOTS_DIR). Run with
 // `bun run screenshots:docs`, which then converts them to public/docs/img/*.webp. Indonesian interface, mock LLM.
 
 const OUT = path.resolve(process.env.SHOTS_DIR || '.ai/docs-shots');
 const DMN = path.resolve('scripts/screenshots/fixtures/leave-approval.id.dmn');
-const C8_FILE = path.resolve('scripts/screenshots/fixtures/leave-c8.bpmn');
+const C8_FILE = path.resolve('scripts/screenshots/fixtures/leave-c8.id.bpmn');
 
 test.use({ locale: 'id-ID' });
 
@@ -90,21 +90,70 @@ test('02-template', async ({ page }) => {
   await shot(page, '02-template');
 });
 
+// A short process (2 lanes, 6 elements) for figure 03: it fits the canvas at a zoom where the labels stay readable on the docs page.
+const SMALL = {
+  prompt: 'Karyawan mengajukan cuti. Atasan menyetujui atau menolak.',
+  summary: 'Proses pengajuan cuti dibuat dengan 2 lajur (Karyawan, Atasan): 6 langkah dan 5 alur. Atasan menyetujui atau menolak pengajuan.',
+  question: 'Apa yang terjadi bila atasan menolak?',
+  answer: 'Bila atasan menolak, proses berakhir di "Cuti ditolak". Bila atasan menyetujui, proses berakhir di "Cuti disetujui".',
+  graph: {
+    version: 1,
+    process: { id: 'process_leave', name: 'Pengajuan cuti', kind: 'collaboration' },
+    pools: [{ id: 'pool_leave', name: 'Pengajuan cuti' }],
+    lanes: [
+      { id: 'lane_employee', name: 'Karyawan', order: 0, poolId: 'pool_leave' },
+      { id: 'lane_manager', name: 'Atasan', order: 1, poolId: 'pool_leave' },
+    ],
+    elements: [
+      { id: 'start', type: 'bpmn:StartEvent', name: 'Perlu cuti', laneId: 'lane_employee' },
+      { id: 't_form', type: 'bpmn:UserTask', name: 'Isi form cuti', laneId: 'lane_employee' },
+      { id: 't_review', type: 'bpmn:UserTask', name: 'Tinjau pengajuan', laneId: 'lane_manager' },
+      { id: 'g_ok', type: 'bpmn:ExclusiveGateway', name: 'Disetujui?', laneId: 'lane_manager' },
+      { id: 'end_ok', type: 'bpmn:EndEvent', name: 'Cuti disetujui', laneId: 'lane_manager' },
+      { id: 'end_no', type: 'bpmn:EndEvent', name: 'Cuti ditolak', laneId: 'lane_employee' },
+    ],
+    flows: [
+      { id: 'f1', from: 'start', to: 't_form' },
+      { id: 'f2', from: 't_form', to: 't_review' },
+      { id: 'f3', from: 't_review', to: 'g_ok' },
+      { id: 'f4', from: 'g_ok', to: 'end_ok', label: 'Ya' },
+      { id: 'f5', from: 'g_ok', to: 'end_no', label: 'Tidak', default: true },
+    ],
+  },
+};
+
+async function answerSmallProcess(page: Page) {
+  await page.route('**/v1/chat/completions', async (route: Route) => {
+    const body = route.request().postDataJSON() as { system?: string; messages?: { role: string; content: unknown }[] };
+    const system = [body.system ?? '', ...(body.messages ?? []).filter((m) => m.role === 'system').map((m) => String(m.content))].join('\n');
+    const reply = system.includes('BPMN 2.0 process analyst')
+      ? JSON.stringify({
+          ...SMALL.graph,
+          description: SMALL.summary,
+          meta: { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', originalPrompt: SMALL.prompt, editHistory: [] },
+        })
+      : system.includes('answer questions about an existing BPMN process')
+        ? SMALL.answer
+        : null;
+    if (reply === null) return route.fallback();
+    return route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' },
+      body: stream(reply),
+    });
+  });
+}
+
 test('03-diagram-dari-chat', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await answerCalls(page, 'id');
+  await answerSmallProcess(page);
   await openApp(page);
-  await submit(page, TEXT.id.prompt);
-  await expect(page.locator('.djs-element[data-element-id="lane_hr"]').first()).toBeVisible({ timeout: 15_000 });
-  await submit(page, TEXT.id.question);
-  await expect(page.getByTestId('assistant-panel').getByText(TEXT.id.answer, { exact: true })).toBeVisible();
+  await submit(page, SMALL.prompt);
+  await expect(page.locator('.djs-element[data-element-id="lane_manager"]').first()).toBeVisible({ timeout: 15_000 });
+  await submit(page, SMALL.question);
+  await expect(page.getByTestId('assistant-panel').getByText(SMALL.answer, { exact: true })).toBeVisible();
   await clearNotices(page);
   await fit(page);
-  // Fitted, the whole diagram is too small to read at the width of the docs page: zoom in on the start of the diagram so the labels stay readable. The chat answer stays in view.
-  for (let i = 0; i < 3; i += 1) {
-    await page.getByRole('button', { name: 'Perbesar' }).click();
-    await page.waitForTimeout(300);
-  }
   await page.waitForTimeout(500);
   await shot(page, '03-diagram-dari-chat');
 });
@@ -191,7 +240,7 @@ test('11-panel-properti', async ({ page }) => {
   await expect(page.getByTestId('engine-issue')).toHaveCount(2);
   await page.getByRole('button', { name: 'Tampilkan Panel Properti' }).click();
   await expect(page.locator('.bio-properties-panel').first()).toBeVisible();
-  await page.getByTestId('engine-issue').filter({ hasText: 'Run notification process' }).getByRole('button').first().click();
+  await page.getByTestId('engine-issue').filter({ hasText: 'Jalankan proses notifikasi' }).getByRole('button').first().click();
   await expect(page.locator('.bio-properties-panel-entry.has-error').first()).toBeVisible();
   await clearNotices(page);
   await shot(page, '11-panel-properti');
