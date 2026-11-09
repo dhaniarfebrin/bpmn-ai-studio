@@ -106,6 +106,12 @@ test('V1 prompt tanpa subjek: ditanya dulu, kanvas tidak digambar asal', async (
   expect(reply).toContain('Diagram tentang apa');
   await expect(assistant(page).getByRole('button', { name: 'Persetujuan pengajuan cuti' })).toBeVisible();
   await expectBlank(page);
+  // v0.18.0: a question about the app on an empty canvas is answered, not held with "what diagram?".
+  await prompt(page, 'apakah app ini support DMN?');
+  const dmnReply = await lastReply(page);
+  console.log('V1 question ->', dmnReply.slice(0, 160));
+  expect(dmnReply).not.toContain('Diagram tentang apa');
+  await expectBlank(page);
   // Casual spellings are recorded, not asserted: they show which wordings a layperson types that are not recognised.
   for (const casual of ['buatin diagram dong', 'bikin diagram aja', 'gambarin proses ya', 'tolong bikinin alur']) {
     try {
@@ -160,6 +166,21 @@ test('V3 minta ubah pakai kata sehari-hari, dan tanya tanpa mengubah diagram', a
   console.log('V3 answer:', reply.slice(0, 240));
   expect(reply.length).toBeGreaterThan(10);
   expect(names(await exportXml(page))).toEqual(names(edited));
+});
+
+test('V3b v0.18.0: permintaan samar di diagram berisi ditanya balik, diagram tidak berubah', async () => {
+  const before = names(await exportXml(page));
+  for (const vague of ['bagusin dong', 'ubah dikit aja']) {
+    await prompt(page, vague);
+    const reply = await lastReply(page);
+    console.log(`V3b "${vague}" -> ${reply.includes('Apa yang perlu diubah') ? 'ASKS (four picks)' : 'no picks: ' + reply.slice(0, 120)}`);
+    await shot(page, `v3b-${vague.split(' ')[0]}`);
+    expect(reply).toContain('Apa yang perlu diubah');
+    expect(names(await exportXml(page))).toEqual(before);
+  }
+  await assistant(page).getByRole('button', { name: 'Jelaskan apa yang dilakukan diagram ini' }).last().click();
+  await waitDone(page);
+  expect(names(await exportXml(page))).toEqual(before); // a pick that explains changes nothing
 });
 
 test('V4 panel properti berbahasa Indonesia saat UI Indonesia', async () => {
