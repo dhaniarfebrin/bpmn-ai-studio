@@ -278,6 +278,13 @@ Findings from the task reviews and the final review that were accepted and not f
 
 None open from the earlier rounds. The participant-order restore that was listed here shipped (KNOWN-ISSUES #13).
 
+- **Dark theme for the app** (parked 2026-11-10, owner: not before the alpha; not in the Brief's scope). Today only the docs page follows `prefers-color-scheme`; the app and its screenshots are light. What it takes:
+  - The shell already uses tokens (`--surface`, `--hair`, `--canvas` in `src/index.css`, `float.css`, mapped in `tailwind.config.js`), but about 290 Tailwind colour utilities (`bg-white`, `text-slate-*`) in the components and about 120 hex literals in 12 source files are hard-coded.
+  - bpmn-js, dmn-js, form-js and the Properties panel carry their own CSS (`bpmn-chrome.css` alone is 600 lines). The canvas and the SVG text colours need an inverted palette without changing the exports; the highlight colour assumes a light canvas (see "Highlight, colour" above).
+  - Decide first whether PNG, SVG, PDF, Word and video exports follow the theme (default: they stay light).
+  - Docs: a dark screenshot set (`docs.spec.ts` with `colorScheme: 'dark'`, 22 images) served through `<picture>` with a `prefers-color-scheme` source; then drop the `figure img` dimming in `docs.css` for the images that have one, and extend `docsPage.test.ts`.
+  - Rough size: several sessions, estimated from the code, not planned yet.
+
 ## Parked after the technical Properties panel round
 
 The panel round (v0.11.0) shipped guidance, validation and polish on the official panel (limits in KNOWN-ISSUES #24). Later, as separate tasks, in this order:
