@@ -2,9 +2,9 @@
 // Words that name the request itself, and filler around it. A prompt of filler alone ("a") is not a request.
 const CORE = new Set([
   'make', 'create', 'draw', 'build', 'process', 'diagram', 'bpmn', 'flow', 'workflow',
-  'buat', 'buatkan', 'gambar', 'proses', 'alur', 'bagan',
+  'buat', 'buatkan', 'buatin', 'bikin', 'bikinin', 'bikinkan', 'gambar', 'gambarkan', 'gambarin', 'proses', 'alur', 'bagan',
 ]);
-const FILLER = new Set(['a', 'an', 'the', 'me', 'please', 'tolong', 'saya', 'sebuah', 'dong', 'aja']);
+const FILLER = new Set(['a', 'an', 'the', 'me', 'please', 'tolong', 'saya', 'sebuah', 'dong', 'aja', 'ya', 'deh', 'nih', 'yuk', 'sih']);
 const STOP_LIKE = new Set(['new', 'baru']);
 const MAX_WORDS = 7;
 
