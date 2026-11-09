@@ -78,6 +78,7 @@ test('a plain prompt on an empty canvas costs one call and writes no decisions',
   await openApp(page);
   await count(request, true);
   await ask(page, 'A simple approval flow');
-  expect((await count(request, true)).sequence).toEqual(['analyze']);
+  // A short first prompt takes the small subject check, then the one generation call; no router call.
+  expect((await count(request, true)).sequence).toEqual(['subject', 'analyze']);
   expect(await stored(page)).toBe('');
 });

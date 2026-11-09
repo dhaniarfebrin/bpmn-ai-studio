@@ -522,7 +522,12 @@ async function runModelRaw(
   // No subject to draw: ask what, with picks, instead of guessing. A word list decides the plain cases with no model
   // call; a short prompt it does not catch ("bikinin yang bagus") takes one small subject check. The check fails open.
   if (!baseGraph && !decisions?.workspaceOpen && forms === undefined) {
-    if (isBareRequest(prompt) || (isShortPrompt(prompt) && !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal })))) {
+    // A question ("does it support DMN?") has no subject to draw by nature: it skips the check and keeps its own path.
+    const noSubject = async () =>
+      isShortPrompt(prompt) &&
+      !looksLikeQuestion(prompt, false) &&
+      !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal }));
+    if (isBareRequest(prompt) || (await noSubject())) {
       if (ctx.signal.aborted) return { kind: 'cancelled' };
       return askWhat('bare');
     }

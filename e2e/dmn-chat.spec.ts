@@ -61,7 +61,8 @@ test('a plain diagram prompt costs one model call and no router call', async ({ 
   await ask(page, 'Notify Legal after the first task');
 
   const seen = await count(request, true);
-  expect(seen.counts).toEqual({ ops: 1 });
+  // The short prompt takes the small "is this request concrete?" check first, then the one edit call.
+  expect(seen.counts).toEqual({ concrete: 1, ops: 1 });
   expect(seen.sequence).not.toContain('route');
   expect(seen.sequence).not.toContain('classify');
 });

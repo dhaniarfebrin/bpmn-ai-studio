@@ -27,6 +27,8 @@ function trackModelCalls(page: Page): string[] {
   page.on('request', (request) => {
     if (!request.url().endsWith('/chat/completions')) return;
     const body = request.postData() ?? '';
+    // The small "is this request concrete?" check of a short prompt is not an edit call.
+    if (body.includes('check a short request against an existing')) return;
     if (body.includes('small JSON edit plan')) calls.push('ops');
     else if (body.includes('BPMN 2.0 process editor')) calls.push('full');
     else calls.push('other');

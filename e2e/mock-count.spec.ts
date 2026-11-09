@@ -56,8 +56,9 @@ test('/__count tells how many model calls an edit cost and resets on request', a
 
   await submit(page, 'Notify Legal after the first task');
   const edit = await count(request, true);
-  expect(edit.counts).toEqual({ ops: 1 });
-  expect(edit.total).toBe(1);
+  // A short edit takes the small "is this request concrete?" check first.
+  expect(edit.counts).toEqual({ concrete: 1, ops: 1 });
+  expect(edit.total).toBe(2);
 
   expect((await count(request)).total).toBe(0);
 });

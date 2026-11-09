@@ -152,6 +152,16 @@ describe('runModel without a diagram', () => {
     expect(hasProcessSubject).not.toHaveBeenCalled();
   });
 
+  it('skips the subject check for a question on an empty canvas, so it is never answered with "what diagram?"', async () => {
+    vi.mocked(hasProcessSubject).mockResolvedValue(false);
+    for (const prompt of ['apakah app ini support DMN?', 'does it support DMN', 'what is BPMN?']) {
+      const outcome = await runModel(context(), { prompt, image: null, baseGraph: null });
+      expect(outcome.kind, prompt).not.toBe('clarify');
+    }
+    expect(hasProcessSubject).not.toHaveBeenCalled();
+    vi.mocked(hasProcessSubject).mockResolvedValue(true);
+  });
+
   it('does not ask about a bare prompt when a diagram is on the canvas or the decisions workspace is open', async () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph());
     vi.mocked(analyzeRichGraph).mockResolvedValue(graph());

@@ -56,6 +56,7 @@ test.describe('E1 panel config', () => {
     await page.locator('.djs-element.djs-shape .djs-hit').first().click({ force: true });
     await expect(group(page, 'general')).toBeVisible();
     await expect(page.locator('.bio-properties-panel-tooltip-wrapper')).toHaveCount(0);
-    await expect(page.locator('.bio-properties-panel-description')).toHaveCount(0);
+    // The element note keeps its one-line hint on every target (it is what the requirements document prints); no other field has help.
+    await expect(page.locator('[data-entry-id]:not([data-entry-id="documentation"]) .bio-properties-panel-description')).toHaveCount(0);
   });
 });
