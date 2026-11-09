@@ -4,10 +4,11 @@ import { defineConfig } from '@playwright/test';
 // Same servers as the e2e config (production build + mock LLM) on ports of their own, so both can run side by side.
 const port = Number(process.env.E2E_PORT || 5311);
 const mockPort = Number(process.env.MOCK_LLM_PORT || 4511);
+process.env.MOCK_LLM_PORT = String(mockPort); // the mock server and the e2e helpers read the port from here
 
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.ts',
+  testMatch: 'readme.spec.ts',
   timeout: 90_000,
   workers: 1,
   retries: 0,

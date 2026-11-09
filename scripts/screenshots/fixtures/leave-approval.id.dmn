@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="Definitions_leave" name="Keputusan cuti" namespace="http://example.org/dmn">
+  <decision id="Decision_approver" name="Siapa yang menyetujui cuti">
+    <decisionTable id="DecisionTable_approver" hitPolicy="FIRST">
+      <input id="Input_days" label="Jumlah hari cuti">
+        <inputExpression id="InputExpression_days" typeRef="number">
+          <text>leaveDays</text>
+        </inputExpression>
+      </input>
+      <input id="Input_type" label="Jenis cuti">
+        <inputExpression id="InputExpression_type" typeRef="string">
+          <text>leaveType</text>
+        </inputExpression>
+      </input>
+      <output id="Output_approver" label="Penyetuju" name="approver" typeRef="string" />
+      <rule id="Rule_1">
+        <inputEntry id="Rule_1_in1"><text>&lt;= 2</text></inputEntry>
+        <inputEntry id="Rule_1_in2"><text>-</text></inputEntry>
+        <outputEntry id="Rule_1_out1"><text>"Atasan langsung"</text></outputEntry>
+      </rule>
+      <rule id="Rule_2">
+        <inputEntry id="Rule_2_in1"><text>[3..5]</text></inputEntry>
+        <inputEntry id="Rule_2_in2"><text>"tahunan"</text></inputEntry>
+        <outputEntry id="Rule_2_out1"><text>"Atasan langsung"</text></outputEntry>
+      </rule>
+      <rule id="Rule_3">
+        <inputEntry id="Rule_3_in1"><text>&gt; 5</text></inputEntry>
+        <inputEntry id="Rule_3_in2"><text>"tahunan"</text></inputEntry>
+        <outputEntry id="Rule_3_out1"><text>"Manajer HR"</text></outputEntry>
+      </rule>
+      <rule id="Rule_4">
+        <inputEntry id="Rule_4_in1"><text>-</text></inputEntry>
+        <inputEntry id="Rule_4_in2"><text>"sakit"</text></inputEntry>
+        <outputEntry id="Rule_4_out1"><text>"Staf HR"</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>
