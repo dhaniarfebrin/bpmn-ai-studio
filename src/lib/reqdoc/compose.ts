@@ -8,7 +8,15 @@ import {
   type DocTable,
   type SectionId,
 } from './model';
-import type { ReqdocState, StoredAiItem, StoredMeta, StoredSection } from './reqdocRecord';
+import type { NoteField } from './derive/noteFields';
+import {
+  MAX_REQDOC_NOTE_ELEMENTS,
+  MAX_REQDOC_TEXT_CHARS,
+  type ReqdocState,
+  type StoredAiItem,
+  type StoredMeta,
+  type StoredSection,
+} from './reqdocRecord';
 
 /**
  * What the user changed, laid over what the code derived: the stored switches and edits become the
@@ -183,6 +191,47 @@ export function withKeptAi(state: ReqdocState, id: SectionId, digest: string): R
   return current
     ? withSection(state, id, (entry) => ({ ...entry, ai: { ...current, baseHash: digest } }))
     : state;
+}
+
+/** Stores one analyst note; a blank text removes it, and an element left without notes is dropped. A refused change returns the same state. */
+export function withNote(
+  state: ReqdocState,
+  elementId: string,
+  field: NoteField,
+  value: string
+): ReqdocState {
+  const text = value.trim();
+  if (text.length > MAX_REQDOC_TEXT_CHARS) return state;
+  const notes = { ...state.notes };
+  const entry = { ...notes[elementId] };
+  if (text) {
+    if (!notes[elementId] && Object.keys(notes).length >= MAX_REQDOC_NOTE_ELEMENTS) return state;
+    entry[field] = text;
+  } else delete entry[field];
+  if (Object.keys(entry).length > 0) notes[elementId] = entry;
+  else delete notes[elementId];
+  const { notes: _before, ...rest } = state;
+  return Object.keys(notes).length > 0 ? { ...rest, notes } : rest;
+}
+
+/** Drops the notes of these elements (the elements are gone from the diagram). */
+export function withoutNotes(state: ReqdocState, elementIds: readonly string[]): ReqdocState {
+  if (!state.notes || !elementIds.some((id) => id in state.notes!)) return state;
+  const notes = { ...state.notes };
+  for (const id of elementIds) delete notes[id];
+  const { notes: _before, ...rest } = state;
+  return Object.keys(notes).length > 0 ? { ...rest, notes } : rest;
+}
+
+/** Stores the target value of one checklist item (`nfr:performance`); blank removes it. */
+export function withNfrValue(state: ReqdocState, key: string, value: string): ReqdocState {
+  const text = value.trim();
+  if (text.length > MAX_REQDOC_TEXT_CHARS) return state;
+  const values = { ...state.nfrValues };
+  if (text) values[key] = text;
+  else delete values[key];
+  const { nfrValues: _before, ...rest } = state;
+  return Object.keys(values).length > 0 ? { ...rest, nfrValues: values } : rest;
 }
 
 export function withMeta(state: ReqdocState, patch: StoredMeta): ReqdocState {

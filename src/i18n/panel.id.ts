@@ -1,6 +1,7 @@
 import type { panelEn } from './panel.en';
 
 export const panelId: Record<keyof typeof panelEn, string> = {
+  'panel.help.documentation': 'Tampil sebagai tujuan langkah ini di dokumen kebutuhan.',
   'panel.help.taskDefinitionType': 'Nama job worker yang menjalankan langkah ini. Pakai teks yang sama dengan job type di worker.',
   'panel.help.assignmentDefinitionAssignee': 'Siapa yang mengerjakan tugas: nama pengguna, atau ekspresi FEEL seperti =manager.',
   'panel.help.assignmentDefinitionCandidateGroups': 'Grup yang boleh mengambil tugas: daftar dipisah koma, atau ekspresi FEEL.',

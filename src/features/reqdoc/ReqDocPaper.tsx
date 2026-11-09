@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Pencil, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { isOutdated, sectionText } from '@/lib/reqdoc/compose';
 import type {
@@ -9,6 +9,7 @@ import type {
   DocTable,
   SectionId,
 } from '@/lib/reqdoc/model';
+import type { FillTarget } from '@/lib/reqdoc/derive/notes';
 import { fill, textTable, type TextKey } from '@/lib/reqdoc/templates/text';
 import { useT } from '@/i18n';
 
@@ -30,7 +31,18 @@ export interface AiActions {
   onRemove: (id: SectionId) => void;
 }
 
+/** Lines the analyst can fill in place: an open question gets an answer, a checklist item a target value. */
+export interface FillActions {
+  target: (reqId: string | undefined) => FillTarget | null;
+  /** The text stored for this target ('' when none). */
+  value: (target: FillTarget) => string;
+  onFill: (target: FillTarget, value: string) => void;
+}
+
+const FillContext = createContext<FillActions | null>(null);
+
 export interface SectionActions {
+  fill?: FillActions;
   ai?: AiActions;
   editing: SectionId | null;
   onEdit: (id: SectionId) => void;
@@ -61,7 +73,28 @@ function AiMark() {
   );
 }
 
+/** The input under a fillable line; saved when it loses focus or on Enter. Never in the printed copy. */
+function FillInput({ target, fill }: { target: FillTarget; fill: FillActions }) {
+  const t = useT();
+  const stored = fill.value(target);
+  const nfr = target.kind === 'nfr';
+  return (
+    <input
+      key={stored}
+      className="rd-fill"
+      data-testid={nfr ? 'rd-nfr-value' : 'rd-answer'}
+      aria-label={t(nfr ? 'reqdoc.nfr.label' : 'reqdoc.answer.label')}
+      placeholder={t(nfr ? 'reqdoc.nfr.placeholder' : 'reqdoc.answer.placeholder')}
+      defaultValue={stored}
+      onBlur={(e) => e.target.value.trim() !== stored && fill.onFill(target, e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+    />
+  );
+}
+
 function ItemLine({ item, confirm }: { item: DocItem; confirm: string }) {
+  const fill = useContext(FillContext);
+  const target = fill ? fill.target(item.reqId) : null;
   return (
     <li
       data-req={item.reqId ? '' : undefined}
@@ -71,6 +104,7 @@ function ItemLine({ item, confirm }: { item: DocItem; confirm: string }) {
       <span className="rd-text">{item.text}</span>
       {item.origin === 'ai' && <AiMark />}
       {item.status === 'confirm' && <Flag label={confirm} />}
+      {fill && target && <FillInput target={target} fill={fill} />}
     </li>
   );
 }
@@ -517,6 +551,7 @@ export function ReqDocPaper({ doc, diagramSrc, actions }: PaperProps) {
   const t = textTable(doc.lang);
   const body = doc.sections.filter((s) => s.enabled && s.id !== 'info');
   return (
+    <FillContext.Provider value={actions?.fill ?? null}>
     <article className="rd-doc" lang={doc.lang} data-template={doc.template}>
       <Cover doc={doc} t={t} />
       {body.map((section, index) => {
@@ -571,5 +606,6 @@ export function ReqDocPaper({ doc, diagramSrc, actions }: PaperProps) {
         );
       })}
     </article>
+    </FillContext.Provider>
   );
 }

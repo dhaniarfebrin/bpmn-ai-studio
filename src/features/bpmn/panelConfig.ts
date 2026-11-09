@@ -22,9 +22,12 @@ const OPEN_GROUPS: Record<ExecutionTarget, string[]> = {
 
 // Panel entry id -> help text key. Entry ids are the panel's own, so a target only lists the ids its
 // provider has. The value is read when the entry renders, so it follows the language.
+// `documentation` is the element note, which the requirements document prints as the step's purpose; every target has it.
+const NOTE_HELP: Record<string, PanelKey> = { documentation: 'panel.help.documentation' };
 const HELP: Record<ExecutionTarget, Record<string, PanelKey>> = {
-  none: {},
+  none: { ...NOTE_HELP },
   c8: {
+    ...NOTE_HELP,
     taskDefinitionType: 'panel.help.taskDefinitionType',
     assignmentDefinitionAssignee: 'panel.help.assignmentDefinitionAssignee',
     assignmentDefinitionCandidateGroups: 'panel.help.assignmentDefinitionCandidateGroups',
@@ -36,6 +39,7 @@ const HELP: Record<ExecutionTarget, Record<string, PanelKey>> = {
     formId: 'panel.help.formId',
   },
   c7: {
+    ...NOTE_HELP,
     externalTopic: 'panel.help.externalTopic',
     assignee: 'panel.help.assignee',
     candidateGroups: 'panel.help.candidateGroups',

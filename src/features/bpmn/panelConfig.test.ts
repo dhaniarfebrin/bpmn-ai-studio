@@ -13,11 +13,12 @@ vi.mock('bpmn-js-properties-panel', () => ({
 }));
 
 describe('panelConfig', () => {
-  it('plain BPMN opens General only and has no tooltip or help', () => {
+  it('plain BPMN opens General only and has no tooltip, only the hint under the element note', () => {
     const config = panelConfig('none');
     expect(Object.keys(config.layout.groups)).toEqual(['general']);
     expect(config.tooltip).toBeUndefined();
-    expect(config.description).toEqual({});
+    expect(Object.keys(config.description)).toEqual(['documentation']);
+    expect(withLocale('en', () => config.description.documentation({}))).toBe(panelEn['panel.help.documentation']);
   });
 
   it('Camunda 8 opens its task groups and uses the Zeebe tooltips', () => {
@@ -26,7 +27,7 @@ describe('panelConfig', () => {
     expect(Object.values(config.layout.groups).every((group) => group.open)).toBe(true);
     expect(config.tooltip).toBe(ZeebeTooltipProvider);
     expect(Object.keys(config.description)).toEqual(
-      expect.arrayContaining(['taskDefinitionType', 'messageSubscriptionCorrelationKey', 'targetProcessId', 'conditionExpression', 'formId']),
+      expect.arrayContaining(['documentation', 'taskDefinitionType', 'messageSubscriptionCorrelationKey', 'targetProcessId', 'conditionExpression', 'formId']),
     );
   });
 
@@ -40,7 +41,7 @@ describe('panelConfig', () => {
     ]);
     expect(config.tooltip).toBe(CamundaPlatformTooltipProvider);
     expect(Object.keys(config.description)).toEqual(
-      expect.arrayContaining(['externalTopic', 'assignee', 'candidateGroups', 'asynchronousContinuationBefore', 'historyTimeToLive', 'calledElement', 'formKey']),
+      expect.arrayContaining(['documentation', 'externalTopic', 'assignee', 'candidateGroups', 'asynchronousContinuationBefore', 'historyTimeToLive', 'calledElement', 'formKey']),
     );
   });
 

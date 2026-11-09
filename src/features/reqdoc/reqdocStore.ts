@@ -48,13 +48,17 @@ interface ReqdocStore {
   saveFailed: boolean;
   /** Applies `edit` to the state and stores the result. False when the write was refused. */
   change: (edit: (state: ReqdocState) => ReqdocState) => boolean;
+  /** How many deleted steps' notes the last clean-up removed (this visit only); 0 hides the notice. */
+  droppedNotes: number;
+  setDroppedNotes: (n: number) => void;
   ai: AiState;
   setAi: (patch: Partial<AiState> | ((ai: AiState) => Partial<AiState>)) => void;
 }
 
 export const useReqdocStore = create<ReqdocStore>()((set, get) => ({
   open: false,
-  openWorkspace: () => set({ open: true, state: loadReqdoc(), saveFailed: false, ai: idleAi() }),
+  openWorkspace: () =>
+    set({ open: true, state: loadReqdoc(), saveFailed: false, ai: idleAi(), droppedNotes: 0 }),
   closeWorkspace: () => set({ open: false }),
   state: emptyReqdoc(),
   saveFailed: false,
@@ -65,6 +69,8 @@ export const useReqdocStore = create<ReqdocStore>()((set, get) => ({
     set({ state: next, saveFailed: !stored });
     return stored;
   },
+  droppedNotes: 0,
+  setDroppedNotes: (droppedNotes) => set({ droppedNotes }),
   ai: idleAi(),
   setAi: (patch) =>
     set((s) => ({ ai: { ...s.ai, ...(typeof patch === 'function' ? patch(s.ai) : patch) } })),

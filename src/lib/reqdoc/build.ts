@@ -3,6 +3,7 @@ import { graphTarget } from '../graphTarget';
 import type { RichGraph, RichGraphElement } from '../richGraphSchema';
 import { BUILD_EN, BUILD_ID, type BuildTextKey } from './build.text';
 import { digestHash, sectionHash, type ReqDocInput, type ReqDocIssues } from './digest';
+import { applyNfrValues, applyStepNotes } from './derive/notes';
 import { deriveForms } from './derive/forms';
 import { deriveGraphSections, type StepRef } from './derive/graph';
 import { groupSteps, journeyOrder } from './derive/journey';
@@ -12,6 +13,7 @@ import { deriveNfr, deriveQuestions, type SourcedItem } from './derive/questions
 import { deriveRules } from './derive/rules';
 import { RULES_TEXT } from './derive/rules.text';
 import { assignIds, emptyRegistry, type IdRegistry } from './ids';
+import type { NfrValues, StepNotes } from './reqdocRecord';
 import type {
   DocItem,
   DocLang,
@@ -43,6 +45,10 @@ export interface BuildOptions {
   date?: string;
   /** User-edited document fields; `title` defaults to the template title with the process name. */
   meta?: Partial<DocMeta>;
+  /** Analyst notes per element id; they turn to-confirm lines of the step into facts. */
+  notes?: StepNotes;
+  /** Analyst targets for the non-functional checklist, keyed by item source key. */
+  nfrValues?: NfrValues;
 }
 
 export interface BuildResult {
@@ -179,10 +185,18 @@ export function build(
     dmnIssues: issues.dmn,
     engineIssues: issues.engine,
   });
+  // Analyst notes come after the derivers: an answered question leaves the numbered list (its number stays retired).
+  const noted = applyStepNotes(
+    graph,
+    lang,
+    options.notes,
+    { functional: g.functional, integrations: g.integrations, asked },
+    g.registry
+  );
   const q = assignIds(
     g.registry,
     'Q',
-    asked.map((s) => s.sourceKey)
+    noted.asked.map((s) => s.sourceKey)
   );
   const f = deriveForms({ graph, forms, lang, registry: q.registry });
   const r = deriveRules({
@@ -194,7 +208,7 @@ export function build(
   });
   const p = derivePaths(graph, lang, r.registry);
 
-  const checklist = deriveNfr(lang);
+  const checklist = applyNfrValues(deriveNfr(lang), options.nfrValues, lang);
   const n = assignIds(
     p.registry,
     'NFR',
@@ -213,13 +227,18 @@ export function build(
   ];
 
   const rules = tidyRules(graph, lang, r.items);
-  const interfaces = [...f.screens.items, ...g.integrations];
-  const questions = uniqueText([...withId(asked, q.ids), ...f.questions.items]);
+  const { functional, integrations } = noted;
+  const interfaces = [...f.screens.items, ...integrations];
+  const questions = uniqueText([
+    ...withId(noted.asked, q.ids),
+    ...f.questions.items,
+    ...noted.answered,
+  ]);
   const requirements = [
-    ...g.functional,
+    ...functional,
     ...rules,
     ...f.screens.items,
-    ...g.integrations,
+    ...integrations,
     ...g.events,
   ];
 
@@ -241,7 +260,7 @@ export function build(
           lang,
           journeyOrder(graph),
           {
-            items: [...g.functional, ...f.screens.items, ...rules, ...g.integrations, ...g.events],
+            items: [...functional, ...f.screens.items, ...rules, ...integrations, ...g.events],
             rules,
             acceptance: p.items,
             questions,
@@ -268,7 +287,7 @@ export function build(
           ? [note(say('rules.inJourney'), false)]
           : rules
       : rules,
-    integrations: g.integrations,
+    integrations,
     acceptance: p.items,
     metrics: [note(say('metrics.empty'), true)],
     questions,
@@ -287,7 +306,7 @@ export function build(
     ],
     journey: [],
     interfaces,
-    functional: g.functional,
+    functional,
     data: f.data.items,
     events: g.events,
     nfr: withId(checklist, n.ids),

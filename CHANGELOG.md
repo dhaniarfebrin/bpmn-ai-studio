@@ -6,6 +6,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ### Added
 
+- **Step notes in the requirements document.** A "Step notes" panel in the workspace takes what the diagram cannot say: input, output, failure handling and notes for a service task, channel, recipient and content for a send task, SLA and assignment for a user task. A filled field replaces the "to confirm" mark of that step. An open question gets an answer box and moves to "answered" (its Q number stays retired), and each non-functional item takes a target value. Notes of a deleted step are removed with a notice. They are stored with the document (and the backup), not in the diagram. The element Documentation note in the Properties panel now says it becomes the step's purpose in the document.
 - **Spec pack for developers and coding agents.** In the SRS, "Spec pack" downloads a .zip: the process step by step (`steps/`), the diagram, the forms, the acceptance criteria as Gherkin, the open questions and a snippet for AGENTS.md. An item still to confirm stays marked `[?]` and the snippet tells the agent not to build it.
 
 ### Changed

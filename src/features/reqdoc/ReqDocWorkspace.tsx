@@ -28,10 +28,14 @@ import {
   withKeptAi,
   withKeptOverride,
   withMeta,
+  withNfrValue,
+  withNote,
   withOverride,
   withoutAi,
+  withoutNotes,
   withoutOverride,
 } from '@/lib/reqdoc/compose';
+import { fillTarget, notesOf, type FillTarget } from '@/lib/reqdoc/derive/notes';
 import { digestHash, type ReqDocInput } from '@/lib/reqdoc/digest';
 import type { DocLang, DocSection, DocTemplate, SectionId } from '@/lib/reqdoc/model';
 import { textTable, type TextKey } from '@/lib/reqdoc/templates/text';
@@ -39,7 +43,8 @@ import { aiSectionIds, templateSections } from '@/lib/reqdoc/templates';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { readDiagramSvg } from './diagramSvg';
-import { ReqDocPaper, type AiActions, type SectionActions } from './ReqDocPaper';
+import { ReqDocPaper, type AiActions, type FillActions, type SectionActions } from './ReqDocPaper';
+import { StepNotesPanel } from './StepNotes';
 import { downloadDocx, downloadMarkdown, downloadSpecPack } from './reqdocExport';
 import { cancelAi, discardAi, writeAi } from './reqdocAi';
 import { assembleInput } from './reqdocInput';
@@ -113,6 +118,7 @@ export default function ReqDocWorkspace() {
   const provider = useAppStore((s) => s.provider);
   const composerModel = useAppStore((s) => s.composerModel);
   const ai = useReqdocStore((s) => s.ai);
+  const droppedNotes = useReqdocStore((s) => s.droppedNotes);
   const { defaultModel } = useModelSelection(provider, '');
   const forms = useFormsStore((s) => s.forms);
   const dmnXml = useDmnStore((s) => s.xml);
@@ -183,9 +189,11 @@ export default function ReqDocWorkspace() {
       input
         ? build(input.graph, input.forms, input.dmn, input.issues, lang, template, state.registry, {
             meta: metaOptions(state.meta),
+            notes: state.notes,
+            nfrValues: state.nfrValues,
           })
         : null,
-    [input, lang, template, state.registry, state.meta]
+    [input, lang, template, state.registry, state.meta, state.notes, state.nfrValues]
   );
 
   // New requirement numbers are stored as soon as they exist, so a printed id keeps its meaning.
@@ -193,6 +201,15 @@ export default function ReqDocWorkspace() {
     if (built && !sameRegistry(built.registry, state.registry))
       change((s) => ({ ...s, registry: built.registry }));
   }, [built, state.registry, change]);
+
+  // Notes of steps deleted from the diagram go with them; the strip says how many.
+  useEffect(() => {
+    if (!input || input.graph.elements.length === 0) return;
+    const { orphans } = notesOf(input.graph, state.notes);
+    if (orphans.length === 0) return;
+    change((s) => withoutNotes(s, orphans));
+    useReqdocStore.getState().setDroppedNotes(orphans.length);
+  }, [input, state.notes, change]);
 
   const digest = useMemo(() => (input ? digestHash(input) : undefined), [input]);
   const doc = useMemo(
@@ -253,7 +270,24 @@ export default function ReqDocWorkspace() {
     onRemove: (id) => change((s) => withoutAi(s, id)),
   };
 
+  const fill: FillActions | undefined = built
+    ? {
+        target: (reqId) => fillTarget(built.registry, reqId),
+        value: (target: FillTarget) =>
+          target.kind === 'nfr'
+            ? (state.nfrValues?.[target.key] ?? '')
+            : (state.notes?.[target.elementId]?.[target.field] ?? ''),
+        onFill: (target, value) =>
+          change((s) =>
+            target.kind === 'nfr'
+              ? withNfrValue(s, target.key, value)
+              : withNote(s, target.elementId, target.field, value)
+          ),
+      }
+    : undefined;
+
   const actions: SectionActions = {
+    fill,
     editing,
     onEdit: setEditing,
     onCancel: () => setEditing(null),
@@ -524,6 +558,15 @@ export default function ReqDocWorkspace() {
                 );
               })}
           </ul>
+          {graph && (
+            <StepNotesPanel
+              graph={graph}
+              notes={state.notes}
+              onChange={(elementId, field, value) =>
+                change((s) => withNote(s, elementId, field, value))
+              }
+            />
+          )}
         </div>
       </aside>
 
@@ -592,6 +635,28 @@ export default function ReqDocWorkspace() {
                 onClick={discardAll}
               >
                 {t('reqdoc.ai.discardAll')}
+              </button>
+            </div>
+          )}
+          {droppedNotes > 0 && (
+            <div
+              className="rd-ai-strip rd-ai-warn fl-pill"
+              role="status"
+              data-testid="rd-notes-dropped"
+            >
+              <TriangleAlert size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                {t(droppedNotes === 1 ? 'reqdoc.notes.dropped.one' : 'reqdoc.notes.dropped.other', {
+                  n: droppedNotes,
+                })}
+              </span>
+              <button
+                type="button"
+                className="fl-btn icon"
+                aria-label={t('reqdoc.ai.dismiss')}
+                onClick={() => useReqdocStore.getState().setDroppedNotes(0)}
+              >
+                <X size={14} strokeWidth={1.75} />
               </button>
             </div>
           )}

@@ -360,6 +360,39 @@ test('the Word download is a real .docx with the title, the sections, a table an
   expect(xml).toContain('<w:drawing>');
 });
 
+test('step notes and NFR targets are typed in the workspace, stored with the document and kept after a reload', async ({
+  page,
+}) => {
+  await openLeaveRequest(page);
+  await openDoc(page);
+  await page.getByTestId('rd-template-srs').click();
+
+  const stored = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
+      return key ? JSON.parse(localStorage.getItem(key) as string) : {};
+    });
+
+  const target = page.getByTestId('rd-nfr-value').first();
+  await target.fill('95th percentile under 2 s');
+  await target.blur();
+  await expect.poll(async () => Object.values((await stored()).nfrValues ?? {})).toEqual(['95th percentile under 2 s']);
+
+  const fold = page.locator('[data-testid^="rd-note-"]:not(input)').first();
+  await fold.locator('summary').click();
+  const field = fold.locator('input').first();
+  await field.fill('Reads the leave balance');
+  await field.blur();
+  await expect(fold.getByText('1 filled')).toBeVisible();
+  await expect.poll(async () => Object.keys((await stored()).notes ?? {}).length).toBe(1);
+
+  await closeDoc(page);
+  await reloadKeepingDiagram(page);
+  await openDoc(page);
+  await page.getByTestId('rd-template-srs').click();
+  await expect(page.getByTestId('rd-nfr-value').first()).toHaveValue('95th percentile under 2 s');
+});
+
 test('the spec pack is a zip with the steps, the process, the forms and the scenarios', async ({
   page,
 }) => {

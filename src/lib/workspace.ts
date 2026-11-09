@@ -214,7 +214,7 @@ function readJson(key: string): unknown {
 
 // Backups carry graph, chat, the User Task forms (optional `forms` member; an importer without form
 // support ignores it), the decisions (optional `dmn` member `{ version, xml, target }`, same rule), the requirements
-// document sidecar (optional `reqdoc` member `{ version, registry, sections, meta }`, same rule), the manual canvas draft (only when it belongs to the saved graph
+// document sidecar (optional `reqdoc` member `{ version, registry, sections, meta, notes?, nfrValues? }`, same rule), the manual canvas draft (only when it belongs to the saved graph
 // revision, as at boot). Importing a kept draft also sets the "arranged by hand" flag; the flag is not
 // exported on its own. Snapshots (graph, form and DMN) are per-session scratch. Throws when a diagram was written by a newer
 // build, so a backup never silently leaves it out.
@@ -243,7 +243,7 @@ export function exportWorkspace(): string {
     if (storedReqdoc?.newer) throw new Error(t('storage.newerVersion'));
     const reqdoc =
       storedReqdoc && !isReqdocEmpty(storedReqdoc.state)
-        ? { version: 1, registry: storedReqdoc.state.registry, sections: storedReqdoc.state.sections, meta: storedReqdoc.state.meta }
+        ? { version: 1, registry: storedReqdoc.state.registry, sections: storedReqdoc.state.sections, meta: storedReqdoc.state.meta, ...(storedReqdoc.state.notes ? { notes: storedReqdoc.state.notes } : {}), ...(storedReqdoc.state.nfrValues ? { nfrValues: storedReqdoc.state.nfrValues } : {}) }
         : undefined;
     return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms, dmn, reqdoc };
   });

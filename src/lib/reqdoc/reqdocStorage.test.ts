@@ -5,6 +5,7 @@ import { assignIds, emptyRegistry } from './ids';
 import {
   MAX_REQDOC_AI_ITEMS,
   MAX_REQDOC_CHARS,
+  MAX_REQDOC_NOTE_ELEMENTS,
   MAX_REQDOC_TEXT_CHARS,
   emptyReqdoc,
   importedReqdocOf,
@@ -179,5 +180,66 @@ describe('importedReqdocOf', () => {
     expect(importedReqdocOf('x')).toBeNull();
     expect(importedReqdocOf(null)).toBeNull();
     expect(importedReqdocOf({ ...member(), registry: { issued, next: {} } })).toBeNull();
+  });
+});
+
+describe('analyst notes', () => {
+  const withNotes = (): ReqdocState => ({
+    ...sample(),
+    notes: { Task_1: { input: 'order id', onFailure: 'retry twice' }, Task_2: { sla: '2 days' } },
+    nfrValues: { 'nfr:performance': 'under 2 s' },
+  });
+  const put = (body: unknown) => localStorage.setItem(key(), JSON.stringify({ version: 1, ...(body as object) }));
+
+  it('round-trips in the same v1 record', () => {
+    expect(saveReqdoc(withNotes())).toBe(true);
+    expect(loadReqdoc()).toEqual(withNotes());
+    expect(stored().version).toBe(1);
+    expect(stored().notes.Task_1.input).toBe('order id');
+  });
+
+  it('reads an older record without notes, and writes none for it', () => {
+    saveReqdoc(sample());
+    expect(stored().notes).toBeUndefined();
+    expect(stored().nfrValues).toBeUndefined();
+    expect(loadReqdoc().notes).toBeUndefined();
+  });
+
+  it('counts notes as content', () => {
+    expect(isReqdocEmpty({ ...emptyReqdoc(), notes: { T: { sla: 'x' } } })).toBe(false);
+    expect(isReqdocEmpty({ ...emptyReqdoc(), nfrValues: { 'nfr:security': 'x' } })).toBe(false);
+  });
+
+  it('survives a backup member', () => {
+    expect(importedReqdocOf({ version: 1, ...withNotes() })).toEqual(withNotes());
+  });
+
+  it('refuses an oversize note and keeps the rest', () => {
+    put({
+      notes: {
+        Task_1: { input: 'x'.repeat(MAX_REQDOC_TEXT_CHARS + 1), output: 'kept' },
+        Task_2: { input: 'y'.repeat(MAX_REQDOC_TEXT_CHARS + 1) },
+      },
+      nfrValues: { 'nfr:security': 'z'.repeat(MAX_REQDOC_TEXT_CHARS + 1), 'nfr:safety': 'ok' },
+    });
+    const state = loadReqdoc();
+    expect(state.notes).toEqual({ Task_1: { output: 'kept' } });
+    expect(state.nfrValues).toEqual({ 'nfr:safety': 'ok' });
+  });
+
+  it('drops unknown fields, blank values, non-text values and keys that are not NFR sources', () => {
+    put({
+      notes: { Task_1: { bogus: 'x', sla: '  ', channel: 4, assignment: 'lead' }, Task_2: 'x', Task_3: {} },
+      nfrValues: { 'nfr:security': 'ok', other: 'no', 'nfr:x': 7 },
+    });
+    const state = loadReqdoc();
+    expect(state.notes).toEqual({ Task_1: { assignment: 'lead' } });
+    expect(state.nfrValues).toEqual({ 'nfr:security': 'ok' });
+  });
+
+  it('caps the number of elements with notes', () => {
+    const notes = Object.fromEntries(Array.from({ length: MAX_REQDOC_NOTE_ELEMENTS + 5 }, (_, i) => [`T${i}`, { sla: 'x' }]));
+    put({ notes });
+    expect(Object.keys(loadReqdoc().notes ?? {})).toHaveLength(MAX_REQDOC_NOTE_ELEMENTS);
   });
 });

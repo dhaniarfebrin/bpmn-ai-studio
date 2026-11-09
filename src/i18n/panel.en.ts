@@ -2,6 +2,7 @@
 // entry id is the panel's own (see src/features/bpmn/panelConfig.ts). Kept apart from en.ts so the panel
 // copy can change without touching the shared dictionary; src/i18n/index.ts merges both.
 export const panelEn = {
+  'panel.help.documentation': 'Shown as the purpose of this step in the requirements document.',
   'panel.help.taskDefinitionType': 'Names the job worker that runs this step. Use the same text as the worker\'s job type.',
   'panel.help.assignmentDefinitionAssignee': 'Who gets the task: a user name, or a FEEL expression such as =manager.',
   'panel.help.assignmentDefinitionCandidateGroups': 'Groups that may claim the task: a comma-separated list, or a FEEL expression.',

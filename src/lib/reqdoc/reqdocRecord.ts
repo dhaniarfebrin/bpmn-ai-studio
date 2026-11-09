@@ -1,6 +1,7 @@
 import { hasNewerKey, REQDOC_KEY_V1 } from '../storageSchema';
 import type { StoragePort } from '../storagePort';
 import { emptyRegistry, parseRegistry, type IdRegistry } from './ids';
+import { ALL_NOTE_FIELDS, type NoteField } from './derive/noteFields';
 import { SECTION_IDS, type DocItem, type DocLang, type DocTemplate, type SectionId } from './model';
 
 /**
@@ -21,6 +22,8 @@ export const MAX_REQDOC_CHARS = 1_000_000;
 export const MAX_REQDOC_TEXT_CHARS = 20_000;
 export const MAX_REQDOC_AI_ITEMS = 100;
 export const MAX_REQDOC_REFS = 50;
+/** Elements that may carry analyst notes. */
+export const MAX_REQDOC_NOTE_ELEMENTS = 500;
 const MAX_META_CHARS = 200;
 const HASH_CHARS = 64;
 
@@ -46,10 +49,18 @@ export interface StoredMeta {
   status?: string;
 }
 
+/** Analyst notes per diagram element id and field (`input`, `sla`, ...); a field holds free text. */
+export type StepNotes = Record<string, Partial<Record<NoteField, string>>>;
+/** Target value per non-functional checklist item, keyed by its source key (`nfr:performance`). */
+export type NfrValues = Record<string, string>;
+
 export interface ReqdocState {
   registry: IdRegistry;
   sections: Partial<Record<SectionId, StoredSection>>;
   meta: StoredMeta;
+  /** Absent while empty, so a record that never had notes reads and writes as before. */
+  notes?: StepNotes;
+  nfrValues?: NfrValues;
 }
 
 export type ReqdocRead = {
@@ -64,7 +75,9 @@ export const isReqdocEmpty = (s: ReqdocState): boolean =>
   Object.keys(s.registry.issued).length === 0 &&
   Object.keys(s.registry.next).length === 0 &&
   Object.keys(s.sections).length === 0 &&
-  Object.keys(s.meta).length === 0;
+  Object.keys(s.meta).length === 0 &&
+  Object.keys(s.notes ?? {}).length === 0 &&
+  Object.keys(s.nfrValues ?? {}).length === 0;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_REQDOC_TEXT_CHARS;
@@ -108,6 +121,30 @@ function metaOf(raw: unknown): StoredMeta {
   return out;
 }
 
+function notesOf(raw: unknown): StepNotes {
+  const out: StepNotes = {};
+  if (!isObj(raw)) return out;
+  for (const [elementId, fields] of Object.entries(raw)) {
+    if (Object.keys(out).length >= MAX_REQDOC_NOTE_ELEMENTS) break;
+    if (!isObj(fields) || elementId.length > MAX_META_CHARS) continue;
+    const kept: Partial<Record<NoteField, string>> = {};
+    for (const field of ALL_NOTE_FIELDS) {
+      const v = fields[field];
+      if (text(v) && v.trim()) kept[field] = v;
+    }
+    if (Object.keys(kept).length > 0) out[elementId] = kept;
+  }
+  return out;
+}
+
+function nfrValuesOf(raw: unknown): NfrValues {
+  const out: NfrValues = {};
+  if (!isObj(raw)) return out;
+  for (const [key, v] of Object.entries(raw))
+    if (key.startsWith('nfr:') && key.length <= MAX_META_CHARS && text(v) && v.trim()) out[key] = v;
+  return out;
+}
+
 /**
  * The members of a stored record or of a backup member, checked field by field. Unknown section ids,
  * malformed entries and over-long texts are dropped; the registry is read defensively. Never throws.
@@ -120,7 +157,15 @@ export function reqdocFromParts(raw: unknown): ReqdocState {
       const section = sectionOf(raw.sections[id]);
       if (section) sections[id] = section;
     }
-  return { registry: parseRegistry(raw.registry), sections, meta: metaOf(raw.meta) };
+  const notes = notesOf(raw.notes);
+  const nfrValues = nfrValuesOf(raw.nfrValues);
+  return {
+    registry: parseRegistry(raw.registry),
+    sections,
+    meta: metaOf(raw.meta),
+    ...(Object.keys(notes).length > 0 ? { notes } : {}),
+    ...(Object.keys(nfrValues).length > 0 ? { nfrValues } : {}),
+  };
 }
 
 export function readReqdocRecord(port: StoragePort, scopedKey: string): ReqdocRead {
@@ -145,6 +190,10 @@ export function serializeReqdocRecord(state: ReqdocState, savedAt: string): stri
     registry: state.registry,
     sections: state.sections,
     meta: state.meta,
+    ...(state.notes && Object.keys(state.notes).length > 0 ? { notes: state.notes } : {}),
+    ...(state.nfrValues && Object.keys(state.nfrValues).length > 0
+      ? { nfrValues: state.nfrValues }
+      : {}),
   });
 }
 
