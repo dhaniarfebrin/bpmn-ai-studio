@@ -2,6 +2,7 @@ import { readLink } from '../../dmn/decisionLink';
 import type { DmnProjection, ProjectedDecision } from '../../dmn/dmnProject';
 import { PLACEHOLDER } from '../../enginePlaceholders';
 import { graphTarget } from '../../graphTarget';
+import { isSequenceFlow } from '../../graphTopology';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '../../richGraphSchema';
 import { assignIds, type IdRegistry } from '../ids';
 import type { DocItem, DocLang } from '../model';
@@ -61,7 +62,6 @@ const PLACEHOLDER_CONDITIONS = new Set<string>([
 ]);
 
 const clean = (text: string | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
-const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
 /** A condition the app filled in so an engine diagram can deploy is not a condition the process states. */
 const realCondition = (condition: string | undefined) => {
   const c = clean(condition);
@@ -113,7 +113,7 @@ export function deriveRules({
   const els = new Map<string, RichGraphElement>(graph.elements.map((e) => [e.id, e]));
   const out = new Map<string, RichGraphFlow[]>();
   for (const f of graph.flows) {
-    if (!isSequence(f) || !els.has(f.from) || !els.has(f.to)) continue;
+    if (!isSequenceFlow(f) || !els.has(f.from) || !els.has(f.to)) continue;
     (out.get(f.from) ?? out.set(f.from, []).get(f.from)!).push(f);
   }
   const ordered = flowOrder(graph, out).map((id) => els.get(id)!);
