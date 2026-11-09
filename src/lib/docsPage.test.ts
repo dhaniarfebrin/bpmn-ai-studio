@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -39,5 +39,26 @@ describe('public/docs/index.html', () => {
     const names = [...html.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map((m) => m[1]);
     expect(names.length).toBeGreaterThan(0);
     for (const n of names) expect(values.has(n), n).toBe(true);
+  });
+
+  it('has images that exist, are described, sized, lazy and small', () => {
+    const imgs = [...html.matchAll(/<img\s[^>]*>/g)].map((m) => m[0]);
+    expect(imgs.length).toBeGreaterThan(0);
+    for (const tag of imgs) {
+      const src = /\ssrc="([^"]+)"/.exec(tag)?.[1] ?? '';
+      const file = resolve(root, 'public', src.replace(/^\//, ''));
+      expect(existsSync(file), src).toBe(true);
+      expect(statSync(file).size, src).toBeLessThanOrEqual(150 * 1024);
+      expect(/\salt="[^"]+"/.test(tag), `alt ${src}`).toBe(true);
+      expect(/\swidth="\d+"/.test(tag), `width ${src}`).toBe(true);
+      expect(/\sheight="\d+"/.test(tag), `height ${src}`).toBe(true);
+      expect(tag, `lazy ${src}`).toContain('loading="lazy"');
+    }
+  });
+
+  it('loads no asset from a third party', () => {
+    const urls = [...html.matchAll(/<(?:img|link)\s[^>]*?(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+    // Only the canonical link may point to the production origin.
+    for (const u of urls.filter((x) => x !== 'https://bpmn-ai-studio.pages.dev/docs/')) expect(u, u).toMatch(/^\//);
   });
 });
