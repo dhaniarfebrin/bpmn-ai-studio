@@ -92,6 +92,31 @@ export const TEXT_EN = {
   'trace.type': 'Type',
   'trace.lane': 'Lane',
   'trace.elementId': 'Element id',
+
+  // Spec pack (README.md, AGENTS.snippet.md, open-questions.md, .feature files)
+  'pack.readme.title': 'Spec pack: {title}',
+  'pack.readme.intro':
+    'This pack describes one business process for a developer or a coding agent. It is generated from the process diagram, its forms and its decisions. Read the steps in order, one file at a time.',
+  'pack.readme.legend':
+    'Legend: an item marked `[?]` is not decided yet. Do not implement it and do not guess it: ask, or add the question to `open-questions.md`.',
+  'pack.readme.files': 'Files',
+  'pack.file.steps': 'one file per step of the process, in reading order',
+  'pack.file.spec': 'the whole requirements document as data (`schemaVersion` 1)',
+  'pack.file.bpmn': 'the process, with the forms and decisions linked',
+  'pack.file.forms': 'the forms of the user tasks',
+  'pack.file.acceptance': 'the acceptance criteria as Gherkin scenarios',
+  'pack.file.questions': 'what is still open',
+  'pack.file.agents': 'text to paste into AGENTS.md or CLAUDE.md',
+  'pack.readme.steps': 'Steps in reading order',
+  'pack.agents.title': 'Process specification',
+  'pack.agents.read': 'Read `steps/` first, one file at a time, in order. The files in `acceptance/` hold the acceptance criteria.',
+  'pack.agents.confirm': 'Never implement an item marked `[?]`: it is not decided. Ask the owner, or append the question to `open-questions.md`.',
+  'pack.agents.ids': 'Cite the requirement ids (`FR-01`, `AC-02`) in tests and commit messages. Every id in `steps/` exists in `spec.json`.',
+  'pack.questions.none': 'No open questions.',
+  'pack.feature.title': 'Feature: {title}',
+  'pack.feature.scenario': 'Scenario: {id}',
+  'pack.feature.confirm': '[?] This path is to confirm: it has no end event.',
+  'pack.general': 'general',
 } as const;
 
 export type TextKey = keyof typeof TEXT_EN;

@@ -90,4 +90,29 @@ export const TEXT_ID: Record<TextKey, string> = {
   'trace.type': 'Tipe',
   'trace.lane': 'Lane',
   'trace.elementId': 'ID elemen',
+
+  // Spec pack (README.md, AGENTS.snippet.md, open-questions.md, .feature files)
+  'pack.readme.title': 'Paket spesifikasi: {title}',
+  'pack.readme.intro':
+    'Paket ini menjelaskan satu proses bisnis untuk developer atau coding agent. Isinya dibuat dari diagram proses, form, dan keputusannya. Baca langkahnya berurutan, satu berkas satu kali.',
+  'pack.readme.legend':
+    'Keterangan: butir bertanda `[?]` belum diputuskan. Jangan diimplementasikan dan jangan ditebak: tanyakan, atau tambahkan pertanyaannya ke `open-questions.md`.',
+  'pack.readme.files': 'Berkas',
+  'pack.file.steps': 'satu berkas untuk tiap langkah proses, urut dibaca',
+  'pack.file.spec': 'seluruh dokumen kebutuhan sebagai data (`schemaVersion` 1)',
+  'pack.file.bpmn': 'prosesnya, dengan form dan keputusan yang sudah terhubung',
+  'pack.file.forms': 'form untuk user task',
+  'pack.file.acceptance': 'kriteria penerimaan sebagai skenario Gherkin',
+  'pack.file.questions': 'hal yang masih terbuka',
+  'pack.file.agents': 'teks untuk ditempel ke AGENTS.md atau CLAUDE.md',
+  'pack.readme.steps': 'Langkah menurut urutan baca',
+  'pack.agents.title': 'Spesifikasi proses',
+  'pack.agents.read': 'Baca `steps/` lebih dulu, satu berkas satu kali, berurutan. Berkas di `acceptance/` berisi kriteria penerimaan.',
+  'pack.agents.confirm': 'Jangan implementasikan butir bertanda `[?]`: belum diputuskan. Tanyakan ke pemilik, atau tambahkan pertanyaannya ke `open-questions.md`.',
+  'pack.agents.ids': 'Sebut id kebutuhan (`FR-01`, `AC-02`) di tes dan pesan commit. Setiap id di `steps/` ada di `spec.json`.',
+  'pack.questions.none': 'Tidak ada pertanyaan terbuka.',
+  'pack.feature.title': 'Fitur: {title}',
+  'pack.feature.scenario': 'Skenario: {id}',
+  'pack.feature.confirm': '[?] Jalur ini perlu dikonfirmasi: tidak punya event akhir.',
+  'pack.general': 'umum',
 };

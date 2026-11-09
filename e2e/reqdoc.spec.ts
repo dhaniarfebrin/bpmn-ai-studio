@@ -360,6 +360,34 @@ test('the Word download is a real .docx with the title, the sections, a table an
   expect(xml).toContain('<w:drawing>');
 });
 
+test('the spec pack is a zip with the steps, the process, the forms and the scenarios', async ({
+  page,
+}) => {
+  await openLeaveRequest(page);
+  await applyForms(page);
+  await openDoc(page);
+  await expect(page.getByTestId('rd-specpack')).toBeDisabled();
+  await page.getByTestId('rd-template-srs').click();
+
+  const pending = page.waitForEvent('download');
+  await page.getByTestId('rd-specpack').click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toMatch(/-spec\.zip$/);
+  const files = unzipSync(new Uint8Array(await readFile((await file.path()) as string)));
+  const names = Object.keys(files);
+  for (const fixed of ['README.md', 'AGENTS.snippet.md', 'spec.json', 'process.bpmn', 'open-questions.md'])
+    expect(names).toContain(fixed);
+  expect(names.some((n) => /^acceptance\/.+\.feature$/.test(n))).toBe(true);
+  expect(names.some((n) => /^forms\/.+\.form$/.test(n))).toBe(true);
+  const steps = names.filter((n) => /^steps\/\d{2,}-.+\.md$/.test(n));
+  expect(steps.length).toBeGreaterThan(3);
+  const userTask = steps.find((n) => strFromU8(files[n]).includes('type: "user task"'));
+  expect(userTask).toBeTruthy();
+  expect(strFromU8(files[userTask as string])).toMatch(/^---\nelement: ".+"\n/);
+  expect(JSON.parse(strFromU8(files['spec.json'])).schemaVersion).toBe(1);
+  expect(strFromU8(files['process.bpmn'])).toContain('<bpmn:definitions');
+});
+
 test('print shows only the document, and no part of the app', async ({ page }) => {
   await openLeaveRequest(page);
   await openDoc(page);

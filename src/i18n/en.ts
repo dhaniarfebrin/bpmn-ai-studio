@@ -1315,6 +1315,8 @@ export const en = {
   'reqdoc.docx.title': 'Download as Word (.docx)',
   'reqdoc.markdown': 'Markdown',
   'reqdoc.markdown.title': 'Download as Markdown (.md)',
+  'reqdoc.specpack': 'Spec pack',
+  'reqdoc.specpack.title': 'Download the spec pack for developers and coding agents (.zip, SRS only)',
   'reqdoc.exporting': 'Preparing…',
   'reqdoc.export.failed': 'The file could not be made.',
   'reqdoc.fields': 'Document',

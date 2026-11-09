@@ -1330,6 +1330,8 @@ export const id: Record<keyof typeof en, string> = {
   'reqdoc.docx.title': 'Unduh sebagai Word (.docx)',
   'reqdoc.markdown': 'Markdown',
   'reqdoc.markdown.title': 'Unduh sebagai Markdown (.md)',
+  'reqdoc.specpack': 'Paket spesifikasi',
+  'reqdoc.specpack.title': 'Unduh paket spesifikasi untuk developer dan coding agent (.zip, hanya SRS)',
   'reqdoc.exporting': 'Menyiapkan…',
   'reqdoc.export.failed': 'Berkas tidak bisa dibuat.',
   'reqdoc.fields': 'Dokumen',

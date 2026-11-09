@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  FileArchive,
   FileDown,
   FileText,
   Loader2,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useModelSelection } from '@/features/chat/hooks/useModelSelection';
+import { graphTarget } from '@/lib/graphTarget';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useFormsStore } from '@/features/forms/formsStore';
 import { build } from '@/lib/reqdoc/build';
@@ -38,7 +40,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 import { readDiagramSvg } from './diagramSvg';
 import { ReqDocPaper, type AiActions, type SectionActions } from './ReqDocPaper';
-import { downloadDocx, downloadMarkdown } from './reqdocExport';
+import { downloadDocx, downloadMarkdown, downloadSpecPack } from './reqdocExport';
 import { cancelAi, discardAi, writeAi } from './reqdocAi';
 import { assembleInput } from './reqdocInput';
 import { useReqdocStore, type AiState } from './reqdocStore';
@@ -289,6 +291,21 @@ export default function ReqDocWorkspace() {
     }
   };
 
+  const exportPack = async () => {
+    if (!doc || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const modeler = getModeler();
+      if (!modeler) throw new Error('The diagram is not open.');
+      await downloadSpecPack(doc, modeler, graphTarget(graph));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const goTo = (id: SectionId) =>
     paperRef.current
       ?.querySelector(`[data-section="${id}"]`)
@@ -416,6 +433,17 @@ export default function ReqDocWorkspace() {
           >
             <FileDown size={16} strokeWidth={1.75} />
             <span className="rd-label">{t('reqdoc.markdown')}</span>
+          </button>
+          <button
+            type="button"
+            className="fl-btn"
+            disabled={!doc || busy || template !== 'srs'}
+            title={t('reqdoc.specpack.title')}
+            data-testid="rd-specpack"
+            onClick={() => void exportPack()}
+          >
+            <FileArchive size={16} strokeWidth={1.75} />
+            <span className="rd-label">{t('reqdoc.specpack')}</span>
           </button>
         </Pill>
         <button

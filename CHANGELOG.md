@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Spec pack for developers and coding agents.** In the SRS, "Spec pack" downloads a .zip: the process step by step (`steps/`), the diagram, the forms, the acceptance criteria as Gherkin, the open questions and a snippet for AGENTS.md. An item still to confirm stays marked `[?]` and the snippet tells the agent not to build it.
+
 ### Changed
 
 - **The SRS reads the process step by step.** Each step has a card in order: a user task shows its form and field table, a gateway its rule, a task with an error path its exception, and the acceptance criteria sit at the decision they test. Requirement numbers are unchanged; the PRD is the same. Preview, PDF, Word and Markdown all use it.

@@ -91,7 +91,7 @@ function itemList(section: { id?: string; items: DocItem[]; tables?: DocTable[] 
 }
 
 /** One card of the journey: a heading by depth, a key/value list, its lines and tables, the ways on. */
-function stepLines(step: DocStep, t: Record<TextKey, string>): string[] {
+export function stepLines(step: DocStep, t: Record<TextKey, string>): string[] {
   const hashes = '#'.repeat(Math.min(3 + step.depth, 6));
   const title = step.elementId
     ? `${step.number}. ${escapeMarkdown(step.title)}`
