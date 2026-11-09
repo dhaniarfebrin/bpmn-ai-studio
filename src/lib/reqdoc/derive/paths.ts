@@ -1,5 +1,6 @@
 import { oneLine } from '@/lib/forms/formContext';
 import { ARTIFACT_TYPES } from '@/lib/graphSchema';
+import { ALL_GATEWAYS, isSequenceFlow } from '@/lib/graphTopology';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '@/lib/richGraphSchema';
 import { assignIds, type IdRegistry } from '../ids';
 import type { DocItem, DocLang } from '../model';
@@ -49,16 +50,8 @@ interface Walk {
   parallel: boolean;
 }
 
-const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
-const GATEWAYS = new Set([
-  'bpmn:ExclusiveGateway',
-  'bpmn:InclusiveGateway',
-  'bpmn:ComplexGateway',
-  'bpmn:ParallelGateway',
-  'bpmn:EventBasedGateway',
-]);
 /** Elements that are not a step of the path on their own. */
-const NOT_A_STEP = new Set(['bpmn:StartEvent', 'bpmn:EndEvent', 'bpmn:BoundaryEvent', ...GATEWAYS]);
+const NOT_A_STEP = new Set(['bpmn:StartEvent', 'bpmn:EndEvent', 'bpmn:BoundaryEvent', ...ALL_GATEWAYS]);
 
 /**
  * Acceptance criteria from the sequence flows: every start-to-end path, bounded. An exclusive,
@@ -82,7 +75,7 @@ export function derivePaths(graph: RichGraph, lang: DocLang, registry: IdRegistr
   for (const f of graph.flows) {
     const from = els.get(f.from);
     const to = els.get(f.to);
-    if (!isSequence(f) || !from || !to || !inScope(from) || !inScope(to)) continue;
+    if (!isSequenceFlow(f) || !from || !to || !inScope(from) || !inScope(to)) continue;
     (out.get(f.from) ?? out.set(f.from, []).get(f.from)!).push(f);
     (into.get(f.to) ?? into.set(f.to, []).get(f.to)!).push(f);
   }
@@ -188,7 +181,7 @@ export function derivePaths(graph: RichGraph, lang: DocLang, registry: IdRegistr
       const decides =
         el.type === 'bpmn:ParallelGateway'
           ? false
-          : GATEWAYS.has(el.type) || flows.some((f) => f.condition || f.label);
+          : ALL_GATEWAYS.has(el.type) || flows.some((f) => f.condition || f.label);
       if (!decides) {
         w.parallel = true;
         for (const f of flows) w.queue.push(f.to);
