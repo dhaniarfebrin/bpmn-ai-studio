@@ -12,6 +12,9 @@ describe('formSignals', () => {
     'buat formulir untuk Ajukan cuti',
     'tambah isian alasan',
     'hapus kolom telepon',
+    'tolong bikinin formnya dong buat yang isi pengajuan cuti, ada nama sama tanggal',
+    'tambahin isiannya ya',
+    'formulirnya diganti',
   ])('hits on a form term: %s', (prompt) => {
     const signals = formSignals(prompt, off);
     expect(signals.formTerm).toBe(true);

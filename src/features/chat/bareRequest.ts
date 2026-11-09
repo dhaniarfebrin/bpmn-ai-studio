@@ -14,6 +14,7 @@ export function isBareRequest(prompt: string): boolean {
     .toLowerCase()
     .replace(/[^\p{L}\s]/gu, ' ')
     .split(/\s+/)
+    .map((w) => w.replace(/(nya|lah)$/, '')) // "prosesnya", "buatlah"
     .filter(Boolean);
   if (words.length === 0 || words.length > MAX_WORDS) return false;
   const rest = words.filter((w) => !CORE.has(w) && !FILLER.has(w));

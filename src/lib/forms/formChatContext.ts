@@ -51,7 +51,8 @@ export interface FormsBlockInput {
   prompt: string;
 }
 
-export const FORM_RE = /\b(forms?|formulir|fields?|isian|kolom)\b/i;
+// "-nya" is how people write it casually: "formnya", "isiannya".
+export const FORM_RE = /\b(forms?|formulir|fields?|isian|kolom)(?:nya)?\b/i;
 const KEYS_RE = /\b(variables?|variabel|keys?|kunci)\b/i;
 
 const MAX_SUMMARY_TASKS = 40;
