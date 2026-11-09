@@ -416,6 +416,419 @@ Confirmed: (1) replace the layout, (2) step notes in the sidecar, (3) Phase A fi
 - A document of 50 steps becomes long; compact cards and the omit-empty rule are part of Phase A, not polish.
 - More fields invite filling gaps with plausible guesses. Keep `[?]` and the number guard; AI output never applies on its own.
 
+## Priority: working with AI (highest, before every candidate below)
+
+Decided 2026-11-10 by the owner: the product is agentic, so the chat must reliably tell "change the diagram" from "answer, review, analyse or advise". This comes before every candidate in the sections below.
+
+- Found 2026-11-10: advice, review and analysis requests without a question word ("kasih saran perbaikan", "review diagram ini", "analisa bottleneck", "rangkum proses ini", "suggest improvements") skip the intent classifier and go to the edit path; "apakah" is not read as a question; a failed classifier edits; the edit call cannot say "this is not a change"; general BPMN questions without "?" on an empty canvas may be drawn; no test covers any of it.
+- Fix, in order: (1) the question shape covers advice, review and analysis words, and the classifier decides; (2) a failed classifier answers; (3) the edit call may reply `{"talk": true}`; (4) empty-canvas "what is" questions; (5) a routing test table and a live intent eval; (6) answers end with up to three suggestions the user applies with one click (the base for P6 "Fix with AI" and the F3 accept action).
+- Rule: a wrong "talk" costs one retry; a wrong "modify" changes the diagram. When unsure, answer.
+- Every new chat capability in the candidates below adds its prompts to the intent eval of step (5).
+
+## Agentic design (candidates)
+
+Proposed 2026-11-10 from a market and research scan of "agentic BPMN". Status: candidates only. Nothing here is planned or built, and nothing here is part of the alpha scope.
+
+### How to read this section (for agents and models)
+
+- Each candidate below has the same fields: Goal, Build, Starting points, Depends on, Done when, Do not, Model fit. "Model fit" uses the levels and rules of "Model fit (all candidates)" at the end of the candidate sections.
+- "Starting points" are files that exist today. They show where similar code lives. Open them before you write code; if one has moved, search for the named function or type.
+- Before you build any candidate, run the `plan-task` skill and wait for the owner's OK. F1 changes the RichGraph shape, so it always needs a plan.
+- Build one candidate per task. Respect the "Depends on" field: do not start a candidate before the ones it depends on exist.
+- The Guardrails at the top of this file apply to every candidate: no server, the model never owns coordinates, every fallback is logged.
+
+### Words used in this section
+
+- **AI step**: a task in the diagram that an AI agent performs, not a person or a plain system.
+- **Autonomy level**: how much an AI step may do on its own. Exactly three values: `suggests` (a person decides), `acts-after-approval` (a person approves first), `acts-alone` (no person in the loop).
+- **Tool**: an action an AI step is allowed to take, such as "look up the employee" or "send an email".
+- **Escalation**: handing the case to a person when the AI is unsure or a rule says stop.
+- **Irreversible action**: a step whose effect cannot be undone by the process, such as a payment, a sent email or a deleted record.
+- **Ad-hoc sub-process**: a BPMN sub-process whose inner tasks have no fixed order. Camunda 8.8+ uses it as the agent's toolbox: each inner task is one tool.
+
+### Why this matters
+
+- "Agentic BPMN" means using BPMN to set the limits of AI agents inside a process: where an agent may act, which tools it may use, and when a person must approve.
+- Products that *run* agents already exist: Camunda 8.8+ (AI Agent connector on an ad-hoc sub-process), UiPath Maestro, SAP Signavio with Joule.
+- The step before the build is not served well: a business person deciding which steps an AI may take, with what authority and which human checks. This app works at that step. It also serves the Brief's goal: a lay stakeholder reads the flow and spots what does not match ("here the AI decides alone").
+- Camunda's own BPMN Copilot (8.9 docs) is SaaS only, does not support pools, lanes or collaborations, overwrites the diagram when it generates, and does not officially support editing diagrams it did not create. This app already supports all four. Camunda's `/new-agent` agent generator is a command-line skill for developers, not for business users.
+
+### Owner direction (2026-11-10)
+
+- Feature quality comes first: make each candidate complete and polished before collecting user feedback on it. Demand is not validated yet, and that is the owner's choice.
+- "Polished" means: it works in English and Indonesian, it has a mock-LLM path so it can be shown without a key, it shows up in the video walkthrough and the requirements document where it applies, and it has the tests named in "Done when".
+
+### F1. AI agent as an actor
+
+- **Goal:** a reader sees at a glance which steps an AI performs and how much it may do alone.
+- **Build:**
+  1. Add an optional performer kind to a task: `person`, `system` or `ai`.
+  2. Add an optional autonomy level for `ai` tasks: `suggests`, `acts-after-approval` or `acts-alone` (see "Words used").
+  3. Show a small robot marker on AI tasks on the canvas, and the autonomy level in the reply text and the Properties panel.
+  4. The chat can set both values ("let the AI pre-check the documents, HR approves").
+  5. Save both values in the `.bpmn` file under the app's own `studio:` extension namespace, so the file stays valid BPMN. Also write one plain sentence into the task's `documentation` (for example "Performed by an AI agent; acts after approval.") so tools that drop unknown attributes still keep the meaning.
+- **Starting points:** `src/lib/richGraphSchema.ts` (the `ElementAttributes` object holds per-task fields such as `assignee` and `system`); `src/lib/dmn/dmnEmbed.ts` (an existing use of the `studio:` namespace); `src/lib/bpmnDecorate.ts` (canvas decoration).
+- **Depends on:** nothing.
+- **Done when:** a test fixture (the leave-request template plus an "AI pre-checks the documents" step) survives export and import with both values intact, and a chat request sets them.
+- **Do not:** change the BPMN task type (an AI task stays a normal task or service task); invent a new BPMN element; let the model write the `studio:` XML directly.
+- **Model fit:** C1. The chat sets the performer kind and autonomy level through the normal edit path; code writes the `studio:` XML. Flash in edit mode is enough. Add one English and one Indonesian eval case that set both values.
+
+### F2. Agent checks
+
+- **Goal:** warn about unsafe AI placement while the diagram is being designed.
+- **Build:** a list of deterministic checks (plain code, no model call), shown next to Engine checks with the same Show button. Each check produces one warning:
+  1. An AI step is followed by an irreversible action with no person reviewing in between.
+  2. An AI step has no escalation or exception path (no boundary event, no "unsure" branch).
+  3. An ad-hoc sub-process contains no task (an agent with no tools).
+  4. A tool task inside an ad-hoc sub-process has an empty `documentation` field. (Camunda uses this field as the tool description the AI reads.)
+  5. A person approves an AI result but the approval task has no form and no input data to judge from.
+- **Starting points:** `src/lib/engineLint/engineLint.ts` (the `EngineIssue` shape and the "never blocks anything" rule); `src/features/bpmn/EngineIssues.tsx` (the list UI). Agent checks must also run when the engine is None, so put them in their own module (for example `src/lib/agentChecks/`), not inside the Camunda rule set.
+- **Depends on:** F1 (checks 1, 2 and 5 need the performer kind). Checks 3 and 4 can ship without F1.
+- **Done when:** one small `.bpmn` fixture per check exists, and a test shows each fixture produces exactly its expected warning and the clean fixture produces none.
+- **Do not:** block export or save; call a model; mark anything as a legal or compliance failure.
+- **Model fit:** C0. No model call.
+
+### F3. "Where could AI help?"
+
+- **Goal:** help a business person decide which steps to automate, before anyone builds anything.
+- **Build:** a read-only question the user can ask in chat. The answer rates every task with one of three labels and a one-line reason:
+  - `rule-based`: fixed rules decide; better as a decision table (DMN).
+  - `ai-candidate`: needs judgment on unstructured input such as documents or free text.
+  - `keep-human`: needs accountability or a signature; stays with a person.
+  Each label also gets a risk note. The ratings show as an overlay on the canvas. The user accepts or rejects each suggestion. An accepted `ai-candidate` sets F1's performer kind to `ai`.
+- **Starting points:** `src/lib/routing/routeRequest.ts` (how a question is told apart from an edit); `src/features/chat/submit/runModel.ts` (where a read-only question is answered).
+- **Depends on:** F1 for the accept action. The read-only answer alone needs nothing.
+- **Done when:** live eval cases on two templates exist with the expected label per task, and the overlay can be cleared.
+- **Do not:** change the diagram without the user accepting; present the ratings as facts.
+- **Model fit:** C2. Use MF1 (analysis profile), MF2 (digest in, labels out) and MF3 (batches). Code adds hints per step to the digest: has a form, has free-text or file fields, linked decision, lane, irreversible verb. The model returns only `{id, label, reason, risk}` per step. MF6 eval cases come before the overlay UI.
+
+### F4. Agent card
+
+- **Goal:** write down an AI step's authority, which today exists only in people's heads.
+- **Build:** a tab for each AI step, placed like the Form tab. Fields:
+  - Goal (one sentence).
+  - Inputs and outputs (data names).
+  - Allowed tools (a list).
+  - Rules, each of exactly one kind: `handle` (the AI does it), `escalate` (stop and hand over to a person), `never` (the AI must not do it).
+  - Escalation triggers (when to hand over).
+  The chat can create and edit the card, using the same draft-then-Apply flow as forms.
+- **Starting points:** `src/features/forms/FormTab.tsx` and `src/features/forms/FormWorkspace.tsx` (tab and workspace pattern).
+- **Depends on:** F1.
+- **Done when:** a schema test covers the card, and one chat-edit eval case passes.
+- **Do not:** generate runtime prompts here (that is F8); require every field.
+- **Model fit:** C1, one call per AI step. Code fills every field it can derive (tools from connected service tasks, inputs from form fields, escalation from the gateway after the step); the model drafts only the purpose and instruction text. Edit mode.
+
+### F5. Oversight plan in the requirements document
+
+- **Goal:** give a risk or compliance reviewer a readable summary of where people stay in control.
+- **Build:** a new section in the requirements document: one table row per AI step with these columns: step, autonomy level, who reviews, how to override or stop, what is recorded. The framing follows the human-oversight ideas of EU AI Act Article 14.
+- **Starting points:** `src/lib/reqdoc/build.ts`, `src/lib/reqdoc/compose.ts`, `src/lib/reqdoc/templates/`.
+- **Depends on:** F4 (the card supplies the reviewer and the rules).
+- **Done when:** a golden Markdown snapshot exists for a diagram with two AI steps.
+- **Do not:** claim the document makes anyone compliant with any law.
+- **Model fit:** C0 for the oversight table (derived from F1 and F4). The optional narrative uses the existing Write with AI path (C1).
+
+### F6. AI scenes in the video walkthrough
+
+- **Goal:** the strongest demo for a stakeholder: they watch where the AI works and where a person steps in.
+- **Build:** AI steps get their own marker and caption (for example "AI checks the documents, HR approves"). Add one what-if scenario: "AI is unsure → escalate to a person".
+- **Starting points:** `src/lib/video/storyboard.ts`, `src/lib/video/scenarios.ts`, `src/lib/video/notation.ts`. Text goes through the `tr` argument (see the video convention in NOTES.md).
+- **Depends on:** F1; the escalation scenario also needs F4.
+- **Done when:** a storyboard test on the F1 fixture shows the marker and the caption.
+- **Do not:** add new render dependencies.
+- **Model fit:** C0. Narration keeps the existing video narration path (`src/lib/video/narration.ts`, C1, unchanged).
+
+### F7. Camunda 8.8+ AI Agent export
+
+- **Goal:** technical users get a deployable agent skeleton, also in diagrams with pools and in imported diagrams.
+- **Build:** when the engine is Camunda 8.8 or later, export an AI step that has tools as:
+  - an ad-hoc sub-process with the AI Agent Sub-process connector template;
+  - one inner task per tool, where the task id is the tool name and the task `documentation` is the tool description;
+  - tool inputs as FEEL `fromAi(toolCall.<name>, "<description>")` expressions;
+  - each escalation rule as a user task tool inside the sub-process.
+- **Starting points:** `src/lib/enginePlaceholders.ts`, `src/lib/engineTarget.ts`, `scripts/smoke/README.md` (Docker smoke on 8.8.5). Camunda docs: "Add tools to an AI agent".
+- **Depends on:** F1, F4, and the item "Element templates and connectors" (Parked after the technical Properties panel round, item 5). Move that item up when F7 is chosen.
+- **Done when:** the exported file deploys and starts on Camunda 8.8.5 in the Docker smoke.
+- **Do not:** store or ask for LLM provider keys for Camunda; target Camunda 7 (it has no AI Agent connector).
+- **Model fit:** C0. A missing tool description is an engine check, not something the model writes silently; an optional "Draft description" button is C1.
+
+### F8. Agent handoff pack
+
+- **Goal:** a developer or coding agent builds and tests the AI step without asking the analyst again.
+- **Build:** extend the spec pack (Phase C of "Requirements document round 2" above). For each AI step, add:
+  - a draft `SKILL.md` or system prompt written from the agent card;
+  - a JSON schema of its tools;
+  - its rules as a guardrail list (handle / escalate / never);
+  - test scenarios taken from the video scenario walker: the main path, each what-if and each exception.
+  Reusing the walker's paths as test scenarios is the part no other tool offers.
+- **Starting points:** `src/lib/reqdoc/specPack.ts`, `src/lib/video/trace.ts` (`pickBranch`), `src/lib/video/scenarios.ts`.
+- **Depends on:** F4.
+- **Done when:** a spec pack snapshot exists for the F1 fixture.
+- **Do not:** call a model to write the test scenarios; they come from the walker.
+- **Model fit:** C0 for packaging, tool schemas and test scenarios. The draft `SKILL.md` is C1 per AI step, and its input is the F4 card, not the diagram.
+
+### F9. Organisation rules
+
+- **Goal:** one policy applies to every process, for example "an AI never approves a payment above X".
+- **Build:** rules stored once (in the Brain's long-term memory, see Phase C of docs/AGENT-ARCHITECTURE.md) and checked by F2 on every diagram.
+- **Starting points:** docs/AGENT-ARCHITECTURE.md (Phase C, Brain); `src/lib/agentChecks/` from F2.
+- **Depends on:** F2 and milestone M4.
+- **Done when:** a rule-check test over two diagrams passes.
+- **Do not:** build this before M4.
+- **Model fit:** C0 in version one: only structured rules (who, action, condition, for example `ai` + `approve payment` + `amount > X`), checked by code. Free-text rules would be C2 and are out of version one.
+
+### T. Agentic templates
+
+- **Goal:** show the pattern without an API key.
+- **Build:** one or two process templates, for example "AI document check with HR escalation".
+- **Starting points:** `src/features/chat/templates/index.ts`.
+- **Depends on:** F1, so the template can carry the AI marker.
+- **Done when:** the template opens without a key and passes the existing template tests.
+- **Do not:** add more than two before the M2 template gallery decision.
+- **Model fit:** C0 at runtime. Authoring may use a cheap bulk model offline; the template tests are the check.
+
+### Order
+
+F1, F2, T → F3 → F4, F6 → F5, F8 → F7 (after element templates) → F9.
+
+### Not adopted, with reason
+
+- **Notations from research papers** (an "AgenticLane" with trust scores, voting or debate gateways, letter codes inside shapes): they are not standard BPMN, no engine runs them, and they confuse lay readers. Only the idea of a human review loop is kept, as a template.
+- **Running agents, process mining, an MCP runtime:** they need a server, which the Guardrails forbid. Engines run agents; this app designs them.
+- **Several agents in one diagram** before single AI steps work well: see rabbit hole 1 in docs/AGENT-ARCHITECTURE.md.
+
+### Risks
+
+- Demand is not validated yet; the owner chose to build polished features first (see Owner direction).
+- Most sources are vendor material. Describe F2 and F5 as clarity of authority and oversight, never as regulatory compliance.
+- Other tools (for example Signavio) may drop custom extension attributes. F1 writes the `documentation` sentence as a fallback and needs a round-trip test.
+
+### Sources
+
+[Camunda AI agents](https://docs.camunda.io/docs/components/agentic-orchestration/ai-agents/), [Add tools to an AI agent](https://docs.camunda.io/docs/components/agentic-orchestration/add-tool-to-ai-agent/), [BPMN Copilot](https://docs.camunda.io/docs/components/early-access/alpha/bpmn-copilot/), [Build with AI](https://docs.camunda.io/docs/guides/build-with-ai/overview/), [UiPath Maestro](https://docs.uipath.com/maestro/automation-cloud/latest/user-guide/value-proposition), [Joule with SAP Signavio](https://news.sap.com/2026/02/process-conversation-joule-sap-signavio-solutions-generally-available/), [Agentic BPM manifesto](https://www.inf.unibz.it/~calvanese/papers-html/IS-2026.html), [A-BPMS (arXiv 2601.18833)](https://arxiv.org/abs/2601.18833v1), [Process constitutions (arXiv 2610.05942)](https://papers.cool/arxiv/2610.05942), [Human-agentic BPMN extension (arXiv 2412.05958)](https://arxiv.org/html/2412.05958v3), [BPMN4CAI (arXiv 2608.27149)](https://arxiv.org/pdf/2608.27149), [PwC on agentic BPM](https://www.pwc.in/blogs/how-agentic-ai-is-reinventing-business-process-management-for-emerging-enterprises.html), [EU AI Act Article 14](https://www.artificialintelligenceact.eu/article/14/), [SOP to agent skills](https://www.trupeer.ai/blog/sop-to-ai-agent-skills).
+
+## Process improvement and sharing (candidates)
+
+Proposed 2026-11-10. Status: candidates only. Nothing here is planned or built, and nothing here is part of the alpha scope. Owner direction: polish features first; demand is not validated yet (same as "Agentic design (candidates)" above).
+
+### How to read this section (for agents and models)
+
+- The rules of "How to read this section" in "Agentic design (candidates)" apply here too: fixed fields per candidate, open the starting points first, run `plan-task` and wait for the owner's OK, one candidate per task, respect "Depends on", follow the Guardrails.
+- "Polished" has the same meaning as in "Owner direction (2026-11-10)" above: English and Indonesian, a mock-LLM path, video and requirements document where it applies, and the tests named in "Done when".
+- Every candidate here works without a server.
+
+### Words used in this section
+
+- **Lead time**: the total time one case takes from start event to end event.
+- **Cost per case**: the sum of the cost of every step one case passes through.
+- **Volume**: how many cases start per month.
+- **Bottleneck**: the step that limits throughput, usually the one where cases wait longest.
+- **As-is / to-be**: the process as it runs today, and the improved process being proposed.
+- **RACI**: for each step, who is Responsible (does it), Accountable (owns the result), Consulted (asked before) and Informed (told after).
+- **SOP**: standard operating procedure, a step-by-step instruction for the people who do the work.
+
+### P1. Time and cost simulation
+
+- **Goal:** turn a diagram into a business case: how long a case takes, what it costs, and where it gets stuck.
+- **Build:**
+  1. Per task, optional inputs: work time, wait time, cost per execution. Per process: volume per month. Per gateway branch: share of cases in percent (default: equal split; the yes-labelled branch rule in `pickBranch` is not used here).
+  2. A deterministic calculation (no model call, no random numbers) of expected lead time, cost per case and monthly cost, weighted by the branch shares.
+  3. A heatmap overlay on the canvas: the step with the largest share of lead time is red. A small results panel lists the top three bottlenecks.
+  4. What-if questions in chat ("what if the manager approval is removed?"): the model proposes the change, the app recalculates on a copy and shows before and after numbers; nothing is applied until the user accepts.
+- **Starting points:** `src/lib/richGraphSchema.ts` (`ElementAttributes.duration` exists today as free text); `src/lib/graphTopology.ts` (shared graph walking); `src/lib/video/trace.ts` and `src/lib/video/scenarios.ts` (how paths through gateways are enumerated).
+- **Depends on:** nothing.
+- **Done when:** unit tests cover a linear process, an exclusive split with shares, a parallel split (lead time is the longest branch, cost is the sum) and a loop with a fixed repeat count; the heatmap clears; a what-if eval case passes.
+- **Do not:** use random (Monte Carlo) simulation in the first version; model resource queues or calendars; present the numbers as measured data (they are estimates from the user's inputs, and the panel says so).
+- **Model fit:** C0 for the calculation. What-if questions are C1 through the normal edit path on a copy.
+
+### P2. As-is vs to-be
+
+- **Goal:** show what an improvement changes, which is the core job of a process analyst.
+- **Build:**
+  1. Mark a diagram version as "as-is" and fork a "to-be" copy from it.
+  2. A compare view: steps added (green), removed (red), changed or moved to another lane (amber), on one canvas or side by side.
+  3. A summary list in plain words ("Approval by the manager is removed; HR now checks documents").
+  4. If P1 data exists in both versions, show the difference in lead time and cost per case.
+  5. The comparison can be exported into the requirements document as a "Changes" section.
+- **Starting points:** `src/lib/graphDiff.ts` (`diffGraphs`); `src/lib/graphSnapshotStorage.ts` (stored versions); `src/lib/workspace.ts` (several diagrams per browser).
+- **Depends on:** nothing. The numbers part depends on P1.
+- **Done when:** a diff test on two template variants lists every added, removed and moved step correctly, and the compare view opens and closes without changing either diagram.
+- **Do not:** merge the two versions automatically; build a full version history UI (only the two marked versions).
+- **Model fit:** C0. The plain-words summary comes from fixed sentence templates per diff kind; no model in version one.
+
+### P3. Meeting notes to diagram
+
+- **Goal:** start from the place processes are actually described: a meeting.
+- **Build:**
+  1. Paste or upload a meeting transcript or notes (`.txt`, `.md`, `.vtt`, `.srt`). Version one is text only.
+  2. The model drafts the diagram and, separately, a list of open questions ("Who approves when the manager is absent?"). The open questions appear in chat as buttons the user can answer or skip.
+  3. Long input is cut at a stated limit with a visible message; never silently truncated.
+  4. Audio upload is a later step, only for providers that offer transcription, and only after the text version works.
+- **Starting points:** `src/features/chat/components/Composer.tsx` (attach control); `src/features/chat/submit/applyImage.ts` (how an attachment becomes a diagram); `src/lib/reqdoc/derive/questions.ts` (open questions in the document).
+- **Depends on:** nothing.
+- **Done when:** a live eval case with one Indonesian and one English transcript passes, and the open questions also land in the requirements document's open questions.
+- **Do not:** store the transcript beyond the session unless the user saves it; send audio anywhere in version one.
+- **Model fit:** C2, the riskiest candidate for a cheap model. Use MF4 (chunk, extract per chunk with the analysis profile, merge and deduplicate in code), then one C1 draft through the normal generate path from the merged step list. Open questions come from the extraction step. Run MF6 evals on two transcripts before building the UI.
+
+### P4. RACI matrix
+
+- **Goal:** give managers and HR a table they already know, built from the diagram.
+- **Build:**
+  1. Derive a first RACI per task: the lane of the task is Responsible; the rest is empty.
+  2. The user fills Accountable, Consulted and Informed in a table, or asks the chat ("HR is always informed").
+  3. Warnings: a task with no Accountable, or with more than one Accountable.
+  4. The matrix appears in the requirements document and exports as CSV.
+- **Starting points:** `src/lib/reqdoc/tables.ts`, `src/lib/reqdoc/build.ts`; `src/lib/reqdoc/reqdocRecord.ts` (where per-step notes are stored today).
+- **Depends on:** nothing.
+- **Done when:** a derive test on a three-lane template and a golden Markdown snapshot exist.
+- **Do not:** add fields to `DocItem` (see the 2026-11-10 convention in NOTES.md: it changes section hashes).
+- **Model fit:** C0 for the derived matrix. Chat fills ("HR is always informed") are C1.
+
+### P5. SOP per role
+
+- **Goal:** a document for the people who do the work, not only for developers.
+- **Build:** export "what do I do" for one chosen lane or role: the steps in order, the form to fill at each step, the decisions that affect the role, when to escalate and to whom. Same export formats as the requirements document (PDF via print, Word, Markdown), English and Indonesian.
+- **Starting points:** `src/lib/reqdoc/templates/` (template pattern, `text.en.ts` / `text.id.ts`); `src/lib/reqdoc/render/docx.ts`, `src/lib/reqdoc/render/markdown.ts`; the journey reading order of the SRS (Requirements document round 2, Phase A).
+- **Depends on:** nothing. Uses P4's RACI when it exists.
+- **Done when:** a golden Markdown snapshot exists for one role of the leave-request template in both languages.
+- **Do not:** include steps of other roles except as one-line hand-over notes ("then HR checks the documents").
+- **Model fit:** C0 in version one (built from the diagram, forms and decisions). Optional wording polish is C1 per role through the Write with AI pattern.
+
+### P6. Process quality score
+
+- **Goal:** a lay user knows whether the diagram is good and how to make it better.
+- **Build:**
+  1. A deterministic score from 0 to 100 (no model call) based on known modeling guidelines (for example the Seven Process Modeling Guidelines, 7PMG): number of elements, unnamed or unclear labels (not verb + object), unlabeled gateway branches, more than one start or end without reason, dead ends, very long paths.
+  2. Each lost point has a plain-language reason and a Show button, like Engine checks.
+  3. A "Fix with AI" button per finding sends a prepared chat request; the user still accepts the change.
+- **Starting points:** `src/lib/semanticValidate/` (structural rules); `src/lib/layoutQuality/` (readability metrics); `src/features/bpmn/EngineIssues.tsx` (list with Show).
+- **Depends on:** nothing.
+- **Done when:** one fixture per rule shows the expected deduction, and all six built-in templates score at least 80 (or the template is fixed).
+- **Do not:** block export; score layout coordinates the model does not own.
+- **Model fit:** C0 for the score. "Fix with AI" is C1 through the normal edit path, one finding per request.
+
+### P7. Read-only share link without a server
+
+- **Goal:** a stakeholder opens a link and sees the diagram, without an account or a file.
+- **Build:**
+  1. Compress the diagram (and optionally its forms and decisions) into the URL fragment (`#...`), which the browser never sends to the host.
+  2. Opening the link shows a read-only view with the walkthrough; "Open a copy" imports it into the visitor's own workspace.
+  3. Above a stated size, say the link is too long and offer the `.bpmn` file instead.
+  4. A clear notice that anyone with the link can read the content.
+- **Starting points:** `fflate` (already a dependency, in `package.json`); `src/lib/workspace.ts` (import path for a workspace); `src/lib/bpmnImport.ts`.
+- **Depends on:** nothing.
+- **Done when:** an e2e test opens a generated link in a fresh context and sees the same diagram; a test proves the size limit message; the CSP still passes the keyless smoke.
+- **Do not:** add a server, a short-link service or analytics; put API keys or settings in the link.
+- **Model fit:** C0. No model call.
+
+### Order
+
+P6, P4 (small, deterministic) → P1 → P2 → P5 → P7 → P3. The owner may reorder; P1 and P2 are the strongest showcase pair.
+
+### Risks
+
+- P1 numbers look precise but are only as good as the user's estimates; the panel must say so.
+- P3 transcripts can hold personal data; the privacy notice must cover it, and nothing is stored by default.
+- P7 links can be forwarded without control; the notice is not optional.
+
+## More product candidates
+
+Proposed 2026-11-10. Status: candidates only. Nothing here is planned or built, and nothing here is part of the alpha scope. The reading rules, the meaning of "polished" and the owner direction from "Agentic design (candidates)" apply here too.
+
+### Words used in this section
+
+- **Process map**: one top-level diagram whose boxes each stand for a whole process with its own detailed diagram.
+- **Call activity**: the BPMN element that calls another process. Here it is the link from a box on the process map to its detailed diagram.
+- **Sign-off**: a stakeholder's recorded "I agree with this version".
+
+### N1. Interview mode
+
+- **Goal:** a lay user who does not know what to type still ends with a diagram.
+- **Build:**
+  1. An "Interview me" choice on the empty start screen and in chat.
+  2. The model asks one question at a time, in a fixed order: who starts the process, what happens first, what happens next, who decides, what happens when the answer is no, how it ends. Each question offers two to four suggested answers as buttons plus free text.
+  3. After each answer the diagram grows by that part, using the normal incremental apply path, so the user sees progress.
+  4. The user can stop at any time ("that is enough") and keep what exists. A question cap (for example 12) ends the interview with a summary.
+- **Starting points:** `src/features/chat/submit/runModel.ts` and `src/features/chat/submit/routeOfOutcome.ts` (existing clarifying questions with buttons); `src/features/chat/conversationContext.ts`; the 2026-11-10 decision on vague prompts in NOTES.md (`isConcreteRequest`).
+- **Depends on:** nothing.
+- **Done when:** a mock-LLM e2e test runs a full interview to a finished diagram, and a live eval case in Indonesian ends with a valid diagram within the question cap.
+- **Do not:** ask more than one question per turn; redraw the whole diagram after each answer.
+- **Model fit:** C1. Code owns the question order and picks the next missing slot; the model only phrases the question with two to four suggestions and turns the answer into an incremental edit. Context per turn: the MF2 digest of the diagram so far plus the last answer, not the whole history. Edit mode.
+
+### N2. Company process map
+
+- **Goal:** move from "one diagram" to a catalogue of an organisation's processes.
+- **Build:**
+  1. A process map diagram whose boxes are call activities, each linked to one diagram in the same workspace.
+  2. Double-click or "Open" on a box opens the linked diagram; a breadcrumb leads back.
+  3. The chat can create the map from the existing diagrams ("make a map of all our HR processes") and can create an empty linked diagram for a new box.
+  4. Export: the map plus every linked diagram as one zip of `.bpmn` files with working `calledElement` references.
+- **Starting points:** `src/lib/workspace.ts` (several diagrams per browser); `src/lib/bpmnImport/nodes.ts` and `src/lib/engineLint/c7Rules.ts` (call activity handling); `src/features/forms/exportFormsZip.ts` (zip export pattern).
+- **Depends on:** nothing.
+- **Done when:** a test exports a map with three linked diagrams and re-imports it with all links intact; the video walkthrough still treats a call activity as one step (known limit, stated in the UI).
+- **Do not:** merge the linked diagrams into one file; follow call activities into other diagrams during simulation (P1) in the first version.
+- **Model fit:** C2 only for "make a map from our diagrams": one MF2 digest per diagram (name, lanes, start, end, at most 8 key steps), at most 40 diagrams per call, analysis profile, the model only groups and names. Creating links and boxes is C0.
+
+### N3. Stakeholder review mode
+
+- **Goal:** close the approval loop with stakeholders without a server.
+- **Build:**
+  1. The share link (P7) gains a "Review" variant: the visitor can pin comments to shapes and press "Agree" or "Request changes".
+  2. The visitor's review is sent back as a small file or a reply link (comments compressed into the URL fragment, like P7).
+  3. The author imports the review: comments appear on the shapes, and the chat can act on them ("apply the comments from Budi").
+  4. A sign-off record (name typed by the reviewer, date, diagram version) is added to the requirements document.
+- **Starting points:** P7's link format; `src/lib/reqdoc/reqdocRecord.ts` (per-step notes); `src/lib/graphDiff.ts` (to warn when a review was made on an older version).
+- **Depends on:** P7.
+- **Done when:** an e2e test round-trips a review (author link → reviewer comments → author import) and shows the comments on the right shapes; a review of an older version shows a warning.
+- **Do not:** claim the typed name is a verified identity or a legal signature; add accounts or a server.
+- **Model fit:** C1, at most 10 comments per request through the normal edit path. Matching a comment to its shape is C0 by element id.
+
+### N4. Indonesian process templates
+
+- **Goal:** the app feels made for Indonesian organisations.
+- **Build:** four templates in Indonesian and English, using local terms: procurement of goods and services (pengadaan barang/jasa), a permit or licence request (perizinan), an employee health-insurance claim (klaim BPJS karyawan), and an expense reimbursement (reimburse). Each comes with forms for its user tasks and one decision table where it fits.
+- **Starting points:** `src/features/chat/templates/` (`index.ts` and the JSON template files such as `leave-request.json`); `src/features/chat/templates/templates.test.ts`.
+- **Depends on:** nothing.
+- **Done when:** each template opens without a key, passes the existing template tests, and scores at least 80 on P6 once P6 exists.
+- **Do not:** name real companies, clients or government bodies' internal systems; state legal requirements as facts (the templates are examples, and say so).
+- **Model fit:** C0 at runtime. Authoring as in T.
+
+### Order
+
+N1 → N4 → N2 → N3 (after P7). The owner may reorder; N1 serves the Brief's goal most directly.
+
+## Model fit (all candidates)
+
+Decided 2026-11-10. Applies to every candidate in "Agentic design", "Process improvement and sharing" and "More product candidates". The reference model is the default `deepseek-flash` (`src/lib/providers/deepseek.ts`). Its context window is large (about 1M tokens per third-party sources; check api-docs.deepseek.com), so context size is not the limit. The limit is reasoning quality over long or many-step input, and the output cap of 8,192 tokens the app sets (R2 above).
+
+### Levels (C = model call level; not the architecture layers L1-L4)
+
+- **C0, no model:** code computes the result. The model is irrelevant.
+- **C1, small call:** one short structured call like today's chat edits. Flash in edit mode (no thinking), default output cap.
+- **C2, analysis:** judgment over many steps or long input. Flash with the analysis profile (MF1), a code-built digest (MF2), batches (MF3 or MF4), and eval cases (MF6) before any UI.
+
+| Level | Candidates |
+|---|---|
+| C0 | F2, F5 (table), F6, F7, F8 (pack), F9 (v1), T, P1 (calc), P2, P4, P5 (v1), P6, P7, N4 |
+| C1 | F1, F4, F8 (`SKILL.md`), N1, N3, every "Fix with AI", "Write with AI" and what-if |
+| C2 | F3, P3, N2 (map from diagrams) |
+
+### Model adjustments (build each one with the first candidate that needs it, not before)
+
+- **MF1. Call profile.** Add a per-call option `profile: 'edit' | 'analysis'` (default `edit`) that flows from the caller to the transport. `analysis` turns on the provider's reasoning option (DeepSeek: thinking with a reasoning effort; check the exact parameter names in api-docs.deepseek.com when building); a provider without one ignores it. Starting points: `src/lib/providers/types.ts` (`ProviderAdapter`), `src/lib/llmTransport.ts`. First needed by F3.
+- **MF2. Digest in, labels out.** An C2 call never receives BPMN XML or the full RichGraph. Code builds a text digest per step (id, name, type, lane, incoming and outgoing, form fields, linked decision, plus candidate-specific hints). The reply is ids with short labels, validated with Zod; an unknown id is dropped and logged. Reuse `src/lib/extDigest.ts`, `src/lib/reqdoc/digest.ts` and `src/lib/reqdoc/derive/graph.text.ts` before writing a new digest.
+- **MF3. Batches.** At most 10 steps per call and at most 4 calls in flight. Every call starts with the same fixed prompt prefix, so the provider's prefix cache can apply (DeepSeek caches repeated prefixes; check that it is automatic). Code merges the results. A failed batch is retried once, then its steps show "not rated" instead of a guess. Before an C2 run over more than 20 steps, show a token and cost estimate, like the video export form does.
+- **MF4. Long input.** A hard input limit, stated in the UI (never a silent cut). Text is split into chunks of about 4,000 words; each chunk is extracted with the analysis profile; code merges and removes duplicates; one final C1 call drafts from the merged list. First needed by P3.
+- **MF5. Output cap.** Keep 8,192 tokens as the DeepSeek default. A call profile may raise the cap for one named call only after an eval shows truncation there. Never raise it globally.
+- **MF6. Evals.** Every C1 and C2 candidate adds English and Indonesian cases under `eval/` in the existing `eval:live` pattern (see `eval/concrete.eval.test.ts`), with `deepseek-flash` as the reference model. C2 pass bar: at least 80% of labels match the expected ones on two templates.
+- **MF7. Analysis model setting (only on evidence).** An optional Settings field "Model for analysis" (same provider and key, another model name); empty means the chat model. Build it only when an MF6 eval fails on flash after prompt work. Not planned now.
+
+### Not needed
+
+- A vector database or retrieval: there are no documents to search (docs/AGENT-ARCHITECTURE.md section 7, rabbit holes 2 and 6).
+- An agent framework beyond the Vercel AI SDK already in use (same list, rabbit hole 4).
+- Fine-tuning: evals and prompts are cheaper and reversible (same list, rabbit hole 3).
+
 ## Definition of done for this round
 
 - Generate, import, edit, explain, restore and export work end to end, live and with the mock.
