@@ -373,6 +373,7 @@ function kindOf(system) {
   if (system.includes('You design the data-entry forms')) return 'forms';
   if (system.includes('You design DMN decisions')) return 'dmn';
   if (system.includes('check a short first request')) return 'subject';
+  if (system.includes('check a short request against an existing')) return 'concrete';
   if (system.includes('route a modeling request')) return 'route';
   if (system.includes('classify a user request')) return 'classify';
   if (system.includes('answer questions about an existing BPMN process')) return 'explain';
@@ -691,6 +692,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     send(res, JSON.stringify({ hasSubject: !user.includes('mock-nosubject') }));
+    return;
+  }
+  if (kind === 'concrete') {
+    // `mock-vague` in the [REQUEST]: it names no change. A picked option (" — ") is concrete. `mock-concrete-fail`: the check fails.
+    const request = user.slice(user.indexOf('[REQUEST]'));
+    if (request.includes('mock-concrete-fail')) {
+      res.writeHead(500, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify({ error: { message: 'concrete check failed' } }));
+      return;
+    }
+    send(res, JSON.stringify({ concrete: !(request.includes('mock-vague') && !request.includes(' — ')) }));
     return;
   }
   if (kind === 'route') {

@@ -5,6 +5,7 @@ import {
   editRichGraph,
   explainRichGraph,
   hasProcessSubject,
+  isConcreteRequest,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -467,6 +468,19 @@ export async function runModel(
   ]);
 }
 
+// A question with four picks and nothing changed: what to draw (`bare`) or what to change (`vague`).
+function askWhat(kind: 'bare' | 'vague'): ModelOutcome {
+  return {
+    kind: 'clarify',
+    question: t(`chat.${kind}.question` as MessageKey),
+    options: [1, 2, 3, 4].map((n) => t(`chat.${kind}.option${n}` as MessageKey)),
+  };
+}
+
+// A diagram with content: more than the lone start event a fresh canvas holds.
+const hasContent = (graph: RichGraph | null): graph is RichGraph =>
+  graph !== null && (graph.elements.length > 1 || graph.elements.some((element) => element.type !== 'bpmn:StartEvent'));
+
 async function runModelRaw(
   ctx: SubmitContext,
   {
@@ -510,11 +524,7 @@ async function runModelRaw(
   if (!baseGraph && !decisions?.workspaceOpen && forms === undefined) {
     if (isBareRequest(prompt) || (isShortPrompt(prompt) && !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal })))) {
       if (ctx.signal.aborted) return { kind: 'cancelled' };
-      return {
-        kind: 'clarify',
-        question: t('chat.bare.question'),
-        options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)),
-      };
+      return askWhat('bare');
     }
   }
   const history = conversationLines(chat, prompt);
@@ -558,6 +568,25 @@ async function runModelRaw(
   // The gate opened on field words alone (no "form" word): if the router then fails, the prompt may be about
   // a form, so the diagram is not edited on a guess. A prompt that names a form keeps the edit fallback.
   const formSignalOnly = signals.hit && !signals.formTerm && !shouldRoute({ ...gate, formSignal: false });
+  // A short prompt on a diagram that names no change, no target and no question: ask what to change, with picks.
+  // Prompts that keep a router path (form or decision signals) and prompts with a selection skip the check. It fails open.
+  if (
+    hasContent(baseGraph) &&
+    !decisions?.workspaceOpen &&
+    forms === undefined &&
+    !questionShaped &&
+    !shouldRoute(gate) &&
+    (selection?.refs.length ?? 0) === 0 &&
+    !selection?.overflow &&
+    isShortPrompt(prompt) &&
+    !(await isConcreteRequest(prompt, ctx.model, {
+      signal: ctx.signal,
+      history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
+    }))
+  ) {
+    if (ctx.signal.aborted) return { kind: 'cancelled' };
+    return askWhat('vague');
+  }
   if (shouldRoute(gate)) {
     try {
       const route = await routeModelRequest(

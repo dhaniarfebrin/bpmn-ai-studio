@@ -487,6 +487,11 @@ export const id: Record<keyof typeof en, string> = {
   'chat.bare.option2': 'Persetujuan pembelian',
   'chat.bare.option3': 'Onboarding karyawan',
   'chat.bare.option4': 'Penanganan keluhan pelanggan',
+  'chat.vague.question': "Apa yang perlu diubah di diagram ini? Pilih salah satu atau ketik sendiri.",
+  'chat.vague.option1': 'Jelaskan apa yang dilakukan diagram ini',
+  'chat.vague.option2': 'Periksa masalah di diagram ini',
+  'chat.vague.option3': 'Tambah langkah persetujuan sebelum akhir',
+  'chat.vague.option4': 'Ubah nama langkah agar lebih jelas',
   // Task C1: one-line summary of what the assistant changed
   'chat.changed': 'Yang berubah: {items}',
   'chat.changedMore': 'Yang berubah: {items} (+{n} lagi)',

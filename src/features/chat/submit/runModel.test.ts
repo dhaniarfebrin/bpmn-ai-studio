@@ -11,6 +11,7 @@ vi.mock('@/lib/llmTransport', () => ({
   editRichGraph: vi.fn(),
   explainRichGraph: vi.fn(),
   hasProcessSubject: vi.fn(async () => true),
+  isConcreteRequest: vi.fn(async () => true),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
   routeModelRequest: vi.fn(),
@@ -23,6 +24,7 @@ import {
   editRichGraph,
   explainRichGraph,
   hasProcessSubject,
+  isConcreteRequest,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -166,6 +168,57 @@ describe('runModel without a diagram', () => {
     expect(outcome.kind).toBe('graph');
     expect(determineIntent).not.toHaveBeenCalled();
     expect(analyzeRichGraph).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runModel vague prompt on a diagram', () => {
+  const vague = { prompt: 'bikin diagram aja', image: null as null };
+  const selected = { refs: [{ kind: 'element' as const, id: 'task_review' }], overflow: 0 };
+
+  it('asks what to change with four picks and edits nothing when the check says vague', async () => {
+    vi.mocked(isConcreteRequest).mockResolvedValueOnce(false);
+    const outcome = await runModel(context(), { ...vague, baseGraph: graph() });
+    expect(outcome.kind).toBe('clarify');
+    if (outcome.kind === 'clarify') expect(outcome.options).toHaveLength(4);
+    expect(editRichGraph).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+  });
+
+  it('edits when the check says concrete, and passes the history tail', async () => {
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    vi.mocked(isConcreteRequest).mockResolvedValueOnce(true);
+    const chat: ChatMessage[] = [{ role: 'assistant', display: 'Want an approval step?', payload: 'Want an approval step?' }];
+    const outcome = await runModel(context(), { prompt: 'ya, lakukan itu', image: null, baseGraph: graph(), chat });
+    expect(outcome.kind).not.toBe('clarify');
+    expect(isConcreteRequest).toHaveBeenCalledWith('ya, lakukan itu', 'test-model', expect.objectContaining({ history: ['Assistant: Want an approval step?'] }));
+  });
+
+  it.each([
+    ['a lone start event', { ...graph(), elements: [{ id: 'start', type: 'bpmn:StartEvent', name: 'Start' }], flows: [] } as RichGraph, undefined, vague.prompt],
+    ['a selection', graph(), selected, vague.prompt],
+    ['a long prompt', graph(), undefined, 'tolong bikinkan sesuatu yang bagus untuk kebutuhan kami di kantor hari ini'],
+    ['digits', graph(), undefined, 'ubah 3 langkah'],
+    ['a question', graph(), undefined, 'kenapa ada dua end?'],
+    ['a form signal', graph(), undefined, 'bikin form dong'],
+  ])('skips the check for %s', async (_name, baseGraph, selection, prompt) => {
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'bpmn', decisions: [] } as never);
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(explainRichGraph).mockResolvedValue('answer');
+    vi.mocked(isConcreteRequest).mockResolvedValue(false);
+    await runModel(context(), { prompt, image: null, baseGraph, selection });
+    expect(isConcreteRequest).not.toHaveBeenCalled();
+    vi.mocked(isConcreteRequest).mockResolvedValue(true);
+  });
+
+  it('skips the check when the decisions or forms workspace is open', async () => {
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'bpmn', decisions: [] } as never);
+    const decisions = { workspaceOpen: true, names: [], selectedLabels: [] } as never;
+    await runModel(context(), { ...vague, baseGraph: graph(), decisions });
+    const forms = { openTaskId: 'task_review', fieldIds: [], fieldLabels: [] } as never;
+    await runModel(context(), { ...vague, baseGraph: graph(), forms });
+    expect(isConcreteRequest).not.toHaveBeenCalled();
   });
 });
 

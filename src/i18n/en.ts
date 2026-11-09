@@ -472,6 +472,11 @@ export const en = {
   'chat.bare.option2': 'Purchase approval',
   'chat.bare.option3': 'Employee onboarding',
   'chat.bare.option4': 'Customer complaint handling',
+  'chat.vague.question': "What should change in this diagram? Pick one or type your own.",
+  'chat.vague.option1': 'Explain what this diagram does',
+  'chat.vague.option2': 'Check this diagram for problems',
+  'chat.vague.option3': 'Add an approval step before the end',
+  'chat.vague.option4': 'Rename the steps so they are clearer',
   // Task C1: one-line summary of what the assistant changed
   'chat.changed': 'Changed: {items}',
   'chat.changedMore': 'Changed: {items} (+{n} more)',

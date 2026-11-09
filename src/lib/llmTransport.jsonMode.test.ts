@@ -17,6 +17,7 @@ import {
   editRichGraph,
   explainRichGraph,
   hasProcessSubject,
+  isConcreteRequest,
   proposeGraphOps,
   repairRichGraph,
 } from './llmTransport';
@@ -119,6 +120,7 @@ describe('JSON mode request option', () => {
     ['ops plan', () => proposeGraphOps(graph, 'p').catch(() => undefined)],
     ['intent', () => determineIntent('p', graph)],
     ['subject', () => hasProcessSubject('p')],
+    ['concrete', () => isConcreteRequest('p')],
   ];
   it.each(jsonCalls)('is on for the %s call', async (_name, run) => {
     streamText.mockResolvedValue(result(validGraph));
@@ -307,5 +309,36 @@ describe('hasProcessSubject', () => {
     controller.abort();
     streamText.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     expect(await hasProcessSubject('bikinin yang bagus', undefined, { signal: controller.signal })).toBe(true);
+  });
+});
+
+describe('isConcreteRequest', () => {
+  it.each([
+    ['{"concrete":false}', false],
+    ['{"concrete":true}', true],
+    ['```json\n{"concrete":false}\n```', false],
+    ['not json at all', true],
+    ['{"other":1}', true],
+  ])('reads %s as %s', async (reply, expected) => {
+    streamText.mockResolvedValue(result(reply));
+    expect(await isConcreteRequest('bagusin dong')).toBe(expected);
+  });
+
+  it('treats a failed call as concrete, so an edit is never blocked', async () => {
+    streamText.mockRejectedValue(new Error('network down'));
+    expect(await isConcreteRequest('bagusin dong')).toBe(true);
+  });
+
+  it('treats an abort as concrete', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    streamText.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    expect(await isConcreteRequest('bagusin dong', undefined, { signal: controller.signal })).toBe(true);
+  });
+
+  it('sends the history lines with the request', async () => {
+    streamText.mockResolvedValue(result('{"concrete":true}'));
+    await isConcreteRequest('ya', undefined, { history: ['assistant: add approval?'] });
+    expect(JSON.stringify(streamText.mock.calls.at(-1))).toContain('assistant: add approval?');
   });
 });

@@ -1,0 +1,167 @@
+{
+  "description": "Short prompts on a diagram that already has content. `concrete` is whether the prompt names a change, a target, a question, or follows up on `history`. Scored by concrete.eval.test.ts against isConcreteRequest. The target is that no concrete prompt is answered false (a wrongly blocked prompt interrupts a real edit); a missed vague prompt only keeps today's behaviour.",
+  "cases": [
+    {
+      "id": "c01",
+      "prompt": "bikin diagram aja",
+      "concrete": false
+    },
+    {
+      "id": "c02",
+      "prompt": "bagusin dong",
+      "concrete": false
+    },
+    {
+      "id": "c03",
+      "prompt": "ubah dikit",
+      "concrete": false
+    },
+    {
+      "id": "c04",
+      "prompt": "make it better",
+      "concrete": false
+    },
+    {
+      "id": "c05",
+      "prompt": "improve this",
+      "concrete": false
+    },
+    {
+      "id": "c06",
+      "prompt": "gambarin aja",
+      "concrete": false
+    },
+    {
+      "id": "c07",
+      "prompt": "edit something",
+      "concrete": false
+    },
+    {
+      "id": "c08",
+      "prompt": "perbaiki dong",
+      "concrete": false
+    },
+    {
+      "id": "c09",
+      "prompt": "bikin yang bagus",
+      "concrete": false
+    },
+    {
+      "id": "c10",
+      "prompt": "change a few things",
+      "concrete": false
+    },
+    {
+      "id": "c11",
+      "prompt": "rapihin aja",
+      "concrete": false
+    },
+    {
+      "id": "c12",
+      "prompt": "do something nice",
+      "concrete": false
+    },
+    {
+      "id": "c13",
+      "prompt": "tambah approval",
+      "concrete": true
+    },
+    {
+      "id": "c14",
+      "prompt": "tambah langkah approval manager sebelum selesai",
+      "concrete": true
+    },
+    {
+      "id": "c15",
+      "prompt": "rename Review to Check",
+      "concrete": true
+    },
+    {
+      "id": "c16",
+      "prompt": "hapus langkah terakhir",
+      "concrete": true
+    },
+    {
+      "id": "c17",
+      "prompt": "add a timer after the first task",
+      "concrete": true
+    },
+    {
+      "id": "c18",
+      "prompt": "ganti nama start jadi Mulai",
+      "concrete": true
+    },
+    {
+      "id": "c19",
+      "prompt": "add an error end event",
+      "concrete": true
+    },
+    {
+      "id": "c20",
+      "prompt": "pindahkan approval ke lane HR",
+      "concrete": true
+    },
+    {
+      "id": "c21",
+      "prompt": "delete the notify step",
+      "concrete": true
+    },
+    {
+      "id": "c22",
+      "prompt": "explain this diagram",
+      "concrete": true
+    },
+    {
+      "id": "c23",
+      "prompt": "kenapa ada dua end",
+      "concrete": true
+    },
+    {
+      "id": "c24",
+      "prompt": "jelaskan alurnya",
+      "concrete": true
+    },
+    {
+      "id": "c25",
+      "prompt": "add a parallel gateway after start",
+      "concrete": true
+    },
+    {
+      "id": "c26",
+      "prompt": "tambah lane Finance",
+      "concrete": true
+    },
+    {
+      "id": "c27",
+      "prompt": "ya, lakukan itu",
+      "concrete": true,
+      "history": [
+        "Assistant: Mau saya tambahkan langkah approval sebelum selesai?"
+      ]
+    },
+    {
+      "id": "c28",
+      "prompt": "yes, do that",
+      "concrete": true,
+      "history": [
+        "Assistant: Should I add an approval step before the end?"
+      ]
+    },
+    {
+      "id": "c29",
+      "prompt": "boleh, lanjut",
+      "concrete": true,
+      "history": [
+        "Assistant: Saya bisa ganti nama langkah agar lebih jelas. Mau?"
+      ]
+    },
+    {
+      "id": "c30",
+      "prompt": "go ahead",
+      "concrete": true,
+      "history": [
+        "Assistant: I can add a timer after the review. Want that?"
+      ]
+    }
+  ]
+}

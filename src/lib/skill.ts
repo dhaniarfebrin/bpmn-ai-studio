@@ -257,6 +257,17 @@ You check a short first request for a new BPMN diagram. Output raw JSON only: {"
 - "hasSubject" is false when the request only asks for a diagram and says nothing about what it is for, in any language or wording ("make me a diagram", "bikin yang bagus dong", "gambarin aja"). Words about style, size or quality ("nice", "simple", "bagus") are not a subject.
 - When unsure, answer true.`;
 
+// Asked before a short request edits a diagram that already has content: does it say what to do? Output is raw JSON.
+export const RICH_GRAPH_CONCRETE_PROMPT = `${ASSISTANT_SCOPE}
+
+You check a short request against an existing BPMN diagram. Output raw JSON only: {"concrete":true} or {"concrete":false}.
+
+[HISTORY], when present, is the recent conversation, oldest first. A request that follows up on it ("yes, do that", "ya, lakukan itu") is concrete.
+
+- "concrete" is true when the request names a change, a target (a step, a role, a flow), or asks a question about the diagram ("add an approval step", "tambah approval", "rename Review", "why two ends?").
+- "concrete" is false only when the request asks for "something" without saying what, in any language or wording ("make a diagram", "bikin diagram aja", "bagusin dong", "ubah dikit"). Words about style, size or quality ("nice", "better", "bagus") name no change.
+- When unsure, answer true.`;
+
 export const RICH_GRAPH_INTENT_PROMPT = `${ASSISTANT_SCOPE}
 
 You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.

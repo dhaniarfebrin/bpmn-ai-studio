@@ -25,6 +25,7 @@ import {
   RICH_GRAPH_EDIT_PROMPT,
   RICH_GRAPH_INTENT_PROMPT,
   RICH_GRAPH_SUBJECT_PROMPT,
+  RICH_GRAPH_CONCRETE_PROMPT,
   RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
@@ -444,6 +445,27 @@ export async function hasProcessSubject(
     );
     const parsed = JSON.parse(extractJson(text)) as { hasSubject?: unknown };
     return parsed.hasSubject !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Whether a short request on an existing diagram says what to change. Any failure or unreadable reply is `true`: a failed check never blocks an edit. */
+export async function isConcreteRequest(
+  prompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal } & Pick<WithHistory, 'history'>,
+): Promise<boolean> {
+  try {
+    const tail = opts?.history?.length ? `[HISTORY]\n${opts.history.join('\n')}\n\n` : '';
+    const { text } = await collectStream(
+      [{ role: 'user', content: `${tail}[REQUEST]\n${prompt}` }],
+      RICH_GRAPH_CONCRETE_PROMPT,
+      customModel,
+      { signal: opts?.signal, json: true },
+    );
+    const parsed = JSON.parse(extractJson(text)) as { concrete?: unknown };
+    return parsed.concrete !== false;
   } catch {
     return true;
   }
