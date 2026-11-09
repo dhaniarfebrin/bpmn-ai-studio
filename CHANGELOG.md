@@ -4,14 +4,22 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-11-10
+
 ### Added
 
+- **A vague request on a diagram gets a question.** With a diagram on the canvas, a short request that names no change, such as "bagusin dong" or "make it better", asks what to change and offers four picks instead of guessing. One small model check decides; if it fails, the request runs as before. A request that names a change, asks a question, follows up on the chat or has a selection is never held.
 - **Step notes in the requirements document.** A "Step notes" panel in the workspace takes what the diagram cannot say: input, output, failure handling and notes for a service task, channel, recipient and content for a send task, SLA and assignment for a user task. A filled field replaces the "to confirm" mark of that step. An open question gets an answer box and moves to "answered" (its Q number stays retired), and each non-functional item takes a target value. Notes of a deleted step are removed with a notice. They are stored with the document (and the backup), not in the diagram. The element Documentation note in the Properties panel now says it becomes the step's purpose in the document.
 - **Spec pack for developers and coding agents.** In the SRS, "Spec pack" downloads a .zip: the process step by step (`steps/`), the diagram, the forms, the acceptance criteria as Gherkin, the open questions and a snippet for AGENTS.md. An item still to confirm stays marked `[?]` and the snippet tells the agent not to build it.
 
 ### Changed
 
+- **The empty-canvas question reaches more first prompts.** A short first prompt that names no subject, such as "bikinin yang bagus", now asks what to draw too, judged by one small model check that fails open. A question about the app ("does it support DMN?") is never held.
 - **The SRS reads the process step by step.** Each step has a card in order: a user task shows its form and field table, a gateway its rule, a task with an error path its exception, and the acceptance criteria sit at the decision they test. Requirement numbers are unchanged; the PRD is the same. Preview, PDF, Word and Markdown all use it.
+
+### Fixed
+
+- **A terminate end stops the other branches of its scope in the walkthrough.** After a terminate end event, branches still waiting in the same sub-process or pool are no longer walked.
 
 ## [0.17.0] — 2026-11-07
 
