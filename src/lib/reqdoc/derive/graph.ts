@@ -1,6 +1,7 @@
 import { readLink } from '../../dmn/decisionLink';
 import { extensionOf, placeholderItems, propOf } from '../../enginePlaceholders';
 import { graphTarget } from '../../graphTarget';
+import { isSequenceFlow } from '../../graphTopology';
 import { ARTIFACT_TYPES, isSubprocessType } from '../../graphSchema';
 import type { RichGraph, RichGraphElement, RichGraphFlow, RichGraphRoot } from '../../richGraphSchema';
 import { assignIds, emptyRegistry, type IdRegistry } from '../ids';
@@ -92,7 +93,7 @@ export function deriveGraphSections(
   const els = new Map(graph.elements.map((e) => [e.id, e]));
   const lanes = new Map((graph.lanes ?? []).map((l) => [l.id, l]));
   const pools = new Map((graph.pools ?? []).map((p) => [p.id, p]));
-  const sequence = graph.flows.filter((f) => FLOW_KIND(f) === 'sequence' && els.has(f.from) && els.has(f.to));
+  const sequence = graph.flows.filter((f) => isSequenceFlow(f) && els.has(f.from) && els.has(f.to));
   const outgoing = new Map<string, RichGraphFlow[]>();
   for (const f of sequence) (outgoing.get(f.from) ?? outgoing.set(f.from, []).get(f.from)!).push(f);
   const boundaries = new Map<string, RichGraphElement[]>();
