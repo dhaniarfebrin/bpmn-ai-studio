@@ -3,6 +3,7 @@ import type { DmnIssue } from '../../dmn/dmnValidate';
 import type { LinkIssue } from '../../dmn/decisionLink';
 import { placeholderItems } from '../../enginePlaceholders';
 import type { FormIssue } from '../../forms/formValidate';
+import { isSequenceFlow } from '../../graphTopology';
 import type { RichGraph, RichGraphElement } from '../../richGraphSchema';
 import { validateGraphSemantics } from '../../semanticValidate';
 import type { DocItem, DocLang } from '../model';
@@ -101,7 +102,7 @@ export function deriveQuestions(input: QuestionInput): SourcedItem[] {
     out.push({ sourceKey, item: { text, refs, status: 'confirm', origin: 'derived' } });
   };
   const byId = new Map(graph.elements.map((e) => [e.id, e]));
-  const sequence = graph.flows.filter((f) => f.kind === 'sequence');
+  const sequence = graph.flows.filter(isSequenceFlow);
 
   for (const pool of graph.pools ?? []) {
     if (pool.blackBox) add(`blackBox:${pool.id}`, t('q.blackBox', { pool: nameOf(pool) }), [pool.id]);
