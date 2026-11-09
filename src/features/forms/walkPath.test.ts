@@ -376,6 +376,62 @@ describe('gateway conditions and other shapes', () => {
     expect(order).toEqual(['s', 'a', 'b', 'b2', 'after', 'e']);
   });
 
+  it('stops the other queued branches of the process at a terminate end, keeping the steps already walked', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('fork', 'bpmn:ParallelGateway'),
+        el('a', 'bpmn:ServiceTask', 'A'),
+        { ...el('stop', 'bpmn:EndEvent'), eventDefinition: 'terminate' } as RichGraphElement,
+        el('b', 'bpmn:ServiceTask', 'B'),
+        el('b2', 'bpmn:ServiceTask', 'B2'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'fork'),
+        flow('fork', 'a'),
+        flow('fork', 'b'),
+        flow('a', 'stop'),
+        flow('b', 'b2'),
+        flow('b2', 'e'),
+      ]
+    );
+    const { steps, unwalked } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'a', 'b', 'stop']);
+    expect(unwalked.map((u) => u.id)).toEqual(expect.arrayContaining(['b2', 'e']));
+  });
+
+  it('lets a terminate end inside a subprocess end only the inner branches, then goes on after the subprocess', () => {
+    const g = graph(
+      [
+        el('s', 'bpmn:StartEvent'),
+        el('sub', 'bpmn:SubProcess'),
+        { ...el('is', 'bpmn:StartEvent'), subprocessId: 'sub' },
+        { ...el('ifork', 'bpmn:ParallelGateway'), subprocessId: 'sub' },
+        { ...el('ia', 'bpmn:ServiceTask'), subprocessId: 'sub' },
+        { ...el('stop', 'bpmn:EndEvent'), subprocessId: 'sub', eventDefinition: 'terminate' } as RichGraphElement,
+        { ...el('ib', 'bpmn:ServiceTask'), subprocessId: 'sub' },
+        { ...el('ib2', 'bpmn:ServiceTask'), subprocessId: 'sub' },
+        { ...el('ie', 'bpmn:EndEvent'), subprocessId: 'sub' },
+        el('after', 'bpmn:ServiceTask'),
+        el('e', 'bpmn:EndEvent'),
+      ],
+      [
+        flow('s', 'sub'),
+        flow('is', 'ifork'),
+        flow('ifork', 'ia'),
+        flow('ifork', 'ib'),
+        flow('ia', 'stop'),
+        flow('ib', 'ib2'),
+        flow('ib2', 'ie'),
+        flow('sub', 'after'),
+        flow('after', 'e'),
+      ]
+    );
+    const { steps } = computeWalk({ graph: g, forms: {}, today: TODAY });
+    expect(ids(steps)).toEqual(['s', 'sub', 'is', 'ia', 'ib', 'stop', 'after', 'e']);
+  });
+
   it('remembers the flows into a parallel join and through the gateways before a step', () => {
     const g = graph(
       [

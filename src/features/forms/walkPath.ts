@@ -1,6 +1,7 @@
 import { isFilled, matches, visibleValues } from '@/lib/forms/formConditions';
 import type { FormValue, FormValues } from '@/lib/forms/formConditions';
 import type { Cond, Field, FormSpec } from '@/lib/forms/formSpec';
+import { ALL_GATEWAYS, depthOf, isSequenceFlow } from '@/lib/graphTopology';
 import type { RichGraph, RichGraphElement, RichGraphFlow } from '@/lib/richGraphSchema';
 import {
   childStart,
@@ -98,10 +99,6 @@ export interface WalkResult {
 
 export const MAX_STEPS = 200;
 
-const DECISION = new Set(['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ComplexGateway']);
-const GATEWAYS = new Set([...DECISION, 'bpmn:ParallelGateway', 'bpmn:EventBasedGateway']);
-
-const isSequence = (f: RichGraphFlow) => (f.kind ?? 'sequence') === 'sequence';
 const isInput = (f: Field) => !['section', 'divider', 'info', 'display'].includes(f.kind);
 
 // ---------- Conditions the app can read ----------
@@ -304,7 +301,7 @@ export function computeWalk(input: WalkInput): WalkResult {
   const out = new Map<string, RichGraphFlow[]>();
   const into = new Map<string, RichGraphFlow[]>();
   for (const f of graph.flows) {
-    if (!isSequence(f) || !els.has(f.from) || !els.has(f.to)) continue;
+    if (!isSequenceFlow(f) || !els.has(f.from) || !els.has(f.to)) continue;
     (out.get(f.from) ?? out.set(f.from, []).get(f.from)!).push(f);
     (into.get(f.to) ?? into.set(f.to, []).get(f.to)!).push(f);
   }
@@ -315,13 +312,8 @@ export function computeWalk(input: WalkInput): WalkResult {
     graph.elements.find((e) => e.type === 'bpmn:StartEvent' && topLevel(e)) ??
     graph.elements.find(
       (e) =>
-        topLevel(e) && !into.has(e.id) && e.type !== 'bpmn:BoundaryEvent' && !GATEWAYS.has(e.type)
+        topLevel(e) && !into.has(e.id) && e.type !== 'bpmn:BoundaryEvent' && !ALL_GATEWAYS.has(e.type)
     );
-  const depthOf = (e: RichGraphElement) => {
-    let d = 0;
-    for (let p = e.subprocessId; p; p = els.get(p)?.subprocessId) d++;
-    return d;
-  };
   const result: WalkResult = { steps: [], values: {}, samples: {}, unwalked: [] };
   if (!first) return result;
 
@@ -438,7 +430,7 @@ export function computeWalk(input: WalkInput): WalkResult {
       }
     };
 
-    if (GATEWAYS.has(el.type)) {
+    if (ALL_GATEWAYS.has(el.type)) {
       if (outgoing.length >= 2 && el.type !== 'bpmn:ParallelGateway') {
         const branches = outgoing.map<WalkBranch>((f) => ({
           flowId: f.id,
@@ -490,7 +482,7 @@ export function computeWalk(input: WalkInput): WalkResult {
 
     // A subprocess is walked from the inside: its container, then its inner start, on to the flows after it.
     // A subprocess an interrupting boundary event was taken on is cut short: it is not entered.
-    const inner = isContainer(el) && !el.triggeredByEvent && !interrupted.has(el.id) && depthOf(el) < MAX_DEPTH;
+    const inner = isContainer(el) && !el.triggeredByEvent && !interrupted.has(el.id) && depthOf(ix, el) < MAX_DEPTH;
     const innerStart = inner ? childStart(ix, el.id) : undefined;
     if (innerStart) {
       result.steps.push({ ...base, kind: 'auto' });
@@ -525,6 +517,19 @@ export function computeWalk(input: WalkInput): WalkResult {
     result.steps.push({ ...base, kind });
     enqueue(outgoing);
     handOver();
+    // A terminate end stops what is still queued in its scope (its subprocess, else its pool, nested ones included); steps walked stay.
+    if (el.type === 'bpmn:EndEvent' && el.eventDefinition === 'terminate') {
+      const inScope = (e: RichGraphElement) => {
+        if (!el.subprocessId) return ix.poolOf(e) === pool;
+        const seen = new Set<string>();
+        for (let p = e.subprocessId; p && !seen.has(p); p = els.get(p)?.subprocessId) {
+          if (p === el.subprocessId) return true;
+          seen.add(p);
+        }
+        return false;
+      };
+      queue.splice(0, queue.length, ...queue.filter((q) => !inScope(els.get(q.id)!)));
+    }
     if (
       el.subprocessId &&
       el.type === 'bpmn:EndEvent' &&
@@ -547,7 +552,7 @@ export function computeWalk(input: WalkInput): WalkResult {
       (e) =>
         !visited.has(e.id) &&
         (isFlowNode(e) || e.type === 'bpmn:BoundaryEvent') &&
-        !GATEWAYS.has(e.type) &&
+        !ALL_GATEWAYS.has(e.type) &&
         !e.isForCompensation &&
         !e.triggeredByEvent &&
         (!e.subprocessId || (visited.has(e.subprocessId) && !els.get(e.subprocessId)?.triggeredByEvent))
