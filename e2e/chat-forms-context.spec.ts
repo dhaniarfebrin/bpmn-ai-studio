@@ -71,3 +71,14 @@ test('a request to add a field changes the form and never the diagram', async ({
   await expect(task(page).locator('text').first()).toContainText('Work');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null').forms.task.fields.length)).toBe(6);
 });
+
+test('a casual "formnya" prompt with no task selected still reaches the router', async ({ page }) => {
+  await withForm(page);
+  await page.request.get(`${mockBase}/__count?reset=1`);
+
+  // No "form" as a whole word and no selected task: before the "-nya" fix this never asked the router.
+  await ask(page, 'tolong bikinin formnya dong buat yang isi pengajuan, ada nama sama tanggal');
+
+  const { counts } = await mockCounts(page);
+  expect(counts.route).toBe(1);
+});
