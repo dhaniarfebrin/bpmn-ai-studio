@@ -312,7 +312,7 @@ Open items from v0.7.0 to v0.11.0 (details and evidence in [KNOWN-ISSUES.md](KNO
 
 The requirements document (unreleased, PRD and SRS, preview, PDF via print, Word, Markdown, AI narrative with Apply or Discard) is in; details and limits in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) #25. Later:
 
-1. **A chat entry** ("make a PRD"): the assistant opens the workspace or drafts a section.
+1. ~~**A chat entry** ("make a PRD"): the assistant opens the workspace or drafts a section.~~ Done in v0.15.1: it opens the workspace with a button, with no AI call; a section draft is not part of it.
 2. **HTML file export** of the document.
 3. **Form mockup images** in the screens section (today a field table only).
 4. **Document history**: a changelog per version of the document.
