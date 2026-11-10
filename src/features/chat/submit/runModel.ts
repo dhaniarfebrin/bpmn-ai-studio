@@ -545,6 +545,7 @@ async function runModelRaw(
   if (wantsInterview && !hasContent(baseGraph)) {
     return { kind: 'clarify', question: `${t('interview.q.topic')}\n${t('interview.stopHint')}`, options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)), interview: { slot: 'topic', n: 1 } };
   }
+  if (wantsInterview && hasContent(baseGraph)) return { kind: 'answer', text: t('interview.needsEmpty') };
   const interview = wantsInterview ? null : interviewTurn(chat, prompt);
   if (interview?.kind === 'stop') return { kind: 'answer', text: interviewSummary(baseGraph) };
   // An answer with nothing to change (the topic, a control pick): only the next question.
@@ -763,6 +764,11 @@ async function runModelRaw(
       }
       if (plan.clarify) {
         if (ctx.signal.aborted) return { kind: 'cancelled' };
+        // The answer was not applied: ask the same question again rather than wrap a pick as a new answer.
+        if (interview?.kind === 'answer') {
+          const { slot, n } = interview;
+          return { kind: 'clarify', question: `${t('interview.unplaced')}\n${t(`interview.q.${slot}` as MessageKey)}`, options: [], interview: { slot, n } };
+        }
         return { kind: 'clarify', ...plan.clarify };
       }
       if (plan.needsFullGraph || plan.talk) {

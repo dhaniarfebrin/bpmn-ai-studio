@@ -178,6 +178,8 @@ export const id: Record<keyof typeof en, string> = {
   'interview.pickNoMore': 'Tidak ada langkah lagi',
   'interview.pickNoDecision': 'Tidak ada keputusan',
   'interview.summary': 'Wawancara selesai: diagram punya {steps} langkah. Lanjutkan menyempurnakannya lewat chat, atau tanyakan apa saja tentangnya.',
+  'interview.unplaced': 'Saya tidak bisa menempatkan itu. Jawab sekali lagi:',
+  'interview.needsEmpty': 'Mode wawancara dimulai dari kanvas kosong. Reset diagram, atau jelaskan perubahan yang Anda inginkan.',
   'interview.stopped': 'Wawancara dihentikan. Jelaskan prosesnya dengan kata-kata Anda sendiri kapan pun Anda siap.',
 
   // empty state

@@ -11,7 +11,7 @@ import {
 } from '@/features/bpmn/canvasSync';
 import { incrementalApplyEnabled } from '@/lib/applyVerify';
 import { changedShapeIds } from '@/features/bpmn/highlightChanges';
-import { diffGraphs, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
+import { diffGraphs, isInsertionOnly, sameContainerStructure, sameEditableContent, type GraphOp } from '@/lib/graphDiff';
 import { settleGraph } from '@/lib/settleGraph';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -118,7 +118,9 @@ export async function applyResult(
     return { kind: 'no-change' };
   }
   if (previousGraph && diff) {
-    if (diff.structural && changed && !skipReview) {
+    // An interview answer grows the diagram: the question already said what it adds. Only a pure insertion skips the
+    // dialog; anything that removes or changes what was there, or breaks an old connection, still asks first.
+    if (diff.structural && changed && !(skipReview && isInsertionOnly(previousGraph, result, diff))) {
       const summary = diff.ops.length > 0 ? summarizeOps(diff.ops) : t('ops.containersOnly');
       const ok = await ctx.requestConfirmation({
         title: t('dialog.structural.title'),

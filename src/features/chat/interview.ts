@@ -26,16 +26,21 @@ const normalize = (text: string) =>
     .trim();
 
 const START_PHRASES = new Set([normalize(en['interview.start']), normalize(id['interview.start']), 'tanya saya', 'interview me']);
+// Stops in every slot.
 const STOP_PHRASES = new Set([
-  'enough', 'stop', 'done', 'finish', 'finished', 'thats all', 'that is all', 'that is enough', 'im done', 'stop interview',
-  'cukup', 'sudah', 'udah', 'selesai', 'sudah cukup', 'udah cukup', 'sudah selesai', 'udah selesai', 'berhenti',
+  'enough', 'stop', 'thats all', 'that is all', 'that is enough', 'im done', 'stop interview', 'cukup', 'sudah cukup', 'udah cukup', 'berhenti',
 ]);
+// Also real step names ("Done", "Selesai"): a stop only where "no more" is what they mean.
+const SOFT_STOP_PHRASES = new Set(['done', 'finish', 'finished', 'selesai', 'sudah', 'udah', 'sudah selesai', 'udah selesai']);
 const NO_MORE = new Set([normalize(en['interview.pickNoMore']), normalize(id['interview.pickNoMore'])]);
 const NO_DECISION = new Set([normalize(en['interview.pickNoDecision']), normalize(id['interview.pickNoDecision'])]);
 
 /** The prompt asks to be interviewed ("interview me", "tanya saya", "wawancara saya"). */
 export const interviewRequest = (prompt: string): boolean => START_PHRASES.has(normalize(prompt));
-const isStop = (prompt: string) => STOP_PHRASES.has(normalize(prompt));
+const isStop = (prompt: string, slot: InterviewSlot) => {
+  const said = normalize(prompt);
+  return STOP_PHRASES.has(said) || ((slot === 'next' || slot === 'decider') && SOFT_STOP_PHRASES.has(said));
+};
 
 /** The slot that follows `slot` once `answer` is given, or null when the interview is over (last slot or the cap). */
 export function nextSlot(slot: InterviewSlot, answer: string, n: number): InterviewSlot | null {
@@ -111,7 +116,9 @@ export function interviewTurn(chat: ChatMessage[], prompt: string): InterviewTur
   const last = chat[end - 1];
   const state = last?.role === 'assistant' ? last.interview : undefined;
   if (!state) return null;
-  if (isStop(prompt)) return { kind: 'stop' };
+  // A question is not an answer: the normal path takes it and the interview ends.
+  if (prompt.includes('?')) return null;
+  if (isStop(prompt, state.slot)) return { kind: 'stop' };
   const answer = prompt.trim();
   return { kind: 'answer', slot: state.slot, n: state.n, request: composeRequest(state.slot, answer, topicOf(chat, end)) };
 }

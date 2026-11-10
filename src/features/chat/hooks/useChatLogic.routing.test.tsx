@@ -39,6 +39,7 @@ vi.mock('@/lib/llmTransport', () => ({
   editRichGraph: vi.fn(),
   explainRichGraph: vi.fn(),
   hasProcessSubject: vi.fn(async () => true),
+  interviewQuestion: vi.fn(async () => null),
   isConcreteRequest: vi.fn(async () => true),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
@@ -46,6 +47,8 @@ vi.mock('@/lib/llmTransport', () => ({
 
 import { useChatLogic } from './useChatLogic';
 import { useAppStore } from '@/store/useAppStore';
+import { useFormsStore } from '@/features/forms/formsStore';
+import { saveChatMessages } from '../chatHistoryStorage';
 import {
   determineIntent,
   editRichGraph,
@@ -260,5 +263,44 @@ describe('useChatLogic routing', () => {
         'Assistant: Asked: Which task should I rename? Options: Approval | Notify',
       ],
     });
+  });
+});
+
+describe('useChatLogic interview', () => {
+  const question = { role: 'assistant' as const, display: 'What happens next?', payload: 'What happens next?', interview: { slot: 'next' as const, n: 4 } };
+
+  it('asks the same question again when the answer applies a removal the user declines', async () => {
+    saveChatMessages([question]);
+    const without = graph();
+    // Two of four elements gone is above the 30 % gate, so the review dialog opens even with skipReview.
+    without.elements = without.elements.filter((element) => element.id === 'start' || element.id === 'end');
+    without.flows = [{ id: 'flow_1', from: 'start', to: 'end', kind: 'sequence' }];
+    vi.mocked(editRichGraph).mockResolvedValue(without);
+    const { result } = await mountAndSettle();
+    act(() => result.current.actions.setInput('Remove notify'));
+    let done: Promise<void> | undefined;
+    act(() => {
+      done = result.current.actions.onSubmit();
+    });
+    await vi.waitFor(() => expect(result.current.state.confirmRequest).not.toBeNull());
+    await act(async () => {
+      result.current.actions.resolveConfirmation(false);
+      await done;
+    });
+    const messages = result.current.state.messages;
+    expect(messages.at(-1)).toMatchObject({ role: 'assistant', display: 'What happens next?', interview: { slot: 'next', n: 4 } });
+    expect(messages.at(-2)).toMatchObject({ role: 'assistant' });
+    expect(useAppStore.getState().richGraph).toBe(initial);
+  });
+
+  it('holds the forms offer while the question is the last message or a reply is loading, and frees it once the user moved on', async () => {
+    saveChatMessages([question]);
+    const { result } = await mountAndSettle();
+    expect(useFormsStore.getState().offerHeld).toBe(true);
+    // The answer is posted but no new interview message follows: the interview is not waiting any more.
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Because.');
+    await submit(result, 'Why is that?');
+    expect(useFormsStore.getState().offerHeld).toBe(false);
   });
 });

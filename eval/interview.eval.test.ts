@@ -6,7 +6,7 @@ import { digestOf } from '@/features/chat/interview';
 import { analyzeRichGraph, interviewQuestion } from '@/lib/llmTransport';
 import { getAdapter } from '@/lib/providers';
 import type { ProviderId } from '@/lib/providers';
-import { normalizeRichGraph } from '@/lib/richGraphSchema';
+import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { useAppStore } from '@/store/useAppStore';
 

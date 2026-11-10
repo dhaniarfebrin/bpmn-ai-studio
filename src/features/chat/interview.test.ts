@@ -90,6 +90,21 @@ describe('interviewTurn', () => {
   it.each(['enough', 'Stop', 'cukup', 'Sudah.', "that's all"])('stops on %s', (word) => {
     expect(interviewTurn([ask('next', 4)], word)).toEqual({ kind: 'stop' });
   });
+  it('stops on done and selesai only in the next and decider slots', () => {
+    for (const word of ['done', 'Selesai']) {
+      expect(interviewTurn([ask('next', 4)], word)).toEqual({ kind: 'stop' });
+      expect(interviewTurn([ask('decider', 5)], word)).toEqual({ kind: 'stop' });
+      expect(interviewTurn([ask('first', 3)], word)).toMatchObject({ kind: 'answer', slot: 'first' });
+      expect(interviewTurn([ask('end', 7)], word)).toMatchObject({ kind: 'answer', slot: 'end' });
+    }
+  });
+  it.each(['first', 'end', 'start'] as const)('stops on enough and cukup in the %s slot', (slot) => {
+    expect(interviewTurn([ask(slot, 3)], 'enough')).toEqual({ kind: 'stop' });
+    expect(interviewTurn([ask(slot, 3)], 'cukup')).toEqual({ kind: 'stop' });
+  });
+  it('does not take a prompt with a question mark as an answer', () => {
+    expect(interviewTurn([ask('first', 3)], 'Why do you ask?')).toBeNull();
+  });
   it('does not stop on a longer sentence that contains a stop word', () => {
     expect(interviewTurn([ask('next', 4)], 'stop the payment')).toMatchObject({ kind: 'answer' });
   });

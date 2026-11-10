@@ -162,6 +162,42 @@ export function diffGraphs(
   return { ops, structural, containersChanged: !sameContainers(prev, next) };
 }
 
+/**
+ * Whether `next` only grows `prev`: new elements and flows, flows rebuilt to take a step in between, an element renamed.
+ * Nothing existing is removed or retyped, no container changes, and every old connection (a to b) still holds as a path
+ * in `next`. A removed flow that carried a label, a condition or the default mark is a change of meaning, not an insertion.
+ */
+export function isInsertionOnly(prev: RichGraph, next: RichGraph, diff: ReturnType<typeof diffGraphs>): boolean {
+  if (diff.containersChanged) return false;
+  const nextFlowIds = new Set(next.flows.map((flow) => flow.id));
+  for (const op of diff.ops) {
+    if (op.kind === 'remove-element') return false;
+    if (op.kind === 'update-element' && Object.keys(op.patch).some((key) => key !== 'name')) return false;
+    if (op.kind === 'update-flow' && Object.keys(op.patch).some((key) => key !== 'from' && key !== 'to')) return false;
+  }
+  for (const flow of prev.flows) {
+    const gone = !nextFlowIds.has(flow.id);
+    if (gone && (flow.label || flow.condition || flow.default)) return false;
+  }
+  const out = new Map<string, string[]>();
+  for (const flow of next.flows) out.set(flow.from, [...(out.get(flow.from) ?? []), flow.to]);
+  const reaches = (from: string, to: string): boolean => {
+    const seen = new Set([from]);
+    const queue = [from];
+    for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
+      for (const target of out.get(node) ?? []) {
+        if (target === to) return true;
+        if (!seen.has(target)) {
+          seen.add(target);
+          queue.push(target);
+        }
+      }
+    }
+    return false;
+  };
+  return prev.flows.every((flow) => reaches(flow.from, flow.to));
+}
+
 // Engine data of the containers (the process, its pools and lanes, the collaboration, the
 // definitions): no GraphOp carries it, so a change takes the full path like any container change.
 function containerEngineKey(graph: RichGraph): string {

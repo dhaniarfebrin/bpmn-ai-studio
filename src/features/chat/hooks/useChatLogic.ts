@@ -84,7 +84,11 @@ export function useChatLogic() {
   useEffect(() => clearHighlight, [clearHighlight]);
 
   // While an interview waits for its next answer, the "create forms" offer stays hidden; it shows when the interview ends.
-  const interviewing = messages[messages.length - 1]?.interview !== undefined;
+  const interviewing = (() => {
+    const last = messages[messages.length - 1];
+    const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
+    return lastAssistant?.interview !== undefined && (isLoading || lastAssistant === last);
+  })();
   useEffect(() => {
     useFormsStore.getState().setOfferHeld(interviewing);
     return () => useFormsStore.getState().setOfferHeld(false);
@@ -565,6 +569,11 @@ export function useChatLogic() {
       if ((applyOutcome.kind === 'applied' || applyOutcome.kind === 'no-change') && outcome.kind === 'graph' && outcome.interview) {
         const next = interviewMessage(outcome.interview);
         ctx.updateMessages((prev) => [...prev, next]);
+      }
+      // The answer was not applied (declined or failed): ask the same question again after the notice, so the interview goes on.
+      if ((applyOutcome.kind === 'declined' || applyOutcome.kind === 'failed') && outcome.kind === 'graph' && outcome.interview) {
+        const asked = [...messages].reverse().find((message) => message.role === 'assistant' && message.interview);
+        if (asked) ctx.updateMessages((prev) => [...prev, { ...asked }]);
       }
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.

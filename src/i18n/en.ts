@@ -172,6 +172,8 @@ export const en = {
   'interview.pickNoMore': 'No more steps',
   'interview.pickNoDecision': 'No decision here',
   'interview.summary': 'The interview is done: the diagram has {steps} steps. Keep refining it by chatting, or ask me anything about it.',
+  'interview.unplaced': 'I could not place that. Answer once more:',
+  'interview.needsEmpty': 'Interview mode starts on an empty canvas. Reset the diagram, or describe the change you want.',
   'interview.stopped': 'Interview stopped. Describe the process in your own words whenever you are ready.',
 
   // empty state

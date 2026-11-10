@@ -89,15 +89,36 @@ describe('interview start', () => {
     expect(determineIntent).not.toHaveBeenCalled();
   });
 
-  it('leaves the phrase to the normal path on a diagram with content', async () => {
-    vi.mocked(determineIntent).mockResolvedValue('talk');
-    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'talk', kind: 'bpmn', decisions: [] });
-    await runModel(context(), { prompt: 'Interview me', image: null, baseGraph: graph() }).catch(() => undefined);
+  it('answers with the fixed note on a diagram with content: no model call, no edit', async () => {
+    const outcome = await runModel(context(), { prompt: 'Interview me', image: null, baseGraph: graph() });
+    expect(outcome).toMatchObject({ kind: 'answer' });
+    expect((outcome as { text: string }).text).toContain('empty canvas');
     expect(interviewQuestion).not.toHaveBeenCalled();
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(routeModelRequest).not.toHaveBeenCalled();
   });
 });
 
 describe('interview answers', () => {
+  it('asks the same question again, with no picks, when the edit clarifies', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({ description: '', ops: [], clarify: { question: 'Which one?', options: ['Review', 'End'] } });
+    const outcome = await runModel(context(), { prompt: 'Manager approves', image: null, baseGraph: graph(), chat: [ask('next', 4)] });
+    expect(outcome).toMatchObject({ kind: 'clarify', options: [], interview: { slot: 'next', n: 4 } });
+    const { question } = outcome as { question: string };
+    expect(question).toContain('could not place that');
+    expect(question).toContain('What happens next?');
+    expect(question).not.toContain('Which one?');
+  });
+
+  it('skips the interview for a prompt with a question mark and takes the router path', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'talk', kind: 'bpmn', decisions: [] });
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    await runModel(context(), { prompt: 'Why is Review needed?', image: null, baseGraph: graph(), chat: [ask('next', 4)] }).catch(() => undefined);
+    expect(interviewQuestion).not.toHaveBeenCalled();
+    expect(vi.mocked(proposeGraphOps).mock.calls.every((call) => !String(call[1]).startsWith('Add a step'))).toBe(true);
+  });
+
   it('skips the bare gate, the subject check, the classifier and the vague gate', async () => {
     // "Employee" is a one-word answer: the bare/vague gates would otherwise ask what to draw or change.
     const chat = [ask('start', 2)];
