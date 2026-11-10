@@ -48,6 +48,15 @@ describe('EmptyState', () => {
     expect(t('empty.heading')).toBe('Proses apa yang ingin Anda petakan?');
   });
 
+  it('shows the interview button only when the caller can start it, and calls it on click', () => {
+    const { rerender } = render(<EmptyState onPick={() => {}} />);
+    expect(screen.queryByRole('button', { name: t('interview.start') })).toBeNull();
+    const onInterview = vi.fn();
+    rerender(<EmptyState onPick={() => {}} onInterview={onInterview} />);
+    fireEvent.click(screen.getByRole('button', { name: t('interview.start') }));
+    expect(onInterview).toHaveBeenCalledTimes(1);
+  });
+
   describe('templates', () => {
     it('shows the heading and every template with its title and summary', () => {
       render(<EmptyState onPick={() => {}} onTemplate={() => {}} />);

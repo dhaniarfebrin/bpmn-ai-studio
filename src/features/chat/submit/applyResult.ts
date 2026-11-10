@@ -55,12 +55,15 @@ export async function applyResult(
     baseGraph: rawBase,
     result: modelResult,
     manualEditsSynced = false,
+    skipReview = false,
   }: {
     prompt: string;
     baseGraph: RichGraph | null;
     result: RichGraph;
     // True when the live canvas's manual edits were read into baseGraph before the model call.
     manualEditsSynced?: boolean;
+    // An interview answer: the question already told the user what it adds, so no review dialog.
+    skipReview?: boolean;
   },
   { applied, saveSnapshot, setRichGraph, clearRedo }: CanvasSync,
 ): Promise<ApplyOutcome> {
@@ -115,7 +118,7 @@ export async function applyResult(
     return { kind: 'no-change' };
   }
   if (previousGraph && diff) {
-    if (diff.structural && changed) {
+    if (diff.structural && changed && !skipReview) {
       const summary = diff.ops.length > 0 ? summarizeOps(diff.ops) : t('ops.containersOnly');
       const ok = await ctx.requestConfirmation({
         title: t('dialog.structural.title'),

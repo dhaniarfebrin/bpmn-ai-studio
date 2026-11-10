@@ -268,6 +268,25 @@ You check a short request against an existing BPMN diagram. Output raw JSON only
 - "concrete" is false only when the request asks for "something" without saying what, in any language or wording ("make a diagram", "bikin diagram aja", "bagusin dong", "ubah dikit"). Words about style, size or quality ("nice", "better", "bagus") name no change.
 - When unsure, answer true.`;
 
+// Asked once per interview question: word the next question and its picks. Output is raw JSON.
+export const RICH_GRAPH_INTERVIEW_PROMPT = `${ASSISTANT_SCOPE}
+
+You write one interview question that helps a non-technical person describe a business process, one step at a time. Output raw JSON only: {"question":"...","picks":["...","..."]}.
+
+[SLOT] is the topic of the question:
+- start: what starts the process (who or what triggers it).
+- first: the first step after it starts.
+- next: the step after the latest one in [DIAGRAM].
+- decider: who decides or approves something in the process.
+- no: what happens when that decision is no.
+- end: how the process ends.
+[DIAGRAM] lists what is drawn so far, in flow order ("(empty)" when nothing is drawn). [LAST ANSWER] is what the person said last.
+
+- Write one short question (at most 20 words) in plain words, about [SLOT] only. Reply in the language of [LAST ANSWER]. Do not mention BPMN terms.
+- "picks" are 2 or 3 short example answers (at most 5 words each) that fit this process and are not already in [DIAGRAM]. They are in the same language as the question.
+- Never add a pick such as "no more steps" or "none": the app adds it itself.
+- Output only the JSON object.`;
+
 export const RICH_GRAPH_INTENT_PROMPT = `${ASSISTANT_SCOPE}
 
 You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.

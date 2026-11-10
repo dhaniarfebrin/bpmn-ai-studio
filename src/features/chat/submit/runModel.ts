@@ -5,6 +5,7 @@ import {
   editRichGraph,
   explainRichGraph,
   hasProcessSubject,
+  interviewQuestion,
   isConcreteRequest,
   proposeGraphOps,
   repairRichGraph,
@@ -41,6 +42,16 @@ import { ROUTER_TAIL_CHARS, ROUTER_TAIL_MESSAGES, conversationLines, stickyRoute
 import { reqdocRequest } from '@/lib/routing/reqdocSignals';
 import { t, type MessageKey } from '@/i18n';
 import { isBareRequest, isShortPrompt } from '../bareRequest';
+import {
+  controlPick,
+  digestOf,
+  interviewRequest,
+  interviewSummary,
+  interviewTurn,
+  nextSlot,
+  type InterviewNext,
+  type InterviewSlot,
+} from '../interview';
 import {
   MAX_BATCHES,
   MAX_CHANGE_FORMS,
@@ -469,6 +480,22 @@ function askWhat(kind: 'bare' | 'vague'): ModelOutcome {
   };
 }
 
+// The question that follows an interview answer, or the closing summary. The model words it; any failure keeps the fixed
+// question with no picks. Code adds the control pick and the stop hint, so the user always sees how to move on or stop.
+async function interviewNext(
+  ctx: SubmitContext,
+  { slot, n, answer, graph }: { slot: InterviewSlot; n: number; answer: string; graph: RichGraph | null },
+): Promise<InterviewNext> {
+  const next = nextSlot(slot, answer, n);
+  if (!next) return { kind: 'done', text: interviewSummary(graph) };
+  const worded = await interviewQuestion(next, digestOf(graph), answer, ctx.model, { signal: ctx.signal });
+  const names = graphNames(graph);
+  const control = controlPick(next);
+  const question = `${scrubReply(worded?.question ?? t(`interview.q.${next}` as MessageKey), names)}\n${t('interview.stopHint')}`;
+  const options = [...(worded?.picks ?? []).map((pick) => scrubReply(pick, names)), ...(control ? [control] : [])];
+  return { kind: 'question', question, options, state: { slot: next, n: n + 1 } };
+}
+
 // A diagram with content: more than the lone start event a fresh canvas holds.
 const hasContent = (graph: RichGraph | null): graph is RichGraph =>
   graph !== null && (graph.elements.length > 1 || graph.elements.some((element) => element.type !== 'bpmn:StartEvent'));
@@ -511,9 +538,28 @@ async function runModelRaw(
     return baseGraph ? { kind: 'reqdoc', template: reqdoc.template } : { kind: 'answer', text: t('reqdoc.chat.noDiagram') };
   }
   if (image) return draftFromImage(ctx, prompt, image, baseGraph !== null);
+  // Interview mode: a start phrase on an empty canvas asks the first question (no model call); the answer to a question
+  // goes straight to the edit path, past the router, the intent check and the bare and vague gates (a short answer such
+  // as "Employee" would trip them). A prompt that asks to be interviewed is never an answer.
+  const wantsInterview = interviewRequest(prompt);
+  if (wantsInterview && !hasContent(baseGraph)) {
+    return { kind: 'clarify', question: `${t('interview.q.topic')}\n${t('interview.stopHint')}`, options: [1, 2, 3, 4].map((n) => t(`chat.bare.option${n}` as MessageKey)), interview: { slot: 'topic', n: 1 } };
+  }
+  const interview = wantsInterview ? null : interviewTurn(chat, prompt);
+  if (interview?.kind === 'stop') return { kind: 'answer', text: interviewSummary(baseGraph) };
+  // An answer with nothing to change (the topic, a control pick): only the next question.
+  if (interview && interview.request === null) {
+    const next = await interviewNext(ctx, { ...interview, answer: prompt.trim(), graph: baseGraph });
+    if (ctx.signal.aborted) return { kind: 'cancelled' };
+    return next.kind === 'done'
+      ? { kind: 'answer', text: next.text }
+      : { kind: 'clarify', question: next.question, options: next.options, interview: next.state };
+  }
+  // What the edit gets: the composed request of an interview answer, else what the user typed.
+  const editRequest = interview?.request ?? prompt;
   // No subject to draw: ask what, with picks, instead of guessing. A word list decides the plain cases with no model
   // call; a short prompt it does not catch ("bikinin yang bagus") takes one small subject check. The check fails open.
-  if (!baseGraph && !decisions?.workspaceOpen && forms === undefined) {
+  if (!interview && !baseGraph && !decisions?.workspaceOpen && forms === undefined) {
     // A question ("does it support DMN?") has no subject to draw by nature: it skips the check and keeps its own path.
     const noSubject = async () =>
       isShortPrompt(prompt) &&
@@ -540,7 +586,8 @@ async function runModelRaw(
   const tasksOf = () => (userTasks ??= baseGraph ? buildFormContext(baseGraph).tasks : []);
   let intent: 'modify' | 'talk' = 'modify';
   // The intent check said modify: the edit call may not answer `talk` (live eval: it never rescued an advice prompt and often hid an edit).
-  let confirmedEdit = false;
+  // An interview answer is a confirmed edit too: the question already told the user what the answer does.
+  let confirmedEdit = interview !== null;
   let kind: RouteKind = 'bpmn';
   let steps: RouteDecision[] = [];
   let formRoute: RouteForm | undefined;
@@ -567,7 +614,7 @@ async function runModelRaw(
   // The gate opened on field words alone (no "form" word): if the router then fails, the prompt may be about
   // a form, so the diagram is not edited on a guess. A prompt that names a form keeps the edit fallback.
   const formSignalOnly = signals.hit && !signals.formTerm && !shouldRoute({ ...gate, formSignal: false });
-  if (shouldRoute(gate)) {
+  if (!interview && shouldRoute(gate)) {
     try {
       const route = await routeModelRequest(
         prompt,
@@ -602,7 +649,7 @@ async function runModelRaw(
       // Router failure must not block the request.
     }
   }
-  if (!routed && formSignalOnly) {
+  if (!routed && !interview && formSignalOnly) {
     // Editing the diagram on a guess could change tasks the user meant to leave alone: ask instead.
     const hint = tasksOf().find((task) => task.id === selectedUserTasks[0]) ?? tasksOf().find((task) => stored[task.id]);
     recordDiagnostic('info', 'Form request not routed', prompt.slice(0, 80));
@@ -610,7 +657,7 @@ async function runModelRaw(
   }
   // On a diagram every prompt but a clear edit command is judged by the classifier first, so the word list does not
   // decide what the user may say; the edit call can still answer (`talk`) when the classifier says modify.
-  if (!routed && needsIntentCheck(prompt, baseGraph !== null)) {
+  if (!routed && !interview && needsIntentCheck(prompt, baseGraph !== null)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -634,6 +681,7 @@ async function runModelRaw(
   if (
     intent === 'modify' &&
     !routed &&
+    !interview &&
     hasContent(baseGraph) &&
     !decisions?.workspaceOpen &&
     forms === undefined &&
@@ -681,7 +729,7 @@ async function runModelRaw(
   const chain = kind === 'both' ? steps : [];
 
   const fullEdit = () =>
-    editRichGraph(baseGraph as RichGraph, prompt, ctx.model, {
+    editRichGraph(baseGraph as RichGraph, editRequest, ctx.model, {
       signal: ctx.signal,
       onProgress: ctx.onProgress,
       history,
@@ -693,7 +741,7 @@ async function runModelRaw(
   let frozen: string[] = [];
   let scope: EditScope | undefined;
   if (!baseGraph) {
-    result = await analyzeRichGraph(prompt, ctx.model, {
+    result = await analyzeRichGraph(editRequest, ctx.model, {
       signal: ctx.signal,
       onProgress: ctx.onProgress,
       decisionSteps: chain,
@@ -701,7 +749,7 @@ async function runModelRaw(
   } else {
     let phase: OpsPhase = 'propose';
     try {
-      const plan = await proposeGraphOps(baseGraph, prompt, ctx.model, {
+      const plan = await proposeGraphOps(baseGraph, editRequest, ctx.model, {
         signal: ctx.signal,
         history,
         selection,
@@ -738,7 +786,7 @@ async function runModelRaw(
     }
   }
 
-  const repaired = await repairIfInvalid(ctx, result, prompt);
+  const repaired = await repairIfInvalid(ctx, result, editRequest);
   if (repaired !== result && baseGraph && scope) {
     // The repair reply is a full graph too: hold it to the same scope.
     const again = freezeOrSkip(baseGraph, repaired, scope);
@@ -776,9 +824,12 @@ async function runModelRaw(
 
   // A cancel can land after the last model call returned; apply nothing then.
   if (ctx.signal.aborted) return { kind: 'cancelled' };
+  const after = interview ? await interviewNext(ctx, { ...interview, answer: prompt.trim(), graph: result }) : undefined;
+  if (ctx.signal.aborted) return { kind: 'cancelled' };
   return {
     kind: 'graph',
     graph: result,
+    ...(after && { interview: after }),
     ...(frozen.length > 0 && { frozen: frozen.length }),
     ...(chain.length > 0 && { chain }),
   };

@@ -125,6 +125,7 @@ export function ChatWindow() {
           actions.setInput(text);
           inputRef.current?.focus();
         }}
+        onInterview={() => void actions.pickSuggestion(t('interview.start'), focusInput)}
         onTemplate={(id) => void actions.loadTemplate(id)}
       >
         <Composer

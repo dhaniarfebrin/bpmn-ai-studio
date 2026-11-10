@@ -26,6 +26,7 @@ import {
   RICH_GRAPH_INTENT_PROMPT,
   RICH_GRAPH_SUBJECT_PROMPT,
   RICH_GRAPH_CONCRETE_PROMPT,
+  RICH_GRAPH_INTERVIEW_PROMPT,
   RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
@@ -447,6 +448,36 @@ export async function hasProcessSubject(
     return parsed.hasSubject !== false;
   } catch {
     return true;
+  }
+}
+
+/**
+ * The wording of one interview question: `{question, picks}` with 2 or 3 picks (no picks when the model gave fewer).
+ * Any failure or unreadable reply is null: the caller asks its fixed question instead.
+ */
+export async function interviewQuestion(
+  slot: string,
+  digest: string,
+  lastAnswer: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal },
+): Promise<{ question: string; picks: string[] } | null> {
+  try {
+    const { text } = await collectStream(
+      [{ role: 'user', content: `[SLOT]\n${slot}\n\n[DIAGRAM]\n${digest || '(empty)'}\n\n[LAST ANSWER]\n${lastAnswer}` }],
+      RICH_GRAPH_INTERVIEW_PROMPT,
+      customModel,
+      { ...opts, json: true },
+    );
+    const parsed = JSON.parse(extractJson(text)) as { question?: unknown; picks?: unknown };
+    const question = typeof parsed.question === 'string' ? parsed.question.trim() : '';
+    if (!question || question.length > 300) return null;
+    const picks = (Array.isArray(parsed.picks) ? parsed.picks : [])
+      .filter((pick): pick is string => typeof pick === 'string' && pick.trim() !== '' && pick.length <= 80)
+      .map((pick) => pick.trim());
+    return { question, picks: picks.length >= 2 ? picks.slice(0, 3) : [] };
+  } catch {
+    return null;
   }
 }
 

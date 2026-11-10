@@ -1,5 +1,6 @@
 import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
+import type { InterviewState } from './interview';
 
 export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
 export type ChangeItem = { kind: ChangeKind; text: string };
@@ -28,6 +29,8 @@ export type ChatMessage = {
   openReqdoc?: DocTemplate;
   // An assistant reply of a form or decisions turn. The next user turn, when short, continues that route.
   route?: StickyRoute;
+  // An assistant question of the interview mode: the next user turn answers it.
+  interview?: InterviewState;
 };
 
 

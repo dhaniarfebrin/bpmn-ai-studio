@@ -1,4 +1,4 @@
-import { CornerDownRight } from 'lucide-react';
+import { CornerDownRight, MessagesSquare } from 'lucide-react';
 import { getCurrentLocale, useT } from '@/i18n';
 import { listTemplates } from '../templates';
 import { SparkIcon } from './SparkIcon';
@@ -12,6 +12,8 @@ const EXAMPLES = [
 
 interface EmptyStateProps {
   onPick: (text: string) => void;
+  // "Interview me": the assistant asks one question at a time. Only shown when the caller can start it.
+  onInterview?: () => void;
   // The template section only shows when the caller can load one.
   onTemplate?: (id: string) => void;
 }
@@ -19,7 +21,7 @@ interface EmptyStateProps {
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 /** First-run content of the Assistant sheet: what to do, examples to start from, then templates. */
-export function EmptyState({ onPick, onTemplate }: EmptyStateProps) {
+export function EmptyState({ onPick, onInterview, onTemplate }: EmptyStateProps) {
   const t = useT();
   return (
     <div className="assistant-scroll">
@@ -31,6 +33,17 @@ export function EmptyState({ onPick, onTemplate }: EmptyStateProps) {
           <h2 className="text-[19px] font-semibold leading-normal tracking-[-0.015em] text-slate-900">{t('empty.heading')}</h2>
           <p className="mt-1 text-[13.5px] leading-normal text-slate-600">{t('empty.hint')}</p>
         </div>
+        {onInterview && (
+          <button
+            type="button"
+            onClick={onInterview}
+            data-testid="interview-start"
+            className={`flex w-full items-center gap-2.5 rounded-xl border border-hair bg-white px-3 py-[9px] text-left text-[13px] font-medium leading-normal text-slate-900 transition-colors duration-150 hover:bg-surface-2 motion-reduce:transition-none ${FOCUS}`}
+          >
+            <MessagesSquare aria-hidden="true" className="h-3.5 w-3.5 flex-none text-[var(--accent)]" />
+            <span className="min-w-0">{t('interview.start')}</span>
+          </button>
+        )}
         <section className="flex flex-col gap-2">
           <h3 className="fl-overline">{t('empty.try')}</h3>
           {EXAMPLES.map(({ prompt, label }) => (

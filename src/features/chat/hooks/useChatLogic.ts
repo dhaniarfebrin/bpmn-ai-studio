@@ -21,6 +21,7 @@ import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { ChatMessage, CompletionNotice } from '../types';
 import { loadChatMessages, saveChatMessages } from '../chatHistoryStorage';
 import { clarifyPayload, conversationLines, stampRoute } from '../conversationContext';
+import { interviewMessage } from '../interview';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { routeOfOutcome } from '../submit/routeOfOutcome';
@@ -81,6 +82,13 @@ export function useChatLogic() {
     highlightRef.current = null;
   }, [cancelReveal]);
   useEffect(() => clearHighlight, [clearHighlight]);
+
+  // While an interview waits for its next answer, the "create forms" offer stays hidden; it shows when the interview ends.
+  const interviewing = messages[messages.length - 1]?.interview !== undefined;
+  useEffect(() => {
+    useFormsStore.getState().setOfferHeld(interviewing);
+    return () => useFormsStore.getState().setOfferHeld(false);
+  }, [interviewing]);
   const skipReveal = useCallback(() => revealRef.current?.finish(), []);
 
   const notifyCompletion = useCallback(
@@ -422,14 +430,16 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'clarify') {
-        const { question, options } = outcome;
+        const { question, options, interview } = outcome;
+        // An interview question may have no picks (nothing to click); its picks send only the pick, no earlier prompt.
         updateMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
             display: question,
-            payload: clarifyPayload(question, options),
-            clarify: { prompt, options },
+            payload: options.length > 0 ? clarifyPayload(question, options) : question,
+            ...(options.length > 0 && { clarify: { prompt: interview ? '' : prompt, options } }),
+            ...(interview && { interview }),
             ...(turn.route && { route: turn.route }),
           },
         ]);
@@ -506,7 +516,7 @@ export function useChatLogic() {
       replyGate.hold();
       const applyOutcome = await applyResult(
         ctx,
-        { prompt, baseGraph, result: outcome.graph, manualEditsSynced },
+        { prompt, baseGraph, result: outcome.graph, manualEditsSynced, skipReview: outcome.kind === 'graph' && outcome.interview !== undefined },
         sync,
       );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
@@ -550,6 +560,11 @@ export function useChatLogic() {
             }),
         });
         if (controller.signal.aborted) return;
+      }
+      // An interview answer is in the diagram: the next question (or the summary) follows its reply.
+      if ((applyOutcome.kind === 'applied' || applyOutcome.kind === 'no-change') && outcome.kind === 'graph' && outcome.interview) {
+        const next = interviewMessage(outcome.interview);
+        ctx.updateMessages((prev) => [...prev, next]);
       }
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.
@@ -595,7 +610,7 @@ export function useChatLogic() {
   });
 
   const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
-    onSubmit(onFocusInput, `${prompt} — ${option}`);
+    onSubmit(onFocusInput, prompt ? `${prompt} — ${option}` : option);
 
   // A suggestion is a request of its own: it takes the normal path, with no picked prompt.
   const pickSuggestion = (text: string, onFocusInput?: () => void) => onSubmit(onFocusInput, text);

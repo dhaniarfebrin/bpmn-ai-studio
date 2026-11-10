@@ -27,6 +27,7 @@ export function FormsHost() {
   const walking = useFormsStore((s) => s.walkOpen);
   const reattached = useFormsStore((s) => s.reattached);
   const offer = useFormsStore((s) => s.offer);
+  const offerHeld = useFormsStore((s) => s.offerHeld);
   const forms = useFormsStore((s) => s.forms);
   const removed = useFormsStore((s) => s.removed);
   const generate = useGenerateForms();
@@ -88,7 +89,7 @@ export function FormsHost() {
 
   return (
     <>
-      {offer && !open && Object.keys(forms).length === 0 && (
+      {offer && !offerHeld && !open && Object.keys(forms).length === 0 && (
         <Notice order={3}>
           <NoticeCard
             tone="info"

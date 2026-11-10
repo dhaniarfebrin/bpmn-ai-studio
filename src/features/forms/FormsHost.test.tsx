@@ -45,6 +45,14 @@ describe('the offer to create forms', () => {
     expect(screen.getByTestId('forms-offer')).toBeTruthy();
   });
 
+  it('waits while an interview asks its questions and shows when it ends', async () => {
+    mount();
+    await act(async () => useFormsStore.setState({ offerHeld: true }));
+    expect(screen.queryByTestId('forms-offer')).toBeNull();
+    await act(async () => useFormsStore.setState({ offerHeld: false }));
+    expect(screen.getByTestId('forms-offer')).toBeTruthy();
+  });
+
   it('is dropped once a form exists', async () => {
     mount();
     const spec = specFromAi(

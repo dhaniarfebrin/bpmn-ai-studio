@@ -66,6 +66,9 @@ interface FormsState {
   /** The one-click offer after the first diagram is showing. */
   offer: boolean;
   setOffer: (offer: boolean) => void;
+  /** The offer waits while an interview asks its questions (the chat sets it); it shows when the interview ends. */
+  offerHeld: boolean;
+  setOfferHeld: (held: boolean) => void;
   /** An action refused or failed, shown once in the Form tab and the workspace. */
   notice: string | null;
   setNotice: (message: string | null) => void;
@@ -105,6 +108,8 @@ export const useFormsStore = create<FormsState>()((set) => ({
   setReattached: (reattached) => set({ reattached }),
   offer: false,
   setOffer: (offer) => set({ offer }),
+  offerHeld: false,
+  setOfferHeld: (offerHeld) => set({ offerHeld }),
   notice: null,
   setNotice: (notice) => set({ notice }),
   histories: {},

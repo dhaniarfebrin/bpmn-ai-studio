@@ -165,6 +165,21 @@ export const id: Record<keyof typeof en, string> = {
   'topbar.properties': 'Properti',
   'workspace.resetHint': 'Kosongkan kanvas diagram yang sedang dibuka dan mulai dari awal.',
 
+  // interview mode: one question at a time, a diagram that grows with the answers
+  'interview.start': 'Wawancara saya',
+  'interview.stopHint': 'Ketik "cukup" kapan saja untuk berhenti.',
+  'interview.q.topic': 'Proses apa yang ingin Anda petakan?',
+  'interview.q.start': 'Apa yang memulai proses ini? Siapa atau apa pemicunya?',
+  'interview.q.first': 'Apa langkah pertama setelah proses dimulai?',
+  'interview.q.next': 'Apa yang terjadi selanjutnya?',
+  'interview.q.decider': 'Siapa yang memutuskan atau menyetujui dalam proses ini?',
+  'interview.q.no': 'Apa yang terjadi jika jawabannya tidak?',
+  'interview.q.end': 'Bagaimana proses ini berakhir?',
+  'interview.pickNoMore': 'Tidak ada langkah lagi',
+  'interview.pickNoDecision': 'Tidak ada keputusan',
+  'interview.summary': 'Wawancara selesai: diagram punya {steps} langkah. Lanjutkan menyempurnakannya lewat chat, atau tanyakan apa saja tentangnya.',
+  'interview.stopped': 'Wawancara dihentikan. Jelaskan prosesnya dengan kata-kata Anda sendiri kapan pun Anda siap.',
+
   // empty state
   'empty.heading': 'Proses apa yang ingin Anda petakan?',
   'empty.hint': 'Jelaskan dengan kata-kata Anda sendiri. Saya menggambar diagram BPMN-nya, dan Anda menyempurnakannya di sini.',

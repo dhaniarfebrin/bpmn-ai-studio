@@ -28,6 +28,7 @@ interface AssistantSheetProps {
   onPickOption: (prompt: string, option: string) => void;
   onPickSuggestion?: (text: string) => void;
   onPickExample: (text: string) => void;
+  onInterview?: () => void;
   onTemplate: (id: string) => void;
   /** The composer, docked at the bottom of the sheet. */
   children: ReactNode;
@@ -55,6 +56,7 @@ export function AssistantSheet({
   onPickOption,
   onPickSuggestion,
   onPickExample,
+  onInterview,
   onTemplate,
   children,
 }: AssistantSheetProps) {
@@ -144,7 +146,7 @@ export function AssistantSheet({
         </header>
 
         {showExamples ? (
-          <EmptyState onPick={onPickExample} onTemplate={onTemplate} />
+          <EmptyState onPick={onPickExample} onInterview={onInterview} onTemplate={onTemplate} />
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             <ChatMessagesArea

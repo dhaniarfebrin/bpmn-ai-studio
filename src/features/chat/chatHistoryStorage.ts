@@ -1,4 +1,5 @@
 import { isTabStale, scopedKey } from '@/lib/workspace';
+import { INTERVIEW_SLOTS, MAX_QUESTIONS } from './interview';
 import type { ChatMessage } from './types';
 
 export const CHAT_STORAGE_KEY = 'bpmn-studio.chat.v1';
@@ -27,11 +28,24 @@ function withValidClarify(message: ChatMessage): ChatMessage {
   return { role: message.role, display: message.display, payload: message.payload };
 }
 
+function validInterview(value: unknown): value is NonNullable<ChatMessage['interview']> {
+  if (typeof value !== 'object' || value === null) return false;
+  const { slot, n } = value as Record<string, unknown>;
+  return (
+    typeof slot === 'string' &&
+    (INTERVIEW_SLOTS as readonly string[]).includes(slot) &&
+    typeof n === 'number' &&
+    Number.isInteger(n) &&
+    n >= 1 &&
+    n <= MAX_QUESTIONS
+  );
+}
+
 const CHANGE_KINDS = ['added', 'removed', 'updated', 'renamed', 'other'];
 
 // Malformed extras are dropped; the message itself still loads.
 function withValidExtras(message: ChatMessage): ChatMessage {
-  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, ...rest } = message;
+  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, interview, ...rest } = message;
   const validChanges =
     Array.isArray(changes) &&
     changes.length > 0 &&
@@ -49,6 +63,7 @@ function withValidExtras(message: ChatMessage): ChatMessage {
     ...(message.role === 'assistant' && typeof openDecision === 'string' && openDecision !== '' && { openDecision }),
     ...(message.role === 'assistant' && (openReqdoc === 'prd' || openReqdoc === 'srs') && { openReqdoc }),
     ...(message.role === 'assistant' && (route === 'form' || route === 'dmn') && { route }),
+    ...(message.role === 'assistant' && validInterview(interview) && { interview }),
     ...(message.role === 'assistant' && typeof openForm === 'string' && openForm !== '' && {
       openForm,
       ...(openFormReview === true && { openFormReview }),

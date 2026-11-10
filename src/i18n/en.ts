@@ -159,6 +159,21 @@ export const en = {
   'topbar.properties': 'Properties',
   'workspace.resetHint': 'Clear the canvas of the open diagram and start over.',
 
+  // interview mode: one question at a time, a diagram that grows with the answers
+  'interview.start': 'Interview me',
+  'interview.stopHint': 'Say "enough" whenever you want to stop.',
+  'interview.q.topic': 'What process do you want to map?',
+  'interview.q.start': 'What starts it? Who or what kicks the process off?',
+  'interview.q.first': 'What is the first step after it starts?',
+  'interview.q.next': 'What happens next?',
+  'interview.q.decider': 'Who decides or approves in this process?',
+  'interview.q.no': 'What happens when the answer is no?',
+  'interview.q.end': 'How does the process end?',
+  'interview.pickNoMore': 'No more steps',
+  'interview.pickNoDecision': 'No decision here',
+  'interview.summary': 'The interview is done: the diagram has {steps} steps. Keep refining it by chatting, or ask me anything about it.',
+  'interview.stopped': 'Interview stopped. Describe the process in your own words whenever you are ready.',
+
   // empty state
   'empty.heading': 'What process do you want to map?',
   'empty.hint': 'Describe it in your own words. I draw the BPMN diagram, and you keep refining it here.',

@@ -146,4 +146,20 @@ describe('chat history storage', () => {
     expect(c).not.toHaveProperty('route');
     expect(d).not.toHaveProperty('route');
   });
+
+  it('keeps a valid interview state on an assistant message, and drops a bad one or one on a user message', () => {
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', interview: { slot: 'next', n: 4 } },
+        { role: 'assistant', display: 'b', payload: 'b', interview: { slot: 'bogus', n: 4 } },
+        { role: 'assistant', display: 'c', payload: 'c', interview: { slot: 'next', n: 13 } },
+        { role: 'assistant', display: 'd', payload: 'd', interview: { slot: 'next', n: 1.5 } },
+        { role: 'user', display: 'e', payload: 'e', interview: { slot: 'next', n: 4 } },
+      ]),
+    );
+    const [a, b, c, d, e] = loadChatMessages();
+    expect(a.interview).toEqual({ slot: 'next', n: 4 });
+    for (const message of [b, c, d, e]) expect(message).not.toHaveProperty('interview');
+  });
 });

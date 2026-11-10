@@ -215,6 +215,17 @@ describe('useChatLogic routing', () => {
     expect(useAppStore.getState().richGraph?.elements.find((e) => e.id === 'task_review')?.name).toBe('Approve');
   });
 
+  it('sends only the option when the question has no prompt (an interview pick)', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    const { result } = await mountAndSettle();
+    await act(async () => {
+      await result.current.actions.pickOption('', 'Rename the task to Approve');
+    });
+    expect(result.current.state.messages[0]).toMatchObject({ role: 'user', display: 'Rename the task to Approve' });
+  });
+
   it('gives the next edit the question, the explain answer and its own clarify question as [HISTORY]', async () => {
     // The question is answered; the typed reply "the first one" goes through the classifier too and is a modify.
     vi.mocked(determineIntent).mockResolvedValueOnce('talk').mockResolvedValue('modify');

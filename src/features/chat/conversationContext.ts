@@ -54,7 +54,7 @@ export function conversationLines(
 }
 
 // A failed attempt leaves the request in the chat; skip it, as `conversationLines` does.
-function endBefore(chat: ChatMessage[], request: string): number {
+export function endBefore(chat: ChatMessage[], request: string): number {
   const asked = flat(request);
   let end = chat.length;
   while (end > 0 && chat[end - 1].role === 'user' && flat(chat[end - 1].payload) === asked) end--;

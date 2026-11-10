@@ -368,6 +368,7 @@ function seenFor(ns) {
 }
 
 function kindOf(system) {
+  if (system.includes('write one interview question')) return 'interview';
   if (system.includes('narrative parts of a requirements document')) return 'reqdoc';
   if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
@@ -684,6 +685,17 @@ const server = http.createServer(async (req, res) => {
     else send(res, body);
     return;
   }
+  if (kind === 'interview') {
+    // Interview mode: a worded question for the [SLOT]. `mock-interview-fail` in the last answer: the call fails (the app keeps its fixed question).
+    if (user.includes('mock-interview-fail')) {
+      res.writeHead(500, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify({ error: { message: 'interview question failed' } }));
+      return;
+    }
+    const slot = user.match(/\[SLOT\]\n(\w+)/)?.[1] ?? 'unknown';
+    send(res, JSON.stringify({ question: `Mock question for ${slot}?`, picks: [`Mock ${slot} A`, `Mock ${slot} B`] }));
+    return;
+  }
   if (kind === 'subject') {
     // `mock-nosubject` in the request: it names nothing to draw. `mock-subject-fail`: the check itself fails.
     if (user.includes('mock-subject-fail')) {
@@ -896,6 +908,35 @@ const server = http.createServer(async (req, res) => {
       if (!picked) {
         send(res, JSON.stringify({
           clarify: { question: 'Which pool should I rename?', options: pools.slice(0, 4).map((pool) => pool.name) },
+        }));
+        return;
+      }
+    }
+    // Interview mode: a composed answer adds one step before the end event, or names the end. Only the [REQ] counts.
+    const interviewStep = req.match(/^Add a step "(.+)" (?:right after the start event|after the latest step)/);
+    if (interviewStep && state?.elements) {
+      const id = `task_iv_${state.elements.length}`;
+      const end = state.elements.find((element) => element.type === 'bpmn:EndEvent');
+      const flow = state.flows.find((item) => item.to === end?.id);
+      if (flow) {
+        send(res, JSON.stringify({
+          description: `Added ${interviewStep[1]}.`,
+          ops: [
+            { kind: 'create-element', element: { id, type: 'bpmn:UserTask', name: interviewStep[1] } },
+            { kind: 'create-flow', flow: { id: `flow_${id}`, from: id, to: flow.to, kind: 'sequence' } },
+            { kind: 'update-flow', id: flow.id, patch: { to: id } },
+          ],
+        }));
+        return;
+      }
+    }
+    const interviewEnd = req.match(/^The process ends when: (.+)\. Name the end event/);
+    if (interviewEnd && state?.elements) {
+      const end = state.elements.find((element) => element.type === 'bpmn:EndEvent');
+      if (end) {
+        send(res, JSON.stringify({
+          description: `The process ends when ${interviewEnd[1]}.`,
+          ops: [{ kind: 'update-element', id: end.id, patch: { name: interviewEnd[1] } }],
         }));
         return;
       }

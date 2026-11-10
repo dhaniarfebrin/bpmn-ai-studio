@@ -1,0 +1,29 @@
+{
+  "scripts": [
+    {
+      "id": "cuti",
+      "topic": "Pengajuan cuti karyawan",
+      "start": "Karyawan mengisi formulir cuti",
+      "first": "Atasan memeriksa pengajuan",
+      "next": [
+        "HR memverifikasi sisa cuti"
+      ],
+      "decider": "Atasan",
+      "no": "Pengajuan ditolak dan karyawan diberi tahu",
+      "end": "Cuti disetujui dan dicatat"
+    },
+    {
+      "id": "pengadaan",
+      "topic": "Pengadaan alat tulis kantor",
+      "start": "Staf mengajukan permintaan barang",
+      "first": "Kepala bagian meninjau permintaan",
+      "next": [
+        "Bagian umum mencari vendor",
+        "Bagian umum memesan barang"
+      ],
+      "decider": "Kepala bagian",
+      "no": "Permintaan dikembalikan ke staf",
+      "end": "Barang diterima dan dicatat"
+    }
+  ]
+}

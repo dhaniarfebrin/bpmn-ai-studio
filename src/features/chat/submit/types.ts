@@ -8,6 +8,7 @@ import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { RichGraph } from '@/lib/richGraphSchema';
+import type { InterviewNext, InterviewState } from '../interview';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 import type { NotChanged } from './formBatches';
 
@@ -95,13 +96,14 @@ export type ModelOutcome =
   // `route`: the answer or question belongs to a form or decisions turn, so a short follow-up continues it.
   // `suggestions`: up to 3 changes the answer recommends; each is a button that sends it as a new request.
   | { kind: 'answer'; text: string; route?: StickyRoute; suggestions?: string[] }
-  // The request is ambiguous: ask, change nothing.
-  | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute }
+  // The request is ambiguous: ask, change nothing. `interview`: the question of the interview mode (options may be empty).
+  | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute; interview?: InterviewState }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
   // frozen: how many out-of-scope items the freeze guard kept unchanged. chain: the decisions the request also needs
   // ("both"): once the diagram is stored, the caller writes them and links them to their Business Rule Tasks.
-  | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[] }
+  // interview: an interview answer was applied; this is the question (or summary) that follows it.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[]; interview?: InterviewNext }
   // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
   // `steps`: the decisions the router named; each new one links to its Business Rule Task (by id, else by name).
   | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] }
