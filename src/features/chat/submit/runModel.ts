@@ -539,6 +539,8 @@ async function runModelRaw(
   let userTasks: TaskContext[] | undefined;
   const tasksOf = () => (userTasks ??= baseGraph ? buildFormContext(baseGraph).tasks : []);
   let intent: 'modify' | 'talk' = 'modify';
+  // The intent check said modify: the edit call may not answer `talk` (live eval: it never rescued an advice prompt and often hid an edit).
+  let confirmedEdit = false;
   let kind: RouteKind = 'bpmn';
   let steps: RouteDecision[] = [];
   let formRoute: RouteForm | undefined;
@@ -637,6 +639,7 @@ async function runModelRaw(
         }),
         selection,
       });
+      confirmedEdit = intent === 'modify';
     } catch (err) {
       if (ctx.signal.aborted) throw err;
       // A failed check answers instead of editing: a wrong answer costs a retry, a wrong edit changes the diagram.
@@ -700,8 +703,9 @@ async function runModelRaw(
         history,
         selection,
         decisionSteps: chain,
+        confirmedEdit,
       });
-      if (plan.talk) {
+      if (plan.talk && !confirmedEdit) {
         // The request asks for an opinion, review or explanation and names no change: nothing is applied.
         recordDiagnostic('info', 'Edit route answered', prompt.slice(0, 80));
         return answer();
@@ -710,7 +714,8 @@ async function runModelRaw(
         if (ctx.signal.aborted) return { kind: 'cancelled' };
         return { kind: 'clarify', ...plan.clarify };
       }
-      if (plan.needsFullGraph) {
+      if (plan.needsFullGraph || plan.talk) {
+        // The intent check said modify and the edit call still answered `talk`: the full edit makes the change (no exit there).
         // No scope, no freezing.
         phase = 'full';
         const out = freezeOrSkip(baseGraph, await fullEdit(), plan.scope);

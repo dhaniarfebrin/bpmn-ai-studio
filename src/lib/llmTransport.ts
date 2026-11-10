@@ -563,13 +563,18 @@ export async function explainRichGraph(
   return text.trim();
 }
 
+export const CONFIRMED_EDIT_NOTE =
+  'This request was already judged to be a change to the diagram. Do not answer {"talk": true}: make the best edit you can, or ask one clarifying question.';
+
 export async function proposeGraphOps(
   current: RichGraphType,
   prompt: string,
   customModel?: string,
-  opts?: TransportOpts & WithHistory,
+  // `confirmedEdit`: the intent check already judged this request a change, so the `{"talk": true}` exit is closed.
+  opts?: TransportOpts & WithHistory & { confirmedEdit?: boolean },
 ): Promise<GraphEditPlan> {
-  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}${decisionStepsFor(opts?.decisionSteps)}\n\n[REQ]\n${prompt}`;
+  const confirmed = opts?.confirmedEdit ? `\n\n[NOTE]\n${CONFIRMED_EDIT_NOTE}` : '';
+  const content = `[STATE]\n${JSON.stringify(stripForEdit(current))}${historyFor(current, opts?.history)}${selectionFor(current, opts?.selection)}${decisionStepsFor(opts?.decisionSteps)}\n\n[REQ]\n${prompt}${confirmed}`;
   const { text } = await collectStream(
     [{ role: 'user', content }],
     RICH_GRAPH_OPS_PROMPT,

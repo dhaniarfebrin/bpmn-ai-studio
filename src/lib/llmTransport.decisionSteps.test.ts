@@ -8,7 +8,7 @@ vi.mock('@/lib/providers/buildModelInstance', () => ({
   buildModelInstance: vi.fn(async () => ({})),
 }));
 
-import { analyzeRichGraph, editRichGraph, proposeGraphOps } from './llmTransport';
+import { CONFIRMED_EDIT_NOTE, analyzeRichGraph, editRichGraph, proposeGraphOps } from './llmTransport';
 import type { RichGraph } from './richGraphSchema';
 import { RICH_GRAPH_ANALYZE_PROMPT, RICH_GRAPH_EDIT_PROMPT, RICH_GRAPH_OPS_PROMPT } from './skill';
 import { useAppStore } from '@/store/useAppStore';
@@ -71,5 +71,17 @@ describe('[DECISION STEPS]', () => {
       expect(prompt).toContain('[DECISION STEPS], when present');
       expect(prompt).toContain('exactly one Business Rule Task named exactly as listed');
     }
+  });
+});
+
+describe('confirmedEdit', () => {
+  it('closes the talk exit with a note after the request, and adds nothing by default', async () => {
+    await proposeGraphOps(graph, 'review the flow and fix what is wrong', undefined, { confirmedEdit: true });
+    const content = first().messages[0]!.content;
+    expect(content.endsWith(`[REQ]\nreview the flow and fix what is wrong\n\n[NOTE]\n${CONFIRMED_EDIT_NOTE}`)).toBe(true);
+
+    streamText.mockClear();
+    await proposeGraphOps(graph, 'review the flow and fix what is wrong');
+    expect(first().messages[0]!.content).not.toContain('[NOTE]');
   });
 });

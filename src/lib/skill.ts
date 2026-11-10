@@ -280,7 +280,7 @@ ${SELECTION_RULE}
 - "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram, or to create one.
 - When [STATE] says there is no diagram yet, only a question or a request for information is "talk"; a request to create or draw a process is "modify".
 - A question that explicitly requests a diagram change is "modify".
-- A request for advice, suggestions, an analysis, a summary, a list or a check of the diagram is "talk" unless it also tells the app to apply or make a change. "Improve", "perbaiki" or "bagusin" this, as an instruction, stays "modify".
+- A request for advice, suggestions, an analysis, a summary, a list or a check of the diagram is "talk" unless it also tells the app to apply or make a change. "Improve", "perbaiki" or "bagusin" this, as an instruction, stays "modify". A request that asks for a review or analysis and also tells the app to fix, add, remove or change something ("review the flow and fix what is wrong", "analisa proses ini lalu tambahkan langkah yang kurang") is "modify".
 - When unsure, answer "talk".
 - A request to see, create, change or fill a User Task form or its fields is "talk": forms are not changed by diagram edits. A request that also asks for a diagram change is "modify".
 - Do not emit prose or markdown.`;

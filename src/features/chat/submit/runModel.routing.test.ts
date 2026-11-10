@@ -411,6 +411,34 @@ describe('advice, review and analysis prompts', () => {
   });
 });
 
+describe('confirmed edit', () => {
+  it('closes the talk exit of the edit call when the intent check said modify, and leaves it open for a clear command', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    await runModel(context(), { prompt: 'review the flow and fix what is wrong', image: null, baseGraph: graph() });
+    expect(determineIntent).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(proposeGraphOps).mock.calls[0]![3]).toMatchObject({ confirmedEdit: true });
+
+    vi.mocked(determineIntent).mockClear();
+    vi.mocked(proposeGraphOps).mockClear();
+    await runModel(context(), { prompt: 'add an approval step after Notify', image: null, baseGraph: graph() });
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(vi.mocked(proposeGraphOps).mock.calls[0]![3]).toMatchObject({ confirmedEdit: false });
+  });
+});
+
+describe('confirmed edit still answered talk', () => {
+  it('runs the full edit instead of answering when the intent check said modify and the edit call replies talk', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(proposeGraphOps).mockResolvedValue({ talk: true });
+    vi.mocked(editRichGraph).mockResolvedValue(graph());
+    const outcome = await runModel(context(), { prompt: 'can you add a rejection path?', image: null, baseGraph: graph() });
+    expect(outcome.kind).not.toBe('answer');
+    expect(editRichGraph).toHaveBeenCalledTimes(1);
+    expect(explainRichGraph).not.toHaveBeenCalled();
+  });
+});
+
 describe('router failure', () => {
   it('a failed router call falls back to the classifier for a question, and to an edit otherwise', async () => {
     vi.mocked(routeModelRequest).mockRejectedValue(new Error('router down'));
