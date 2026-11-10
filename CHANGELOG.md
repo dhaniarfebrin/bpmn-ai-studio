@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **An opinion prompt without question words is answered.** "Bagus nggak alurnya" no longer gets "what should change?"; the intent check now runs before the vague-request check.
+
 ## [0.19.0] — 2026-11-10
 
 ### Fixed

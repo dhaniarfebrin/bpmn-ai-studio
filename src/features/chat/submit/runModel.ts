@@ -567,25 +567,6 @@ async function runModelRaw(
   // The gate opened on field words alone (no "form" word): if the router then fails, the prompt may be about
   // a form, so the diagram is not edited on a guess. A prompt that names a form keeps the edit fallback.
   const formSignalOnly = signals.hit && !signals.formTerm && !shouldRoute({ ...gate, formSignal: false });
-  // A short prompt on a diagram that names no change, no target and no question: ask what to change, with picks.
-  // Prompts that keep a router path (form or decision signals) and prompts with a selection skip the check. It fails open.
-  if (
-    hasContent(baseGraph) &&
-    !decisions?.workspaceOpen &&
-    forms === undefined &&
-    !questionShaped &&
-    !shouldRoute(gate) &&
-    (selection?.refs.length ?? 0) === 0 &&
-    !selection?.overflow &&
-    isShortPrompt(prompt) &&
-    !(await isConcreteRequest(prompt, ctx.model, {
-      signal: ctx.signal,
-      history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
-    }))
-  ) {
-    if (ctx.signal.aborted) return { kind: 'cancelled' };
-    return askWhat('vague');
-  }
   if (shouldRoute(gate)) {
     try {
       const route = await routeModelRequest(
@@ -646,6 +627,28 @@ async function runModelRaw(
       intent = 'talk';
       recordDiagnostic('warn', 'Intent check failed', err instanceof Error ? err.message.slice(0, 120) : 'unknown');
     }
+  }
+  // A short prompt on a diagram that the classifier calls an edit but that names no change, no target and no
+  // question: ask what to change, with picks. Opinion prompts never reach this check (the classifier answers them),
+  // and prompts that keep a router path or carry a selection skip it. It fails open.
+  if (
+    intent === 'modify' &&
+    !routed &&
+    hasContent(baseGraph) &&
+    !decisions?.workspaceOpen &&
+    forms === undefined &&
+    !questionShaped &&
+    !shouldRoute(gate) &&
+    (selection?.refs.length ?? 0) === 0 &&
+    !selection?.overflow &&
+    isShortPrompt(prompt) &&
+    !(await isConcreteRequest(prompt, ctx.model, {
+      signal: ctx.signal,
+      history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
+    }))
+  ) {
+    if (ctx.signal.aborted) return { kind: 'cancelled' };
+    return askWhat('vague');
   }
   if (intent === 'modify' && kind === 'form' && formRoute) {
     const outcome = await formsOutcome(ctx, { prompt, history, baseGraph, selection, screen, forms, route: formRoute, tasks: tasksOf() });

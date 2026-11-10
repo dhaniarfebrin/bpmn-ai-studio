@@ -197,10 +197,39 @@ describe('runModel vague prompt on a diagram', () => {
   it('edits when the check says concrete, and passes the history tail', async () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph());
     vi.mocked(isConcreteRequest).mockResolvedValueOnce(true);
+    vi.mocked(determineIntent).mockResolvedValueOnce('modify');
     const chat: ChatMessage[] = [{ role: 'assistant', display: 'Want an approval step?', payload: 'Want an approval step?' }];
     const outcome = await runModel(context(), { prompt: 'ya, lakukan itu', image: null, baseGraph: graph(), chat });
     expect(outcome.kind).not.toBe('clarify');
     expect(isConcreteRequest).toHaveBeenCalledWith('ya, lakukan itu', 'test-model', expect.objectContaining({ history: ['Assistant: Want an approval step?'] }));
+  });
+
+  it('answers an opinion prompt without the concrete check when the classifier says talk', async () => {
+    vi.mocked(determineIntent).mockResolvedValueOnce('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Alurnya sudah cukup jelas.');
+    vi.mocked(isConcreteRequest).mockResolvedValue(false);
+    const outcome = await runModel(context(), { prompt: 'bagus nggak alurnya', image: null, baseGraph: graph() });
+    vi.mocked(isConcreteRequest).mockResolvedValue(true);
+    expect(outcome.kind).toBe('answer');
+    expect(isConcreteRequest).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('asks what to change when the classifier says modify and the check says vague', async () => {
+    vi.mocked(determineIntent).mockResolvedValueOnce('modify');
+    vi.mocked(isConcreteRequest).mockResolvedValueOnce(false);
+    const outcome = await runModel(context(), { prompt: 'yang bagus dong', image: null, baseGraph: graph() });
+    expect(outcome.kind).toBe('clarify');
+    if (outcome.kind === 'clarify') expect(outcome.options).toHaveLength(4);
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('keeps a clear edit command off the classifier and on the concrete check', async () => {
+    vi.mocked(isConcreteRequest).mockResolvedValueOnce(false);
+    const outcome = await runModel(context(), { ...vague, baseGraph: graph() });
+    expect(outcome.kind).toBe('clarify');
+    expect(determineIntent).not.toHaveBeenCalled();
+    expect(isConcreteRequest).toHaveBeenCalledTimes(1);
   });
 
   it.each([
