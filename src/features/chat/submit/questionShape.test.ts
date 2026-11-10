@@ -124,4 +124,14 @@ describe('needsIntentCheck', () => {
     expect(needsIntentCheck('apa itu BPMN', false)).toBe(true);
     expect(needsIntentCheck('buat proses cuti karyawan', false)).toBe(false);
   });
+
+  it('ignores a quoted element name when it decides whether a clear edit command needs the intent check', () => {
+    expect(needsIntentCheck("Add a service task named 'Notify Legal' after 'Manual check' and connect it.", true)).toBe(false);
+    expect(needsIntentCheck('Rename "Review application" to "Check application"', true)).toBe(false);
+    // Words outside the quotes still count, and so does a question mark.
+    expect(needsIntentCheck("Add a task 'Check' and tell me what you think", true)).toBe(true);
+    expect(needsIntentCheck("Add a task 'Check'. Is that right?", true)).toBe(true);
+    // An apostrophe inside a word is not a quote.
+    expect(needsIntentCheck("Add a task but don't review it, it's fine", true)).toBe(true);
+  });
 });

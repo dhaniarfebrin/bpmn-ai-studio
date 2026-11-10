@@ -829,7 +829,8 @@ const server = http.createServer(async (req, res) => {
     // and applies; with two or more the mock asks which. A follow-up
     // "rename the pool to X — <pool name>" picks the pool. Match the [REQ]
     // only: the [HISTORY] block still holds earlier prompts.
-    const req = user.slice(user.lastIndexOf('[REQ]') + '[REQ]'.length).trim();
+    // A [NOTE] after the request (the intent check already said modify) is not part of it.
+    const req = user.slice(user.lastIndexOf('[REQ]') + '[REQ]'.length).split('\n\n[NOTE]\n')[0].trim();
     // Conversation history: "add that" refers to the explain answer. The new task is named
     // after the answer only when the answer reached the [HISTORY] block. `[HISTORY]\n` (with
     // the newline) is the real block; the system prompt says "[HISTORY] is".

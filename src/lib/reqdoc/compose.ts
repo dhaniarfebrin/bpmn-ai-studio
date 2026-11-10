@@ -210,7 +210,8 @@ export function withNote(
   } else delete entry[field];
   if (Object.keys(entry).length > 0) notes[elementId] = entry;
   else delete notes[elementId];
-  const { notes: _before, ...rest } = state;
+  const rest = { ...state };
+  delete rest.notes;
   return Object.keys(notes).length > 0 ? { ...rest, notes } : rest;
 }
 
@@ -219,7 +220,8 @@ export function withoutNotes(state: ReqdocState, elementIds: readonly string[]):
   if (!state.notes || !elementIds.some((id) => id in state.notes!)) return state;
   const notes = { ...state.notes };
   for (const id of elementIds) delete notes[id];
-  const { notes: _before, ...rest } = state;
+  const rest = { ...state };
+  delete rest.notes;
   return Object.keys(notes).length > 0 ? { ...rest, notes } : rest;
 }
 
@@ -230,7 +232,8 @@ export function withNfrValue(state: ReqdocState, key: string, value: string): Re
   const values = { ...state.nfrValues };
   if (text) values[key] = text;
   else delete values[key];
-  const { nfrValues: _before, ...rest } = state;
+  const rest = { ...state };
+  delete rest.nfrValues;
   return Object.keys(values).length > 0 ? { ...rest, nfrValues: values } : rest;
 }
 

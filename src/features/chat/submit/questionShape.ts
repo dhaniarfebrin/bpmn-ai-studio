@@ -46,5 +46,12 @@ const CLEAR_EDIT_RE =
  */
 export function needsIntentCheck(prompt: string, hasDiagram: boolean): boolean {
   if (!hasDiagram) return looksLikeQuestion(prompt, false);
-  return !(CLEAR_EDIT_RE.test(prompt) && !looksLikeQuestion(prompt, true));
+  // A quoted element name ("Manual check", "Review application") is not an instruction: its words do not make the prompt a question.
+  return !(CLEAR_EDIT_RE.test(prompt) && !looksLikeQuestion(withoutQuoted(prompt), true));
+}
+
+/** The prompt with quoted spans removed; a quote opens after a space or bracket and closes before a space or punctuation, so "don't" and "it's" stay. */
+const QUOTED_RE = /(?<![\w])(?:'[^'\n]+'|"[^"\n]+"|“[^”\n]+”|‘[^’\n]+’)(?![\w])/g;
+function withoutQuoted(prompt: string): string {
+  return prompt.replace(QUOTED_RE, ' ');
 }
