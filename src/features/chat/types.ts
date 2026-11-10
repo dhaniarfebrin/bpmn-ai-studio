@@ -10,6 +10,8 @@ export type ChatMessage = {
   payload: string;
   // An assistant question about an ambiguous request; each option resends the prompt.
   clarify?: { prompt: string; options: string[] };
+  // Changes an answer recommends; each is a button that sends it as a new request.
+  suggestions?: string[];
   // What an applied edit changed, for the reader only; the model gets `payload`.
   changes?: ChangeItem[];
   // A user request cancelled before any reply. UI only: it adds no chat line, so the model's history is unchanged.

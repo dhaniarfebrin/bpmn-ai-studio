@@ -377,6 +377,40 @@ describe('answers about decisions', () => {
   });
 });
 
+describe('advice, review and analysis prompts', () => {
+  it('sends an advice prompt to the classifier and answers when it says talk, with no edit call', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    const outcome = await runModel(context(), { prompt: 'kasih saran perbaikan untuk proses ini', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(determineIntent).toHaveBeenCalledTimes(1);
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('strips SUGGEST lines from an answer and returns them as suggestions', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('Add a rejection path.\nSUGGEST: Add a rejection path after Start');
+    const outcome = await runModel(context(), { prompt: 'kasih saran untuk proses ini', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({ kind: 'answer', text: 'Add a rejection path.', suggestions: ['Add a rejection path after Start'] });
+  });
+
+  it('answers instead of editing when the classifier throws', async () => {
+    vi.mocked(determineIntent).mockRejectedValue(new Error('classifier down'));
+    const outcome = await runModel(context(), { prompt: 'review diagram ini', image: null, baseGraph: graph() });
+    expect(outcome.kind).toBe('answer');
+    expect(proposeGraphOps).not.toHaveBeenCalled();
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('answers when the edit call replies {"talk":true}, and applies nothing', async () => {
+    vi.mocked(proposeGraphOps).mockResolvedValue({ talk: true });
+    const outcome = await runModel(context(), { prompt: 'tambah approval manager', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({ kind: 'answer', text: 'An answer.' });
+    expect(explainRichGraph).toHaveBeenCalledTimes(1);
+    expect(editRichGraph).not.toHaveBeenCalled();
+  });
+});
+
 describe('router failure', () => {
   it('a failed router call falls back to the classifier for a question, and to an edit otherwise', async () => {
     vi.mocked(routeModelRequest).mockRejectedValue(new Error('router down'));
@@ -957,6 +991,8 @@ describe('sticky route (a short follow-up of a form or decisions turn)', () => {
   });
 
   it('keeps today\'s path (no router call) for the same prompt after a turn that was not a form turn', async () => {
+    // The prompt names two tasks and no edit verb, so the classifier judges it before the edit call.
+    vi.mocked(determineIntent).mockResolvedValue('modify');
     await runModel(context(), { prompt: named, image: null, baseGraph: tasks(), screen: screen(), chat: after() });
     expect(routeModelRequest).not.toHaveBeenCalled();
     expect(proposeGraphOps).toHaveBeenCalledTimes(1);

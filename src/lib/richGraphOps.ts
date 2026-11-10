@@ -40,6 +40,8 @@ export interface GraphEditPlan {
   scope?: EditScope;
   // Set only when the request is genuinely ambiguous; the caller asks instead of editing.
   clarify?: { question: string; options: string[] };
+  // The request asks for an opinion, review or explanation and names no change: the caller answers, nothing is applied.
+  talk?: true;
 }
 
 // The reply is not an edit plan: unparseable, the wrong shape, or empty.
@@ -99,6 +101,12 @@ export function parseGraphEditPlan(text: string): GraphEditPlan {
   if (!raw || typeof raw !== 'object') failFormat('Edit plan must be an object.');
   const record = raw as Record<string, unknown>;
   // null counts as absent: JSON modes often emit null for unused keys.
+  if (record.talk === true) {
+    if (record.clarify != null || record.needsFullGraph === true || (Array.isArray(record.ops) && record.ops.length > 0)) {
+      failFormat('Edit plan "talk" cannot come with ops, clarify or needsFullGraph.');
+    }
+    return { talk: true };
+  }
   if (record.clarify != null) {
     const { question, options } = record.clarify as Record<string, unknown>;
     const choices = Array.isArray(options)

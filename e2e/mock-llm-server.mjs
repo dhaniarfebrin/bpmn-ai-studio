@@ -714,7 +714,9 @@ const server = http.createServer(async (req, res) => {
     // A request about a form is "talk", as the router prompt says.
     const at = user.lastIndexOf('[REQUEST]\n');
     const aboutForm = at >= 0 && /\bforms?\b/i.test(user.slice(at));
-    send(res, JSON.stringify({ intent: aboutForm || user.includes('Explain') || user.includes('What') || user.includes('?') ? 'talk' : 'modify' }));
+    // Only the request decides, not the [HISTORY] before it: a verbless edit follows earlier questions in the same chat.
+    const asked = at >= 0 ? user.slice(at) : user;
+    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
@@ -747,6 +749,11 @@ const server = http.createServer(async (req, res) => {
       send(res, names.length > 0
         ? `Decisions: ${names.join('; ')}. Rules: ${rules.join(' / ') || 'not listed'}. ${selected} (from [DECISIONS])`
         : 'No decisions listed (from [DECISIONS])');
+      return;
+    }
+    // `mock-suggest`: an answer that recommends a change ends with a SUGGEST line, which the app turns into a button.
+    if (user.includes('mock-suggest')) {
+      send(res, 'A notice to Legal after the first task would help.\nSUGGEST: Notify Legal after the first task');
       return;
     }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');

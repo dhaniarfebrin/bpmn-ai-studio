@@ -369,8 +369,11 @@ export function useChatLogic() {
         notify: (notice) => replyGate.run(() => notifyCompletion(notice)),
       };
       const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
-      const say = (text: string) =>
-        updateMessages((prev) => [...prev, { role: 'assistant', display: text, payload: text, ...(turn.route && { route: turn.route }) }]);
+      const say = (text: string, suggestions?: string[]) =>
+        updateMessages((prev) => [
+          ...prev,
+          { role: 'assistant', display: text, payload: text, ...(turn.route && { route: turn.route }), ...(suggestions && { suggestions }) },
+        ]);
       const fail = (message: string) => {
         setRenderError(message);
         setLastFailedInput(prompt);
@@ -433,7 +436,7 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'answer') {
-        say(outcome.text);
+        say(outcome.text, outcome.suggestions);
         notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
         return;
       }
@@ -594,6 +597,9 @@ export function useChatLogic() {
   const pickOption = (prompt: string, option: string, onFocusInput?: () => void) =>
     onSubmit(onFocusInput, `${prompt} — ${option}`);
 
+  // A suggestion is a request of its own: it takes the normal path, with no picked prompt.
+  const pickSuggestion = (text: string, onFocusInput?: () => void) => onSubmit(onFocusInput, text);
+
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.
     abortRef.current?.abort();
@@ -639,6 +645,7 @@ export function useChatLogic() {
       handleRetry,
       onSubmit,
       pickOption,
+    pickSuggestion,
       cancel,
       skipReveal,
       restorePrevious,

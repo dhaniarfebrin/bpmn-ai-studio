@@ -4,6 +4,10 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The chat answers instead of editing when you ask for advice, a review or an analysis.** "Review this diagram", "kasih saran" or "is this process correct" no longer change the diagram, and a failed intent check now answers. An answer that recommends changes ends with buttons that apply each one.
+
 ## [0.18.0] — 2026-11-10
 
 ### Added

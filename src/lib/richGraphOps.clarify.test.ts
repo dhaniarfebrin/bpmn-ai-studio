@@ -71,4 +71,15 @@ describe('clarify edit plan', () => {
     );
     expect(plan.clarify).toEqual({ question: 'Which (REQ) one?', options: ['A (STATE) {}', 'B (STATE)'] });
   });
+
+  it('accepts talk on its own and rejects it next to ops, clarify or the full-graph fallback', () => {
+    expect(parseGraphEditPlan('{"talk": true}')).toEqual({ talk: true });
+    expect(parseGraphEditPlan('{"talk": true, "ops": [], "clarify": null}')).toEqual({ talk: true });
+    const op = { kind: 'update-pool', id: 'p', patch: { name: 'X' } };
+    expect(() => parseGraphEditPlan(JSON.stringify({ talk: true, ops: [op] }))).toThrow();
+    expect(() => parseGraphEditPlan(JSON.stringify({ talk: true, needsFullGraph: true }))).toThrow();
+    expect(() =>
+      parseGraphEditPlan(JSON.stringify({ talk: true, clarify: { question: 'Which?', options: ['A', 'B'] } })),
+    ).toThrow();
+  });
 });

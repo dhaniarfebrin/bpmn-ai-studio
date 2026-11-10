@@ -93,7 +93,8 @@ export type CanvasSync = {
 export type ModelOutcome =
   | { kind: 'cancelled' }
   // `route`: the answer or question belongs to a form or decisions turn, so a short follow-up continues it.
-  | { kind: 'answer'; text: string; route?: StickyRoute }
+  // `suggestions`: up to 3 changes the answer recommends; each is a button that sends it as a new request.
+  | { kind: 'answer'; text: string; route?: StickyRoute; suggestions?: string[] }
   // The request is ambiguous: ask, change nothing.
   | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute }
   | { kind: 'image-declined' }

@@ -63,7 +63,7 @@ test('a full-graph edit cannot rename what its scope leaves out', async ({ page 
   await importNestedLanes(page);
   const calls = trackModelCalls(page);
 
-  await submit(page, 'rename the task Review to Inspect with drift');
+  await submit(page, 'rename the first task to Inspect with drift');
 
   expect(calls).toEqual(['ops', 'full']);
   await expect(page.locator('.djs-element[data-element-id="review"]')).toContainText('Inspect');
@@ -94,7 +94,7 @@ test('a name typed on the canvas survives a later full-graph edit', async ({ pag
     .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
     .toBe(true);
 
-  await submit(page, 'rename the task Review to Inspect with drift');
+  await submit(page, 'rename the first task to Inspect with drift');
 
   await expect(page.locator('.djs-element[data-element-id="review"]')).toContainText('Inspect');
   await expect(approve).toContainText('Sign off');

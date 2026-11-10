@@ -6,6 +6,10 @@ Baseline at v0.11.0: `bun run test` passes 16 selfcheck files and 3201 Vitest te
 
 Severity: **P1** = produces a wrong or partial diagram, or loses user work. **P2** = UX or quality defect with a clear workaround. **P3** = dead weight and stale docs.
 
+## Resolved (2026-11-10 edit vs answer round)
+
+- **Advice, review and analysis requests could change the diagram** — only question-shaped prompts reached the intent check, and a failed check meant edit; now such prompts are shaped (`questionShape.ts`), a failed check answers, and the edit call can reply `{"talk": true}`. The gate is now `needsIntentCheck`: on a diagram only a clear edit command skips the intent check. Live (DeepSeek flash, 80 prompts, two runs): advice ending as an edit 0 of 46; edits wrongly answered 3-5 of 34 (the edit call's `talk` exit on "review and fix"-style prompts), which costs a retry. Cost: a prompt without an edit verb takes one extra small call.
+
 ## Resolved (2026-10-28 trust-and-precision round)
 
 The round's feature deliveries (typed container ops, scope freeze, name locks, highlighting, clarifying questions, templates, JSON mode, property tests and the precision eval) are described in [docs/INTERNALS.md](docs/INTERNALS.md) and in [the plan](docs/superpowers/plans/2026-10-28-trust-and-precision.md). The defects below were found and fixed on the way. Evidence is deterministic (mock LLM, unit and property tests); none of it is a live-model run.

@@ -280,6 +280,8 @@ ${SELECTION_RULE}
 - "modify": the user asks to add, remove, rename, move, reconnect, or otherwise change the diagram, or to create one.
 - When [STATE] says there is no diagram yet, only a question or a request for information is "talk"; a request to create or draw a process is "modify".
 - A question that explicitly requests a diagram change is "modify".
+- A request for advice, suggestions, an analysis, a summary, a list or a check of the diagram is "talk" unless it also tells the app to apply or make a change. "Improve", "perbaiki" or "bagusin" this, as an instruction, stays "modify".
+- When unsure, answer "talk".
 - A request to see, create, change or fill a User Task form or its fields is "talk": forms are not changed by diagram edits. A request that also asks for a diagram change is "modify".
 - Do not emit prose or markdown.`;
 
@@ -329,6 +331,7 @@ Rules:
 - A question can need both: answer each part from its own source.
 - Explain paths, gateways, lanes, artifacts and off-page links from the diagram.
 - If the diagram does not contain the answer, say so and name the missing fact in plain terms.
+- When your answer recommends changes to the diagram, end it with up to 3 lines, each "SUGGEST: <one change, as an instruction, under 80 characters, in the language of the request>", for example "SUGGEST: Add a rejection path after Approve". They become buttons that apply the change. Add them only for changes the diagram needs; never for an answer that recommends nothing.
 - Do not output JSON, a patch, or a new diagram.
 - Keep the answer concise and structured with short paragraphs or bullets.
 
@@ -349,7 +352,7 @@ export const RICH_GRAPH_OPS_PROMPT = `${ASSISTANT_SCOPE}
 
 You edit an existing BPMN RichGraph by returning a small JSON edit plan, not the whole graph. Output raw JSON only — no fences, no prose.
 
-Return one of these shapes:
+Return one of these shapes (1-4):
 
 1. Full-graph fallback when the change affects process kind, subprocess structure, boundary events, artifacts, groups, timer details, loop markers, event definitions, message/signal/error/escalation entries, or more than 8 operations:
 {"needsFullGraph": true, "scope": {"elements": ["id-you-will-change"], "containers": false}}
@@ -376,6 +379,9 @@ Return one of these shapes:
 
 3. Clarifying question, only when the request is genuinely ambiguous in this graph (e.g. "rename the pool" when there are two pools, or "remove the approval step" when two steps match):
 {"clarify": {"question": "Which pool should I rename?", "options": ["Customer", "Supplier"]}}
+
+4. Not a change: the request only asks for an opinion, review, explanation, analysis or summary and contains no instruction to change anything. The app then answers in words and edits nothing. A request that tells you to improve, fix, add, remove, rename or make something is a change, also when it asks for a review or analysis first ("review the flow and fix what is wrong", "improve this process"): make the best edit you can:
+{"talk": true}
 
 [HISTORY] is the recent conversation, oldest first: user requests and short assistant replies. Use it only to resolve references such as "that", "the step you added" or "undo that"; [STATE] is always the current truth.
 

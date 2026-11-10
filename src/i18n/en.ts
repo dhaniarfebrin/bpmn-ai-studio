@@ -467,6 +467,7 @@ export const en = {
   'chat.frozenNote': 'Kept {count} other item(s) unchanged.',
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pick one to continue',
+  'chat.suggestOptions': 'Apply a suggestion',
   'chat.bare.question': "What should the diagram be about? Pick one or type your own.",
   'chat.bare.option1': 'Leave request approval',
   'chat.bare.option2': 'Purchase approval',

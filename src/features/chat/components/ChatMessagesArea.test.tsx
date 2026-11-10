@@ -159,3 +159,25 @@ describe('ChatMessagesArea', () => {
     expect(screen.getByText('Generating response...')).toBeTruthy();
   });
 });
+
+describe('ChatMessagesArea suggestions', () => {
+  const answer: ChatMessage = {
+    role: 'assistant',
+    display: 'Add a rejection path.',
+    payload: 'Add a rejection path.',
+    suggestions: ['Add a rejection path after Approve', 'Add a timer to Review'],
+  };
+
+  it('renders one button per suggestion and sends the text on a click', () => {
+    const onPickSuggestion = vi.fn();
+    draw([answer], { onPickSuggestion });
+    expect(screen.getAllByTestId('chat-suggestion')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a rejection path after Approve' }));
+    expect(onPickSuggestion).toHaveBeenCalledWith('Add a rejection path after Approve');
+  });
+
+  it('keeps the buttons of an older answer inert', () => {
+    draw([answer, { role: 'user', display: 'thanks', payload: 'thanks' }], { onPickSuggestion: vi.fn() });
+    for (const button of screen.getAllByTestId('chat-suggestion')) expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+});

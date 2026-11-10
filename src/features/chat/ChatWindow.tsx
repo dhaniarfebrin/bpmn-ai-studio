@@ -120,6 +120,7 @@ export function ChatWindow() {
         onSkipReveal={actions.skipReveal}
         showExamples={showExamples && !state.isLoading}
         onPickOption={(prompt, option) => void actions.pickOption(prompt, option, focusInput)}
+        onPickSuggestion={(text) => void actions.pickSuggestion(text, focusInput)}
         onPickExample={(text) => {
           actions.setInput(text);
           inputRef.current?.focus();

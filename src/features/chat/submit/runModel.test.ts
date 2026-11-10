@@ -88,15 +88,15 @@ describe('runModel without a diagram', () => {
     expect(analyzeRichGraph).not.toHaveBeenCalled();
   });
 
-  it('still generates when the classifier says modify, and when it fails', async () => {
+  it('still generates when the classifier says modify, and answers when it fails', async () => {
     vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
     vi.mocked(determineIntent).mockResolvedValueOnce('modify');
     const first = await runModel(context(), { prompt: 'how about a leave request process?', image: null, baseGraph: null });
     expect(first.kind).toBe('graph');
     vi.mocked(determineIntent).mockRejectedValueOnce(new Error('router down'));
     const second = await runModel(context(), { prompt: 'what if we draw a leave request?', image: null, baseGraph: null });
-    expect(second.kind).toBe('graph');
-    expect(explainRichGraph).not.toHaveBeenCalled();
+    // A failed check answers: a wrong answer costs a retry, a wrong edit changes the diagram.
+    expect(second.kind).toBe('answer');
   });
 
   it.each([
@@ -287,7 +287,7 @@ describe('runModel', () => {
     vi.mocked(editRichGraph).mockResolvedValue(edited);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -323,7 +323,7 @@ describe('runModel', () => {
     );
 
     const pending = runModel(context(controller), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -344,7 +344,7 @@ describe('runModel', () => {
     vi.mocked(editRichGraph).mockResolvedValue(edited);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -362,7 +362,7 @@ describe('runModel', () => {
     vi.mocked(editRichGraph).mockResolvedValue(edited);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -376,7 +376,7 @@ describe('runModel', () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: base,
     });
@@ -395,7 +395,7 @@ describe('runModel', () => {
     vi.mocked(editRichGraph).mockResolvedValue(edited);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -444,7 +444,7 @@ describe('runModel', () => {
     vi.mocked(repairRichGraph).mockResolvedValue(repaired);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -472,7 +472,7 @@ describe('runModel', () => {
     vi.mocked(repairRichGraph).mockResolvedValue(repaired);
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: broken('Review'),
     });
@@ -514,7 +514,7 @@ describe('runModel', () => {
     });
 
     const outcome = await runModel(context(), {
-      prompt: 'Rename the review task to Approve',
+      prompt: 'Rename the first task to Approve',
       image: null,
       baseGraph: graph(),
     });
@@ -608,7 +608,7 @@ describe('runModel ops fallback diagnostic', () => {
   async function fallBack(base: RichGraph = graph()) {
     clearDiagnostics();
     vi.mocked(editRichGraph).mockResolvedValue(edited);
-    const outcome = await runModel(context(), { prompt: 'Rename the review task', image: null, baseGraph: base });
+    const outcome = await runModel(context(), { prompt: 'Rename the first task', image: null, baseGraph: base });
     expect(outcome).toEqual({ kind: 'graph', graph: edited });
     expect(proposeGraphOps).toHaveBeenCalledTimes(1);
     expect(editRichGraph).toHaveBeenCalledTimes(1);
@@ -785,11 +785,12 @@ describe('runModel forms and screen context', () => {
     expect(outcome.kind).toBe('graph');
   });
 
-  it('falls back to the edit path when the router fails on a form request', async () => {
+  it('answers instead of editing when the classifier fails on a form request', async () => {
     vi.mocked(determineIntent).mockRejectedValue(new Error('router down'));
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     const outcome = await runModel(context(), { prompt: 'rename the form task', image: null, baseGraph: graph() });
-    expect(outcome.kind).toBe('graph');
+    expect(outcome.kind).toBe('answer');
+    expect(editRichGraph).not.toHaveBeenCalled();
   });
 
   it('gives the answer call the screen and forms blocks, with the fields of the selected task', async () => {

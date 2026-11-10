@@ -424,9 +424,9 @@ export async function determineIntent(
   );
   try {
     const parsed = JSON.parse(extractJson(text)) as { intent?: unknown };
-    return parsed.intent === 'talk' ? 'talk' : 'modify';
+    return parsed.intent === 'modify' ? 'modify' : 'talk';
   } catch {
-    return 'modify';
+    return 'talk';
   }
 }
 

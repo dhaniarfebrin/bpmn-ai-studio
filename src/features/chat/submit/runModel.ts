@@ -15,7 +15,7 @@ import { ROUTE_FALLBACK, shouldRoute, type RouteDecision, type RouteForm, type R
 import { formSignals } from '@/lib/routing/formSignals';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import { scrubReply } from '@/lib/disclosure';
-import { FORM_RE, formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
+import { formTexts, formsChatBlock } from '@/lib/forms/formChatContext';
 import { buildFormContext, type TaskContext } from '@/lib/forms/formContext';
 import { FormChangeError, formChangeMessage } from '@/lib/forms/formEditError';
 import type { FormChangeResult } from '@/lib/forms/formEditTransport';
@@ -51,21 +51,9 @@ import {
   type NotChanged,
 } from './formBatches';
 import { resolveFormTargets } from './formTargets';
+import { looksLikeQuestion, needsIntentCheck } from './questionShape';
+import { parseSuggestions } from './suggestions';
 import type { ChatDecisions, ChatForms, ChatScreen, ModelOutcome, SubmitContext } from './types';
-
-const QUESTION_RE =
-  /\b(what|why|how|explain|describe|who|when|where|which|apa|mengapa|kenapa|bagaimana|jelaskan|siapa|kapan|di mana)\b/i;
-
-// On an empty canvas a generic question word ("describe", "when", "apa") starts a description of a
-// process to draw, so only a question mark or a question about the app itself counts.
-const APP_QUESTION_RE =
-  /\b(support|supports|supported|dukung|mendukung|export|ekspor|dmn|camunda|form builder|can i|can you|do you|does it|apakah|bisakah)\b/i;
-
-// A request about a form ("add a field", "buatkan form") is never a diagram edit on its own: the router decides.
-function looksLikeQuestion(prompt: string, hasDiagram: boolean): boolean {
-  if (prompt.includes('?')) return true;
-  return hasDiagram ? QUESTION_RE.test(prompt) || FORM_RE.test(prompt) : APP_QUESTION_RE.test(prompt);
-}
 
 function semanticErrors(graph: RichGraph) {
   return validateGraphSemantics(normalizeRichGraph(graph).graph).filter(
@@ -175,7 +163,11 @@ function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null, extraN
     scrubReply(text, [...graphNames(baseGraph), ...graphNames(graph), ...extraNames]);
   switch (outcome.kind) {
     case 'answer':
-      return { ...outcome, text: scrub(outcome.text) };
+      return {
+        ...outcome,
+        text: scrub(outcome.text),
+        ...(outcome.suggestions && { suggestions: outcome.suggestions.map((suggestion) => scrub(suggestion)) }),
+      };
     case 'clarify':
       return { ...outcome, question: scrub(outcome.question), options: outcome.options.map((option) => scrub(option)) };
     case 'graph':
@@ -633,7 +625,9 @@ async function runModelRaw(
     recordDiagnostic('info', 'Form request not routed', prompt.slice(0, 80));
     return { kind: 'answer', text: t('forms.chat.routeFailed', { task: hint?.name || t('forms.chat.thisTask') }) };
   }
-  if (!routed && questionShaped) {
+  // On a diagram every prompt but a clear edit command is judged by the classifier first, so the word list does not
+  // decide what the user may say; the edit call can still answer (`talk`) when the classifier says modify.
+  if (!routed && needsIntentCheck(prompt, baseGraph !== null)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -645,7 +639,9 @@ async function runModelRaw(
       });
     } catch (err) {
       if (ctx.signal.aborted) throw err;
-      // Router failure must not block the edit path.
+      // A failed check answers instead of editing: a wrong answer costs a retry, a wrong edit changes the diagram.
+      intent = 'talk';
+      recordDiagnostic('warn', 'Intent check failed', err instanceof Error ? err.message.slice(0, 120) : 'unknown');
     }
   }
   if (intent === 'modify' && kind === 'form' && formRoute) {
@@ -654,8 +650,8 @@ async function runModelRaw(
     // No diagram, no User Task or no task to name: nothing to change, so the answer call says so.
     intent = 'talk';
   }
-  if (intent === 'talk') {
-    const answer = await explainRichGraph(baseGraph, prompt, ctx.model, {
+  const answer = async (): Promise<ModelOutcome> => {
+    const reply = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       history,
       selection,
@@ -664,8 +660,10 @@ async function runModelRaw(
         .join('\n\n'),
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
-    return { kind: 'answer', text: answer, ...(routed && (kind === 'form' || kind === 'dmn') && { route: kind }) };
-  }
+    const { text, suggestions } = parseSuggestions(reply);
+    return { kind: 'answer', text, ...(suggestions.length > 0 && { suggestions }), ...(routed && (kind === 'form' || kind === 'dmn') && { route: kind }) };
+  };
+  if (intent === 'talk') return answer();
   if (kind === 'dmn') {
     return tagRoute(
       await changeDecisionsOutcome(ctx, { prompt, history, decisions, brtId: brtIds.length === 1 ? brtIds[0] : undefined, steps }),
@@ -703,6 +701,11 @@ async function runModelRaw(
         selection,
         decisionSteps: chain,
       });
+      if (plan.talk) {
+        // The request asks for an opinion, review or explanation and names no change: nothing is applied.
+        recordDiagnostic('info', 'Edit route answered', prompt.slice(0, 80));
+        return answer();
+      }
       if (plan.clarify) {
         if (ctx.signal.aborted) return { kind: 'cancelled' };
         return { kind: 'clarify', ...plan.clarify };

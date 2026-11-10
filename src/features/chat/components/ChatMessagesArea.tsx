@@ -18,6 +18,7 @@ interface ChatMessagesAreaProps {
   onSkipReveal?: () => void;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onPickOption?: (prompt: string, option: string) => void;
+  onPickSuggestion?: (text: string) => void;
 }
 
 const BULLET = /^\s*(?:[-*•])\s+/;
@@ -96,6 +97,7 @@ export function ChatMessagesArea({
   onSkipReveal,
   messagesEndRef,
   onPickOption,
+  onPickSuggestion,
 }: ChatMessagesAreaProps) {
   const t = useT();
   return (
@@ -181,6 +183,24 @@ export function ChatMessagesArea({
                     </button>
                   )}
                 </AssistantRow>
+                {/* Suggestions of an answer: only the latest message takes a click, like the picks below. */}
+                {message.suggestions && message.suggestions.length > 0 && (
+                  <div role="group" aria-label={t('chat.suggestOptions')} className="-mt-3.5 flex flex-col gap-2">
+                    {message.suggestions.map((suggestion, suggestionIndex) => (
+                      <button
+                        key={suggestionIndex}
+                        type="button"
+                        data-testid="chat-suggestion"
+                        disabled={isLoading || !onPickSuggestion || idx !== messages.length - 1}
+                        onClick={() => onPickSuggestion?.(suggestion)}
+                        className="flex w-full items-center gap-2.5 rounded-xl border border-hair bg-white px-3 py-[9px] text-left text-[13px] leading-normal text-slate-600 transition-colors duration-150 hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-50 motion-reduce:transition-none"
+                      >
+                        <CornerDownRight aria-hidden="true" className="h-3.5 w-3.5 flex-none text-slate-400" />
+                        <span className="min-w-0 break-words">{suggestion}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
                 {message.clarify && (
                   <div role="group" aria-label={t('chat.clarifyOptions')} className="-mt-3.5 flex flex-col gap-2">

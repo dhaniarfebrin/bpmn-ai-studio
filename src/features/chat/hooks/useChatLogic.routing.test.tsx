@@ -137,13 +137,13 @@ describe('useChatLogic routing', () => {
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     const { result } = await mountAndSettle();
 
-    await submit(result, 'Rename the review task to Approve');
+    await submit(result, 'Rename the first task to Approve');
 
     expect(determineIntent).not.toHaveBeenCalled();
     expect(editRichGraph).toHaveBeenCalledTimes(1);
     const stored = useAppStore.getState().richGraph;
     expect(stored?.elements.find((e) => e.id === 'task_review')?.name).toBe('Approve');
-    expect(stored?.meta.editHistory.at(-1)?.prompt).toBe('Rename the review task to Approve');
+    expect(stored?.meta.editHistory.at(-1)?.prompt).toBe('Rename the first task to Approve');
     expect(result.current.state.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(result.current.state.error).toBeNull();
     expect(result.current.state.renderError).toBeNull();
@@ -159,7 +159,7 @@ describe('useChatLogic routing', () => {
     );
     const { result } = await mountAndSettle();
 
-    act(() => result.current.actions.setInput('Rename the review task to Approve'));
+    act(() => result.current.actions.setInput('Rename the first task to Approve'));
     let pending: Promise<void> = Promise.resolve();
     act(() => {
       pending = result.current.actions.onSubmit();
@@ -180,7 +180,7 @@ describe('useChatLogic routing', () => {
   });
   it('asks a clarifying question without changing the graph, then sends the picked option', async () => {
     vi.mocked(proposeGraphOps).mockResolvedValueOnce({
-      clarify: { question: 'Which task should I rename?', options: ['Review', 'Notify'] },
+      clarify: { question: 'Which task should I rename?', options: ['Approval', 'Notify'] },
     });
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     const { result } = await mountAndSettle();
@@ -198,28 +198,29 @@ describe('useChatLogic routing', () => {
     expect(asked).toMatchObject({
       role: 'assistant',
       display: 'Which task should I rename?',
-      clarify: { prompt: 'Rename the task to Approve', options: ['Review', 'Notify'] },
+      clarify: { prompt: 'Rename the task to Approve', options: ['Approval', 'Notify'] },
     });
 
     const focus = vi.fn();
     await act(async () => {
-      await result.current.actions.pickOption('Rename the task to Approve', 'Review', focus);
+      await result.current.actions.pickOption('Rename the task to Approve', 'Approval', focus);
     });
     expect(focus).toHaveBeenCalledTimes(1);
 
-    expect(vi.mocked(proposeGraphOps).mock.calls.at(-1)?.[1]).toBe('Rename the task to Approve — Review');
+    expect(vi.mocked(proposeGraphOps).mock.calls.at(-1)?.[1]).toBe('Rename the task to Approve — Approval');
     expect(result.current.state.messages[2]).toMatchObject({
       role: 'user',
-      display: 'Rename the task to Approve — Review',
+      display: 'Rename the task to Approve — Approval',
     });
     expect(useAppStore.getState().richGraph?.elements.find((e) => e.id === 'task_review')?.name).toBe('Approve');
   });
 
   it('gives the next edit the question, the explain answer and its own clarify question as [HISTORY]', async () => {
-    vi.mocked(determineIntent).mockResolvedValue('talk');
+    // The question is answered; the typed reply "the first one" goes through the classifier too and is a modify.
+    vi.mocked(determineIntent).mockResolvedValueOnce('talk').mockResolvedValue('modify');
     vi.mocked(explainRichGraph).mockResolvedValue('The manager approves it.');
     vi.mocked(proposeGraphOps).mockResolvedValueOnce({
-      clarify: { question: 'Which task should I rename?', options: ['Review', 'Notify'] },
+      clarify: { question: 'Which task should I rename?', options: ['Approval', 'Notify'] },
     });
     vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
     const { result } = await mountAndSettle();
@@ -236,16 +237,16 @@ describe('useChatLogic routing', () => {
     expect(result.current.state.messages[3]).toMatchObject({
       role: 'assistant',
       display: 'Which task should I rename?',
-      payload: 'Asked: Which task should I rename? Options: Review | Notify',
+      payload: 'Asked: Which task should I rename? Options: Approval | Notify',
     });
 
-    await submit(result, 'the review one');
+    await submit(result, 'the first one');
     expect(vi.mocked(proposeGraphOps).mock.calls[1][3]).toMatchObject({
       history: [
         'User: Who approves the request?',
         'Assistant: The manager approves it.',
         'User: add that',
-        'Assistant: Asked: Which task should I rename? Options: Review | Notify',
+        'Assistant: Asked: Which task should I rename? Options: Approval | Notify',
       ],
     });
   });

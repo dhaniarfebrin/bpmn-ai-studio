@@ -224,6 +224,8 @@ describe('useChatLogic selection', () => {
     await submit(result, 'rename this to Approve');
     picked = [];
     vi.mocked(proposeGraphOps).mockClear();
+    // "and undo that" is not a clear edit command, so the classifier judges it first.
+    vi.mocked(determineIntent).mockResolvedValue('modify');
     await submit(result, 'and undo that');
     const history = (vi.mocked(proposeGraphOps).mock.calls[0][3] as { history: string[] }).history;
     expect(history[0]).toBe('User: rename this to Approve (selected: Review)');

@@ -26,6 +26,7 @@ interface AssistantSheetProps {
   /** The diagram is still empty: with no conversation the sheet offers examples and templates. */
   showExamples: boolean;
   onPickOption: (prompt: string, option: string) => void;
+  onPickSuggestion?: (text: string) => void;
   onPickExample: (text: string) => void;
   onTemplate: (id: string) => void;
   /** The composer, docked at the bottom of the sheet. */
@@ -52,6 +53,7 @@ export function AssistantSheet({
   onSkipReveal,
   showExamples,
   onPickOption,
+  onPickSuggestion,
   onPickExample,
   onTemplate,
   children,
@@ -153,6 +155,7 @@ export function AssistantSheet({
               onSkipReveal={onSkipReveal}
               messagesEndRef={messagesEndRef}
               onPickOption={onPickOption}
+              onPickSuggestion={onPickSuggestion}
             />
           </div>
         )}
