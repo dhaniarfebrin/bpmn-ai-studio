@@ -4,6 +4,12 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-11-11
+
+### Added
+
+- **Interview mode.** On an empty canvas, "Interview me" asks one question at a time (what the process is about, what starts it, the first step, the next steps, who decides, what happens on a no, how it ends) and grows the diagram from your answers. Each question comes with a few picks you can click or ignore; "No more steps" and "No decision here" skip ahead, and saying "enough" stops at any time (at most 12 questions). If the question model fails, a fixed question is asked instead. An answer that is a question ("what does this do?") leaves the interview and is answered as usual.
+
 ### Fixed
 
 - **An opinion prompt without question words is answered.** "Bagus nggak alurnya" no longer gets "what should change?"; the intent check now runs before the vague-request check.
