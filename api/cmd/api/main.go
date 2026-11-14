@@ -1,0 +1,87 @@
+// Command api serves the BPMN AI Studio cloud API.
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"bpmnaistudio/api/internal/auth"
+	"bpmnaistudio/api/internal/httpx"
+	"bpmnaistudio/api/internal/store"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("fatal", "err", err)
+		os.Exit(1)
+	}
+}
+
+func required(name string) (string, error) {
+	v := os.Getenv(name)
+	if v == "" {
+		return "", errors.New(name + " is required")
+	}
+	return v, nil
+}
+
+func run() error {
+	dbURL, err := required("DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	cfg := auth.Config{}
+	if cfg.Issuer, err = required("AUTH_ISSUER"); err != nil {
+		return err
+	}
+	if cfg.Audience, err = required("AUTH_AUDIENCE"); err != nil {
+		return err
+	}
+	if cfg.JWKSURL, err = required("AUTH_JWKS_URL"); err != nil {
+		return err
+	}
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	st, err := store.Open(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	if err := st.Migrate(ctx); err != nil {
+		return err
+	}
+
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           httpx.NewHandler(auth.New(cfg, nil), st, httpx.Config{CORSOrigin: os.Getenv("CORS_ORIGIN")}),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	slog.Info("listening", "addr", srv.Addr)
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	slog.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdownCtx)
+}

@@ -1,0 +1,235 @@
+openapi: 3.0.3
+info:
+  title: BPMN AI Studio cloud API
+  version: 0.1.0
+  description: |
+    Slice 1 (docs/CLOUD-ARCHITECTURE.md). This file covers the routes that exist
+    today; share routes are added with their step.
+servers:
+  - url: http://localhost:8080
+paths:
+  /v1/healthz:
+    get:
+      summary: Liveness
+      security: []
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+  /v1/me:
+    get:
+      summary: Profile of the signed-in user (created on the first valid token)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, email, created_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  email: { type: string }
+                  created_at: { type: string, format: date-time }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: The token could not be checked (key set unreachable)
+    delete:
+      summary: Delete the account; diagrams and shares go with it (cascade)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/diagrams:
+    get:
+      summary: List diagram metadata (no doc)
+      description: |
+        Without `since` only live diagrams. With `since` every diagram changed after that
+        cursor, tombstones included (`deleted: true`). Store the returned `cursor` and send
+        it as the next `since`. The cursor is an opaque integer string from a server-side
+        sequence, not a timestamp; a non-integer `since` is a 400. A first pull without
+        `since` returns the highest seq among the live diagrams (0 if none), so a later pull
+        may repeat a tombstone; apply changes idempotently.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema: { type: string, pattern: "^[0-9]+$" }
+      responses:
+        "200":
+          description: Changed diagrams, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [diagrams, cursor]
+                properties:
+                  diagrams:
+                    type: array
+                    items: { $ref: "#/components/schemas/DiagramMeta" }
+                  cursor: { type: string, description: Highest seq returned (or the given since), as an integer string }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/diagrams/{clientId}:
+    parameters:
+      - name: clientId
+        in: path
+        required: true
+        description: Client-chosen id, 1-128 characters of A-Z a-z 0-9 . _ -
+        schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,128}$" }
+    get:
+      summary: One diagram with its document
+      description: Another account's diagram, a missing one and a deleted one all return 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The diagram
+          headers:
+            ETag: { schema: { type: string }, description: The rev, quoted }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Diagram" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      summary: Create or save a diagram
+      description: |
+        `If-Match` is the rev the client last saw; `0` creates. A tombstone can be revived with
+        its rev. On a mismatch the server answers 409 with its own document (no auto merge).
+        The request body is capped at 1 MB; an account holds at most 200 live diagrams.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string, example: '"3"' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doc]
+              properties:
+                name: { type: string, maxLength: 200 }
+                schema_version: { type: integer, minimum: 1, default: 1 }
+                doc: { type: object, description: Opaque JSON built by the client }
+      responses:
+        "200":
+          description: Saved (metadata with the new rev)
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiagramMeta" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The account already holds 200 live diagrams
+        "404":
+          description: If-Match is above 0 but the diagram does not exist for this account
+        "409":
+          description: The rev did not match; the body holds the server version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, diagram]
+                properties:
+                  error: { type: string, enum: [conflict] }
+                  diagram: { $ref: "#/components/schemas/Diagram" }
+        "413":
+          description: Body larger than 1 MB
+        "428":
+          description: If-Match missing
+    delete:
+      summary: Delete a diagram (tombstone; rev is bumped, doc dropped)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        OIDC ID token, RS256. Checked for signature (cached JWKS), iss, aud and exp.
+        Issuer, audience and JWKS URL come from AUTH_ISSUER, AUTH_AUDIENCE, AUTH_JWKS_URL.
+  schemas:
+    DiagramMeta:
+      type: object
+      required: [client_id, name, rev, schema_version, updated_at, deleted]
+      properties:
+        client_id: { type: string }
+        name: { type: string }
+        rev: { type: integer, minimum: 1 }
+        schema_version: { type: integer }
+        updated_at: { type: string, format: date-time }
+        deleted: { type: boolean }
+    Diagram:
+      allOf:
+        - $ref: "#/components/schemas/DiagramMeta"
+        - type: object
+          properties:
+            doc: { type: object }
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+    NotFound:
+      description: Missing, deleted, or owned by another account
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+    Unauthorized:
+      description: Missing, malformed, expired or wrong-issuer/audience token
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
