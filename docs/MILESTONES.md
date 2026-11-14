@@ -62,7 +62,7 @@ Status as of 2026-11-02 (v0.11.0). The scope changed on 2026-10-28: testers brin
    - Diagram content is included only if the tester ticks a box.
    - The button appears once `VITE_FEEDBACK_URL` is set in Cloudflare (Production) and the deployment is retried. Owner: product owner (Google Form).
 4. **Small-screen notice.** ✅ Done. Below 768 px: "Best on a laptop or desktop", with **Continue anyway**, once per session. No mobile editing work.
-5. **Tester kit (Indonesian, one page).** To do.
+5. **Tester kit (Indonesian, one page).** Written (`docs/TESTER-KIT.id.md`, web version `public/docs/index.html`; the tester-kit Playwright run passed K0-K2 and T1-T6 on 2026-11-06). Left: the feedback form link (the kit still says `[LINK FORM: isi sebelum dibagikan]`) and the owner's confirmation of task 6.
    - What the app does.
    - How to get a DeepSeek API key and add a small balance.
    - Five tasks to try (below).
@@ -97,7 +97,9 @@ Also delivered for M1 before inviting testers:
 4. Undo the last AI change, then redo it.
 5. Export the diagram as PNG and paste it into a document or chat.
 
-Optional: 6. Upload a photo of a hand-drawn flow. This needs a model with image support (OpenAI, Claude, Gemini, or DeepSeek Flash per the owner decision of 2026-10-30, not yet confirmed with a live image run); the attach button is disabled for models without it, such as DeepSeek V4 Pro.
+6. (Proposed in the Indonesian kit, not yet confirmed by the owner.) Open the leave-request template, compare it with a written rule ("leave over 3 days also needs HR approval"), find the part that does not match and fix it through chat only. This is the stakeholder task of the alpha gate.
+
+Optional: 7. Upload a photo of a hand-drawn flow. This needs a model with image support (OpenAI, Claude, Gemini, or DeepSeek Flash per the owner decision of 2026-10-30, not yet confirmed with a live image run); the attach button is disabled for models without it, such as DeepSeek V4 Pro.
 
 ### Out of scope for M1
 
@@ -132,7 +134,7 @@ Updated 2026-10-28. The first set of defaults was replaced after the product own
 **Goal:** remove the invitation wall safely and learn from more users.
 
 **In scope:**
-- **Optional trial provider** (moved from M1): only if M1 shows that creating an API key is the main reason testers drop out. A small Cloudflare Worker at `/api/llm/v1` forwards to DeepSeek with a server-held key, behind a Turnstile check, per-IP and per-browser daily caps, and a global daily budget with a friendly "trial is busy, use your own key" fallback.
+- **Optional trial provider** (moved from M1): only if M1 shows that creating an API key is the main reason testers drop out. A small Cloudflare Worker at `/api/llm/v1` forwards to DeepSeek with a server-held key, behind a Turnstile check, per-IP and per-browser daily caps, and a global daily budget with a friendly "trial is busy, use your own key" fallback. **Changed 2026-11-14:** the owner decided on a managed free mode with a required login (quota per account) as slice 2 of the [Cloud phase](../FUTURE.md#cloud-phase-after-the-alpha-gate), on the Go API; the Worker + Turnstile sketch above is superseded. Slice 1 (login, sync, share link) comes first, and the closed alpha (M1) opens after it (owner decision 2026-11-14), so the M1 text above describes the alpha without a login until it is rewritten for slice 1.
 - **Privacy page and terms**; an opt-in, anonymous usage counter (events only, never diagram content).
 - **Template gallery.** Six built-in templates already ship on the empty state (trust and precision round); M2 decides whether to grow the set (5–10 common processes) or add a gallery view.
 - **Clarifying questions decision** for vague first prompts, using M1 feedback and the live eval's vague-prompt results. Clarifying questions for ambiguous edits of an existing diagram already ship.

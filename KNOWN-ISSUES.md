@@ -185,6 +185,8 @@ Fix direction: add the remaining activity types only when a target needs them; e
 
 ### 4. Workspace lives in one browser — P3
 
+Planned fix: Cloud phase slice 1 (`FUTURE.md` "Cloud phase"): login, save and open on another device, read-only share link. Until then the backup file is the transfer path.
+
 Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics. The app asks the browser for persistent storage at start (the result is logged in diagnostics, and Safari may still clear storage after 7 days without a visit), and a dismissible reminder asks for a backup when none was downloaded in the last 7 days (3 days for a new workspace).
 
 ### 5. Single-pool lane tiling is content-derived — P3
@@ -255,7 +257,9 @@ The model can ask a clarifying question only inside the ops plan, so only for a 
 
 When a provider answers 400 or 422 naming a JSON option, the call retries once without it and the rejection is remembered per `provider:model`. It is persisted in `localStorage` (`bpmn-studio.jsonModeRejected.v1`, at most 50 entries), so a reload no longer pays the rejected request. Changing the API key does not clear it, since the rejection is per model. A model that later gains JSON support stays on plain text until its entry is removed (no expiry). A 400 that names none of the known option names or "JSON mode is not enabled/supported" phrasings does not trigger the fallback and surfaces as a normal provider error. Evidence: `src/lib/llmTransport.jsonMode.test.ts`.
 
-### 18. Live-provider verification of JSON mode and of the precision eval is pending — P2
+### 18. Live-provider verification of JSON mode and of the precision eval is pending — P2 (DeepSeek done 2026-11-04; other providers open)
+
+Update 2026-11-14: on DeepSeek flash the corpus passed 6/6 and the precision scenarios 10/10, with JSON mode unsupported 0 and schema retry 0 over the calls (`eval/results/2026-11-04-222228-deepseek-flash-gate1*.md`, kept). The text below is the older state. Still open: OpenAI, Anthropic and Gemini; the diagnostics panel was not inspected; rerun on the current release before the alpha.
 
 JSON mode is verified at the request-body level against the real AI SDK with a fake `fetch` (`src/lib/providers/jsonMode.test.ts`, `src/lib/llmTransport.jsonMode.test.ts`). No real OpenAI, DeepSeek or Gemini endpoint has accepted or rejected it yet, and the error texts the fallback matches come from recollection of the providers' messages, not from a live response. The precision eval (`eval/scenarios.json`, `eval/bases.json`) has run live once, on DeepSeek only (precision 10/10, corpus 4/6, per `CHANGELOG.md`); that result file was not kept, so it cannot be re-checked. Anthropic, OpenAI and Gemini have not been run live. Both are M1 release-gate items for the product owner ([docs/MILESTONES.md](docs/MILESTONES.md), M1 §6).
 

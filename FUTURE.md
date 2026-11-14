@@ -14,7 +14,7 @@ The longer-term agent / self-hosted / SaaS architecture, its layer contracts and
 
 ## Guardrails
 
-- No required server, account, database or API proxy.
+- No required server, account, database or API proxy, up to and including the alpha. Decided 2026-11-14: after the alpha gate an optional cloud layer may be added in the order of [Cloud phase](#cloud-phase-after-the-alpha-gate). The app keeps working with no account, and an API key is never sent to our server.
 - LLM output is semantic only; layout stays deterministic. The model never owns coordinates.
 - Unsupported BPMN structures are skipped or rejected with a visible report, never silently dropped.
 - A feature enters this list only with a target user need and a fixture.
@@ -168,7 +168,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
    - Storage stays in `localStorage` with per-diagram keys. The default diagram keeps today's keys, so no migration is needed.
    - A small diagram is ≈25 KB. Move to IndexedDB only when quota warnings appear in diagnostics.
 5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable models. The control is disabled for models without image input (`modelCatalog.ts`; DeepSeek Flash counts as capable by owner decision, no live image run yet). Done: `9bb0ac5` and `c75cd3a`.
-6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7`. Run live once, on DeepSeek only (corpus 4/6, precision 10/10, per `CHANGELOG.md`); other providers pending, see Deferred release gates.
+6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7`. Run live once, on DeepSeek only (corpus 6/6 and precision 10/10 on 2026-11-04, files in `eval/results/`; the earlier 4/6 is in `CHANGELOG.md`); other providers pending, see Deferred release gates.
 7. **Non-technical user layer** — I8, I9. Done: `4be6876` and `0531966` (I8), `1fc533b` (I9).
 8. **Safety for local data** — I10, I11. Done: `a6014fa` and `f0719b8` (I10 PNG export, backup), `384c318` and `9abbf9a` (I11 multi-tab guard).
 9. **Indonesian UI** — U7, following the decision below. Done: `f6e2a0a` and `6c5c519`.
@@ -213,7 +213,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 5. **Structured-output mode across five providers.** Measure retries first (I5). The trust round shipped JSON mode for OpenAI, DeepSeek and Gemini behind a one-retry fallback; do not extend it to Anthropic or the router without a live measurement.
 6. **Generating huge processes in one call.** Chunked or continued generation fights the output cap and the schema. Guide users to generate the main flow first, then refine (I7).
 7. **Documentation as a second codebase.** Keep the living documents few (README, CHANGELOG, KNOWN-ISSUES, this file, `docs/INTERNALS.md`, `docs/AGENT-ARCHITECTURE.md`, `docs/MILESTONES.md`) and archive the rest.
-8. **Collaboration without a backend.** Stays parked.
+8. **Collaboration without a backend.** Stays parked. Sharing and several devices move to the [Cloud phase](#cloud-phase-after-the-alpha-gate); live co-editing is not part of it.
 9. **Bundle trimming.** The 1.5 MB canvas chunk is lazy; further splitting has little user-visible gain.
 10. **Cost estimation in money.** Provider prices change often. The app shows a session estimate only for models with a price verified on the provider's page (`src/lib/modelPricing.ts`, last checked 2026-10-29 and 2026-10-30), says when a model has none, and treats DeepSeek as an upper estimate (KNOWN-ISSUES #19). Keep the table small and dated; do not add unverified prices.
 
@@ -224,11 +224,28 @@ Ordered; each phase shipped working software. All eleven phases are done.
 - **Mobile/touch pass** — no mobile user identified; the bpmn-js palette and properties panel are desktop-first.
 - **Guided tour** — the empty state (I9), the privacy gate and Explore sample cover the first run.
 
+## Cloud phase (after the alpha gate)
+
+Decided with the owner on 2026-11-14 (see `NOTES.md` Memory). Goal: wider features, namely sharing and using the app on several devices. The closed alpha (M1) opens after slice 1, so the alpha build already has the login.
+
+**Order (locked):**
+0. Pre-cloud items: `NOTES.md` Open "Alpha gate". Items that need the final build (evals, smokes, tester kit, feedback link, exit numbers) are closed right before the alpha, after slice 1.
+1. **Data service.** Login required. Save a diagram and open it on another device; a read-only share link (replaces P7 "without a server" when a login exists). Sync payload = the existing workspace backup JSON (it never holds settings or the API key); one version number per diagram, last write wins, no CRDT. The app still works without an account on local storage.
+2. **Managed AI mode.** A separate slice, so cost and abuse risk do not delay slice 1. DeepSeek is the default model, free with a quota. Login is required (decided): quota per account, a global budget with a kill switch, no prompt text in logs. It replaces the Turnstile-only Worker sketched in `docs/MILESTONES.md` M2. The privacy dialog must say that prompts and diagram content pass through our server to DeepSeek.
+3. **Later:** a model on the user's machine through `router` (Ollama, LM Studio; needs CORS on their side); bpmn-slm in the browser once it is ready; a client-side encrypted copy of the API key for several devices only if testers ask for it.
+
+**Bring your own key stays.** The browser calls the provider directly (CSP `connect-src 'self' https:`, `public/_headers`). A subscription login (Claude Free/Pro/Max) is not an option: Anthropic bars those OAuth tokens from third-party products; OpenAI's position is unchecked.
+
+**Stack (assumed, from `latih-seleksi`):** Go API + PostgreSQL, OIDC login with JWT checked by JWKS, Vite SPA on Cloudflare Pages, Cloud Run + Neon. Layout, requirements document, video and walkers stay in the client; do not port them to Go. Free-tier limits are unverified (Cloud Run needs a Google billing account).
+
+**Costs to plan for:** privacy text and tester kit rewrite; migrations, backups and abuse handling; tests that need Postgres or a fixture; KNOWN-ISSUES #1 (key in `localStorage`) and #4 (one browser) change meaning.
+
 ## Parked without backend
 
-- Server-scoped API keys, revocation, teams, audit log and shared projects.
+Still parked after slice 1 and 2; they are not part of the Cloud phase:
+- Server-scoped API keys, revocation, teams, audit log and shared projects (teams, not single shares).
 - Central template/process library.
-- Server-side AI proxy or analytics.
+- Analytics. (The server-side AI proxy moved to Cloud phase slice 2.)
 
 ## Parked minors (from the task reviews)
 
