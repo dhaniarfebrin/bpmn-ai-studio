@@ -1,4 +1,4 @@
-import { createApiClient } from '@/lib/cloud/apiClient';
+import { createApiClient, type ApiClient } from '@/lib/cloud/apiClient';
 import { createFirebaseAuth, type AuthProvider } from '@/lib/cloud/authClient';
 import { getCloudConfig } from '@/lib/cloud/config';
 import { createSyncEngine, type SyncEngine } from '@/lib/cloud/syncEngine';
@@ -6,6 +6,7 @@ import { createSyncEngine, type SyncEngine } from '@/lib/cloud/syncEngine';
 export interface CloudRuntime {
   engine: SyncEngine;
   auth: AuthProvider;
+  api: ApiClient;
 }
 
 let runtime: CloudRuntime | null | undefined;
@@ -22,6 +23,6 @@ export function getCloud(): CloudRuntime | null {
   const api = createApiClient(config.apiUrl, () => auth.getToken());
   // A pull replaced or deleted the diagram this page shows: reload to show the stored one.
   const engine = createSyncEngine({ api, auth, onPageDiagramChanged: () => window.location.reload() });
-  runtime = { engine, auth };
+  runtime = { engine, auth, api };
   return runtime;
 }

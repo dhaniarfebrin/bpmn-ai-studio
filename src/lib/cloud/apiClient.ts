@@ -18,6 +18,27 @@ export type PutResult =
   | { kind: 'tooLarge' } // 413: over 1 MB
   | { kind: 'missing' }; // 404: rev above 0 but the server has no such diagram
 
+export interface ShareCreated {
+  id: string;
+  /** Shown once: the server keeps only its hash. */
+  token: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
+export interface SharedDocument {
+  name: string;
+  rev: number;
+  schema_version: number;
+  doc: unknown;
+  updated_at: string;
+}
+
+export type SharedResult =
+  | { kind: 'ok'; shared: SharedDocument }
+  | { kind: 'notFound' } // unknown, revoked, expired or deleted: the server does not say which
+  | { kind: 'rateLimited' };
+
 export class ApiError extends Error {
   readonly status: number;
   constructor(status: number) {
@@ -32,7 +53,16 @@ export interface ApiClient {
   put(clientId: string, rev: number, body: { name: string; doc: unknown }): Promise<PutResult>;
   /** Deleting what the server no longer has counts as done. */
   remove(clientId: string): Promise<void>;
+  /** Owner only. Null when the diagram is not on the server (yet). */
+  createShare(clientId: string, expiresAt?: string): Promise<ShareCreated | null>;
+  /** Revoking what is already gone counts as done. */
+  revokeShare(shareId: string): Promise<void>;
+  /** Public: sends no credentials and never asks for a token. */
+  getSharedDiagram(token: string): Promise<SharedResult>;
 }
+
+/** What the sync engine uses; the share calls stay out of its fakes. */
+export type SyncApi = Pick<ApiClient, 'list' | 'get' | 'put' | 'remove'>;
 
 export function createApiClient(baseUrl: string, getToken: () => Promise<string | null>, fetchFn: typeof fetch = (...args) => fetch(...args)): ApiClient {
   async function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -71,6 +101,27 @@ export function createApiClient(baseUrl: string, getToken: () => Promise<string 
     async remove(clientId) {
       const res = await call(path(clientId), { method: 'DELETE' });
       if (!res.ok && res.status !== 404) throw new ApiError(res.status);
+    },
+    async createShare(clientId, expiresAt) {
+      const res = await call(`${path(clientId)}/shares`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(expiresAt ? { expires_at: expiresAt } : {}),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new ApiError(res.status);
+      return (await res.json()) as ShareCreated;
+    },
+    async revokeShare(shareId) {
+      const res = await call(`/shares/${encodeURIComponent(shareId)}`, { method: 'DELETE' });
+      if (!res.ok && res.status !== 404) throw new ApiError(res.status);
+    },
+    async getSharedDiagram(token) {
+      const res = await fetchFn(`${baseUrl}/v1/shares/${encodeURIComponent(token)}`, { credentials: 'omit' });
+      if (res.status === 404) return { kind: 'notFound' };
+      if (res.status === 429) return { kind: 'rateLimited' };
+      if (!res.ok) throw new ApiError(res.status);
+      return { kind: 'ok', shared: (await res.json()) as SharedDocument };
     },
   };
 }

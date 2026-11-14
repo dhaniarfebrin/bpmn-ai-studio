@@ -11,7 +11,7 @@ import {
   renameDiagram,
   type DiagramEvent,
 } from '../workspace';
-import { ApiError, type ApiClient, type ServerDiagram } from './apiClient';
+import { ApiError, type SyncApi, type ServerDiagram } from './apiClient';
 import type { AuthProvider, CloudUser } from './authClient';
 import {
   clearAllSyncState,
@@ -42,7 +42,7 @@ export interface SyncStatus {
 }
 
 export interface SyncEngineDeps {
-  api: ApiClient;
+  api: SyncApi;
   auth: AuthProvider;
   /** Quiet time after the last edit before a push. */
   debounceMs?: number;

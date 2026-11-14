@@ -43,17 +43,20 @@ type Users interface {
 type Backend interface {
 	Users
 	Diagrams
+	Shares
 }
 
 type api struct {
 	verifier TokenVerifier
 	users    Users
 	diagrams Diagrams
+	shares   Shares
+	limiter  *ipLimiter
 }
 
 // NewHandler builds the router with request id, access log and CORS middleware.
 func NewHandler(v TokenVerifier, b Backend, cfg Config) http.Handler {
-	a := &api{verifier: v, users: b, diagrams: b}
+	a := &api{verifier: v, users: b, diagrams: b, shares: b, limiter: newIPLimiter(publicLimit, publicWindow)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -64,6 +67,9 @@ func NewHandler(v TokenVerifier, b Backend, cfg Config) http.Handler {
 	mux.Handle("GET /v1/diagrams/{clientId}", a.requireUser(http.HandlerFunc(a.getDiagram)))
 	mux.Handle("PUT /v1/diagrams/{clientId}", a.requireUser(http.HandlerFunc(a.putDiagram)))
 	mux.Handle("DELETE /v1/diagrams/{clientId}", a.requireUser(http.HandlerFunc(a.deleteDiagram)))
+	mux.Handle("POST /v1/diagrams/{clientId}/shares", a.requireUser(http.HandlerFunc(a.createShare)))
+	mux.Handle("DELETE /v1/shares/{id}", a.requireUser(http.HandlerFunc(a.revokeShare)))
+	mux.HandleFunc("GET /v1/shares/{token}", a.getShared) // public, read only
 	return requestID(cors(cfg.CORSOrigin, mux))
 }
 

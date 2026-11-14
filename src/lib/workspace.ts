@@ -352,6 +352,15 @@ function prepareImport(item: unknown): PreparedImport | null {
 }
 
 /**
+ * Validates a document a share link delivered (untrusted) with the import checks and stores nothing.
+ * Null when it holds no diagram that passes them.
+ */
+export function previewSharedDiagram(doc: unknown): { name: string; graph: RichGraphType } | null {
+  const prepared = prepareImport(doc);
+  return prepared?.graph ? { name: prepared.name, graph: prepared.graph.data } : null;
+}
+
+/**
  * Writes a prepared entry under `entry`. With `replace` the diagram already exists: its content is
  * swapped (chat stays), otherwise the entry is added and a failed write is rolled back. Returns false when storage ran out.
  */

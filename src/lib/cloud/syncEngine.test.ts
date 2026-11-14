@@ -3,7 +3,7 @@ import { saveRichGraph } from '../richGraphStorage';
 import { blackBoxGraph } from '../testing/blackBoxGraph';
 import { listDiagrams, resetPageState, scopedKey } from '../workspace';
 import { GRAPH_KEY_V2 } from '../storageSchema';
-import type { ApiClient, DiagramMeta, ServerDiagram } from './apiClient';
+import type { SyncApi, DiagramMeta, ServerDiagram } from './apiClient';
 import type { AuthProvider, CloudUser } from './authClient';
 import { createSyncEngine, PUSH_DEBOUNCE_MS } from './syncEngine';
 import { readDiagramSync, readPendingDeletes } from './syncState';
@@ -18,7 +18,7 @@ function fakeServer(opts: { repeatTombstones?: boolean } = {}) {
   const puts: { id: string; rev: number; body: { name: string; doc: Record<string, unknown> } }[] = [];
   const removed: string[] = [];
   const meta = (r: Row): DiagramMeta => ({ client_id: r.client_id, name: r.name, rev: r.rev, schema_version: 1, updated_at: 'x', deleted: r.deleted });
-  const api: ApiClient = {
+  const api: SyncApi = {
     async list(since) {
       const s = since === undefined ? undefined : Number(since);
       const all = [...rows.values()];

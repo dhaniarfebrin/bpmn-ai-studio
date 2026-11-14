@@ -15,3 +15,8 @@ export function getCloudConfig(env: Record<string, string | undefined> = import.
   if (!apiUrl || !apiKey || !authDomain || !projectId) return null;
   return { apiUrl, firebase: { apiKey, authDomain, projectId } };
 }
+
+/** The API base URL alone: viewing a share link needs no sign-in project. Null when VITE_API_URL is unset. */
+export function getApiUrl(env: Record<string, string | undefined> = import.meta.env): string | null {
+  return env.VITE_API_URL?.trim().replace(/\/+$/, '') || null;
+}

@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Slice 1 (docs/CLOUD-ARCHITECTURE.md). This file covers the routes that exist
-    today; share routes are added with their step.
+    today.
 servers:
   - url: http://localhost:8080
 paths:
@@ -179,6 +179,100 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/diagrams/{clientId}/shares:
+    parameters:
+      - name: clientId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,128}$" }
+    post:
+      summary: Create a share link for one of your diagrams
+      description: |
+        Owner only. Returns a 128-bit random token (22 characters, base64url) once; only its
+        hash is stored. The link is `/s/<token>` on the app. It shows the latest synced revision.
+        Another account's diagram, a missing one and a deleted one all return 404.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expires_at: { type: string, format: date-time, description: Optional; must be in the future }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, token, created_at, expires_at]
+                properties:
+                  id: { type: string, format: uuid, description: Use it to revoke }
+                  token: { type: string }
+                  created_at: { type: string, format: date-time }
+                  expires_at: { type: string, format: date-time, nullable: true }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/shares/{id}:
+    delete:
+      summary: Revoke a share link
+      description: Owner only and idempotent. Another account's share and an unknown id return 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/shares/{token}:
+    get:
+      summary: The shared document (public, read only)
+      description: |
+        No authentication. Returns the latest synced document of the shared diagram. An unknown,
+        malformed, revoked or expired token, and a deleted diagram, all return 404. Rate limited
+        per IP (60 requests per minute, in memory, per process). Responses carry
+        `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`;
+        CORS follows CORS_ORIGIN like the other routes.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{22}$" }
+      responses:
+        "200":
+          description: The document
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, rev, schema_version, doc, updated_at]
+                properties:
+                  name: { type: string }
+                  rev: { type: integer, minimum: 1 }
+                  schema_version: { type: integer }
+                  doc: { type: object, description: Opaque JSON built by the client; treat as untrusted }
+                  updated_at: { type: string, format: date-time }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: Too many requests from this IP
+          headers:
+            Retry-After: { schema: { type: integer } }
 components:
   securitySchemes:
     bearerAuth:

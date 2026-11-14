@@ -3,6 +3,9 @@ import { AlertTriangle, Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react'
 import { useT } from '@/i18n';
 import { getCloud } from './cloudRuntime';
 import { ConflictDialog } from './ConflictDialog';
+import { ShareDialog } from './ShareDialog';
+import { readDiagramSync } from '@/lib/cloud/syncState';
+import { getActiveDiagramName, getPageDiagramId } from '@/lib/workspace';
 
 const ICON = 'h-4 w-4 shrink-0';
 
@@ -60,8 +63,13 @@ export function CloudControl() {
     Icon = RefreshCw;
   }
 
+  // Sharing needs the diagram on the server: a rev above 0 means an upload went through.
+  const sync = readDiagramSync(getPageDiagramId());
+  const cloudId = sync && sync.rev > 0 ? sync.cloudId : null;
+
   return (
     <>
+      {cloudId && <ShareDialog api={cloud.api} cloudId={cloudId} name={getActiveDiagramName()} />}
       <button
         type="button"
         onClick={() => (conflict ? setHiddenKey(null) : void cloud.engine.sync())}

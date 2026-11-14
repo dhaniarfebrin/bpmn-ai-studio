@@ -28,6 +28,7 @@ func (f fakeVerifier) Verify(_ context.Context, token string) (auth.Claims, erro
 
 type fakeUsers struct {
 	Diagrams
+	Shares
 	err error
 }
 
