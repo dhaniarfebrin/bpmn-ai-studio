@@ -228,6 +228,8 @@ Ordered; each phase shipped working software. All eleven phases are done.
 
 Decided with the owner on 2026-11-14 (see `NOTES.md` Memory). Goal: wider features, namely sharing and using the app on several devices. The closed alpha (M1) opens after slice 1, so the alpha build already has the login.
 
+Architecture, API, data model and decisions: [docs/CLOUD-ARCHITECTURE.md](docs/CLOUD-ARCHITECTURE.md).
+
 **Order (locked):**
 0. Pre-cloud items: `NOTES.md` Open "Alpha gate". Items that need the final build (evals, smokes, tester kit, feedback link, exit numbers) are closed right before the alpha, after slice 1.
 1. **Data service.** Login required. Save a diagram and open it on another device; a read-only share link (replaces P7 "without a server" when a login exists). Sync payload = the existing workspace backup JSON (it never holds settings or the API key); one version number per diagram, last write wins, no CRDT. The app still works without an account on local storage.
