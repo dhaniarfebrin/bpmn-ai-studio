@@ -22,6 +22,8 @@ export const FORM_SNAPSHOT_KEY_V1 = 'bpmn-studio.formSnapshots.v1';
 export const DMN_KEY_V1 = 'bpmn-studio.dmn.v1';
 export const DMN_SNAPSHOT_KEY_V1 = 'bpmn-studio.dmnSnapshots.v1';
 export const REQDOC_KEY_V1 = 'bpmn-studio.reqdoc.v1';
+// Cloud sync state of one diagram (cloud id, last known rev, dirty flag; src/lib/cloud/syncState.ts).
+export const SYNC_KEY_V1 = 'bpmn-studio.sync.v1';
 export const SCHEMA_VERSION = 2;
 
 // `migrated`: the graph differs from what was stored, because it was saved before the standard fields

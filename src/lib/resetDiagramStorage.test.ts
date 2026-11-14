@@ -7,12 +7,14 @@ import {
   FORM_SNAPSHOT_KEY_V1,
   SNAPSHOT_KEY_V1,
   SNAPSHOT_KEY_V2,
+  SYNC_KEY_V1,
 } from './storageSchema';
 import { SCOPED_BASE_KEYS, resetPageState, scopedKey } from './workspace';
 
 // Kept on purpose through a reset: the chat is cleared by the chat itself (resetEpoch), the decisions have
 // their own "also delete decisions" choice, the undo snapshots keep restore working (KNOWN-ISSUES D1), and
-// the hand-arranged flag is rewritten to '0' rather than removed.
+// the hand-arranged flag is rewritten to '0' rather than removed. The sync state (cloud id and rev) is
+// bookkeeping about the server copy: forgetting it on a reset would upload the diagram again as a duplicate.
 const KEPT = new Set([
   'bpmn-studio.chat.v1',
   ARRANGED_STORAGE_KEY,
@@ -21,6 +23,7 @@ const KEPT = new Set([
   SNAPSHOT_KEY_V1,
   SNAPSHOT_KEY_V2,
   FORM_SNAPSHOT_KEY_V1,
+  SYNC_KEY_V1,
 ]);
 
 beforeEach(() => {

@@ -149,7 +149,7 @@ describe('backup with decisions', () => {
   });
 
   it('registers the DMN keys after the existing ones and removes them with the diagram', async () => {
-    expect(SCOPED_BASE_KEYS.slice(-3, -1)).toEqual([DMN, 'bpmn-studio.dmnSnapshots.v1']);
+    expect(SCOPED_BASE_KEYS.slice(-4, -2)).toEqual([DMN, 'bpmn-studio.dmnSnapshots.v1']);
     const { deleteDiagram } = await import('./workspace');
     const entry = createDiagram('Gone');
     localStorage.setItem(scopedKey(DMN, entry.id), '1');
@@ -249,8 +249,8 @@ describe('backup with the requirements document', () => {
     expect(() => exportWorkspace()).toThrow(t('storage.newerVersion'));
   });
 
-  it('registers the key last and removes it with the diagram', async () => {
-    expect(SCOPED_BASE_KEYS.at(-1)).toBe(REQDOC);
+  it('registers the key after the older ones (append only) and removes it with the diagram', async () => {
+    expect(SCOPED_BASE_KEYS.indexOf(REQDOC)).toBe(11);
     const { deleteDiagram } = await import('./workspace');
     const entry = createDiagram('Gone');
     localStorage.setItem(scopedKey(REQDOC, entry.id), '1');

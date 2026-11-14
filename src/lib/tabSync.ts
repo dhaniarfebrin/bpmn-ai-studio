@@ -1,3 +1,4 @@
+import { SYNC_KEY_V1 } from './storageSchema';
 import {
   SCOPED_BASE_KEYS,
   WORKSPACE_STORAGE_KEY,
@@ -19,7 +20,8 @@ import {
  */
 export function watchOtherTabs(onChange: () => void): () => void {
   const id = getPageDiagramId();
-  const keys = new Set(SCOPED_BASE_KEYS.map((base) => scopedKey(base, id)));
+  // The sync state is bookkeeping, not content: another tab's sync run must not make this tab stale.
+  const keys = new Set(SCOPED_BASE_KEYS.filter((base) => base !== SYNC_KEY_V1).map((base) => scopedKey(base, id)));
 
   const stale = () => {
     markTabStale();

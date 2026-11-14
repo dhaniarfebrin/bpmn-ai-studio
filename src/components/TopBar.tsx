@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ChevronDown,
@@ -26,10 +26,15 @@ import { useFormsStore } from '@/features/forms/formsStore';
 import { useReqdocStore } from '@/features/reqdoc/reqdocStore';
 import { useVideoStore } from '@/features/video/videoStore';
 import { useTaskRows } from '@/features/forms/taskRows';
+import { getCloudConfig } from '@/lib/cloud/config';
 import { exportGate } from '@/lib/exportGate';
 import { graphTarget } from '@/lib/graphTarget';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
+
+// The cloud control (and the sign-in SDK behind it) is its own chunk, fetched only when VITE_API_URL is set.
+const CloudControl = lazy(() => import('@/features/cloud/CloudControl').then((m) => ({ default: m.CloudControl })));
+const CLOUD_ENABLED = getCloudConfig() !== null;
 
 // The bar floats: each cluster is a pill on the canvas (hairline, soft shadow), not a bar across the screen.
 // Every control is an `fl-btn` (32px, ghost until hover, 16px icon); the look lives in styles/float.css.
@@ -305,6 +310,11 @@ export function TopBar({
         </div>
 
         <div className={PILL} data-chrome="top">
+          {CLOUD_ENABLED && (
+            <Suspense fallback={null}>
+              <CloudControl />
+            </Suspense>
+          )}
           {feedbackEnabled && (
             <button
               type="button"

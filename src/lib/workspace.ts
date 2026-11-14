@@ -3,7 +3,7 @@ import { emptyForms, formsFromParts, readFormsRecord, serializeFormsRecord } fro
 import { graphTarget } from './graphTarget';
 import { migrateOwnedFields } from './migrateOwnedFields';
 import { importedReqdocOf, isReqdocEmpty, readReqdocRecord, serializeReqdocRecord } from './reqdoc/reqdocRecord';
-import { RichGraph } from './richGraphSchema';
+import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
 import { getStoragePort } from './storagePort';
 import {
   DMN_KEY_V1,
@@ -15,6 +15,7 @@ import {
   REQDOC_KEY_V1,
   SNAPSHOT_KEY_V1,
   SNAPSHOT_KEY_V2,
+  SYNC_KEY_V1,
   readGraph,
   writeGraph,
 } from './storageSchema';
@@ -44,6 +45,7 @@ export const SCOPED_BASE_KEYS = [
   DMN_KEY_V1,
   DMN_SNAPSHOT_KEY_V1,
   REQDOC_KEY_V1,
+  SYNC_KEY_V1,
 ];
 
 // Resolved when a name is created or shown, so the default follows the language then.
@@ -170,11 +172,31 @@ export function renameDiagram(id: string, name: string): void {
   write({ ...state, diagrams: state.diagrams.map((d) => (d.id === id ? { ...d, name: trimmed } : d)) });
 }
 
+export type DiagramEvent = { kind: 'touch' | 'delete'; id: string };
+const diagramListeners = new Set<(event: DiagramEvent) => void>();
+
+/** Tells a listener (the cloud sync) that a diagram changed or is about to be deleted. A delete is announced before its keys go. */
+export function onDiagramEvent(listener: (event: DiagramEvent) => void): () => void {
+  diagramListeners.add(listener);
+  return () => diagramListeners.delete(listener);
+}
+
+function emitDiagramEvent(event: DiagramEvent): void {
+  for (const listener of diagramListeners) {
+    try {
+      listener(event);
+    } catch {
+      // A listener must never break a save.
+    }
+  }
+}
+
 export function deleteDiagram(id: string): void {
   const state = read();
   if (!state.diagrams.some((d) => d.id === id)) return;
   if (state.diagrams.length <= 1) throw new Error(t('workspace.cannotDeleteLast'));
   const diagrams = state.diagrams.filter((d) => d.id !== id);
+  emitDiagramEvent({ kind: 'delete', id });
   for (const base of SCOPED_BASE_KEYS) getStoragePort()?.remove(scopedKey(base, id));
   write({ ...state, diagrams, activeId: state.activeId === id ? diagrams[0].id : state.activeId });
 }
@@ -184,6 +206,7 @@ export function touchDiagram(id?: string): void {
   const target = id ?? getPageDiagramId();
   const updatedAt = new Date().toISOString();
   write({ ...state, diagrams: state.diagrams.map((d) => (d.id === target ? { ...d, updatedAt } : d)) });
+  emitDiagramEvent({ kind: 'touch', id: target });
 }
 
 export function diagramFileName(ext: string): string {
@@ -219,35 +242,59 @@ function readJson(key: string): unknown {
 // exported on its own. Snapshots (graph, form and DMN) are per-session scratch. Throws when a diagram was written by a newer
 // build, so a backup never silently leaves it out.
 export function exportWorkspace(): string {
-  const port = getStoragePort();
-  const diagrams = listDiagrams().map((d) => {
-    const read = port ? readGraph(port, (base) => scopedKey(base, d.id)) : null;
-    if (read?.newer) throw new Error(t('storage.newerVersion'));
-    const graph = read?.graph ?? null;
-    const chat = readJson(scopedKey(CHAT_KEY, d.id));
-    const draft = readJson(scopedKey(DRAFT_KEY, d.id)) as { baseUpdatedAt?: unknown; xml?: unknown } | null;
-    const canvasXml =
-      typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === graph?.meta.updatedAt
-        ? draft.xml
-        : undefined;
-    const stored = port ? readFormsRecord(port, scopedKey(FORMS_KEY_V1, d.id)) : null;
-    // A form a newer build wrote cannot be written out by this build: refuse, like a newer graph.
-    if (stored && (stored.newer || stored.newerForms.length > 0)) throw new Error(t('storage.newerVersion'));
-    const forms = stored && Object.keys(stored.forms).length > 0 ? { version: 1, forms: stored.forms, names: stored.names } : undefined;
-    const storedDmn = port ? readDmnRecord(port, scopedKey(DMN_KEY_V1, d.id)) : null;
-    if (storedDmn?.newer) throw new Error(t('storage.newerVersion'));
-    const dmn = storedDmn?.record
-      ? { version: 1, xml: storedDmn.record.xml, target: storedDmn.record.target }
-      : undefined;
-    const storedReqdoc = port ? readReqdocRecord(port, scopedKey(REQDOC_KEY_V1, d.id)) : null;
-    if (storedReqdoc?.newer) throw new Error(t('storage.newerVersion'));
-    const reqdoc =
-      storedReqdoc && !isReqdocEmpty(storedReqdoc.state)
-        ? { version: 1, registry: storedReqdoc.state.registry, sections: storedReqdoc.state.sections, meta: storedReqdoc.state.meta, ...(storedReqdoc.state.notes ? { notes: storedReqdoc.state.notes } : {}), ...(storedReqdoc.state.nfrValues ? { nfrValues: storedReqdoc.state.nfrValues } : {}) }
-        : undefined;
-    return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms, dmn, reqdoc };
-  });
+  const diagrams = listDiagrams().map((d) => exportEntry(d, true));
   return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION_V2, exportedAt: new Date().toISOString(), diagrams });
+}
+
+function exportEntry(d: DiagramEntry, withChat: boolean) {
+  const port = getStoragePort();
+  const read = port ? readGraph(port, (base) => scopedKey(base, d.id)) : null;
+  if (read?.newer) throw new Error(t('storage.newerVersion'));
+  const graph = read?.graph ?? null;
+  const chat = withChat ? readJson(scopedKey(CHAT_KEY, d.id)) : null;
+  const draft = withChat ? (readJson(scopedKey(DRAFT_KEY, d.id)) as { baseUpdatedAt?: unknown; xml?: unknown } | null) : null;
+  const canvasXml =
+    typeof draft?.xml === 'string' && draft.xml && draft.baseUpdatedAt === graph?.meta.updatedAt
+      ? draft.xml
+      : undefined;
+  const stored = port ? readFormsRecord(port, scopedKey(FORMS_KEY_V1, d.id)) : null;
+  // A form a newer build wrote cannot be written out by this build: refuse, like a newer graph.
+  if (stored && (stored.newer || stored.newerForms.length > 0)) throw new Error(t('storage.newerVersion'));
+  const forms = stored && Object.keys(stored.forms).length > 0 ? { version: 1, forms: stored.forms, names: stored.names } : undefined;
+  const storedDmn = port ? readDmnRecord(port, scopedKey(DMN_KEY_V1, d.id)) : null;
+  if (storedDmn?.newer) throw new Error(t('storage.newerVersion'));
+  const dmn = storedDmn?.record
+    ? { version: 1, xml: storedDmn.record.xml, target: storedDmn.record.target }
+    : undefined;
+  const storedReqdoc = port ? readReqdocRecord(port, scopedKey(REQDOC_KEY_V1, d.id)) : null;
+  if (storedReqdoc?.newer) throw new Error(t('storage.newerVersion'));
+  const reqdoc =
+    storedReqdoc && !isReqdocEmpty(storedReqdoc.state)
+      ? { version: 1, registry: storedReqdoc.state.registry, sections: storedReqdoc.state.sections, meta: storedReqdoc.state.meta, ...(storedReqdoc.state.notes ? { notes: storedReqdoc.state.notes } : {}), ...(storedReqdoc.state.nfrValues ? { nfrValues: storedReqdoc.state.nfrValues } : {}) }
+      : undefined;
+  return { name: d.name, richGraph: graph, chat: Array.isArray(chat) ? chat : [], canvasXml, forms, dmn, reqdoc };
+}
+
+/** What the cloud stores for one diagram: the backup entry without chat and without the canvas draft. */
+export interface SyncPayload {
+  name: string;
+  richGraph: unknown;
+  forms?: unknown;
+  dmn?: unknown;
+  reqdoc?: unknown;
+}
+
+/** The synced document of a local diagram, or null when the id is unknown. Throws when a newer build wrote the data. */
+export function buildSyncPayload(id: string): SyncPayload | null {
+  const entry = listDiagrams().find((d) => d.id === id);
+  if (!entry) return null;
+  const { name, richGraph, forms, dmn, reqdoc } = exportEntry(entry, false);
+  return { name, richGraph, forms, dmn, reqdoc };
+}
+
+/** True when a payload holds nothing worth uploading (no graph, forms, decisions or requirements document). */
+export function isSyncPayloadEmpty(payload: SyncPayload): boolean {
+  return payload.richGraph == null && !payload.forms && !payload.dmn && !payload.reqdoc;
 }
 
 // Same shape check as chatHistoryStorage.ts (not imported: it imports this module).
@@ -280,6 +327,113 @@ function importedDmnOf(value: unknown): { xml: string; target: 'none' | 'c7' | '
 }
 const MAX_IMPORT_XML = 2_000_000; // chars; a larger draft is dropped, the graph still imports
 
+interface PreparedImport {
+  name: string;
+  graph: { success: true; data: RichGraphType } | null;
+  messages: unknown[];
+  canvasXml: unknown;
+  forms: unknown;
+  dmn: ReturnType<typeof importedDmnOf>;
+  reqdoc: ReturnType<typeof importedReqdocOf>;
+}
+
+/** Validates one backup entry (or one document pulled from the cloud); null when it holds nothing usable. */
+function prepareImport(item: unknown): PreparedImport | null {
+  const { name, richGraph, chat, canvasXml, forms, dmn, reqdoc } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+  const parsed = richGraph == null ? null : RichGraph.safeParse(richGraph);
+  // A backup of v0.4.0 holds graphs in the older shape; they are stored in the first-class one.
+  const graph = parsed?.success ? { success: true as const, data: migrateOwnedFields(parsed.data) } : parsed;
+  const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
+  const importedDmn = importedDmnOf(dmn);
+  const importedReqdoc = importedReqdocOf(reqdoc);
+  if ((graph && !graph.success) || (!graph && messages.length === 0 && !importedDmn && !importedReqdoc)) return null;
+  const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
+  return { name: baseName, graph: graph?.success ? graph : null, messages, canvasXml, forms, dmn: importedDmn, reqdoc: importedReqdoc };
+}
+
+/**
+ * Writes a prepared entry under `entry`. With `replace` the diagram already exists: its content is
+ * swapped (chat stays), otherwise the entry is added and a failed write is rolled back. Returns false when storage ran out.
+ */
+function storeImported(p: PreparedImport, entry: DiagramEntry, replace: boolean): boolean {
+  const storage = getStoragePort();
+  const keys = [
+    scopedKey(GRAPH_KEY_V2, entry.id),
+    scopedKey(CHAT_KEY, entry.id),
+    scopedKey(DRAFT_KEY, entry.id),
+    scopedKey(ARRANGED_KEY, entry.id),
+    scopedKey(FORMS_KEY_V1, entry.id),
+    scopedKey(DMN_KEY_V1, entry.id),
+    scopedKey(REQDOC_KEY_V1, entry.id),
+  ];
+  let ok = !!storage;
+  try {
+    if (replace) {
+      for (const key of [keys[0], scopedKey(GRAPH_KEY_V1, entry.id), keys[2], keys[3], keys[4], keys[5], keys[6]]) storage?.remove(key);
+    }
+    if (p.graph) {
+      if (storage) writeGraph(storage, (base) => scopedKey(base, entry.id), p.graph.data, new Date().toISOString());
+    }
+    if (!replace) storage?.set(keys[1], JSON.stringify(p.messages));
+    if (p.graph && typeof p.canvasXml === 'string' && p.canvasXml && p.canvasXml.length <= MAX_IMPORT_XML) {
+      const now = new Date().toISOString();
+      const draft = { version: 1, baseUpdatedAt: p.graph.data.meta.updatedAt, savedAt: now, xml: p.canvasXml };
+      storage?.set(keys[2], JSON.stringify(draft));
+    }
+    // The flag only means something next to the draft that holds the positions: boot draws a
+    // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
+    if (storage?.get(keys[2])) storage.set(keys[3], '1');
+    const importedForms = importedFormsOf(p.forms);
+    if (Object.keys(importedForms.forms).length > 0)
+      storage?.set(keys[4], serializeFormsRecord(importedForms, new Date().toISOString()));
+    if (p.dmn) {
+      const target = p.graph ? graphTarget(p.graph.data) : (p.dmn.target ?? 'none');
+      storage?.set(keys[5], serializeDmnRecord(p.dmn.xml, target, new Date().toISOString()));
+    }
+    if (p.reqdoc) storage?.set(keys[6], serializeReqdocRecord(p.reqdoc, new Date().toISOString()));
+  } catch {
+    ok = false;
+  }
+  // Register last, so a failed write never leaves an entry without its data.
+  if (ok) {
+    const state = read();
+    ok = tryWrite({ ...state, diagrams: replace ? state.diagrams.map((d) => (d.id === entry.id ? entry : d)) : [...state.diagrams, entry] });
+  }
+  if (!ok && !replace) {
+    for (const key of keys) {
+      try {
+        storage?.remove(key);
+      } catch {
+        // Nothing more to clean up.
+      }
+    }
+  }
+  return ok;
+}
+
+const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+export function hasDiagram(id: string): boolean {
+  return listDiagrams().some((d) => d.id === id);
+}
+
+/**
+ * Stores a document pulled from the cloud, checked like a backup entry (it is untrusted). Without `replaceId` it
+ * becomes a new diagram and its entry is returned; with it the diagram's content is swapped and chat stays.
+ * Returns null when the document holds nothing usable. Throws when storage is full.
+ */
+export function applyRemoteDiagram(doc: unknown, replaceId?: string): DiagramEntry | null {
+  const prepared = prepareImport(doc);
+  if (!prepared) return null;
+  const existing = replaceId === undefined ? undefined : listDiagrams().find((d) => d.id === replaceId);
+  if (replaceId !== undefined && (!existing || !SAFE_ID.test(replaceId))) return null;
+  const entry: DiagramEntry = existing
+    ? { ...existing, name: prepared.name, updatedAt: new Date().toISOString() }
+    : newEntry(prepared.name);
+  if (!storeImported(prepared, entry, !!existing)) throw new Error(t('errors.storageFull'));
+  return entry;
+}
+
 /**
  * Adds each usable backup entry as a new diagram; never overwrites. An entry with a null graph
  * is kept only when it has chat, decisions or a requirements document. Entries with an invalid graph or no usable data are skipped.
@@ -297,70 +451,15 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   }
   if (data.version > BACKUP_VERSION_V2) throw new Error(t('workspace.backupNewer'));
   if (data.version !== BACKUP_VERSION_V1 && data.version !== BACKUP_VERSION_V2) throw new Error(t('workspace.notBackup'));
-  const storage = getStoragePort();
   let imported = 0;
   let skipped = 0;
   for (const item of data.diagrams as unknown[]) {
-    const { name, richGraph, chat, canvasXml, forms, dmn, reqdoc } = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
-    const parsed = richGraph == null ? null : RichGraph.safeParse(richGraph);
-    // A backup of v0.4.0 holds graphs in the older shape; they are stored in the first-class one.
-    const graph = parsed?.success ? { success: true as const, data: migrateOwnedFields(parsed.data) } : parsed;
-    const messages = (Array.isArray(chat) ? chat.filter(isChatMessage) : []).slice(-MAX_IMPORT_CHAT);
-    const importedDmn = importedDmnOf(dmn);
-    const importedReqdoc = importedReqdocOf(reqdoc);
-    if ((graph && !graph.success) || (!graph && messages.length === 0 && !importedDmn && !importedReqdoc)) {
+    const prepared = prepareImport(item);
+    if (!prepared) {
       skipped++;
       continue;
     }
-    const baseName = (typeof name === 'string' ? name.trim().slice(0, MAX_NAME_LENGTH) : '') || defaultName();
-    const entry = newEntry(`${baseName} (imported)`);
-    const keys = [
-      scopedKey(GRAPH_KEY_V2, entry.id),
-      scopedKey(CHAT_KEY, entry.id),
-      scopedKey(DRAFT_KEY, entry.id),
-      scopedKey(ARRANGED_KEY, entry.id),
-      scopedKey(FORMS_KEY_V1, entry.id),
-      scopedKey(DMN_KEY_V1, entry.id),
-      scopedKey(REQDOC_KEY_V1, entry.id),
-    ];
-    let ok = !!storage;
-    try {
-      if (graph?.success) {
-        if (storage) writeGraph(storage, (base) => scopedKey(base, entry.id), graph.data, new Date().toISOString());
-      }
-      storage?.set(keys[1], JSON.stringify(messages));
-      if (graph?.success && typeof canvasXml === 'string' && canvasXml && canvasXml.length <= MAX_IMPORT_XML) {
-        const now = new Date().toISOString();
-        const draft = { version: 1, baseUpdatedAt: graph.data.meta.updatedAt, savedAt: now, xml: canvasXml };
-        storage?.set(keys[2], JSON.stringify(draft));
-      }
-      // The flag only means something next to the draft that holds the positions: boot draws a
-      // fresh layout without one. So a kept draft sets it, and a bare `arranged` in a backup does not.
-      if (storage?.get(keys[2])) storage.set(keys[3], '1');
-      const importedForms = importedFormsOf(forms);
-      if (Object.keys(importedForms.forms).length > 0)
-        storage?.set(keys[4], serializeFormsRecord(importedForms, new Date().toISOString()));
-      if (importedDmn) {
-        const target = graph?.success ? graphTarget(graph.data) : (importedDmn.target ?? 'none');
-        storage?.set(keys[5], serializeDmnRecord(importedDmn.xml, target, new Date().toISOString()));
-      }
-      if (importedReqdoc) storage?.set(keys[6], serializeReqdocRecord(importedReqdoc, new Date().toISOString()));
-    } catch {
-      ok = false;
-    }
-    // Register last, so a failed write never leaves an entry without its data.
-    if (ok) {
-      const state = read();
-      ok = tryWrite({ ...state, diagrams: [...state.diagrams, entry] });
-    }
-    if (!ok) {
-      for (const key of keys) {
-        try {
-          storage?.remove(key);
-        } catch {
-          // Nothing more to clean up.
-        }
-      }
+    if (!storeImported(prepared, newEntry(`${prepared.name} (imported)`), false)) {
       throw new Error(t('workspace.storageFullImport', { n: imported }));
     }
     imported++;
