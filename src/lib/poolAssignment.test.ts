@@ -1,4 +1,5 @@
-// @vitest-environment node
+// The store this test imports reads localStorage while it loads. The default jsdom environment provides one; the
+// node environment depended on the runtime's own global, which is not usable in every run (NOTES.md, 2026-11-10).
 import { afterEach, describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
