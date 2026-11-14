@@ -26,6 +26,11 @@ export const en = {
   'onboarding.title': 'Before you start',
   'onboarding.intro':
     'This app runs entirely in your browser. There is no server behind it, and nothing is sent to the authors of this app.',
+  // Shown instead of onboarding.intro when this build has the optional cloud sync configured.
+  'onboarding.introCloud':
+    'This app runs in your browser. Signing in is optional; without an account nothing is sent to the authors of this app.',
+  'onboarding.cloudData':
+    'If you sign in with Google, your diagrams (not your chat, settings or API key) are stored on our server so they sync across your devices. Anyone who has a share link you create can view that diagram until you revoke the link.',
   'onboarding.providerData':
     'Prompts and diagram content are sent to the AI provider you select (DeepSeek, OpenAI, Anthropic, Google, or a router you configure yourself).',
   'onboarding.apiKey':

@@ -2,7 +2,7 @@
 
 How BPMN AI Studio works inside, for developers. The README is the short overview; the layer model and component status are in [AGENT-ARCHITECTURE.md](AGENT-ARCHITECTURE.md); what changed per release is in [CHANGELOG.md](../CHANGELOG.md). Status of this file: v0.11.0 (2026-11-02).
 
-Contents: [Request flow](#request-flow) · [Routing](#routing) · [Incremental apply and kill switches](#incremental-apply-and-kill-switches) · [Layout](#layout) · [Behaviours of the assistant](#behaviours-of-the-assistant) · [Forms, decisions and engines](#forms-decisions-and-engines) · [Requirements document](#requirements-document-prd--srs) · [Data model](#data-model) · [Storage keys](#storage-keys) · [Source map](#source-map) · [Tests and fixtures](#tests-and-fixtures)
+Contents: [Request flow](#request-flow) · [Routing](#routing) · [Incremental apply and kill switches](#incremental-apply-and-kill-switches) · [Layout](#layout) · [Behaviours of the assistant](#behaviours-of-the-assistant) · [Forms, decisions and engines](#forms-decisions-and-engines) · [Requirements document](#requirements-document-prd--srs) · [Data model](#data-model) · [Storage keys](#storage-keys) · [API](#api-api) · [Source map](#source-map) · [Tests and fixtures](#tests-and-fixtures)
 
 ## Request flow
 
@@ -157,6 +157,18 @@ Everything is in `localStorage`. The default diagram uses the plain key; every o
 | `bpmn-studio.backupReminder.v1` | backup reminder state |
 
 Settings and the API key live in the Zustand persisted store (`bpmn-ai-storage`); with "Remember key on this browser" off, the key stays in `sessionStorage`. The workspace backup never contains settings or the key. A record of a newer version than the build knows (`hasNewerKey`) is never read, written or removed.
+
+## API (api/)
+
+Go 1.22 service for cloud sync and share links (design: `docs/CLOUD-ARCHITECTURE.md`, contract: `api/openapi.yaml`). Layout: `cmd/api` (main, env config), `internal/auth` (Firebase JWKS, RS256, iss/aud/exp), `internal/httpx` (routes, CORS, rate limit), `internal/store` (Postgres, `db/` migrations).
+
+Routes under `/v1`: `GET healthz`; `GET|DELETE me`; `GET diagrams?since`; `GET|PUT|DELETE diagrams/{clientId}` (If-Match rev, 409 returns the server copy); `POST diagrams/{clientId}/shares`; `DELETE shares/{id}`; public `GET shares/{token}` (read only, only the sha256 of the token is stored).
+
+Env vars (`api/.env.example`): `DATABASE_URL`, `PORT` (8080), `CORS_ORIGIN`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, `AUTH_JWKS_URL` (optional); compose also needs `POSTGRES_PASSWORD`. Run: `cd api && docker compose up -d --build`.
+
+Tests: `cd api && gofmt -l . && go vet ./... && go test -ldflags=-linkmode=external ./...` (the flag avoids a dyld abort on macOS). DB tests skip without `DATABASE_URL`; point it at a Postgres 16 (compose publishes 5434). CI runs the same in the `api` job when `api/**` changes.
+
+Client sync state is stored per diagram under `bpmn-studio.sync.v1` (`SYNC_KEY_V1`): kept when the workspace is reset, excluded from tab sync.
 
 ## Source map
 

@@ -22,6 +22,24 @@ describe('OnboardingGate', () => {
     expect(onAcknowledge).toHaveBeenCalledOnce();
   });
 
+  it('says there is no server only while cloud sync is off, and discloses the server when it is on', () => {
+    vi.stubEnv('VITE_API_URL', '');
+    render(<OnboardingGate open onAcknowledge={() => {}} />);
+    expect(screen.getByText(t('onboarding.intro'))).toBeDefined();
+    expect(screen.queryByText(t('onboarding.cloudData'))).toBeNull();
+    cleanup();
+
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8080');
+    vi.stubEnv('VITE_FIREBASE_API_KEY', 'k');
+    vi.stubEnv('VITE_FIREBASE_AUTH_DOMAIN', 'p.firebaseapp.com');
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'p');
+    render(<OnboardingGate open onAcknowledge={() => {}} />);
+    expect(screen.getByText(t('onboarding.introCloud'))).toBeDefined();
+    expect(screen.queryByText(t('onboarding.intro'))).toBeNull();
+    expect(screen.getByText(t('onboarding.cloudData'))).toBeDefined();
+    vi.unstubAllEnvs();
+  });
+
   it('renders nothing while closed', () => {
     render(<OnboardingGate open={false} onAcknowledge={() => {}} />);
     expect(screen.queryByRole('dialog')).toBeNull();

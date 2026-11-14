@@ -19,7 +19,10 @@ export function getCloud(): CloudRuntime | null {
     runtime = null;
     return null;
   }
-  const auth = createFirebaseAuth(config);
+  // Test-only seam for the cloud e2e build (`vite build --mode e2e-cloud`): sign-in cannot use real Firebase there.
+  // The mode is a build-time constant, so a production build drops this branch and the hook name with it.
+  const e2eAuth = import.meta.env.MODE === 'e2e-cloud' ? (window as unknown as { __e2eCloudAuth?: AuthProvider }).__e2eCloudAuth : undefined;
+  const auth = e2eAuth ?? createFirebaseAuth(config);
   const api = createApiClient(config.apiUrl, () => auth.getToken());
   // A pull replaced or deleted the diagram this page shows: reload to show the stored one.
   const engine = createSyncEngine({ api, auth, onPageDiagramChanged: () => window.location.reload() });

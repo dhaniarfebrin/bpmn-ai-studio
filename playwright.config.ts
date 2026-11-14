@@ -10,7 +10,7 @@ const feedbackUrl = 'https://example.com/form';
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
-  testIgnore: '**/live/**',
+  testIgnore: ['**/live/**', '**/cloud/**'], // cloud specs run through e2e/cloud/playwright.cloud.config.ts
   fullyParallel: true,
   workers: Number(process.env.E2E_WORKERS) || (process.env.CI ? 2 : 4),
   retries: 0,

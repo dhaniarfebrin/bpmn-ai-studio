@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useT } from '@/i18n';
+import { getCloudConfig } from '@/lib/cloud/config';
 
 type OnboardingGateProps = {
   open: boolean;
@@ -16,6 +17,8 @@ type OnboardingGateProps = {
 
 export function OnboardingGate({ open, onAcknowledge }: OnboardingGateProps) {
   const t = useT();
+  // The "no server" wording is only true while the optional cloud sync is not configured in this build.
+  const cloud = getCloudConfig() !== null;
   return (
     <Dialog open={open} onOpenChange={() => {}}>
       <DialogContent
@@ -27,10 +30,11 @@ export function OnboardingGate({ open, onAcknowledge }: OnboardingGateProps) {
       >
         <DialogHeader>
           <DialogTitle>{t('onboarding.title')}</DialogTitle>
-          <DialogDescription>{t('onboarding.intro')}</DialogDescription>
+          <DialogDescription>{t(cloud ? 'onboarding.introCloud' : 'onboarding.intro')}</DialogDescription>
         </DialogHeader>
 
         <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
+          {cloud && <li>{t('onboarding.cloudData')}</li>}
           <li>{t('onboarding.providerData')}</li>
           <li>{t('onboarding.apiKey')}</li>
           <li>{t('onboarding.noRevoke')}</li>

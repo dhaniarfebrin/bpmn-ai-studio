@@ -29,6 +29,11 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.title': 'Sebelum mulai',
   'onboarding.intro':
     'Aplikasi ini berjalan sepenuhnya di browser Anda. Tidak ada server di baliknya, dan tidak ada data yang dikirim ke pembuat aplikasi ini.',
+  // Dipakai menggantikan onboarding.intro saat build ini mengaktifkan sinkronisasi cloud opsional.
+  'onboarding.introCloud':
+    'Aplikasi ini berjalan di browser Anda. Masuk dengan akun bersifat opsional; tanpa akun, tidak ada data yang dikirim ke pembuat aplikasi ini.',
+  'onboarding.cloudData':
+    'Jika Anda masuk dengan Google, diagram Anda (bukan chat, pengaturan, atau API key) disimpan di server kami agar tersinkron antar perangkat. Siapa pun yang memegang link berbagi yang Anda buat dapat melihat diagram itu sampai link dicabut.',
   'onboarding.providerData':
     'Perintah dan isi diagram dikirim ke penyedia AI yang Anda pilih (DeepSeek, OpenAI, Anthropic, Google, atau router yang Anda atur sendiri).',
   'onboarding.apiKey':
