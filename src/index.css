@@ -136,3 +136,46 @@ body {
   > :not([style*='fill: white']):not([style*='fill: none']):not([style*='fill: rgb(255, 255, 255)']) {
   fill: var(--ai-changed-color) !important;
 }
+
+/* Landing motion (src/features/cloud/landing): entrance animations, scroll reveal, demo image fade.
+   All of it is off under prefers-reduced-motion. */
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-pop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes landing-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+@keyframes landing-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.landing-rise { animation: landing-rise 0.7s ease both; }
+.landing-bubble { animation: landing-rise 0.5s ease both; }
+.landing-pulse { animation: landing-pulse 2s infinite; }
+.landing-fade { animation: landing-fade 0.3s ease both; }
+.landing-diagram svg > *:not(defs) {
+  animation: landing-pop 0.45s ease both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease var(--reveal-delay, 0s), transform 0.6s ease var(--reveal-delay, 0s);
+}
+.landing-reveal.landing-in { opacity: 1; transform: none; }
+.landing { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  .landing, .landing * , .landing *::before, .landing *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .landing-reveal { opacity: 1; transform: none; }
+}
