@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SCOPED_BASE_KEYS,
+  applyRemoteDiagram,
+  buildSyncPayload,
   WORKSPACE_STORAGE_KEY,
   createDiagram,
   deleteDiagram,
+  duplicateDiagram,
   diagramFileName,
   exportWorkspace,
   getActiveDiagramId,
@@ -15,6 +18,7 @@ import {
   setActiveDiagramId,
 } from './workspace';
 import { setCurrentLocale, t } from '../i18n';
+import { getTemplate } from '@/features/chat/templates';
 
 beforeEach(() => {
   localStorage.clear();
@@ -296,5 +300,20 @@ describe('workspace default name', () => {
   it('localizes the backup error', () => {
     setCurrentLocale('id');
     expect(() => importWorkspace('nope')).toThrow('Ini bukan file cadangan BPMN AI Studio.');
+  });
+});
+
+describe('duplicateDiagram', () => {
+  it('copies the content under "<name> (copy)"', () => {
+    const source = applyRemoteDiagram({ name: 'Leave', richGraph: getTemplate('leave-request', 'en') })!;
+    const copy = duplicateDiagram(source.id)!;
+    expect(copy.id).not.toBe(source.id);
+    expect(copy.name).toBe('Leave (copy)');
+    expect(buildSyncPayload(copy.id)?.richGraph).toEqual(buildSyncPayload(source.id)?.richGraph);
+  });
+
+  it('copies an empty diagram as an empty one, and returns null for an unknown id', () => {
+    expect(duplicateDiagram('default')?.name).toBe('Untitled diagram (copy)');
+    expect(duplicateDiagram('nope')).toBeNull();
   });
 });

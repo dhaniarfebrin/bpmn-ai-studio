@@ -480,3 +480,11 @@ export function importWorkspace(json: string): { imported: number; skipped: numb
   }
   return { imported, skipped };
 }
+
+/** A copy of a diagram named "<name> (copy)" (graph, forms, decisions and requirements; no chat, like the sync payload). Null when the id is unknown. */
+export function duplicateDiagram(id: string): DiagramEntry | null {
+  const payload = buildSyncPayload(id);
+  if (!payload) return null;
+  const name = `${payload.name} (copy)`.slice(0, MAX_NAME_LENGTH);
+  return applyRemoteDiagram({ ...payload, name }) ?? createDiagram(name); // an empty diagram has nothing to copy
+}

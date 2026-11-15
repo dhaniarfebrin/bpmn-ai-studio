@@ -42,3 +42,19 @@ test('share link: read-only view without sign-in, nothing stored; revoke shows t
   expect(await viewer.evaluate(() => localStorage.length)).toBe(0);
   await viewerContext.close();
 });
+
+test('share from Home: a synced diagram offers a link, an unsynced one is disabled', async ({ page }) => {
+  await openDevice(page, newUid(), { signedIn: true });
+  await importFile(page, FIXTURE_A);
+  await page.getByTestId('cloud-status').click();
+  await expect(page.getByTestId('cloud-status')).toContainText('Synced');
+  await page.getByTestId('back-home').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.getByLabel('New diagram name').fill('Local only');
+  await page.getByTestId('home-new').click();
+  await page.getByTestId('back-home').click();
+  await expect(page.getByLabel('Share Local only')).toBeDisabled();
+  await page.getByTestId('cloud-share').first().click();
+  await page.getByTestId('cloud-share-create').click();
+  expect(await page.getByTestId('cloud-share-link').inputValue()).toMatch(/\/s\/[A-Za-z0-9_-]{22}$/);
+});

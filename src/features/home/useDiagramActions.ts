@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   deleteDiagram,
+  duplicateDiagram,
   getActiveDiagramId,
   listDiagrams,
   renameDiagram,
@@ -46,6 +47,10 @@ export function useDiagramActions({ onChanged, onDeleted }: Options = {}) {
     submitRename: (id: string) => {
       renameDiagram(id, renameValue);
       setRenamingId(null);
+      refresh();
+    },
+    duplicate: (id: string) => {
+      duplicateDiagram(id);
       refresh();
     },
     /** First call asks for confirmation, the second deletes. */

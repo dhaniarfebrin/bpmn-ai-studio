@@ -11,6 +11,8 @@ interface ShareDialogProps {
   /** The server-side id of the diagram this page shows. */
   cloudId: string;
   name: string;
+  /** `toolbar` (default) is the compact editor button; `card` is the labelled button of a Home card. */
+  trigger?: 'toolbar' | 'card';
 }
 
 type Link = { id: string; url: string };
@@ -19,7 +21,7 @@ type Link = { id: string; url: string };
  * Create, copy and revoke a share link for the diagram on this page. The token is shown once (the
  * server keeps only its hash), so the link lives in this component's state and nowhere else.
  */
-export function ShareDialog({ api, cloudId, name }: ShareDialogProps) {
+export function ShareDialog({ api, cloudId, name, trigger = 'toolbar' }: ShareDialogProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<Link | null>(null);
@@ -68,10 +70,16 @@ export function ShareDialog({ api, cloudId, name }: ShareDialogProps) {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="fl-btn" title={t('cloud.share.open')} aria-label={t('cloud.share.open')} data-testid="cloud-share">
-        <Share2 className="h-4 w-4 shrink-0" />
-        <span className="hidden lg:inline">{t('cloud.share.open')}</span>
-      </button>
+      {trigger === 'card' ? (
+        <Button variant="outline" size="sm" aria-label={t('home.shareNamed', { name })} onClick={() => setOpen(true)} data-testid="cloud-share">
+          {t('cloud.share.open')}
+        </Button>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="fl-btn" title={t('cloud.share.open')} aria-label={t('cloud.share.open')} data-testid="cloud-share">
+          <Share2 className="h-4 w-4 shrink-0" />
+          <span className="hidden lg:inline">{t('cloud.share.open')}</span>
+        </button>
+      )}
       <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setCopied(false); setMessage(null); } }}>
         <DialogContent className="sm:max-w-md" data-testid="cloud-share-dialog">
           <DialogHeader>

@@ -66,3 +66,38 @@ test('an edit still waiting for its push survives leaving through the back arrow
   await expect(page.getByTestId('home')).toBeVisible();
   await expect.poll(async () => (await serverDiagrams(request, uid)).length).toBe(1);
 });
+
+for (const [lang, title] of [
+  ['en', 'Describe the process. Get the diagram.'],
+  ['id', 'Ceritakan prosesnya. Dapatkan diagramnya.'],
+] as const) {
+  test(`landing renders every section in ${lang} without console or CSP errors`, async ({ page }) => {
+    const problems: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+    page.on('pageerror', (e) => problems.push(e.message));
+    await openDevice(page, newUid());
+    if (lang === 'id') await page.getByTestId('landing-language').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    for (const id of ['hero', 'demo', 'how', 'templates', 'features', 'audience', 'trust', 'faq']) {
+      await expect(page.getByTestId(`landing-${id}`)).toBeAttached();
+    }
+    await page.getByTestId('landing-demo').scrollIntoViewIfNeeded();
+    for (const img of await page.getByTestId('landing-demo').locator('img').all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(1440);
+    }
+    await expect(page.getByTestId('landing-sign-in-bottom')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+}
+
+test('Home: import a BPMN file, then duplicate it', async ({ page }) => {
+  await openDevice(page, newUid(), { signedIn: true, path: '/app' });
+  await expect(page.getByTestId('diagram-card')).toHaveCount(1);
+  await page.getByTestId('home-import-file').setInputFiles(FIXTURE_A);
+  await expect(page.getByTestId('home-notice')).toContainText('Imported 1 diagram');
+  await expect(page.getByTestId('diagram-card')).toHaveCount(2);
+  await page.getByLabel('Duplicate coverage-valid', { exact: true }).click();
+  await expect(page.getByTestId('diagram-card')).toHaveCount(3);
+  await expect(page.getByText('coverage-valid (copy)')).toBeVisible();
+});

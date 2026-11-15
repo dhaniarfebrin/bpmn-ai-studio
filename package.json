@@ -20,7 +20,8 @@
     "e2e:quick": "playwright test --grep-invert @viewport-matrix",
     "e2e:dev": "E2E_SERVER=dev playwright test --grep-invert @viewport-matrix",
     "screenshots": "playwright test --config scripts/screenshots/playwright.config.ts",
-    "screenshots:docs": "playwright test --config scripts/screenshots/playwright.docs.config.ts && bash scripts/screenshots/docs-webp.sh"
+    "screenshots:docs": "playwright test --config scripts/screenshots/playwright.docs.config.ts && bash scripts/screenshots/docs-webp.sh",
+    "screenshots:landing": "playwright test --config scripts/screenshots/playwright.landing.config.ts && SHOTS_DIR=.ai/landing-shots WEBP_OUT=public/landing bash scripts/screenshots/docs-webp.sh"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.86",

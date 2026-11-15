@@ -1,12 +1,15 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { LogOut } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
+import { LogOut, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getCloud } from '@/features/cloud/cloudRuntime';
+import { ShareDialog } from '@/features/cloud/ShareDialog';
 import { SyncNotices } from '@/features/cloud/SyncNotices';
 import { useDiagramActions } from './useDiagramActions';
 import { createDiagram, setActiveDiagramId } from '@/lib/workspace';
 import { openDiagram } from '@/lib/route';
+import { readDiagramSync } from '@/lib/cloud/syncState';
+import { importFileToDiagram } from '@/lib/homeImport';
 import { useT } from '@/i18n';
 import { APP_INFO } from '@/lib/appInfo';
 import { AboutLink } from '@/features/about/AboutLink';
@@ -17,8 +20,10 @@ export function Home() {
   const cloud = getCloud();
   const [newName, setNewName] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { diagrams, renamingId, renameValue, setRenameValue, confirmDeleteId, startRename, submitRename, requestDelete } =
+  const { diagrams, renamingId, renameValue, setRenameValue, confirmDeleteId, startRename, submitRename, requestDelete, duplicate, refresh } =
     useDiagramActions();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // The sync engine runs here too, so the diagrams of other devices show up; its status re-renders the list.
   const status = useSyncExternalStore(
     (listener) => cloud?.engine.subscribe(listener) ?? (() => {}),
@@ -37,6 +42,47 @@ export function Home() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.storageFull'));
     }
+  };
+
+  const copy = (id: string) => {
+    setError(null);
+    try {
+      duplicate(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('errors.storageFull'));
+    }
+  };
+
+  const importFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const { imported, skipped } = await importFileToDiagram(file.name, await file.text());
+      if (imported === 0) setError(t('workspace.nothingImported'));
+      else
+        setNotice(
+          t(imported === 1 ? 'workspace.importedOne' : 'workspace.importedMany', { n: imported }) +
+            (skipped > 0 ? t('workspace.skippedSuffix', { n: skipped }) : ''),
+        );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('workspace.restoreFailed'));
+    }
+    refresh();
+  };
+
+  // Sharing needs the diagram on the server: a rev above 0 means an upload went through.
+  const shareControl = (id: string, name: string) => {
+    if (!cloud) return null;
+    const sync = readDiagramSync(id);
+    if (sync && sync.rev > 0) return <ShareDialog api={cloud.api} cloudId={sync.cloudId} name={name} trigger="card" />;
+    return (
+      <Button variant="outline" size="sm" disabled title={t('home.shareUnsynced')} aria-label={t('home.shareNamed', { name })}>
+        {t('cloud.share.open')}
+      </Button>
+    );
   };
 
   return (
@@ -73,10 +119,28 @@ export function Home() {
         <Button type="submit" data-testid="home-new">
           {t('workspace.newDiagram')}
         </Button>
+        <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} data-testid="home-import">
+          <Upload className="mr-2 h-4 w-4" aria-hidden />
+          {t('home.import')}
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,.bpmn,.xml,application/json"
+          className="hidden"
+          onChange={(e) => void importFile(e)}
+          aria-label={t('home.importFile')}
+          data-testid="home-import-file"
+        />
       </form>
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-slate-600" data-testid="home-notice">
+          {notice}
         </p>
       )}
 
@@ -102,13 +166,17 @@ export function Home() {
                   <div className="truncate text-sm font-medium text-slate-900">{d.name}</div>
                   <div className="text-xs text-slate-500">{t('workspace.updated', { date: new Date(d.updatedAt).toLocaleString() })}</div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button size="sm" aria-label={t('workspace.openNamed', { name: d.name })} onClick={() => open(d.id)}>
                     {t('common.open')}
                   </Button>
                   <Button variant="outline" size="sm" aria-label={t('workspace.renameNamed', { name: d.name })} onClick={() => startRename(d)}>
                     {t('common.rename')}
                   </Button>
+                  <Button variant="outline" size="sm" aria-label={t('home.duplicateNamed', { name: d.name })} onClick={() => copy(d.id)}>
+                    {t('home.duplicate')}
+                  </Button>
+                  {shareControl(d.id, d.name)}
                   {diagrams.length > 1 && (
                     <Button
                       variant="outline"

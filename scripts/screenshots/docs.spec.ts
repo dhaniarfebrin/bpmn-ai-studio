@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { submit } from '../../e2e/helpers';
-import { clearNotices, fit, hideContextPad, openApp, shot as takeShot, stream } from './shots';
+import { answerFormsInIndonesian, clearNotices, fit, hideContextPad, openApp, shot as takeShot, stream } from './shots';
 
 // Writes the screenshots of the docs page (public/docs) as PNG into .ai/docs-shots/ (or SHOTS_DIR). Run with
 // `bun run screenshots:docs`, which then converts them to public/docs/img/*.webp. Indonesian interface, mock LLM.
@@ -11,52 +11,6 @@ const DMN = path.resolve('scripts/screenshots/fixtures/leave-approval.id.dmn');
 const C8_FILE = path.resolve('scripts/screenshots/fixtures/leave-c8.id.bpmn');
 
 test.use({ locale: 'id-ID' });
-
-// The mock model drafts English forms; this answers the form-design call with the same fields in Indonesian.
-async function answerFormsInIndonesian(page: Page) {
-  await page.route('**/v1/chat/completions', async (route: Route) => {
-    const body = route.request().postDataJSON() as { system?: string; messages?: { role: string; content: unknown }[] };
-    const system = [body.system ?? '', ...(body.messages ?? []).filter((m) => m.role === 'system').map((m) => String(m.content))].join('\n');
-    if (!system.includes('You design the data-entry forms')) return route.fallback();
-    const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user');
-    const user = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
-    const outline = [...user.matchAll(/^T\d+ (\S+) "(.*)"/gm)].map((m) => m[1]);
-    const write = user.match(/^\[WRITE\] (.+)$/m)?.[1].split(',').map((id) => id.trim());
-    const forms = outline
-      .filter((taskId) => !write || write.includes(taskId))
-      .map((taskId) => ({
-        taskId,
-        fields:
-          taskId === outline[0]
-            ? [
-                { key: 'fullName', kind: 'text', label: 'Nama lengkap', required: true, placeholder: 'mis. Rina Wijaya' },
-                { key: 'leaveType', kind: 'select', label: 'Jenis cuti', required: true, options: [{ value: 'annual', label: 'Tahunan' }, { value: 'sick', label: 'Sakit' }, { value: 'other', label: 'Lainnya' }] },
-                { key: 'startDate', kind: 'date', label: 'Tanggal mulai', required: true, width: 'half' },
-                { key: 'endDate', kind: 'date', label: 'Tanggal selesai', required: true, width: 'half' },
-                { key: 'reason', kind: 'textarea', label: 'Alasan', showIf: { field: 'leaveType', op: 'eq', value: 'other' } },
-              ]
-            : [
-                { key: 'fullName', kind: 'display', label: 'Nama lengkap' },
-                { key: 'approved', kind: 'boolean', label: 'Setujui pengajuan ini?', required: true },
-                { key: 'managerNote', kind: 'textarea', label: 'Catatan', showIf: { field: 'approved', op: 'eq', value: false } },
-              ],
-      }));
-    const variables = [
-      { key: 'fullName', type: 'text', label: 'Nama lengkap' },
-      { key: 'leaveType', type: 'enum', label: 'Jenis cuti' },
-      { key: 'startDate', type: 'date', label: 'Tanggal mulai' },
-      { key: 'endDate', type: 'date', label: 'Tanggal selesai' },
-      { key: 'reason', type: 'text', label: 'Alasan' },
-      { key: 'approved', type: 'boolean', label: 'Disetujui' },
-      { key: 'managerNote', type: 'text', label: 'Catatan' },
-    ];
-    return route.fulfill({
-      status: 200,
-      headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' },
-      body: stream(JSON.stringify({ variables, forms })),
-    });
-  });
-}
 
 const shot = (page: Page, name: string) => takeShot(page, name, OUT);
 
