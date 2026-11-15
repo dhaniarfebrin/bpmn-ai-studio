@@ -17,7 +17,7 @@ vi.mock('@/lib/cloud/syncState', () => ({
 }));
 vi.mock('@/lib/workspace', () => ({ getPageDiagramId: () => 'local-1', getActiveDiagramName: () => 'Leave request' }));
 
-const SIGNED_OUT: SyncStatus = { phase: 'signedOut', error: null, conflicts: [], lastSyncedAt: null, user: null };
+const SIGNED_OUT: SyncStatus = { phase: 'signedOut', error: null, conflicts: [], lastSyncedAt: null, user: null, pending: false, offline: false, remoteUpdate: false, copied: null };
 const SIGNED_IN: SyncStatus = { ...SIGNED_OUT, phase: 'idle', user: { uid: 'u1', email: 'ana@example.com' } };
 const CONFLICT: Conflict = { localId: 'local-1', name: 'Leave request', server: { client_id: 'cloud-1', name: 'Leave request', rev: 4, schema_version: 1, updated_at: '', deleted: false, doc: {} } };
 

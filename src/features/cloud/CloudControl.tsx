@@ -4,6 +4,7 @@ import { useT } from '@/i18n';
 import { getCloud } from './cloudRuntime';
 import { ConflictDialog } from './ConflictDialog';
 import { ShareDialog } from './ShareDialog';
+import { SyncNotices } from './SyncNotices';
 import { readDiagramSync } from '@/lib/cloud/syncState';
 import { getActiveDiagramName, getPageDiagramId } from '@/lib/workspace';
 
@@ -54,12 +55,19 @@ export function CloudControl() {
     label = t('cloud.status.conflict');
     title = t('cloud.status.conflict.title');
     Icon = AlertTriangle;
+  } else if (status.offline) {
+    label = t('cloud.status.offline');
+    title = t('cloud.status.offline.title');
+    Icon = CloudOff;
   } else if (status.error) {
     label = t('cloud.status.error');
     title = t(`cloud.status.error.${status.error}`);
     Icon = AlertTriangle;
   } else if (status.phase === 'syncing') {
     label = t('cloud.status.syncing');
+    Icon = RefreshCw;
+  } else if (status.pending) {
+    label = t('cloud.status.saving');
     Icon = RefreshCw;
   }
 
@@ -91,6 +99,7 @@ export function CloudControl() {
       >
         <LogOut className={ICON} />
       </button>
+      <SyncNotices />
       <ConflictDialog
         conflict={conflictKey !== null && conflictKey !== hiddenKey ? conflict : null}
         onResolve={(id, choice) => cloud.engine.resolveConflict(id, choice)}

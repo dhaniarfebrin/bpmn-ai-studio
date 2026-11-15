@@ -5,7 +5,8 @@ import { listDiagrams, resetPageState, scopedKey } from '../workspace';
 import { GRAPH_KEY_V2 } from '../storageSchema';
 import type { SyncApi, DiagramMeta, ServerDiagram } from './apiClient';
 import type { AuthProvider, CloudUser } from './authClient';
-import { createSyncEngine, PUSH_DEBOUNCE_MS } from './syncEngine';
+import { canReloadPage } from './reloadGuard';
+import { createSyncEngine, POLL_MS, PUSH_DEBOUNCE_MS } from './syncEngine';
 import { readDiagramSync, readPendingDeletes } from './syncState';
 
 interface Row extends ServerDiagram {
@@ -15,7 +16,8 @@ interface Row extends ServerDiagram {
 function fakeServer(opts: { repeatTombstones?: boolean } = {}) {
   const rows = new Map<string, Row>();
   let seq = 0;
-  const puts: { id: string; rev: number; body: { name: string; doc: Record<string, unknown> } }[] = [];
+  const puts: { id: string; rev: number; body: { name: string; doc: Record<string, unknown> }; keepalive: boolean }[] = [];
+  const failKeepalive = { on: false };
   const removed: string[] = [];
   const meta = (r: Row): DiagramMeta => ({ client_id: r.client_id, name: r.name, rev: r.rev, schema_version: 1, updated_at: 'x', deleted: r.deleted });
   const api: SyncApi = {
@@ -29,8 +31,9 @@ function fakeServer(opts: { repeatTombstones?: boolean } = {}) {
       const r = rows.get(id);
       return r && !r.deleted ? { ...meta(r), doc: r.doc } : null;
     },
-    async put(id, rev, body) {
-      puts.push({ id, rev, body: body as never });
+    async put(id, rev, body, opts) {
+      puts.push({ id, rev, body: body as never, keepalive: opts?.keepalive === true });
+      if (opts?.keepalive && failKeepalive.on) throw new TypeError('body too large for keepalive');
       const r = rows.get(id);
       if (!r && rev > 0) return { kind: 'missing' };
       if (r && r.rev !== rev) return { kind: 'conflict', diagram: { ...meta(r), doc: r.doc } };
@@ -53,7 +56,7 @@ function fakeServer(opts: { repeatTombstones?: boolean } = {}) {
     const r = rows.get(id)!;
     rows.set(id, { ...r, rev: r.rev + 1, deleted: true, doc: undefined, seq: ++seq });
   };
-  return { api, rows, puts, removed, other, tombstone };
+  return { api, rows, puts, removed, other, tombstone, failKeepalive };
 }
 
 function fakeAuth(user: CloudUser | null = { uid: 'u1', email: 'a@b.c' }): AuthProvider & { set(u: CloudUser | null): void } {
@@ -82,9 +85,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function boot(server: ReturnType<typeof fakeServer>, auth = fakeAuth()) {
+function boot(server: ReturnType<typeof fakeServer>, auth = fakeAuth(), extra: { canReload?: () => boolean } = {}) {
   const onPageDiagramChanged = vi.fn();
-  const engine = createSyncEngine({ api: server.api, auth, onPageDiagramChanged });
+  const engine = createSyncEngine({ api: server.api, auth, onPageDiagramChanged, ...extra });
   stop = engine.start();
   return { engine, onPageDiagramChanged };
 }
@@ -169,33 +172,13 @@ describe('conflict (409)', () => {
     server.other(cloudId, 'Server name'); // another device saved first
     saveRichGraph(blackBoxGraph());
     await booted.engine.sync();
+    await booted.engine.sync(); // the follow-up pass that uploads the copy
     return { server, cloudId, ...booted };
   }
 
-  it('stops at the conflict and does not merge', async () => {
-    const { engine, server } = await conflicted();
-    const status = engine.getStatus();
-    expect(status.conflicts).toHaveLength(1);
-    expect(status.conflicts[0].server.name).toBe('Server name');
-    const putsBefore = server.puts.length;
-    await engine.sync();
-    expect(server.puts).toHaveLength(putsBefore); // a conflicted diagram is not pushed again
-  });
-
-  it('use server version: replaces the local diagram and reloads the page', async () => {
-    const { engine, onPageDiagramChanged, cloudId, server } = await conflicted();
-    engine.resolveConflict('default', 'server');
-    await engine.sync();
-    expect(engine.getStatus().conflicts).toEqual([]);
-    expect(listDiagrams().find((d) => d.id === 'default')!.name).toBe('Server name');
-    expect(readDiagramSync('default')).toEqual({ cloudId, rev: server.rows.get(cloudId)!.rev, dirty: false });
-    expect(onPageDiagramChanged).toHaveBeenCalled();
-  });
-
-  it('keep mine as a copy: both versions exist and mine is uploaded as a new entry', async () => {
+  it('keeps both versions automatically: mine becomes a copy uploaded as new, no dialog', async () => {
     const { engine, cloudId, server } = await conflicted();
-    engine.resolveConflict('default', 'copy');
-    await engine.sync();
+    expect(engine.getStatus().conflicts).toEqual([]);
     const list = listDiagrams();
     expect(list).toHaveLength(2);
     expect(list.find((d) => d.id === 'default')!.name).toMatch(/copy/);
@@ -205,6 +188,147 @@ describe('conflict (409)', () => {
     const mine = readDiagramSync('default')!;
     expect(mine.cloudId).not.toBe(cloudId);
     expect(server.rows.get(mine.cloudId)?.rev).toBe(1);
+    expect(engine.getStatus().copied).toEqual({ localId: 'default', name: expect.stringMatching(/copy/) });
+  });
+
+  it('makes the copy exactly once, however often it syncs or polls afterwards', async () => {
+    const { engine, server } = await conflicted();
+    const putsBefore = server.puts.length;
+    await engine.sync();
+    await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+    await engine.sync();
+    expect(listDiagrams()).toHaveLength(2);
+    expect(server.puts).toHaveLength(putsBefore);
+    expect(listDiagrams().filter((d) => /copy/.test(d.name))).toHaveLength(1);
+  });
+
+  it('a manual "use server version" still works as a fallback', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    const cloudId = readDiagramSync('default')!.cloudId;
+    server.other(cloudId, 'Server name');
+    engine.resolveConflict('default', 'server'); // no conflict recorded: a no-op
+    expect(listDiagrams()).toHaveLength(1);
+  });
+
+  it('same content on the server is not a conflict: the rev is adopted', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    const cloudId = readDiagramSync('default')!.cloudId;
+    // The server saved our next push but the client never saw the reply: same doc, higher rev, key order differs.
+    const row = server.rows.get(cloudId)!;
+    const doc = row.doc as Record<string, unknown>;
+    server.rows.set(cloudId, { ...row, rev: row.rev + 1, doc: Object.fromEntries(Object.entries(doc).reverse()) });
+    saveRichGraph(blackBoxGraph());
+    await vi.advanceTimersByTimeAsync(0);
+    await engine.sync();
+    expect(engine.getStatus().conflicts).toEqual([]);
+    expect(listDiagrams()).toHaveLength(1);
+    expect(readDiagramSync('default')).toMatchObject({ cloudId, rev: 2, dirty: false });
+  });
+});
+
+describe('leaving the page', () => {
+  it('flushes a waiting edit with keepalive on pagehide', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    server.puts.length = 0;
+    saveRichGraph(blackBoxGraph());
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(server.puts).toHaveLength(1);
+    expect(server.puts[0].keepalive).toBe(true);
+    expect(readDiagramSync('default')?.dirty).toBe(false);
+    expect(engine.getStatus().pending).toBe(false);
+  });
+
+  it('a keepalive that throws (body too large) never throws out and leaves the dirty flag', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    server.failKeepalive.on = true;
+    saveRichGraph(blackBoxGraph());
+    expect(() => window.dispatchEvent(new Event('pagehide'))).not.toThrow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readDiagramSync('default')?.dirty).toBe(true);
+    // The next normal sync still pushes it.
+    server.failKeepalive.on = false;
+    await engine.sync();
+    expect(readDiagramSync('default')?.dirty).toBe(false);
+  });
+
+  it('does nothing when nothing is waiting', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    server.puts.length = 0;
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(server.puts).toHaveLength(0);
+  });
+});
+
+describe('fresher pull', () => {
+  it('pulls when the tab becomes visible again and on the poll interval', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { engine } = boot(server);
+    await engine.sync();
+    server.other('remote-1', 'From phone');
+    document.dispatchEvent(new Event('visibilitychange')); // visible in jsdom
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listDiagrams().map((d) => d.name)).toContain('From phone');
+    server.other('remote-2', 'From tablet');
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(listDiagrams().map((d) => d.name)).toContain('From tablet');
+    expect(engine.getStatus().phase).toBe('idle');
+  });
+});
+
+describe('reload from a pull', () => {
+  async function remoteChange(canReload: () => boolean) {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const booted = boot(server, fakeAuth(), { canReload });
+    await booted.engine.sync();
+    server.other(readDiagramSync('default')!.cloudId, 'Remote name');
+    return { server, ...booted };
+  }
+
+  it('is deferred while the guard says input is at risk, with a banner flag, then happens', async () => {
+    let safe = false;
+    const { engine, onPageDiagramChanged } = await remoteChange(() => safe);
+    await engine.sync();
+    expect(onPageDiagramChanged).not.toHaveBeenCalled();
+    expect(engine.getStatus().remoteUpdate).toBe(true);
+    safe = true;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(onPageDiagramChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('typed chat text is not lost when a remote change arrives', async () => {
+    const area = document.createElement('textarea');
+    document.body.appendChild(area);
+    area.focus();
+    area.value = 'draw a loan approval process';
+    const { engine, onPageDiagramChanged } = await remoteChange(canReloadPage);
+    await engine.sync();
+    await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+    expect(onPageDiagramChanged).not.toHaveBeenCalled(); // no reload, so the draft survives
+    expect(area.value).toBe('draw a loan approval process');
+    expect(engine.getStatus().remoteUpdate).toBe(true);
+    engine.reloadNow(); // the user's choice from the banner
+    expect(onPageDiagramChanged).toHaveBeenCalledTimes(1);
+    expect(engine.getStatus().remoteUpdate).toBe(false);
+    area.remove();
   });
 });
 

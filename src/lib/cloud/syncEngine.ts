@@ -39,6 +39,14 @@ export interface SyncStatus {
   conflicts: Conflict[];
   lastSyncedAt: number | null;
   user: CloudUser | null;
+  /** An edit waits for its push (the quiet timer is set). */
+  pending: boolean;
+  /** The server cannot be reached and diagrams are kept only on this device. */
+  offline: boolean;
+  /** A pull replaced the open diagram, but reloading now could lose input: the user chooses when. */
+  remoteUpdate: boolean;
+  /** A conflict was resolved by keeping this device's version as a copy. */
+  copied: { localId: string; name: string } | null;
 }
 
 export interface SyncEngineDeps {
@@ -48,6 +56,10 @@ export interface SyncEngineDeps {
   debounceMs?: number;
   /** The diagram this page shows was replaced or deleted by a pull: the page must reload to show it. */
   onPageDiagramChanged?: () => void;
+  /** False while a reload could lose the user's input (chat running, unsent text, an edited field). Default: true. */
+  canReload?: () => boolean;
+  /** Interval of the pull while the tab is visible. */
+  pollMs?: number;
 }
 
 export interface SyncEngine {
@@ -55,11 +67,15 @@ export interface SyncEngine {
   /** Runs one pull + push now (also what a focus does). Resolves when it is finished. */
   sync(): Promise<void>;
   resolveConflict(localId: string, choice: 'server' | 'copy'): void;
+  /** Reloads the page now onto a diagram a pull replaced (the user's choice from the banner). */
+  reloadNow(): void;
+  dismissCopied(): void;
   getStatus(): SyncStatus;
   subscribe(listener: () => void): () => void;
 }
 
 export const PUSH_DEBOUNCE_MS = 3000;
+export const POLL_MS = 30000;
 const SAFE_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
 class SyncFailure extends Error {
@@ -76,6 +92,15 @@ function classify(error: unknown): SyncErrorCode {
   return 'network';
 }
 
+/** JSON with sorted keys, so two documents with the same content compare equal. */
+function stable(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
 function newCloudId(): string {
   return crypto.randomUUID();
 }
@@ -83,13 +108,16 @@ function newCloudId(): string {
 export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const { api, auth } = deps;
   const debounceMs = deps.debounceMs ?? PUSH_DEBOUNCE_MS;
-  let status: SyncStatus = { phase: 'signedOut', error: null, conflicts: [], lastSyncedAt: null, user: null };
+  let status: SyncStatus = { phase: 'signedOut', error: null, conflicts: [], lastSyncedAt: null, user: null, pending: false, offline: false, remoteUpdate: false, copied: null };
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
   let again = false;
   // Counts the edits of each local diagram, so a push can tell whether the diagram changed while it was in flight.
   const edits = new Map<string, number>();
+  const pollMs = deps.pollMs ?? POLL_MS;
+  let pushing = false;
+  let reloadWanted = false;
 
   function setStatus(patch: Partial<SyncStatus>): void {
     status = { ...status, ...patch };
@@ -103,6 +131,22 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       timer = null;
       void sync();
     }, debounceMs);
+    if (!status.pending) setStatus({ pending: true });
+  }
+
+  function hasDirty(): boolean {
+    return listDiagrams().some((d) => readDiagramSync(d.id)?.dirty);
+  }
+
+  /** Reloads only when it cannot lose input or interrupt a push; otherwise the banner lets the user decide. */
+  function tryReload(): void {
+    if (!reloadWanted || !deps.onPageDiagramChanged) return;
+    if (pushing || deps.canReload?.() === false) {
+      if (!status.remoteUpdate) setStatus({ remoteUpdate: true });
+      return;
+    }
+    reloadWanted = false;
+    deps.onPageDiagramChanged();
   }
 
   function markDirty(localId: string): void {
@@ -143,7 +187,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   function pageChanged(localId: string): void {
-    if (localId === getPageDiagramId()) deps.onPageDiagramChanged?.();
+    if (localId !== getPageDiagramId()) return;
+    reloadWanted = true;
+    tryReload();
   }
 
   function applyOrFail(doc: unknown, replaceId?: string) {
@@ -194,7 +240,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     return problem;
   }
 
-  async function pushOne(localId: string, retried = false): Promise<SyncErrorCode | null> {
+  async function pushOne(localId: string, retried = false, keepalive = false): Promise<SyncErrorCode | null> {
     const s = readDiagramSync(localId);
     if (!s) return null;
     let payload;
@@ -209,7 +255,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return null;
     }
     const stamp = edits.get(localId) ?? 0;
-    const res = await api.put(s.cloudId, s.rev, { name: payload.name, doc: payload });
+    let res;
+    pushing = true;
+    try {
+      res = await api.put(s.cloudId, s.rev, { name: payload.name, doc: payload }, keepalive ? { keepalive: true } : undefined);
+    } finally {
+      pushing = false;
+    }
     switch (res.kind) {
       case 'ok': {
         const changed = (edits.get(localId) ?? 0) !== stamp;
@@ -221,15 +273,25 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         if (res.diagram.deleted && !retried) {
           // Deleted elsewhere, edited here: bring it back with the server's rev.
           writeDiagramSync(localId, { cloudId: s.cloudId, rev: res.diagram.rev, dirty: true });
-          return pushOne(localId, true);
+          return pushOne(localId, true, keepalive);
+        }
+        if (!res.diagram.deleted && stable(res.diagram.doc) === stable(payload)) {
+          // The server already holds exactly this content (a lost response): adopt its rev, nothing to merge.
+          const changed = (edits.get(localId) ?? 0) !== stamp;
+          writeDiagramSync(localId, { cloudId: s.cloudId, rev: res.diagram.rev, dirty: changed });
+          if (changed) schedulePush();
+          return null;
         }
         setStatus({ conflicts: [...status.conflicts.filter((c) => c.localId !== localId), { localId, name: payload.name, server: res.diagram }] });
+        // Once per conflict: the copy gives this diagram a new cloud id, so it cannot conflict again. A failure leaves
+        // the conflict in place for the dialog, and a conflicted diagram is not pushed again.
+        resolveConflict(localId, 'copy', true);
         return null;
       }
       case 'missing':
         if (retried) return 'network';
         writeDiagramSync(localId, { cloudId: s.cloudId, rev: 0, dirty: true });
-        return pushOne(localId, true);
+        return pushOne(localId, true, keepalive);
       case 'limit':
         return 'limit';
       case 'tooLarge':
@@ -237,14 +299,14 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     }
   }
 
-  async function push(): Promise<SyncErrorCode | null> {
+  async function push(keepalive = false): Promise<SyncErrorCode | null> {
     let problem: SyncErrorCode | null = null;
     // A diagram that has never been synced is uploaded as a new entry (this is also the first login).
     for (const d of listDiagrams()) if (!readDiagramSync(d.id)) markDirty(d.id);
     for (const d of listDiagrams()) {
       const s = readDiagramSync(d.id);
       if (!s?.dirty || status.conflicts.some((c) => c.localId === d.id)) continue;
-      problem ??= await pushOne(d.id);
+      problem ??= await pushOne(d.id, false, keepalive);
     }
     return problem;
   }
@@ -259,10 +321,12 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       const pulled = await pull(user);
       const pushed = await push();
       const error = pulled ?? pushed;
-      setStatus(error ? { phase: 'error', error } : { phase: 'idle', error: null, lastSyncedAt: Date.now() });
+      setStatus(error ? { phase: 'error', error, offline: false } : { phase: 'idle', error: null, offline: false, lastSyncedAt: Date.now() });
     } catch (e) {
-      setStatus({ phase: 'error', error: classify(e) });
+      const error = classify(e);
+      setStatus({ phase: 'error', error, offline: error === 'network' && hasDirty() });
     }
+    tryReload();
   }
 
   function sync(): Promise<void> {
@@ -270,6 +334,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       clearTimeout(timer);
       timer = null;
     }
+    if (status.pending) setStatus({ pending: false });
     if (running) {
       again = true;
       return running;
@@ -285,7 +350,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     return running;
   }
 
-  function resolveConflict(localId: string, choice: 'server' | 'copy'): void {
+  function resolveConflict(localId: string, choice: 'server' | 'copy', auto = false): void {
     const conflict = status.conflicts.find((c) => c.localId === localId);
     const s = readDiagramSync(localId);
     if (!conflict || !s) return;
@@ -299,14 +364,40 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         if (!entry) return setStatus({ phase: 'error', error: 'invalid' });
         writeDiagramSync(entry.id, { cloudId: s.cloudId, rev: conflict.server.rev, dirty: false });
         writeDiagramSync(localId, { cloudId: newCloudId(), rev: 0, dirty: true });
-        renameDiagram(localId, `${conflict.name} ${t('cloud.copySuffix')}`);
+        const copyName = `${conflict.name} ${t('cloud.copySuffix')}`;
+        renameDiagram(localId, copyName);
+        if (auto) setStatus({ copied: { localId, name: copyName } });
       }
     } catch (e) {
       return setStatus({ phase: 'error', error: classify(e) });
     }
     setStatus({ conflicts: status.conflicts.filter((c) => c.localId !== localId) });
-    pageChanged(localId);
+    // The automatic copy leaves this diagram's content as it is, so no reload (it would also drop the notice).
+    if (!auto) pageChanged(localId);
     void sync();
+  }
+
+  /** Best effort when the page is hidden or closing: sends what is waiting with keepalive. A failure never throws;
+   * the persisted dirty flag makes the next start push it. */
+  function flushOnLeave(): void {
+    try {
+      if (!status.user || isTabStale() || running) return;
+      if (timer === null && !hasDirty()) return;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (status.pending) setStatus({ pending: false });
+      const flush: Promise<void> = push(true)
+        .then(
+          () => {},
+          () => {},
+        )
+        .finally(() => {
+          if (running === flush) running = null;
+        });
+      running = flush;
+    } catch {
+      // Nothing to do: the dirty flag is the safety net.
+    }
   }
 
   function start(): () => void {
@@ -318,14 +409,27 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       } else {
         if (timer) clearTimeout(timer);
         timer = null;
-        setStatus({ user: null, phase: 'signedOut', error: null, conflicts: [] });
+        setStatus({ user: null, phase: 'signedOut', error: null, conflicts: [], pending: false, offline: false, remoteUpdate: false, copied: null });
       }
     });
     const onFocus = () => {
       if (status.user) void sync();
     };
     window.addEventListener('focus', onFocus);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushOnLeave();
+      else if (status.user) void sync();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flushOnLeave);
+    const poll = setInterval(() => {
+      if (document.visibilityState === 'visible' && status.user && !running) void sync();
+      else tryReload();
+    }, pollMs);
     return () => {
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flushOnLeave);
       offEvents();
       offAuth();
       window.removeEventListener('focus', onFocus);
@@ -338,6 +442,12 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     start,
     sync,
     resolveConflict,
+    reloadNow() {
+      reloadWanted = false;
+      setStatus({ remoteUpdate: false });
+      deps.onPageDiagramChanged?.();
+    },
+    dismissCopied: () => setStatus({ copied: null }),
     getStatus: () => status,
     subscribe(listener) {
       listeners.add(listener);

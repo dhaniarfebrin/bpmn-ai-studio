@@ -39,6 +39,8 @@ export type SharedResult =
   | { kind: 'notFound' } // unknown, revoked, expired or deleted: the server does not say which
   | { kind: 'rateLimited' };
 
+const KEEPALIVE_MAX_BYTES = 60000;
+
 export class ApiError extends Error {
   readonly status: number;
   constructor(status: number) {
@@ -50,7 +52,8 @@ export class ApiError extends Error {
 export interface ApiClient {
   list(since?: string): Promise<{ diagrams: DiagramMeta[]; cursor: string }>;
   get(clientId: string): Promise<ServerDiagram | null>;
-  put(clientId: string, rev: number, body: { name: string; doc: unknown }): Promise<PutResult>;
+  /** `keepalive` lets the request outlive the page; the browser refuses it for bodies over about 64 KB, so then it is dropped. */
+  put(clientId: string, rev: number, body: { name: string; doc: unknown }, opts?: { keepalive?: boolean }): Promise<PutResult>;
   /** Deleting what the server no longer has counts as done. */
   remove(clientId: string): Promise<void>;
   /** Owner only. Null when the diagram is not on the server (yet). */
@@ -85,11 +88,14 @@ export function createApiClient(baseUrl: string, getToken: () => Promise<string 
       if (!res.ok) throw new ApiError(res.status);
       return (await res.json()) as ServerDiagram;
     },
-    async put(clientId, rev, body) {
+    async put(clientId, rev, body, opts) {
+      const json = JSON.stringify({ name: body.name, schema_version: 1, doc: body.doc });
+      const keepalive = opts?.keepalive === true && new Blob([json]).size < KEEPALIVE_MAX_BYTES;
       const res = await call(path(clientId), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'If-Match': `"${rev}"` },
-        body: JSON.stringify({ name: body.name, schema_version: 1, doc: body.doc }),
+        body: json,
+        ...(keepalive ? { keepalive: true } : {}),
       });
       if (res.ok) return { kind: 'ok', meta: (await res.json()) as DiagramMeta };
       if (res.status === 409) return { kind: 'conflict', diagram: ((await res.json()) as { diagram: ServerDiagram }).diagram };

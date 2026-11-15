@@ -3,6 +3,7 @@ import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getCloud } from '@/features/cloud/cloudRuntime';
+import { SyncNotices } from '@/features/cloud/SyncNotices';
 import { useDiagramActions } from './useDiagramActions';
 import { createDiagram, setActiveDiagramId } from '@/lib/workspace';
 import { openDiagram } from '@/lib/route';
@@ -44,6 +45,7 @@ export function Home() {
           {status?.user && (
             <p className="truncate text-xs text-slate-500">
               {t('cloud.account', { email: status.user.email ?? t('cloud.accountUnknown') })}
+              {status.offline ? ` - ${t('cloud.status.offline')}` : status.phase === 'syncing' || status.pending ? ` - ${t('cloud.status.saving')}` : ''}
             </p>
           )}
         </div>
@@ -122,6 +124,7 @@ export function Home() {
           </li>
         ))}
       </ul>
+      <SyncNotices />
     </main>
   );
 }

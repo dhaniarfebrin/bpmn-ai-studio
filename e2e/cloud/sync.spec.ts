@@ -18,27 +18,13 @@ test('an edit uploads the diagram; a second device signs in as the same user and
   await second.context().close();
 });
 
-test('two devices edit the same diagram: 409 opens the dialog; "keep mine as a copy" leaves two diagrams', async ({ browser, page, request }) => {
+test('two devices edit the same diagram: 409 keeps both automatically, with a notice and no dialog', async ({ browser, page, request }) => {
   const { a, b } = await twoDevicesWithConflict(browser, page, request);
-  await expect(a.getByTestId('cloud-conflict')).toBeVisible();
-  await expect(a.getByTestId('cloud-status')).toContainText('Conflict');
-  await a.getByTestId('cloud-keep-mine').click();
+  await expect(a.getByTestId('cloud-copy-notice')).toBeVisible();
   await expect(a.getByTestId('cloud-conflict')).toHaveCount(0);
   await expect.poll(async () => (await serverDiagrams(request, b.uid)).length).toBe(2);
-  expect(await localDiagrams(a)).toHaveLength(2);
+  await expect.poll(async () => (await localDiagrams(a)).length).toBe(2);
   expect((await localDiagrams(a)).some((d) => d.name.includes('(my copy)'))).toBe(true);
-  await b.page.context().close();
-});
-
-test('two devices edit the same diagram: "use server version" replaces the local one', async ({ browser, page, request }) => {
-  const { a, b } = await twoDevicesWithConflict(browser, page, request);
-  const serverGraph = b.graph;
-  await expect(a.getByTestId('cloud-conflict')).toBeVisible();
-  await a.getByTestId('cloud-use-server').click(); // the page reloads onto the replaced diagram
-  await expect(a.getByTestId('cloud-status')).toContainText('Synced');
-  await expect.poll(async () => (await storedGraphs(a)).join('|')).toContain(serverGraph.nodeMarker);
-  expect((await serverDiagrams(request, b.uid)).length).toBe(1); // nothing was uploaded
-  expect(await localDiagrams(a)).toHaveLength(1);
   await b.page.context().close();
 });
 
