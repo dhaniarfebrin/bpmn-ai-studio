@@ -12,16 +12,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   createDiagram,
-  deleteDiagram,
   exportWorkspace,
-  getActiveDiagramId,
   importWorkspace,
-  listDiagrams,
-  renameDiagram,
   setActiveDiagramId,
 } from '@/lib/workspace';
 import { downloadBlob } from '@/lib/download';
 import { recordBackupDone } from '@/lib/backupReminder';
+import { useDiagramActions } from '@/features/home/useDiagramActions';
+import { getCloudConfig } from '@/lib/cloud/config';
+import { openDiagram as navigateToDiagram } from '@/lib/route';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -37,29 +36,36 @@ interface DiagramsModalProps {
 export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: DiagramsModalProps) {
   const t = useT();
   const assistantBusy = useAppStore((state) => state.assistantBusy);
-  const [, setVersion] = useState(0);
-  const refresh = () => {
-    setVersion((v) => v + 1);
-    onChanged?.();
-  };
   const [newName, setNewName] = useState('');
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<{ text: string; error: boolean } | null>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
-
-  const activeId = getActiveDiagramId();
-  const diagrams = [...listDiagrams()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const {
+    diagrams,
+    activeId,
+    renamingId,
+    renameValue,
+    setRenameValue,
+    confirmDeleteId,
+    clearConfirmDelete,
+    refresh,
+    startRename,
+    submitRename,
+    requestDelete,
+  } = useDiagramActions({
+    onChanged,
+    onDeleted: (wasActive) => (wasActive ? window.location.reload() : refresh()),
+  });
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setConfirmDeleteId(null);
+    if (!next) clearConfirmDelete();
     onOpenChange(next);
   };
 
   const openDiagram = (id: string) => {
     setActiveDiagramId(id);
-    window.location.reload();
+    // With the cloud on the page URL names the diagram (`/d/<id>`), so the switch must change it.
+    if (getCloudConfig()) navigateToDiagram(id);
+    else window.location.reload();
   };
 
   const handleCreate = () => {
@@ -68,12 +74,6 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
     } catch (err) {
       setBackupStatus({ text: err instanceof Error ? err.message : t('errors.storageFull'), error: true });
     }
-  };
-
-  const handleRename = (id: string) => {
-    renameDiagram(id, renameValue);
-    setRenamingId(null);
-    refresh();
   };
 
   const handleDownloadBackup = () => {
@@ -109,18 +109,6 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
     }
   };
 
-  const handleDelete = (id: string) => {
-    if (confirmDeleteId !== id) {
-      setConfirmDeleteId(id);
-      return;
-    }
-    const wasActive = id === activeId;
-    deleteDiagram(id);
-    setConfirmDeleteId(null);
-    if (wasActive) window.location.reload();
-    else refresh();
-  };
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -137,7 +125,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
                   className="flex flex-1 gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    handleRename(d.id);
+                    submitRename(d.id);
                   }}
                 >
                   <Input
@@ -174,11 +162,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
                     variant="outline"
                     size="sm"
                     aria-label={t('workspace.renameNamed', { name: d.name })}
-                    onClick={() => {
-                      setConfirmDeleteId(null);
-                      setRenamingId(d.id);
-                      setRenameValue(d.name);
-                    }}
+                    onClick={() => startRename(d)}
                   >
                     {t('common.rename')}
                   </Button>
@@ -191,7 +175,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
                         { name: d.name },
                       )}
                       className={confirmDeleteId === d.id ? 'text-red-600 border-red-300' : undefined}
-                      onClick={() => handleDelete(d.id)}
+                      onClick={() => requestDelete(d.id)}
                     >
                       {confirmDeleteId === d.id ? t('workspace.confirmDelete') : t('common.delete')}
                     </Button>

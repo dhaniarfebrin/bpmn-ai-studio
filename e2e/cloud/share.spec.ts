@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 import { FIXTURE_A, importFile, newUid, openDevice } from './cloud-helpers';
 
 test('share link: read-only view without sign-in, nothing stored; revoke shows the error state', async ({ browser, page }) => {
-  await openDevice(page, newUid());
-  await expect(page.getByTestId('cloud-share')).toHaveCount(0); // signed out: nothing to share
+  await openDevice(page, newUid(), { signedIn: true });
+  await expect(page.getByTestId('cloud-share')).toHaveCount(0); // not on the server yet: nothing to share
   await importFile(page, FIXTURE_A);
-  await page.getByTestId('cloud-sign-in').click();
+  await page.getByTestId('cloud-status').click();
   await expect(page.getByTestId('cloud-status')).toContainText('Synced');
 
   // Shown only once the diagram is on the server (rev above 0).

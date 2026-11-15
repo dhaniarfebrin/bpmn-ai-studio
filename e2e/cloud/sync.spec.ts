@@ -1,21 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { FIXTURE_A, FIXTURE_B, FIXTURE_C, importFile, localDiagrams, newUid, openDevice, serverDiagrams, storedGraphs } from './cloud-helpers';
 
-test('sign in uploads the diagram; a second device signs in as the same user and pulls it', async ({ browser, page, request }) => {
+test('an edit uploads the diagram; a second device signs in as the same user and pulls it into Home', async ({ browser, page, request }) => {
   const uid = newUid();
-  await openDevice(page, uid);
+  await openDevice(page, uid, { signedIn: true });
   await importFile(page, FIXTURE_A);
-  await expect(page.getByTestId('cloud-sign-in')).toBeVisible();
-  await page.getByTestId('cloud-sign-in').click();
   await expect(page.getByTestId('cloud-status')).toContainText('Synced');
+  await page.getByTestId('cloud-status').click();
   await expect.poll(async () => (await serverDiagrams(request, uid)).length).toBe(1);
 
   const second = await (await browser.newContext()).newPage();
-  await openDevice(second, uid);
-  expect((await localDiagrams(second)).length).toBeLessThanOrEqual(1); // nothing of its own yet
-  await second.getByTestId('cloud-sign-in').click();
-  await expect(second.getByTestId('cloud-status')).toContainText('Synced');
+  await openDevice(second, uid, { signedIn: true, path: '/app' });
+  await expect(second.getByTestId('home')).toBeVisible();
   await expect.poll(async () => (await localDiagrams(second)).length).toBe(2);
+  await expect(second.getByTestId('diagram-card')).toHaveCount(2);
   expect((await storedGraphs(second)).length).toBeGreaterThan(0);
   await second.context().close();
 });
@@ -49,23 +47,18 @@ import type { Browser, APIRequestContext, Page } from '@playwright/test';
 /** A edits and syncs (rev 1); B pulls it, edits and pushes (rev 2); A then edits and syncs: the server answers 409. */
 async function twoDevicesWithConflict(browser: Browser, a: Page, request: APIRequestContext) {
   const uid = newUid();
-  await openDevice(a, uid);
+  await openDevice(a, uid, { signedIn: true });
   await importFile(a, FIXTURE_A);
-  await a.getByTestId('cloud-sign-in').click();
+  await a.getByTestId('cloud-status').click();
   await expect(a.getByTestId('cloud-status')).toContainText('Synced');
   await expect.poll(async () => (await serverDiagrams(request, uid)).length).toBe(1);
 
   const b = await (await browser.newContext()).newPage();
-  await openDevice(b, uid);
-  await b.getByTestId('cloud-sign-in').click();
+  await openDevice(b, uid, { signedIn: true, path: '/app' });
   await expect.poll(async () => (await localDiagrams(b)).length).toBe(2);
-  // Open the pulled diagram (the same switch the Diagrams dialog makes) and edit it by importing another file.
-  await b.evaluate(() => {
-    const ws = JSON.parse(localStorage.getItem('bpmn-studio.workspace.v1')!);
-    ws.activeId = ws.diagrams.find((d: { id: string }) => d.id !== ws.activeId).id;
-    localStorage.setItem('bpmn-studio.workspace.v1', JSON.stringify(ws));
-  });
-  await b.reload();
+  // Open the pulled diagram from Home and edit it by importing another file.
+  const pulled = (await localDiagrams(b)).find((d) => d.id !== 'default')!;
+  await b.goto(`/d/${pulled.id}`);
   await expect(b.locator('.djs-element').first()).toBeVisible();
   await importFile(b, FIXTURE_B);
   await b.getByTestId('cloud-status').click();

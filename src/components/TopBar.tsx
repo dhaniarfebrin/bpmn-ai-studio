@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+  ArrowLeft,
   ChevronDown,
   Clapperboard,
   Download,
@@ -275,6 +276,11 @@ export function TopBar({
     >
       {/* Takes what the right pills leave and clips there, so a phone-width bar never lets the engine picker cover a button. */}
       <div className={`${PILL} min-w-0 overflow-hidden`} data-chrome="top">
+        {CLOUD_ENABLED && (
+          <a href="/app" className="fl-btn icon" aria-label={t('home.back')} title={t('home.back')} data-testid="back-home">
+            <ArrowLeft className={ICON} />
+          </a>
+        )}
         <Mark />
         <button
           type="button"

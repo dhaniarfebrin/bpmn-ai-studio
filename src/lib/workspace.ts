@@ -20,6 +20,7 @@ import {
   writeGraph,
 } from './storageSchema';
 import { t } from '../i18n';
+import { diagramIdFromPath } from './route';
 
 // ponytail: per-diagram localStorage keys; move to IndexedDB when quota warnings appear in diagnostics
 export interface DiagramEntry {
@@ -103,10 +104,14 @@ export function getActiveDiagramId(): string {
 
 // The diagram this page shows, captured on first use. Another tab can change the shared
 // active id at any time; a switch always reloads the page, so this id stays exact.
+// A `/d/<id>` path names the diagram first (the cloud Home opens diagrams that way).
 let pageDiagramId: string | null = null;
 
 export function getPageDiagramId(): string {
-  return (pageDiagramId ??= read().activeId);
+  if (pageDiagramId) return pageDiagramId;
+  const state = read();
+  const fromPath = typeof window === 'undefined' ? null : diagramIdFromPath(window.location.pathname);
+  return (pageDiagramId = fromPath && state.diagrams.some((d) => d.id === fromPath) ? fromPath : state.activeId);
 }
 
 let tabStale = false;

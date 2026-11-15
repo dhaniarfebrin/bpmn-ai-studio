@@ -8,12 +8,15 @@ import './styles/bpmn-chrome.css'
 import './styles/motion.css'
 import './styles/notices.css'
 import App from './App.tsx'
+import { Gate } from './features/cloud/Gate'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { requestPersistentStorage } from './lib/persistStorage'
-import { sharedTokenFromPath } from './features/cloud/sharedPath'
+import { getCloud } from './features/cloud/cloudRuntime'
+import { parseRoute } from './lib/route'
 
 const root = createRoot(document.getElementById('root')!)
-const sharedToken = sharedTokenFromPath(window.location.pathname)
+const route = parseRoute(window.location.pathname)
+const sharedToken = route.kind === 'shared' ? route.token : null
 
 if (sharedToken) {
   // A share link opens a read-only page: no app state, no sync, nothing written to storage.
@@ -28,10 +31,18 @@ if (sharedToken) {
   )
 } else {
   void requestPersistentStorage()
+  const cloud = getCloud()
+  // Cloud on: sign-in is required, so a gate picks landing, Home or the workspace. Cloud off: straight to the workspace.
   root.render(
     <StrictMode>
       <ErrorBoundary>
-        <App />
+        {cloud ? (
+          <Gate cloud={cloud}>
+            <App />
+          </Gate>
+        ) : (
+          <App />
+        )}
       </ErrorBoundary>
     </StrictMode>,
   )

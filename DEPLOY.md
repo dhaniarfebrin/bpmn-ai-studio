@@ -35,6 +35,10 @@ git checkout main
 
 `VITE_*` variables are read at build time: after changing one, retry the latest deployment so the build picks it up.
 
+### Routes (cloud on)
+
+With the cloud layer on, the app has the paths `/` (landing), `/app` (Home) and `/d/<id>` (workspace), besides `/s/<token>`. Pages must answer all of them with `index.html`; it does so for any unknown path by default, so add no `_redirects` rule that breaks this.
+
 ### Link previews
 
 `index.html` carries Open Graph and Twitter card tags, so a shared link shows a title, description and `public/og-image.jpg` (1200×630, under 300 KB for WhatsApp) in WhatsApp, Telegram, Slack and X. The tags use the absolute URL `https://bpmn-ai-studio.pages.dev/`; change `og:url`, `og:image` and `twitter:image` if the project gets another name or a custom domain. Messengers cache previews: to refresh one, use Telegram's @WebpageBot or append a query such as `?v=2` to the link.

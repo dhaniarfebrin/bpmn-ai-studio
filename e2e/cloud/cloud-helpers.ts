@@ -23,10 +23,16 @@ export async function serverDiagrams(request: APIRequestContext, uid: string) {
  * Opens the app as one device: the fake sign-in is installed before the page's scripts run (the build in
  * `e2e-cloud` mode reads `window.__e2eCloudAuth`). The signed-in user lives in sessionStorage, so a reload
  * keeps the session and a fresh context starts signed out. No diagram is cleared on navigation.
+ * With `signedIn` the session exists before the first load (once: a later sign-out stays signed out) and the
+ * page opens on `path` (default: the workspace of the `default` diagram). Without it the page opens on `/`.
  */
-export async function openDevice(page: Page, uid: string, opts: { fresh?: boolean } = {}) {
-  await page.addInitScript(({ id, fresh }) => {
+export async function openDevice(page: Page, uid: string, opts: { fresh?: boolean; signedIn?: boolean; path?: string } = {}) {
+  await page.addInitScript(({ id, fresh, signedIn }) => {
     const KEY = 'e2e-cloud-user';
+    if (signedIn && !sessionStorage.getItem('e2e-cloud-init')) {
+      sessionStorage.setItem('e2e-cloud-init', '1');
+      sessionStorage.setItem(KEY, id);
+    }
     const listeners = new Set<(user: { uid: string; email: string } | null) => void>();
     const current = () => {
       const stored = sessionStorage.getItem(KEY);
@@ -71,9 +77,11 @@ export async function openDevice(page: Page, uid: string, opts: { fresh?: boolea
       );
     }
     localStorage.setItem('bpmn-studio.debug.motion', 'off');
-  }, { id: uid, fresh: !!opts.fresh });
-  await page.goto('/');
-  if (!opts.fresh) await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+  }, { id: uid, fresh: !!opts.fresh, signedIn: !!opts.signedIn });
+  await page.goto(opts.path ?? (opts.signedIn ? '/d/default' : '/'));
+  if (opts.signedIn && !opts.fresh && (opts.path ?? '/d/default').startsWith('/d/')) {
+    await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+  }
 }
 
 export async function importFile(page: Page, file: string) {
