@@ -105,6 +105,19 @@ describe('CloudControl', () => {
     );
   });
 
+  it('shows Saving while a push is pending and Offline when the server cannot be reached', () => {
+    const f = fakeRuntime(SIGNED_IN);
+    render(<CloudControl />);
+    f.set({ pending: true });
+    expect(screen.getByTestId('cloud-status').textContent).toContain('Saving...');
+    f.set({ pending: true, offline: true, phase: 'error', error: 'network' });
+    const status = screen.getByTestId('cloud-status');
+    expect(status.textContent).toContain('Offline');
+    expect(status.getAttribute('title')).toContain('kept on this device');
+    f.set({ pending: false, offline: false, phase: 'idle', error: null });
+    expect(screen.getByTestId('cloud-status').textContent).toContain('Synced');
+  });
+
   it('a click on the status runs a sync', () => {
     const f = fakeRuntime(SIGNED_IN);
     render(<CloudControl />);

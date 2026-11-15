@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FIXTURE_A, FIXTURE_B, FIXTURE_C, importFile, localDiagrams, newUid, openDevice, serverDiagrams, storedGraphs } from './cloud-helpers';
+import { API, FIXTURE_A, FIXTURE_B, FIXTURE_C, importFile, localDiagrams, newUid, openDevice, serverDiagrams, storedGraphs } from './cloud-helpers';
 
 test('an edit uploads the diagram; a second device signs in as the same user and pulls it into Home', async ({ browser, page, request }) => {
   const uid = newUid();
@@ -55,3 +55,21 @@ async function twoDevicesWithConflict(browser: Browser, a: Page, request: APIReq
   await a.getByTestId('cloud-status').click();
   return { a, b: { page: b, uid, graph } };
 }
+
+test('a push whose reply is lost is not a conflict: the next sync adopts the server revision, with no copy', async ({ page, request }) => {
+  const uid = newUid();
+  await openDevice(page, uid, { signedIn: true });
+  await expect(page.getByTestId('cloud-status')).toContainText('Synced');
+  await request.post(`${API}/__drop-reply?uid=${uid}`);
+  await importFile(page, FIXTURE_A);
+  // The server stores the diagram, the client never hears about it.
+  await expect.poll(async () => (await serverDiagrams(request, uid)).length, { timeout: 15_000 }).toBe(1);
+  // The hook was used up: the reply of that push really was cut.
+  expect(await (await request.get(`${API}/__drop-reply?uid=${uid}`)).json()).toEqual({ pending: false });
+  await page.getByTestId('cloud-status').click();
+  await expect(page.getByTestId('cloud-status')).toContainText('Synced');
+  expect(await localDiagrams(page)).toHaveLength(1);
+  expect(await serverDiagrams(request, uid)).toHaveLength(1);
+  await expect(page.getByTestId('cloud-copy-notice')).toHaveCount(0);
+  await expect(page.getByTestId('cloud-conflict')).toHaveCount(0);
+});

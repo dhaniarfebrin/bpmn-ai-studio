@@ -54,6 +54,8 @@ function uidOf(req) {
 
 const ID = '[A-Za-z0-9._-]{1,128}';
 
+const dropReply = new Set();
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   const path = url.pathname;
@@ -61,9 +63,16 @@ async function handle(req, res) {
   if (path === '/__reset') {
     accounts.clear();
     shares.clear();
+    dropReply.clear();
     return json(res, 200, { ok: true });
   }
   if (path === '/v1/healthz') return json(res, 200, { status: 'ok' });
+  // Test hook: the next PUT of this account is stored, but its reply is never sent (the connection is cut).
+  if (path === '/__drop-reply' && req.method === 'GET') return json(res, 200, { pending: dropReply.has(url.searchParams.get('uid') ?? '') });
+  if (path === '/__drop-reply' && req.method === 'POST') {
+    dropReply.add(url.searchParams.get('uid') ?? '');
+    return json(res, 200, { ok: true });
+  }
 
   // Public: the shared document.
   let m = new RegExp('^/v1/shares/([A-Za-z0-9_-]{22})$').exec(path);
@@ -138,6 +147,7 @@ async function handle(req, res) {
         seq: ++acc.seq,
       };
       acc.diagrams.set(clientId, next);
+      if (dropReply.delete(uid)) return req.socket.destroy();
       return json(res, 200, meta(next), { etag: `"${next.rev}"` });
     }
   }
