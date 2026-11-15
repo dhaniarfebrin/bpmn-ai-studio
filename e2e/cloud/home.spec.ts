@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newUid, openDevice } from './cloud-helpers';
+import { FIXTURE_A, newUid, openDevice, serverDiagrams } from './cloud-helpers';
 
 test('signed out: the landing; /app and /d/<id> send the visitor back to it', async ({ page }) => {
   await openDevice(page, newUid());
@@ -52,4 +52,17 @@ test('signing out from Home returns to the landing', async ({ page }) => {
   await openDevice(page, newUid(), { signedIn: true, path: '/app' });
   await page.getByTestId('home-sign-out').click();
   await expect(page.getByTestId('landing')).toBeVisible();
+});
+
+test('an edit still waiting for its push survives leaving through the back arrow: Home uploads it', async ({ page, request }) => {
+  const uid = newUid();
+  await openDevice(page, uid, { signedIn: true });
+  await expect(page.getByTestId('cloud-status')).toContainText('Synced');
+  await page.setInputFiles('input[type=file]', FIXTURE_A);
+  await expect(page.locator('.djs-element').first()).toBeVisible();
+  // The push is debounced (3 s): leaving now must not lose it.
+  expect(await serverDiagrams(request, uid)).toHaveLength(0);
+  await page.getByTestId('back-home').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect.poll(async () => (await serverDiagrams(request, uid)).length).toBe(1);
 });
