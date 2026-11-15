@@ -6,7 +6,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import { emptyBpmnXML } from '@/lib/constants';
 import { useAppStore } from '@/store/useAppStore';
 import { graphTarget } from '@/lib/graphTarget';
-import { clearDiagramStorage } from '@/lib/resetDiagramStorage';
+import { clearDiagramStorage } from '@/store/resetDiagramStorage';
 import { fitCanvas, refitIfCovered } from './canvasSync';
 import { useBpmnModeler } from './BpmnModelerContext';
 import { ResetConfirmModal } from '@/components/ResetConfirmModal';

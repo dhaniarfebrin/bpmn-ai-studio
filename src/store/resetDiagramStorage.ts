@@ -1,8 +1,8 @@
-import { useAppStore } from '@/store/useAppStore';
-import { clearArrangedByHand } from './arrangedByHand';
-import { clearCanvasDraft } from './canvasDraftStorage';
-import { clearForms } from './forms/formStorage';
-import { clearReqdoc } from './reqdoc/reqdocStorage';
+import { clearArrangedByHand } from '@/lib/arrangedByHand';
+import { clearCanvasDraft } from '@/lib/canvasDraftStorage';
+import { clearForms } from '@/lib/forms/formStorage';
+import { clearReqdoc } from '@/lib/reqdoc/reqdocStorage';
+import { useAppStore } from './useAppStore';
 
 /**
  * Everything the diagram being cleared owns in storage and in the app store. Reset runs this one list,

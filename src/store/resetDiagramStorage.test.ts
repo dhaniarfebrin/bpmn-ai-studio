@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ARRANGED_STORAGE_KEY } from './arrangedByHand';
+import { ARRANGED_STORAGE_KEY } from '@/lib/arrangedByHand';
 import { clearDiagramStorage } from './resetDiagramStorage';
 import {
   DMN_KEY_V1,
@@ -8,8 +8,8 @@ import {
   SNAPSHOT_KEY_V1,
   SNAPSHOT_KEY_V2,
   SYNC_KEY_V1,
-} from './storageSchema';
-import { SCOPED_BASE_KEYS, resetPageState, scopedKey } from './workspace';
+} from '@/lib/storageSchema';
+import { SCOPED_BASE_KEYS, resetPageState, scopedKey } from '@/lib/workspace';
 
 // Kept on purpose through a reset: the chat is cleared by the chat itself (resetEpoch), the decisions have
 // their own "also delete decisions" choice, the undo snapshots keep restore working (KNOWN-ISSUES D1), and
