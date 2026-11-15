@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 // Parallel worktrees run E2E side by side, so both servers take their port from env.
 const port = Number(process.env.E2E_PORT || 4173);
+// An empty value overrides .env.local: the main suite tests the app without the optional cloud layer.
+const noCloud = { VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' };
 const mockPort = Number(process.env.MOCK_LLM_PORT || 4321);
 // Default: serve a production build (what ships; no cold compile under parallel load). E2E_SERVER=dev uses the Vite dev server.
 const server = process.env.E2E_SERVER === 'dev' ? 'dev' : 'preview';
@@ -25,7 +27,7 @@ export default defineConfig({
     server === 'dev'
       ? {
           command: `bun run dev -- --port ${port} --strictPort`,
-          env: { VITE_FEEDBACK_URL: feedbackUrl },
+          env: { VITE_FEEDBACK_URL: feedbackUrl, ...noCloud },
           url: `http://localhost:${port}`,
           reuseExistingServer: !process.env.CI,
           timeout: 120_000,
@@ -33,7 +35,7 @@ export default defineConfig({
       : {
           // Own outDir per port (dist/ is the release build). Never reuse: a reused server serves an old build.
           command: `bunx vite build --outDir dist-e2e/${port} --emptyOutDir && bunx vite preview --outDir dist-e2e/${port} --port ${port} --strictPort`,
-          env: { VITE_FEEDBACK_URL: feedbackUrl },
+          env: { VITE_FEEDBACK_URL: feedbackUrl, ...noCloud },
           url: `http://localhost:${port}`,
           reuseExistingServer: false,
           timeout: 120_000,

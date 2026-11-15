@@ -149,3 +149,30 @@ test('marks built-in model defaults when the provider list is unavailable', asyn
   await expect(page.getByText('Model list unavailable', { exact: false })).toBeVisible();
   await expect(page.locator('#model-float')).toHaveValue('');
 });
+
+test('the first-run provider dialog can be closed without a key', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'bpmn-ai-storage',
+      JSON.stringify({
+        state: {
+          provider: 'deepseek',
+          apiKey: '',
+          isConfigured: false,
+          hasAcknowledgedPrivacy: true,
+          propertiesPanelCollapsed: true,
+          availableModels: [],
+          routerBaseUrl: '',
+          routerModels: [],
+        },
+        version: 0,
+      }),
+    );
+  });
+  await page.goto('/');
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('AI Provider Configuration');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+});

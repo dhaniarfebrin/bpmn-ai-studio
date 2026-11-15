@@ -6,6 +6,7 @@ import type { AuthProvider } from '@/lib/cloud/authClient';
 import type { ApiClient } from '@/lib/cloud/apiClient';
 import { CloudControl } from './CloudControl';
 import { ConflictDialog } from './ConflictDialog';
+import { FirstRunSetup } from './FirstRunSetup';
 import { ShareDialog } from './ShareDialog';
 
 // A fake engine, auth and API: no network, no storage of the sync state.
@@ -248,5 +249,59 @@ describe('ShareDialog', () => {
     open({ createShare: vi.fn(), revokeShare: vi.fn() });
     expect(screen.getByText('Bagikan "Leave request"')).toBeTruthy();
     expect(screen.getByTestId('cloud-share-create').textContent).toBe('Buat tautan');
+  });
+});
+
+describe('FirstRunSetup', () => {
+  const setup = (over: { onClose?: () => void; onUseKey?: () => void } = {}) =>
+    render(<FirstRunSetup open onClose={over.onClose ?? (() => {})} onUseKey={over.onUseKey ?? (() => {})} />);
+
+  it('renders nothing when the cloud feature is off', () => {
+    const { container } = setup();
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('signed out: three choices, one per goal; sign in calls signIn', () => {
+    const f = fakeRuntime(SIGNED_OUT);
+    const onUseKey = vi.fn();
+    const onClose = vi.fn();
+    setup({ onUseKey, onClose });
+    expect(screen.getByRole('heading').textContent).toBe('How would you like to start?');
+    fireEvent.click(screen.getByTestId('setup-sign-in'));
+    expect(f.auth.signIn).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('setup-use-key'));
+    expect(onUseKey).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('setup-explore'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed sign-in', async () => {
+    fakeRuntime(SIGNED_OUT, { signIn: () => Promise.reject(new Error('popup closed')) });
+    setup();
+    await act(async () => fireEvent.click(screen.getByTestId('setup-sign-in')));
+    expect(screen.getByRole('alert').textContent).toBe('Sign-in did not finish. Try again.');
+    expect((screen.getByTestId('setup-sign-in') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('signed in: moves to the one missing step, the API key, and can be skipped', () => {
+    const f = fakeRuntime(SIGNED_OUT);
+    const onUseKey = vi.fn();
+    const onClose = vi.fn();
+    setup({ onUseKey, onClose });
+    f.set({ user: { uid: 'u1', email: 'ana@example.com' }, phase: 'idle' });
+    expect(screen.getByRole('heading').textContent).toBe('You are signed in');
+    expect(screen.getByTestId('first-run-setup').textContent).toContain('Signed in as ana@example.com');
+    expect(screen.queryByTestId('setup-sign-in')).toBeNull();
+    fireEvent.click(screen.getByTestId('setup-add-key'));
+    expect(onUseKey).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('setup-later'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('is translated to Indonesian', () => {
+    setCurrentLocale('id');
+    fakeRuntime(SIGNED_OUT);
+    setup();
+    expect(screen.getByRole('heading').textContent).toBe('Mau mulai dari mana?');
   });
 });

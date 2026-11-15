@@ -24,8 +24,8 @@ export async function serverDiagrams(request: APIRequestContext, uid: string) {
  * `e2e-cloud` mode reads `window.__e2eCloudAuth`). The signed-in user lives in sessionStorage, so a reload
  * keeps the session and a fresh context starts signed out. No diagram is cleared on navigation.
  */
-export async function openDevice(page: Page, uid: string) {
-  await page.addInitScript((id) => {
+export async function openDevice(page: Page, uid: string, opts: { fresh?: boolean } = {}) {
+  await page.addInitScript(({ id, fresh }) => {
     const KEY = 'e2e-cloud-user';
     const listeners = new Set<(user: { uid: string; email: string } | null) => void>();
     const current = () => {
@@ -58,8 +58,8 @@ export async function openDevice(page: Page, uid: string) {
         JSON.stringify({
           state: {
             provider: 'router',
-            apiKey: 'test-key',
-            isConfigured: true,
+            apiKey: fresh ? '' : 'test-key',
+            isConfigured: !fresh,
             hasAcknowledgedPrivacy: true,
             propertiesPanelCollapsed: true,
             availableModels: [],
@@ -71,9 +71,9 @@ export async function openDevice(page: Page, uid: string) {
       );
     }
     localStorage.setItem('bpmn-studio.debug.motion', 'off');
-  }, uid);
+  }, { id: uid, fresh: !!opts.fresh });
   await page.goto('/');
-  await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
+  if (!opts.fresh) await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
 }
 
 export async function importFile(page: Page, file: string) {

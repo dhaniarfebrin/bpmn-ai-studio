@@ -20,6 +20,8 @@ import {
 } from '@/components/ui/dialog';
 import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider, useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
+import { FirstRunSetup } from '@/features/cloud/FirstRunSetup';
+import { getCloud } from '@/features/cloud/cloudRuntime';
 import { useRememberWorkspace } from '@/features/workspace/useRememberWorkspace';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
@@ -52,6 +54,8 @@ function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [diagramName, setDiagramName] = useState(getActiveDiagramName);
   const [setupSuppressed, setSetupSuppressed] = useState(false);
+  // With cloud on, first run is a short guided setup instead of the provider form.
+  const cloudOn = getCloud() !== null;
   const [staleTab, setStaleTab] = useState(false);
 
   useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
@@ -99,12 +103,24 @@ function App() {
           onAcknowledge={acknowledgePrivacy}
         />
 
+        {cloudOn && (
+          <FirstRunSetup
+            open={hasAcknowledgedPrivacy && !isConfigured && !setupSuppressed && !settingsOpen}
+            onClose={() => setSetupSuppressed(true)}
+            onUseKey={() => setSettingsOpen(true)}
+          />
+        )}
+
         <SettingsModal
           open={
             hasAcknowledgedPrivacy &&
-            (settingsOpen || (!isConfigured && !setupSuppressed))
+            (settingsOpen || (!cloudOn && !isConfigured && !setupSuppressed))
           }
-          onOpenChange={setSettingsOpen}
+          onOpenChange={(open) => {
+            setSettingsOpen(open);
+            // Closing without a key is allowed: the top bar (sign-in, import, samples) must stay reachable.
+            if (!open) setSetupSuppressed(true);
+          }}
           onExploreSample={() => {
             setSetupSuppressed(true);
             setSettingsOpen(false);
