@@ -26,6 +26,8 @@ export default defineConfig({
       command: `bunx vite build --outDir dist-e2e/${port} --emptyOutDir && bunx vite preview --outDir dist-e2e/${port} --port ${port} --strictPort`,
       url: `http://localhost:${port}`,
       cwd: '../..',
+      // Empty values override .env.local: the shots show the plain editor, not the signed-out landing.
+      env: { VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
       reuseExistingServer: false,
       timeout: 120_000,
     },
