@@ -67,7 +67,7 @@ The contract is an OpenAPI file in `api/`; the client validates responses at the
 - **Viewable without a login** (owner decision). Only the owner needs an account.
 - The viewer runs the shared document through the same validation as a file import (`normalizeRichGraph` and the import checks): a shared document is untrusted input.
 - It needs one client route, `/s/:token`. The router was deferred in NOTES.md until deep links were wanted; this is that case. A single path route is enough, not a full router.
-- Responses carry `noindex` and `Referrer-Policy: no-referrer`; the endpoint is rate limited.
+- Responses carry `noindex` and `Referrer-Policy: no-referrer`; the endpoint is rate limited per client IP (in memory, per process). Behind a reverse proxy such as Cloud Run set `TRUSTED_PROXY_HOPS` (default 0 counts the TCP peer, so all callers would share one limit); the n-th entry from the right of `X-Forwarded-For` is used.
 
 ## 7. Authentication
 

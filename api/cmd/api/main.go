@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -51,6 +52,13 @@ func run() error {
 		port = "8080"
 	}
 
+	proxyHops := 0
+	if v := os.Getenv("TRUSTED_PROXY_HOPS"); v != "" {
+		if proxyHops, err = strconv.Atoi(v); err != nil || proxyHops < 0 {
+			return errors.New("TRUSTED_PROXY_HOPS must be a non-negative integer")
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -65,7 +73,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpx.NewHandler(auth.New(cfg, nil), st, httpx.Config{CORSOrigin: os.Getenv("CORS_ORIGIN")}),
+		Handler:           httpx.NewHandler(auth.New(cfg, nil), st, httpx.Config{CORSOrigin: os.Getenv("CORS_ORIGIN"), TrustedProxyHops: proxyHops}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

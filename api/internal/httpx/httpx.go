@@ -27,6 +27,8 @@ const (
 type Config struct {
 	// CORSOrigin is the single allowed origin; empty disables CORS headers.
 	CORSOrigin string
+	// TrustedProxyHops is the number of trusted reverse proxies in front of the API (0 = none); see api.clientIP.
+	TrustedProxyHops int
 }
 
 // TokenVerifier validates a bearer token (implemented by auth.Verifier).
@@ -52,11 +54,13 @@ type api struct {
 	diagrams Diagrams
 	shares   Shares
 	limiter  *ipLimiter
+	// proxyHops is how many trusted reverse proxies append to X-Forwarded-For; 0 ignores the header.
+	proxyHops int
 }
 
 // NewHandler builds the router with request id, access log and CORS middleware.
 func NewHandler(v TokenVerifier, b Backend, cfg Config) http.Handler {
-	a := &api{verifier: v, users: b, diagrams: b, shares: b, limiter: newIPLimiter(publicLimit, publicWindow)}
+	a := &api{verifier: v, users: b, diagrams: b, shares: b, limiter: newIPLimiter(publicLimit, publicWindow), proxyHops: cfg.TrustedProxyHops}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

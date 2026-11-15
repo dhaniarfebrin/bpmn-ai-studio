@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -115,7 +116,7 @@ func (a *api) getShared(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cache-Control", "no-store") // a revoked link must stop working at once
 
-	if wait, ok := a.limiter.allow(clientIP(r)); !ok {
+	if wait, ok := a.limiter.allow(a.clientIP(r)); !ok {
 		h.Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 		errBody(w, http.StatusTooManyRequests, "too many requests")
 		return
@@ -137,9 +138,27 @@ func (a *api) getShared(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-// clientIP is the TCP peer. Behind a reverse proxy this is the proxy's address, so the limit
-// then applies to all callers together; trust X-Forwarded-For only once the host's proxy is known.
-func clientIP(r *http.Request) string {
+// clientIP is the address the rate limit counts. By default it is the TCP peer, which behind a
+// reverse proxy is the proxy itself (every caller would share one limit). With proxyHops = n the
+// n-th entry from the right of X-Forwarded-For is used: entries to its left are client-supplied and
+// can be forged, entries to its right were added by proxies we trust. If the header is shorter than
+// that, it falls back to the TCP peer rather than trusting a value we cannot place.
+func (a *api) clientIP(r *http.Request) string {
+	if a.proxyHops > 0 {
+		var parts []string
+		for _, line := range r.Header.Values("X-Forwarded-For") {
+			for _, p := range strings.Split(line, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					parts = append(parts, p)
+				}
+			}
+		}
+		if len(parts) >= a.proxyHops {
+			if ip := net.ParseIP(parts[len(parts)-a.proxyHops]); ip != nil {
+				return ip.String()
+			}
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

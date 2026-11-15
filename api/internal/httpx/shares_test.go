@@ -169,3 +169,35 @@ func TestPublicOptionsPreflight(t *testing.T) {
 		t.Fatalf("preflight = %d %v", resp.StatusCode, resp.Header)
 	}
 }
+
+func TestClientIP(t *testing.T) {
+	req := func(remote string, xff ...string) *http.Request {
+		r, _ := http.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = remote
+		for _, v := range xff {
+			r.Header.Add("X-Forwarded-For", v)
+		}
+		return r
+	}
+	cases := []struct {
+		name string
+		hops int
+		r    *http.Request
+		want string
+	}{
+		{"default ignores the header", 0, req("10.0.0.1:5000", "9.9.9.9"), "10.0.0.1"},
+		{"one hop takes the last entry", 1, req("10.0.0.1:5000", "6.6.6.6, 9.9.9.9"), "9.9.9.9"},
+		{"a forged left entry is ignored", 1, req("10.0.0.1:5000", "1.1.1.1, 9.9.9.9"), "9.9.9.9"},
+		{"two hops take the second from the right", 2, req("10.0.0.1:5000", "9.9.9.9, 8.8.8.8"), "9.9.9.9"},
+		{"header split over lines", 2, req("10.0.0.1:5000", "9.9.9.9", "8.8.8.8"), "9.9.9.9"},
+		{"too short falls back to the peer", 2, req("10.0.0.1:5000", "9.9.9.9"), "10.0.0.1"},
+		{"missing header falls back", 1, req("10.0.0.1:5000"), "10.0.0.1"},
+		{"garbage entry falls back", 1, req("10.0.0.1:5000", "not-an-ip"), "10.0.0.1"},
+	}
+	for _, c := range cases {
+		a := &api{proxyHops: c.hops}
+		if got := a.clientIP(c.r); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
