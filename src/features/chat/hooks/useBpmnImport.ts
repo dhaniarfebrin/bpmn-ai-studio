@@ -313,7 +313,10 @@ export function useBpmnImport({
       setCompletion(null);
       useAppStore.getState().setBpmnImportWarnings([]);
       try {
-        const graph = adoptPendingTarget(getTemplate(templateId, getCurrentLocale()));
+        const graph = adoptPendingTarget(
+          getTemplate(templateId, getCurrentLocale()),
+          useAppStore.getState().pendingTarget
+        );
         const title = graph.process.name;
         // The canvas is lazy: a click right after page load must wait for it.
         const modeler = await waitForModelerOrAbort(getModeler, new AbortController().signal);

@@ -1,6 +1,6 @@
 import { useAppStore } from '@/store/useAppStore';
 import { friendlyProviderError } from '@/lib/providerErrors';
-import { getProviderDisplayName } from '@/lib/providers';
+import { getProviderDisplayName, type ProviderId } from '@/lib/providers';
 import { buildFormContext } from '@/lib/forms/formContext';
 import {
   loadForms,
@@ -100,6 +100,7 @@ export async function startGeneration(opts: StartOptions): Promise<GenerationRes
   try {
     const proposal = await generateForms(opts.graph, {
       taskIds: targets,
+      provider: useAppStore.getState().provider as ProviderId,
       model: opts.model,
       lang: opts.lang,
       request: opts.request,

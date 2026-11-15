@@ -1,4 +1,3 @@
-import { useAppStore } from '@/store/useAppStore';
 import type { ExecutionTarget } from './bpmnModdle';
 import { graphTarget } from './graphTarget';
 import type { RichGraph } from './richGraphSchema';
@@ -123,8 +122,7 @@ export function targetSwitchBlock(
  * A new diagram (generated, from an image or from a template) takes the engine picked before it
  * existed. A graph that already names an engine keeps its own.
  */
-export function adoptPendingTarget(graph: RichGraph): RichGraph {
+export function adoptPendingTarget(graph: RichGraph, pending: ExecutionTarget): RichGraph {
   if (graphTarget(graph) !== 'none') return graph;
-  const pending = useAppStore.getState().pendingTarget;
   return pending === 'none' ? graph : withTarget(graph, pending);
 }

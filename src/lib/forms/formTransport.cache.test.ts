@@ -25,15 +25,18 @@ function stubFetch() {
   );
 }
 
+let current: ProviderId = 'deepseek';
+
 function useProvider(provider: ProviderId) {
+  current = provider;
   useAppStore.setState({ provider, apiKey: 'test-key', isConfigured: true });
 }
 
 const graph = getTemplate('leave-request', 'en');
 
 async function callBoth() {
-  await generateForms(graph, {}).catch(() => undefined);
-  await regenerateForm(graph, 't_review', {}).catch(() => undefined);
+  await generateForms(graph, { provider: current }).catch(() => undefined);
+  await regenerateForm(graph, 't_review', { provider: current }).catch(() => undefined);
 }
 
 beforeEach(() => stubFetch());

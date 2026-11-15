@@ -32,6 +32,7 @@ import { adoptPendingTarget } from '@/lib/engineTarget';
 import { diffGraphs, sameEditableContent } from '@/lib/graphDiff';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { servedBy } from '@/lib/servedBy';
+import { useAppStore } from '@/store/useAppStore';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
@@ -157,7 +158,8 @@ async function draftFromImage(
   });
   const generated = await repairIfInvalid(ctx, drafted, prompt);
   if (ctx.signal.aborted) return { kind: 'cancelled' };
-  return { kind: 'image', graph: adoptPendingTarget(generated) };
+  const graph = adoptPendingTarget(generated, useAppStore.getState().pendingTarget);
+  return { kind: 'image', graph };
 }
 
 // Text the user wrote into the diagram: a term inside it is not an internal leak.
@@ -821,7 +823,7 @@ async function runModelRaw(
   result = withProcessPool(result);
   // A new diagram takes the engine picked before it existed. A Camunda diagram then gets the
   // placeholders its empty required fields need, in the graph the edit is verified against.
-  if (!baseGraph) result = adoptPendingTarget(result);
+  if (!baseGraph) result = adoptPendingTarget(result, useAppStore.getState().pendingTarget);
   result = fillPlaceholders(result).graph;
   // The model never sees the canvas name locks (stripForEdit clears meta), so
   // carry them over from the base graph; applyResult stores result.meta.

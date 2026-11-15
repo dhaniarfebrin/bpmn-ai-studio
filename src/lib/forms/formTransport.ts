@@ -1,4 +1,3 @@
-import { useAppStore } from '@/store/useAppStore';
 import { collectStream, retryTurns } from '../llmTransport';
 import { recordDiagnostic } from '../diagnostics';
 import { MAX_TOKENS } from '../llmLimits';
@@ -82,6 +81,8 @@ export interface FormProgress {
 
 export interface FormGenOptions {
   signal?: AbortSignal;
+  /** The provider that serves the calls; the caller reads it from the store. */
+  provider: ProviderId;
   /** Model id; the provider's default when absent. */
   model?: string;
   /** Language of labels, named in the outline (`en`, `id`). */
@@ -185,7 +186,7 @@ interface Batch {
 
 export async function generateForms(
   graph: RichGraph,
-  opts: GenerateFormsOptions = {}
+  opts: GenerateFormsOptions
 ): Promise<FormsProposal> {
   const ctx = buildFormContext(graph, { lang: opts.lang });
   const stored = opts.forms ?? {};
@@ -199,8 +200,7 @@ export async function generateForms(
     else writing.push(id);
   }
 
-  const provider = useAppStore.getState().provider as ProviderId;
-  const adapter = getAdapter(provider);
+  const adapter = getAdapter(opts.provider);
   const modelName = opts.model || adapter.defaultModel;
   const batchSize = batchSizeFor(adapter.maxOutputTokens ?? MAX_TOKENS);
 
@@ -403,7 +403,7 @@ export async function generateForms(
 export function regenerateForm(
   graph: RichGraph,
   taskId: string,
-  opts: FormGenOptions = {}
+  opts: FormGenOptions
 ): Promise<FormsProposal> {
   return generateForms(graph, { ...opts, taskIds: [taskId] });
 }
