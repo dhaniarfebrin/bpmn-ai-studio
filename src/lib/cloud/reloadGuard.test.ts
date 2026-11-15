@@ -1,19 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { useAppStore } from '@/store/useAppStore';
 import { canReloadPage, inputAtRisk } from './reloadGuard';
 
 afterEach(() => {
   document.body.innerHTML = '';
-  useAppStore.setState({ assistantBusy: false });
 });
 
 describe('reload guard', () => {
   it('is safe on an idle page', () => {
-    expect(canReloadPage()).toBe(true);
+    expect(canReloadPage(false)).toBe(true);
   });
   it('blocks while the assistant is busy', () => {
-    useAppStore.setState({ assistantBusy: true });
-    expect(canReloadPage()).toBe(false);
+    expect(canReloadPage(true)).toBe(false);
   });
   it('blocks on unsent textarea text, allows an empty one', () => {
     const area = document.createElement('textarea');

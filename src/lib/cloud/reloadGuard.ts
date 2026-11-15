@@ -1,5 +1,3 @@
-import { useAppStore } from '@/store/useAppStore';
-
 function isEditable(el: Element | null): el is HTMLInputElement | HTMLTextAreaElement | HTMLElement {
   return !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement).isContentEditable);
 }
@@ -15,6 +13,6 @@ export function inputAtRisk(): boolean {
 }
 
 /** Reloading is safe when the chat is idle and no input would be lost. */
-export function canReloadPage(): boolean {
-  return !useAppStore.getState().assistantBusy && !inputAtRisk();
+export function canReloadPage(assistantBusy: boolean): boolean {
+  return !assistantBusy && !inputAtRisk();
 }

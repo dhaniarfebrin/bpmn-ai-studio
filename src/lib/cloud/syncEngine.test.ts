@@ -319,7 +319,7 @@ describe('reload from a pull', () => {
     document.body.appendChild(area);
     area.focus();
     area.value = 'draw a loan approval process';
-    const { engine, onPageDiagramChanged } = await remoteChange(canReloadPage);
+    const { engine, onPageDiagramChanged } = await remoteChange(() => canReloadPage(false));
     await engine.sync();
     await vi.advanceTimersByTimeAsync(POLL_MS * 3);
     expect(onPageDiagramChanged).not.toHaveBeenCalled(); // no reload, so the draft survives
