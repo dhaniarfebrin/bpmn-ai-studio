@@ -36,7 +36,7 @@ export const en = {
   'onboarding.apiKey':
     "Your API key is stored in this browser and is sent only to that provider.",
   'onboarding.noRevoke':
-    'Because there is no backend, this app cannot revoke or delete your key. Use a key with a limited spend limit.',
+    'This app cannot revoke or delete your key at the provider. Use a key with a limited spend limit.',
   'onboarding.exports':
     'Exports stay local: exported files are created on your device and never uploaded.',
   'onboarding.accept': 'I understand',

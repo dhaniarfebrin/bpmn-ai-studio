@@ -39,7 +39,7 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.apiKey':
     'API key Anda disimpan di browser ini dan hanya dikirim ke penyedia tersebut.',
   'onboarding.noRevoke':
-    'Karena tidak ada backend, aplikasi ini tidak bisa mencabut atau menghapus key Anda. Gunakan key dengan batas pengeluaran.',
+    'Aplikasi ini tidak bisa mencabut atau menghapus key Anda di penyedia AI. Gunakan key dengan batas pengeluaran.',
   'onboarding.exports':
     'Hasil ekspor tetap lokal: file dibuat di perangkat Anda dan tidak pernah diunggah.',
   'onboarding.accept': 'Saya mengerti',

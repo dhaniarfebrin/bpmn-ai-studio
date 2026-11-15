@@ -2,7 +2,7 @@
 
 **Describe how work gets done in your own words, and get a clear process diagram back.**
 
-BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard BPMN process diagram. You then change it by chatting, ask questions about it, add the forms and decision tables behind its steps, and export it as a picture, a `.bpmn` file for other tools (Camunda, Signavio, bpmn.io), a requirements document, or a video walkthrough that plays the process step by step. It runs in your browser with your own AI key; there is no account and no server of ours. English and Indonesian interface.
+BPMN AI Studio turns a plain description such as *"the employee submits a leave request, the manager approves or rejects it, and HR updates the records"* into a standard BPMN process diagram. You then change it by chatting, ask questions about it, add the forms and decision tables behind its steps, and export it as a picture, a `.bpmn` file for other tools (Camunda, Signavio, bpmn.io), a requirements document, or a video walkthrough that plays the process step by step. It runs in your browser with your own AI key; signing in with Google is optional and only syncs diagrams across devices; without it nothing is sent to us. English and Indonesian interface.
 
 ![A leave-request process with three lanes generated from one sentence, with the assistant's summary and its answer to "Who approves leave of more than 5 days?"](docs/screenshots/diagram-en.png)
 

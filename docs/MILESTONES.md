@@ -210,5 +210,5 @@ Updated 2026-10-28. The first set of defaults was replaced after the product own
 ## Why this order
 
 - **M1 before M3.** Testing with real non-technical users tells us whether generation quality and the UX are good enough. Building an agent loop first risks perfecting the wrong thing.
-- **BYOK first, trial provider only if needed.** The alpha ships with no server at all. M1 measures whether creating an API key is really the barrier; only then is the trial provider (the first server adapter the architecture needs later) worth its cost and abuse risk.
+- **BYOK first, trial provider only if needed.** The alpha needs no server to use: the optional cloud layer (sign-in, sync, share links) is additive and the app works without it. M1 measures whether creating an API key is really the barrier; only then is the trial provider (the first server adapter the architecture needs later) worth its cost and abuse risk.
 - **Self-hosted before SaaS.** It proves the server adapters without tenancy and billing.

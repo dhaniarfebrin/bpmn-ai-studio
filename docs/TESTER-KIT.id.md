@@ -43,7 +43,7 @@ Klik **Kirim masukan** di aplikasi. Pratinjau laporan akan muncul dan bisa Anda 
 Bila tombolnya tidak muncul, kirim langsung ke: **[LINK FORM: isi sebelum dibagikan]**
 
 ## 4. Privasi
-- Diagram, chat, dan pengaturan **tersimpan di browser Anda**, bukan di server kami.
+- Diagram, chat, dan pengaturan **tersimpan di browser Anda**. Hanya bila Anda masuk, diagram (bukan chat, pengaturan, atau API key) juga disimpan di server kami agar bisa dibuka di perangkat lain.
 - Teks yang Anda tulis dan isi diagram **dikirim langsung dari browser Anda ke DeepSeek**, tidak lewat kami. Jangan menulis data yang tidak boleh dibagikan ke pihak ketiga (data pribadi, rahasia perusahaan). Contoh proses fiktif sudah cukup.
 - API key hanya disimpan di browser ini, dan aplikasi tidak bisa mencabutnya untuk Anda. Pakai saldo kecil. Setelah selesai, hapus lewat **Pengaturan**, **Hapus key tersimpan**, lalu cabut key di platform.deepseek.com bila tidak dipakai lagi. Bila memakai komputer bersama, matikan opsi simpan key dan hapus key setelah selesai.
 - Diagram ikut dalam laporan masukan hanya bila Anda mencentang kotaknya.

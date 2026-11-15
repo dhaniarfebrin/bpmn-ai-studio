@@ -1,6 +1,6 @@
 # Deployment
 
-The app is a static Vite SPA. Testers bring their own AI provider key, so hosting needs no backend, no shared key and no usage limits. An access gate is optional.
+The app is a static Vite SPA. Testers bring their own AI provider key, so hosting the app needs no backend, no shared key and no usage limits. The optional cloud layer (Google sign-in, sync, share links) is a separate API; see [docs/CLOUD-ARCHITECTURE.md](docs/CLOUD-ARCHITECTURE.md). An access gate is optional.
 
 ## Branches
 
@@ -71,7 +71,7 @@ Access is configured in the dashboard, not by `wrangler`. Do not claim the URL i
 
 ## Testers bring their own key
 
-There is no shared API key and no backend proxy. Each tester opens Settings and enters their own provider key. The key is stored in that browser's `localStorage`; prompts and diagram contents go directly to the selected AI provider. Use a limited-spend key for the beta.
+There is no shared API key and no AI proxy. Each tester opens Settings and enters their own provider key. The key is stored in that browser's `localStorage`; prompts and diagram contents go directly to the selected AI provider. Use a limited-spend key for the beta.
 
 DeepSeek is the live-tested path. The model list is fetched from the provider where possible; if fetching fails, the app falls back to built-in presets.
 
