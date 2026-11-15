@@ -9,7 +9,7 @@ type FirstRunSetupProps = {
   open: boolean;
   /** Closing the dialog by any route (X, Escape, "look around", "not now"). */
   onClose: () => void;
-  /** Continue to the provider form, where the API key is entered. */
+  /** Continue to the "Connect your AI" form, where the API key is entered. */
   onUseKey: () => void;
 };
 

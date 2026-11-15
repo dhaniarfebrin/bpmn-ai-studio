@@ -88,12 +88,13 @@ test('K0 first run is Indonesian: onboarding, then the empty assistant offers te
   await expect(page.getByRole('dialog')).toContainText('Sebelum mulai');
   await page.getByRole('button', { name: 'Saya mengerti' }).click();
   const settings = page.getByRole('dialog');
-  await expect(settings).toContainText('Pengaturan Penyedia AI');
+  await expect(settings).toContainText('Hubungkan AI Anda');
   await shot(page, 'k0-settings');
-  expect(await settings.locator('#provider').count()).toBe(1);
   expect(await settings.locator('#api-key').count()).toBe(1);
-  // Without a key the dialog cannot be dismissed (Batal, Tutup and Escape do nothing): the way out is "Pakai template".
-  await settings.getByRole('button', { name: 'Pakai template' }).click();
+  await settings.getByRole('button', { name: /^(Change|Ubah)$/ }).click(); // the provider select sits behind "Ubah"
+  expect(await settings.locator('#provider').count()).toBe(1);
+  // Batal closes the dialog without a key and lands on the empty canvas, where the templates are.
+  await settings.getByRole('button', { name: 'Batal' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -116,9 +117,12 @@ test('S0 key: DeepSeek via Pengaturan', async () => {
   test.skip(!KEY, 'set LIVE_E2E_KEY to run the model steps');
   const dlg = page.getByRole('dialog');
   if (!(await dlg.count())) await page.getByRole('button', { name: 'Pengaturan' }).first().click();
+  // First run shows the wizard (provider behind Ubah); the gear opens Settings > AI (provider already visible).
+  const change = page.getByRole('dialog').getByRole('button', { name: /^(Change|Ubah)$/ });
+  if (await change.count()) await change.click();
   await page.getByRole('dialog').locator('#provider').selectOption('deepseek');
   await page.getByRole('dialog').locator('#api-key').fill(KEY);
-  await page.getByRole('dialog').getByRole('button', { name: 'Simpan Pengaturan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^(Hubungkan|Simpan)$/ }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   await expect(page.locator(promptBox)).toBeVisible();
 });

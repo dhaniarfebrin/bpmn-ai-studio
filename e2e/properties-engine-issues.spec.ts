@@ -83,6 +83,7 @@ test('the check text follows the language', async ({ page }) => {
   await load(page, C7, 'c7');
   await expect(items(page).first()).toContainText('does not say which process it calls');
   await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByRole('tab', { name: 'General' }).click();
   await page.getByLabel('Language / Bahasa').selectOption('id');
   await page.keyboard.press('Escape');
   await expect(items(page).first()).toContainText('belum menyebut proses yang dipanggil');

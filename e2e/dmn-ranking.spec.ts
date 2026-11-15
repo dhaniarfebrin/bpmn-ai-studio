@@ -81,6 +81,7 @@ test('the header of a string output edits its predefined values, and they are wr
 test('the ranking warning reads in Indonesian', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByRole('tab', { name: 'General' }).click();
   await page.getByLabel('Language / Bahasa').selectOption('id');
   await page.keyboard.press('Escape');
   await page.setInputFiles('input[type=file]', { name: 'priority.dmn', mimeType: 'application/xml', buffer: Buffer.from(PRIORITY_NO_VALUES) });

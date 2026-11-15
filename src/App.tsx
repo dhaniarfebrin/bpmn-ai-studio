@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { SettingsModal } from '@/components/SettingsModal';
+import { ConnectAiDialog } from '@/components/ConnectAiDialog';
 import { DiagramsModal } from '@/components/DiagramsModal';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
@@ -50,6 +51,7 @@ function App() {
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const assistantBusy = useAppStore((state) => state.assistantBusy);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   const [diagramsOpen, setDiagramsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [diagramName, setDiagramName] = useState(getActiveDiagramName);
@@ -105,25 +107,33 @@ function App() {
 
         {cloudOn && (
           <FirstRunSetup
-            open={hasAcknowledgedPrivacy && !isConfigured && !setupSuppressed && !settingsOpen}
+            open={hasAcknowledgedPrivacy && !isConfigured && !setupSuppressed && !connectOpen}
             onClose={() => setSetupSuppressed(true)}
-            onUseKey={() => setSettingsOpen(true)}
+            onUseKey={() => setConnectOpen(true)}
           />
         )}
 
         <SettingsModal
-          open={
-            hasAcknowledgedPrivacy &&
-            (settingsOpen || (!cloudOn && !isConfigured && !setupSuppressed))
-          }
+          open={hasAcknowledgedPrivacy && settingsOpen}
           onOpenChange={(open) => {
             setSettingsOpen(open);
+            if (!open) setSetupSuppressed(true);
+          }}
+        />
+
+        <ConnectAiDialog
+          open={
+            hasAcknowledgedPrivacy &&
+            (connectOpen || (!cloudOn && !isConfigured && !setupSuppressed))
+          }
+          onOpenChange={(open) => {
+            setConnectOpen(open);
             // Closing without a key is allowed: the top bar (sign-in, import, samples) must stay reachable.
             if (!open) setSetupSuppressed(true);
           }}
           onExploreSample={() => {
             setSetupSuppressed(true);
-            setSettingsOpen(false);
+            setConnectOpen(false);
           }}
         />
 

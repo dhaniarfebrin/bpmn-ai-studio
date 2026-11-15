@@ -30,7 +30,7 @@ test('shows the privacy gate before the first prompt', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Before you start');
   await expect(page.getByText(/Prompts and diagram content are sent/i)).toBeVisible();
   await page.getByRole('button', { name: 'I understand' }).click();
-  await expect(page.getByRole('dialog')).toContainText('AI Provider Configuration');
+  await expect(page.getByRole('dialog')).toContainText('Connect your AI');
 
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
@@ -63,8 +63,8 @@ test('loads a sample diagram without an API key', async ({ page }) => {
   await page.getByRole('button', { name: 'I understand' }).click();
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('AI Provider Configuration');
-  await dialog.getByRole('button', { name: 'Explore sample' }).click();
+  await expect(dialog).toContainText('Connect your AI');
+  await dialog.getByRole('button', { name: 'Try a sample first' }).click();
 
   await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 15_000 });
   await expect(dialog).toBeHidden();
@@ -172,7 +172,7 @@ test('the first-run provider dialog can be closed without a key', async ({ page 
   await page.goto('/');
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('AI Provider Configuration');
+  await expect(dialog).toContainText('Connect your AI');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
 });

@@ -187,10 +187,11 @@ test('A1 enter key via Settings, generate two-pool diagram', async () => {
   await expect(page.getByRole('dialog')).toContainText('Before you start');
   await page.getByRole('button', { name: 'I understand' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('AI Provider Configuration');
+  await expect(dialog).toContainText('Connect your AI');
+  await dialog.getByRole('button', { name: /^(Change|Ubah)$/ }).click();
   await dialog.locator('#provider').selectOption(PROVIDER);
   await dialog.locator('#api-key').fill(KEY);
-  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+  await dialog.getByRole('button', { name: 'Connect' }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   storedConfig = await page.evaluate(() => localStorage.getItem('bpmn-ai-storage') || '');
   expect(storedConfig.length).toBeGreaterThan(10);

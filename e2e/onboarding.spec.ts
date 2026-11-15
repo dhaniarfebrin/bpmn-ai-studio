@@ -26,7 +26,7 @@ test('first impression: title, clean sample and labelled send button', async ({ 
   await page.getByRole('button', { name: 'I understand' }).click();
 
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Explore sample' }).click();
+  await dialog.getByRole('button', { name: 'Try a sample first' }).click();
 
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Review order').first()).toBeVisible();

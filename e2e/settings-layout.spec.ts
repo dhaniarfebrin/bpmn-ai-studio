@@ -69,10 +69,13 @@ for (const locale of ['en', 'id'] as const) {
       await seed(page, locale);
       await page.goto('/');
       const dialog = page.getByRole('dialog');
-      await expect(dialog.locator('#provider')).toBeVisible();
 
+      // First run: the short "Connect your AI" form; provider fields sit behind "Change".
+      await expect(dialog.locator('#api-key')).toBeVisible();
+      await expect(dialog.locator('#language')).toHaveCount(0);
+      await dialog.getByRole('button', { name: locale === 'en' ? 'Change' : 'Ubah' }).click();
+      await expect(dialog.locator('#provider')).toBeVisible();
       await expectFitsCard(dialog);
-      await expectInsideCard(dialog, dialog.locator('#language'));
       await expectInsideCard(dialog, dialog.locator('#provider'));
       await expectInsideCard(dialog, dialog.locator('#api-key'));
       await expectInsideCard(dialog, dialog.getByRole('button').last());
@@ -80,6 +83,19 @@ for (const locale of ['en', 'id'] as const) {
       // Custom router adds a base URL field and model rows.
       await dialog.locator('#provider').selectOption('router');
       await expect(dialog.locator('#base-url')).toBeVisible();
+      await expectFitsCard(dialog);
+      await dialog.getByRole('button', { name: locale === 'en' ? 'Cancel' : 'Batal' }).click();
+      await expect(dialog).toBeHidden();
+
+      // The gear opens Settings on the AI tab; the language lives under General.
+      await page.getByRole('button', { name: locale === 'en' ? 'Open settings' : 'Buka pengaturan' }).click();
+      await expect(dialog.getByRole('tab', { name: 'AI', selected: true })).toBeVisible();
+      await expect(dialog.locator('#api-key')).toBeVisible();
+      await expectFitsCard(dialog);
+      await expectInsideCard(dialog, dialog.locator('#provider'));
+      await expectInsideCard(dialog, dialog.locator('#api-key'));
+      await dialog.getByRole('tab', { name: locale === 'en' ? 'General' : 'Umum' }).click();
+      await expectInsideCard(dialog, dialog.locator('#language'));
       await expectFitsCard(dialog);
     });
   }

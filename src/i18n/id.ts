@@ -45,25 +45,30 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.accept': 'Saya mengerti',
 
   // settings
-  'settings.title': 'Pengaturan Penyedia AI',
+  'settings.desc': 'Bahasa dan koneksi AI Anda.',
+  'settings.tabs.label': 'Bagian pengaturan',
+  'settings.tab.general': 'Umum',
+  'settings.tab.ai': 'AI',
+  'connect.title': 'Hubungkan AI Anda',
+  'connect.provider': 'Penyedia: {provider}',
+  'connect.change': 'Ubah',
+  'connect.submit': 'Hubungkan',
+  'settings.title': 'Pengaturan',
   'settings.descRouter': 'Atur proxy Anda yang kompatibel dengan OpenAI.',
   'settings.descProvider':
-    'Pilih penyedia AI dan masukkan API key Anda. Daftar model akan diambil otomatis.',
-  'settings.descKeyStays': 'Key tetap di browser ini dan hanya dikirim ke penyedia tersebut.',
+    'Tempel key dari penyedia AI Anda.',
   'settings.warning': 'Perhatian',
   'settings.keyNotSaved': 'Key belum tersimpan. Periksa key atau coba Tes koneksi.',
   'settings.language': 'Language / Bahasa',
   'settings.provider': 'Penyedia AI',
-  'settings.recommended':
-    'Disarankan untuk kebanyakan pengguna: DeepSeek — murah dan sudah diuji dengan aplikasi ini.',
   'settings.providerDesc.openai': 'Pakai API key OpenAI Anda (diawali sk-)',
   'settings.providerDesc.anthropic': 'Pakai API key Anthropic Anda (diawali sk-ant-)',
   'settings.providerDesc.gemini': 'Pakai API key Google AI Anda dari Google Cloud Console',
-  'settings.providerDesc.deepseek': 'DeepSeek. Masukkan API key; daftar model sudah tersedia.',
   'settings.providerDesc.router':
     'Proxy yang kompatibel dengan OpenAI. Isi Base URL, API key, dan daftar model.',
   'settings.getKey': 'Dapatkan key',
-  'settings.howToKey': 'Cara mendapatkan key',
+  'settings.howToKey': 'Cara mendapatkan key?',
+  'settings.keyHint': 'Disimpan hanya di browser ini, dikirim hanya ke {provider}',
   'settings.howToKeyDeepseek':
     '1. Daftar di platform.deepseek.com. 2. Isi saldo prabayar kecil. 3. Buat API key lalu tempel di sini.',
   'settings.howToKeyOther':
@@ -75,8 +80,6 @@ export const id: Record<keyof typeof en, string> = {
   'settings.testing': 'Menguji...',
   'settings.testConnection': 'Tes koneksi',
   'settings.connectionOk': 'Koneksi berhasil',
-  'settings.keyPrivacy':
-    'Disimpan di browser ini. Permintaan langsung ke penyedia AI Anda; tidak ada server aplikasi yang melihat key. Perintah dan isi diagram dikirim ke penyedia tersebut. Gunakan key dengan batas pengeluaran: menghapusnya di sini tidak mencabutnya di penyedia.',
   'settings.modelList': 'Daftar Model',
   'settings.modelIdPlaceholder': 'ID model (mis. openai/gpt-4o)',
   'settings.modelLabelPlaceholder': 'Nama tampilan (opsional)',
@@ -90,9 +93,9 @@ export const id: Record<keyof typeof en, string> = {
   'settings.modelTip':
     'Tips: alur semantik butuh model dengan keluaran JSON yang kuat (misalnya model DeepSeek, GPT, Claude, atau Gemini terbaru).',
   'settings.clearKey': 'Hapus key tersimpan',
-  'settings.exploreSample': 'Coba contoh',
+  'settings.exploreSample': 'Coba contoh dulu',
   'settings.fetching': 'Mengambil model...',
-  'settings.save': 'Simpan Pengaturan',
+  'settings.save': 'Simpan',
 
   // reset dialog
   'dialog.reset.title': 'Kosongkan Diagram',
@@ -489,7 +492,6 @@ export const id: Record<keyof typeof en, string> = {
 
   // D2 templates: start from a ready-made process, no API key needed
   'templates.heading': 'Atau mulai dari template',
-  'settings.startFromTemplate': 'Pakai template',
   'snapshot.beforeTemplate': 'Sebelum memuat template {title}',
   'dialog.template.title': 'Ganti kanvas dengan template?',
   'dialog.template.body':

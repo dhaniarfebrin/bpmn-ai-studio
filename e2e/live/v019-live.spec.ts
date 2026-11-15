@@ -91,9 +91,10 @@ test('R0 buka app, pasang key DeepSeek, muat template Pengajuan cuti', async () 
   await page.goto('/');
   await page.getByRole('button', { name: 'Saya mengerti' }).click();
   const dlg = page.getByRole('dialog');
+  await dlg.getByRole('button', { name: /^(Change|Ubah)$/ }).click();
   await dlg.locator('#provider').selectOption('deepseek');
   await dlg.locator('#api-key').fill(KEY);
-  await dlg.getByRole('button', { name: 'Simpan Pengaturan' }).click();
+  await dlg.getByRole('button', { name: 'Hubungkan' }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   await pickTemplate(page, 'Pengajuan cuti');
   const xml = await exportXml(page);

@@ -631,7 +631,7 @@ test('without an API key, Write with AI points to Settings and the document stil
     localStorage.removeItem('bpmn-studio.chat.v1');
   });
   await page.goto('/');
-  await page.getByRole('dialog').getByRole('button', { name: 'Explore sample' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Try a sample first' }).click();
   await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 15_000 });
   await openDoc(page);
 

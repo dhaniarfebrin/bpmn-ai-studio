@@ -36,6 +36,7 @@ test('the prompt is in Indonesian and switches to English in Settings', async ({
   await expect(prompt).toBeVisible();
 
   await page.getByRole('button', { name: 'Buka pengaturan' }).click();
+  await page.getByRole('tab', { name: 'Umum' }).click();
   await page.getByLabel('Language / Bahasa').selectOption('en');
 
   await expect(page.locator('textarea[placeholder^="Describe"]')).toHaveCount(1);

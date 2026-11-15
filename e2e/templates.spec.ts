@@ -36,7 +36,7 @@ test('without an API key, a template loads with its lanes and no model call', as
   await openWithoutKey(page);
 
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Use a template' }).click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   await expect(heading(page)).toBeVisible();
 

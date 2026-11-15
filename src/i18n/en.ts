@@ -42,23 +42,29 @@ export const en = {
   'onboarding.accept': 'I understand',
 
   // settings
-  'settings.title': 'AI Provider Configuration',
+  'settings.desc': 'Language and your AI connection.',
+  'settings.tabs.label': 'Settings sections',
+  'settings.tab.general': 'General',
+  'settings.tab.ai': 'AI',
+  'connect.title': 'Connect your AI',
+  'connect.provider': 'Provider: {provider}',
+  'connect.change': 'Change',
+  'connect.submit': 'Connect',
+  'settings.title': 'Settings',
   'settings.descRouter': 'Configure your custom OpenAI-compatible proxy.',
   'settings.descProvider':
-    "Select your AI provider and enter your API key. We'll fetch available models.",
-  'settings.descKeyStays': 'The key stays in this browser and is sent only to that provider.',
+    'Paste a key from your AI provider.',
   'settings.warning': 'Warning',
   'settings.keyNotSaved': 'The key was not saved. Check the key or use Test connection.',
   'settings.language': 'Language / Bahasa',
   'settings.provider': 'AI Provider',
-  'settings.recommended': 'Recommended for most users: DeepSeek — low cost and tested with this app.',
   'settings.providerDesc.openai': 'Use your OpenAI API key (starts with sk-)',
   'settings.providerDesc.anthropic': 'Use your Anthropic API key (starts with sk-ant-)',
   'settings.providerDesc.gemini': 'Use your Google AI API key from Google Cloud Console',
-  'settings.providerDesc.deepseek': 'DeepSeek. Enter the API key; the model list is built in.',
   'settings.providerDesc.router': 'OpenAI-compatible proxy. Enter Base URL, API key and models.',
   'settings.getKey': 'Get a key',
-  'settings.howToKey': 'How to get a key',
+  'settings.howToKey': 'How do I get a key?',
+  'settings.keyHint': 'Stored only in this browser, sent only to {provider}',
   'settings.howToKeyDeepseek':
     '1. Sign up at platform.deepseek.com. 2. Top up a small prepaid balance. 3. Create an API key and paste it here.',
   'settings.howToKeyOther':
@@ -70,8 +76,6 @@ export const en = {
   'settings.testing': 'Testing...',
   'settings.testConnection': 'Test connection',
   'settings.connectionOk': 'Connection OK',
-  'settings.keyPrivacy':
-    'Stored in this browser. Requests go directly to your AI provider; no app server sees the key. Prompts and diagram contents are sent to that provider. Use a limited-spend key: clearing it here does not revoke it at the provider.',
   'settings.modelList': 'Model List',
   'settings.modelIdPlaceholder': 'Model ID (e.g. openai/gpt-4o)',
   'settings.modelLabelPlaceholder': 'Label (optional)',
@@ -85,9 +89,9 @@ export const en = {
   'settings.modelTip':
     'Tip: the semantic pipeline needs a model with strong JSON output (for example a recent DeepSeek, GPT, Claude or Gemini model).',
   'settings.clearKey': 'Clear stored key',
-  'settings.exploreSample': 'Explore sample',
+  'settings.exploreSample': 'Try a sample first',
   'settings.fetching': 'Fetching Models...',
-  'settings.save': 'Save Configuration',
+  'settings.save': 'Save',
 
   // reset dialog
   'dialog.reset.title': 'Reset Diagram',
@@ -474,7 +478,6 @@ export const en = {
 
   // D2 templates: start from a ready-made process, no API key needed
   'templates.heading': 'Or start from a template',
-  'settings.startFromTemplate': 'Use a template',
   'snapshot.beforeTemplate': 'Before loading the template {title}',
   'dialog.template.title': 'Replace the canvas with a template?',
   'dialog.template.body':

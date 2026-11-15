@@ -92,9 +92,10 @@ test('V0 buka situs, pakai key DeepSeek', async () => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Saya mengerti' }).click();
   const dlg = page.getByRole('dialog');
+  await dlg.getByRole('button', { name: /^(Change|Ubah)$/ }).click();
   await dlg.locator('#provider').selectOption('deepseek');
   await dlg.locator('#api-key').fill(KEY);
-  await dlg.getByRole('button', { name: 'Simpan Pengaturan' }).click();
+  await dlg.getByRole('button', { name: 'Hubungkan' }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 30_000 });
   await expect(page.locator(promptBox)).toBeVisible();
 });

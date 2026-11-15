@@ -196,10 +196,11 @@ test('S1 site opens: 200, assets load, no fatal console error', async () => {
 test('S2 onboarding: DeepSeek key via Settings persists across reload', async () => {
   await page.getByRole('button', { name: 'I understand' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('AI Provider Configuration');
+  await expect(dialog).toContainText('Connect your AI');
+  await dialog.getByRole('button', { name: /^(Change|Ubah)$/ }).click();
   await dialog.locator('#provider').selectOption('deepseek');
   await dialog.locator('#api-key').fill(KEY);
-  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+  await dialog.getByRole('button', { name: 'Connect' }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   const state = () =>
     page.evaluate(() => {
@@ -382,13 +383,16 @@ test('S7 wrong key gives a plain-language error and no crash', async ({ browser 
   await p.goto('/');
   await p.getByRole('button', { name: 'I understand' }).click();
   const dialog = p.getByRole('dialog');
+  // Test connection lives in Settings > AI, not in the first-run wizard.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await p.getByRole('button', { name: 'Open settings' }).click();
   await dialog.locator('#provider').selectOption('deepseek');
   await dialog.locator('#api-key').fill('sk-00000000000000000000000000000000');
   await dialog.getByRole('button', { name: 'Test connection' }).click();
   const status = dialog.getByRole('status');
   await expect(status).toBeVisible({ timeout: 30_000 });
   console.log('S7 test-connection message:', await status.innerText());
-  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await p.waitForTimeout(5000);
   console.log('S7 after save, dialog open:', await dialog.count(), '|', (await dialog.count()) ? (await dialog.innerText()).match(/The key was not saved[^\n]*/)?.[0] : '');
   await shot(p, 's7-bad-key-settings');

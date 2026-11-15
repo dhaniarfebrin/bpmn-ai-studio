@@ -39,7 +39,7 @@ test('saving OpenAI settings defaults to gpt-6-luna and hides non-chat models', 
   await page.getByRole('button', { name: 'Open settings' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#api-key').fill('test-key');
-  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
 
   const select = page.locator('#model-float');
@@ -83,7 +83,7 @@ test('saving a DeepSeek key that /models rejects does not store it', async ({ pa
 
   const dialog = page.getByRole('dialog');
   await dialog.locator('#api-key').fill('bad-key');
-  await dialog.getByRole('button', { name: 'Save Configuration' }).click();
+  await dialog.getByRole('button', { name: 'Connect' }).click();
 
   await expect(dialog.getByText('The key was not saved.')).toBeVisible();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state);

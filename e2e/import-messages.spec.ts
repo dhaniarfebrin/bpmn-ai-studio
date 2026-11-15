@@ -37,6 +37,7 @@ for (const { file, says } of blockedFiles) {
 test('the same refusal reads in Indonesian, with the file named', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Open settings' }).click();
+  await page.getByRole('tab', { name: 'General' }).click();
   await page.getByLabel('Language / Bahasa').selectOption('id');
   await page.keyboard.press('Escape');
   await page.setInputFiles('input[type=file]', c8('properties-provider'));

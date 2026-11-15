@@ -1,11 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
-  useBpmnModeler: () => ({ importBpmnFile: vi.fn() }),
-}));
-
-import { getTemplate } from '@/features/chat/templates';
 import { t } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { clearDiagnostics, getDiagnostics } from '@/lib/diagnostics';
@@ -13,12 +8,10 @@ import type { ProviderId } from '@/lib/providers';
 import type { Locale } from '@/i18n';
 import { SettingsModal } from './SettingsModal';
 
-const templateButton = () => screen.queryByRole('button', { name: t('settings.startFromTemplate') });
-
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  useAppStore.setState({ locale: 'en', isConfigured: false, richGraph: null, rememberKey: true, apiKey: '' });
+  useAppStore.setState({ locale: 'en', provider: 'deepseek', isConfigured: false, richGraph: null, rememberKey: true, apiKey: '' });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,33 +20,73 @@ afterEach(() => {
   clearDiagnostics();
 });
 
-describe('SettingsModal "Use a template"', () => {
-  it('shows next to "Explore sample" without a key and without a diagram', () => {
-    render(<SettingsModal open onOpenChange={() => {}} onExploreSample={() => {}} />);
-    expect(screen.getByRole('button', { name: t('settings.exploreSample') })).toBeDefined();
-    expect(templateButton()).not.toBeNull();
+describe('SettingsModal tabs', () => {
+  const tab = (name: string) => screen.getByRole('tab', { name });
+
+  it('opens on the AI tab with the key form, provider and remember key, and no language', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    expect(screen.getByRole('dialog').textContent).toContain(t('settings.title'));
+    expect(tab(t('settings.tab.ai')).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByLabelText(t('settings.apiKeyLabel'))).toBeDefined();
+    expect(screen.getByLabelText(t('settings.provider'))).toBeDefined();
+    expect(screen.getByRole('checkbox', { name: t('settings.rememberKey') })).toBeDefined();
+    expect(screen.getByRole('button', { name: t('settings.testConnection') })).toBeDefined();
+    expect(screen.queryByLabelText(t('settings.language'))).toBeNull();
+    expect(screen.queryByRole('button', { name: t('settings.exploreSample') })).toBeNull();
   });
 
-  it('suppresses the setup dialog and closes it, like "Explore sample" does', () => {
+  it('General holds the language and the import note, and switching applies immediately', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    fireEvent.click(tab(t('settings.tab.general')));
+    expect(tab(t('settings.tab.general')).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByLabelText(t('settings.apiKeyLabel'))).toBeNull();
+    expect(screen.getByText(t('settings.importSupported'))).toBeDefined();
+    fireEvent.change(screen.getByLabelText(t('settings.language')), { target: { value: 'id' } });
+    expect(useAppStore.getState().locale).toBe('id');
+  });
+
+  it('keeps a typed key when switching tabs and back', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    fireEvent.change(screen.getByLabelText(t('settings.apiKeyLabel')), { target: { value: 'sk-typed' } });
+    fireEvent.click(tab(t('settings.tab.general')));
+    fireEvent.click(tab(t('settings.tab.ai')));
+    expect((screen.getByLabelText(t('settings.apiKeyLabel')) as HTMLInputElement).value).toBe('sk-typed');
+  });
+
+  it('shows the model tip only for a provider other than DeepSeek', () => {
+    useAppStore.setState({ provider: 'openai' });
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    expect(screen.getByText(t('settings.modelTip'))).toBeDefined();
+    cleanup();
+    useAppStore.setState({ provider: 'deepseek' });
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    expect(screen.queryByText(t('settings.modelTip'))).toBeNull();
+  });
+
+  it('lists the steps to get a key one per line, in both languages', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    const steps = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(steps()).toEqual([
+      'Sign up at platform.deepseek.com.',
+      'Top up a small prepaid balance.',
+      'Create an API key and paste it here.',
+    ]);
+    cleanup();
+    useAppStore.setState({ locale: 'id' });
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    expect(steps()).toHaveLength(3);
+    expect(steps()[0]).toMatch(/^Daftar di platform\.deepseek\.com/);
+  });
+
+  it('saves on Enter in the key field', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: [{ id: 'deepseek-flash' }] })));
     const onOpenChange = vi.fn();
-    const onExploreSample = vi.fn();
-    render(<SettingsModal open onOpenChange={onOpenChange} onExploreSample={onExploreSample} />);
-    fireEvent.click(templateButton() as HTMLElement);
-    expect(onExploreSample).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it('is hidden when a diagram exists, because the empty canvas is not showing', () => {
-    useAppStore.setState({ richGraph: getTemplate('leave-request', 'en') });
-    render(<SettingsModal open onOpenChange={() => {}} onExploreSample={() => {}} />);
-    expect(screen.getByRole('button', { name: t('settings.exploreSample') })).toBeDefined();
-    expect(templateButton()).toBeNull();
-  });
-
-  it('is hidden once a key is configured', () => {
-    useAppStore.setState({ isConfigured: true });
-    render(<SettingsModal open onOpenChange={() => {}} onExploreSample={() => {}} />);
-    expect(templateButton()).toBeNull();
+    render(<SettingsModal open onOpenChange={onOpenChange} />);
+    const input = screen.getByLabelText(t('settings.apiKeyLabel'));
+    fireEvent.change(input, { target: { value: 'sk-test' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(useAppStore.getState().apiKey).toBe('sk-test');
   });
 });
 
