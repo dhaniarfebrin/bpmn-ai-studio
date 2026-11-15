@@ -140,4 +140,4 @@ Tech: React 19, Tailwind, Radix, Zustand, bpmn-js 18, dmn-js 18, Vercel AI SDK 6
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). (c) Dhaniar Febrin.

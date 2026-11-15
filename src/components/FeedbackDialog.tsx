@@ -13,6 +13,7 @@ import { copyText, getDiagnostics } from '@/lib/diagnostics';
 import { buildFeedbackSummary } from '@/lib/feedbackSummary';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
+import { versionLabel } from '@/lib/appInfo';
 
 type FeedbackDialogProps = {
   open: boolean;
@@ -40,6 +41,7 @@ export function FeedbackDialog({ open, onOpenChange, formUrl }: FeedbackDialogPr
             locale,
             provider,
             userAgent: navigator.userAgent,
+            appVersion: versionLabel(),
           })
         : '',
     [open, message, includeDiagram, graph, locale, provider],

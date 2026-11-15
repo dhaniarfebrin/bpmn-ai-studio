@@ -14,6 +14,7 @@ export interface FeedbackInput {
   locale: string;
   provider: string;
   userAgent: string;
+  appVersion: string;
 }
 
 /** Provider keys must never leave the browser, even if one slipped into a diagnostic. */
@@ -41,7 +42,7 @@ export function buildFeedbackSummary(input: FeedbackInput): string {
   }
 
   lines.push('', '--- Environment ---');
-  lines.push(`locale: ${input.locale}`, `provider: ${input.provider}`, `browser: ${input.userAgent}`);
+  lines.push(`version: ${input.appVersion}`, `locale: ${input.locale}`, `provider: ${input.provider}`, `browser: ${input.userAgent}`);
 
   if (input.includeDiagram && input.graph) {
     let json: string;

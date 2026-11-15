@@ -35,6 +35,14 @@ describe('SettingsModal tabs', () => {
     expect(screen.queryByRole('button', { name: t('settings.exploreSample') })).toBeNull();
   });
 
+  it('General shows the build version and the creator', () => {
+    render(<SettingsModal open onOpenChange={() => {}} />);
+    fireEvent.click(tab(t('settings.tab.general')));
+    const about = screen.getByTestId('settings-about').textContent ?? '';
+    expect(about).toContain('Dhaniar Febrin');
+    expect(about).toMatch(/Version \d+\.\d+\.\d+ \(/);
+  });
+
   it('General holds the language and the import note, and switching applies immediately', () => {
     render(<SettingsModal open onOpenChange={() => {}} />);
     fireEvent.click(tab(t('settings.tab.general')));

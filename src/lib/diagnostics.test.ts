@@ -23,6 +23,7 @@ describe('diagnostics', () => {
     expect(entries[1].message).toBe('Prompt failed');
 
     const text = formatDiagnostics();
+    expect(text).toMatch(/^version: \d+\.\d+\.\d+/);
     expect(text).toContain('WARN Layout fallback');
     expect(text).toContain('  edge-through-shape');
     expect(text).toContain('ERROR Prompt failed');

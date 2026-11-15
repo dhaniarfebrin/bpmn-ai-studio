@@ -1,3 +1,5 @@
+import { versionLabel } from './appInfo';
+
 const STORAGE_KEY = 'bpmn-studio.diagnostics.v1';
 const MAX_ENTRIES = 50;
 
@@ -83,12 +85,11 @@ export function clearDiagnostics(): void {
 
 export function formatDiagnostics(): string {
   if (entries.length === 0) return 'No diagnostics recorded.';
-  return entries
-    .map((entry) => {
-      const line = `${entry.at} ${entry.level.toUpperCase()} ${entry.message}`;
-      return entry.detail ? `${line}\n  ${entry.detail}` : line;
-    })
-    .join('\n');
+  const lines = entries.map((entry) => {
+    const line = `${entry.at} ${entry.level.toUpperCase()} ${entry.message}`;
+    return entry.detail ? `${line}\n  ${entry.detail}` : line;
+  });
+  return [`version: ${versionLabel()}`, ...lines].join('\n');
 }
 
 export function copyDiagnostics(): Promise<boolean> {

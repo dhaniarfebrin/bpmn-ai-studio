@@ -89,6 +89,7 @@ describe('CloudControl', () => {
     const status = screen.getByTestId('cloud-status');
     expect(status.textContent).toContain('Synced');
     expect(status.getAttribute('title')).toBe('Signed in as ana@example.com');
+    fireEvent.click(screen.getByTestId('cloud-account'));
     fireEvent.click(screen.getByTestId('cloud-sign-out'));
     expect(f.auth.signOut).toHaveBeenCalledTimes(1);
   });

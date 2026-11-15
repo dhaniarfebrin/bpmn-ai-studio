@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
+import { APP_INFO } from '@/lib/appInfo';
+import { AboutLink } from '@/features/about/AboutLink';
 import type { AuthProvider } from '@/lib/cloud/authClient';
 
 /** The page a signed-out visitor sees when the cloud is on. Minimal in phase 1: name, pitch, sign-in, language. */
@@ -38,6 +40,9 @@ export function Landing({ auth }: { auth: AuthProvider }) {
       <Button variant="ghost" size="sm" onClick={() => setLocale(locale === 'en' ? 'id' : 'en')} data-testid="landing-language">
         {t('home.language')}
       </Button>
+      <footer className="text-xs text-slate-500">
+        {t('about.madeBy', { author: APP_INFO.author })} · <AboutLink />
+      </footer>
     </main>
   );
 }

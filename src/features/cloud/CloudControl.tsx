@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import { useT } from '@/i18n';
 import { getCloud } from './cloudRuntime';
+import { AccountMenu } from './AccountMenu';
 import { ConflictDialog } from './ConflictDialog';
 import { ShareDialog } from './ShareDialog';
 import { SyncNotices } from './SyncNotices';
@@ -89,16 +90,7 @@ export function CloudControl() {
         <Icon className={`${ICON} ${status.phase === 'syncing' ? 'animate-spin' : ''}`} />
         <span className="hidden lg:inline">{label}</span>
       </button>
-      <button
-        type="button"
-        onClick={() => void cloud.auth.signOut()}
-        className="fl-btn icon"
-        title={t('cloud.signOut')}
-        aria-label={t('cloud.signOut')}
-        data-testid="cloud-sign-out"
-      >
-        <LogOut className={ICON} />
-      </button>
+      <AccountMenu email={status.user.email ?? null} onSignOut={() => void cloud.auth.signOut()} />
       <SyncNotices />
       <ConflictDialog
         conflict={conflictKey !== null && conflictKey !== hiddenKey ? conflict : null}

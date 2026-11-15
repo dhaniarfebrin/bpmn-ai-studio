@@ -2,6 +2,8 @@
   "name": "bpmn-ai-studio",
   "private": true,
   "version": "0.20.0",
+  "author": "Dhaniar Febrin",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

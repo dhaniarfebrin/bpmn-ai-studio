@@ -8,6 +8,8 @@ import { useDiagramActions } from './useDiagramActions';
 import { createDiagram, setActiveDiagramId } from '@/lib/workspace';
 import { openDiagram } from '@/lib/route';
 import { useT } from '@/i18n';
+import { APP_INFO } from '@/lib/appInfo';
+import { AboutLink } from '@/features/about/AboutLink';
 
 /** The signed-in start page: the user's diagrams as cards. Opening one loads the workspace on `/d/<id>`. */
 export function Home() {
@@ -125,6 +127,9 @@ export function Home() {
         ))}
       </ul>
       <SyncNotices />
+      <footer className="text-xs text-slate-500">
+        {t('about.madeBy', { author: APP_INFO.author })} · <AboutLink />
+      </footer>
     </main>
   );
 }

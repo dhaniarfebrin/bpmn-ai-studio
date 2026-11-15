@@ -14,6 +14,8 @@ import { AiHowToKey, AiKeyField, AiKeyNotices, AiProviderFields } from '@/compon
 import { useAiKeyForm } from '@/components/useAiKeyForm';
 import { useAppStore } from '@/store/useAppStore';
 import { useT, type Locale } from '@/i18n';
+import { APP_INFO, versionLabel } from '@/lib/appInfo';
+import { AboutLink } from '@/features/about/AboutLink';
 
 type SettingsTab = 'general' | 'ai';
 
@@ -90,6 +92,12 @@ function SettingsBody({ onOpenChange }: { onOpenChange: (open: boolean) => void 
               </summary>
               <p className="mt-1 leading-relaxed">{t('settings.importSupportedBody')}</p>
             </details>
+            <div className="border-t border-slate-200 pt-3 text-xs text-slate-500" data-testid="settings-about">
+              <p>
+                {APP_INFO.name} {t('about.version', { version: versionLabel() })}
+              </p>
+              <p>{t('about.madeBy', { author: APP_INFO.author })} · <AboutLink /></p>
+            </div>
           </>
         ) : (
           <>

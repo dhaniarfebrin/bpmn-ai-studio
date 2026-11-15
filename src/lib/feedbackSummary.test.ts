@@ -22,6 +22,7 @@ const base: FeedbackInput = {
   locale: 'id',
   provider: 'deepseek',
   userAgent: 'TestBrowser/1.0',
+  appVersion: '1.2.3 (abc1234)',
 };
 
 describe('buildFeedbackSummary', () => {
@@ -36,6 +37,10 @@ describe('buildFeedbackSummary', () => {
     expect(text).toContain('The diagram was empty');
     expect(text).toContain('provider: deepseek');
     expect(text).not.toContain('Approve salary raise');
+  });
+
+  it('puts the build version in the environment block', () => {
+    expect(buildFeedbackSummary(base)).toContain('version: 1.2.3 (abc1234)');
   });
 
   it('includes the stripped diagram when asked', () => {
