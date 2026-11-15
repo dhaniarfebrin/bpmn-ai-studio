@@ -1,4 +1,4 @@
-import { sharedTokenFromPath } from '../features/cloud/sharedPath';
+import { sharedTokenFromPath } from './cloud/sharedPath';
 
 export type Route =
   | { kind: 'landing' }

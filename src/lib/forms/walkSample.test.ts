@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { field, form } from '@/lib/forms/testUtils';
+import { field, form } from './testUtils';
 import { validateValue } from './fieldRules';
 import { sampleValue, sampleValues } from './walkSample';
 

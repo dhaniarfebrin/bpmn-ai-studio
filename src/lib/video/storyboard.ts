@@ -1,4 +1,4 @@
-import { sampleValues } from '@/features/forms/walkSample';
+import { sampleValues } from '@/lib/forms/walkSample';
 import { readLink } from '../dmn/decisionLink';
 import { graphTarget } from '../graphTarget';
 import { ruleScene, type DecisionView } from './decisionScene';

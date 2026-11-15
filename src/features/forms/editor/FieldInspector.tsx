@@ -17,7 +17,7 @@ import {
   type RuleKey,
 } from '@/lib/forms/formSpec';
 import type { FormIssue, FormIssueCode } from '@/lib/forms/formValidate';
-import { validateValue } from '../fieldRules';
+import { validateValue } from '@/lib/forms/fieldRules';
 import { errorText } from '../formHelpers';
 import { Popover } from '../Popover';
 import { CommitInput } from './CommitInput';

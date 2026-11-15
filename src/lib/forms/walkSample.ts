@@ -1,5 +1,5 @@
-import type { FormValue, FormValues } from '@/lib/forms/formConditions';
-import type { Field, FormSpec } from '@/lib/forms/formSpec';
+import type { FormValue, FormValues } from './formConditions';
+import type { Field, FormSpec } from './formSpec';
 import { resolveDateBound } from './fieldRules';
 
 /**

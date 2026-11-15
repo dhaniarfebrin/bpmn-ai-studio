@@ -41,8 +41,6 @@ export default defineConfig([
   {
     // TODO(code-standards): known violations; the list only shrinks (docs/code-standards.md)
     files: [
-      'src/lib/route.ts', // TODO(code-standards)
-      'src/lib/video/storyboard.ts', // TODO(code-standards)
       'src/lib/servedBy.ts', // TODO(code-standards)
       'src/lib/forms/formTransport.ts', // TODO(code-standards)
       'src/lib/engineTarget.ts', // TODO(code-standards)

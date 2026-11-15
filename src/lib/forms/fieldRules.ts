@@ -1,5 +1,5 @@
-import type { Field, FieldRules } from '@/lib/forms/formSpec';
-import { isFilled, type FormValue } from '@/lib/forms/formConditions';
+import type { Field, FieldRules } from './formSpec';
+import { isFilled, type FormValue } from './formConditions';
 
 /** What each regex preset accepts. The model only picks a preset name; the pattern is written here. */
 export const PRESET_PATTERNS: Record<NonNullable<FieldRules['preset']>, RegExp> = {

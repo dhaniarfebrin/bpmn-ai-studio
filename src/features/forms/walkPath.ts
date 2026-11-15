@@ -13,7 +13,7 @@ import {
   pickBranch,
   type GraphIndex,
 } from '@/lib/video/trace';
-import { sampleValues } from './walkSample';
+import { sampleValues } from '@/lib/forms/walkSample';
 
 /**
  * The walkthrough as data: the steps of the process in flow order for the values entered so far. Pure; the UI only

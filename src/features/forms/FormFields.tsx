@@ -15,7 +15,7 @@ import type { Cond, Field } from '@/lib/forms/formSpec';
 import { isFilled, type FormValue } from '@/lib/forms/formConditions';
 import { t, useT } from '@/i18n';
 import type { MessageKey } from '@/i18n';
-import { resolveDateBound, type FieldError } from './fieldRules';
+import { resolveDateBound, type FieldError } from '@/lib/forms/fieldRules';
 import { errorText, type ReviewMark } from './formHelpers';
 
 /** `card`: a still picture of the field (overview, review, ghost). `live`: a field the viewer can fill. */

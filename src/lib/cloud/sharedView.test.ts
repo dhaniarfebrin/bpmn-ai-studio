@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient, type SharedResult } from './apiClient';
 import { loadSharedView } from './sharedView';
 import { corpusGraph } from '../testing/layoutCorpus';
-import { sharedTokenFromPath } from '../../features/cloud/sharedPath';
+import { sharedTokenFromPath } from './sharedPath';
 
 const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAA';
 const api = (res: SharedResult | Error) => ({

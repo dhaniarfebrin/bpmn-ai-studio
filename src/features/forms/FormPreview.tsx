@@ -12,7 +12,7 @@ import {
   fieldSpan,
   type ReviewMark,
 } from './formHelpers';
-import { validateValue, type FieldError } from './fieldRules';
+import { validateValue, type FieldError } from '@/lib/forms/fieldRules';
 
 const isInput = (f: Field) =>
   f.kind !== 'section' && f.kind !== 'divider' && f.kind !== 'info' && f.kind !== 'display';

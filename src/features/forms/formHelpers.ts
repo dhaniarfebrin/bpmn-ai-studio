@@ -4,7 +4,7 @@ import type { FormIssue } from '@/lib/forms/formValidate';
 import type { MergeResult } from '@/lib/forms/formMerge';
 import { t } from '@/i18n';
 import type { MessageKey } from '@/i18n';
-import type { FieldError } from './fieldRules';
+import type { FieldError } from '@/lib/forms/fieldRules';
 
 /** Review marks: where a field stands in an AI draft that waits for Apply. */
 export type ReviewMark = 'new' | 'changed' | 'yours' | 'removed';
