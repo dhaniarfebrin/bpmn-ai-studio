@@ -17,7 +17,7 @@ import { validateGraphSemantics } from '@/lib/semanticValidate';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { appendEditEntry } from '@/lib/richGraphStorage';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { releaseHeldEngineLossy } from '@/lib/engineLossy';
+import { releaseHeldEngineLossy } from '@/store/engineLossyReport';
 import { collapseRepeats, friendlyIssue, friendlyNormalizeWarning } from '@/lib/friendlyMessages';
 import {
   clearCanvasDraft,

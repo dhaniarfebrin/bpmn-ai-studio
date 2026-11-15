@@ -1,4 +1,3 @@
-import { useAppStore } from '@/store/useAppStore';
 import { t } from '../i18n';
 import type { ExecutionTarget } from './bpmnModdle';
 import { withElementNames } from './friendlyMessages';
@@ -39,10 +38,10 @@ export function splitSkipped(skipped: readonly string[]): { engine: string[]; ot
   return { engine, other };
 }
 
-/** Adds items to the list the user sees, with element names for ids. Nothing for a plain-BPMN diagram. */
-export function reportEngineLossy(items: readonly string[], graph: RichGraph | null): void {
-  if (items.length === 0 || !graph || graphTarget(graph) === 'none') return;
-  useAppStore.getState().addEngineLossy(items.map((item) => withElementNames(item, graph)));
+/** The items for the list the user sees, with element names for ids. Empty for a plain-BPMN diagram. */
+export function lossyToReport(items: readonly string[], graph: RichGraph | null): string[] {
+  if (items.length === 0 || !graph || graphTarget(graph) === 'none') return [];
+  return items.map((item) => withElementNames(item, graph));
 }
 
 // What an edit dropped while merging engine data back. It is only reported once the edit is on
@@ -57,8 +56,9 @@ export const discardHeldEngineLossy = (): void => {
   held = [];
 };
 
-export function releaseHeldEngineLossy(graph: RichGraph | null): void {
+/** Takes the held items out; the caller reports them once the edit is on the canvas. */
+export function takeHeldEngineLossy(): string[] {
   const items = held;
   held = [];
-  reportEngineLossy(items, graph);
+  return items;
 }

@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store/useAppStore';
 import { graphToXml } from '@/lib/graphToXml';
 import { decorate } from '@/lib/bpmnDecorate';
-import { reportEngineLossy } from '@/lib/engineLossy';
+import { reportEngineLossy } from '@/store/engineLossyReport';
 import { validateBpmnXml } from '@/lib/bpmnValidate';
 import type { ModdleLike } from '@/lib/bpmnValidate';
 import { autoLayoutXml } from '@/lib/autoLayout';

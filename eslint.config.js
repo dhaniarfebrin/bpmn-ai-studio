@@ -42,7 +42,6 @@ export default defineConfig([
     // TODO(code-standards): known violations; the list only shrinks (docs/code-standards.md)
     files: [
       'src/lib/servedBy.ts', // TODO(code-standards)
-      'src/lib/engineLossy.ts', // TODO(code-standards)
       'src/lib/cloud/reloadGuard.ts', // TODO(code-standards)
       'src/lib/resetDiagramStorage.ts', // TODO(code-standards)
       'src/lib/llmTransport.ts', // TODO(code-standards)

@@ -14,7 +14,8 @@ import {
 import { BpmnImportError, importBpmnXml, type BpmnImportResult } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
-import { LOSSY_ITEMS_SHOWN, reportEngineLossy, splitSkipped } from '@/lib/engineLossy';
+import { LOSSY_ITEMS_SHOWN, splitSkipped } from '@/lib/engineLossy';
+import { reportEngineLossy } from '@/store/engineLossyReport';
 import { collapseRepeats, friendlyImportEntry } from '@/lib/friendlyMessages';
 import { clearCanvasDraft, markProgrammaticCanvasXml, runProgrammaticRender } from '@/lib/canvasDraftStorage';
 import { fillPlaceholders } from '@/lib/enginePlaceholders';

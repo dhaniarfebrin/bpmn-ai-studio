@@ -5,10 +5,9 @@ import {
   discardHeldEngineLossy,
   holdEngineLossy,
   lossySummary,
-  releaseHeldEngineLossy,
-  reportEngineLossy,
   splitSkipped,
 } from './engineLossy';
+import { releaseHeldEngineLossy, reportEngineLossy } from '@/store/engineLossyReport';
 import type { RichGraph } from './richGraphSchema';
 
 const graph = (target?: RichGraph['target']): RichGraph => ({
