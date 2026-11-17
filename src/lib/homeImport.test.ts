@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import partial from '../../e2e/fixtures/partial-unsupported.bpmn?raw';
 import valid from '../../e2e/fixtures/coverage-valid.bpmn?raw';
+import c7 from '../../e2e/fixtures/engine-lint-c7.bpmn?raw';
+import c8 from '../../e2e/fixtures/engine-lint-c8.bpmn?raw';
 import dmn from './fixtures/dmn/c7.dmn?raw';
 import { embedDecisions } from './dmn/dmnEmbed';
 import { importFileToDiagram } from './homeImport';
@@ -14,6 +16,14 @@ describe('importFileToDiagram', () => {
     const added = listDiagrams().find((d) => d.name === 'Order flow')!;
     expect(added).toBeTruthy();
     expect(buildSyncPayload(added.id)?.richGraph).toBeTruthy();
+  });
+
+  it('keeps the engine a file was written for (Camunda 7, Camunda 8, none)', async () => {
+    const targetOf = (name: string) => (buildSyncPayload(listDiagrams().find((d) => d.name === name)!.id)?.richGraph as { target?: string }).target;
+    await importFileToDiagram('seven.bpmn', c7);
+    await importFileToDiagram('eight.bpmn', c8);
+    await importFileToDiagram('plain.bpmn', valid);
+    expect([targetOf('seven'), targetOf('eight'), targetOf('plain')]).toEqual(['c7', 'c8', undefined]);
   });
 
   it('keeps the decisions embedded in the file', async () => {
