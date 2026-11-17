@@ -17,6 +17,9 @@ import (
 	"bpmnaistudio/api/internal/store"
 )
 
+// firebaseJWKSURL is the signing-key set of Firebase Authentication ID tokens, used when AUTH_JWKS_URL is unset.
+const firebaseJWKSURL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
+
 func main() {
 	if err := run(); err != nil {
 		slog.Error("fatal", "err", err)
@@ -44,8 +47,8 @@ func run() error {
 	if cfg.Audience, err = required("AUTH_AUDIENCE"); err != nil {
 		return err
 	}
-	if cfg.JWKSURL, err = required("AUTH_JWKS_URL"); err != nil {
-		return err
+	if cfg.JWKSURL = os.Getenv("AUTH_JWKS_URL"); cfg.JWKSURL == "" {
+		cfg.JWKSURL = firebaseJWKSURL
 	}
 	port := os.Getenv("PORT")
 	if port == "" {

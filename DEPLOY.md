@@ -39,6 +39,40 @@ git checkout main
 
 With the cloud layer on, the app has the paths `/` (landing), `/app` (Home) and `/d/<id>` (workspace), besides `/s/<token>`. Pages must answer all of them with `index.html`; it does so for any unknown path by default, so add no `_redirects` rule that breaks this.
 
+### Cloud layer (sign-in, sync, share links)
+
+Optional. The app shows no cloud UI until all four build variables below are set (`src/lib/cloud/config.ts`). Design and decisions: [docs/CLOUD-ARCHITECTURE.md](docs/CLOUD-ARCHITECTURE.md). Order: database, API, Firebase, then the Pages variables.
+
+**1. Database (Postgres, planned on Neon).** Create a project and copy its connection string; it becomes `DATABASE_URL`. The API creates its tables itself: it runs the embedded migrations (`api/db/migrations`) every time it starts.
+
+**2. API (Go, container, planned on Cloud Run).** The image is built from `api/Dockerfile` and listens on `PORT` (default 8080; Cloud Run sets it). Environment:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | required: the Postgres connection string |
+| `AUTH_ISSUER` | required: `https://securetoken.google.com/<firebase-project-id>` |
+| `AUTH_AUDIENCE` | required: `<firebase-project-id>` |
+| `AUTH_JWKS_URL` | optional: defaults to the Firebase ID-token keys |
+| `CORS_ORIGIN` | the app origin, e.g. `https://bpmn-ai-studio.pages.dev`; empty disables CORS, so the browser cannot call the API |
+| `TRUSTED_PROXY_HOPS` | number of proxies in front of the API (Cloud Run: at least 1). With 0 every caller counts as the proxy's address and shares one rate limit on `/v1/shares/...`. Check on the deployed service which `X-Forwarded-For` entry is the real client before settling on a number |
+
+Keep `DATABASE_URL` in a secret store, never in the image or the repo. After deploy, `GET <api-url>/v1/healthz` must answer 200. An example, not yet run for this project: `gcloud run deploy <service> --source api --region <region> --allow-unauthenticated` (the API checks the token itself, so the service must accept unauthenticated calls) plus the variables above.
+
+**3. Firebase Authentication.** In the Firebase project enable the **Google** sign-in provider, and add the Pages domain (and any custom domain) under **Authentication → Settings → Authorized domains**. Sign-in uses a popup, so `public/_headers` allows `https://apis.google.com` as a script source and the Firebase auth domain as a frame (`frame-src`). That domain is written there as `bpmn-ai-studio-7c269.firebaseapp.com`: if the project uses another auth domain, change `frame-src` to match, or sign-in is blocked by the CSP.
+
+**4. Pages variables (Production, build time).**
+
+| Variable | Value |
+|---|---|
+| `VITE_API_URL` | the API's public URL, without a trailing slash |
+| `VITE_FIREBASE_API_KEY` | the Firebase web API key (public by design; it identifies the project, it is not a secret) |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `<project>.firebaseapp.com` |
+| `VITE_FIREBASE_PROJECT_ID` | `<firebase-project-id>` |
+
+Retry the latest deployment after setting them. Smoke test on the live URL in a private window: the landing shows, **Sign in** (Google popup) signs in, an edit shows **Synced**, and a second browser signed in as the same user lists the diagram in Home. The `connect-src 'self' https:` rule already lets the browser reach the API.
+
+Not decided or verified yet: the region, the free-tier limits of Cloud Run and Neon, and who owns the Google billing account that Cloud Run needs (docs/CLOUD-ARCHITECTURE.md, section 8).
+
 ### Link previews
 
 `index.html` carries Open Graph and Twitter card tags, so a shared link shows a title, description and `public/og-image.jpg` (1200×630, under 300 KB for WhatsApp) in WhatsApp, Telegram, Slack and X. The tags use the absolute URL `https://bpmn-ai-studio.pages.dev/`; change `og:url`, `og:image` and `twitter:image` if the project gets another name or a custom domain. Messengers cache previews: to refresh one, use Telegram's @WebpageBot or append a query such as `?v=2` to the link.
