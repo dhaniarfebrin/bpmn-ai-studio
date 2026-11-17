@@ -3,6 +3,7 @@ import type { ExecutionTarget } from '../bpmnModdle';
 import { recordDiagnostic } from '../diagnostics';
 import { scrubReply } from '../disclosure';
 import { collectStream, retryTurns, type StreamProgress } from '../llmTransport';
+import { newStudioMessageId } from '../studio/messageId';
 import { flat } from '../promptText';
 import type { UIMessage } from '../providers';
 import { extractJson } from '../richGraphParse';
@@ -246,7 +247,9 @@ function throwIfAborted(signal: AbortSignal | undefined) {
  * is usable or applies, and with the provider's error when the call fails.
  */
 export async function changeDecisions(input: DmnChangeInput): Promise<DmnChangeResult> {
-  const { target, signal, studioMessageId } = input;
+  const { target, signal } = input;
+  // One id for the call and its retry when the caller gave none.
+  const studioMessageId = input.studioMessageId ?? newStudioMessageId();
   const hasFile = Boolean(input.xml?.trim());
   const load = async (): Promise<DmnElement> => {
     if (!hasFile) return emptyDefinitions(target, input.name?.trim() || 'Decisions');

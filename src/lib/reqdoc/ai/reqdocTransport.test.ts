@@ -260,4 +260,14 @@ describe('generateNarrative', () => {
     expect(collectStream).not.toHaveBeenCalled();
     expect(res).toMatchObject({ sections: [], failed: [] });
   });
+
+  it('sends one message id per request, shared by its schema retry', async () => {
+    collectStream.mockResolvedValueOnce(reply('not json')).mockResolvedValueOnce(reply(GOOD));
+    await generateNarrative(richLeaveInput(), { template: 'prd', lang: 'en' });
+    await generateNarrative(richLeaveInput(), { template: 'prd', lang: 'en' }).catch(() => undefined);
+    const id = (n: number) => callAt(n)[3].studioMessageId;
+    expect(id(0)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(id(1)).toBe(id(0));
+    expect(id(2)).not.toBe(id(0));
+  });
 });

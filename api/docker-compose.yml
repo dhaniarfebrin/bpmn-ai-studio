@@ -26,6 +26,7 @@ services:
       AUTH_JWKS_URL: ${AUTH_JWKS_URL:-https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       AI_MONTHLY_BUDGET_USD: ${AI_MONTHLY_BUDGET_USD:-30}
+      AI_USER_DAILY_BUDGET_USD: ${AI_USER_DAILY_BUDGET_USD:-0.50}
       AI_ENABLED: ${AI_ENABLED:-true}
     ports:
       - "127.0.0.1:8080:8080"

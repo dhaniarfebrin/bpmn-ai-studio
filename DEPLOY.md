@@ -55,6 +55,7 @@ Optional. The app shows no cloud UI until all four build variables below are set
 | `AUTH_JWKS_URL` | optional: defaults to the Firebase ID-token keys |
 | `CORS_ORIGIN` | the app origin, e.g. `https://bpmn-ai-studio.pages.dev`; empty disables CORS, so the browser cannot call the API |
 | `DEEPSEEK_API_KEY` | optional, a secret (Secret Manager): the app's own DeepSeek key for Studio AI. Without it `/v1/ai/*` answers `503 ai_unavailable` and users bring their own key |
+| `AI_USER_DAILY_BUDGET_USD` | optional, default 0.50 (unmeasured proposal): per-account cost ceiling for the Asia/Jakarta day; at it the account gets `429 quota_exceeded`. The per-user in-flight cap (3) is kept per replica, so with `--max-instances 2` the effective cap is up to 6 |
 | `AI_MONTHLY_BUDGET_USD` | optional, default 30: the global kill switch; at this month's cost Studio answers `503 budget_exhausted` |
 | `AI_ENABLED` | optional, default on; `false` switches Studio off at once |
 | `TRUSTED_PROXY_HOPS` | number of proxies in front of the API (Cloud Run: at least 1). With 0 every caller counts as the proxy's address and shares one rate limit on `/v1/shares/...`. Check on the deployed service which `X-Forwarded-For` entry is the real client before settling on a number |

@@ -71,6 +71,12 @@ func run() error {
 		}
 	}
 
+	if v := os.Getenv("AI_USER_DAILY_BUDGET_USD"); v != "" {
+		if aiCfg.UserDailyBudgetUSD, err = strconv.ParseFloat(v, 64); err != nil || aiCfg.UserDailyBudgetUSD < 0 {
+			return errors.New("AI_USER_DAILY_BUDGET_USD must be a non-negative number")
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

@@ -23,6 +23,7 @@ type memStore struct {
 	calls    map[string]int
 	messages int
 	month    int64
+	dayCost  int64
 	recorded []int64
 	usages   []Usage
 }
@@ -35,9 +36,12 @@ func (m *memStore) MonthCostMicro(context.Context, time.Time) (int64, error) {
 	return m.month, nil
 }
 
-func (m *memStore) Claim(_ context.Context, userID, id string, _ time.Time, limit, callCap int) (Claim, error) {
+func (m *memStore) Claim(_ context.Context, userID, id string, _ time.Time, limit, callCap int, ceiling int64) (Claim, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if ceiling > 0 && m.dayCost >= ceiling {
+		return Claim{}, ErrCostCeiling
+	}
 	if n, ok := m.calls[id]; ok {
 		if n >= callCap {
 			return Claim{}, ErrCallCap
@@ -520,5 +524,33 @@ func TestCostMicroRoundsUp(t *testing.T) {
 	}
 	if got := costMicro(Usage{InputTokens: 1_000_000, OutputTokens: 1_000_000}); got != 1_500_000 {
 		t.Fatalf("1M+1M = %d", got)
+	}
+}
+
+func TestAccountOverDailyCeilingIsRefusedBeforeUpstream(t *testing.T) {
+	up := newUpstream(t, sseHandler)
+	st := newMem()
+	st.dayCost = 500_000 // the default ceiling, 0.50 USD
+	srv := setup(t, up, st, nil)
+	srv.Start()
+	defer srv.Close()
+	resp, body := post(t, srv, msg(1), chatBody)
+	if resp.StatusCode != 429 || !strings.Contains(body, "quota_exceeded") {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+	if len(up.bodies) != 0 || st.messages != 0 {
+		t.Fatal("a refused call reached the provider or took a message")
+	}
+}
+
+func TestBodyOver256KBIsRefused(t *testing.T) {
+	up := newUpstream(t, sseHandler)
+	srv := setup(t, up, newMem(), nil)
+	srv.Start()
+	defer srv.Close()
+	big := `{"stream":true,"messages":[{"role":"user","content":"` + strings.Repeat("a", 257<<10) + `"}]}`
+	resp, body := post(t, srv, msg(1), big)
+	if resp.StatusCode != 413 || !strings.Contains(body, "body_too_large") {
+		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 }

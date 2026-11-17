@@ -60,8 +60,9 @@ paths:
         stream and `stream_options.include_usage`; of the rest only messages, temperature, top_p,
         frequency_penalty, presence_penalty, stop, seed and response_format are forwarded. Only streaming is served
         (`stream` must be true, else 400 `stream_required`, no quota taken). A call whose provider request fails
-        before any byte is sent is refunded (the message or call is not counted). Body
-        up to 512 KB. `X-Studio-Message` is the client-made id of one chat message: a new id takes 1 of 20 messages
+        before any byte is sent is refunded (the message or call is not counted; a created message is only
+        deleted while its calls is 1). Body
+        up to 256 KB. `X-Studio-Message` is the client-made id of one chat message: a new id takes 1 of 20 messages
         per account and Asia/Jakarta day; later calls with the same id are free up to 12 calls. Errors carry a code in
         `error`. Prompts and replies are never stored or logged.
       security:
@@ -94,7 +95,7 @@ paths:
         "413":
           description: "error: body_too_large"
         "429":
-          description: "error: quota_exceeded (20 messages used today), message_call_cap (12 calls) or too_many_requests (3 in flight)"
+          description: "error: quota_exceeded (20 messages used today, or the account cost today reached AI_USER_DAILY_BUDGET_USD), message_call_cap (12 calls) or too_many_requests (3 in flight per replica)"
         "502":
           description: "error: upstream_error (the provider failed; its body is not forwarded)"
         "503":

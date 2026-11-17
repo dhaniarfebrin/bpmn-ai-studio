@@ -2,6 +2,7 @@ import { t } from '../../i18n';
 import { recordDiagnostic } from '../diagnostics';
 import { scrubReply } from '../disclosure';
 import { collectStream, retryTurns, type StreamProgress } from '../llmTransport';
+import { newStudioMessageId } from '../studio/messageId';
 import { flat } from '../promptText';
 import type { UIMessage } from '../providers';
 import { extractJson } from '../richGraphParse';
@@ -361,7 +362,9 @@ function throwIfAborted(signal: AbortSignal | undefined) {
  * no reply is usable or applies, and with the provider's error when the call fails.
  */
 export async function changeForms(input: FormEditInput): Promise<FormChangeResult> {
-  const { signal, studioMessageId } = input;
+  const { signal } = input;
+  // One id for the call and its retry when the caller gave none.
+  const studioMessageId = input.studioMessageId ?? newStudioMessageId();
   for (const target of input.targets) {
     if (target.form && !FormSpecSchema.safeParse(target.form).success) {
       throw new FormChangeError('input', 'The stored forms could not be read.');

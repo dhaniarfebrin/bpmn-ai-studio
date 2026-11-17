@@ -3,6 +3,7 @@ import { oneLine } from '../forms/formContext';
 import { collectStream, retryTurns } from '../llmTransport';
 import type { UIMessage } from '../providers';
 import { servedBy } from '../servedBy';
+import { newStudioMessageId } from '../studio/messageId';
 import { narrationPayload, NARRATION_SYSTEM_PROMPT, parseNarration } from './narration';
 import type { Scenario } from './types';
 
@@ -27,8 +28,11 @@ export async function narrateScenario(
 ): Promise<Record<string, string>> {
   const payload = narrationPayload(scenario, request.lang, request.laneName);
   const messages: UIMessage[] = [{ role: 'user', content: payload.text }];
+  // One id per narration line, shared by its retry.
+  const studioMessageId = newStudioMessageId();
   const first = await collectStream(messages, NARRATION_SYSTEM_PROMPT, request.model, {
     signal: request.signal,
+    studioMessageId,
     json: true,
   });
   const read = first.finishReason === 'length' ? null : parseNarration(first.text, payload.ids);
@@ -40,7 +44,7 @@ export async function narrateScenario(
     [...messages, ...retryTurns(first.text, RETRY_HINT)],
     NARRATION_SYSTEM_PROMPT,
     request.model,
-    { signal: request.signal, json: true }
+    { signal: request.signal, studioMessageId, json: true }
   );
   const retried =
     second.finishReason === 'length' ? null : parseNarration(second.text, payload.ids);

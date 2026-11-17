@@ -3,6 +3,7 @@ import { oneLine } from '../../forms/formContext';
 import { collectStream, retryTurns } from '../../llmTransport';
 import type { UIMessage } from '../../providers';
 import { servedBy } from '../../servedBy';
+import { newStudioMessageId } from '../../studio/messageId';
 import { digestHash, type ReqDocInput } from '../digest';
 import type { DocLang, DocTemplate, SectionId } from '../model';
 import {
@@ -94,8 +95,11 @@ export async function generateNarrative(
 
   const diagnostics: AiDiagnostic[] = [];
   const messages: UIMessage[] = [{ role: 'user', content: payload.text }];
+  // One id per request, shared by its schema retry.
+  const studioMessageId = newStudioMessageId();
   const first = await collectStream(messages, REQDOC_SYSTEM_PROMPT, request.model, {
     signal: request.signal,
+    studioMessageId,
     json: true,
     onText: (text) => request.onProgress?.(text.length),
   });
@@ -110,7 +114,7 @@ export async function generateNarrative(
       [...messages, ...retryTurns(first.text, outcome.why)],
       REQDOC_SYSTEM_PROMPT,
       request.model,
-      { signal: request.signal, onText: (text) => request.onProgress?.(text.length) }
+      { signal: request.signal, studioMessageId, onText: (text) => request.onProgress?.(text.length) }
     );
     const retried = read(second.text, second.finishReason === 'length', payload);
     if (retried.usable) outcome = retried;

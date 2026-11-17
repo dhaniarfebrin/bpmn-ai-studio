@@ -3,6 +3,7 @@ import { recordDiagnostic } from '../diagnostics';
 import { MAX_TOKENS } from '../llmLimits';
 import { getAdapter } from '../providers';
 import { servedBy } from '../servedBy';
+import { newStudioMessageId } from '../studio/messageId';
 import type { ProviderId, UIMessage } from '../providers';
 import type { RichGraph } from '../richGraphSchema';
 import { checkForms, fixAiForms, type KnownField } from './formConsistency';
@@ -262,9 +263,11 @@ export async function generateForms(
     };
 
     try {
+      // One id for the call and its schema retry when the caller gave none.
+      const studioMessageId = opts.studioMessageId ?? newStudioMessageId();
       const first = await collectStream(messages, FORMS_SYSTEM_PROMPT, opts.model, {
         signal: opts.signal,
-        studioMessageId: opts.studioMessageId,
+        studioMessageId,
         json: true,
         onText,
       });
@@ -291,7 +294,7 @@ export async function generateForms(
           [...messages, ...retryTurns(first.text, `${RETRY_HINT} Problem: ${why}`)],
           FORMS_SYSTEM_PROMPT,
           opts.model,
-          { signal: opts.signal, studioMessageId: opts.studioMessageId, onText }
+          { signal: opts.signal, studioMessageId, onText }
         );
         const secondTruncated = second.finishReason === 'length';
         const retried = secondTruncated ? undefined : readReply(second.text, idSet);

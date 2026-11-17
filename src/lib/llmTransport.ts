@@ -311,9 +311,11 @@ async function generateRichGraph(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: TransportOpts,
+  callOpts?: TransportOpts,
   base?: RichGraphType,
 ): Promise<RichGraphType> {
+  // One id for the call and its truncation and schema retries: they are the same message.
+  const opts = { ...callOpts, studioMessageId: callOpts?.studioMessageId ?? newStudioMessageId() };
   // Native JSON mode for the graph and its truncation retry. The schema retry runs in plain text:
   // if JSON mode returned empty or unparseable content, asking for it again would repeat the failure.
   const jsonOpts = { ...opts, json: true };
@@ -499,7 +501,7 @@ export async function isConcreteRequest(
       [{ role: 'user', content: `${tail}[REQUEST]\n${prompt}` }],
       RICH_GRAPH_CONCRETE_PROMPT,
       customModel,
-      { signal: opts?.signal, json: true },
+      { ...opts, json: true },
     );
     const parsed = JSON.parse(extractJson(text)) as { concrete?: unknown };
     return parsed.concrete !== false;

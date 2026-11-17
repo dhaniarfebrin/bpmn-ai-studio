@@ -22,14 +22,16 @@ const (
 	// Model is the only model the proxy serves; the client's choice is overwritten.
 	Model = "deepseek-flash"
 
-	DefaultLimit       = 20
-	DefaultCallCap     = 12
-	DefaultBaseURL     = "https://api.deepseek.com/v1"
-	maxBodyBytes       = 512 << 10
-	maxOutputTokens    = 8192
-	maxInFlightPerUser = 3
-	callTimeout        = 5 * time.Minute
-	writeIdleDeadline  = 30 * time.Second
+	DefaultLimit   = 20
+	DefaultCallCap = 12
+	// DefaultUserDailyBudgetUSD is an unmeasured proposal; revisit after the first real usage numbers.
+	DefaultUserDailyBudgetUSD = 0.50
+	DefaultBaseURL            = "https://api.deepseek.com/v1"
+	maxBodyBytes              = 256 << 10
+	maxOutputTokens           = 8192
+	maxInFlightPerUser        = 3
+	callTimeout               = 5 * time.Minute
+	writeIdleDeadline         = 30 * time.Second
 )
 
 // MessageHeader carries the client-made id of the chat message a call belongs to.
@@ -46,10 +48,13 @@ type Config struct {
 	Enabled bool
 	// MonthlyBudgetUSD stops all calls once the month's cost reaches it.
 	MonthlyBudgetUSD float64
-	Limit            int
-	CallCap          int
-	Client           *http.Client
-	Now              func() time.Time
+	// UserDailyBudgetUSD is the per-account cost ceiling for one day (Asia/Jakarta); at or over it
+	// the account gets 429 quota_exceeded. Zero takes the default.
+	UserDailyBudgetUSD float64
+	Limit              int
+	CallCap            int
+	Client             *http.Client
+	Now                func() time.Time
 }
 
 // Handler serves POST /v1/ai/chat/completions and GET /v1/ai/quota for a verified user.
@@ -69,6 +74,9 @@ func New(cfg Config, store Store) *Handler {
 	}
 	if cfg.CallCap <= 0 {
 		cfg.CallCap = DefaultCallCap
+	}
+	if cfg.UserDailyBudgetUSD <= 0 {
+		cfg.UserDailyBudgetUSD = DefaultUserDailyBudgetUSD
 	}
 	if cfg.Client == nil {
 		cfg.Client = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 60 * time.Second}}
@@ -168,9 +176,9 @@ func (h *Handler) Chat(w http.ResponseWriter, r *http.Request, userID, reqID str
 	}
 	defer h.release(userID)
 
-	claim, err := h.store.Claim(r.Context(), userID, messageID, now, h.cfg.Limit, h.cfg.CallCap)
+	claim, err := h.store.Claim(r.Context(), userID, messageID, now, h.cfg.Limit, h.cfg.CallCap, int64(h.cfg.UserDailyBudgetUSD*1e6))
 	switch {
-	case errors.Is(err, ErrQuota):
+	case errors.Is(err, ErrQuota), errors.Is(err, ErrCostCeiling):
 		writeError(w, http.StatusTooManyRequests, "quota_exceeded")
 		return
 	case errors.Is(err, ErrCallCap):
