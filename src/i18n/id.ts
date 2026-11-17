@@ -35,7 +35,7 @@ export const id: Record<keyof typeof en, string> = {
   'onboarding.cloudData':
     'Jika Anda masuk dengan Google, diagram Anda (bukan chat, pengaturan, atau API key) disimpan di server kami agar tersinkron antar perangkat. Siapa pun yang memegang link berbagi yang Anda buat dapat melihat diagram itu sampai link dicabut.',
   'onboarding.providerData':
-    'Perintah dan isi diagram dikirim ke penyedia AI yang Anda pilih (DeepSeek, OpenAI, Anthropic, Google, atau router yang Anda atur sendiri).',
+    'Perintah dan isi diagram dikirim ke penyedia AI yang Anda pilih (DeepSeek, OpenAI, Anthropic, Google, atau router yang Anda atur sendiri). Dengan Studio AI (setelah masuk, tanpa key) data itu lewat server kami menuju DeepSeek; dengan key sendiri data langsung ke penyedia Anda.',
   'onboarding.apiKey':
     'API key Anda disimpan di browser ini dan hanya dikirim ke penyedia tersebut.',
   'onboarding.noRevoke':
@@ -230,6 +230,9 @@ export const id: Record<keyof typeof en, string> = {
   'chat.copyDiagnostics': 'Salin diagnostik',
   'chat.model': 'Model',
   'chat.defaultModel': 'Bawaan: {model}',
+  'chat.studioLeft': '{remaining} dari {limit} pesan AI tersisa hari ini',
+  'chat.studioLeftTitle': 'Pesan Studio AI yang tersisa hari ini. Hitungan diatur ulang tengah malam WIB.',
+  'chat.useOwnKey': 'Pakai kunci sendiri',
   'chat.usageTitle': 'Token yang dipakai permintaan terakhir',
   'chat.undoTitle': 'Batalkan perubahan AI terakhir ({n} tersimpan)',
   'chat.undoAria': 'Batalkan perubahan AI terakhir, {n} tersimpan',
@@ -314,6 +317,12 @@ export const id: Record<keyof typeof en, string> = {
   'errors.noPrevious': 'Tidak ada diagram sebelumnya untuk dipulihkan.',
   'errors.restoreFailed': 'Gagal memulihkan diagram sebelumnya: {message}',
   'errors.redoFailed': 'Gagal mengulangi: {message}',
+  'errors.studio.quota_exceeded':
+    'Batas harian tercapai: pesan gratis Studio AI hari ini sudah habis. Batas diatur ulang tengah malam (waktu Jakarta). Tambahkan API key AI Anda sendiri untuk lanjut sekarang.',
+  'errors.studio.message_call_cap':
+    'Pesan ini butuh lebih banyak panggilan AI daripada yang diizinkan Studio untuk satu pesan. Coba permintaan yang lebih kecil, atau tambahkan API key AI Anda sendiri.',
+  'errors.studio.budget_exhausted':
+    'Studio AI dijeda untuk bulan ini. Tambahkan API key AI Anda sendiri untuk lanjut.',
   'errors.keyRequired': 'API key wajib diisi. Atur dulu di Pengaturan.',
   'errors.idle': 'Penyedia AI tidak merespons selama 60 detik. Silakan coba lagi.',
   'errors.maxTime':
@@ -1456,7 +1465,7 @@ export const id: Record<keyof typeof en, string> = {
   'video.ai': 'Narasi AI',
   'video.ai.needsKey': 'Tambahkan kunci AI di Pengaturan untuk memakai narasi.',
   'video.ai.busy': 'Asisten sedang sibuk. Coba lagi sebentar lagi.',
-  'video.ai.privacy': 'Langkah skenario, nama, dan contoh isi formulir dikirim ke penyedia AI Anda. Tidak ada yang lain keluar dari browser.',
+  'video.ai.privacy': 'Langkah skenario, nama, dan contoh isi formulir dikirim ke penyedia AI Anda (lewat server kami bila memakai Studio AI). Tidak ada yang lain keluar dari browser.',
   'video.cost': 'Perkiraan biaya',
   'video.cost.off': '0 token, perenderan berjalan di browser Anda',
   'video.cost.ai': '~{input} token masukan + ~{output} token keluaran dalam {calls} panggilan',
@@ -1758,7 +1767,7 @@ export const id: Record<keyof typeof en, string> = {
   'landing.audience.tech.body': 'Edit BPMN langsung, atur properti, cek untuk Camunda 7 atau 8, ekspor BPMN, form, dan DMN.',
   'landing.trust.title': 'Pekerjaan Anda tetap milik Anda',
   'landing.trust.1': 'Diagram Anda hanya disinkronkan saat Anda masuk. Chat, pengaturan, dan kunci API tidak pernah disinkronkan.',
-  'landing.trust.2': 'AI memakai kunci dari penyedia Anda sendiri. Prompt Anda dikirim ke penyedia itu, tidak lewat server kami.',
+  'landing.trust.2': 'Studio AI tanpa kunci: prompt dan isi diagram lewat server kami menuju DeepSeek. Dengan kunci penyedia sendiri, data langsung ke penyedia itu.',
   'landing.trust.3': 'Tautan bagikan hanya bisa dibaca dan bisa Anda cabut.',
   'landing.faq.title': 'Pertanyaan',
   'landing.faq.1.q': 'Apa itu BPMN?',
@@ -1766,9 +1775,9 @@ export const id: Record<keyof typeof en, string> = {
   'landing.faq.2.q': 'Apakah saya perlu paham BPMN?',
   'landing.faq.2.a': 'Tidak. Ceritakan proses dengan kata-kata Anda sendiri lalu perbaiki hasilnya lewat chat. Kalau sudah paham BPMN, Anda bisa mengedit diagramnya langsung.',
   'landing.faq.3.q': 'AI apa yang dipakai, dan biayanya?',
-  'landing.faq.3.a': 'Anda menghubungkan kunci API sendiri (DeepSeek jadi pilihan awal, penyedia lain juga bisa). Penyedia menagih pemakaian Anda.',
+  'landing.faq.3.a': 'Setelah masuk, Anda bisa chat dengan Studio AI (DeepSeek, ada batas pesan harian, tanpa kunci). Atau hubungkan kunci API sendiri dan penyedia menagih pemakaian Anda.',
   'landing.faq.4.q': 'Di mana data saya disimpan?',
-  'landing.faq.4.a': 'Diagram disimpan di browser Anda dan, saat Anda masuk, disinkronkan ke akun Anda. Chat, pengaturan, dan kunci API tetap di perangkat Anda.',
+  'landing.faq.4.a': 'Diagram disimpan di browser Anda dan, saat Anda masuk, disinkronkan ke akun Anda. Chat, pengaturan, dan kunci API tetap di perangkat Anda. Prompt AI hanya lewat server kami bila Anda memakai Studio AI.',
   'landing.faq.5.q': 'Bisakah saya membagikan diagram?',
   'landing.faq.5.a': 'Bisa. Buat tautan baca-saja; siapa pun yang punya tautan dapat melihatnya tanpa masuk. Anda bisa mencabutnya.',
   'landing.faq.6.q': 'Apa yang bisa diekspor?',
@@ -1834,7 +1843,7 @@ export const id: Record<keyof typeof en, string> = {
   'setup.signingIn': 'Selesaikan proses masuk di jendela Google...',
   'setup.signedIn.title': 'Anda sudah masuk',
   'setup.signedIn.body': 'Masuk sebagai {email}. Diagram Anda kini tersinkron di semua perangkat.',
-  'setup.signedIn.next': 'Satu langkah lagi: chat AI butuh API key Anda sendiri.',
+  'setup.signedIn.next': 'Studio AI siap dipakai tanpa key. Anda bisa menambah key sendiri kapan saja.',
   'setup.signedIn.addKey': 'Tambah API key',
   'setup.signedIn.later': 'Nanti saja',
   'cloud.status.syncing': 'Menyinkronkan...',

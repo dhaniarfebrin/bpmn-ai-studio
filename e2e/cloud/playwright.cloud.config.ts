@@ -9,6 +9,7 @@ const root = path.resolve(import.meta.dirname, '../..'); // webServer commands r
 const port = Number(process.env.E2E_CLOUD_PORT || 5373);
 const noCloudPort = Number(process.env.E2E_NOCLOUD_PORT || 5374);
 const apiPort = Number(process.env.MOCK_CLOUD_PORT || 8788);
+const llmPort = Number(process.env.MOCK_LLM_PORT || 4321);
 
 const build = (outDir: string, serve: number) =>
   `bunx vite build --outDir dist-e2e/${outDir} --emptyOutDir && bunx vite preview --outDir dist-e2e/${outDir} --port ${serve} --strictPort`;
@@ -49,8 +50,17 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
+      // The model behind the mock cloud's /v1/ai (managed AI).
+      command: 'node e2e/mock-llm-server.mjs',
+      env: { MOCK_LLM_PORT: String(llmPort) },
+      cwd: root,
+      url: `http://127.0.0.1:${llmPort}/health`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
       command: 'node e2e/mock-cloud-server.mjs',
-      env: { MOCK_CLOUD_PORT: String(apiPort) },
+      env: { MOCK_CLOUD_PORT: String(apiPort), MOCK_LLM_PORT: String(llmPort) },
       cwd: root,
       url: `http://127.0.0.1:${apiPort}/v1/healthz`,
       reuseExistingServer: false,

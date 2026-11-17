@@ -43,6 +43,7 @@ function context(controller = new AbortController()): SubmitContext {
   return {
     modeler: {} as BpmnModeler,
     signal: controller.signal,
+    studioMessageId: 'msg-test',
     model: 'test-model',
     onProgress: () => {},
     holdStatus: () => {},
@@ -77,6 +78,7 @@ describe('chatGenerateForms', () => {
       lang: 'en',
       request: 'buatkan form untuk semua',
       signal: controller.signal,
+      studioMessageId: 'msg-test',
       ownBusy: false,
     });
     expect(result).toEqual({ kind: 'applied' });

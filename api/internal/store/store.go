@@ -44,6 +44,9 @@ func Open(ctx context.Context, url string) (*Store, error) {
 
 func (s *Store) Close() { s.pool.Close() }
 
+// Pool exposes the connection pool to packages that own their own queries (internal/ai).
+func (s *Store) Pool() *pgxpool.Pool { return s.pool }
+
 // Migrate applies embedded migrations not yet recorded in schema_migrations.
 func (s *Store) Migrate(ctx context.Context) error {
 	conn, err := s.pool.Acquire(ctx)

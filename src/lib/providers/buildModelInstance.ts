@@ -1,4 +1,5 @@
 import type { ProviderId } from './types';
+import { createStudioFetch, getStudioSource } from '../studio/studioFetch';
 
 // DeepSeek V4 thinks by default (https://api-docs.deepseek.com/guides/thinking_mode). The AI SDK has no
 // pass-through for this body field, so the request is rewritten here. Both models run non-thinking: the JSON graph
@@ -16,6 +17,7 @@ export async function buildModelInstance(
   apiKey: string,
   modelToUse: string,
   routerBaseUrl?: string,
+  studioMessageId?: string,
 ) {
   if (provider === 'openai') {
     const { createOpenAI } = await import('@ai-sdk/openai');
@@ -31,6 +33,17 @@ export async function buildModelInstance(
   if (provider === 'gemini') {
     const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
     return createGoogleGenerativeAI({ apiKey })(modelToUse);
+  }
+  if (provider === 'studio') {
+    const source = getStudioSource();
+    if (!source) throw new Error('Studio AI needs the cloud sign-in.');
+    const { createOpenAI } = await import('@ai-sdk/openai');
+    // The SDK insists on an apiKey; this is a placeholder, createStudioFetch swaps in the Firebase token.
+    return createOpenAI({
+      apiKey: 'studio',
+      baseURL: `${source.apiUrl}/v1/ai`,
+      fetch: createStudioFetch(source.getToken, undefined, studioMessageId),
+    }).chat(modelToUse);
   }
   if (provider === 'deepseek' || provider === 'router') {
     const { createOpenAI } = await import('@ai-sdk/openai');

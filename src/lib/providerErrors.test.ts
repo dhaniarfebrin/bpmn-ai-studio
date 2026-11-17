@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
-import { errorStatus, friendlyProviderError, isQuotaExhausted } from './providerErrors';
+import { errorStatus, friendlyProviderError, isQuotaExhausted, isStudioLimit, studioLimitCode } from './providerErrors';
 import { ModelFormatError } from './richGraphParse';
 
 const P = 'Acme';
@@ -147,5 +147,40 @@ describe('friendlyProviderError', () => {
   it('keeps an unknown error message but not the internal terms in it', () => {
     expect(friendlyProviderError(new Error('stripForEdit: invalid field laneId'), P)).toBe('the app: invalid field lane');
     expect(friendlyProviderError(new Error('Something odd'), P)).toBe('Something odd');
+  });
+});
+
+describe('Studio limit codes', () => {
+  const studioError = (statusCode: number, code: string) =>
+    Object.assign(new Error('raw'), { statusCode, responseBody: JSON.stringify({ error: code }) });
+
+  it.each([
+    [429, 'quota_exceeded'],
+    [429, 'message_call_cap'],
+    [503, 'budget_exhausted'],
+  ] as const)('reads %i %s from the response body and gives it a friendly text', (status, code) => {
+    const error = studioError(status, code);
+    expect(studioLimitCode(error)).toBe(code);
+    expect(isStudioLimit(error)).toBe(true);
+    expect(friendlyProviderError(error, 'Studio')).toBe(t(`errors.studio.${code}`));
+  });
+
+  it('reads the code from a nested cause message too', () => {
+    const error = new Error('wrapped', { cause: Object.assign(new Error('quota_exceeded'), { statusCode: 429 }) });
+    expect(errorStatus(error)).toBe(429);
+    expect(studioLimitCode(error)).toBe('quota_exceeded');
+  });
+
+  it('reads the code through the SDK retry wrapper (lastError)', () => {
+    const error = Object.assign(new Error('Failed after 3 attempts'), { lastError: studioError(429, 'quota_exceeded') });
+    expect(errorStatus(error)).toBe(429);
+    expect(studioLimitCode(error)).toBe('quota_exceeded');
+  });
+
+  it('ignores other 429 and 503 errors and other statuses', () => {
+    expect(isStudioLimit(withStatus(429))).toBe(false);
+    expect(isStudioLimit(withStatus(503))).toBe(false);
+    expect(isStudioLimit(studioError(500, 'quota_exceeded'))).toBe(false);
+    expect(friendlyProviderError(withStatus(429), P)).toBe(t('errors.rateLimited', { provider: P }));
   });
 });

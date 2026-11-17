@@ -1,8 +1,8 @@
-# Cloud architecture (slice 1, with slice 2 prepared)
+# Cloud architecture (slice 1 and slice 2)
 
 Status: agreed with the owner on 2026-11-14. Order and reasons: [FUTURE.md, Cloud phase](../FUTURE.md#cloud-phase-after-the-alpha-gate). The closed alpha (M1) opens after slice 1.
 
-Slice 1 is a data service: login, a diagram saved and opened on another device, and a read-only share link. Slice 2 is a managed AI mode. Nothing here changes the rule that the user's API key never reaches our server.
+Slice 1 is a data service: login, a diagram saved and opened on another device, and a read-only share link. Slice 2 is a managed AI mode ("Studio"): a signed-in user chats on the app's own DeepSeek key. A user's own API key still never reaches our server; with Studio, prompts and diagram content do pass through it.
 
 ## 1. System
 
@@ -34,7 +34,7 @@ Browser (SPA, Cloudflare Pages)            Go API (Cloud Run)            Postgre
 - `users(id, sub unique, email, created_at, deleted_at)`
 - `diagrams(id, user_id, client_id, name, rev, schema_version, doc jsonb, updated_at, deleted_at)`, unique on `(user_id, client_id)`
 - `shares(id, diagram_id, token_hash unique, created_at, expires_at, revoked_at)`; the token itself is never stored
-- Slice 2: `ai_usage(user_id, day, requests, tokens)`
+- Slice 2 (migration `0003_ai_usage.sql`): `ai_messages(user_id, message_id, day, calls, cost_micro, created_at)`, one row per chat message, and `ai_usage(user_id, day, messages, calls, input_tokens, cached_tokens, output_tokens, cost_micro)`, one row per account and day. Cost is in micro-USD, computed server side.
 - Every query is scoped by `user_id` from the token. Row Level Security as a second layer is not evaluated yet.
 
 ## 4. API (all under `/v1`, JWT unless noted)
@@ -49,7 +49,8 @@ Browser (SPA, Cloudflare Pages)            Go API (Cloud Run)            Postgre
 | `DELETE /diagrams/{clientId}` | tombstone |
 | `POST /diagrams/{clientId}/shares`, `DELETE /shares/{id}` | create or revoke a share link (optional expiry) |
 | `GET /shares/{token}` (no auth) | the shared document, read only |
-| Slice 2: `POST /ai/chat/completions`, `GET /ai/quota` | OpenAI-compatible streaming proxy to DeepSeek; quota |
+| `POST /ai/chat/completions` | OpenAI-compatible streaming proxy to DeepSeek. The client sends `X-Studio-Message: <uuid>` once per chat message. Errors: `400 bad_message_id`, `429 quota_exceeded` (over 20 messages today), `429 message_call_cap` (over 12 calls for one message), `429 too_many_requests` (3 calls in flight), `503 budget_exhausted` (month cost at the budget, or `AI_ENABLED=false`), `503 ai_unavailable` (no key configured) |
+| `GET /ai/quota` | `{limit, used, remaining}` for today; the UI counter reads it, never a client constant |
 
 The contract is an OpenAPI file in `api/`; the client validates responses at the boundary.
 
@@ -83,10 +84,13 @@ The contract is an OpenAPI file in `api/`; the client validates responses at the
 - `.agent-kit/bin/check.sh` has no Go rule yet; add it, plus a CI job for Go filtered by path.
 - **Deploy:** Pages from `release` as now; the API on Cloud Run, the database on Neon, secrets in Secret Manager. Region and free-tier numbers are unverified (Cloud Run needs a Google billing account).
 
-## 9. Slice 2 hooks
+## 9. Slice 2: managed AI (Studio)
 
-- A `/v1/ai/*` module streams OpenAI-compatible requests to DeepSeek. The client gets one more provider ("Studio") that follows the `router` adapter pattern (`src/lib/providers/router.ts`).
-- Quota per account from `ai_usage`, a global budget with a kill switch, and logs without prompt text. The DeepSeek key lives only in Secret Manager. The privacy dialog must say that prompts and diagram content pass through our server.
+- `api/internal/ai` streams OpenAI-compatible requests to DeepSeek and flushes per chunk (it extends the write deadline per chunk, because the server's 15 s `WriteTimeout` would cut a stream). The server pins the model (`deepseek-flash`), `thinking: disabled`, `max_tokens` up to 8192 and `stream_options.include_usage`; the body is limited to 512 KB. The request body is rebuilt from an allowlist (`messages`, `temperature`, `top_p`, `frequency_penalty`, `presence_penalty`, `stop`, `seed`, `response_format`); `n`, `tools`, `logit_bias` and the rest are dropped. Only streaming is served: a body with `stream` not true gets `400 stream_required` and takes no quota (the client only uses `streamText`).
+- The unit is a chat message, not a provider call: one message fans out into router, classifier, edit and repair calls. A new `X-Studio-Message` id takes 1 of 20 messages per account per day (the day is Asia/Jakarta); further calls with the same id are free up to 12. A feature call with no chat message (video narration) gets a fresh id and counts as one message. The claim locks the `users` row, like `store/diagrams.go`. Refund: when the provider call fails before any byte reached the client (transport error, timeout, non-2xx), the claim is undone in one transaction on a context that survives a client disconnect (a message this call created is deleted and the day count decremented; a repeat call gives back its call), so a retry with the same id works. A stream that already sent bytes and then breaks stays charged. Claiming a new message also deletes that account's `ai_messages` rows older than 7 days; `ai_usage` is the aggregate and stays.
+- Budget: the month's cost (from the usage chunk; an aborted stream without usage is charged an estimate, never 0) at `AI_MONTHLY_BUDGET_USD` (default 30), or `AI_ENABLED=false`, gives `503 budget_exhausted` for everyone. The DeepSeek key lives only in the env `DEEPSEEK_API_KEY` (Secret Manager). Logs hold request id, user id, message id, status, tokens and cost; never prompt text or the key. The budget check is read-then-admit, not atomic: the overshoot is bounded by in-flight cap (3) x users x cost per call, which is acceptable for $30.
+- Client: provider id `studio` (`src/lib/providers/studio.ts`), not in the BYOK picker, usable when the cloud is on. One custom `fetch` (`src/lib/studio/studioFetch.ts`) adds the Firebase token, the message id (`useChatLogic` creates one id per submission with `newStudioMessageId()` and every chat model call passes it as `studioMessageId`; `streamLLMResponse` hands it to the fetch, and a call without one gets a fresh id) and thinking off. `src/lib` may not import features, so `getCloud()` registers the API URL and token getter with `setStudioSource`. With the cloud on and no key the store defaults to Studio; the limit alert has a button that opens the own-key wizard.
+- Privacy copy says: with Studio AI, prompts and diagram content pass through our server; with your own key they go straight to your provider.
 
 ## 10. Tests
 

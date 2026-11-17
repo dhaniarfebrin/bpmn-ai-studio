@@ -10,12 +10,13 @@ import { useDmnStore } from '@/features/dmn/dmnStore';
 import { useAppStore } from '@/store/useAppStore';
 import { formatUsage } from '@/lib/usage';
 import { formatCost } from '@/lib/modelPricing';
+import { useStudioQuota } from '@/lib/studio/quota';
 import { useT } from '@/i18n';
 
 const SHORTCUT_LABEL =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
 
-export function ChatWindow() {
+export function ChatWindow({ onOpenConnect }: { onOpenConnect?: () => void } = {}) {
   const t = useT();
   const { state, actions } = useChatLogic();
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -65,6 +66,8 @@ export function ChatWindow() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+  const studioQuota = useStudioQuota();
+  const studioLeft = state.provider === 'studio' ? studioQuota : null;
   const usageLabel = formatUsage(useAppStore((store) => store.lastUsage));
   const sessionCost = useAppStore((store) => store.sessionCost);
   const sessionUnpriced = useAppStore((store) => store.sessionUnpriced);
@@ -162,6 +165,8 @@ export function ChatWindow() {
           onDismissError={() => actions.setError(null)}
           onDismissRenderError={handleDismissRenderError}
           onDismissBlocked={() => actions.setBlockedMessage(null)}
+          onOpenConnect={onOpenConnect}
+          studioLeft={studioLeft}
         />
       </AssistantSheet>
     </>

@@ -48,7 +48,8 @@ const PRICES: Partial<Record<ProviderId, Record<string, ModelPrice>>> = {
 
 /** Exact id, or a dated snapshot of it ("claude-sonnet-4-5-20250929"); never a sibling like "gpt-4.1-nano". */
 export function getModelPrice(provider: ProviderId, model: string): ModelPrice | null {
-  const table = PRICES[provider];
+  // Studio serves deepseek-flash, so it is priced from the deepseek table.
+  const table = PRICES[provider === 'studio' ? 'deepseek' : provider];
   if (!table) return null;
   if (Object.hasOwn(table, model)) return table[model];
   const key = Object.keys(table).find((id) => model.startsWith(`${id}-`) && /^\d/.test(model.slice(id.length + 1)));

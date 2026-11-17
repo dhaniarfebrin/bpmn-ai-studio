@@ -24,7 +24,7 @@ function json(res, status, body, headers = {}) {
   res.writeHead(status, {
     'content-type': 'application/json',
     'access-control-allow-origin': '*',
-    'access-control-allow-headers': 'authorization, content-type, if-match',
+    'access-control-allow-headers': 'authorization, content-type, if-match, x-studio-message',
     'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
     'access-control-expose-headers': 'etag',
     'cache-control': 'no-store',
@@ -54,6 +54,54 @@ function uidOf(req) {
 
 const ID = '[A-Za-z0-9._-]{1,128}';
 
+// Managed AI (api/internal/ai): the same quota rules in memory, the model answered by the mock LLM (e2e/mock-llm-server.mjs).
+const LLM = process.env.MOCK_LLM_URL || `http://127.0.0.1:${process.env.MOCK_LLM_PORT || 4321}`;
+const AI_LIMIT = 20;
+const AI_CALL_CAP = 12;
+/** uid -> { limit, messages: Map<messageId, calls> } */
+const aiUsers = new Map();
+const aiUser = (uid) => {
+  if (!aiUsers.has(uid)) aiUsers.set(uid, { limit: AI_LIMIT, messages: new Map() });
+  return aiUsers.get(uid);
+};
+const aiQuota = (u) => ({ limit: u.limit, used: u.messages.size, remaining: Math.max(0, u.limit - u.messages.size) });
+
+async function aiChat(req, res, uid) {
+  const u = aiUser(uid);
+  const id = req.headers['x-studio-message'];
+  if (typeof id !== 'string' || id.length < 8 || id.length > 64) return json(res, 400, { error: 'bad_message_id' });
+  const body = await readBody(req);
+  let asked = null;
+  try {
+    asked = JSON.parse(body);
+  } catch {
+    return json(res, 400, { error: 'bad_request' });
+  }
+  if (asked?.stream !== true) return json(res, 400, { error: 'stream_required' });
+  const calls = u.messages.get(id);
+  if (calls === undefined) {
+    if (u.messages.size >= u.limit) return json(res, 429, { error: 'quota_exceeded' });
+    u.messages.set(id, 1);
+  } else if (calls >= AI_CALL_CAP) {
+    return json(res, 429, { error: 'message_call_cap' });
+  } else {
+    u.messages.set(id, calls + 1);
+  }
+  const upstream = await fetch(`${LLM}/w99/v1/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  if (!upstream.ok) {
+    // Like the API: a failed provider call is refunded.
+    if (calls === undefined) u.messages.delete(id);
+    else u.messages.set(id, calls);
+    return json(res, 502, { error: 'upstream_error' });
+  }
+  res.writeHead(upstream.status, {
+    'content-type': upstream.headers.get('content-type') ?? 'text/event-stream',
+    'access-control-allow-origin': '*',
+    'cache-control': 'no-store',
+  });
+  res.end(Buffer.from(await upstream.arrayBuffer()));
+}
+
 const dropReply = new Set();
 
 async function handle(req, res) {
@@ -64,6 +112,7 @@ async function handle(req, res) {
     accounts.clear();
     shares.clear();
     dropReply.clear();
+    aiUsers.clear();
     return json(res, 200, { ok: true });
   }
   if (path === '/v1/healthz') return json(res, 200, { status: 'ok' });
@@ -86,6 +135,14 @@ async function handle(req, res) {
   const uid = uidOf(req);
   if (!uid) return json(res, 401, { error: 'unauthorized' }, { 'www-authenticate': 'Bearer' });
   const acc = account(uid);
+
+  // Test hook: lowers the daily message limit of this account so a spec reaches it quickly.
+  if (path === '/__ai-limit' && req.method === 'POST') {
+    aiUser(uid).limit = Number(url.searchParams.get('limit'));
+    return json(res, 200, { ok: true });
+  }
+  if (path === '/v1/ai/quota' && req.method === 'GET') return json(res, 200, aiQuota(aiUser(uid)));
+  if (path === '/v1/ai/chat/completions' && req.method === 'POST') return aiChat(req, res, uid);
 
   if (path === '/v1/me' && req.method === 'GET') {
     return json(res, 200, { id: uid, email: `${uid}@example.com`, created_at: new Date(0).toISOString() });

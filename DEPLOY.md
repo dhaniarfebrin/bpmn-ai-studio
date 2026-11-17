@@ -54,9 +54,12 @@ Optional. The app shows no cloud UI until all four build variables below are set
 | `AUTH_AUDIENCE` | required: `<firebase-project-id>` |
 | `AUTH_JWKS_URL` | optional: defaults to the Firebase ID-token keys |
 | `CORS_ORIGIN` | the app origin, e.g. `https://bpmn-ai-studio.pages.dev`; empty disables CORS, so the browser cannot call the API |
+| `DEEPSEEK_API_KEY` | optional, a secret (Secret Manager): the app's own DeepSeek key for Studio AI. Without it `/v1/ai/*` answers `503 ai_unavailable` and users bring their own key |
+| `AI_MONTHLY_BUDGET_USD` | optional, default 30: the global kill switch; at this month's cost Studio answers `503 budget_exhausted` |
+| `AI_ENABLED` | optional, default on; `false` switches Studio off at once |
 | `TRUSTED_PROXY_HOPS` | number of proxies in front of the API (Cloud Run: at least 1). With 0 every caller counts as the proxy's address and shares one rate limit on `/v1/shares/...`. Check on the deployed service which `X-Forwarded-For` entry is the real client before settling on a number |
 
-Keep `DATABASE_URL` in a secret store, never in the image or the repo. After deploy, `GET <api-url>/v1/healthz` must answer 200. An example, not yet run for this project: `gcloud run deploy <service> --source api --region <region> --allow-unauthenticated` (the API checks the token itself, so the service must accept unauthenticated calls) plus the variables above.
+Studio AI (the app's own key, 20 messages per account per day, Asia/Jakarta) is on when `DEEPSEEK_API_KEY` is set; see docs/CLOUD-ARCHITECTURE.md section 9. Prompts and diagram content pass through this API on their way to DeepSeek, so the privacy copy says so. Keep `DATABASE_URL` and `DEEPSEEK_API_KEY` in a secret store, never in the image or the repo. After deploy, `GET <api-url>/v1/healthz` must answer 200. An example, not yet run for this project: `gcloud run deploy <service> --source api --region <region> --allow-unauthenticated` (the API checks the token itself, so the service must accept unauthenticated calls) plus the variables above.
 
 **3. Firebase Authentication.** In the Firebase project enable the **Google** sign-in provider, and add the Pages domain (and any custom domain) under **Authentication → Settings → Authorized domains**. Sign-in uses a popup, so `public/_headers` allows `https://apis.google.com` as a script source and the Firebase auth domain as a frame (`frame-src`). That domain is written there as `bpmn-ai-studio-7c269.firebaseapp.com`: if the project uses another auth domain, change `frame-src` to match, or sign-in is blocked by the CSP.
 
@@ -109,7 +112,7 @@ Access is configured in the dashboard, not by `wrangler`. Do not claim the URL i
 
 ## Testers bring their own key
 
-There is no shared API key and no AI proxy. Each tester opens Settings and enters their own provider key. The key is stored in that browser's `localStorage`; prompts and diagram contents go directly to the selected AI provider. Use a limited-spend key for the beta.
+On a build without the cloud layer there is no shared API key and no AI proxy. Each tester opens Settings and enters their own provider key. The key is stored in that browser's `localStorage`; prompts and diagram contents go directly to the selected AI provider. Use a limited-spend key for the beta.
 
 DeepSeek is the live-tested path. The model list is fetched from the provider where possible; if fetching fails, the app falls back to built-in presets.
 

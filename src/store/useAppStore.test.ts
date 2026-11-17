@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { useAppStore } from './useAppStore';
 
@@ -428,5 +428,67 @@ describe('composer model', () => {
     expect(stored.state).not.toHaveProperty('composerModel');
     expect(stored.state).not.toHaveProperty('setComposerModel');
     useAppStore.getState().setComposerModel('');
+  });
+});
+
+describe('Studio AI (cloud on, no key)', () => {
+  const cloudEnv = () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.test');
+    vi.stubEnv('VITE_FIREBASE_API_KEY', 'k');
+    vi.stubEnv('VITE_FIREBASE_AUTH_DOMAIN', 'd.test');
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'p');
+  };
+  const cloudOffEnv = () => {
+    vi.stubEnv('VITE_API_URL', '');
+    vi.stubEnv('VITE_FIREBASE_API_KEY', '');
+  };
+  async function fresh(state?: Record<string, unknown>) {
+    localStorage.clear();
+    sessionStorage.clear();
+    if (state) localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state, version: 0 }));
+    vi.resetModules();
+    return (await import('./useAppStore')).useAppStore;
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is the default and counts as configured with no key', async () => {
+    cloudEnv();
+    const store = await fresh();
+    expect(store.getState()).toMatchObject({ provider: 'studio', isConfigured: true, apiKey: '' });
+  });
+
+  it('stays configured after a reload (the persisted merge does not unset it)', async () => {
+    cloudEnv();
+    const store = await fresh({ provider: 'studio', apiKey: '', isConfigured: true });
+    expect(store.getState()).toMatchObject({ provider: 'studio', isConfigured: true });
+  });
+
+  it('takes over from a provider whose key is gone, but not from one that has a key', async () => {
+    cloudEnv();
+    expect((await fresh({ provider: 'deepseek', apiKey: '', rememberKey: true })).getState()).toMatchObject({
+      provider: 'studio',
+      isConfigured: true,
+    });
+    const own = await fresh({ provider: 'deepseek', apiKey: 'sk-own', rememberKey: true, isConfigured: true });
+    expect(own.getState()).toMatchObject({ provider: 'deepseek', isConfigured: true });
+  });
+
+  it('removing the own key falls back to Studio; a saved key switches away from it', async () => {
+    cloudEnv();
+    const store = await fresh({ provider: 'deepseek', apiKey: 'sk-own', rememberKey: true, isConfigured: true });
+    store.getState().setApiKey('');
+    expect(store.getState()).toMatchObject({ provider: 'studio', isConfigured: true });
+    store.getState().setProvider('openai');
+    expect(store.getState().isConfigured).toBe(false);
+    store.getState().setApiKey('sk-new');
+    expect(store.getState()).toMatchObject({ provider: 'openai', isConfigured: true });
+  });
+
+  it('is not available with the cloud off: a saved studio provider moves to deepseek', async () => {
+    cloudOffEnv();
+    const store = await fresh({ provider: 'studio', apiKey: '', isConfigured: true });
+    expect(store.getState()).toMatchObject({ provider: 'deepseek', isConfigured: false });
+    const plain = await fresh();
+    expect(plain.getState()).toMatchObject({ provider: 'deepseek', isConfigured: false });
   });
 });

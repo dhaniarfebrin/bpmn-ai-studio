@@ -128,12 +128,70 @@ func TestCORS(t *testing.T) {
 	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "https://app.example" {
 		t.Fatalf("allow-origin = %q", got)
 	}
-	if got := resp.Header.Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type, If-Match" {
+	if got := resp.Header.Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type, If-Match, X-Studio-Message" {
 		t.Fatalf("allow-headers = %q", got)
 	}
 
 	off := newServer(t, fakeVerifier{}, fakeUsers{}, "")
 	if h := get(t, off.URL+"/v1/healthz", "").Header.Get("Access-Control-Allow-Origin"); h != "" {
 		t.Fatalf("CORS header set while disabled: %q", h)
+	}
+}
+
+type fakeAI struct{ users []string }
+
+func (f *fakeAI) Chat(w http.ResponseWriter, r *http.Request, userID, _ string) {
+	f.users = append(f.users, userID)
+	rc := http.NewResponseController(w)
+	if err := rc.SetWriteDeadline(time.Now().Add(time.Minute)); err != nil {
+		http.Error(w, "no deadline: "+err.Error(), 500)
+		return
+	}
+	if err := rc.Flush(); err != nil {
+		http.Error(w, "no flush: "+err.Error(), 500)
+		return
+	}
+}
+
+func (f *fakeAI) Quota(w http.ResponseWriter, _ *http.Request, _ string) { w.WriteHeader(200) }
+
+func TestAIRoutesNeedAuthAndReachTheStreamWriter(t *testing.T) {
+	ai := &fakeAI{}
+	srv := httptest.NewServer(NewHandler(fakeVerifier{}, fakeUsers{}, Config{AI: ai}))
+	t.Cleanup(srv.Close)
+
+	if resp := get(t, srv.URL+"/v1/ai/quota", ""); resp.StatusCode != 401 {
+		t.Fatalf("quota without token = %d", resp.StatusCode)
+	}
+	if resp := get(t, srv.URL+"/v1/ai/quota", "Bearer good"); resp.StatusCode != 200 {
+		t.Fatalf("quota = %d", resp.StatusCode)
+	}
+	post := func(authz string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/ai/chat/completions", nil)
+		if authz != "" {
+			req.Header.Set("Authorization", authz)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := post(""); got != 401 {
+		t.Fatalf("chat without token = %d", got)
+	}
+	if got := post("Bearer good"); got != 200 {
+		t.Fatalf("chat = %d (the access-log wrapper must pass Flush and SetWriteDeadline through)", got)
+	}
+	if len(ai.users) != 1 || ai.users[0] != "uid-1" {
+		t.Fatalf("users = %v", ai.users)
+	}
+}
+
+func TestAIRoutesAbsentWithoutHandler(t *testing.T) {
+	srv := newServer(t, fakeVerifier{}, fakeUsers{}, "")
+	if resp := get(t, srv.URL+"/v1/ai/quota", "Bearer good"); resp.StatusCode != 404 {
+		t.Fatalf("status = %d", resp.StatusCode)
 	}
 }

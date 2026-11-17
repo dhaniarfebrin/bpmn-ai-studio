@@ -81,6 +81,7 @@ export interface FormProgress {
 
 export interface FormGenOptions {
   signal?: AbortSignal;
+  studioMessageId?: string;
   /** The provider that serves the calls; the caller reads it from the store. */
   provider: ProviderId;
   /** Model id; the provider's default when absent. */
@@ -263,6 +264,7 @@ export async function generateForms(
     try {
       const first = await collectStream(messages, FORMS_SYSTEM_PROMPT, opts.model, {
         signal: opts.signal,
+        studioMessageId: opts.studioMessageId,
         json: true,
         onText,
       });
@@ -289,7 +291,7 @@ export async function generateForms(
           [...messages, ...retryTurns(first.text, `${RETRY_HINT} Problem: ${why}`)],
           FORMS_SYSTEM_PROMPT,
           opts.model,
-          { signal: opts.signal, onText }
+          { signal: opts.signal, studioMessageId: opts.studioMessageId, onText }
         );
         const secondTruncated = second.finishReason === 'length';
         const retried = secondTruncated ? undefined : readReply(second.text, idSet);

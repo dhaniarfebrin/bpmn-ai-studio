@@ -31,7 +31,7 @@ export function useAiKeyForm(onOpenChange: (open: boolean) => void) {
   const setRouterModels = useAppStore((state) => state.setRouterModels);
 
   const [apiKey, setApiKeyState] = useState('');
-  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider);
+  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider === 'studio' ? 'deepseek' : storedProvider);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [unverifiedNotice, setUnverifiedNotice] = useState<string | null>(null);

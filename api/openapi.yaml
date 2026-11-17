@@ -52,6 +52,72 @@ paths:
           description: Deleted
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/ai/chat/completions:
+    post:
+      summary: Managed AI (Studio provider), OpenAI-compatible chat completions on the app's DeepSeek key
+      description: |
+        The server pins `model` (deepseek-flash), `thinking: disabled`, `max_tokens` (at most 8192) and, for a
+        stream and `stream_options.include_usage`; of the rest only messages, temperature, top_p,
+        frequency_penalty, presence_penalty, stop, seed and response_format are forwarded. Only streaming is served
+        (`stream` must be true, else 400 `stream_required`, no quota taken). A call whose provider request fails
+        before any byte is sent is refunded (the message or call is not counted). Body
+        up to 512 KB. `X-Studio-Message` is the client-made id of one chat message: a new id takes 1 of 20 messages
+        per account and Asia/Jakarta day; later calls with the same id are free up to 12 calls. Errors carry a code in
+        `error`. Prompts and replies are never stored or logged.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-Studio-Message
+          in: header
+          required: true
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages, stream]
+              properties:
+                messages: { type: array, items: { type: object } }
+                stream: { type: boolean, enum: [true] }
+                response_format: { type: object }
+      responses:
+        "200":
+          description: An SSE stream of chunks
+          content:
+            text/event-stream: { schema: { type: string } }
+        "400":
+          description: "error: bad_request, bad_message_id or stream_required"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: "error: body_too_large"
+        "429":
+          description: "error: quota_exceeded (20 messages used today), message_call_cap (12 calls) or too_many_requests (3 in flight)"
+        "502":
+          description: "error: upstream_error (the provider failed; its body is not forwarded)"
+        "503":
+          description: "error: budget_exhausted (monthly budget reached or AI_ENABLED=false) or ai_unavailable (no key configured)"
+  /v1/ai/quota:
+    get:
+      summary: Messages used and left today (Asia/Jakarta day)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The counter
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [limit, used, remaining]
+                properties:
+                  limit: { type: integer }
+                  used: { type: integer }
+                  remaining: { type: integer }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /v1/diagrams:
     get:
       summary: List diagram metadata (no doc)

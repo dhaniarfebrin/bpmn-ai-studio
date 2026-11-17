@@ -3,6 +3,7 @@ import { createFirebaseAuth, type AuthProvider } from '@/lib/cloud/authClient';
 import { getCloudConfig } from '@/lib/cloud/config';
 import { useAppStore } from '@/store/useAppStore';
 import { canReloadPage } from '@/lib/cloud/reloadGuard';
+import { setStudioSource } from '@/lib/studio/studioFetch';
 import { createSyncEngine, type SyncEngine } from '@/lib/cloud/syncEngine';
 
 export interface CloudRuntime {
@@ -26,6 +27,7 @@ export function getCloud(): CloudRuntime | null {
   const e2eAuth = import.meta.env.MODE === 'e2e-cloud' ? (window as unknown as { __e2eCloudAuth?: AuthProvider }).__e2eCloudAuth : undefined;
   const auth = e2eAuth ?? createFirebaseAuth(config);
   const api = createApiClient(config.apiUrl, () => auth.getToken());
+  setStudioSource({ apiUrl: config.apiUrl, getToken: () => auth.getToken() });
   // A pull replaced or deleted the diagram this page shows: reload to show the stored one, unless that could lose input (the banner then lets the user choose).
   const engine = createSyncEngine({ api, auth, onPageDiagramChanged: () => window.location.reload(), canReload: () => canReloadPage(useAppStore.getState().assistantBusy) });
   runtime = { engine, auth, api };

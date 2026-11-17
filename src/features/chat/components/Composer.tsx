@@ -50,6 +50,10 @@ interface ComposerProps {
   onDismissError: () => void;
   onDismissRenderError: () => void;
   onDismissBlocked: () => void;
+  /** Opens the own-key wizard (next to a Studio AI limit). */
+  onOpenConnect?: () => void;
+  /** Studio AI messages left today, from the server; null when not on Studio or not read yet. */
+  studioLeft?: { remaining: number; limit: number } | null;
 }
 
 export function Composer({
@@ -86,6 +90,8 @@ export function Composer({
   onDismissError,
   onDismissRenderError,
   onDismissBlocked,
+  onOpenConnect,
+  studioLeft = null,
 }: ComposerProps) {
   const t = useT();
   // An image replaces the diagram, so the selection is not sent with it and its chips are hidden.
@@ -149,6 +155,7 @@ export function Composer({
             onDismissError={onDismissError}
             onDismissRenderError={onDismissRenderError}
             onDismissBlocked={onDismissBlocked}
+            onOpenConnect={onOpenConnect}
           />
         </div>
       )}
@@ -335,6 +342,14 @@ export function Composer({
 
       {/* A fixed-height meta line (tokens, cost), empty until the first request: the box never changes height. */}
       <p className="-mt-1.5 mb-2 flex h-[17px] items-center justify-center gap-x-1.5 truncate text-[11.5px] tabular-nums text-slate-400">
+        {studioLeft && (
+          <>
+            <span data-testid="studio-quota" title={t('chat.studioLeftTitle')}>
+              {t('chat.studioLeft', { remaining: studioLeft.remaining, limit: studioLeft.limit })}
+            </span>
+            {(usageLabel || costLabel) && <span aria-hidden="true">·</span>}
+          </>
+        )}
         {usageLabel && <span title={t('chat.usageTitle')}>{usageLabel}</span>}
         {usageLabel && costLabel && <span aria-hidden="true">·</span>}
         {costLabel && <span title={t('chat.costTitle')}>{costLabel}</span>}

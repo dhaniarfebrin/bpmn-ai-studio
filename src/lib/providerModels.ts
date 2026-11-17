@@ -264,6 +264,7 @@ export async function testProviderConnection(
 // fetched list always wins; these IDs may be retired, so the UI marks them.
 export const fallbackModels: Record<ProviderId, ModelOption[]> = {
   router: [],
+  studio: [deepseekFlash],
   deepseek: deepseekModelPresets,
   openai: [{ id: 'gpt-6-luna', label: 'GPT-6 Luna', description: 'Fast & efficient', vision: true }],
   anthropic: [

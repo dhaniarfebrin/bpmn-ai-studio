@@ -3,6 +3,7 @@ import type { ModelMessage, FinishReason, SystemModelMessage } from 'ai';
 import { useAppStore } from '@/store/useAppStore';
 import { getAdapter } from './providers';
 import { buildModelInstance } from './providers/buildModelInstance';
+import { newStudioMessageId } from './studio/messageId';
 import {
   isJsonModeError,
   jsonModeAvailable,
@@ -11,7 +12,7 @@ import {
 } from './providers/jsonMode';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
-import { errorStatus, isQuotaExhausted } from './providerErrors';
+import { errorStatus, isQuotaExhausted, isStudioLimit } from './providerErrors';
 import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
@@ -56,7 +57,7 @@ export interface StreamProgress {
   elements: number;
 }
 
-type TransportOpts = { signal?: AbortSignal; onProgress?: (progress: StreamProgress) => void };
+type TransportOpts = { signal?: AbortSignal; studioMessageId?: string; onProgress?: (progress: StreamProgress) => void };
 
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1000;
@@ -65,12 +66,13 @@ export async function* streamLLMResponse(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal; json?: boolean },
+  opts?: { signal?: AbortSignal; studioMessageId?: string; json?: boolean },
 ): AsyncGenerator<StreamEvent, void, unknown> {
   const state = useAppStore.getState();
   const { provider, apiKey } = state;
 
-  if (!apiKey) {
+  // Studio has no user key: its credential is the cloud sign-in token, added by the Studio fetch.
+  if (!apiKey && provider !== 'studio') {
     throw new Error(t('errors.keyRequired'));
   }
 
@@ -110,6 +112,7 @@ export async function* streamLLMResponse(
       apiKey,
       modelToUse,
       state.routerBaseUrl,
+      opts?.studioMessageId ?? newStudioMessageId(),
     );
 
     let yieldedText = false;
@@ -128,6 +131,8 @@ export async function* streamLLMResponse(
           // Reasoning models spend part of this budget on hidden thinking tokens.
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
+          // The SDK would back off and retry a Studio 429 (a daily limit) for seconds before the alert shows; the loop below decides retries.
+          maxRetries: provider === 'studio' ? 0 : undefined,
           output: jsonMode ? jsonOutput : undefined,
           // OpenAI-compatible providers (DeepSeek in thinking mode) stream reasoning_content that the SDK
           // drops; raw chunks still reach fullStream and keep the idle timer alive.
@@ -175,7 +180,8 @@ export async function* streamLLMResponse(
           attempt >= MAX_ATTEMPTS ||
           status === undefined ||
           !RETRYABLE_STATUS.has(status) ||
-          isQuotaExhausted(error)
+          isQuotaExhausted(error) ||
+          isStudioLimit(error)
         ) {
           throw error instanceof Error ? error : new Error(message, { cause: caught });
         }
@@ -412,7 +418,7 @@ export async function determineIntent(
   prompt: string,
   graph: RichGraphType | null,
   customModel?: string,
-  opts?: { signal?: AbortSignal } & WithHistory,
+  opts?: { signal?: AbortSignal; studioMessageId?: string } & WithHistory,
 ): Promise<'modify' | 'talk'> {
   // Only the short tail, with no edit-history fallback: the router needs the last turn, not the past.
   const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
@@ -435,7 +441,7 @@ export async function determineIntent(
 export async function hasProcessSubject(
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal; studioMessageId?: string },
 ): Promise<boolean> {
   try {
     const { text } = await collectStream(
@@ -460,7 +466,7 @@ export async function interviewQuestion(
   digest: string,
   lastAnswer: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal },
+  opts?: { signal?: AbortSignal; studioMessageId?: string },
 ): Promise<{ question: string; picks: string[] } | null> {
   try {
     const { text } = await collectStream(
@@ -485,7 +491,7 @@ export async function interviewQuestion(
 export async function isConcreteRequest(
   prompt: string,
   customModel?: string,
-  opts?: { signal?: AbortSignal } & Pick<WithHistory, 'history'>,
+  opts?: { signal?: AbortSignal; studioMessageId?: string } & Pick<WithHistory, 'history'>,
 ): Promise<boolean> {
   try {
     const tail = opts?.history?.length ? `[HISTORY]\n${opts.history.join('\n')}\n\n` : '';
@@ -561,7 +567,7 @@ export async function routeModelRequest(
   graph: RichGraphType | null,
   context: RouteContext,
   customModel?: string,
-  opts?: { signal?: AbortSignal } & WithHistory,
+  opts?: { signal?: AbortSignal; studioMessageId?: string } & WithHistory,
 ): Promise<RouteResult> {
   const tail = opts?.history?.length ? `\n\n[HISTORY]\n${opts.history.join('\n')}` : '';
   const content = `${routeContext(graph, context).trimStart()}${tail}${selectionFor(graph, opts?.selection)}\n\n[REQUEST]\n${prompt}`;
@@ -581,7 +587,7 @@ export async function explainRichGraph(
   question: string,
   customModel?: string,
   // `context` holds the pre-built [SCREEN] and [FORMS] blocks; only the answer call reads them.
-  opts?: { signal?: AbortSignal; context?: string } & WithHistory,
+  opts?: { signal?: AbortSignal; studioMessageId?: string; context?: string } & WithHistory,
 ): Promise<string> {
   const context = opts?.context ? `\n\n${opts.context}` : '';
   const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}${selectionFor(graph, opts?.selection)}${context}\n\n[QUESTION]\n${question}`;

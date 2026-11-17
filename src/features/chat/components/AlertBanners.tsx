@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { copyDiagnostics } from '@/lib/diagnostics';
 import { ModelFormatError } from '@/lib/richGraphParse';
+import { StudioLimitError } from '@/lib/providerErrors';
 import { useT } from '@/i18n';
 
 interface AlertBannersProps {
@@ -13,6 +14,8 @@ interface AlertBannersProps {
   onDismissError: () => void;
   onDismissRenderError: () => void;
   onDismissBlocked: () => void;
+  /** Opens the own-key wizard; shown next to a Studio AI limit. */
+  onOpenConnect?: () => void;
 }
 
 export function AlertBanners({
@@ -24,6 +27,7 @@ export function AlertBanners({
   onDismissError,
   onDismissRenderError,
   onDismissBlocked,
+  onOpenConnect,
 }: AlertBannersProps) {
   const t = useT();
   const [copied, setCopied] = useState(false);
@@ -36,6 +40,15 @@ export function AlertBanners({
           <div className="flex-1 min-w-0">
             <p className="text-sm text-red-900 font-medium">{error instanceof ModelFormatError ? t('chat.formatError') : t('chat.apiError')}</p>
             <p className="text-xs text-red-800 mt-0.5 break-words">{error.message}</p>
+            {error instanceof StudioLimitError && onOpenConnect && (
+              <button
+                type="button"
+                onClick={onOpenConnect}
+                className="mt-2 text-red-700 hover:text-red-800 text-xs font-medium whitespace-nowrap px-2 py-1 border border-red-300 rounded"
+              >
+                {t('chat.useOwnKey')}
+              </button>
+            )}
           </div>
           <button
             type="button"

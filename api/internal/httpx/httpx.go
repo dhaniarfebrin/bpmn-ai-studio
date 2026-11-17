@@ -29,6 +29,14 @@ type Config struct {
 	CORSOrigin string
 	// TrustedProxyHops is the number of trusted reverse proxies in front of the API (0 = none); see api.clientIP.
 	TrustedProxyHops int
+	// AI serves the managed-AI routes; nil leaves them unregistered.
+	AI AIHandler
+}
+
+// AIHandler is the managed-AI proxy (implemented by ai.Handler).
+type AIHandler interface {
+	Chat(w http.ResponseWriter, r *http.Request, userID, reqID string)
+	Quota(w http.ResponseWriter, r *http.Request, userID string)
 }
 
 // TokenVerifier validates a bearer token (implemented by auth.Verifier).
@@ -74,6 +82,14 @@ func NewHandler(v TokenVerifier, b Backend, cfg Config) http.Handler {
 	mux.Handle("POST /v1/diagrams/{clientId}/shares", a.requireUser(http.HandlerFunc(a.createShare)))
 	mux.Handle("DELETE /v1/shares/{id}", a.requireUser(http.HandlerFunc(a.revokeShare)))
 	mux.HandleFunc("GET /v1/shares/{token}", a.getShared) // public, read only
+	if cfg.AI != nil {
+		mux.Handle("POST /v1/ai/chat/completions", a.requireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cfg.AI.Chat(w, r, r.Context().Value(userKey).(store.User).ID, reqID(r))
+		})))
+		mux.Handle("GET /v1/ai/quota", a.requireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cfg.AI.Quota(w, r, r.Context().Value(userKey).(store.User).ID)
+		})))
+	}
 	return requestID(cors(cfg.CORSOrigin, mux))
 }
 
@@ -101,6 +117,9 @@ func (w *statusWriter) WriteHeader(code int) {
 	w.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap lets http.ResponseController reach Flush and SetWriteDeadline of the real writer (AI streams).
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func cors(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if origin != "" {
@@ -110,7 +129,7 @@ func cors(origin string, next http.Handler) http.Handler {
 			h.Set("Access-Control-Expose-Headers", "ETag")
 			if r.Method == http.MethodOptions {
 				h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match")
+				h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-Match, X-Studio-Message")
 				h.Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(http.StatusNoContent)
 				return

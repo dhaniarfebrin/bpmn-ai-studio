@@ -88,7 +88,7 @@ function App() {
           <Suspense fallback={<div className="h-full w-full bg-canvas" aria-label={t('app.loadingCanvas')} />}>
             <BpmnCanvas />
           </Suspense>
-          <ChatWindow />
+          <ChatWindow onOpenConnect={() => setConnectOpen(true)} />
         </main>
         {FEEDBACK_URL && (
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />

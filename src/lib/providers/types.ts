@@ -1,4 +1,4 @@
-export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'router';
+export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'deepseek' | 'router' | 'studio';
 
 export interface ImageAttachment {
   name: string;

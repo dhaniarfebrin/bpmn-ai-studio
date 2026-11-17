@@ -3,6 +3,7 @@ import { anthropicAdapter } from './anthropic';
 import { geminiAdapter } from './gemini';
 import { deepseekAdapter } from './deepseek';
 import { routerAdapter } from './router';
+import { studioAdapter } from './studio';
 import type { ProviderId, ProviderAdapter } from './types';
 
 export type { ProviderId, ProviderAdapter, UIMessage, ImageAttachment } from './types';
@@ -13,6 +14,7 @@ const providerRegistry: Record<ProviderId, ProviderAdapter> = {
   gemini: geminiAdapter,
   deepseek: deepseekAdapter,
   router: routerAdapter,
+  studio: studioAdapter,
 };
 
 export function getAdapter(providerId: ProviderId): ProviderAdapter {
@@ -23,11 +25,13 @@ export function getAdapter(providerId: ProviderId): ProviderAdapter {
   return adapter;
 }
 
+/** The bring-your-own-key providers; Studio is the app's own AI and is never offered in the key pickers. */
 export function getProviderList(): Array<{ id: ProviderId; name: string; keyUrl: string }> {
-  return Object.values(providerRegistry).map(({ id, name, keyUrl }) => ({ id, name, keyUrl }));
+  return Object.values(providerRegistry)
+    .filter(({ id }) => id !== 'studio')
+    .map(({ id, name, keyUrl }) => ({ id, name, keyUrl }));
 }
 
 export function getProviderDisplayName(id: ProviderId): string {
-  const list = getProviderList();
-  return list.find(p => p.id === id)?.name || id;
+  return providerRegistry[id]?.name || id;
 }

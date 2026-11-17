@@ -61,6 +61,7 @@ export interface FormEditInput {
   otherForms?: readonly FormSpec[];
   model?: string;
   signal?: AbortSignal;
+  studioMessageId?: string;
   onProgress?: (progress: StreamProgress) => void;
   /** Replaces the random ids of new fields, for tests. */
   idSource?: () => string;
@@ -360,7 +361,7 @@ function throwIfAborted(signal: AbortSignal | undefined) {
  * no reply is usable or applies, and with the provider's error when the call fails.
  */
 export async function changeForms(input: FormEditInput): Promise<FormChangeResult> {
-  const { signal } = input;
+  const { signal, studioMessageId } = input;
   for (const target of input.targets) {
     if (target.form && !FormSpecSchema.safeParse(target.form).success) {
       throw new FormChangeError('input', 'The stored forms could not be read.');
@@ -381,6 +382,7 @@ export async function changeForms(input: FormEditInput): Promise<FormChangeResul
   const call = (turns: UIMessage[], json: boolean) =>
     collectStream(turns, FORM_EDIT_PROMPT, input.model, {
       signal,
+      studioMessageId,
       json,
       onProgress: input.onProgress,
     });

@@ -55,10 +55,11 @@ function graph(): RichGraph {
   };
 }
 
-function context(controller = new AbortController()): SubmitContext {
+function context(controller = new AbortController(), studioMessageId = 'msg-test'): SubmitContext {
   return {
     modeler: {} as BpmnModeler,
     signal: controller.signal,
+    studioMessageId,
     model: 'test-model',
     onProgress: () => {},
     holdStatus: () => {},
@@ -181,6 +182,27 @@ describe('router gate', () => {
     });
     expect(routeModelRequest).not.toHaveBeenCalled();
     expect(changeDecisions).not.toHaveBeenCalled();
+  });
+});
+
+describe('Studio message id', () => {
+  const sentIds = () =>
+    [routeModelRequest, proposeGraphOps, editRichGraph].flatMap((fn) =>
+      vi.mocked(fn).mock.calls.flatMap((call) => call.map((arg) => (arg as { studioMessageId?: string } | undefined)?.studioMessageId).filter(Boolean)),
+    );
+
+  it('puts the submission id on every model call of a routed edit, and a new submission has its own', async () => {
+    const request = { prompt: 'buat tabel keputusan diskon', image: null, baseGraph: graph(), decisions: decisions() };
+    route('both');
+    await runModel(context(undefined, 'msg-one'), request);
+    expect(sentIds().length).toBeGreaterThan(1);
+    expect(new Set(sentIds())).toEqual(new Set(['msg-one']));
+
+    vi.mocked(routeModelRequest).mockClear();
+    vi.mocked(proposeGraphOps).mockClear();
+    vi.mocked(editRichGraph).mockClear();
+    await runModel(context(undefined, 'msg-two'), request);
+    expect(new Set(sentIds())).toEqual(new Set(['msg-two']));
   });
 });
 

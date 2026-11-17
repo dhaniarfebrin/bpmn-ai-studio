@@ -56,6 +56,7 @@ export interface DmnChangeInput {
   name?: string;
   model?: string;
   signal?: AbortSignal;
+  studioMessageId?: string;
   onProgress?: (progress: StreamProgress) => void;
   /** Replaces the random ids of new rows and columns, for tests. */
   idSource?: IdSource;
@@ -245,7 +246,7 @@ function throwIfAborted(signal: AbortSignal | undefined) {
  * is usable or applies, and with the provider's error when the call fails.
  */
 export async function changeDecisions(input: DmnChangeInput): Promise<DmnChangeResult> {
-  const { target, signal } = input;
+  const { target, signal, studioMessageId } = input;
   const hasFile = Boolean(input.xml?.trim());
   const load = async (): Promise<DmnElement> => {
     if (!hasFile) return emptyDefinitions(target, input.name?.trim() || 'Decisions');
@@ -260,7 +261,7 @@ export async function changeDecisions(input: DmnChangeInput): Promise<DmnChangeR
   const messages: UIMessage[] = [{ role: 'user', content: dmnContent(base, target, input) }];
   const system = dmnSystemPrompt(target);
   const call = (turns: UIMessage[], json: boolean) =>
-    collectStream(turns, system, input.model, { signal, json, onProgress: input.onProgress });
+    collectStream(turns, system, input.model, { signal, studioMessageId, json, onProgress: input.onProgress });
 
   throwIfAborted(signal);
   const first = await call(messages, true);

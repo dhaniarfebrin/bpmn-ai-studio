@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
-import { friendlyProviderError } from '@/lib/providerErrors';
+import { friendlyProviderError, isStudioLimit, StudioLimitError } from '@/lib/providerErrors';
+import { newStudioMessageId } from '@/lib/studio/messageId';
+import { refreshStudioQuota } from '@/lib/studio/quota';
 import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
@@ -348,6 +350,8 @@ export function useChatLogic() {
     const stopProgress = startProgress();
 
     const controller = new AbortController();
+    // One chat message is one Studio quota unit: every model call of this submission carries the same id.
+    const studioMessageId = newStudioMessageId();
     abortRef.current = controller;
 
     try {
@@ -371,6 +375,7 @@ export function useChatLogic() {
       const ctx: SubmitContext = {
         modeler,
         signal: controller.signal,
+        studioMessageId,
         model: modelToUse,
         onProgress,
         holdStatus,
@@ -426,7 +431,12 @@ export function useChatLogic() {
       const decisions = image ? undefined : await readDecisions(baseGraph, dmnPicked, screen.forms.forms, screen.diagramName);
       if (controller.signal.aborted) return;
       const forms = readForms(baseGraph, screen.forms.forms, formPicked);
-      const outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
+      let outcome: Awaited<ReturnType<typeof runModel>>;
+      try {
+        outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
+      } finally {
+        if (provider === 'studio') void refreshStudioQuota();
+      }
       turn.route = routeOfOutcome(outcome);
       if (outcome.kind === 'cancelled') return;
       if (outcome.kind === 'image-declined') {
@@ -593,7 +603,13 @@ export function useChatLogic() {
         recordDiagnostic('error', 'Prompt failed', errorMessage);
         const friendly = friendlyProviderError(err, getProviderDisplayName(provider));
         // The banner titles a format failure differently from a provider error.
-        setError(err instanceof ModelFormatError ? new ModelFormatError(friendly, { cause: err }) : new Error(friendly));
+        setError(
+          err instanceof ModelFormatError
+            ? new ModelFormatError(friendly, { cause: err })
+            : isStudioLimit(err)
+              ? new StudioLimitError(friendly, { cause: err })
+              : new Error(friendly),
+        );
         setLastFailedInput(prompt);
       }
     } finally {

@@ -101,7 +101,7 @@ async function repairIfInvalid(
       errors.map((issue) => issue.message),
       prompt,
       ctx.model,
-      { signal: ctx.signal },
+      { signal: ctx.signal, studioMessageId: ctx.studioMessageId },
     );
   } catch (err) {
     if (ctx.signal.aborted) throw err;
@@ -154,6 +154,7 @@ async function draftFromImage(
   }
   const drafted = await analyzeRichGraphFromImage(image, prompt, ctx.model, {
     signal: ctx.signal,
+    studioMessageId: ctx.studioMessageId,
     onProgress: ctx.onProgress,
   });
   const generated = await repairIfInvalid(ctx, drafted, prompt);
@@ -311,6 +312,7 @@ export async function changeDecisionsOutcome(
       name: decisions?.diagramName,
       model: ctx.model,
       signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
       onProgress: ctx.onProgress,
     });
   } catch (err) {
@@ -424,6 +426,7 @@ async function formsOutcome(
           otherForms: otherFormsFor(stored, applied.flatMap((item) => item.forms), batch),
           model: ctx.model,
           signal: ctx.signal,
+          studioMessageId: ctx.studioMessageId,
           onProgress: ctx.onProgress,
         });
       } catch (err) {
@@ -490,7 +493,7 @@ async function interviewNext(
 ): Promise<InterviewNext> {
   const next = nextSlot(slot, answer, n);
   if (!next) return { kind: 'done', text: interviewSummary(graph) };
-  const worded = await interviewQuestion(next, digestOf(graph), answer, ctx.model, { signal: ctx.signal });
+  const worded = await interviewQuestion(next, digestOf(graph), answer, ctx.model, { signal: ctx.signal, studioMessageId: ctx.studioMessageId });
   const names = graphNames(graph);
   const control = controlPick(next);
   const question = `${scrubReply(worded?.question ?? t(`interview.q.${next}` as MessageKey), names)}\n${t('interview.stopHint')}`;
@@ -567,7 +570,7 @@ async function runModelRaw(
     const noSubject = async () =>
       isShortPrompt(prompt) &&
       !looksLikeQuestion(prompt, false) &&
-      !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal }));
+      !(await hasProcessSubject(prompt, ctx.model, { signal: ctx.signal, studioMessageId: ctx.studioMessageId }));
     if (isBareRequest(prompt) || (await noSubject())) {
       if (ctx.signal.aborted) return { kind: 'cancelled' };
       return askWhat('bare');
@@ -636,6 +639,7 @@ async function runModelRaw(
         ctx.model,
         {
           signal: ctx.signal,
+          studioMessageId: ctx.studioMessageId,
           history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
           selection,
         },
@@ -664,6 +668,7 @@ async function runModelRaw(
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
+        studioMessageId: ctx.studioMessageId,
         history: conversationLines(chat, prompt, {
           budget: ROUTER_TAIL_CHARS,
           maxLines: ROUTER_TAIL_MESSAGES,
@@ -695,6 +700,7 @@ async function runModelRaw(
     isShortPrompt(prompt) &&
     !(await isConcreteRequest(prompt, ctx.model, {
       signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
       history: conversationLines(chat, prompt, { budget: ROUTER_TAIL_CHARS, maxLines: ROUTER_TAIL_MESSAGES }),
     }))
   ) {
@@ -710,6 +716,7 @@ async function runModelRaw(
   const answer = async (): Promise<ModelOutcome> => {
     const reply = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
       history,
       selection,
       context: [screenContext(baseGraph, screen, selection, prompt, forms), await decisionsContext(decisions, prompt)]
@@ -734,6 +741,7 @@ async function runModelRaw(
   const fullEdit = () =>
     editRichGraph(baseGraph as RichGraph, editRequest, ctx.model, {
       signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
       onProgress: ctx.onProgress,
       history,
       selection,
@@ -746,6 +754,7 @@ async function runModelRaw(
   if (!baseGraph) {
     result = await analyzeRichGraph(editRequest, ctx.model, {
       signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
       onProgress: ctx.onProgress,
       decisionSteps: chain,
     });
@@ -754,6 +763,7 @@ async function runModelRaw(
     try {
       const plan = await proposeGraphOps(baseGraph, editRequest, ctx.model, {
         signal: ctx.signal,
+        studioMessageId: ctx.studioMessageId,
         history,
         selection,
         decisionSteps: chain,

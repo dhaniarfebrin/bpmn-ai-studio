@@ -35,6 +35,7 @@ export interface StartOptions {
   request?: string;
   /** Aborting it cancels the generation, as `cancelGeneration` does. */
   signal?: AbortSignal;
+  studioMessageId?: string;
   /** False when the caller already owns the Assistant's busy state (the chat request). Default: true. */
   ownBusy?: boolean;
 }
@@ -106,6 +107,7 @@ export async function startGeneration(opts: StartOptions): Promise<GenerationRes
       request: opts.request,
       forms: loadForms().forms,
       signal: abort.signal,
+      studioMessageId: opts.studioMessageId,
       onProgress: (p) => {
         state = progressState(state, p);
         useFormsStore.getState().setGen(state);

@@ -32,7 +32,7 @@ export const en = {
   'onboarding.cloudData':
     'If you sign in with Google, your diagrams (not your chat, settings or API key) are stored on our server so they sync across your devices. Anyone who has a share link you create can view that diagram until you revoke the link.',
   'onboarding.providerData':
-    'Prompts and diagram content are sent to the AI provider you select (DeepSeek, OpenAI, Anthropic, Google, or a router you configure yourself).',
+    'Prompts and diagram content are sent to the AI provider you select (DeepSeek, OpenAI, Anthropic, Google, or a router you configure yourself). With Studio AI (signed in, no key needed) they pass through our server on the way to DeepSeek; with your own key they go straight to your provider.',
   'onboarding.apiKey':
     "Your API key is stored in this browser and is sent only to that provider.",
   'onboarding.noRevoke':
@@ -225,6 +225,9 @@ export const en = {
   'chat.copyDiagnostics': 'Copy diagnostics',
   'chat.model': 'Model',
   'chat.defaultModel': 'Default: {model}',
+  'chat.studioLeft': '{remaining} of {limit} AI messages left today',
+  'chat.studioLeftTitle': 'Studio AI messages left today. The counter resets at midnight, Jakarta time.',
+  'chat.useOwnKey': 'Use my own key',
   'chat.usageTitle': 'Tokens used by the last request',
   'chat.undoTitle': 'Undo the last AI change ({n} saved)',
   'chat.undoAria': 'Undo last AI change, {n} saved',
@@ -308,6 +311,12 @@ export const en = {
   'errors.noPrevious': 'No previous diagram to restore.',
   'errors.restoreFailed': 'Failed to restore previous diagram: {message}',
   'errors.redoFailed': 'Failed to redo: {message}',
+  'errors.studio.quota_exceeded':
+    'Daily limit reached: you used all the free Studio AI messages for today. It resets at midnight (Jakarta time). Add your own AI key to keep going now.',
+  'errors.studio.message_call_cap':
+    'This message needed more AI calls than Studio allows for one message. Try a smaller request, or add your own AI key.',
+  'errors.studio.budget_exhausted':
+    'Studio AI is paused for this month. Add your own AI key to keep going.',
   'errors.keyRequired': 'API Key is required. Please configure it in Settings.',
   'errors.idle': 'The provider stopped responding for 60 seconds. Please retry.',
   'errors.maxTime':
@@ -1442,7 +1451,7 @@ export const en = {
   'video.ai': 'AI narration',
   'video.ai.needsKey': 'Add an AI key in Settings to use narration.',
   'video.ai.busy': 'The Assistant is busy. Try again in a moment.',
-  'video.ai.privacy': 'The scenario steps, names and sample form values are sent to your AI provider. Nothing else leaves your browser.',
+  'video.ai.privacy': 'The scenario steps, names and sample form values are sent to your AI provider (through our server with Studio AI). Nothing else leaves your browser.',
   'video.cost': 'Estimated cost',
   'video.cost.off': '0 tokens, rendering runs in your browser',
   'video.cost.ai': '~{input} input + ~{output} output tokens in {calls} calls',
@@ -1744,7 +1753,7 @@ export const en = {
   'landing.audience.tech.body': 'Edit the BPMN directly, set properties, check it for Camunda 7 or 8, export BPMN, forms and DMN.',
   'landing.trust.title': 'Your work stays yours',
   'landing.trust.1': 'Your diagrams sync only when you sign in. Chats, settings and your API key are never synced.',
-  'landing.trust.2': 'The AI uses your own provider key. Your prompts go to that provider, not through our server.',
+  'landing.trust.2': 'Studio AI needs no key: prompts and diagram content pass through our server to DeepSeek. With your own provider key they go straight to that provider.',
   'landing.trust.3': 'Share links are read-only and you can revoke them.',
   'landing.faq.title': 'Questions',
   'landing.faq.1.q': 'What is BPMN?',
@@ -1752,9 +1761,9 @@ export const en = {
   'landing.faq.2.q': 'Do I need to know BPMN?',
   'landing.faq.2.a': 'No. Describe the process in your own words and fix the result by chatting. If you do know BPMN, you can edit the diagram directly.',
   'landing.faq.3.q': 'Which AI does it use, and what does it cost?',
-  'landing.faq.3.a': 'You connect your own API key (DeepSeek is the default choice, other providers work too). The provider bills you for its usage.',
+  'landing.faq.3.a': 'Signed in, you can chat with Studio AI (DeepSeek, a daily message limit, no key needed). Or connect your own API key and your provider bills you for its usage.',
   'landing.faq.4.q': 'Where is my data?',
-  'landing.faq.4.a': 'Diagrams are kept in your browser and, when you sign in, synced to your account. Chats, settings and your API key stay on your device.',
+  'landing.faq.4.a': 'Diagrams are kept in your browser and, when you sign in, synced to your account. Chats, settings and your API key stay on your device. AI prompts pass through our server only when you use Studio AI.',
   'landing.faq.5.q': 'Can I share a diagram?',
   'landing.faq.5.a': 'Yes. Create a read-only link; anyone with the link can view it without signing in. You can revoke it.',
   'landing.faq.6.q': 'What can I export?',
@@ -1820,7 +1829,7 @@ export const en = {
   'setup.signingIn': 'Finish signing in in the Google window...',
   'setup.signedIn.title': 'You are signed in',
   'setup.signedIn.body': 'Signed in as {email}. Your diagrams now sync across your devices.',
-  'setup.signedIn.next': 'One more step: the AI chat needs your own API key.',
+  'setup.signedIn.next': 'Studio AI is ready, no key needed. You can add your own key any time.',
   'setup.signedIn.addKey': 'Add my AI key',
   'setup.signedIn.later': 'Not now',
   'cloud.status.syncing': 'Syncing...',

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { estimateCost, formatCost, getModelPrice } from './modelPricing';
 
@@ -119,5 +121,21 @@ describe('formatCost', () => {
     expect(formatCost(0.01)).toBe('≈ $0.01');
     expect(formatCost(0.456)).toBe('≈ $0.46');
     expect(formatCost(12.3)).toBe('≈ $12.30');
+  });
+});
+
+describe('Studio pricing', () => {
+  it('prices deepseek-flash from the deepseek table', () => {
+    expect(getModelPrice('studio', 'deepseek-flash')).toEqual(getModelPrice('deepseek', 'deepseek-flash'));
+    expect(estimateCost('studio', 'deepseek-flash', { input: 1_000_000, output: 0 })).toBeCloseTo(0.3);
+  });
+
+  it('keeps the Go proxy prices in step with deepseek-flash', () => {
+    // api/internal/ai/pricing.go charges the budget; a drifted price would make the kill switch lie.
+    const go = readFileSync(resolve(__dirname, '../../api/internal/ai/pricing.go'), 'utf8');
+    const match = go.match(/flashPrice\s*=\s*price\{Input:\s*([\d.]+),\s*Output:\s*([\d.]+),\s*CachedInput:\s*([\d.]+)\}/);
+    expect(match, 'flashPrice line not found in pricing.go').not.toBeNull();
+    const price = getModelPrice('deepseek', 'deepseek-flash')!;
+    expect([Number(match![1]), Number(match![2]), Number(match![3])]).toEqual([price.input, price.output, price.cachedInput]);
   });
 });

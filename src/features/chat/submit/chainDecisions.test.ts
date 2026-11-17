@@ -44,6 +44,7 @@ function context(controller = new AbortController()): SubmitContext {
   return {
     modeler: {} as BpmnModeler,
     signal: controller.signal,
+    studioMessageId: 'msg-test',
     model: 'm',
     onProgress: () => {},
     holdStatus: () => {},

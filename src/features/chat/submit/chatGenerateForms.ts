@@ -43,6 +43,7 @@ export async function chatGenerateForms(ctx: SubmitContext, { outcome }: { outco
     lang: useAppStore.getState().locale,
     request: outcome.request,
     signal: ctx.signal,
+    studioMessageId: ctx.studioMessageId,
     ownBusy: false,
   });
   if (ctx.signal.aborted) return { kind: 'cancelled' };

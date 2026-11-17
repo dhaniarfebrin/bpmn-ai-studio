@@ -48,7 +48,7 @@ function Option({
 /**
  * First-run setup when the cloud feature is on: one choice per screen instead of one crowded form.
  * Signed out it asks how to start; signed in it points at the one thing still missing, the AI key
- * (signing in does not unlock the AI chat in this release).
+ * (Studio AI works once signed in, so the key is optional).
  */
 export function FirstRunSetup({ open, onClose, onUseKey }: FirstRunSetupProps) {
   const t = useT();

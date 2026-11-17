@@ -9,6 +9,7 @@ import type { PlaceholderItem } from '@/lib/enginePlaceholders';
 import type { EngineIssue } from '@/lib/engineLint/engineLint';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
+import { getCloudConfig } from '@/lib/cloud/config';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import { storageMigrationFailures } from '../lib/storageMigrate';
 import { loadDmnTarget } from '../lib/dmn/dmnStorage';
@@ -22,7 +23,11 @@ import {
   capEditHistory,
 } from '../lib/richGraphStorage';
 
+// Studio (the app's own AI) needs no key, only the cloud build: with cloud on the editor is behind the sign-in.
+const cloudOn = (): boolean => getCloudConfig() !== null;
+
 function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: string): boolean {
+  if (provider === 'studio') return cloudOn();
   if (provider === 'router') return !!(apiKey && routerBaseUrl);
   return !!apiKey;
 }
@@ -188,11 +193,11 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      provider: 'deepseek',
+      provider: cloudOn() ? 'studio' : 'deepseek',
       apiKey: '',
       rememberKey: true,
       setRememberKey: (remember: boolean) => set({ rememberKey: remember }),
-      isConfigured: false,
+      isConfigured: cloudOn(),
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
       locale: detectLocale(),
@@ -214,10 +219,11 @@ export const useAppStore = create<AppState>()(
           isConfigured: computeConfigured(provider, state.apiKey, state.routerBaseUrl),
         })),
       setApiKey: (key: string) =>
-        set((state) => ({
-          apiKey: key,
-          isConfigured: computeConfigured(state.provider, key, state.routerBaseUrl),
-        })),
+        set((state) => {
+          // Removing the key with the cloud on falls back to Studio instead of leaving the chat dead.
+          const provider = !key && cloudOn() ? 'studio' : state.provider;
+          return { apiKey: key, provider, isConfigured: computeConfigured(provider, key, state.routerBaseUrl) };
+        }),
       setAvailableModels: (models: ModelOption[]) => set({ availableModels: models }),
       setRouterBaseUrl: (url: string) =>
         set((state) => ({
@@ -328,12 +334,17 @@ export const useAppStore = create<AppState>()(
       // A session-only key may be gone after a restart, so it cannot stay "configured".
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AppState>) };
+        // Studio only exists in a cloud build; with the cloud on and no key it is the default AI.
+        if (merged.provider === 'studio' && !cloudOn()) merged.provider = 'deepseek';
+        else if (cloudOn() && !merged.apiKey) merged.provider = 'studio';
         // A saved list must not keep offering retired ids or non-chat models saved by an older filter.
         merged.availableModels = normalizeSavedModels(merged.provider, merged.availableModels);
         // Another tab may have saved false while this tab still holds a session key.
         const isConfigured =
-          !!merged.apiKey &&
-          (merged.isConfigured || computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl));
+          merged.provider === 'studio'
+            ? cloudOn()
+            : !!merged.apiKey &&
+              (merged.isConfigured || computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl));
         return { ...merged, isConfigured };
       },
       partialize: (state) => {

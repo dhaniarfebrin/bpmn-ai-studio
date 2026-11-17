@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"bpmnaistudio/api/internal/ai"
 	"bpmnaistudio/api/internal/auth"
 	"bpmnaistudio/api/internal/httpx"
 	"bpmnaistudio/api/internal/store"
@@ -62,6 +63,14 @@ func run() error {
 		}
 	}
 
+	// Managed AI (slice 2). Without DEEPSEEK_API_KEY the routes answer 503 ai_unavailable.
+	aiCfg := ai.Config{APIKey: os.Getenv("DEEPSEEK_API_KEY"), Enabled: os.Getenv("AI_ENABLED") != "false", MonthlyBudgetUSD: 30}
+	if v := os.Getenv("AI_MONTHLY_BUDGET_USD"); v != "" {
+		if aiCfg.MonthlyBudgetUSD, err = strconv.ParseFloat(v, 64); err != nil || aiCfg.MonthlyBudgetUSD < 0 {
+			return errors.New("AI_MONTHLY_BUDGET_USD must be a non-negative number")
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -76,7 +85,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpx.NewHandler(auth.New(cfg, nil), st, httpx.Config{CORSOrigin: os.Getenv("CORS_ORIGIN"), TrustedProxyHops: proxyHops}),
+		Handler:           httpx.NewHandler(auth.New(cfg, nil), st, httpx.Config{CORSOrigin: os.Getenv("CORS_ORIGIN"), TrustedProxyHops: proxyHops, AI: ai.New(aiCfg, ai.NewPGStore(st.Pool()))}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -41,10 +41,26 @@ export function isQuotaExhausted(error: unknown): boolean {
   return errorStatus(error) === 429 && errorTextMatches(error, QUOTA_RE);
 }
 
+// The Studio proxy answers 429 and 503 with a code in the body. They are limits that will not clear in seconds,
+// so they are never retried (both statuses are in RETRYABLE_STATUS) and get their own text.
+export function studioLimitCode(error: unknown): 'quota_exceeded' | 'message_call_cap' | 'budget_exhausted' | null {
+  const status = errorStatus(error);
+  if (status !== 429 && status !== 503) return null;
+  const codes = ['quota_exceeded', 'message_call_cap', 'budget_exhausted'] as const;
+  return codes.find((code) => errorTextMatches(error, new RegExp(code))) ?? null;
+}
+
+/** A Studio AI limit (daily quota, call cap, budget); the chat offers the own-key wizard next to it. */
+export class StudioLimitError extends Error {}
+
+export const isStudioLimit = (error: unknown): boolean => studioLimitCode(error) !== null;
+
 /** Plain-language text for common provider failures; any other error keeps its own message. */
 export function friendlyProviderError(error: unknown, providerName: string): string {
   // An empty answer or a refusal is not a format problem; "one change at a time" would mislead.
   if (error instanceof ModelFormatError) return t(error.noJson ? 'errors.noDiagram' : 'errors.badFormat');
+  const limit = studioLimitCode(error);
+  if (limit) return t(`errors.studio.${limit}`);
   const status = errorStatus(error);
   if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });

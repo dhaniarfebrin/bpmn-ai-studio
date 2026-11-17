@@ -28,6 +28,7 @@ const RETIRED: Record<ProviderId, Array<[RegExp, ModelOption]>> = {
   openai: [],
   gemini: [],
   router: [],
+  studio: [],
   deepseek: [
     [/^deepseek-chat$/, { id: 'deepseek-flash', label: 'DeepSeek Flash' }],
     [/^deepseek-reasoner$/, { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' }],
@@ -51,6 +52,7 @@ const PREFERRED: Record<ProviderId, string[]> = {
   gemini: ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
   deepseek: ['deepseek-flash'],
   router: [],
+  studio: ['deepseek-flash'],
 };
 
 // Ids that are not text chat, matched as whole segments of the id ("gpt-4o-mini-tts", "gemini-2.5-flash-image").

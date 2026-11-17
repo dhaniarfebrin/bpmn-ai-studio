@@ -16,6 +16,8 @@ import type { NotChanged } from './formBatches';
 export type SubmitContext = {
   modeler: BpmnModeler;
   signal: AbortSignal;
+  // The Studio quota unit: one id per submission, sent with every model call it makes.
+  studioMessageId: string;
   model: string;
   onProgress: (progress: { elements: number }) => void;
   // Pins a status label over the elapsed timer until released.
