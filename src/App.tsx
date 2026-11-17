@@ -23,6 +23,7 @@ import { ChatWindow } from '@/features/chat/ChatWindow';
 import { BpmnModelerProvider, useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { FirstRunSetup } from '@/features/cloud/FirstRunSetup';
 import { getCloud } from '@/features/cloud/cloudRuntime';
+import { useCloudSignedIn } from '@/features/cloud/useCloudSignedIn';
 import { useRememberWorkspace } from '@/features/workspace/useRememberWorkspace';
 import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
@@ -58,6 +59,7 @@ function App() {
   const [setupSuppressed, setSetupSuppressed] = useState(false);
   // With cloud on, first run is a short guided setup instead of the provider form.
   const cloudOn = getCloud() !== null;
+  const cloudSignedIn = useCloudSignedIn();
   const [staleTab, setStaleTab] = useState(false);
 
   useEffect(() => watchOtherTabs(() => setStaleTab(true)), []);
@@ -92,8 +94,8 @@ function App() {
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} formUrl={FEEDBACK_URL} />
         )}
         <SmallScreenNotice />
-        {/* Keyed on the dialog so the reminder re-checks after a backup is downloaded. */}
-        <BackupReminder key={String(diagramsOpen)} onOpenDiagrams={() => setDiagramsOpen(true)} />
+        {/* Keyed on the dialog so the reminder re-checks after a backup is downloaded. Its text says the data is only in this browser, which is not true once signed in and synced. */}
+        {!cloudSignedIn && <BackupReminder key={String(diagramsOpen)} onOpenDiagrams={() => setDiagramsOpen(true)} />}
         <DiagramsDialog
           open={diagramsOpen}
           onOpenChange={setDiagramsOpen}
