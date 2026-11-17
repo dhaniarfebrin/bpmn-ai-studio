@@ -76,6 +76,17 @@ describe('SyncNotices', () => {
     expect(f.engine.reloadNow).toHaveBeenCalledTimes(1);
   });
 
+  it('closing the remote-update banner hides it until the next remote change', () => {
+    const f = fakeRuntime({ ...BASE, remoteUpdate: true });
+    render(<SyncNotices />);
+    fireEvent.click(screen.getByLabelText('Dismiss'));
+    expect(screen.queryByTestId('cloud-remote-update')).toBeNull();
+    expect(f.engine.reloadNow).not.toHaveBeenCalled();
+    f.set({ remoteUpdate: false });
+    f.set({ remoteUpdate: true });
+    expect(screen.getByTestId('cloud-remote-update')).toBeTruthy();
+  });
+
   it('a conflict kept as a copy names the copy; Open switches to it and Dismiss clears the notice', () => {
     const f = fakeRuntime({ ...BASE, copied: { localId: 'copy-1', name: 'Leave request (my copy)' } });
     render(<SyncNotices />);
@@ -84,7 +95,7 @@ describe('SyncNotices', () => {
     expect(f.engine.dismissCopied).toHaveBeenCalledTimes(1);
     expect(workspace.setActiveDiagramId).toHaveBeenCalledWith('copy-1');
     expect(route.openDiagram).toHaveBeenCalledWith('copy-1');
-    fireEvent.click(screen.getByText('Dismiss'));
+    fireEvent.click(screen.getByLabelText('Dismiss'));
     expect(f.engine.dismissCopied).toHaveBeenCalledTimes(2);
   });
 

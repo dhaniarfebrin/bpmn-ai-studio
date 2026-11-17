@@ -21,6 +21,8 @@ test('an edit uploads the diagram; a second device signs in as the same user and
 test('two devices edit the same diagram: 409 keeps both automatically, with a notice and no dialog', async ({ browser, page, request }) => {
   const { a, b } = await twoDevicesWithConflict(browser, page, request);
   await expect(a.getByTestId('cloud-copy-notice')).toBeVisible();
+  // Visible is not enough: a notice placed outside the screen still counts as visible.
+  await expect(a.getByTestId('cloud-copy-notice')).toBeInViewport({ ratio: 1 });
   await expect(a.getByTestId('cloud-conflict')).toHaveCount(0);
   await expect.poll(async () => (await serverDiagrams(request, b.uid)).length).toBe(2);
   await expect.poll(async () => (await localDiagrams(a)).length).toBe(2);

@@ -188,9 +188,9 @@ export function NoticeCard({
 }
 
 /** The action of a snackbar: an accent text button, like "View in Assistant". */
-export function NoticeAction({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function NoticeAction({ onClick, children, testId }: { onClick: () => void; children: ReactNode; testId?: string }) {
   return (
-    <button type="button" onClick={onClick} className="fl-btn snack-action">
+    <button type="button" onClick={onClick} className="fl-btn snack-action" data-testid={testId}>
       {children}
     </button>
   );

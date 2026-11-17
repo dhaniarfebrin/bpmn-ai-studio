@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import { Button } from '@/components/ui/button';
+import { useState, useSyncExternalStore } from 'react';
+import { Notice, NoticeAction, NoticeCard } from '@/components/notices';
 import { useT } from '@/i18n';
 import { openDiagram } from '@/lib/route';
 import { setActiveDiagramId } from '@/lib/workspace';
@@ -13,39 +13,52 @@ export function SyncNotices() {
     (listener) => cloud?.engine.subscribe(listener) ?? (() => {}),
     () => cloud?.engine.getStatus() ?? null,
   );
+  // Closing the remote-update notice only hides it; a later remote change shows it again.
+  const [remoteHidden, setRemoteHidden] = useState(false);
+  if (!status?.remoteUpdate && remoteHidden) setRemoteHidden(false);
   if (!cloud || !status?.user || (!status.copied && !status.remoteUpdate)) return null;
   const { copied } = status;
   return (
-    <div className="fixed bottom-4 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2" role="status">
-      {status.remoteUpdate && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" data-testid="cloud-remote-update">
-          <span>{t('cloud.notice.remoteUpdate')}</span>
-          <Button size="sm" onClick={() => cloud.engine.reloadNow()} data-testid="cloud-reload">
-            {t('cloud.notice.reload')}
-          </Button>
-        </div>
+    <>
+      {status.remoteUpdate && !remoteHidden && (
+        <Notice order={9}>
+          <NoticeCard
+            tone="info"
+            title={t('cloud.notice.remoteUpdate')}
+            testId="cloud-remote-update"
+            dismissLabel={t('cloud.notice.dismiss')}
+            onDismiss={() => setRemoteHidden(true)}
+            action={
+              <NoticeAction onClick={() => cloud.engine.reloadNow()} testId="cloud-reload">
+                {t('cloud.notice.reload')}
+              </NoticeAction>
+            }
+          />
+        </Notice>
       )}
       {copied && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg" data-testid="cloud-copy-notice">
-          <span>{t('cloud.notice.copied', { name: copied.name })}</span>
-          <span className="flex shrink-0 gap-2">
-            <Button
-              size="sm"
-              onClick={() => {
-                cloud.engine.dismissCopied();
-                setActiveDiagramId(copied.localId);
-                openDiagram(copied.localId);
-              }}
-              data-testid="cloud-copy-open"
-            >
-              {t('common.open')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => cloud.engine.dismissCopied()}>
-              {t('cloud.notice.dismiss')}
-            </Button>
-          </span>
-        </div>
+        <Notice order={10}>
+          <NoticeCard
+            tone="info"
+            title={t('cloud.notice.copied', { name: copied.name })}
+            testId="cloud-copy-notice"
+            dismissLabel={t('cloud.notice.dismiss')}
+            onDismiss={() => cloud.engine.dismissCopied()}
+            action={
+              <NoticeAction
+                onClick={() => {
+                  cloud.engine.dismissCopied();
+                  setActiveDiagramId(copied.localId);
+                  openDiagram(copied.localId);
+                }}
+                testId="cloud-copy-open"
+              >
+                {t('common.open')}
+              </NoticeAction>
+            }
+          />
+        </Notice>
       )}
-    </div>
+    </>
   );
 }
