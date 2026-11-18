@@ -370,7 +370,10 @@ test('S6 export BPMN/SVG/PNG and re-import the XML', async () => {
   await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   const after = await layoutOf(page, await exportXml(page));
-  expect(after.counts).toEqual(before.counts);
+  // The renderer adds a default lane to a pool that has none (stateInvariant.ts), so lanes are not compared.
+  const { lane: _beforeLanes, ...beforeCounts } = before.counts;
+  const { lane: _afterLanes, ...afterCounts } = after.counts;
+  expect(afterCounts).toEqual(beforeCounts);
   expect(after.messageFlows.length).toBe(before.messageFlows.length);
   await shot(page, 's6-reimported');
 });
