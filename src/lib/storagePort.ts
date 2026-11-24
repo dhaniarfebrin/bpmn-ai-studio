@@ -1,5 +1,4 @@
-// ponytail: localStorage is the only adapter. When quota warnings appear, add an IndexedDB adapter behind
-// this same port (async reads need a loader step at boot) and move graph/snapshot data there.
+// localStorage is the default adapter. src/lib/storage/boot.ts can install the IndexedDB-backed one (setStoragePort).
 export interface StoragePort {
   get(key: string): string | null;
   /** Throws when the quota is exceeded or the store is blocked. */
@@ -35,8 +34,16 @@ const localStoragePort: StoragePort = {
   },
 };
 
+let activePort: StoragePort | null = null;
+
+/** Boot (IndexedDB) and tests install another adapter; null goes back to localStorage. */
+export function setStoragePort(port: StoragePort | null): void {
+  activePort = port;
+}
+
 /** The store of this browser, or null when it is missing or blocked (private mode, sandboxed frame). */
 export function getStoragePort(): StoragePort | null {
+  if (activePort) return activePort;
   try {
     return typeof localStorage === 'undefined' ? null : localStoragePort;
   } catch {
