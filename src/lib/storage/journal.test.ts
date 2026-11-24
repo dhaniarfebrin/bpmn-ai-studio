@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { JOURNAL_KEY, JOURNAL_MAX_CHARS, clearJournal, readJournal, writeJournal } from './journal';
+import {
+  JOURNAL_KEY,
+  JOURNAL_MAX_CHARS,
+  clearJournal,
+  journalKeyOf,
+  journalTime,
+  listJournalKeys,
+  readJournal,
+  tabIdOfJournalKey,
+  writeJournal,
+} from './journal';
 
 beforeEach(() => {
   localStorage.clear();
@@ -59,5 +69,44 @@ describe('journal', () => {
       throw new Error('blocked');
     });
     expect(() => clearJournal()).not.toThrow();
+  });
+});
+
+describe('per-tab journal keys', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('journalKeyOf and tabIdOfJournalKey invert each other', () => {
+    expect(journalKeyOf('a')).toBe('bpmn-studio.journal.v1.a');
+    expect(tabIdOfJournalKey(journalKeyOf('a'))).toBe('a');
+  });
+
+  it('the default key and other keys have no tab id', () => {
+    expect(tabIdOfJournalKey(JOURNAL_KEY)).toBeNull();
+    expect(tabIdOfJournalKey('x')).toBeNull();
+  });
+
+  it('a journal under one key is not read or cleared through another', () => {
+    writeJournal([['a', '1']], journalKeyOf('a'));
+    expect(readJournal(journalKeyOf('b'))).toEqual([]);
+    expect(readJournal()).toEqual([]);
+    clearJournal(journalKeyOf('b'));
+    clearJournal();
+    expect(readJournal(journalKeyOf('a'))).toEqual([['a', '1']]);
+  });
+
+  it('listJournalKeys returns the legacy and tab keys only', () => {
+    writeJournal([['a', '1']]);
+    writeJournal([['a', '1']], journalKeyOf('t'));
+    localStorage.setItem('bpmn-studio.journal.v2', '{}');
+    localStorage.setItem('bpmn-ai-storage', '{}');
+    expect(listJournalKeys().sort()).toEqual([JOURNAL_KEY, journalKeyOf('t')].sort());
+  });
+
+  it('journalTime returns at, and an empty string for a missing or malformed record', () => {
+    writeJournal([['a', '1']], journalKeyOf('t'));
+    expect(journalTime(journalKeyOf('t'))).toBe(JSON.parse(localStorage.getItem(journalKeyOf('t'))!).at);
+    expect(journalTime('missing')).toBe('');
+    localStorage.setItem('bad', '{nope');
+    expect(journalTime('bad')).toBe('');
   });
 });

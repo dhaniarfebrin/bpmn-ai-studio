@@ -68,9 +68,6 @@ export default defineConfig([
       'src/lib/applyVerify.ts',
       'src/features/bpmn/reveal/captureBefore.ts',
       'src/lib/backupReminder.ts',
-      'src/features/chat/chatHistoryStorage.ts', // TODO(idb-slice-2): move onto the port
-      'src/lib/canvasDraftStorage.ts', // TODO(idb-slice-2)
-      'src/lib/arrangedByHand.ts', // TODO(idb-slice-2)
     ],
     rules: { 'no-restricted-globals': 'off' },
   },

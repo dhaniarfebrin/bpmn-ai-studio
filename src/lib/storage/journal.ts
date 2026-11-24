@@ -1,18 +1,53 @@
 // Uses localStorage directly on purpose: it is synchronous, so the journal is on disk when `pagehide` returns.
 export const JOURNAL_KEY = 'bpmn-studio.journal.v1';
+export const JOURNAL_TAB_PREFIX = 'bpmn-studio.journal.v1.';
 export const JOURNAL_MAX_CHARS = 1_000_000; // proposal: keys + values, UTF-16 units
+
+export const journalKeyOf = (tabId: string): string => JOURNAL_TAB_PREFIX + tabId;
+
+/** The tab id part of a per-tab journal key; null for JOURNAL_KEY and any other key. */
+export function tabIdOfJournalKey(key: string): string | null {
+  return key.startsWith(JOURNAL_TAB_PREFIX) ? key.slice(JOURNAL_TAB_PREFIX.length) : null;
+}
+
+/** Every localStorage key that is a journal (the legacy one or a per-tab one); [] when localStorage throws. */
+export function listJournalKeys(): string[] {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key !== null && (key === JOURNAL_KEY || key.startsWith(JOURNAL_TAB_PREFIX))) keys.push(key);
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
+/** The `at` of the stored record, or ''. Never throws. */
+export function journalTime(key: string): string {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return '';
+    const parsed: unknown = JSON.parse(raw);
+    const at = typeof parsed === 'object' && parsed !== null ? (parsed as { at?: unknown }).at : undefined;
+    return typeof at === 'string' ? at : '';
+  } catch {
+    return '';
+  }
+}
 
 /** value null = the key was removed. */
 export type JournalWrite = readonly [key: string, value: string | null];
 
 /** Stores the writes. False (and the previous journal is left as it is) when they are too large or the store refuses. Never throws. */
-export function writeJournal(writes: readonly JournalWrite[]): boolean {
+export function writeJournal(writes: readonly JournalWrite[], key: string = JOURNAL_KEY): boolean {
   if (writes.length === 0) return true;
   let chars = 0;
-  for (const [key, value] of writes) chars += key.length + (value?.length ?? 0);
+  for (const [k, value] of writes) chars += k.length + (value?.length ?? 0);
   if (chars > JOURNAL_MAX_CHARS) return false;
   try {
-    localStorage.setItem(JOURNAL_KEY, JSON.stringify({ version: 1, at: new Date().toISOString(), writes }));
+    localStorage.setItem(key, JSON.stringify({ version: 1, at: new Date().toISOString(), writes }));
     return true;
   } catch {
     return false;
@@ -29,9 +64,9 @@ function isWrite(item: unknown): item is JournalWrite {
 }
 
 /** The stored writes; [] when absent, unreadable or of another version. Never throws, never removes. */
-export function readJournal(): JournalWrite[] {
+export function readJournal(key: string = JOURNAL_KEY): JournalWrite[] {
   try {
-    const raw = localStorage.getItem(JOURNAL_KEY);
+    const raw = localStorage.getItem(key);
     if (raw === null) return [];
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return [];
@@ -44,9 +79,9 @@ export function readJournal(): JournalWrite[] {
 }
 
 /** Never throws. */
-export function clearJournal(): void {
+export function clearJournal(key: string = JOURNAL_KEY): void {
   try {
-    localStorage.removeItem(JOURNAL_KEY);
+    localStorage.removeItem(key);
   } catch {
     // nothing to clear when the store is blocked
   }

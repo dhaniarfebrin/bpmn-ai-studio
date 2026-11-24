@@ -1,3 +1,4 @@
+import { getStoragePort } from '@/lib/storagePort';
 import { isTabStale, scopedKey } from '@/lib/workspace';
 import { INTERVIEW_SLOTS, MAX_QUESTIONS } from './interview';
 import type { ChatMessage } from './types';
@@ -80,9 +81,10 @@ function withValidExtras(message: ChatMessage): ChatMessage {
 }
 
 export function loadChatMessages(): ChatMessage[] {
-  if (typeof localStorage === 'undefined') return [];
+  const port = getStoragePort();
+  if (!port) return [];
   try {
-    const raw = localStorage.getItem(scopedKey(CHAT_STORAGE_KEY));
+    const raw = port.get(scopedKey(CHAT_STORAGE_KEY));
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -93,9 +95,10 @@ export function loadChatMessages(): ChatMessage[] {
 }
 
 export function saveChatMessages(messages: ChatMessage[]): void {
-  if (typeof localStorage === 'undefined' || isTabStale()) return;
+  const port = getStoragePort();
+  if (!port || isTabStale()) return;
   try {
-    localStorage.setItem(scopedKey(CHAT_STORAGE_KEY), JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
+    port.set(scopedKey(CHAT_STORAGE_KEY), JSON.stringify(messages.slice(-MAX_CHAT_MESSAGES)));
   } catch {
     // Storage full or blocked; the chat still works without persistence.
   }

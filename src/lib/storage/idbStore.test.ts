@@ -120,3 +120,26 @@ describe('idbStore', () => {
     expect(spy).toHaveBeenCalledWith(IDB_STORE, 'readwrite', { durability: 'strict' });
   });
 });
+
+describe('idbStore getMany', () => {
+  it('returns the present keys only', async () => {
+    const store = await open();
+    await store.writeBatch([['a', '1'], ['b', '2']], []);
+    expect(await store.getMany(['a', 'x', 'b'])).toEqual(new Map([['a', '1'], ['b', '2']]));
+  });
+
+  it('an empty key list resolves an empty Map without a transaction', async () => {
+    const store = await open();
+    const spy = vi.spyOn(IDBDatabase.prototype, 'transaction');
+    expect((await store.getMany([])).size).toBe(0);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('sees a value written by a second connection to the same database', async () => {
+    const name = nextName();
+    const first = await open(name);
+    const second = await open(name);
+    await second.writeBatch([['k', 'v']], []);
+    expect(await first.getMany(['k'])).toEqual(new Map([['k', 'v']]));
+  });
+});

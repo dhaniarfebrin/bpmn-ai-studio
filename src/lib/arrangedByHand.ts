@@ -1,16 +1,9 @@
+import { getStoragePort } from './storagePort';
 import { getPageDiagramId, isTabStale, scopedKey } from './workspace';
 
 // Per-diagram flag: the user changed the canvas by hand, so the positions on it are theirs.
 // Kept in workspace.ts SCOPED_BASE_KEYS so deleting a diagram and backups cover it.
 export const ARRANGED_STORAGE_KEY = 'bpmn-studio.arranged.v1';
-
-function getStorage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 const DI_NS = 'http://www.omg.org/spec/BPMN/20100524/DI';
 const DC_NS = 'http://www.omg.org/spec/DD/20100524/DC';
@@ -69,7 +62,7 @@ export function shapeBoundsDiffer(appXml: string | null, canvasXml: string): boo
 
 export function isArrangedByHand(diagramId: string = getPageDiagramId()): boolean {
   try {
-    return getStorage()?.getItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId)) === '1';
+    return getStoragePort()?.get(scopedKey(ARRANGED_STORAGE_KEY, diagramId)) === '1';
   } catch {
     return false;
   }
@@ -78,7 +71,7 @@ export function isArrangedByHand(diagramId: string = getPageDiagramId()): boolea
 export function markArrangedByHand(diagramId: string = getPageDiagramId()): void {
   if (isTabStale()) return;
   try {
-    getStorage()?.setItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId), '1');
+    getStoragePort()?.set(scopedKey(ARRANGED_STORAGE_KEY, diagramId), '1');
   } catch {
     // Without the flag an edit lays the diagram out afresh; nothing else breaks.
   }
@@ -87,7 +80,7 @@ export function markArrangedByHand(diagramId: string = getPageDiagramId()): void
 // Whether the flag was ever written for this diagram. A draft saved before the flag existed has none.
 export function arrangedFlagKnown(diagramId: string = getPageDiagramId()): boolean {
   try {
-    return getStorage()?.getItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId)) != null;
+    return getStoragePort()?.get(scopedKey(ARRANGED_STORAGE_KEY, diagramId)) != null;
   } catch {
     return true;
   }
@@ -97,7 +90,7 @@ export function arrangedFlagKnown(diagramId: string = getPageDiagramId()): boole
 export function clearArrangedByHand(diagramId: string = getPageDiagramId()): void {
   if (isTabStale()) return;
   try {
-    getStorage()?.setItem(scopedKey(ARRANGED_STORAGE_KEY, diagramId), '0');
+    getStoragePort()?.set(scopedKey(ARRANGED_STORAGE_KEY, diagramId), '0');
   } catch {
     // Same as above.
   }

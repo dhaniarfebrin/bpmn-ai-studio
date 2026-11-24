@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setStoragePort } from './storagePort';
+import { memoryStoragePort } from './testing/memoryStoragePort';
 import {
   CANVAS_DRAFT_STORAGE_KEY,
   clearCanvasDraft,
@@ -72,5 +74,23 @@ describe('canvasDraftStorage', () => {
     expect(saveCanvasDraftIfManual('<xml>a</xml>', 'rev-1', a.id)).toBe(true);
     expect(localStorage.getItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY, a.id))).toContain('<xml>a</xml>');
     expect(localStorage.getItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY, b.id))).toBe('pending-b');
+  });
+});
+
+describe('through the storage port', () => {
+  afterEach(() => setStoragePort(null));
+
+  it('writes, loads and clears the draft in the installed port only', () => {
+    const port = memoryStoragePort();
+    setStoragePort(port);
+    expect(saveCanvasDraftIfManual('<x/>', 't')).toBe(true);
+    expect(port.data.has(scopedKey(CANVAS_DRAFT_STORAGE_KEY))).toBe(true);
+    expect(localStorage.getItem(scopedKey(CANVAS_DRAFT_STORAGE_KEY))).toBeNull();
+    expect(loadCanvasDraft('t')).toBe('<x/>');
+    expect(loadCanvasDraft('other')).toBeNull();
+    expect(port.data.has(scopedKey(CANVAS_DRAFT_STORAGE_KEY))).toBe(false);
+    saveCanvasDraftIfManual('<y/>', 't');
+    clearCanvasDraft();
+    expect(port.data.has(scopedKey(CANVAS_DRAFT_STORAGE_KEY))).toBe(false);
   });
 });

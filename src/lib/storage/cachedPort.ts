@@ -1,7 +1,7 @@
 import { recordDiagnostic } from '../diagnostics';
 import type { StoragePort } from '../storagePort';
 import type { IdbStore } from './idbStore';
-import { clearJournal, writeJournal, type JournalWrite } from './journal';
+import { JOURNAL_KEY, clearJournal, writeJournal, type JournalWrite } from './journal';
 import { getStorageHealth, setStorageHealth } from './storageHealth';
 
 export const FLUSH_DEBOUNCE_MS = 200; // proposal, unmeasured
@@ -22,6 +22,8 @@ export interface FlushablePort {
   resume(): void;
   /** Keys written or removed but not yet stored. */
   pendingCount(): number;
+  /** Another tab stored these keys: re-read them from the store into the cache. Keys with an unflushed local write are skipped. Runs after any flush in progress. Never rejects. */
+  applyRemote(keys: readonly string[]): Promise<void>;
   /** Stops the timers. Reads and writes still work on the cache; flush() still works when called. */
   dispose(): void;
 }
@@ -34,6 +36,10 @@ export interface CachedPortOptions {
   initialDirty?: Iterable<string>;
   /** Default: () => navigator.storage?.estimate?.() ?? Promise.resolve(undefined) */
   estimate?: () => Promise<StorageEstimate | undefined>;
+  /** The journal this port writes and clears. Default JOURNAL_KEY. */
+  journalKey?: string;
+  /** Called after each committed flush with the keys of that batch. */
+  onCommit?: (keys: string[]) => void;
 }
 
 export function quotaExceededError(): DOMException {
@@ -51,6 +57,7 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
   const cache = options.initial ?? new Map<string, string>();
   const dirty = new Set<string>(options.initialDirty);
   const estimate = options.estimate ?? defaultEstimate;
+  const journalKey = options.journalKey ?? JOURNAL_KEY;
   let size = 0;
   for (const [key, value] of cache) size += key.length + value.length;
   let chain: Promise<boolean> = Promise.resolve(true);
@@ -108,7 +115,7 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
     const before = getStorageHealth().state;
     setStorageHealth({ state, reason: quotaBlocked ? 'quota' : 'flush-error', failures });
     if (before !== state) recordDiagnostic(state === 'failed' ? 'error' : 'warn', 'Storage flush failed', String(error));
-    writeJournal(pendingWrites());
+    writeJournal(pendingWrites(), journalKey);
     if (!disposed) arm(Math.min(FLUSH_RETRY_MAX_MS, FLUSH_RETRY_BASE_MS * 2 ** (failures - 1)));
     return false;
   };
@@ -116,7 +123,7 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
   const persistNow = (): void => {
     urgent = true;
     if (dirty.size > 0) {
-      writeJournal(pendingWrites());
+      writeJournal(pendingWrites(), journalKey);
       void flush();
     }
   };
@@ -143,7 +150,14 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
     const wasOk = getStorageHealth().state === 'ok';
     failures = 0;
     quotaBlocked = false;
-    clearJournal();
+    clearJournal(journalKey);
+    if (options.onCommit) {
+      try {
+        options.onCommit(batch.map(([key]) => key));
+      } catch (error) {
+        recordDiagnostic('warn', 'Storage change was not announced', String(error));
+      }
+    }
     setStorageHealth({ state: 'ok', reason: null, failures: 0 });
     if (!wasOk) recordDiagnostic('info', 'Storage is saving again');
     void refreshQuota();
@@ -162,6 +176,33 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
     }
     chain = chain.then(() => runOnce(flushOptions)); // serialized: never two writeBatch calls at once
     return chain;
+  };
+
+  const applyRemote = (keys: readonly string[]): Promise<void> => {
+    const run = chain.then(async () => {
+      if (keys.length === 0) return;
+      let found: Map<string, string>;
+      try {
+        found = await store.getMany(keys);
+      } catch (error) {
+        recordDiagnostic('warn', 'Storage re-read failed', String(error));
+        return;
+      }
+      for (const key of keys) {
+        if (dirty.has(key)) continue; // this tab's unflushed write is newer for this tab; its flush announces it
+        const prev = cache.get(key);
+        const next = found.get(key);
+        if (next === prev) continue;
+        if (prev !== undefined) size -= key.length + prev.length;
+        if (next === undefined) cache.delete(key);
+        else {
+          cache.set(key, next);
+          size += key.length + next.length;
+        }
+      }
+    });
+    chain = run.then(() => true);
+    return run;
   };
 
   void refreshQuota();
@@ -194,6 +235,7 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
       afterWrite();
     },
     flush,
+    applyRemote,
     persistNow,
     resume: () => {
       urgent = false;

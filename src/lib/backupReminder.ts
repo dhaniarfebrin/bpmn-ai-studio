@@ -1,3 +1,4 @@
+import { getStoragePort } from './storagePort';
 import { SCOPED_BASE_KEYS, listDiagrams, scopedKey } from './workspace';
 
 export const BACKUP_REMINDER_KEY = 'bpmn-studio.backupReminder.v1';
@@ -44,7 +45,8 @@ function save(state: ReminderState): void {
 
 function hasStoredDiagram(): boolean {
   try {
-    return listDiagrams().some((d) => SCOPED_BASE_KEYS.some((base) => localStorage.getItem(scopedKey(base, d.id)) !== null));
+    const port = getStoragePort();
+    return port !== null && listDiagrams().some((d) => SCOPED_BASE_KEYS.some((base) => port.get(scopedKey(base, d.id)) !== null));
   } catch {
     return false;
   }

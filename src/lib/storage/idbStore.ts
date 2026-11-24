@@ -8,6 +8,8 @@ export type KvEntry = readonly [key: string, value: string];
 export interface IdbStore {
   /** Every key and value. Entries whose key or value is not a string are skipped. */
   getAll(): Promise<Map<string, string>>;
+  /** The stored values of these keys in ONE readonly transaction. A key that is absent (or not a string) is absent from the Map. */
+  getMany(keys: readonly string[]): Promise<Map<string, string>>;
   /** All puts and deletes in ONE readwrite transaction: all are stored or none. Rejects with the transaction's error. */
   writeBatch(puts: readonly KvEntry[], deletes: readonly string[], options?: IDBTransactionOptions): Promise<void>;
   close(): void;
@@ -42,6 +44,30 @@ function wrap(db: IDBDatabase): IdbStore {
               const value: unknown = values.result[i];
               if (typeof key === 'string' && typeof value === 'string') map.set(key, value);
             });
+            resolve(map);
+          };
+          tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read failed'));
+          tx.onerror = () => reject(tx.error ?? new Error('IndexedDB read failed'));
+        } catch (error) {
+          reject(toError(error));
+        }
+      }),
+    getMany: (keys) =>
+      new Promise<Map<string, string>>((resolve, reject) => {
+        if (keys.length === 0) {
+          resolve(new Map());
+          return;
+        }
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const requests = keys.map((key) => [key, store.get(key)] as const);
+          tx.oncomplete = () => {
+            const map = new Map<string, string>();
+            for (const [key, request] of requests) {
+              const value: unknown = request.result;
+              if (typeof value === 'string') map.set(key, value);
+            }
             resolve(map);
           };
           tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read failed'));

@@ -359,3 +359,108 @@ describe('cachedPort leaving the page', () => {
     expect(store.batches).toEqual([{ puts: [['a', '1']], deletes: [], options: undefined }]);
   });
 });
+
+describe('cachedPort applyRemote and onCommit', () => {
+  it('applyRemote adopts a value stored by another tab without flushing', async () => {
+    const { port, store } = setup();
+    store.data.set('k', 'v');
+    await port.applyRemote(['k']);
+    expect(port.get('k')).toBe('v');
+    expect(port.pendingCount()).toBe(0);
+    expect(store.batches).toHaveLength(0);
+  });
+
+  it('applyRemote drops a key deleted by another tab', async () => {
+    const { port, store } = setup({ initial: new Map([['k', 'v']]) });
+    store.data.delete('k');
+    await port.applyRemote(['k']);
+    expect(port.get('k')).toBeNull();
+    expect(port.keys()).toEqual([]);
+  });
+
+  it('estimateSize follows an adopted add, change and delete', async () => {
+    const { port, store } = setup();
+    store.data.set('k', 'vv');
+    await port.applyRemote(['k']);
+    expect(port.estimateSize()).toBe(3);
+    store.data.set('k', 'v');
+    await port.applyRemote(['k']);
+    expect(port.estimateSize()).toBe(2);
+    store.data.delete('k');
+    await port.applyRemote(['k']);
+    expect(port.estimateSize()).toBe(0);
+  });
+
+  it('applyRemote does not overwrite a key with an unflushed local write', async () => {
+    const { port, store } = setup();
+    port.set('k', 'mine');
+    store.data.set('k', 'theirs');
+    await port.applyRemote(['k']);
+    expect(port.get('k')).toBe('mine');
+    await port.flush();
+    expect(store.data.get('k')).toBe('mine');
+  });
+
+  it('applyRemote waits for a flush in progress and keeps a key set meanwhile', async () => {
+    const { port, store } = setup();
+    port.set('a', '1');
+    const release = store.hold();
+    const flushed = port.flush();
+    store.data.set('k', 'theirs');
+    let applied = false;
+    const remote = port.applyRemote(['k']).then(() => {
+      applied = true;
+    });
+    port.set('k', 'mine');
+    await tick();
+    expect(applied).toBe(false);
+    release();
+    await flushed;
+    await remote;
+    expect(applied).toBe(true);
+    expect(port.get('k')).toBe('mine');
+  });
+
+  it('a failing re-read resolves, leaves the cache and records one diagnostic', async () => {
+    const { port, store } = setup({ initial: new Map([['k', 'v']]) });
+    store.getMany = () => Promise.reject(new Error('read failed'));
+    await expect(port.applyRemote(['k'])).resolves.toBeUndefined();
+    expect(port.get('k')).toBe('v');
+    expect(diagnostics('Storage re-read failed')).toHaveLength(1);
+  });
+
+  it('onCommit gets the batch keys once per committed flush, not for a failed one', async () => {
+    const onCommit = vi.fn();
+    const { port, store } = setup({ onCommit, initial: new Map([['gone', 'x']]) });
+    port.set('a', '1');
+    port.remove('gone');
+    store.failNext(new Error('nope'));
+    await port.flush();
+    expect(onCommit).not.toHaveBeenCalled();
+    await port.flush();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit.mock.calls[0][0].sort()).toEqual(['a', 'gone']);
+  });
+
+  it('a throwing onCommit does not fail the flush', async () => {
+    const { port } = setup({
+      onCommit: () => {
+        throw new Error('boom');
+      },
+    });
+    port.set('a', '1');
+    await expect(port.flush()).resolves.toBe(true);
+    expect(diagnostics('Storage change was not announced')).toHaveLength(1);
+  });
+
+  it('journalKey moves the journal off the default key', async () => {
+    const journalKey = 'bpmn-studio.journal.v1.t';
+    const { port } = setup({ journalKey });
+    port.set('a', '1');
+    port.persistNow();
+    expect(readJournal(journalKey)).toEqual([['a', '1']]);
+    expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
+    await port.flush();
+    expect(localStorage.getItem(journalKey)).toBeNull();
+  });
+});

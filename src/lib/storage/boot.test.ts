@@ -4,9 +4,9 @@ import { readDiagramSync, writeDiagramSync } from '../cloud/syncState';
 import { clearDiagnostics, getDiagnostics } from '../diagnostics';
 import { getStoragePort } from '../storagePort';
 import { memoryKvStore } from '../testing/memoryKvStore';
-import { activeCachedPort, bootStorage, hydrateCachedPort, shutdownStorage } from './boot';
+import { activeCachedPort, activeJournalKey, bootStorage, hydrateCachedPort, shutdownStorage } from './boot';
 import { IDB_STORE, openIdbStore } from './idbStore';
-import { JOURNAL_KEY, readJournal, writeJournal } from './journal';
+import { JOURNAL_KEY, JOURNAL_TAB_PREFIX, readJournal, writeJournal } from './journal';
 import { getStorageHealth } from './storageHealth';
 
 let counter = 0;
@@ -138,9 +138,9 @@ describe('leave handlers', () => {
     getStoragePort()!.set('a', '1');
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    expect(readJournal()).toEqual([['a', '1']]);
+    expect(readJournal(activeJournalKey()!)).toEqual([['a', '1']]);
     await activeCachedPort()!.flush();
-    expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
+    expect(localStorage.getItem(activeJournalKey()!)).toBeNull();
     shutdownStorage();
     await bootStorage({ name });
     expect(getStoragePort()!.get('a')).toBe('1');
@@ -151,20 +151,21 @@ describe('leave handlers', () => {
     const port = getStoragePort()!;
     port.set('a', '1');
     window.dispatchEvent(new Event('pagehide'));
-    expect(readJournal()).toEqual([['a', '1']]);
+    expect(readJournal(activeJournalKey()!)).toEqual([['a', '1']]);
     await activeCachedPort()!.flush();
     window.dispatchEvent(new Event('pageshow'));
     port.set('b', '2');
-    expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
+    expect(localStorage.getItem(activeJournalKey()!)).toBeNull();
   });
 
   it('shutdownStorage() removes the listeners and restores the localStorage adapter', async () => {
     await bootStorage({ name: nextName() });
     const port = getStoragePort()!;
+    const key = activeJournalKey()!;
     shutdownStorage();
     port.set('z', '1');
     window.dispatchEvent(new Event('pagehide'));
-    expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
+    expect(localStorage.getItem(key)).toBeNull();
     expect(activeCachedPort()).toBeNull();
     getStoragePort()!.set('k', 'v');
     expect(localStorage.getItem('k')).toBe('v');
@@ -185,5 +186,28 @@ describe('version change', () => {
     });
     expect(getStorageHealth()).toEqual({ state: 'failed', reason: 'closed', failures: 0 });
     upgraded.close();
+  });
+});
+
+describe('tab runtime', () => {
+  it('activeJournalKey is a per-tab key after boot and null after shutdown', async () => {
+    await bootStorage({ name: nextName() });
+    expect(activeJournalKey()?.startsWith(JOURNAL_TAB_PREFIX)).toBe(true);
+    shutdownStorage();
+    expect(activeJournalKey()).toBeNull();
+  });
+
+  it('two boots in a row get different journal keys', async () => {
+    const name = nextName();
+    await bootStorage({ name });
+    const first = activeJournalKey();
+    shutdownStorage();
+    await bootStorage({ name });
+    expect(activeJournalKey()).not.toBe(first);
+  });
+
+  it('without Web Locks it records an info diagnostic', async () => {
+    await bootStorage({ name: nextName(), locks: null });
+    expect(diagnostics('Web Locks unavailable; journals are replayed without an owner check')).toHaveLength(1);
   });
 });

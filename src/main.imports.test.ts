@@ -38,7 +38,18 @@ describe('entry imports', () => {
 
   it('lib/storage/boot.ts imports only the storage modules', () => {
     expect(specifiers(bootSource).static).toEqual(
-      ['../diagnostics', '../storagePort', './cachedPort', './idbStore', './journal', './storageHealth'].sort(),
+      [
+        '../diagnostics',
+        '../storagePort',
+        './broadcast',
+        './cachedPort',
+        './idbStore',
+        './journal',
+        './journalSweep',
+        './storageEvents',
+        './storageHealth',
+        './tabLocks',
+      ].sort(),
     );
   });
 });

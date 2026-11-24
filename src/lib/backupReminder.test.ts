@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BACKUP_REMINDER_KEY,
   checkBackupReminder,
@@ -6,6 +6,8 @@ import {
   isBackupReminderDue,
   recordBackupDone,
 } from './backupReminder';
+import { setStoragePort } from './storagePort';
+import { memoryStoragePort } from './testing/memoryStoragePort';
 import { resetPageState } from './workspace';
 
 const DAY = 86_400_000;
@@ -79,5 +81,18 @@ describe('stored reminder state', () => {
     localStorage.setItem('bpmn-studio.richGraph.v1', '{}');
     localStorage.setItem(BACKUP_REMINDER_KEY, '{nope');
     expect(checkBackupReminder(NOW)).toBe(false);
+  });
+});
+
+describe('through the storage port', () => {
+  afterEach(() => setStoragePort(null));
+
+  it('sees a diagram key that only the installed port holds', () => {
+    resetPageState();
+    const port = memoryStoragePort();
+    setStoragePort(port);
+    port.set('bpmn-studio.richGraph.v1', '{}');
+    checkBackupReminder(NOW);
+    expect(checkBackupReminder(NOW + 3 * DAY)).toBe(true);
   });
 });

@@ -24,6 +24,14 @@ export function memoryKvStore(data: Map<string, string> = new Map()): MemoryKvSt
     data,
     batches,
     getAll: () => Promise.resolve(new Map(data)),
+    getMany: (keys) => {
+      const found = new Map<string, string>();
+      for (const key of keys) {
+        const value = data.get(key);
+        if (value !== undefined) found.set(key, value);
+      }
+      return Promise.resolve(found);
+    },
     writeBatch: async (puts, deletes, options) => {
       if (failures.length > 0) {
         const [error, ...rest] = failures;

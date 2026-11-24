@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emitStorageChange } from './storage/storageEvents';
 import { watchOtherTabs } from './tabSync';
 import {
   WORKSPACE_STORAGE_KEY,
   createDiagram,
+  isTabStale,
   deleteDiagram,
   renameDiagram,
   resetPageState,
@@ -135,5 +137,49 @@ describe('watchOtherTabs', () => {
     deleteDiagram(entry.id);
     fire(WORKSPACE_STORAGE_KEY);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchOtherTabs with the IndexedDB port', () => {
+  it('a changed diagram key calls onChange and marks the tab stale', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange(['bpmn-studio.richGraph.v1']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(isTabStale()).toBe(true);
+  });
+
+  it('a batch with two of this diagram\'s keys calls onChange once', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange(['bpmn-studio.richGraph.v1', 'bpmn-studio.canvasDraft.v1']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('another diagram\'s key and the sync state do not', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange([scopedKey('bpmn-studio.richGraph.v1', 'other'), 'bpmn-studio.sync.v1']);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(isTabStale()).toBe(false);
+  });
+
+  it('the workspace key counts when another diagram became active, not after a touch', () => {
+    const other = createDiagram('Other');
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    touchDiagram(other.id);
+    emitStorageChange([WORKSPACE_STORAGE_KEY]);
+    expect(onChange).not.toHaveBeenCalled();
+    setActiveDiagramId(other.id);
+    emitStorageChange([WORKSPACE_STORAGE_KEY]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('after unsubscribe nothing fires', () => {
+    const onChange = vi.fn();
+    watchOtherTabs(onChange)();
+    emitStorageChange(['bpmn-studio.richGraph.v1']);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
