@@ -6,8 +6,8 @@ import { buildDefines } from './buildInfo'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const src = path.resolve(__dirname, "./src")
-  // VITE_STORAGE_IDB=1: main.tsx gets the IndexedDB starter (hydrate first, then import the app). Off by default.
-  const storageIdb = loadEnv(mode, process.cwd(), 'VITE_').VITE_STORAGE_IDB === '1'
+  // IndexedDB is the default: main.tsx gets the IndexedDB starter (hydrate first, then import the app). VITE_STORAGE_IDB=0 builds the localStorage starter (escape hatch for one release).
+  const storageIdb = loadEnv(mode, process.cwd(), 'VITE_').VITE_STORAGE_IDB !== '0'
   return {
     plugins: [react()],
     define: buildDefines(),

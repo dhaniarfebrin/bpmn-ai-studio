@@ -92,7 +92,7 @@ Rules that keep the split robust:
 
 | Mode | Where L2–L4 run | Keys | State | Status |
 |---|---|---|---|---|
-| **Local BYOK** (today) | Browser | User's key in localStorage | localStorage per diagram | Shipping |
+| **Local BYOK** (today) | Browser | User's key in localStorage | IndexedDB per diagram (localStorage fallback) | Shipping |
 | **Self-hosted** | Org-run server harness (same package) or browser harness + org server for keys, memory, RAG | Org key on the server | Org database | Not started (needs Phase A) |
 | **Managed SaaS** | Server harness (same package), browser keeps the canvas actuator | Server-held keys, metered | Multi-tenant DB | Not started (needs Phase A, then self-hosted) |
 
@@ -204,7 +204,7 @@ Legend: ✅ robust (tested, fallbacks, used in production paths) · 🟢 impleme
 | Requirements document (PRD / SRS: derive, compose, Markdown, DOCX, PDF via the print dialog, sidecar in the backup) | `src/lib/reqdoc/*`, `src/features/reqdoc/*` (`docx` loaded lazily) | 🟢 | Deterministic from graph, forms and decisions; PDF only through the browser print dialog; no chat entry, HTML export, form images or document history yet (FUTURE.md) |
 | Analysis tools (semantic checks, explain) | `semanticValidate.ts`, explain skill | 🟡 | No best-practice lint, no path or KPI analysis |
 | Typed tool interface for the model | `GraphOp` protocol (`graphDiff.ts`, `richGraphOps.ts`) | 🟡 | The ops JSON protocol is the seed; expose it as Zod-typed tools |
-| Workspace storage (multi-diagram) | `workspace.ts` + scoped storage modules | 🟢 local / ⛔ SaaS | localStorage; IndexedDB or server when quota warnings appear |
+| Workspace storage (multi-diagram) | `workspace.ts` + scoped storage modules | 🟢 local / ⛔ SaaS | IndexedDB (localStorage fallback); server copy through the cloud layer |
 | Decisions (DMN): model, link, validation, workspace | `src/lib/dmn/*`, `src/features/dmn/*` (dmn-js 18, dmn-moddle, FEEL lint) | 🟢 | Typed ops applied headless, per-engine target, Business Rule Task link, `validate:dmn`; no deploy or evaluation, no cross-diagram library; see KNOWN-ISSUES #23 |
 | Forms (model, generate, chat edit ops, walkthrough, storage) | `src/lib/forms/*`, `src/features/forms/*` | 🟢 | One form per User Task, stored beside the graph; Export > BPMN + forms (.zip) writes Camunda Forms `.form` files and links them (`formDefinition` on C8, `formRef` on C7) in a copy of the XML; not yet proven on a real engine; measured on DeepSeek only |
 | Engine target, placeholders and engine checks | `engineTarget.ts`, `enginePlaceholders.ts`, `src/lib/engineLint/*`, `src/features/bpmn/panelConfig.ts` | 🟢 | Camunda 7 and 8; lint rules 7.20 to 7.24 and 8.6 to 8.11; no deploy; limits in KNOWN-ISSUES #24 |

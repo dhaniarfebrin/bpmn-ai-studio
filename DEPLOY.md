@@ -35,6 +35,14 @@ git checkout main
 
 `VITE_*` variables are read at build time: after changing one, retry the latest deployment so the build picks it up.
 
+### Storage (IndexedDB)
+
+- Workspaces live in IndexedDB since release N. The previous `localStorage` copy is kept, never written, for one release.
+- Opt-out: Pages > Settings > Environment variables > `VITE_STORAGE_IDB` = `0`, then retry the latest deployment. This builds the `localStorage` starter.
+- Instant rollback: Pages dashboard, redeploy v0.20.0.
+- After either, users see the stale copy. Edits made in release N are merged back when N is deployed again (deletions come back, rename-only changes are lost).
+- After release N+1, roll back only to N or later: the copy is deleted.
+
 ### Routes (cloud on)
 
 With the cloud layer on, the app has the paths `/` (landing), `/app` (Home) and `/d/<id>` (workspace), besides `/s/<token>`. Pages must answer all of them with `index.html`; it does so for any unknown path by default, so add no `_redirects` rule that breaks this.
@@ -137,12 +145,14 @@ Then smoke-test the deployed URL in a private window:
 6. Import a `.bpmn` file, export `.bpmn`, `.svg` and `.png`.
 7. If `VITE_FEEDBACK_URL` is set, open **Send feedback** and confirm the form opens.
 8. Open the browser console and confirm there are no CSP violations.
+9. Settings > Diagnostics shows "Storage: IndexedDB, N keys ..." (not the localStorage fallback).
+10. Reload with the tab left open 3 s after an edit: the edit survives.
 
 Steps 2 to 6 and 8 are automated by `e2e/live/playwright.live.config.ts` (needs `LIVE_E2E_KEY`, a DeepSeek key, read from the environment only). `e2e/live/playwright.keyless.config.ts` needs no key and covers a throttled reload, the CSP console check and one video render. Run either against another site with `LIVE_URL`.
 
 ## Releasing a version
 
-Each promotion of `release` is a version, recorded in [CHANGELOG.md](CHANGELOG.md), a git tag and a GitHub Release.
+Each promotion of `release` is a version, recorded in [CHANGELOG.md](CHANGELOG.md), a git tag and a GitHub Release. The eager-chunk check (the default build must print `store eager: false`, a `VITE_STORAGE_IDB=0` build `true`) runs with the release check.
 
 1. On `main`, move the changes since the last version into a new `## [x.y.z] — YYYY-MM-DD` section of `CHANGELOG.md`, written for testers (what they will notice), and add its compare link at the bottom.
 2. Set the same version in `package.json`, then commit: `chore(release): vX.Y.Z`.

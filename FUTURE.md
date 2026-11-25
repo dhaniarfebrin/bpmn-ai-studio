@@ -165,7 +165,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 3. **AI experience and request robustness** — I2–I5, I7. Done: `b61f147` and `ecbad02` (I2 streamed element count), `37a68cb` (I3 language, I4 `[HISTORY]`, I5 retry diagnostics), `4c922b5` and `0357fb0` (I7 idle timeout, safe cancel, provider errors, truncation guidance).
 4. **Multi-diagram workspace.** Done: `bbe624a` and `1c1d4d9`.
    - A diagram list with a per-diagram graph, chat, snapshots and draft.
-   - Storage stays in `localStorage` with per-diagram keys. The default diagram keeps today's keys, so no migration is needed.
+   - Storage moved to IndexedDB in release N (see CHANGELOG), with the localStorage copy kept for one release.
    - A small diagram is ≈25 KB. Move to IndexedDB only when quota warnings appear in diagnostics.
 5. **Image input** — photo, whiteboard or screenshot → RichGraph for vision-capable models. The control is disabled for models without image input (`modelCatalog.ts`; DeepSeek Flash counts as capable by owner decision, no live image run yet). Done: `9bb0ac5` and `c75cd3a`.
 6. **Live evaluation corpus** — a manual, key-gated suite of real prompts with semantic and layout invariants. Never runs in CI. Done: `29251d7`. Run live once, on DeepSeek only (corpus 6/6 and precision 10/10 on 2026-11-04, files in `eval/results/`; the earlier 4/6 is in `CHANGELOG.md`); other providers pending, see Deferred release gates.
@@ -220,7 +220,7 @@ Ordered; each phase shipped working software. All eleven phases are done.
 ## Not doing (with reason)
 
 - **Merging the intent classifier into the ops call** — it saves one call only for question-shaped prompts.
-- **IndexedDB now** — localStorage covers the multi-diagram phase.
+- **IndexedDB now** — localStorage covers the multi-diagram phase. Superseded: shipped as the default storage, see CHANGELOG.
 - **Mobile/touch pass** — no mobile user identified; the bpmn-js palette and properties panel are desktop-first.
 - **Guided tour** — the empty state (I9), the privacy gate and Explore sample cover the first run.
 

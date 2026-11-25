@@ -4,6 +4,14 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Changed
+
+- **Your diagrams now live in IndexedDB.** IndexedDB is the default storage; the browser's localStorage is limited to about 5 MB and writes block the page, while IndexedDB has far more room. The first time you open this version your diagrams are copied over; the old localStorage copy is kept and never written, so you can roll back for one release. Building with `VITE_STORAGE_IDB=0` opts out and keeps the localStorage starter. If your browser blocks IndexedDB (a private window in some browsers), the app keeps using localStorage. After going back to an older build, changes made there are merged at the next load (a diagram changed on both sides keeps the newer one and a "(copy from older version)" diagram), and if IndexedDB cannot be opened after a migration a blocking screen explains it instead of showing an old copy. Known limits: if you go back to an older version and edit, deleted diagrams come back and a rename-only change is lost.
+
+### Fixed
+
+- **A share link no longer touches your saved diagrams.** Opening a shared diagram does not read or write the workspace, and the share viewer now uses the browser language instead of the saved app language.
+
 ## [0.20.0] — 2026-11-11
 
 ### Added

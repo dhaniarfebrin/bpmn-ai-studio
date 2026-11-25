@@ -187,7 +187,7 @@ Fix direction: add the remaining activity types only when a target needs them; e
 
 Planned fix: Cloud phase slice 1 (`FUTURE.md` "Cloud phase"): login, save and open on another device, read-only share link. Until then the backup file is the transfer path.
 
-Multiple diagrams are supported (`workspace.ts`), but they live in this browser's `localStorage`. There is no sync between devices or browsers; workspace backup and restore is the transfer path. A small diagram is ≈25 KB, so IndexedDB becomes relevant only when quota warnings appear in diagnostics. The app asks the browser for persistent storage at start (the result is logged in diagnostics, and Safari may still clear storage after 7 days without a visit), and a dismissible reminder asks for a backup when none was downloaded in the last 7 days (3 days for a new workspace).
+Multiple diagrams are supported (`workspace.ts`), but they live in this browser's IndexedDB (the previous localStorage copy is kept for one release). There is no sync between devices or browsers; workspace backup and restore is the transfer path. The app asks the browser for persistent storage at start (the result is logged in diagnostics, and Safari may still clear storage after 7 days without a visit), and a dismissible reminder asks for a backup when none was downloaded in the last 7 days (3 days for a new workspace).
 
 ### 5. Single-pool lane tiling is content-derived — P3
 
@@ -389,3 +389,12 @@ for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
 - **Some settings have no twin in the form file** and are not written: placeholders, the textarea row count, the earliest and latest date, the file size limit, the currency format and locale, the pattern message and the tone of a note. A display field becomes a text component that reads the variable. The export records these in the diagnostics log.
 - **Show conditions** become FEEL `conditional.hide` expressions; they are covered by unit tests and one manual run in the form-js viewer (see above), not by an automated viewer test.
 - A C8 task keeps the `bpmnStudio.placeholder` token of the form placeholder it replaced; it is dead once the reference changes.
+
+### 27. IndexedDB storage: limits — P3
+
+- **Deletions made under an older build come back.** After a downgrade and an upgrade, the next boot merges the old `localStorage` copy and a diagram deleted in release N returns.
+- **A rename-only change made under an older build is lost** when the same diagram is merged back (the content is adopted, the name from IndexedDB wins).
+- **An old-build tab left open after the update keeps writing the `localStorage` copy**, which the next boot merges.
+- **`storageUsage` still divides by the 5 Mi localStorage budget** (`STORAGE_BUDGET_CHARS` in `src/lib/storagePort.ts`; only the backup reminder and tests use it). The real quota comes from `navigator.storage.estimate()` and is not read yet.
+- **Without Web Locks (old browsers) two tabs are not serialized:** a rare duplicate copy of a diagram.
+- **Safari and Firefox private windows have no persistent IndexedDB:** the app falls back to `localStorage`, or shows the blocking screen after a migration in the same profile.
