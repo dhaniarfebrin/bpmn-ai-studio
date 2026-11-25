@@ -51,6 +51,11 @@ export function getStoragePort(): StoragePort | null {
   }
 }
 
+/** True for the built-in localStorage adapter (the one getStoragePort() returns when no port is installed). */
+export function isLocalStorageAdapter(port: StoragePort): boolean {
+  return port === localStoragePort;
+}
+
 export function storageUsage(port: StoragePort): { used: number; budget: number; fraction: number } {
   const used = port.estimateSize();
   return { used, budget: STORAGE_BUDGET_CHARS, fraction: used / STORAGE_BUDGET_CHARS };

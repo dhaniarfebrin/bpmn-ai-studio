@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { getStoragePort, setStoragePort } from './storagePort';
+import { getStoragePort, isLocalStorageAdapter, setStoragePort } from './storagePort';
 import { memoryStoragePort } from './testing/memoryStoragePort';
 
 beforeEach(() => {
@@ -30,5 +30,12 @@ describe('getStoragePort', () => {
     setStoragePort(null);
     getStoragePort()!.set('k', 'v');
     expect(localStorage.getItem('k')).toBe('v');
+  });
+});
+
+describe('isLocalStorageAdapter', () => {
+  it('SP1 is true for the default adapter and false for another port', () => {
+    expect(isLocalStorageAdapter(getStoragePort()!)).toBe(true);
+    expect(isLocalStorageAdapter(memoryStoragePort())).toBe(false);
   });
 });
