@@ -24,6 +24,7 @@ export default defineConfig({
     {
       command: `bunx vite build --outDir dist-e2e/${port} --emptyOutDir && bunx vite preview --outDir dist-e2e/${port} --port ${port} --strictPort`,
       url: `http://localhost:${port}`,
+      env: { VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0' },
       cwd: '../..',
       reuseExistingServer: false,
       timeout: 120_000,

@@ -30,6 +30,7 @@ export default defineConfig({
     {
       command: build(`cloud-${port}`, port).replace('vite build', 'vite build --mode e2e-cloud'),
       env: {
+        VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0',
         VITE_API_URL: `http://127.0.0.1:${apiPort}`,
         VITE_FIREBASE_API_KEY: 'e2e',
         VITE_FIREBASE_AUTH_DOMAIN: 'e2e.invalid',
@@ -43,7 +44,7 @@ export default defineConfig({
     {
       // An empty value overrides a VITE_API_URL from .env.local: the cloud feature is off.
       command: build(`nocloud-${noCloudPort}`, noCloudPort),
-      env: { VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
+      env: { VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0', VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
       cwd: root,
       url: `http://localhost:${noCloudPort}`,
       reuseExistingServer: false,

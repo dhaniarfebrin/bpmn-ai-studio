@@ -27,7 +27,7 @@ export default defineConfig({
       url: `http://localhost:${port}`,
       cwd: '../..',
       // Empty values override .env.local: the shots show the app without the optional cloud layer.
-      env: { VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
+      env: { VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0', VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
       reuseExistingServer: false,
       timeout: 120_000,
     },
