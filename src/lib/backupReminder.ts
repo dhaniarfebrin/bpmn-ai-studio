@@ -1,4 +1,6 @@
-import { SCOPED_BASE_KEYS, listDiagrams, scopedKey } from './workspace';
+import { downloadBlob } from './download';
+import { getStoragePort } from './storagePort';
+import { SCOPED_BASE_KEYS, exportWorkspace, listDiagrams, scopedKey } from './workspace';
 
 export const BACKUP_REMINDER_KEY = 'bpmn-studio.backupReminder.v1';
 
@@ -44,7 +46,8 @@ function save(state: ReminderState): void {
 
 function hasStoredDiagram(): boolean {
   try {
-    return listDiagrams().some((d) => SCOPED_BASE_KEYS.some((base) => localStorage.getItem(scopedKey(base, d.id)) !== null));
+    const port = getStoragePort();
+    return port !== null && listDiagrams().some((d) => SCOPED_BASE_KEYS.some((base) => port.get(scopedKey(base, d.id)) !== null));
   } catch {
     return false;
   }
@@ -52,6 +55,15 @@ function hasStoredDiagram(): boolean {
 
 export function recordBackupDone(now = Date.now()): void {
   save({ ...load(), lastBackupAt: now });
+}
+
+/** Saves the whole workspace as a dated JSON file and records the backup. Throws when the export fails. */
+export function downloadWorkspaceBackup(now = new Date()): void {
+  downloadBlob(
+    new Blob([exportWorkspace()], { type: 'application/json' }),
+    `bpmn-ai-studio-backup-${now.toISOString().slice(0, 10)}.json`
+  );
+  recordBackupDone();
 }
 
 export function dismissBackupReminder(now = Date.now()): void {

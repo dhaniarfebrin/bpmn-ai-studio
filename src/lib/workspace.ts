@@ -4,7 +4,7 @@ import { graphTarget } from './graphTarget';
 import { migrateOwnedFields } from './migrateOwnedFields';
 import { importedReqdocOf, isReqdocEmpty, readReqdocRecord, serializeReqdocRecord } from './reqdoc/reqdocRecord';
 import { RichGraph, type RichGraph as RichGraphType } from './richGraphSchema';
-import { getStoragePort } from './storagePort';
+import { getStoragePort, isLocalStorageAdapter, type StoragePort } from './storagePort';
 import {
   DMN_KEY_V1,
   DMN_SNAPSHOT_KEY_V1,
@@ -31,6 +31,17 @@ export interface DiagramEntry {
 
 export const DEFAULT_DIAGRAM_ID = 'default';
 export const WORKSPACE_STORAGE_KEY = 'bpmn-studio.workspace.v1';
+// Ports other than localStorage keep one record per diagram plus the active pointer, so two tabs that
+// write different diagrams never overwrite each other's index. The localStorage adapter keeps the single key above.
+export const WORKSPACE_ENTRY_PREFIX = 'bpmn-studio.workspaceEntry.v1@';
+export const WORKSPACE_ACTIVE_KEY = 'bpmn-studio.workspaceActive.v1';
+export function workspaceEntryKey(id: string): string {
+  return WORKSPACE_ENTRY_PREFIX + id;
+}
+/** Index keys whose change can make a tab on `id` stale: legacy index, active pointer, the entry of `id`. */
+export function workspaceIndexKeysOf(id: string): string[] {
+  return [WORKSPACE_STORAGE_KEY, WORKSPACE_ACTIVE_KEY, workspaceEntryKey(id)];
+}
 // Every key a diagram owns: tabSync watches them and deleting a diagram removes them. Append only (the
 // backup code reads some by position), and register a new storage version here when it is introduced.
 export const SCOPED_BASE_KEYS = [
@@ -52,7 +63,16 @@ export const SCOPED_BASE_KEYS = [
 // Resolved when a name is created or shown, so the default follows the language then.
 const defaultName = () => t('workspace.defaultName');
 
-type Persisted = { version: 1; activeId: string; diagrams: DiagramEntry[] };
+type Layout = 'none' | 'legacy' | 'entries' | 'mixed';
+interface IndexedEntry extends DiagramEntry {
+  order: number;
+}
+interface Snapshot {
+  layout: Layout;
+  activeId: string;
+  diagrams: IndexedEntry[];
+}
+type NextIndex = { activeId: string; diagrams: IndexedEntry[] };
 
 function isEntry(value: unknown): value is DiagramEntry {
   if (typeof value !== 'object' || value === null) return false;
@@ -60,42 +80,137 @@ function isEntry(value: unknown): value is DiagramEntry {
   return typeof v.id === 'string' && typeof v.name === 'string' && typeof v.updatedAt === 'string';
 }
 
-function read(): Persisted {
-  const fallback: Persisted = {
-    version: 1,
+function fallbackSnapshot(): Snapshot {
+  return {
+    layout: 'none',
     activeId: DEFAULT_DIAGRAM_ID,
-    diagrams: [{ id: DEFAULT_DIAGRAM_ID, name: defaultName(), updatedAt: new Date(0).toISOString() }],
+    diagrams: [{ id: DEFAULT_DIAGRAM_ID, name: defaultName(), updatedAt: new Date(0).toISOString(), order: 0 }],
   };
+}
+
+function toEntry(d: IndexedEntry): DiagramEntry {
+  return { id: d.id, name: d.name, updatedAt: d.updatedAt };
+}
+
+// The single-key index; null where the reader falls back to the default diagram.
+function readLegacy(port: StoragePort): Snapshot | null {
+  const raw = port.get(WORKSPACE_STORAGE_KEY);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw) as { version?: unknown; activeId?: unknown; diagrams?: unknown };
+  if (parsed.version !== 1 || !Array.isArray(parsed.diagrams)) return null;
+  const diagrams = parsed.diagrams.filter(isEntry).map((d, order) => ({ id: d.id, name: d.name, updatedAt: d.updatedAt, order }));
+  if (diagrams.length === 0) return null;
+  const activeId = diagrams.some((d) => d.id === parsed.activeId) ? (parsed.activeId as string) : diagrams[0].id;
+  return { layout: 'legacy', activeId, diagrams };
+}
+
+function parseEntry(key: string, raw: string): IndexedEntry | null {
   try {
-    const raw = getStoragePort()?.get(WORKSPACE_STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<Persisted>;
-    if (parsed.version !== 1 || !Array.isArray(parsed.diagrams)) return fallback;
-    const diagrams = parsed.diagrams.filter(isEntry);
-    if (diagrams.length === 0) return fallback;
-    const activeId = diagrams.some((d) => d.id === parsed.activeId) ? (parsed.activeId as string) : diagrams[0].id;
-    return { version: 1, activeId, diagrams };
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    if (typeof v !== 'object' || v === null) return null;
+    const id = key.slice(WORKSPACE_ENTRY_PREFIX.length);
+    if (v.version !== 1 || v.id !== id || id === '') return null;
+    if (typeof v.name !== 'string' || typeof v.updatedAt !== 'string' || !Number.isFinite(v.order)) return null;
+    return { id, name: v.name, updatedAt: v.updatedAt, order: v.order as number };
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function tryWrite(state: Persisted): boolean {
+function parseActive(raw: string): string | null {
   try {
-    getStoragePort()?.set(WORKSPACE_STORAGE_KEY, JSON.stringify(state));
+    const v = JSON.parse(raw) as Record<string, unknown> | null;
+    if (typeof v !== 'object' || v === null || v.version !== 1) return null;
+    return typeof v.id === 'string' && v.id !== '' ? v.id : null;
+  } catch {
+    return null;
+  }
+}
+
+function readEntries(port: StoragePort): IndexedEntry[] {
+  const entries: IndexedEntry[] = [];
+  for (const key of port.keys()) {
+    if (!key.startsWith(WORKSPACE_ENTRY_PREFIX)) continue;
+    const raw = port.get(key);
+    const entry = raw === null ? null : parseEntry(key, raw);
+    if (entry) entries.push(entry);
+  }
+  return entries;
+}
+
+function readActive(port: StoragePort): string | null {
+  const raw = port.get(WORKSPACE_ACTIVE_KEY);
+  return raw === null ? null : parseActive(raw);
+}
+
+function read(): Snapshot {
+  const port = getStoragePort();
+  if (!port) return fallbackSnapshot();
+  try {
+    const legacy = readLegacy(port);
+    if (isLocalStorageAdapter(port)) return legacy ?? fallbackSnapshot();
+    const entries = readEntries(port);
+    if (entries.length === 0) return legacy ?? fallbackSnapshot();
+    const byId = new Map(entries.map((d) => [d.id, d]));
+    if (legacy) for (const d of legacy.diagrams) if (!byId.has(d.id)) byId.set(d.id, d);
+    const diagrams = [...byId.values()].sort((x, y) => x.order - y.order || x.id.localeCompare(y.id));
+    const listed = (id: string | null | undefined): id is string => !!id && byId.has(id);
+    const active = readActive(port);
+    const activeId = listed(active) ? active : listed(legacy?.activeId) ? legacy.activeId : diagrams[0].id;
+    return { layout: legacy ? 'mixed' : 'entries', activeId, diagrams };
+  } catch {
+    return fallbackSnapshot();
+  }
+}
+
+function nextOrder(s: Snapshot): number {
+  return Math.max(Date.now(), ...s.diagrams.map((d) => d.order + 1));
+}
+
+/**
+ * Writes `next`. Returns false when a write threw (storage full or blocked); true when there is no port.
+ * `mayConvert` false (touchDiagram only) never converts a legacy store: a save must not rewrite every entry from a stale snapshot.
+ * A key that holds an invalid or newer record is never written or removed.
+ */
+function commitIndex(
+  prev: Snapshot,
+  next: NextIndex,
+  changedIds: readonly string[],
+  removedIds: readonly string[],
+  mayConvert = true,
+): boolean {
+  const port = getStoragePort();
+  if (!port) return true;
+  try {
+    if (isLocalStorageAdapter(port)) {
+      port.set(WORKSPACE_STORAGE_KEY, JSON.stringify({ version: 1, activeId: next.activeId, diagrams: next.diagrams.map(toEntry) }));
+      return true;
+    }
+    const convert = mayConvert && prev.layout !== 'entries';
+    const entryFree = (id: string) => {
+      const raw = port.get(workspaceEntryKey(id));
+      return raw === null || parseEntry(workspaceEntryKey(id), raw) !== null;
+    };
+    const activeRaw = port.get(WORKSPACE_ACTIVE_KEY);
+    if ((convert || next.activeId !== prev.activeId) && (activeRaw === null || parseActive(activeRaw) !== null)) {
+      port.set(WORKSPACE_ACTIVE_KEY, JSON.stringify({ version: 1, id: next.activeId }));
+    }
+    for (const d of next.diagrams) {
+      if ((convert || changedIds.includes(d.id)) && entryFree(d.id)) {
+        port.set(workspaceEntryKey(d.id), JSON.stringify({ version: 1, id: d.id, name: d.name, updatedAt: d.updatedAt, order: d.order }));
+      }
+    }
+    if (convert && prev.layout !== 'none') port.remove(WORKSPACE_STORAGE_KEY);
+    for (const id of removedIds) if (entryFree(id)) port.remove(workspaceEntryKey(id));
     return true;
   } catch {
-    // Storage full or blocked; the workspace falls back to the default diagram.
+    // Storage full or blocked; the workspace falls back to what was committed before.
     return false;
   }
 }
 
-function write(state: Persisted): void {
-  tryWrite(state);
-}
-
 export function listDiagrams(): DiagramEntry[] {
-  return read().diagrams;
+  return read().diagrams.map(toEntry);
 }
 
 export function getActiveDiagramId(): string {
@@ -151,8 +266,8 @@ export function scopedKey(baseKey: string, id: string = getPageDiagramId()): str
 }
 
 export function setActiveDiagramId(id: string): void {
-  const state = read();
-  if (state.diagrams.some((d) => d.id === id)) write({ ...state, activeId: id });
+  const s = read();
+  if (s.diagrams.some((d) => d.id === id)) commitIndex(s, { activeId: id, diagrams: s.diagrams }, [], []);
 }
 
 function newEntry(name: string): DiagramEntry {
@@ -164,17 +279,19 @@ function newEntry(name: string): DiagramEntry {
 }
 
 export function createDiagram(name: string): DiagramEntry {
-  const state = read();
+  const s = read();
   const entry = newEntry(name);
-  if (!tryWrite({ ...state, diagrams: [...state.diagrams, entry] })) throw new Error(t('errors.storageFull'));
+  const diagrams = [...s.diagrams, { ...entry, order: nextOrder(s) }];
+  if (!commitIndex(s, { activeId: s.activeId, diagrams }, [entry.id], [])) throw new Error(t('errors.storageFull'));
   return entry;
 }
 
 export function renameDiagram(id: string, name: string): void {
-  const state = read();
+  const s = read();
   const trimmed = name.trim();
   if (!trimmed) return;
-  write({ ...state, diagrams: state.diagrams.map((d) => (d.id === id ? { ...d, name: trimmed } : d)) });
+  const diagrams = s.diagrams.map((d) => (d.id === id ? { ...d, name: trimmed } : d));
+  commitIndex(s, { activeId: s.activeId, diagrams }, s.diagrams.some((d) => d.id === id) ? [id] : [], []);
 }
 
 export type DiagramEvent = { kind: 'touch' | 'delete'; id: string };
@@ -197,20 +314,21 @@ function emitDiagramEvent(event: DiagramEvent): void {
 }
 
 export function deleteDiagram(id: string): void {
-  const state = read();
-  if (!state.diagrams.some((d) => d.id === id)) return;
-  if (state.diagrams.length <= 1) throw new Error(t('workspace.cannotDeleteLast'));
-  const diagrams = state.diagrams.filter((d) => d.id !== id);
+  const s = read();
+  if (!s.diagrams.some((d) => d.id === id)) return;
+  if (s.diagrams.length <= 1) throw new Error(t('workspace.cannotDeleteLast'));
+  const diagrams = s.diagrams.filter((d) => d.id !== id);
   emitDiagramEvent({ kind: 'delete', id });
   for (const base of SCOPED_BASE_KEYS) getStoragePort()?.remove(scopedKey(base, id));
-  write({ ...state, diagrams, activeId: state.activeId === id ? diagrams[0].id : state.activeId });
+  commitIndex(s, { activeId: s.activeId === id ? diagrams[0].id : s.activeId, diagrams }, [], [id]);
 }
 
 export function touchDiagram(id?: string): void {
-  const state = read();
+  const s = read();
   const target = id ?? getPageDiagramId();
   const updatedAt = new Date().toISOString();
-  write({ ...state, diagrams: state.diagrams.map((d) => (d.id === target ? { ...d, updatedAt } : d)) });
+  const diagrams = s.diagrams.map((d) => (d.id === target ? { ...d, updatedAt } : d));
+  commitIndex(s, { activeId: s.activeId, diagrams }, s.diagrams.some((d) => d.id === target) ? [target] : [], [], false);
   emitDiagramEvent({ kind: 'touch', id: target });
 }
 
@@ -410,8 +528,12 @@ function storeImported(p: PreparedImport, entry: DiagramEntry, replace: boolean)
   }
   // Register last, so a failed write never leaves an entry without its data.
   if (ok) {
-    const state = read();
-    ok = tryWrite({ ...state, diagrams: replace ? state.diagrams.map((d) => (d.id === entry.id ? entry : d)) : [...state.diagrams, entry] });
+    const s = read();
+    const order = replace ? (s.diagrams.find((d) => d.id === entry.id)?.order ?? nextOrder(s)) : nextOrder(s);
+    const diagrams = replace
+      ? s.diagrams.map((d) => (d.id === entry.id ? { ...entry, order } : d))
+      : [...s.diagrams, { ...entry, order }];
+    ok = commitIndex(s, { activeId: s.activeId, diagrams }, [entry.id], []);
   }
   if (!ok && !replace) {
     for (const key of keys) {

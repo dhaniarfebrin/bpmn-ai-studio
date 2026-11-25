@@ -7,6 +7,7 @@ import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { SmallScreenNotice } from '@/components/SmallScreenNotice';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { BackupReminder } from '@/components/BackupReminder';
+import { StorageNotices } from '@/features/storage/StorageNotices';
 import { TopBar } from '@/components/TopBar';
 import { NoticeProvider } from '@/components/notices';
 import { useCloseTabGuard } from '@/components/useCloseTabGuard';
@@ -96,6 +97,7 @@ function App() {
         <SmallScreenNotice />
         {/* Keyed on the dialog so the reminder re-checks after a backup is downloaded. Its text says the data is only in this browser, which is not true once signed in and synced. */}
         {!cloudSignedIn && <BackupReminder key={String(diagramsOpen)} onOpenDiagrams={() => setDiagramsOpen(true)} />}
+        <StorageNotices />
         <DiagramsDialog
           open={diagramsOpen}
           onOpenChange={setDiagramsOpen}

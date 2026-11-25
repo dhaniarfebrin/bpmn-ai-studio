@@ -1,9 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { useAppStore } from '@/store/useAppStore';
 import { t } from '@/i18n';
 
 interface Props {
   children: ReactNode;
+  /** Clears saved state before the reload. The reset button renders only when this is set. */
+  onReset?: () => void;
 }
 
 interface State {
@@ -40,16 +41,18 @@ export class ErrorBoundary extends Component<Props, State> {
             >
               {t('common.reload')}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                useAppStore.getState().clearRichGraph();
-                window.location.reload();
-              }}
-              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {t('app.resetSavedDiagram')}
-            </button>
+            {this.props.onReset && (
+              <button
+                type="button"
+                onClick={() => {
+                  this.props.onReset?.();
+                  window.location.reload();
+                }}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                {t('app.resetSavedDiagram')}
+              </button>
+            )}
           </div>
         </div>
       </div>

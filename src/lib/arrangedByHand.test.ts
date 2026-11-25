@@ -1,12 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ARRANGED_STORAGE_KEY,
+  arrangedFlagKnown,
   clearArrangedByHand,
   isArrangedByHand,
   markArrangedByHand,
   shapeBoundsDiffer,
 } from './arrangedByHand';
+import { setStoragePort } from './storagePort';
 import { taskDiagram } from './testing/layoutXml';
+import { memoryStoragePort } from './testing/memoryStoragePort';
 import {
   markProgrammaticCanvasXml,
   runProgrammaticRender,
@@ -252,5 +255,22 @@ describe('arranged-by-hand flag and the workspace', () => {
     importWorkspace(exportWorkspace());
     expect(importedId()).toBeDefined();
     expect(isArrangedByHand(importedId())).toBe(false);
+  });
+});
+
+describe('through the storage port', () => {
+  afterEach(() => setStoragePort(null));
+
+  it('keeps the arranged flag in the installed port only', () => {
+    const port = memoryStoragePort();
+    setStoragePort(port);
+    const key = scopedKey(ARRANGED_STORAGE_KEY);
+    markArrangedByHand();
+    expect(port.data.get(key)).toBe('1');
+    expect(isArrangedByHand()).toBe(true);
+    clearArrangedByHand();
+    expect(port.data.get(key)).toBe('0');
+    expect(arrangedFlagKnown()).toBe(true);
+    expect(localStorage.getItem(key)).toBeNull();
   });
 });

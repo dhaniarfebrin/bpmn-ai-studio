@@ -12,15 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   createDiagram,
-  exportWorkspace,
   importWorkspace,
   setActiveDiagramId,
 } from '@/lib/workspace';
-import { downloadBlob } from '@/lib/download';
-import { recordBackupDone } from '@/lib/backupReminder';
+import { downloadWorkspaceBackup } from '@/lib/backupReminder';
 import { useDiagramActions } from '@/features/home/useDiagramActions';
 import { getCloudConfig } from '@/lib/cloud/config';
 import { openDiagram as navigateToDiagram } from '@/lib/route';
+import { afterFlush } from '@/lib/storage/tabCoordination';
 import { useAppStore } from '@/store/useAppStore';
 import { useT } from '@/i18n';
 
@@ -53,7 +52,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
     requestDelete,
   } = useDiagramActions({
     onChanged,
-    onDeleted: (wasActive) => (wasActive ? window.location.reload() : refresh()),
+    onDeleted: (wasActive) => (wasActive ? afterFlush(() => window.location.reload()) : refresh()),
   });
 
   const handleOpenChange = (next: boolean) => {
@@ -65,7 +64,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
     setActiveDiagramId(id);
     // With the cloud on the page URL names the diagram (`/d/<id>`), so the switch must change it.
     if (getCloudConfig()) navigateToDiagram(id);
-    else window.location.reload();
+    else afterFlush(() => window.location.reload());
   };
 
   const handleCreate = () => {
@@ -78,11 +77,7 @@ export function DiagramsModal({ open, onOpenChange, onChanged, onReset }: Diagra
 
   const handleDownloadBackup = () => {
     try {
-      downloadBlob(
-        new Blob([exportWorkspace()], { type: 'application/json' }),
-        `bpmn-ai-studio-backup-${new Date().toISOString().slice(0, 10)}.json`
-      );
-      recordBackupDone();
+      downloadWorkspaceBackup();
     } catch (err) {
       setBackupStatus({ text: err instanceof Error ? err.message : t('errors.storageFull'), error: true });
     }

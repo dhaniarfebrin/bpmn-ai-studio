@@ -20,7 +20,7 @@ One semantic path: user prompt, LLM returns a RichGraph (a full graph, or a comp
 - **Layout stage.** `autoLayoutXml` sends the XML to `layout.worker.ts`, which runs the forked engine (see [Layout](#layout)); it times out after 5 s. In Node (selfchecks) the same call runs inline. `validateLayoutXml` rejects `pool-gap`, `participant-order`, `edge-diagonal`, `edge-through-shape`, `node-outside-lane`, `lane-outside-participant`, `node-overlap`, `subprocess-child-outside`, `subprocess-child-overlap`, `gateway-same-row` and `parse-error`. A layout failure, validator rejection or unparsable laid-out XML renders the base XML with an amber warning; only a base-XML parse error blocks the import. `layoutConnections` then routes only connections without DI waypoints.
 - **XML validation.** `bpmnValidate` parses the final XML with bpmn-moddle before import. Parse errors abort the import; advisory warnings reach the amber banner.
 - **Persistence** happens only after a successful render. `meta.updatedAt` and `meta.editHistory` are written by the app, not the model. The chat only ever shows `richGraph.description`; element metadata stays internal.
-- **Reload.** The app restores the active diagram from `localStorage` (see [Storage keys](#storage-keys)). Data from a newer schema version is never read, written or removed.
+- **Reload.** The app restores the active diagram from IndexedDB (localStorage in a browser without it; see [Storage keys](#storage-keys)). Data from a newer schema version is never read, written or removed.
 
 ## Routing
 
@@ -141,7 +141,7 @@ Canvas overlays (sticky notes, numbered badges, `+` markers) are out of scope; a
 
 ## Storage keys
 
-Everything is in `localStorage`. The default diagram uses the plain key; every other diagram uses the same key with an `@<diagramId>` suffix. The diagram list lives in `bpmn-studio.workspace.v1`.
+IndexedDB is the default store; building with `VITE_STORAGE_IDB=0` selects the `localStorage` starter instead (escape hatch for one release). The `localStorage` copy of the keys that moved is kept and not written in this release. The key names below are the same on both stores. The default diagram uses the plain key; every other diagram uses the same key with an `@<diagramId>` suffix. The diagram list lives in `bpmn-studio.workspace.v1` on the localStorage store; on the IndexedDB store it is one `bpmn-studio.workspaceEntry.v1@<id>` record per diagram (`@default` included) plus `bpmn-studio.workspaceActive.v1`, converted from the old key on the first index write other than a save's timestamp update.
 
 | Key | Holds |
 |---|---|
@@ -155,6 +155,17 @@ Everything is in `localStorage`. The default diagram uses the plain key; every o
 | `bpmn-studio.reqdoc.v1` | the requirements document sidecar: id registry, overrides, applied AI items, cover fields (in the backup) |
 | `bpmn-studio.diagnostics.v1` | the capped local diagnostics log |
 | `bpmn-studio.backupReminder.v1` | backup reminder state |
+| `bpmn-studio.workspaceEntry.v1@<id>` | one diagram's list entry (name, updated time, order); IndexedDB store only |
+| `bpmn-studio.workspaceActive.v1` | the active diagram id; IndexedDB store only |
+
+By default the data keys live in IndexedDB (database `bpmn-studio`, store `kv`) behind a write-behind cache; the first boot copies them from localStorage under one lock and writes a marker `bpmn-studio.idbMigration.v1` (counts and a fingerprint manifest) to IndexedDB and a hint `bpmn-studio.idbMigrated.v1` to localStorage. The localStorage copy is kept and never written again (the way back to an older build). At every boot, a diagram that an older build changed in localStorage is merged by diagram: the localStorage side is adopted when IndexedDB did not change, and when both changed the newer one keeps the id and the other becomes a "(copy from older version)" diagram. Deletions made under an older build are not merged; the diagram returns. If IndexedDB cannot be opened after a migration, a blocking screen replaces the app instead of showing the stale copy.
+
+| Key family | localStorage (`VITE_STORAGE_IDB=0`) | IndexedDB (default) |
+|---|---|---|
+| `richGraph`, `chat`, `graphSnapshots`, `canvasDraft`, `arranged`, `forms`, `formSnapshots`, `dmn`, `dmnSnapshots`, `reqdoc`, `sync` (every version and `@<id>` scope) | yes | yes (copied, then owned by IndexedDB) |
+| `bpmn-studio.workspace.v1` (diagram list) | yes | copied once, then one `workspaceEntry.v1@<id>` per diagram plus `workspaceActive.v1` |
+| `bpmn-studio.sync.meta`, `bpmn-studio.sync.deletes` | yes | yes |
+| `journal`, `diagnostics`, `backupReminder`, `debug.*`, `jsonModeRejected`, `video-options`, `bpmn-ai-storage`, the migration hint | yes | no (stay in localStorage) |
 
 Settings and the API key live in the Zustand persisted store (`bpmn-ai-storage`); with "Remember key on this browser" off, the key stays in `sessionStorage`. The workspace backup never contains settings or the key. A record of a newer version than the build knows (`hasNewerKey`) is never read, written or removed.
 

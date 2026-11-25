@@ -1,4 +1,5 @@
 import { markArrangedByHand, shapeBoundsDiffer } from './arrangedByHand';
+import { getStoragePort } from './storagePort';
 import { getPageDiagramId, isTabStale, scopedKey } from './workspace';
 
 const STORAGE_KEY = 'bpmn-studio.canvasDraft.v1';
@@ -17,14 +18,6 @@ let lastProgrammaticXml: string | null = null;
 // XML can be marked, so saves that finish meanwhile must not write.
 let programmaticRenders = 0;
 const resetListeners = new Set<() => void>();
-
-function getStorage(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 export function markProgrammaticCanvasXml(xml: string | null): void {
   lastProgrammaticXml = xml;
@@ -53,7 +46,7 @@ export function saveCanvasDraftIfManual(
   // The canvas differs from what the app wrote. Its positions are the user's only when a shape moved,
   // was resized or was added; a rename, a property edit or a delete leaves the arrangement the app's.
   if (shapeBoundsDiffer(lastProgrammaticXml, xml)) markArrangedByHand(diagramId);
-  const storage = getStorage();
+  const storage = getStoragePort();
   if (!storage) return false;
 
   const draft: CanvasDraft = {
@@ -64,7 +57,7 @@ export function saveCanvasDraftIfManual(
   };
 
   try {
-    storage.setItem(scopedKey(STORAGE_KEY, diagramId), JSON.stringify(draft));
+    storage.set(scopedKey(STORAGE_KEY, diagramId), JSON.stringify(draft));
     return true;
   } catch {
     return false;
@@ -76,10 +69,10 @@ export function saveCanvasDraftIfManual(
  * A stale draft is removed so an old manual canvas cannot overwrite a new edit.
  */
 export function loadCanvasDraft(baseUpdatedAt: string): string | null {
-  const storage = getStorage();
+  const storage = getStoragePort();
   if (!storage) return null;
 
-  const raw = storage.getItem(scopedKey(STORAGE_KEY));
+  const raw = storage.get(scopedKey(STORAGE_KEY));
   if (!raw) return null;
 
   try {
@@ -90,18 +83,18 @@ export function loadCanvasDraft(baseUpdatedAt: string): string | null {
       typeof parsed.xml !== 'string' ||
       !parsed.xml
     ) {
-      storage.removeItem(scopedKey(STORAGE_KEY));
+      storage.remove(scopedKey(STORAGE_KEY));
       return null;
     }
     return parsed.xml;
   } catch {
-    storage.removeItem(scopedKey(STORAGE_KEY));
+    storage.remove(scopedKey(STORAGE_KEY));
     return null;
   }
 }
 
 export function clearCanvasDraft(): void {
-  if (!isTabStale()) getStorage()?.removeItem(scopedKey(STORAGE_KEY));
+  if (!isTabStale()) getStoragePort()?.remove(scopedKey(STORAGE_KEY));
   for (const listener of resetListeners) listener();
 }
 

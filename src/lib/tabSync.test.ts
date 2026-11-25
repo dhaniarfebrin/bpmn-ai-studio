@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emitStorageChange } from './storage/storageEvents';
+import { setStoragePort } from './storagePort';
+import { memoryStoragePort } from './testing/memoryStoragePort';
 import { watchOtherTabs } from './tabSync';
 import {
+  WORKSPACE_ACTIVE_KEY,
   WORKSPACE_STORAGE_KEY,
   createDiagram,
+  isTabStale,
   deleteDiagram,
   renameDiagram,
   resetPageState,
   scopedKey,
   setActiveDiagramId,
   touchDiagram,
+  workspaceEntryKey,
 } from './workspace';
 
 const fire = (key: string | null) => window.dispatchEvent(new StorageEvent('storage', { key }));
@@ -135,5 +141,93 @@ describe('watchOtherTabs', () => {
     deleteDiagram(entry.id);
     fire(WORKSPACE_STORAGE_KEY);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchOtherTabs with the IndexedDB port', () => {
+  it('a changed diagram key calls onChange and marks the tab stale', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange(['bpmn-studio.richGraph.v1']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(isTabStale()).toBe(true);
+  });
+
+  it('a batch with two of this diagram\'s keys calls onChange once', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange(['bpmn-studio.richGraph.v1', 'bpmn-studio.canvasDraft.v1']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('another diagram\'s key and the sync state do not', () => {
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    emitStorageChange([scopedKey('bpmn-studio.richGraph.v1', 'other'), 'bpmn-studio.sync.v1']);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(isTabStale()).toBe(false);
+  });
+
+  it('the workspace key counts when another diagram became active, not after a touch', () => {
+    const other = createDiagram('Other');
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    touchDiagram(other.id);
+    emitStorageChange([WORKSPACE_STORAGE_KEY]);
+    expect(onChange).not.toHaveBeenCalled();
+    setActiveDiagramId(other.id);
+    emitStorageChange([WORKSPACE_STORAGE_KEY]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('after unsubscribe nothing fires', () => {
+    const onChange = vi.fn();
+    watchOtherTabs(onChange)();
+    emitStorageChange(['bpmn-studio.richGraph.v1']);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('entry layout', () => {
+  let port: ReturnType<typeof memoryStoragePort>;
+  beforeEach(() => {
+    port = memoryStoragePort();
+    setStoragePort(port);
+  });
+  afterEach(() => setStoragePort(null));
+
+  const watchOn = (id: string) => {
+    setActiveDiagramId(id);
+    resetPageState(); // a reload
+    const onChange = vi.fn();
+    stop = watchOtherTabs(onChange);
+    return onChange;
+  };
+
+  it('X6 fires when the entry of this diagram is removed', () => {
+    const x = createDiagram('X');
+    const onChange = watchOn(x.id);
+    port.remove(workspaceEntryKey(x.id));
+    emitStorageChange([workspaceEntryKey(x.id)]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('X7 fires when the active record points to another diagram', () => {
+    const x = createDiagram('X');
+    const onChange = watchOn(x.id);
+    port.set(WORKSPACE_ACTIVE_KEY, JSON.stringify({ version: 1, id: 'default' }));
+    emitStorageChange([WORKSPACE_ACTIVE_KEY]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('X8 stays quiet for another diagram entry and for a rewrite of its own entry', () => {
+    const x = createDiagram('X');
+    const onChange = watchOn(x.id);
+    renameDiagram('default', 'D2');
+    emitStorageChange([workspaceEntryKey('default')]);
+    expect(onChange).not.toHaveBeenCalled();
+    touchDiagram(x.id);
+    emitStorageChange([workspaceEntryKey(x.id)]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

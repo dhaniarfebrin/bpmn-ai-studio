@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { getCloud } from '@/features/cloud/cloudRuntime';
 import { ShareDialog } from '@/features/cloud/ShareDialog';
 import { SyncNotices } from '@/features/cloud/SyncNotices';
+import { StorageNotices } from '@/features/storage/StorageNotices';
 import { useDiagramActions } from './useDiagramActions';
 import { createDiagram, setActiveDiagramId } from '@/lib/workspace';
 import { openDiagram } from '@/lib/route';
@@ -195,6 +196,7 @@ export function Home() {
         ))}
       </ul>
       <SyncNotices />
+      <StorageNotices />
       <footer className="text-xs text-slate-500">
         {t('about.madeBy', { author: APP_INFO.author })} · <AboutLink />
       </footer>

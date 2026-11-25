@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setStoragePort } from '@/lib/storagePort';
+import { memoryStoragePort } from '@/lib/testing/memoryStoragePort';
 import { scopedKey } from '@/lib/workspace';
 import { CHAT_STORAGE_KEY, loadChatMessages, saveChatMessages } from './chatHistoryStorage';
 
@@ -161,5 +163,19 @@ describe('chat history storage', () => {
     const [a, b, c, d, e] = loadChatMessages();
     expect(a.interview).toEqual({ slot: 'next', n: 4 });
     for (const message of [b, c, d, e]) expect(message).not.toHaveProperty('interview');
+  });
+});
+
+describe('through the storage port', () => {
+  afterEach(() => setStoragePort(null));
+
+  it('saves and loads chat through the installed port, not localStorage', () => {
+    const port = memoryStoragePort();
+    setStoragePort(port);
+    const message = { role: 'user' as const, display: 'hi', payload: 'hi' };
+    saveChatMessages([message]);
+    expect(port.data.has(CHAT_STORAGE_KEY)).toBe(true);
+    expect(localStorage.getItem(CHAT_STORAGE_KEY)).toBeNull();
+    expect(loadChatMessages()).toEqual([message]);
   });
 });
