@@ -424,7 +424,7 @@ describe('cachedPort applyRemote and onCommit', () => {
   it('a failing re-read resolves, leaves the cache and records one diagnostic', async () => {
     const { port, store } = setup({ initial: new Map([['k', 'v']]) });
     store.getMany = () => Promise.reject(new Error('read failed'));
-    await expect(port.applyRemote(['k'])).resolves.toBeUndefined();
+    await expect(port.applyRemote(['k'])).resolves.toEqual([]);
     expect(port.get('k')).toBe('v');
     expect(diagnostics('Storage re-read failed')).toHaveLength(1);
   });
@@ -462,5 +462,41 @@ describe('cachedPort applyRemote and onCommit', () => {
     expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
     await port.flush();
     expect(localStorage.getItem(journalKey)).toBeNull();
+  });
+});
+
+describe('cachedPort refresh', () => {
+  it('PR1: adopts a value committed by another port on the same store and returns its key', async () => {
+    const data = new Map<string, string>();
+    const a = setup({}, data);
+    const b = setup({}, data);
+    a.port.set('p.k', 'v');
+    await a.port.flush();
+    expect(await b.port.refresh(['p.'])).toEqual(['p.k']);
+    expect(b.port.get('p.k')).toBe('v');
+    expect(b.port.pendingCount()).toBe(0);
+  });
+
+  it('PR2: drops a key deleted in the store', async () => {
+    const { port, store } = setup({ initial: new Map([['p.k', 'v'], ['other', 'x']]) });
+    store.data.delete('p.k');
+    expect(await port.refresh(['p.'])).toEqual(['p.k']);
+    expect(port.get('p.k')).toBeNull();
+    expect(port.get('other')).toBe('x');
+  });
+
+  it('PR3: keeps this port\'s dirty key', async () => {
+    const { port, store } = setup();
+    port.set('p.k', 'mine');
+    store.data.set('p.k', 'theirs');
+    expect(await port.refresh(['p.'])).toEqual([]);
+    expect(port.get('p.k')).toBe('mine');
+  });
+
+  it('re-reads exact keys outside the prefixes', async () => {
+    const { port, store } = setup();
+    store.data.set('x.1', 'v');
+    expect(await port.refresh([], ['x.1'])).toEqual(['x.1']);
+    expect(port.get('x.1')).toBe('v');
   });
 });

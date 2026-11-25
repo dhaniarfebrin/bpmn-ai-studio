@@ -86,3 +86,28 @@ export function clearJournal(key: string = JOURNAL_KEY): void {
     // nothing to clear when the store is blocked
   }
 }
+
+/** localStorage-only marker that a verified copy to IndexedDB exists. It stays readable when IndexedDB fails. */
+export const MIGRATED_HINT_KEY = 'bpmn-studio.idbMigrated.v1';
+
+export function readMigratedHint(): boolean {
+  try {
+    return localStorage.getItem(MIGRATED_HINT_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Never throws. */
+export function writeMigratedHint(at: string): void {
+  try {
+    localStorage.setItem(MIGRATED_HINT_KEY, at);
+  } catch {
+    // the hint is advisory; a blocked store just means no blocking screen later
+  }
+}
+
+/** The page's localStorage for modules that may not name the global (eslint allowlist). Throws like the global when blocked. */
+export function localStorageReader(): Storage {
+  return localStorage;
+}

@@ -22,8 +22,10 @@ export interface FlushablePort {
   resume(): void;
   /** Keys written or removed but not yet stored. */
   pendingCount(): number;
-  /** Another tab stored these keys: re-read them from the store into the cache. Keys with an unflushed local write are skipped. Runs after any flush in progress. Never rejects. */
-  applyRemote(keys: readonly string[]): Promise<void>;
+  /** Another tab stored these keys: re-read them from the store into the cache. Keys with an unflushed local write are skipped. Returns the keys that differ here: adopted with a new value, or kept as an unflushed local value that differs from the stored one (a key this tab already holds with the same value is not one). Runs after any flush in progress. Never rejects. */
+  applyRemote(keys: readonly string[]): Promise<string[]>;
+  /** Re-reads every stored key under these prefixes, plus these exact keys, into the cache (unflushed local keys are kept). Returns the keys whose cached value changed. Runs after any flush in progress. Never rejects. */
+  refresh(prefixes: readonly string[], keys?: readonly string[]): Promise<string[]>;
   /** Stops the timers. Reads and writes still work on the cache; flush() still works when called. */
   dispose(): void;
 }
@@ -178,28 +180,56 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
     return chain;
   };
 
-  const applyRemote = (keys: readonly string[]): Promise<void> => {
-    const run = chain.then(async () => {
-      if (keys.length === 0) return;
+  /** Sets the cache to what the store holds for these keys, except keys with an unflushed local write. Returns the keys that changed. */
+  const adopt = (keys: Iterable<string>, found: Map<string, string>): string[] => {
+    const changed: string[] = [];
+    for (const key of keys) {
+      if (dirty.has(key)) continue; // this tab's unflushed write is newer for this tab; its flush announces it
+      const prev = cache.get(key);
+      const next = found.get(key);
+      if (next === prev) continue;
+      if (prev !== undefined) size -= key.length + prev.length;
+      if (next === undefined) cache.delete(key);
+      else {
+        cache.set(key, next);
+        size += key.length + next.length;
+      }
+      changed.push(key);
+    }
+    return changed;
+  };
+
+  const applyRemote = (keys: readonly string[]): Promise<string[]> => {
+    const run = chain.then(async (): Promise<string[]> => {
+      if (keys.length === 0) return [];
       let found: Map<string, string>;
       try {
         found = await store.getMany(keys);
       } catch (error) {
         recordDiagnostic('warn', 'Storage re-read failed', String(error));
-        return;
+        return [];
       }
-      for (const key of keys) {
-        if (dirty.has(key)) continue; // this tab's unflushed write is newer for this tab; its flush announces it
-        const prev = cache.get(key);
-        const next = found.get(key);
-        if (next === prev) continue;
-        if (prev !== undefined) size -= key.length + prev.length;
-        if (next === undefined) cache.delete(key);
-        else {
-          cache.set(key, next);
-          size += key.length + next.length;
-        }
+      const changed = adopt(keys, found);
+      // An unflushed local value that differs from what the other tab stored is a real conflict; an equal one is not.
+      for (const key of keys) if (dirty.has(key) && found.get(key) !== cache.get(key)) changed.push(key);
+      return changed;
+    });
+    chain = run.then(() => true);
+    return run;
+  };
+
+  const refresh = (prefixes: readonly string[], keys: readonly string[] = []): Promise<string[]> => {
+    const run = chain.then(async (): Promise<string[]> => {
+      let found: Map<string, string>;
+      try {
+        found = new Map([...(await store.getPrefixed(prefixes)), ...(await store.getMany(keys))]);
+      } catch (error) {
+        recordDiagnostic('warn', 'Storage re-read failed', String(error));
+        return [];
       }
+      const all = new Set<string>([...found.keys(), ...keys]);
+      for (const key of cache.keys()) if (prefixes.some((prefix) => key.startsWith(prefix))) all.add(key);
+      return adopt(all, found);
     });
     chain = run.then(() => true);
     return run;
@@ -236,6 +266,7 @@ export function createCachedPort(store: IdbStore, options: CachedPortOptions = {
     },
     flush,
     applyRemote,
+    refresh,
     persistNow,
     resume: () => {
       urgent = false;

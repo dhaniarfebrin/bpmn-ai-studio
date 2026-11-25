@@ -10,8 +10,15 @@ export interface IdbStore {
   getAll(): Promise<Map<string, string>>;
   /** The stored values of these keys in ONE readonly transaction. A key that is absent (or not a string) is absent from the Map. */
   getMany(keys: readonly string[]): Promise<Map<string, string>>;
+  /** Every key that starts with one of these prefixes, with its value, in ONE readonly transaction. Entries whose key or value is not a string are skipped. */
+  getPrefixed(prefixes: readonly string[]): Promise<Map<string, string>>;
   /** All puts and deletes in ONE readwrite transaction: all are stored or none. Rejects with the transaction's error. */
   writeBatch(puts: readonly KvEntry[], deletes: readonly string[], options?: IDBTransactionOptions): Promise<void>;
+  /**
+   * ONE readwrite transaction: when `guardKey` already holds a value nothing is written and it resolves false;
+   * otherwise all `puts` (they include `guardKey`) are stored and it resolves true. Rejects like writeBatch.
+   */
+  putIfAbsent(guardKey: string, puts: readonly KvEntry[], options?: IDBTransactionOptions): Promise<boolean>;
   close(): void;
 }
 
@@ -76,6 +83,35 @@ function wrap(db: IDBDatabase): IdbStore {
           reject(toError(error));
         }
       }),
+    getPrefixed: (prefixes) =>
+      new Promise<Map<string, string>>((resolve, reject) => {
+        if (prefixes.length === 0) {
+          resolve(new Map());
+          return;
+        }
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const requests = prefixes.map((prefix) => {
+            const range = IDBKeyRange.bound(prefix, prefix + '\uffff');
+            return [store.getAllKeys(range), store.getAll(range)] as const;
+          });
+          tx.oncomplete = () => {
+            const map = new Map<string, string>();
+            for (const [keys, values] of requests) {
+              keys.result.forEach((key, i) => {
+                const value: unknown = values.result[i];
+                if (typeof key === 'string' && typeof value === 'string') map.set(key, value);
+              });
+            }
+            resolve(map);
+          };
+          tx.onabort = () => reject(tx.error ?? new Error('IndexedDB read failed'));
+          tx.onerror = () => reject(tx.error ?? new Error('IndexedDB read failed'));
+        } catch (error) {
+          reject(toError(error));
+        }
+      }),
     writeBatch: (puts, deletes, options) =>
       new Promise<void>((resolve, reject) => {
         if (puts.length === 0 && deletes.length === 0) {
@@ -95,6 +131,44 @@ function wrap(db: IDBDatabase): IdbStore {
           const store = tx.objectStore(IDB_STORE);
           for (const [key, value] of puts) store.put(value, key);
           for (const key of deletes) store.delete(key);
+        } catch (error) {
+          try {
+            tx.abort();
+          } catch {
+            // already finished
+          }
+          reject(toError(error));
+        }
+      }),
+    putIfAbsent: (guardKey, puts, options) =>
+      new Promise<boolean>((resolve, reject) => {
+        let tx: IDBTransaction;
+        try {
+          tx = db.transaction(IDB_STORE, 'readwrite', options);
+        } catch (error) {
+          reject(toError(error));
+          return;
+        }
+        let written = false;
+        tx.oncomplete = () => resolve(written);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB write aborted'));
+        try {
+          const store = tx.objectStore(IDB_STORE);
+          const guard = store.get(guardKey);
+          guard.onsuccess = () => {
+            if (guard.result !== undefined) return;
+            try {
+              for (const [key, value] of puts) store.put(value, key);
+              written = true;
+            } catch (error) {
+              try {
+                tx.abort();
+              } catch {
+                // already finished
+              }
+              reject(toError(error));
+            }
+          };
         } catch (error) {
           try {
             tx.abort();

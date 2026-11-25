@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import errorBoundarySource from './components/ErrorBoundary.tsx?raw';
 import bootSource from './lib/storage/boot.ts?raw';
 import mainSource from './main.tsx?raw';
 import startIdbSource from './startApp.idb.tsx?raw';
@@ -30,10 +31,10 @@ describe('entry imports', () => {
     expect(dynamic).toEqual(['./mountShared']);
   });
 
-  it('startApp.idb.tsx imports only react-dom/client, boot and dynamically mountApp', () => {
+  it('startApp.idb.tsx imports only react-dom/client, boot and dynamically StorageBlocked and mountApp', () => {
     const { static: found, dynamic } = specifiers(startIdbSource);
     expect(found).toEqual(['./lib/storage/boot', 'react-dom/client']);
-    expect(dynamic).toEqual(['./mountApp']);
+    expect(dynamic).toEqual(['./features/storage/StorageBlocked', './mountApp']);
   });
 
   it('lib/storage/boot.ts imports only the storage modules', () => {
@@ -48,8 +49,32 @@ describe('entry imports', () => {
         './journalSweep',
         './storageEvents',
         './storageHealth',
+        './tabCoordination',
         './tabLocks',
       ].sort(),
     );
+  });
+
+  it('lib/storage/boot.ts loads only migrate dynamically', () => {
+    expect(specifiers(bootSource).dynamic).toEqual(['./migrate']);
+  });
+
+  it('S2: ErrorBoundary.tsx does not touch the app store', () => {
+    expect(errorBoundarySource).not.toContain('useAppStore');
+  });
+});
+
+describe('share route storage', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('S1: importing mountShared writes nothing to localStorage', async () => {
+    vi.resetModules();
+    localStorage.clear();
+    localStorage.setItem('bpmn-studio.richGraph.v1', '{"seed":true}');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem');
+    await import('./mountShared');
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
   });
 });

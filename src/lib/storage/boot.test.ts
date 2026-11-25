@@ -6,7 +6,8 @@ import { getStoragePort } from '../storagePort';
 import { memoryKvStore } from '../testing/memoryKvStore';
 import { activeCachedPort, activeJournalKey, bootStorage, hydrateCachedPort, shutdownStorage } from './boot';
 import { IDB_STORE, openIdbStore } from './idbStore';
-import { JOURNAL_KEY, JOURNAL_TAB_PREFIX, readJournal, writeJournal } from './journal';
+import { MIGRATED_HINT_KEY, JOURNAL_KEY, JOURNAL_TAB_PREFIX, readJournal, readMigratedHint, writeJournal } from './journal';
+import { MIGRATION_MARKER_KEY } from './migrate';
 import { getStorageHealth } from './storageHealth';
 
 let counter = 0;
@@ -27,7 +28,7 @@ afterEach(() => {
 describe('bootStorage', () => {
   it('boots onto IndexedDB: getStoragePort() is the cached port and activeCachedPort() is set', async () => {
     const result = await bootStorage({ name: nextName() });
-    expect(result).toMatchObject({ adapter: 'idb', keys: 0, replayed: 0 });
+    expect(result).toMatchObject({ adapter: 'idb', keys: 1, replayed: 0 }); // the migration marker
     expect(activeCachedPort()).not.toBeNull();
     expect(getStoragePort()).toBe(activeCachedPort());
   });
@@ -39,7 +40,7 @@ describe('bootStorage', () => {
     await activeCachedPort()!.flush();
     shutdownStorage();
     const second = await bootStorage({ name });
-    expect(second).toMatchObject({ adapter: 'idb', keys: 1 });
+    expect(second).toMatchObject({ adapter: 'idb', keys: 2 }); // k and the migration marker
     expect(getStoragePort()!.get('k')).toBe('v');
   });
 
@@ -63,6 +64,63 @@ describe('bootStorage', () => {
     expect(localStorage.getItem('k')).toBe('v');
     expect(diagnostics('IndexedDB unavailable; using localStorage')).toHaveLength(1);
     expect(getDiagnostics().filter((entry) => entry.level === 'warn')).toHaveLength(1);
+  });
+
+  it('B1 falls back to localStorage without a red notice when the migration hits the quota', async () => {
+    localStorage.setItem('bpmn-studio.richGraph.v2', '{"a":1}');
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const result = await bootStorage({ name: nextName() });
+    expect(result).toEqual({ adapter: 'localStorage', reason: 'migration-quota' });
+    expect(activeCachedPort()).toBeNull();
+    expect(readMigratedHint()).toBe(false);
+    expect(getDiagnostics().filter((entry) => entry.message === 'IndexedDB unavailable; using localStorage')).toHaveLength(0);
+    expect(localStorage.getItem('bpmn-studio.richGraph.v2')).toBe('{"a":1}');
+  });
+
+  it('B2 blocks when the open fails and the migrated hint is present', async () => {
+    localStorage.setItem(MIGRATED_HINT_KEY, '1');
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const result = await bootStorage({ name: nextName() });
+    expect(result).toEqual({ adapter: 'blocked', reason: 'open-failed' });
+    expect(activeCachedPort()).toBeNull();
+    expect(getStoragePort()).not.toBe(activeCachedPort());
+  });
+
+  it('B3 falls back to localStorage when the open fails and there is no hint', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const result = await bootStorage({ name: nextName() });
+    expect(result.adapter).toBe('localStorage');
+  });
+
+  it('B4 reports newer-version on a VersionError with the hint', async () => {
+    const name = nextName();
+    localStorage.setItem(MIGRATED_HINT_KEY, '1');
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(name, 99);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    const result = await bootStorage({ name });
+    expect(result).toEqual({ adapter: 'blocked', reason: 'newer-version' });
+  });
+
+  it('merges an edit made under an older build at the next boot', async () => {
+    const name = nextName();
+    localStorage.setItem('bpmn-studio.richGraph.v2@d1', 'g1');
+    await bootStorage({ name });
+    shutdownStorage();
+    localStorage.setItem('bpmn-studio.richGraph.v2@d1', 'g2');
+    await bootStorage({ name });
+    expect(getStoragePort()!.get('bpmn-studio.richGraph.v2@d1')).toBe('g2');
   });
 
   it('falls back when the open times out', async () => {
@@ -100,7 +158,9 @@ describe('bootStorage', () => {
     expect(localStorage.getItem(JOURNAL_KEY)).toBeNull();
     shutdownStorage();
     const check = await openIdbStore({ name });
-    expect(await check.getAll()).toEqual(new Map([['a', 'new'], ['n', '1']]));
+    const stored = await check.getAll();
+    stored.delete(MIGRATION_MARKER_KEY);
+    expect(stored).toEqual(new Map([['a', 'new'], ['n', '1']]));
     check.close();
   });
 

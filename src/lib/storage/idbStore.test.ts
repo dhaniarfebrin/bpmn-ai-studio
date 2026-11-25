@@ -143,3 +143,36 @@ describe('idbStore getMany', () => {
     expect(await first.getMany(['k'])).toEqual(new Map([['k', 'v']]));
   });
 });
+
+describe('idbStore getPrefixed', () => {
+  it('I-new: returns only the prefixed keys, from several prefixes in one call', async () => {
+    const store = await open();
+    await store.writeBatch([['a.1', '1'], ['a.2', '2'], ['b.1', '3'], ['c.1', '4'], ['ab', '5']], []);
+    const spy = vi.spyOn(IDBDatabase.prototype, 'transaction');
+    expect(await store.getPrefixed(['a.', 'b.'])).toEqual(new Map([['a.1', '1'], ['a.2', '2'], ['b.1', '3']]));
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('an empty prefix list resolves an empty Map', async () => {
+    const store = await open();
+    expect((await store.getPrefixed([])).size).toBe(0);
+  });
+});
+
+describe('putIfAbsent', () => {
+  it('P1 stores everything once, then reports false and writes nothing', async () => {
+    const store = await open();
+    expect(await store.putIfAbsent('g', [['g', '1'], ['a', '2']])).toBe(true);
+    expect(await store.putIfAbsent('g', [['g', 'x'], ['b', '3']])).toBe(false);
+    expect(await store.getAll()).toEqual(new Map([['g', '1'], ['a', '2']]));
+  });
+
+  it('P2 an abort leaves nothing and keeps the error name', async () => {
+    const store = await open();
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    await expect(store.putIfAbsent('g', [['g', '1'], ['a', '2']])).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    expect((await store.getAll()).size).toBe(0);
+  });
+});

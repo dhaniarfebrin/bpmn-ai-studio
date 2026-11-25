@@ -4,6 +4,7 @@ import { fakeTabHub, type FakeTabHub } from '../testing/fakeTabs';
 import { startTab, type TabRuntime } from './boot';
 import { openIdbStore, type IdbStore } from './idbStore';
 import { journalKeyOf, writeJournal } from './journal';
+import { SYNC_LOCK_NAME } from './tabCoordination';
 import { tabLockName } from './tabLocks';
 
 let counter = 0;
@@ -43,6 +44,22 @@ describe('two tabs', () => {
     await vi.waitFor(() => expect(b.tab.port.get('k')).toBe('v'));
     expect(b.onRemoteChange).toHaveBeenCalledWith(['k']);
     expect(a.onRemoteChange).not.toHaveBeenCalled();
+  });
+
+  it('a key both tabs wrote with the same value does not tell the other tab', async () => {
+    const hub = fakeTabHub();
+    const name = nextName();
+    const a = await openTab(name, hub);
+    const b = await openTab(name, hub);
+    a.tab.port.set('same', '0');
+    b.tab.port.set('same', '0');
+    await a.tab.port.flush();
+    await b.tab.port.flush();
+    a.tab.port.set('other', '1');
+    await a.tab.port.flush();
+    await vi.waitFor(() => expect(b.tab.port.get('other')).toBe('1'));
+    expect(b.onRemoteChange).not.toHaveBeenCalledWith(expect.arrayContaining(['same']));
+    expect(a.onRemoteChange).not.toHaveBeenCalledWith(expect.arrayContaining(['same']));
   });
 
   it('a removal in A removes the key in B', async () => {
@@ -143,5 +160,36 @@ describe('journals', () => {
     a.tab.port.set('k', 'v');
     await a.tab.port.flush();
     await vi.waitFor(() => expect(b.tab.port.get('k')).toBe('v'));
+  });
+});
+
+describe('coordination', () => {
+  it('MT-new: refresh makes B read what A stored and announces it, with no broadcast', async () => {
+    const hub = fakeTabHub();
+    const name = nextName();
+    const quiet = () => ({ post() {}, close() {} });
+    const open = async (id: string) => {
+      const store = await openIdbStore({ name });
+      stores.push(store);
+      const onRemoteChange = vi.fn();
+      const tab = await startTab(store, { tabId: id, locks: hub.locks, channel: quiet, onRemoteChange, estimate: () => Promise.resolve(undefined) });
+      tabs.push(tab);
+      return { tab, onRemoteChange };
+    };
+    const a = await open('a');
+    const b = await open('b');
+    a.tab.port.set('bpmn-studio.sync.v1@x', '{"rev":1}');
+    await a.tab.port.flush();
+    expect(b.tab.port.get('bpmn-studio.sync.v1@x')).toBeNull();
+    await b.tab.coordination?.refresh(['bpmn-studio.sync.']);
+    expect(b.tab.port.get('bpmn-studio.sync.v1@x')).toBe('{"rev":1}');
+    expect(b.onRemoteChange).toHaveBeenCalledWith(['bpmn-studio.sync.v1@x']);
+    await expect(b.tab.coordination?.locks.tryRun(SYNC_LOCK_NAME, () => Promise.resolve())).resolves.toBe(true);
+  });
+
+  it('coordination is null without locks', async () => {
+    const hub = fakeTabHub();
+    const a = await openTab(nextName(), hub, undefined, null);
+    expect(a.tab.coordination).toBeNull();
   });
 });
