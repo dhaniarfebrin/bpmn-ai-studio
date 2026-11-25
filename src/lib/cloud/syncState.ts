@@ -11,8 +11,11 @@ export interface DiagramSync {
   dirty: boolean;
 }
 
-const META_KEY = 'bpmn-studio.sync.meta.v1';
-const DELETES_KEY = 'bpmn-studio.sync.deletes.v1';
+export const META_KEY = 'bpmn-studio.sync.meta.v1';
+export const DELETES_KEY = 'bpmn-studio.sync.deletes.v1';
+
+/** Every key a sync pass reads: sync records, meta, deletes (bpmn-studio.sync.*) and the workspace index in both layouts (bpmn-studio.workspace*). */
+export const SYNC_REFRESH_PREFIXES = ['bpmn-studio.sync.', 'bpmn-studio.workspace'] as const;
 
 function readJson(key: string): unknown {
   try {

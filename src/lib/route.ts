@@ -1,4 +1,5 @@
 import { sharedTokenFromPath } from './cloud/sharedPath';
+import { afterFlush } from './storage/tabCoordination';
 
 export type Route =
   | { kind: 'landing' }
@@ -28,9 +29,9 @@ export const diagramPath = (id: string) => `/d/${id}`;
 
 // Every move between screens is a full page load: a diagram switch must reload the page (see getPageDiagramId).
 export function goHome(): void {
-  window.location.assign(HOME_PATH);
+  afterFlush(() => window.location.assign(HOME_PATH));
 }
 
 export function openDiagram(id: string): void {
-  window.location.assign(diagramPath(id));
+  afterFlush(() => window.location.assign(diagramPath(id)));
 }

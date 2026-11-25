@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { canReloadPage } from '@/lib/cloud/reloadGuard';
 import { setStudioSource } from '@/lib/studio/studioFetch';
 import { createSyncEngine, type SyncEngine } from '@/lib/cloud/syncEngine';
+import { getTabCoordination } from '@/lib/storage/tabCoordination';
 
 export interface CloudRuntime {
   engine: SyncEngine;
@@ -29,7 +30,7 @@ export function getCloud(): CloudRuntime | null {
   const api = createApiClient(config.apiUrl, () => auth.getToken());
   setStudioSource({ apiUrl: config.apiUrl, getToken: () => auth.getToken() });
   // A pull replaced or deleted the diagram this page shows: reload to show the stored one, unless that could lose input (the banner then lets the user choose).
-  const engine = createSyncEngine({ api, auth, onPageDiagramChanged: () => window.location.reload(), canReload: () => canReloadPage(useAppStore.getState().assistantBusy) });
+  const engine = createSyncEngine({ api, auth, onPageDiagramChanged: () => window.location.reload(), canReload: () => canReloadPage(useAppStore.getState().assistantBusy), coordination: getTabCoordination() });
   runtime = { engine, auth, api };
   return runtime;
 }

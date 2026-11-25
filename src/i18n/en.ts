@@ -571,6 +571,19 @@ export const en = {
   // X0.5: storage schema v2
   'storage.newerVersion':
     'This diagram was made by a newer version of the app. It is not shown and stays untouched; open it in the newer version, or start a new diagram.',
+  'storage.notice.title': 'Changes are not being saved on this device',
+  'storage.notice.flushError': 'The app keeps trying. Download a backup to be safe.',
+  'storage.notice.quota': 'Browser storage is full. Download a backup, then free up space.',
+  'storage.notice.closed': 'A newer version of the app opened in another tab. Reload this tab.',
+  'storage.migrate.copySuffix': '(copy from older version)',
+  'storage.migrate.copiesTitle': 'Kept both versions',
+  'storage.migrate.copiesBody': 'A diagram changed in both versions of the app. The older one is kept as: {names}',
+  'storage.migrate.restoredTitle': 'Restored from an older copy',
+  'storage.migrate.restoredBody': "This browser's database was cleared. Diagrams were restored from the last local copy; recent changes may be missing.",
+  'storage.blocked.title': "Your diagrams can't be opened",
+  'storage.blocked.openFailed': 'This browser blocked its database. Close other tabs of the app and reload. Nothing was changed.',
+  'storage.blocked.newerVersion': 'A newer version of the app saved data here. Reload to get the latest version.',
+  'storage.blocked.reload': 'Reload',
   'workspace.backupNewer':
     'This backup was made by a newer version of the app. Update the app, then import it again.',
   // X1: engine (execution target) selector and placeholders

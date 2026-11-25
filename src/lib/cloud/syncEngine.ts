@@ -9,8 +9,11 @@ import {
   listDiagrams,
   onDiagramEvent,
   renameDiagram,
+  scopedKey,
+  SCOPED_BASE_KEYS,
   type DiagramEvent,
 } from '../workspace';
+import { SYNC_LOCK_NAME, type TabCoordination } from '../storage/tabCoordination';
 import { ApiError, type SyncApi, type ServerDiagram } from './apiClient';
 import type { AuthProvider, CloudUser } from './authClient';
 import {
@@ -19,6 +22,7 @@ import {
   readDiagramSync,
   readPendingDeletes,
   readSyncMeta,
+  SYNC_REFRESH_PREFIXES,
   writeDiagramSync,
   writePendingDeletes,
   writeSyncMeta,
@@ -60,6 +64,8 @@ export interface SyncEngineDeps {
   canReload?: () => boolean;
   /** Interval of the pull while the tab is visible. */
   pollMs?: number;
+  /** Lock and cache refresh of the IndexedDB tab. Absent or null: passes run unlocked, as before. */
+  coordination?: TabCoordination | null;
 }
 
 export interface SyncEngine {
@@ -118,6 +124,11 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const pollMs = deps.pollMs ?? POLL_MS;
   let pushing = false;
   let reloadWanted = false;
+  let inLock = false;
+  // Writes made outside a pass wait here and are applied by a short locked job, after a refresh from the store.
+  const queuedDirty = new Set<string>();
+  const queuedDeletes = new Set<string>();
+  let persistQueued = false;
 
   function setStatus(patch: Partial<SyncStatus>): void {
     status = { ...status, ...patch };
@@ -140,6 +151,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   /** Reloads only when it cannot lose input or interrupt a push; otherwise the banner lets the user decide. */
   function tryReload(): void {
+    if (inLock) return;
     if (!reloadWanted || !deps.onPageDiagramChanged) return;
     if (pushing || deps.canReload?.() === false) {
       if (!status.remoteUpdate) setStatus({ remoteUpdate: true });
@@ -159,17 +171,47 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     if (event.kind === 'touch') {
       if (isTabStale()) return;
       edits.set(event.id, (edits.get(event.id) ?? 0) + 1);
-      markDirty(event.id);
+      if (deps.coordination && !inLock) {
+        queuedDirty.add(event.id);
+        queuePersist();
+      } else markDirty(event.id);
       schedulePush();
       return;
     }
     // Announced before the diagram's keys are removed, so its sync state can still be read.
     const s = readDiagramSync(event.id);
-    if (s && s.rev > 0) writePendingDeletes([...new Set([...readPendingDeletes(), s.cloudId])]);
+    if (deps.coordination && !inLock) {
+      // Any rev counts: a never-pushed id costs one DELETE, which the api treats as done on 404.
+      if (s) queuedDeletes.add(s.cloudId);
+      queuedDirty.delete(event.id);
+      queuePersist();
+    } else if (s && s.rev > 0) writePendingDeletes([...new Set([...readPendingDeletes(), s.cloudId])]);
     if (status.conflicts.some((c) => c.localId === event.id)) {
       setStatus({ conflicts: status.conflicts.filter((c) => c.localId !== event.id) });
     }
     schedulePush();
+  }
+
+  /** Writes the queued dirty flags and deletes. Runs inside the lock, right after the refresh. */
+  function applyQueued(): void {
+    if (queuedDirty.size > 0) {
+      const ids = new Set(listDiagrams().map((d) => d.id));
+      for (const id of queuedDirty) if (ids.has(id)) markDirty(id);
+      queuedDirty.clear();
+    }
+    if (queuedDeletes.size > 0) {
+      writePendingDeletes([...new Set([...readPendingDeletes(), ...queuedDeletes])]);
+      queuedDeletes.clear();
+    }
+  }
+
+  function queuePersist(): void {
+    const c = deps.coordination;
+    if (!c || persistQueued) return;
+    persistQueued = true;
+    void locked(c, () => {
+      persistQueued = false;
+    }).then(tryReload);
   }
 
   function ensureAccount(user: CloudUser): void {
@@ -303,6 +345,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     let problem: SyncErrorCode | null = null;
     // A diagram that has never been synced is uploaded as a new entry (this is also the first login).
     for (const d of listDiagrams()) if (!readDiagramSync(d.id)) markDirty(d.id);
+    const ids = listDiagrams()
+      .filter((d) => readDiagramSync(d.id)?.dirty && !status.conflicts.some((c) => c.localId === d.id))
+      .map((d) => d.id);
+    // The prefix refresh does not cover content keys: re-read them so the payload is not built from a stale cache.
+    if (deps.coordination && ids.length > 0) {
+      await deps.coordination.refresh([], ids.flatMap((id) => SCOPED_BASE_KEYS.map((base) => scopedKey(base, id))));
+    }
     for (const d of listDiagrams()) {
       const s = readDiagramSync(d.id);
       if (!s?.dirty || status.conflicts.some((c) => c.localId === d.id)) continue;
@@ -326,8 +375,25 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       const error = classify(e);
       setStatus({ phase: 'error', error, offline: error === 'network' && hasDirty() });
     }
-    tryReload();
   }
+
+  function locked(c: TabCoordination, task: () => Promise<void> | void): Promise<void> {
+    return c.locks
+      .run(SYNC_LOCK_NAME, async () => {
+        inLock = true;
+        try {
+          await c.refresh(SYNC_REFRESH_PREFIXES);
+          applyQueued();
+          await task();
+          await c.flush();
+        } finally {
+          inLock = false;
+        }
+      })
+      .catch(() => setStatus({ phase: 'error', error: 'storage' }));
+  }
+
+  const runPass = (): Promise<void> => (deps.coordination ? locked(deps.coordination, pass) : pass());
 
   function sync(): Promise<void> {
     if (timer) {
@@ -342,7 +408,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     running = (async () => {
       do {
         again = false;
-        await pass();
+        await runPass();
+        tryReload();
       } while (again);
     })().finally(() => {
       running = null;
@@ -351,6 +418,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   function resolveConflict(localId: string, choice: 'server' | 'copy', auto = false): void {
+    const c = deps.coordination;
+    // The auto path already runs inside a locked pass: taking the lock again would deadlock.
+    if (auto || !c) return resolveNow(localId, choice, auto);
+    void locked(c, () => resolveNow(localId, choice, false)).then(tryReload);
+  }
+
+  function resolveNow(localId: string, choice: 'server' | 'copy', auto: boolean): void {
     const conflict = status.conflicts.find((c) => c.localId === localId);
     const s = readDiagramSync(localId);
     if (!conflict || !s) return;
@@ -386,7 +460,18 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       if (timer) clearTimeout(timer);
       timer = null;
       if (status.pending) setStatus({ pending: false });
-      const flush: Promise<void> = push(true)
+      const c = deps.coordination;
+      const send = c
+        ? c.locks.tryRun(SYNC_LOCK_NAME, async () => {
+            inLock = true;
+            try {
+              await push(true);
+            } finally {
+              inLock = false;
+            }
+          })
+        : push(true);
+      const flush: Promise<void> = send
         .then(
           () => {},
           () => {},

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BACKUP_REMINDER_KEY,
   checkBackupReminder,
@@ -94,5 +94,19 @@ describe('through the storage port', () => {
     port.set('bpmn-studio.richGraph.v1', '{}');
     checkBackupReminder(NOW);
     expect(checkBackupReminder(NOW + 3 * DAY)).toBe(true);
+  });
+});
+
+describe('downloadWorkspaceBackup', () => {
+  it('downloads the dated workspace JSON and records the backup', async () => {
+    vi.resetModules();
+    const downloadBlob = vi.fn();
+    vi.doMock('./download', () => ({ downloadBlob }));
+    const mod = await import('./backupReminder');
+    mod.downloadWorkspaceBackup(new Date(Date.UTC(2026, 9, 29, 12)));
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(downloadBlob.mock.calls[0][1]).toBe('bpmn-ai-studio-backup-2026-10-29.json');
+    expect(JSON.parse(localStorage.getItem(mod.BACKUP_REMINDER_KEY) ?? '{}').lastBackupAt).toBeTypeOf('number');
+    vi.doUnmock('./download');
   });
 });

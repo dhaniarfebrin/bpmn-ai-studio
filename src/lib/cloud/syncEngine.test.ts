@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveRichGraph } from '../richGraphStorage';
 import { blackBoxGraph } from '../testing/blackBoxGraph';
-import { listDiagrams, resetPageState, scopedKey } from '../workspace';
+import { createDiagram, deleteDiagram, listDiagrams, resetPageState, scopedKey, touchDiagram } from '../workspace';
 import { GRAPH_KEY_V2 } from '../storageSchema';
 import type { SyncApi, DiagramMeta, ServerDiagram } from './apiClient';
 import type { AuthProvider, CloudUser } from './authClient';
+import { fakeTabHub } from '../testing/fakeTabs';
+import { SYNC_LOCK_NAME, type TabCoordination } from '../storage/tabCoordination';
+import { SCOPED_BASE_KEYS } from '../workspace';
 import { canReloadPage } from './reloadGuard';
 import { createSyncEngine, POLL_MS, PUSH_DEBOUNCE_MS } from './syncEngine';
-import { readDiagramSync, readPendingDeletes } from './syncState';
+import { readDiagramSync, readPendingDeletes, writeDiagramSync } from './syncState';
 
 interface Row extends ServerDiagram {
   seq: number;
@@ -383,5 +386,219 @@ describe('signed out', () => {
     auth.set({ uid: 'u1', email: null });
     await engine.sync();
     expect(server.puts).toHaveLength(1);
+  });
+});
+
+describe('across tabs', () => {
+  const stops: Array<() => void> = [];
+  afterEach(() => {
+    for (const off of stops.splice(0)) off();
+  });
+
+  function twoEngines(server: ReturnType<typeof fakeServer>, calls: string[], flush: () => Promise<boolean> = async () => true) {
+    const hub = fakeTabHub();
+    let active = 0;
+    let maxActive = 0;
+    const track = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) =>
+      async (...a: A): Promise<R> => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        calls.push(name);
+        try {
+          await Promise.resolve();
+          return await fn(...a);
+        } finally {
+          active -= 1;
+        }
+      };
+    const api: SyncApi = { ...server.api, list: track('list', server.api.list), put: track('put', server.api.put) };
+    const make = () => {
+      const coordination: TabCoordination = {
+        locks: hub.locks,
+        refresh: async (prefixes, keys) => {
+          calls.push(keys && keys.length > 0 ? 'refresh-content' : 'refresh');
+          void prefixes;
+        },
+        flush: async () => {
+          calls.push('flush');
+          return flush();
+        },
+      };
+      const onPageDiagramChanged = vi.fn();
+      const engine = createSyncEngine({ api, auth: fakeAuth(), onPageDiagramChanged, coordination });
+      stops.push(engine.start());
+      return { engine, onPageDiagramChanged, coordination };
+    };
+    return { a: make(), b: make(), hub, maxActive: () => maxActive };
+  }
+
+  it('SL1: two engines syncing at once never overlap, and each pass is refresh, pass, flush', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const calls: string[] = [];
+    const { a, b, maxActive } = twoEngines(server, calls);
+    await Promise.all([a.engine.sync(), b.engine.sync()]);
+    expect(maxActive()).toBe(1);
+    const passes = calls.filter((c) => c === 'refresh' || c === 'flush');
+    expect(passes.slice(0, 2)).toEqual(['refresh', 'flush']);
+    expect(calls.indexOf('list')).toBeGreaterThan(calls.indexOf('refresh'));
+    expect(calls.indexOf('flush')).toBeGreaterThan(calls.indexOf('list'));
+  });
+
+  it('SL2: one never-synced diagram synced by both engines is uploaded once with rev 0', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { a, b } = twoEngines(server, []);
+    await Promise.all([a.engine.sync(), b.engine.sync()]);
+    expect(server.puts.filter((p) => p.rev === 0)).toHaveLength(1);
+  });
+
+  it('SL6: a dirty diagram refreshes its content keys before the put', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const calls: string[] = [];
+    const { a } = twoEngines(server, calls);
+    await a.engine.sync();
+    expect(calls.indexOf('refresh-content')).toBeGreaterThan(-1);
+    expect(calls.indexOf('refresh-content')).toBeLessThan(calls.indexOf('put'));
+    const spy = vi.spyOn(a.coordination, 'refresh');
+    saveRichGraph(blackBoxGraph({ name: 'again' } as never));
+    await a.engine.sync();
+    const withKeys = spy.mock.calls.find(([, keys]) => keys && keys.length > 0);
+    expect(withKeys?.[0]).toEqual([]);
+    expect(withKeys?.[1]).toEqual(SCOPED_BASE_KEYS.map((base) => scopedKey(base, 'default')));
+  });
+
+  it('SL3: a pull that replaces the page diagram reloads only after the flush resolves', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    let release: (ok: boolean) => void = () => undefined;
+    let hold = false;
+    const { a } = twoEngines(server, [], () => (hold ? new Promise<boolean>((r) => (release = r)) : Promise.resolve(true)));
+    await a.engine.sync();
+    const cloudId = readDiagramSync('default')!.cloudId;
+    server.other(cloudId, 'Changed elsewhere');
+    hold = true;
+    const done = a.engine.sync();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.onPageDiagramChanged).not.toHaveBeenCalled();
+    release(true);
+    await done;
+    expect(a.onPageDiagramChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('SL4: flushOnLeave while the other engine holds the lock sends nothing and keeps the dirty flag', async () => {
+    saveRichGraph(blackBoxGraph());
+    const server = fakeServer();
+    const { a, hub } = twoEngines(server, []);
+    await a.engine.sync();
+    server.puts.length = 0;
+    saveRichGraph(blackBoxGraph());
+    let release: () => void = () => undefined;
+    const held = hub.locks.run(SYNC_LOCK_NAME, () => new Promise<void>((r) => (release = r)));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(server.puts).toHaveLength(0);
+    expect(readDiagramSync('default')?.dirty).toBe(true);
+    release();
+    await held;
+  });
+
+  describe('writers outside a pass', () => {
+    function oneEngine(server: ReturnType<typeof fakeServer>, hooks: { onRefresh?: () => void; flush?: () => Promise<boolean> } = {}) {
+      const hub = fakeTabHub();
+      const calls: string[] = [];
+      const coordination: TabCoordination = {
+        locks: hub.locks,
+        refresh: async () => {
+          calls.push('refresh');
+          hooks.onRefresh?.();
+        },
+        flush: async () => {
+          calls.push('flush');
+          return hooks.flush ? hooks.flush() : true;
+        },
+      };
+      const onPageDiagramChanged = vi.fn(() => calls.push('reload'));
+      const engine = createSyncEngine({ api: server.api, auth: fakeAuth(), onPageDiagramChanged, coordination });
+      stops.push(engine.start());
+      return { engine, calls, onPageDiagramChanged };
+    }
+
+    it('SW1: a touch outside the lock writes the dirty flag inside the job, with the refreshed rev', async () => {
+      saveRichGraph(blackBoxGraph());
+      const server = fakeServer();
+      let override = false;
+      const { engine } = oneEngine(server, {
+        onRefresh: () => {
+          if (override) writeDiagramSync('default', { cloudId: readDiagramSync('default')!.cloudId, rev: 7, dirty: false });
+        },
+      });
+      await engine.sync();
+      expect(readDiagramSync('default')?.dirty).toBe(false);
+      override = true;
+      touchDiagram('default');
+      expect(readDiagramSync('default')?.dirty).toBe(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(readDiagramSync('default')).toMatchObject({ rev: 7, dirty: true });
+    });
+
+    it('SW2: touch then delete before the job writes no record for the diagram', async () => {
+      saveRichGraph(blackBoxGraph());
+      const { engine } = oneEngine(fakeServer());
+      await engine.sync();
+      const entry = createDiagram('second');
+      touchDiagram(entry.id);
+      deleteDiagram(entry.id);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(readDiagramSync(entry.id)).toBeNull();
+    });
+
+    it('SW3: a delete outside the lock queues its cloud id after the job', async () => {
+      saveRichGraph(blackBoxGraph());
+      const { engine } = oneEngine(fakeServer());
+      const entry = createDiagram('second');
+      const cloudId = 'cloud-second';
+      writeDiagramSync(entry.id, { cloudId, rev: 1, dirty: false });
+      await engine.sync();
+      deleteDiagram(entry.id);
+      expect(readPendingDeletes()).not.toContain(cloudId);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(readPendingDeletes()).toContain(cloudId);
+    });
+
+    it('SW4: a manual resolveConflict runs under the lock and reloads after the flush; auto does not deadlock', async () => {
+      saveRichGraph(blackBoxGraph());
+      const server = fakeServer();
+      let release: (ok: boolean) => void = () => undefined;
+      let hold = false;
+      const { engine, calls, onPageDiagramChanged } = oneEngine(server, {
+        flush: () => (hold ? new Promise<boolean>((r) => (release = r)) : Promise.resolve(true)),
+      });
+      await engine.sync();
+      const cloudId = readDiagramSync('default')!.cloudId;
+      server.other(cloudId, 'Elsewhere', {} as never);
+      touchDiagram('default');
+      await engine.sync();
+      // The automatic copy could not apply the unusable server document, so the conflict stays for the dialog.
+      expect(engine.getStatus().conflicts).toHaveLength(1);
+      Object.assign(server.rows.get(cloudId)!.doc as object, { richGraph: blackBoxGraph() });
+      onPageDiagramChanged.mockClear();
+      calls.length = 0;
+      hold = true;
+      engine.resolveConflict('default', 'server');
+      expect(engine.getStatus().conflicts).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(engine.getStatus().conflicts).toHaveLength(0);
+      expect(calls.slice(0, 2)).toEqual(['refresh', 'flush']);
+      expect(onPageDiagramChanged).not.toHaveBeenCalled();
+      release(true);
+      hold = false;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(onPageDiagramChanged).toHaveBeenCalledTimes(1);
+      expect(calls.indexOf('reload')).toBeGreaterThan(calls.indexOf('flush'));
+    });
   });
 });

@@ -585,6 +585,19 @@ export const id: Record<keyof typeof en, string> = {
   // X0.5: storage schema v2
   'storage.newerVersion':
     'Diagram ini dibuat oleh versi app yang lebih baru. Diagram tidak ditampilkan dan tidak diubah; buka di versi yang lebih baru, atau mulai diagram baru.',
+  'storage.notice.title': 'Perubahan tidak tersimpan di perangkat ini',
+  'storage.notice.flushError': 'Aplikasi terus mencoba. Unduh cadangan agar aman.',
+  'storage.notice.quota': 'Penyimpanan browser penuh. Unduh cadangan, lalu kosongkan ruang.',
+  'storage.notice.closed': 'Versi aplikasi yang lebih baru terbuka di tab lain. Muat ulang tab ini.',
+  'storage.migrate.copySuffix': '(salinan dari versi lama)',
+  'storage.migrate.copiesTitle': 'Kedua versi disimpan',
+  'storage.migrate.copiesBody': 'Diagram berubah di kedua versi aplikasi. Versi lama disimpan sebagai: {names}',
+  'storage.migrate.restoredTitle': 'Dipulihkan dari salinan lama',
+  'storage.migrate.restoredBody': 'Database browser ini terhapus. Diagram dipulihkan dari salinan lokal terakhir; perubahan terbaru mungkin hilang.',
+  'storage.blocked.title': 'Diagram tidak dapat dibuka',
+  'storage.blocked.openFailed': 'Browser memblokir database-nya. Tutup tab aplikasi lain lalu muat ulang. Tidak ada yang diubah.',
+  'storage.blocked.newerVersion': 'Versi aplikasi yang lebih baru menyimpan data di sini. Muat ulang untuk mendapatkan versi terbaru.',
+  'storage.blocked.reload': 'Muat ulang',
   'workspace.backupNewer':
     'Cadangan ini dibuat oleh versi app yang lebih baru. Perbarui app, lalu impor lagi.',
   // X1: engine (execution target) selector and placeholders
