@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDiagramXml } from '@/features/bpmn/canvasSync';
 import { saveChatMessages } from '@/features/chat/chatHistoryStorage';
 import { saveCanvasDraftIfManual } from './canvasDraftStorage';
 import { pushGraphSnapshot } from './graphSnapshotStorage';
 import { importBpmnXml } from './bpmnImport';
 import { saveRichGraph } from './richGraphStorage';
-import { STORAGE_BUDGET_CHARS, getStoragePort, storageUsage } from './storagePort';
+import { STORAGE_BUDGET_CHARS, getStoragePort, storageUsage, storageUsageAsync } from './storagePort';
 import { resetPageState } from './workspace';
 import { memoryStoragePort } from './testing/memoryStoragePort';
 import { writeGraph } from './storageSchema';
@@ -84,6 +84,58 @@ describe('storage budget', () => {
     const port = memoryStoragePort();
     port.set('ab', 'cde');
     expect(storageUsage(port)).toEqual({ used: 5, budget: STORAGE_BUDGET_CHARS, fraction: 5 / STORAGE_BUDGET_CHARS });
+  });
+});
+
+describe('storageUsageAsync', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function withPort() {
+    const port = memoryStoragePort();
+    port.set('ab', 'cde');
+    return port;
+  }
+
+  it('uses half the real quota for a small quota', async () => {
+    vi.stubGlobal('navigator', { storage: { estimate: async () => ({ quota: 100 }) } });
+    expect(await storageUsageAsync(withPort())).toEqual({ used: 5, budget: 50, fraction: 0.1 });
+  });
+
+  it('uses half the real quota for a large quota', async () => {
+    const quota = 10 * 1024 * 1024 * 1024;
+    vi.stubGlobal('navigator', { storage: { estimate: async () => ({ quota }) } });
+    expect((await storageUsageAsync(withPort())).budget).toBe(quota / 2);
+  });
+
+  it('falls back to the default budget without a storage API', async () => {
+    vi.stubGlobal('navigator', {});
+    expect((await storageUsageAsync(withPort())).budget).toBe(STORAGE_BUDGET_CHARS);
+  });
+
+  it('falls back to the default budget when estimate throws', async () => {
+    vi.stubGlobal('navigator', {
+      storage: {
+        estimate: async () => {
+          throw new Error('blocked');
+        },
+      },
+    });
+    expect((await storageUsageAsync(withPort())).budget).toBe(STORAGE_BUDGET_CHARS);
+  });
+
+  it.each([0, NaN, -1])('falls back to the default budget for quota %s', async (quota) => {
+    vi.stubGlobal('navigator', { storage: { estimate: async () => ({ quota }) } });
+    expect((await storageUsageAsync(withPort())).budget).toBe(STORAGE_BUDGET_CHARS);
+  });
+
+  it('keeps the 5 Mi budget for the localStorage adapter without calling estimate', async () => {
+    const estimate = vi.fn(async () => ({ quota: 100 }));
+    vi.stubGlobal('navigator', { storage: { estimate } });
+    const port = getStoragePort()!;
+    expect((await storageUsageAsync(port)).budget).toBe(STORAGE_BUDGET_CHARS);
+    expect(estimate).not.toHaveBeenCalled();
   });
 });
 

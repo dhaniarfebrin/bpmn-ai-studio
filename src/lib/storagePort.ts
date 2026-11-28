@@ -60,3 +60,21 @@ export function storageUsage(port: StoragePort): { used: number; budget: number;
   const used = port.estimateSize();
   return { used, budget: STORAGE_BUDGET_CHARS, fraction: used / STORAGE_BUDGET_CHARS };
 }
+
+/** Budget in UTF-16 chars: half the real quota (bytes) for IndexedDB; the 5 Mi localStorage budget otherwise or when the quota is unknown. */
+export async function storageBudgetChars(port: StoragePort): Promise<number> {
+  if (isLocalStorageAdapter(port)) return STORAGE_BUDGET_CHARS;
+  try {
+    const quota = (await navigator.storage?.estimate?.())?.quota;
+    if (typeof quota === 'number' && Number.isFinite(quota) && quota > 0) return Math.floor(quota / 2);
+  } catch {
+    // Fall back to the default budget.
+  }
+  return STORAGE_BUDGET_CHARS;
+}
+
+export async function storageUsageAsync(port: StoragePort): Promise<{ used: number; budget: number; fraction: number }> {
+  const used = port.estimateSize();
+  const budget = await storageBudgetChars(port);
+  return { used, budget, fraction: used / budget };
+}
