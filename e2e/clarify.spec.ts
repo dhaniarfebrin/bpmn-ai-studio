@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PARTICIPANT_SELECTOR, PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
@@ -8,7 +9,7 @@ const participantLabel = (page: Page, name: string) =>
   participants(page).locator(':scope > .djs-visual text', { hasText: name });
 
 const storedGraph = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 const undoButton = (page: Page) => page.getByRole('button', { name: /^Undo last AI change/ });
 
@@ -19,7 +20,7 @@ test('an ambiguous request asks which pool, and a picked option renames that poo
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect(participants(page)).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
   const before = await storedGraph(page);
   const undoCount = await undoButton(page).count();

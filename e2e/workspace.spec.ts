@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp, send, submit } from './helpers';
+import { diagramIdByName, readKey, storedEval } from './storage';
 
 const PROCESS_WITH_TASK = path.resolve('e2e/fixtures/business-rule.bpmn');
 const DECISIONS = path.resolve('src/lib/fixtures/dmn/full.dmn'); // two decisions: Risk and Label
@@ -54,12 +55,18 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
   await expect(task).toHaveCount(1);
 
   const readDefault = () =>
-    page.evaluate(() => ({
-      graph: localStorage.getItem('bpmn-studio.richGraph.v2'),
-      chat: localStorage.getItem('bpmn-studio.chat.v1'),
+    storedEval(page, (store) => ({
+      graph: (store['bpmn-studio.richGraph.v2'] ?? null),
+      chat: (store['bpmn-studio.chat.v1'] ?? null),
     }));
+  // The graph and the chat are stored with a short delay: wait for both before taking the baseline.
+  await expect
+    .poll(async () => {
+      const stored = await readDefault();
+      return stored.graph !== null && JSON.parse(stored.chat ?? '[]').length === 2;
+    })
+    .toBe(true);
   const defaultBefore = await readDefault();
-  expect(defaultBefore.graph).not.toBeNull();
 
   const openDiagrams = () => page.getByRole('button', { name: 'Open diagrams' });
   await openDiagrams().click();
@@ -68,31 +75,25 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
 
   await expect(openDiagrams()).toContainText('Second');
   await expect(page.locator('.djs-container')).toBeVisible();
-  const secondId = await page.evaluate(
-    () =>
-      JSON.parse(localStorage.getItem('bpmn-studio.workspace.v1') || '{}').diagrams.find(
-        (d: { name: string }) => d.name === 'Second',
-      ).id as string,
-  );
+  await expect.poll(() => diagramIdByName(page, 'Second')).toBeTruthy();
+  const secondId = (await diagramIdByName(page, 'Second')) as string;
   const secondGraphKey = `bpmn-studio.richGraph.v2@${secondId}`;
   const secondChatKey = `bpmn-studio.chat.v1@${secondId}`;
 
   // Second starts empty and leaves the default diagram's storage untouched.
-  expect(await page.evaluate((k) => localStorage.getItem(k), secondGraphKey)).toBeNull();
+  expect(await readKey(page, secondGraphKey)).toBeNull();
   expect(await readDefault()).toEqual(defaultBefore);
   await expect(page.getByText('Create a simple approval process')).toHaveCount(0);
   await expect(task).toHaveCount(0);
 
   // Work in Second with a different prompt.
   await send(page, 'Create a second process');
-  await page.waitForFunction(
-    (k) => JSON.parse(localStorage.getItem(k) || '[]').length === 2,
-    secondChatKey,
-    { timeout: 20_000 },
-  );
+  await expect
+    .poll(async () => JSON.parse((await readKey(page, secondChatKey)) || '[]').length, { timeout: 20_000 })
+    .toBe(2);
   await expect(task).toHaveCount(1);
   expect(await readDefault()).toEqual(defaultBefore);
-  const secondGraph = await page.evaluate((k) => localStorage.getItem(k), secondGraphKey);
+  const secondGraph = await readKey(page, secondGraphKey);
   expect(secondGraph).toContain('Create a second process');
 
   // Back to the default diagram: unchanged graph, chat and canvas.
@@ -109,9 +110,9 @@ test('switching diagrams swaps graph and chat, and switching back restores them'
   await page.getByRole('button', { name: 'Open Second' }).click();
   await expect(openDiagrams()).toContainText('Second');
   await expect(task).toHaveCount(1);
-  expect(await page.evaluate((k) => localStorage.getItem(k), secondGraphKey)).toBe(secondGraph);
+  expect(await readKey(page, secondGraphKey)).toBe(secondGraph);
   expect(
-    JSON.parse((await page.evaluate((k) => localStorage.getItem(k), secondChatKey)) as string),
+    JSON.parse((await readKey(page, secondChatKey)) as string),
   ).toHaveLength(2);
 });
 
@@ -161,8 +162,8 @@ test('a backup carries the decisions: they come back with the diagram imported f
   // The imported diagram is a new entry: its decisions are in its own keys, and the original keeps its own.
   await expect(page.locator('.djs-element[data-element-id="CheckRisk"]')).toBeVisible();
   await expect(page.getByTestId('decisions-count')).toHaveText('2');
-  const keys = await page.evaluate(() =>
-    Object.keys(localStorage).filter((k) => k.startsWith('bpmn-studio.dmn.v1')),
+  const keys = await storedEval(page, (store) =>
+    Object.keys(store).filter((k) => k.startsWith('bpmn-studio.dmn.v1')),
   );
   expect(keys).toHaveLength(2);
   expect(keys.filter((k) => k.includes('@'))).toHaveLength(1);

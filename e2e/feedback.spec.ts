@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { importCoverage, openApp } from './helpers';
+import { storedEval } from './storage';
 
 test('feedback shows diagram names only when the box is ticked, then opens the form', async ({
   page,
@@ -8,8 +9,8 @@ test('feedback shows diagram names only when the box is ticked, then opens the f
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openApp(page);
   await importCoverage(page);
-  const names = await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || '{}');
+  const names = await storedEval(page, (store) => {
+    const stored = JSON.parse(store['bpmn-studio.richGraph.v2'] || '{}');
     return (stored.graph?.elements ?? []).map((e: { name: string }) => e.name).filter(Boolean);
   });
   const name = names.find((n: string) => n.length > 3)!;

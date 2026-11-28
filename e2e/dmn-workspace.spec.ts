@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { importCoverage, openApp } from './helpers';
 import { viewportTag } from './ux-helpers';
+import { storedEval } from './storage';
 
 // The Decisions workspace on its own: a first table from an empty diagram, an edited cell that survives a reload, a
 // .dmn export that reads back, a DMN 1.1 import, the bpmn.io watermark that must stay fully visible, and the process
@@ -14,9 +15,9 @@ const DMN_11 = path.resolve('src/lib/fixtures/camunda/dmn/dinner-decisions.dmn')
 const DMN_FULL = path.resolve('src/lib/fixtures/dmn/full.dmn');
 
 const stored = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string) : '';
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string).xml as string) : '';
   });
 
 const workspace = (page: Page) => page.getByTestId('dmn-workspace');
@@ -195,7 +196,7 @@ test('the process canvas is the same after a visit to Decisions', async ({ page 
   await importCoverage(page);
 
   const snapshot = () =>
-    page.evaluate(() => {
+    storedEval(page, (store) => {
       const boxes: Record<string, string> = {};
       for (const el of document.querySelectorAll<SVGGElement>('.canvas-area .djs-element[data-element-id]')) {
         const r = el.getBoundingClientRect();
@@ -204,8 +205,8 @@ test('the process canvas is the same after a visit to Decisions', async ({ page 
       return {
         boxes,
         viewport: document.querySelector('.canvas-area .djs-container svg > .viewport')?.getAttribute('transform') ?? null,
-        graph: localStorage.getItem('bpmn-studio.richGraph.v2'),
-        draft: localStorage.getItem('bpmn-studio.canvasDraft.v1'),
+        graph: (store['bpmn-studio.richGraph.v2'] ?? null),
+        draft: (store['bpmn-studio.canvasDraft.v1'] ?? null),
         watermarks: document.querySelectorAll('.canvas-area .bjs-powered-by').length,
       };
     });

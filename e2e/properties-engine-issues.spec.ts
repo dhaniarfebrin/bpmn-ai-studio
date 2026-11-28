@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { exportAs, openApp } from './helpers';
+import { storedEval } from './storage';
 
 // Engine checks (Camunda 7 and 8) over the live canvas: the issues card lists them, "Show" goes to the field,
 // the panel marks the field, and fixing it clears the check. Nothing blocks an export.
@@ -11,7 +12,7 @@ async function load(page: Page, file: string, target: 'c7' | 'c8') {
   await openApp(page);
   await page.setInputFiles('input[type=file]', file);
   await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph?.target))
+    .poll(() => storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph?.target))
     .toBe(target);
 }
 

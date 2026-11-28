@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, submit } from './helpers';
+import { storedEval } from './storage';
 
 // The engine hint under the Properties tab: shown while the diagram has no engine, gone once one is set.
 
 const storedTarget = (page: Page): Promise<string | undefined> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph?.target);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph?.target);
 
 async function generate(page: Page) {
   await submit(page, 'Make a simple approval process');
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph?.elements?.length)).toBe(3);
+  await expect.poll(async () => storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph?.elements?.length)).toBe(3);
 }
 
 const hint = (page: Page) => page.getByTestId('engine-hint');

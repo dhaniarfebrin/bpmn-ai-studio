@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, openApp, send, waitAssistant } from './helpers';
 import { generate } from './ux-helpers';
+import { storedEval } from './storage';
 
 // The chat changes forms: it routes the request, asks the model for typed ops, applies them at once and offers the
 // form. Chips and the hint show what the request is about, a draft that waits blocks it, a form kept as it is asks first.
@@ -28,11 +29,11 @@ async function mockCounts(page: Page) {
 const resetCounts = (page: Page) => page.request.get(`${mockBase}/__count?reset=1`);
 
 const storedFields = (page: Page) =>
-  page.evaluate(() => (JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null')?.forms?.task?.fields ?? []) as Fields[]);
+  storedEval(page, (store) => (JSON.parse(store['bpmn-studio.forms.v1'] || 'null')?.forms?.task?.fields ?? []) as Fields[]);
 
 async function lastReply(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return String(chat[chat.length - 1]?.display ?? '');
   });
 }
@@ -209,7 +210,7 @@ test('a form kept as it is asks first: Cancel changes nothing, Change anyway app
   await withOpenForm(page);
   // Nothing picked: the inspector shows the settings of the form.
   await page.getByTestId('settings-lock').click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null').forms.task.meta.locked)).toBe(true);
+  await expect.poll(() => storedEval(page, (store) => JSON.parse(store['bpmn-studio.forms.v1'] || 'null')?.forms?.task?.meta?.locked)).toBe(true);
 
   await send(page, 'tambah field email mock-form-add');
   const dialog = page.getByRole('dialog');

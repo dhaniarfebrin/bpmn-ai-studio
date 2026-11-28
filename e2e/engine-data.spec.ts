@@ -2,6 +2,7 @@ import path from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { chatLength, openApp, send, submit, waitAssistant, exportAs, resetDiagram } from './helpers';
+import { storedEval } from './storage';
 
 // A real Camunda 7 diagram: engine data on the process, a service task and the definitions.
 const C7 = path.resolve('src/lib/fixtures/camunda/c7/loan-approval-delegate.bpmn');
@@ -17,7 +18,7 @@ type Stored = {
 };
 
 async function storedGraph(page: Page): Promise<Stored> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  return storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 }
 
 async function importFile(page: Page, file: string) {
@@ -28,8 +29,8 @@ async function importFile(page: Page, file: string) {
 
 // What the app logged: a fallback or a heal means the canvas and the graph disagreed.
 async function divergences(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    (JSON.parse(localStorage.getItem('bpmn-studio.diagnostics.v1') || '[]') as { message: string; detail?: string }[])
+  return storedEval(page, (store) =>
+    (JSON.parse(store['bpmn-studio.diagnostics.v1'] || '[]') as { message: string; detail?: string }[])
       .filter((entry) => /Incremental apply fallback|State divergence/.test(entry.message))
       .map((entry) => `${entry.message}: ${entry.detail ?? ''}`),
   );
@@ -173,18 +174,19 @@ test('restore and redo switch the canvas to the target of the diagram they bring
   await page.getByRole('dialog').getByRole('button', { name: 'Restore diagram' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.djs-element[data-element-id="ServiceTask_1"]').first()).toBeVisible();
-  expect((await storedGraph(page)).target).toBe('c7');
+  await expect.poll(async () => (await storedGraph(page)).target).toBe('c7');
   expect(await exportXml(page)).toContain('camunda:delegateExpression="${calculateInterestService}"');
 
   // Redo goes back to the plain one, and the engine data of the Camunda one is not touched.
   await page.getByRole('button', { name: 'Redo AI change' }).click();
   await expect(page.locator('.djs-element[data-element-id="manual"]').first()).toBeVisible();
-  expect((await storedGraph(page)).target).toBeUndefined();
+  await expect.poll(async () => (await storedGraph(page)).target).toBeUndefined();
   expect(await exportXml(page)).not.toContain('camunda:');
 
   // The two states swap, so a second redo is the Camunda diagram again.
   await page.getByRole('button', { name: 'Redo AI change' }).click();
   await expect(page.locator('.djs-element[data-element-id="ServiceTask_1"]').first()).toBeVisible();
+  await expect.poll(async () => (await storedGraph(page)).target).toBe('c7');
   const again = await storedGraph(page);
   expect(again.elements.find((element) => element.id === 'ServiceTask_1')?.ext).toEqual(
     imported.elements.find((element) => element.id === 'ServiceTask_1')?.ext,
@@ -228,7 +230,7 @@ test('reset after a Camunda diagram leaves a canvas that takes a plain one', asy
 
   await resetDiagram(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect.poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBeNull();
+  await expect.poll(async () => storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).toBeNull();
 
   await page.setInputFiles('input[type=file]', COVERAGE);
   await expect(page.locator('.djs-element[data-element-id="manual"]').first()).toBeVisible();

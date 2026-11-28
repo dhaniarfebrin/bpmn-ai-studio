@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, resetDiagram } from './helpers';
+import { storedEval } from './storage';
 
 const heading = (page: Page) => page.getByRole('heading', { name: 'Or start from a template' });
 
@@ -21,8 +22,11 @@ async function openWithoutKey(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'I understand' }).click();
@@ -54,8 +58,8 @@ test('without an API key, a template loads with its lanes and no model call', as
 
   await expect
     .poll(() =>
-      page.evaluate(
-        () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph.process.name,
+      storedEval(page, 
+        (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph.process.name,
       ),
     )
     .toBe('Leave request');
@@ -90,7 +94,7 @@ test('a double click loads the template once', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length),
+      storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]').length),
     )
     .toBe(1);
 });

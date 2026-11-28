@@ -31,8 +31,11 @@ async function openOnDeepseek(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
 }

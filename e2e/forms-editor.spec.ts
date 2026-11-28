@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp } from './helpers';
 import { generate } from './ux-helpers';
+import { storedEval } from './storage';
 
 // The manual form editor: palette, cards, drag and drop, inspector, undo, remove.
 // Run with `E2E_PORT=5250 MOCK_LLM_PORT=4450 bun run e2e:quick -- e2e/forms-editor.spec.ts`.
@@ -14,7 +15,7 @@ async function shot(page: Page, name: string) {
 }
 
 const stored = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null'));
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.forms.v1'] || 'null'));
 const storedKeys = async (page: Page) =>
   ((await stored(page))?.forms?.task?.fields ?? []).map((f: { key: string }) => f.key) as string[];
 const canvasKeys = (page: Page) =>
@@ -287,7 +288,7 @@ test('keys are English: suggested from the label, warned when not, refused when 
   await expect(page.getByRole('alert').filter({ hasText: 'camelCase' })).toBeVisible();
   await page.getByTestId('field-key').blur();
   await expect(page.getByTestId('field-key')).toHaveValue('beginsOn');
-  expect(await storedKeys(page)).toEqual(['beginsOn']);
+  await expect.poll(() => storedKeys(page)).toEqual(['beginsOn']);
 
   // A taken key is refused too.
   await addByClick(page, 'number');
@@ -387,8 +388,11 @@ test('form generation uses the model picked in the composer', async ({ page }) =
         version: 0,
       })
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   }, MOCK_BASE_URL);
   const models: string[] = [];
   page.on('request', (request) => {

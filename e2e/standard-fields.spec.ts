@@ -2,6 +2,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, submit, exportAs } from './helpers';
+import { storedEval } from './storage';
 
 // Standard BPMN fields are fields of the graph: documentation, a script, the roots that events point
 // to and the default flow of an activity come through an import, an in-place AI edit and an export.
@@ -16,7 +17,7 @@ type Stored = {
 };
 
 const storedGraph = (page: Page): Promise<Stored> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');
@@ -50,8 +51,8 @@ test('documentation, script, roots and default flow survive an import, an in-pla
     .toBe('Reviewed by two people.');
   const after = await shape.boundingBox();
   expect(after && before && Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeLessThan(5);
-  const diagnostics = await page.evaluate(() =>
-    (JSON.parse(localStorage.getItem('bpmn-studio.diagnostics.v1') || '[]') as { message: string; detail?: string }[])
+  const diagnostics = await storedEval(page, (store) =>
+    (JSON.parse(store['bpmn-studio.diagnostics.v1'] || '[]') as { message: string; detail?: string }[])
       .filter((entry) => /Incremental apply fallback|State divergence/.test(entry.message))
       .map((entry) => `${entry.message}: ${entry.detail ?? ''}`),
   );

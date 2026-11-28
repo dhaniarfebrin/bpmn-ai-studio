@@ -3,6 +3,7 @@ import {
   MOCK_BASE_URL,
   openApp,
 } from './helpers';
+import { storedEval } from './storage';
 
 test('shows the privacy gate before the first prompt', async ({ page }) => {
   await page.addInitScript(() => {
@@ -22,8 +23,11 @@ test('shows the privacy gate before the first prompt', async ({ page }) => {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
 
@@ -32,8 +36,8 @@ test('shows the privacy gate before the first prompt', async ({ page }) => {
   await page.getByRole('button', { name: 'I understand' }).click();
   await expect(page.getByRole('dialog')).toContainText('Connect your AI');
 
-  const stored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
+  const stored = await storedEval(page, (store) =>
+    JSON.parse(store['bpmn-ai-storage'] || '{}').state,
   );
   expect(stored.hasAcknowledgedPrivacy).toBe(true);
 });
@@ -56,8 +60,11 @@ test('loads a sample diagram without an API key', async ({ page }) => {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'I understand' }).click();
@@ -102,8 +109,8 @@ test('shows the stored provider, tests the connection and clears the API key', a
   await dialog.getByRole('button', { name: 'Clear stored key' }).click();
 
   await expect(page.locator('textarea[placeholder="Configure API key in settings first"]')).toBeVisible();
-  const stored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state,
+  const stored = await storedEval(page, (store) =>
+    JSON.parse(store['bpmn-ai-storage'] || '{}').state,
   );
   expect(stored.apiKey).toBe('');
 });
@@ -141,8 +148,11 @@ test('marks built-in model defaults when the provider list is unavailable', asyn
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
 

@@ -11,6 +11,7 @@ import {
   resetDiagram,
   waitAssistant,
 } from './helpers';
+import { storedEval } from './storage';
 
 // The requirements document (PRD / SRS), the parts that need no model: opening it from the Export menu, the template and
 // language switches, section switches, edits that survive a reload and go Outdated when the diagram changes, the three
@@ -47,12 +48,8 @@ async function closeDoc(page: Page) {
   await expect(workspace(page)).toBeHidden();
 }
 
-/** The app drops the stored diagram on every load (see openApp); put the stored keys back first, then reload. */
+/** openApp drops the stored diagram on the first load only, so a plain reload keeps it. */
 async function reloadKeepingDiagram(page: Page) {
-  const keys = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
-  await page.addInitScript((saved) => {
-    for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
-  }, keys);
   await page.reload();
   await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 15_000 });
 }
@@ -85,14 +82,14 @@ async function importAs(page: Page, name: string) {
   });
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 }
 
 const storedAi = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
-    const record = key ? JSON.parse(localStorage.getItem(key) as string) : {};
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
+    const record = key ? JSON.parse((store[key] ?? null) as string) : {};
     return Object.keys(record.sections ?? {}).filter((id) => record.sections[id].ai);
   });
 
@@ -368,9 +365,9 @@ test('step notes and NFR targets are typed in the workspace, stored with the doc
   await page.getByTestId('rd-template-srs').click();
 
   const stored = () =>
-    page.evaluate(() => {
-      const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
-      return key ? JSON.parse(localStorage.getItem(key) as string) : {};
+    storedEval(page, (store) => {
+      const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.reqdoc.v1'));
+      return key ? JSON.parse((store[key] ?? null) as string) : {};
     });
 
   const target = page.getByTestId('rd-nfr-value').first();
@@ -479,14 +476,14 @@ test('Write with AI proposes a draft per section, Apply stores it, and a reload 
   await expect(goals.getByText('The goal of this process is to handle each request')).toBeVisible();
   await expect(goals.locator('.rd-aimark')).toHaveCount(1);
   await expect(page.getByTestId('rd-ai-goals')).toBeVisible();
-  expect(await storedAi(page)).toEqual(['goals']);
+  await expect.poll(() => storedAi(page)).toEqual(['goals']);
   await aiShot(page, 'ai-applied.png');
 
   await page.getByTestId('rd-apply-all').click();
   await expect(page.getByTestId('rd-ai-drafts')).toHaveCount(0);
-  expect((await storedAi(page)).sort()).toEqual(
-    ['assumptions', 'goals', 'metrics', 'scope', 'summary'].sort()
-  );
+  await expect
+    .poll(async () => (await storedAi(page)).sort())
+    .toEqual(['assumptions', 'goals', 'metrics', 'scope', 'summary'].sort());
   expect(await readiness(page, 'outdated')).toBe(0);
 
   const md = await downloadText(page, 'rd-markdown');
@@ -627,8 +624,11 @@ test('without an API key, Write with AI points to Settings and the document stil
         version: 0,
       })
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await page.getByRole('dialog').getByRole('button', { name: 'Try a sample first' }).click();

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, importCoverage, openApp, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const MOCK = MOCK_BASE_URL.replace(/\/v1$/, '');
 
@@ -10,9 +11,9 @@ async function counts(request: APIRequestContext, reset = false): Promise<Record
 
 const picks = (page: Page) => page.getByRole('group', { name: 'Pick one to continue' });
 const question = (page: Page) => page.getByText('What should change in this diagram?');
-const storedGraph = (page: Page) => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'));
+const storedGraph = (page: Page) => storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null));
 const elementIds = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.elements.map((e: { id: string }) => e.id));
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph.elements.map((e: { id: string }) => e.id));
 const shape = (page: Page, id: string) => page.locator(`.djs-element[data-element-id="${id}"]`).first();
 
 test('a short vague prompt on a diagram asks what to change with four picks and edits nothing', async ({ page, request }) => {

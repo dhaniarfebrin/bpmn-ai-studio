@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
+import { readKey, storedEval } from './storage';
 
 export const FIXTURE = path.resolve('e2e/fixtures/coverage-valid.bpmn');
 export const NESTED_BOUNDARY_FIXTURE = path.resolve('e2e/fixtures/nested-boundary.bpmn');
@@ -39,6 +40,9 @@ export async function openApp(page: Page, { motion = false }: { motion?: boolean
         version: 0,
       }),
     );
+    // First load only: a reload in a spec must see what the app stored (with IndexedDB the stored content is not in localStorage).
+    if (sessionStorage.getItem('e2e-fresh')) return;
+    sessionStorage.setItem('e2e-fresh', '1');
     localStorage.removeItem('bpmn-studio.richGraph.v2');
     localStorage.removeItem('bpmn-studio.chat.v1');
   }, [MOCK_BASE_URL, MOTION_KEY, motion] as const);
@@ -50,9 +54,28 @@ export async function openApp(page: Page, { motion = false }: { motion?: boolean
 export async function importCoverage(page: Page) {
   await page.setInputFiles('input[type=file]', FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
-  await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
-    .toBe(true);
+  await expect.poll(async () => (await readKey(page, 'bpmn-studio.richGraph.v2')) !== null).toBe(true);
+}
+
+/**
+ * Marks the open diagram as arranged by hand the way a user does: by moving a shape. Writing the flag to the store
+ * behind the app's back does not work, because the app keeps its own copy and clears the flag when it boots.
+ */
+export async function arrangeByHand(page: Page) {
+  const shape = page.locator('g.djs-element.djs-shape[data-element-id]:not([data-element-id*="Participant"]):not([data-element-id*="Process"])').first();
+  const box = await shape.boundingBox();
+  if (!box) throw new Error('no shape to move');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 24, y + 24, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => readKey(page, 'bpmn-studio.arranged.v1')).toBe('1');
+  // The moved shape stays selected, and a selection changes what the chat sends: click the empty canvas.
+  const canvas = await page.locator('.djs-container').first().boundingBox();
+  if (canvas) await page.mouse.click(canvas.x + 8, canvas.y + 8);
+  await expect(page.locator('.djs-element.selected')).toHaveCount(0);
 }
 
 export async function send(page: Page, text: string) {
@@ -63,18 +86,22 @@ export async function send(page: Page, text: string) {
 }
 
 export async function chatLength(page: Page) {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length);
+  return storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]').length);
 }
 
 export async function waitAssistant(page: Page, before: number) {
-  await page.waitForFunction(
-    (length) => {
-      const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
-      return chat.length > length && chat[chat.length - 1]?.role === 'assistant';
-    },
-    before,
-    { timeout: 20_000 },
-  );
+  await expect
+    .poll(
+      async () => {
+        const { length, last } = await storedEval(page, (store) => {
+          const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
+          return { length: chat.length as number, last: chat[chat.length - 1]?.role as string | undefined };
+        });
+        return length > before && last === 'assistant';
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 }
 
 export async function submit(page: Page, text: string) {

@@ -8,6 +8,7 @@ import {
   submit,
   waitAssistant,
 } from './helpers';
+import { storedEval } from './storage';
 
 test('warns when a group reference has no matching frame', async ({ page }) => {
   await openApp(page);
@@ -17,8 +18,8 @@ test('warns when a group reference has no matching frame', async ({ page }) => {
   await expect(page.getByText(/"[^"]+" refers to a group frame that does not exist/)).toBeVisible();
   await expect(page.locator('.bg-red-50')).toHaveCount(0);
 
-  const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
+  const graph = await storedEval(page, (store) =>
+    JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph,
   );
   expect(graph.elements.find((element: { type: string }) => element.type.endsWith('Task'))?.group).toBe(
     'Manual Step',
@@ -35,8 +36,8 @@ test('blocks three link events sharing one link name', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Apply change' }).click();
   await expect(page.getByText(/Off-page link "DUP" needs exactly one throw and one catch event/).first()).toBeVisible();
 
-  const graph = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
+  const graph = await storedEval(page, (store) =>
+    JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph,
   );
   expect(graph.elements.some((element: { id: string }) => element.id.startsWith('link_dup_'))).toBe(false);
 });
@@ -45,7 +46,7 @@ test('warns when a link pair crosses pools', async ({ page }) => {
   await openApp(page);
   await page.setInputFiles('input[type=file]', PARTICIPANT_MESSAGE_FIXTURE);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 
   const before = await chatLength(page);
@@ -63,8 +64,8 @@ test('repairs a semantically invalid edit once', async ({ page }) => {
   await importCoverage(page);
 
   await submit(page, "Rename 'Manual check' to 'Manual review' and break semantic.");
-  const start = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  const start = await storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return graph.elements.find((element: { id: string }) => element.id === 'start');
   });
   expect(start.eventDefinition).toBeUndefined();
@@ -85,7 +86,7 @@ async function importXml(page: Page, xml: string) {
   });
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 }
 
