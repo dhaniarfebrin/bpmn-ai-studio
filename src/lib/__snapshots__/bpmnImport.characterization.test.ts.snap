@@ -1312,6 +1312,352 @@ exports[`importBpmnXml characterization > imports e2e fixture transaction.bpmn 1
 }
 `;
 
+exports[`importBpmnXml characterization > imports e2e fixture walk-loop.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported walk-loop.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "fill",
+        "name": "Fill request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "review",
+        "name": "Review request",
+        "type": "bpmn:UserTask",
+      },
+    ],
+    "flows": [
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "fill",
+      },
+      {
+        "from": "fill",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "review",
+      },
+      {
+        "from": "review",
+        "id": "f3",
+        "kind": "sequence",
+        "to": "fill",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file walk-loop.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "walk_loop",
+      "kind": "process",
+      "name": "walk-loop",
+      "processId": "walk_loop",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture walk-pools.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported walk-pools.bpmn.",
+    "elements": [
+      {
+        "id": "customer_start",
+        "laneId": "Lane_pool_customer",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "customer_task",
+        "laneId": "Lane_pool_customer",
+        "name": "Request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "customer_end",
+        "laneId": "Lane_pool_customer",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "supplier_start",
+        "laneId": "Lane_pool_supplier",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "supplier_receive",
+        "laneId": "Lane_pool_supplier",
+        "name": "Receive request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "supplier_end",
+        "laneId": "Lane_pool_supplier",
+        "name": "End",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "customer_start",
+        "id": "cf1",
+        "kind": "sequence",
+        "to": "customer_task",
+      },
+      {
+        "from": "customer_task",
+        "id": "cf2",
+        "kind": "sequence",
+        "to": "customer_end",
+      },
+      {
+        "from": "supplier_start",
+        "id": "sf1",
+        "kind": "sequence",
+        "to": "supplier_receive",
+      },
+      {
+        "from": "supplier_receive",
+        "id": "sf2",
+        "kind": "sequence",
+        "to": "supplier_end",
+      },
+      {
+        "from": "customer_task",
+        "id": "mf1",
+        "kind": "message",
+        "to": "supplier_receive",
+      },
+    ],
+    "lanes": [
+      {
+        "id": "Lane_pool_customer",
+        "name": "Customer",
+        "order": 0,
+        "poolId": "pool_customer",
+      },
+      {
+        "id": "Lane_pool_supplier",
+        "name": "Supplier",
+        "order": 0,
+        "poolId": "pool_supplier",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file walk-pools.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "pools": [
+      {
+        "id": "pool_customer",
+        "name": "Customer",
+        "processId": "customer_process",
+      },
+      {
+        "id": "pool_supplier",
+        "name": "Supplier",
+        "processId": "supplier_process",
+      },
+    ],
+    "process": {
+      "id": "customer_process",
+      "kind": "collaboration",
+      "name": "Customer",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [
+    "pool Customer had no lanes; added Lane_pool_customer",
+    "pool Supplier had no lanes; added Lane_pool_supplier",
+  ],
+}
+`;
+
+exports[`importBpmnXml characterization > imports e2e fixture walk-subprocess-boundary.bpmn 1`] = `
+{
+  "graph": {
+    "description": "Imported walk-subprocess-boundary.bpmn.",
+    "elements": [
+      {
+        "id": "start",
+        "name": "Start",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "collect",
+        "name": "Collect request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "attachedTo": "collect",
+        "cancelActivity": false,
+        "eventDefinition": "timer",
+        "id": "reminder",
+        "name": "Reminder",
+        "timer": {
+          "type": "duration",
+          "value": "PT1H",
+        },
+        "type": "bpmn:BoundaryEvent",
+      },
+      {
+        "id": "handle",
+        "name": "Handle request",
+        "type": "bpmn:SubProcess",
+      },
+      {
+        "id": "handle_start",
+        "name": "Start handling",
+        "subprocessId": "handle",
+        "type": "bpmn:StartEvent",
+      },
+      {
+        "id": "inner_check",
+        "name": "Check details",
+        "subprocessId": "handle",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "handle_end",
+        "name": "Handled",
+        "subprocessId": "handle",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "attachedTo": "handle",
+        "eventDefinition": "timer",
+        "id": "deadline",
+        "name": "Deadline passed",
+        "timer": {
+          "type": "duration",
+          "value": "P1D",
+        },
+        "type": "bpmn:BoundaryEvent",
+      },
+      {
+        "id": "escalate",
+        "name": "Escalate request",
+        "type": "bpmn:UserTask",
+      },
+      {
+        "id": "remind",
+        "name": "Send reminder",
+        "type": "bpmn:ServiceTask",
+      },
+      {
+        "id": "reminded_end",
+        "name": "Reminded",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "end",
+        "name": "Done",
+        "type": "bpmn:EndEvent",
+      },
+      {
+        "id": "escalated_end",
+        "name": "Escalated",
+        "type": "bpmn:EndEvent",
+      },
+    ],
+    "flows": [
+      {
+        "from": "handle_start",
+        "id": "hf1",
+        "kind": "sequence",
+        "to": "inner_check",
+      },
+      {
+        "from": "inner_check",
+        "id": "hf2",
+        "kind": "sequence",
+        "to": "handle_end",
+      },
+      {
+        "from": "start",
+        "id": "f1",
+        "kind": "sequence",
+        "to": "collect",
+      },
+      {
+        "from": "collect",
+        "id": "f2",
+        "kind": "sequence",
+        "to": "handle",
+      },
+      {
+        "from": "handle",
+        "id": "f3",
+        "kind": "sequence",
+        "to": "end",
+      },
+      {
+        "from": "deadline",
+        "id": "f4",
+        "kind": "sequence",
+        "to": "escalate",
+      },
+      {
+        "from": "reminder",
+        "id": "f6",
+        "kind": "sequence",
+        "to": "remind",
+      },
+      {
+        "from": "remind",
+        "id": "f7",
+        "kind": "sequence",
+        "to": "reminded_end",
+      },
+      {
+        "from": "escalate",
+        "id": "f5",
+        "kind": "sequence",
+        "to": "escalated_end",
+      },
+    ],
+    "meta": {
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "editHistory": [],
+      "originalPrompt": "Imported BPMN file walk-subprocess-boundary.bpmn",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+    },
+    "process": {
+      "id": "walk_subprocess_boundary",
+      "kind": "process",
+      "name": "walk-subprocess-boundary",
+      "processId": "walk_subprocess_boundary",
+    },
+    "version": 1,
+  },
+  "skipped": [],
+  "skippedNames": {},
+  "warnings": [],
+}
+`;
+
 exports[`importBpmnXml characterization > imports the Explore sample 1`] = `
 {
   "graph": {
