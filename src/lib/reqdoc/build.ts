@@ -9,11 +9,12 @@ import { deriveGraphSections, type StepRef } from './derive/graph';
 import { groupSteps, journeyOrder } from './derive/journey';
 import { GRAPH_TEXT, type GraphTextKey } from './derive/graph.text';
 import { derivePaths } from './derive/paths';
+import { deriveRaci } from './derive/raci';
 import { deriveNfr, deriveQuestions, type SourcedItem } from './derive/questions';
 import { deriveRules } from './derive/rules';
 import { RULES_TEXT } from './derive/rules.text';
 import { assignIds, emptyRegistry, type IdRegistry } from './ids';
-import type { NfrValues, StepNotes } from './reqdocRecord';
+import type { NfrValues, RaciFills, StepNotes } from './reqdocRecord';
 import type {
   DocItem,
   DocLang,
@@ -49,6 +50,8 @@ export interface BuildOptions {
   notes?: StepNotes;
   /** Analyst targets for the non-functional checklist, keyed by item source key. */
   nfrValues?: NfrValues;
+  /** Accountable, Consulted and Informed per task element id, for the RACI matrix. */
+  raci?: RaciFills;
 }
 
 export interface BuildResult {
@@ -214,6 +217,7 @@ export function build(
     'NFR',
     checklist.map((s) => s.sourceKey)
   );
+  const rc = deriveRaci(lang, g.steps, options.raci, n.registry);
   const withId = (list: SourcedItem[], ids: Map<string, string>): DocItem[] =>
     list.map((s) => ({ ...s.item, reqId: ids.get(s.sourceKey) }));
 
@@ -313,6 +317,7 @@ export function build(
     traceability: [],
     engine: g.engine,
     diagram: [note(say('diagram.note', { name: processName }), false)],
+    raci: rc.items,
   };
 
   const trace = traceTable(lang, requirements, g.steps);
@@ -331,7 +336,14 @@ export function build(
       };
     }
     const placed = placeTables(uniqueText(content[t.id]), f.screens.tables, r.tables, tableWords);
-    const tables = t.id === 'traceability' && trace ? [trace] : placed.tables;
+    const tables =
+      t.id === 'traceability' && trace
+        ? [trace]
+        : t.id === 'raci'
+          ? rc.table
+            ? [rc.table]
+            : []
+          : placed.tables;
     return {
       id: t.id,
       titleKey: t.titleKey,
@@ -362,5 +374,5 @@ export function build(
     },
     sections,
   };
-  return { doc, registry: n.registry };
+  return { doc, registry: rc.registry };
 }

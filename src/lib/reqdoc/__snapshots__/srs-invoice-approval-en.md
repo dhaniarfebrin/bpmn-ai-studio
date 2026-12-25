@@ -258,6 +258,22 @@
 
 - The diagram of "Invoice approval" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Match invoice with purchase order | Finance staff |  |  |  |
+| `RACI-02` [?] | Approve the invoice | Department head |  |  |  |
+| `RACI-03` [?] | Return invoice to supplier | Finance staff |  |  |  |
+| `RACI-04` [?] | Review for final approval | Finance manager |  |  |  |
+| `RACI-05` [?] | Schedule payment | Finance staff |  |  |  |
+
+- [?] "Match invoice with purchase order" has no Accountable person or role.
+- [?] "Approve the invoice" has no Accountable person or role.
+- [?] "Return invoice to supplier" has no Accountable person or role.
+- [?] "Review for final approval" has no Accountable person or role.
+- [?] "Schedule payment" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

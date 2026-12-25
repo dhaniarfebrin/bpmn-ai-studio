@@ -216,6 +216,26 @@
 
 - The diagram of "Employee onboarding" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Prepare contract and employee file | HR |  |  |  |
+| `RACI-02` [?] | Arrange desk and access card | HR |  |  |  |
+| `RACI-03` [?] | Set up laptop and accounts | IT |  |  |  |
+| `RACI-04` [?] | Prepare the 30-day work plan | Manager |  |  |  |
+| `RACI-05` [?] | Run first-day orientation | HR |  |  |  |
+| `RACI-06` [?] | Check in after 30 days | Manager |  |  |  |
+| `RACI-07` [?] | Agree on extra support | HR |  |  |  |
+
+- [?] "Prepare contract and employee file" has no Accountable person or role.
+- [?] "Arrange desk and access card" has no Accountable person or role.
+- [?] "Set up laptop and accounts" has no Accountable person or role.
+- [?] "Prepare the 30-day work plan" has no Accountable person or role.
+- [?] "Run first-day orientation" has no Accountable person or role.
+- [?] "Check in after 30 days" has no Accountable person or role.
+- [?] "Agree on extra support" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

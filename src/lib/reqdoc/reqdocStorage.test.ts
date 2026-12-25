@@ -183,6 +183,35 @@ describe('importedReqdocOf', () => {
   });
 });
 
+describe('raci fills', () => {
+  const withRaci = (): ReqdocState => ({ ...sample(), raci: { Task_1: { a: 'Manager', c: 'HR' } } });
+
+  it('round-trips, and a backup member carries it', () => {
+    expect(saveReqdoc(withRaci())).toBe(true);
+    expect(loadReqdoc()).toEqual(withRaci());
+    expect(stored().raci.Task_1.a).toBe('Manager');
+    expect(importedReqdocOf({ version: 1, ...withRaci() })).toEqual(withRaci());
+    expect(isReqdocEmpty({ ...emptyReqdoc(), raci: { T: { a: 'x' } } })).toBe(false);
+  });
+
+  it('writes none for a record without it, and drops bad input', () => {
+    saveReqdoc(sample());
+    expect(stored().raci).toBeUndefined();
+    localStorage.setItem(
+      key(),
+      JSON.stringify({
+        version: 1,
+        raci: {
+          T1: { a: 'ok', x: 'bogus', c: '  ', i: 4 },
+          T2: { a: 'y'.repeat(MAX_REQDOC_TEXT_CHARS + 1) },
+          T3: 'x',
+        },
+      })
+    );
+    expect(loadReqdoc().raci).toEqual({ T1: { a: 'ok' } });
+  });
+});
+
 describe('analyst notes', () => {
   const withNotes = (): ReqdocState => ({
     ...sample(),

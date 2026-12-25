@@ -195,3 +195,13 @@ describe('non-functional targets', () => {
     expect(rest(run(undefined, { 'nfr:performance': 'fast' }))).toEqual(rest(run()));
   });
 });
+
+describe('fillTarget: RACI', () => {
+  it('finds the task of a RACI id', () => {
+    const { registry, doc } = run();
+    const raci = doc.sections.find((s) => s.id === 'raci')!;
+    const id = raci.tables![0].rows[0].cells[0];
+    const target = fillTarget(registry, id);
+    expect(target).toEqual({ kind: 'raci', elementId: raci.tables![0].rows[0].refs![0] });
+  });
+});

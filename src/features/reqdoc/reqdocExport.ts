@@ -6,6 +6,7 @@ import { toFormJs } from '@/lib/forms/formJs';
 import { formIdFor } from '@/lib/forms/formLink';
 import { loadForms } from '@/lib/forms/formStorage';
 import type { DocModel } from '@/lib/reqdoc/model';
+import { renderRaciCsv } from '@/lib/reqdoc/render/raciCsv';
 import { renderMarkdown } from '@/lib/reqdoc/render/markdown';
 import { buildSpecPack } from '@/lib/reqdoc/specPack';
 import { diagramFileName } from '@/lib/workspace';
@@ -23,6 +24,14 @@ export function downloadMarkdown(doc: DocModel): void {
     new Blob([renderMarkdown(doc)], { type: 'text/markdown;charset=utf-8' }),
     reqdocFileName(doc, 'md')
   );
+}
+
+/** The RACI matrix as `<stem>-raci.csv`; a no-op when the document has no rows. */
+export function downloadRaciCsv(doc: DocModel): void {
+  const csv = renderRaciCsv(doc);
+  if (!csv) return;
+  const stem = diagramFileName('x').replace(/\.x$/, '');
+  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${stem}-raci.csv`);
 }
 
 /**

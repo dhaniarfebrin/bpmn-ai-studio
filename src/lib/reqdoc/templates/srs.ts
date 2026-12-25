@@ -17,4 +17,5 @@ export const SRS_SECTIONS: readonly TemplateSection[] = [
   s('engine', 'derived'),
   s('questions', 'derived'),
   s('diagram', 'derived'),
+  s('raci', 'derived'),
 ];

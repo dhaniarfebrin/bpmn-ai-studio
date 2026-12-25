@@ -275,6 +275,26 @@
 
 - Diagram "Pengajuan cuti" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Isi form cuti | Karyawan |  |  |  |
+| `RACI-02` [?] | Tinjau pengajuan | Atasan |  |  |  |
+| `RACI-03` [?] | Beri tahu karyawan: ditolak | Atasan |  |  |  |
+| `RACI-04` [?] | Setujui cuti panjang | HR |  |  |  |
+| `RACI-05` [?] | Potong saldo cuti di HRIS | HR |  |  |  |
+| `RACI-06` [?] | Konfirmasi cuti ke karyawan | HR |  |  |  |
+| `RACI-07` [?] | Beri tahu karyawan: ditolak HR | HR |  |  |  |
+
+- [?] "Isi form cuti" belum punya Accountable (orang atau peran).
+- [?] "Tinjau pengajuan" belum punya Accountable (orang atau peran).
+- [?] "Beri tahu karyawan: ditolak" belum punya Accountable (orang atau peran).
+- [?] "Setujui cuti panjang" belum punya Accountable (orang atau peran).
+- [?] "Potong saldo cuti di HRIS" belum punya Accountable (orang atau peran).
+- [?] "Konfirmasi cuti ke karyawan" belum punya Accountable (orang atau peran).
+- [?] "Beri tahu karyawan: ditolak HR" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

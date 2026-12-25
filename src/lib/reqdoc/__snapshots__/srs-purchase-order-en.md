@@ -262,6 +262,28 @@
 
 - The diagram of "Purchase order" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Create purchase request | Requester |  |  |  |
+| `RACI-02` [?] | Deliver goods and send invoice | Sales |  |  |  |
+| `RACI-03` [?] | Check request and pick supplier | Procurement |  |  |  |
+| `RACI-04` [?] | Check budget | Finance |  |  |  |
+| `RACI-05` [?] | Send purchase order | Procurement |  |  |  |
+| `RACI-06` [?] | Notify requester: rejected | Finance |  |  |  |
+| `RACI-07` [?] | Receive goods and invoice | Procurement |  |  |  |
+| `RACI-08` [?] | Pay the supplier | Finance |  |  |  |
+
+- [?] "Create purchase request" has no Accountable person or role.
+- [?] "Deliver goods and send invoice" has no Accountable person or role.
+- [?] "Check request and pick supplier" has no Accountable person or role.
+- [?] "Check budget" has no Accountable person or role.
+- [?] "Send purchase order" has no Accountable person or role.
+- [?] "Notify requester: rejected" has no Accountable person or role.
+- [?] "Receive goods and invoice" has no Accountable person or role.
+- [?] "Pay the supplier" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

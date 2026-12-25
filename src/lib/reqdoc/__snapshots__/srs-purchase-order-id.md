@@ -262,6 +262,28 @@
 
 - Diagram "Pembelian barang (PO)" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Buat permintaan pembelian | Pemohon |  |  |  |
+| `RACI-02` [?] | Kirim barang dan tagihan | Penjualan |  |  |  |
+| `RACI-03` [?] | Periksa permintaan dan pilih pemasok | Pengadaan |  |  |  |
+| `RACI-04` [?] | Periksa anggaran | Keuangan |  |  |  |
+| `RACI-05` [?] | Kirim pesanan ke pemasok | Pengadaan |  |  |  |
+| `RACI-06` [?] | Beri tahu pemohon: ditolak | Keuangan |  |  |  |
+| `RACI-07` [?] | Terima barang dan tagihan | Pengadaan |  |  |  |
+| `RACI-08` [?] | Bayar pemasok | Keuangan |  |  |  |
+
+- [?] "Buat permintaan pembelian" belum punya Accountable (orang atau peran).
+- [?] "Kirim barang dan tagihan" belum punya Accountable (orang atau peran).
+- [?] "Periksa permintaan dan pilih pemasok" belum punya Accountable (orang atau peran).
+- [?] "Periksa anggaran" belum punya Accountable (orang atau peran).
+- [?] "Kirim pesanan ke pemasok" belum punya Accountable (orang atau peran).
+- [?] "Beri tahu pemohon: ditolak" belum punya Accountable (orang atau peran).
+- [?] "Terima barang dan tagihan" belum punya Accountable (orang atau peran).
+- [?] "Bayar pemasok" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*
