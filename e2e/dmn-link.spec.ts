@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { exportAs, openApp } from './helpers';
+import { storedEval } from './storage';
 
 // The link between a Business Rule Task and a decision: picked in the Decision tab of the Properties card, written for
 // the diagram's engine (Camunda 7 attributes, Camunda 8 element, a neutral attribute with no engine), converted when the
@@ -88,9 +89,9 @@ for (const [target, label] of [
 }
 
 const storedDecisions = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string) as { target: string; xml: string }) : null;
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string) as { target: string; xml: string }) : null;
   });
 
 async function linkInPlainBpmn(page: Page) {
@@ -189,9 +190,9 @@ test('a changed decision id asks first, and the task then shows a missing decisi
   await expect(page.getByTestId('dmn-id')).toHaveText('Decision_score');
   await expect
     .poll(() =>
-      page.evaluate(() => {
-        const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-        return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string).includes('Decision_score') : false;
+      storedEval(page, (store) => {
+        const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+        return key ? (JSON.parse((store[key] ?? null) as string).xml as string).includes('Decision_score') : false;
       }),
     )
     .toBe(true);

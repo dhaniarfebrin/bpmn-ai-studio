@@ -2,6 +2,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { chatLength, openApp, send, submit, waitAssistant, exportAs } from './helpers';
+import { storedEval } from './storage';
 
 type Stored = {
   target?: string;
@@ -20,12 +21,12 @@ type Stored = {
 };
 
 const storedGraph = (page: Page): Promise<Stored> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 // What the app logged: a fallback or a heal means the canvas and the graph disagreed.
 const divergences = (page: Page): Promise<string[]> =>
-  page.evaluate(() =>
-    (JSON.parse(localStorage.getItem('bpmn-studio.diagnostics.v1') || '[]') as { message: string; detail?: string }[])
+  storedEval(page, (store) =>
+    (JSON.parse(store['bpmn-studio.diagnostics.v1'] || '[]') as { message: string; detail?: string }[])
       .filter((entry) => /Incremental apply fallback|State divergence/.test(entry.message))
       .map((entry) => `${entry.message}: ${entry.detail ?? ''}`),
   );

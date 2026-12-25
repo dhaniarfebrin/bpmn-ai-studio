@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, openApp, send, waitAssistant } from './helpers';
+import { storedEval, writeKey } from './storage';
 
 // A short answer to a form or decisions question has no form or decisions word in it. It still has to go back to the
 // router with that context, not to the diagram edit path ("I could not find anything to change for that request").
@@ -13,8 +14,8 @@ const count = async (request: APIRequestContext, reset = false): Promise<Count> 
   (await request.get(`${mockBase}/__count${reset ? '?reset=1' : ''}`)).json();
 
 const lastAssistant = (page: Page) =>
-  page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return chat[chat.length - 1] as { display: string; route?: string };
   });
 
@@ -25,15 +26,17 @@ async function ask(page: Page, text: string) {
 }
 
 const storedRequired = (page: Page) =>
-  page.evaluate(() => {
-    const forms = JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null')?.forms ?? {};
+  storedEval(page, (store) => {
+    const forms = JSON.parse(store['bpmn-studio.forms.v1'] || 'null')?.forms ?? {};
     return ['ut_1', 'ut_2', 'ut_3'].map((id) => forms[id]?.fields[0]?.required === true);
   });
 
 /** A diagram of three User Tasks, each with a one-field form, saved the way the app stores them, then reopened. */
 async function withThreeForms(page: Page): Promise<Page> {
   await openApp(page);
-  await page.evaluate((names) => {
+  const writes = await page.evaluate((names) => {
+    const writes: [string, string][] = [];
+    const store = (key: string, value: string) => writes.push([key, value]);
     const stamp = '2026-01-01T00:00:00.000Z';
     const ids = names.map((_, i) => `ut_${i + 1}`);
     const chain = ['start', ...ids, 'end'];
@@ -49,8 +52,8 @@ async function withThreeForms(page: Page): Promise<Page> {
       ],
       flows: chain.slice(1).map((to, i) => ({ id: `flow_${i + 1}`, from: chain[i], to, kind: 'sequence' })),
     };
-    localStorage.setItem('bpmn-studio.richGraph.v2', JSON.stringify({ version: 2, savedAt: stamp, graph }));
-    localStorage.setItem(
+    store('bpmn-studio.richGraph.v2', JSON.stringify({ version: 2, savedAt: stamp, graph }));
+    store(
       'bpmn-studio.forms.v1',
       JSON.stringify({
         version: 1,
@@ -61,7 +64,9 @@ async function withThreeForms(page: Page): Promise<Page> {
         names: Object.fromEntries(ids.map((id, i) => [id, names[i]])),
       }),
     );
+    return writes;
   }, TASKS);
+  for (const [key, value] of writes) await writeKey(page, key, value);
   // Not through openApp: its init script would clear the diagram saved above.
   const reopened = await page.context().newPage();
   await page.close();

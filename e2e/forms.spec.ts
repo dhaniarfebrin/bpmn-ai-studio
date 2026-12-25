@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp, submit } from './helpers';
 import { generate } from './ux-helpers';
+import { storedEval, writeKey } from './storage';
 
 // User Task forms: offer, generate, inline review, Apply, preview, reload, badges, re-attach.
 // Run with `E2E_PORT=5240 MOCK_LLM_PORT=4440 bun run e2e:quick -- e2e/forms.spec.ts`.
@@ -15,7 +16,7 @@ async function shot(page: Page, name: string) {
 }
 
 const storedForms = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null'));
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.forms.v1'] || 'null'));
 
 async function mockCounts(page: Page) {
   const base = MOCK_BASE_URL.replace(/\/v1$/, '');
@@ -56,6 +57,7 @@ test('offers forms after the first diagram, writes a draft, and stores it only o
 
   await page.getByTestId('review-apply').click();
   await expect(page.getByTestId('review-pill')).toBeHidden();
+  await expect.poll(async () => (await storedForms(page)) !== null).toBe(true);
   const stored = await storedForms(page);
   expect(Object.keys(stored.forms)).toEqual(['task']);
   expect(stored.forms.task.fields.map((f: { key: string }) => f.key)).toEqual([
@@ -155,10 +157,12 @@ test('a form moves to a task that kept its name but got a new id, and says so', 
 }) => {
   await openApp(first);
   await generate(first);
-  await first.evaluate(() => {
+  const writes = await first.evaluate(() => {
+    const writes: [string, string][] = [];
+    const store = (key: string, value: string) => writes.push([key, value]);
     const field = { id: 'f1', origin: 'user', key: 'fullName', kind: 'text', label: 'Full name' };
     const form = { schemaVersion: 1, taskId: 'old_task', fields: [field], meta: {} };
-    localStorage.setItem(
+    store(
       'bpmn-studio.forms.v1',
       JSON.stringify({
         version: 1,
@@ -167,7 +171,9 @@ test('a form moves to a task that kept its name but got a new id, and says so', 
         names: { old_task: 'Work' },
       })
     );
+    return writes;
   });
+  for (const [key, value] of writes) await writeKey(first, key, value);
   const page = await reopen(first);
   await first.close();
   await expect(page.getByTestId('forms-reattached')).toContainText('Moved 1 form');
@@ -241,7 +247,7 @@ test('a User Task whose id a message took still has its Form tab, offer and form
   await first.getByTestId('forms-tab-form').click();
   await expect(first.getByTestId('form-empty')).toBeVisible();
   await expect(first.getByText('not in the saved diagram yet')).toBeHidden();
-  const graph = await first.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  const graph = await storedEval(first, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
   expect(graph.elements.map((e: { id: string }) => e.id)).toContain('task_2');
   expect(graph.messages.map((m: { id: string }) => m.id)).toEqual(['task']);
 
@@ -250,7 +256,7 @@ test('a User Task whose id a message took still has its Form tab, offer and form
   await expect(first.getByTestId('review-pill')).toBeVisible({ timeout: 20_000 });
   await first.getByTestId('review-apply').click();
   await first.getByTestId('form-done').click();
-  expect(Object.keys((await storedForms(first)).forms)).toEqual(['task_2']);
+  await expect.poll(async () => Object.keys((await storedForms(first))?.forms ?? {})).toEqual(['task_2']);
   await expect(first.getByTestId('form-badge')).toBeVisible();
   const page = await reopen(first);
   await first.close();
@@ -264,7 +270,9 @@ test('a User Task whose id a message took still has its Form tab, offer and form
 // A diagram and forms saved by v0.8.1, with the task stored under the id the message took: opening it heals both.
 test('a diagram saved with the clashing id is healed at load, and its form follows the task', async ({ page }) => {
   await openApp(page);
-  await page.evaluate(() => {
+  const writes = await page.evaluate(() => {
+    const writes: [string, string][] = [];
+    const store = (key: string, value: string) => writes.push([key, value]);
     const stamp = '2026-01-01T00:00:00.000Z';
     const graph = {
       version: 1,
@@ -282,8 +290,8 @@ test('a diagram saved with the clashing id is healed at load, and its form follo
         { id: 'flow_2', from: 'task', to: 'end', kind: 'sequence' },
       ],
     };
-    localStorage.setItem('bpmn-studio.richGraph.v2', JSON.stringify({ version: 2, savedAt: stamp, graph }));
-    localStorage.setItem(
+    store('bpmn-studio.richGraph.v2', JSON.stringify({ version: 2, savedAt: stamp, graph }));
+    store(
       'bpmn-studio.forms.v1',
       JSON.stringify({
         version: 1,
@@ -292,13 +300,15 @@ test('a diagram saved with the clashing id is healed at load, and its form follo
         names: { task: 'Work' },
       }),
     );
+    return writes;
   });
+  for (const [key, value] of writes) await writeKey(page, key, value);
   const reopened = await page.context().newPage();
   // Not through openApp: its init script would clear the diagram saved above.
   await reopened.goto('/');
   await expect(reopened.locator('.djs-element[data-element-id="task_2"]').first()).toBeVisible();
   await expect(reopened.getByTestId('form-badge')).toBeVisible();
-  expect(Object.keys((await storedForms(reopened)).forms)).toEqual(['task_2']);
+  await expect.poll(async () => Object.keys((await storedForms(reopened))?.forms ?? {})).toEqual(['task_2']);
   await reopened.locator('.djs-element[data-element-id="task_2"]').first().click();
   await reopened.getByRole('button', { name: 'Show Properties Panel' }).click();
   await reopened.getByTestId('forms-tab-form').click();
@@ -310,7 +320,7 @@ test('a send task that points at an unlisted message keeps the link and gets the
   await openApp(page);
   await submit(page, 'Create a simple approval process mock-ref-missing');
   await expect(page.locator('.djs-element[data-element-id="notify"]').first()).toBeVisible();
-  const graph = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  const graph = await storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
   expect(graph.messages).toEqual([{ id: 'notify_msg', name: 'Notify' }]);
   expect(graph.elements.find((e: { id: string }) => e.id === 'notify').ref).toBe('notify_msg');
   // Nothing was dropped, so no warning about a removed link.

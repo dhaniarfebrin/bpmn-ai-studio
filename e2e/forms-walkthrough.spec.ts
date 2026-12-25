@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { openApp } from './helpers';
+import { storedEval } from './storage';
 
 // The walkthrough (presenter view) on the leave request template: Prev and Next, the data that flows, a decision that
 // follows an entered value, the keyboard, and Escape.
@@ -136,7 +137,7 @@ test('a decision follows the value entered, and the presenter can pick another b
 
 test('Escape leaves, keeps the diagram untouched and brings the chrome back', async ({ page }) => {
   await startWalkthrough(page);
-  const before = await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'));
+  const before = await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null));
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Delete');
   await page.keyboard.press('Escape');
@@ -145,7 +146,7 @@ test('Escape leaves, keeps the diagram untouched and brings the chrome back', as
   await expect(current(page)).toHaveCount(0);
   await expect(page.getByTestId('properties-panel')).toBeVisible();
   await expect(page.locator('.djs-element[data-element-id="t_form"]')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBe(before);
+  expect(await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).toBe(before);
 });
 
 test('every flow of the parallel branches shows as walked, the ones into the join too', async ({

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
@@ -8,8 +9,8 @@ const participantLabel = (page: Page, name: string) =>
   participants(page).locator(':scope > .djs-visual text', { hasText: name });
 
 const storedPoolNames = (page: Page) =>
-  page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return (graph.pools ?? []).map((pool: { name: string }) => pool.name);
   });
 
@@ -20,7 +21,7 @@ test('container-only edits reach the canvas, survive reload and undo', async ({ 
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
   await expect(participants(page)).toHaveCount(1);
 
@@ -63,7 +64,7 @@ test('naming a hand-drawn pool offers to preserve positions, keeps the drawn poo
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 
   // Zoom out so the space below the pool is clear of the chat panel.
@@ -77,7 +78,7 @@ test('naming a hand-drawn pool offers to preserve positions, keeps the drawn poo
   await page.mouse.click(pool.x + pool.width / 2, pool.y + pool.height + 80);
   await expect(participants(page)).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']))
     .toBe(true);
 
   const before = await chatLength(page);

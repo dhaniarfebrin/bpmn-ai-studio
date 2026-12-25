@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FIXTURE, importCoverage, openApp, submit, resetDiagram as confirmReset } from './helpers';
+import { storedEval } from './storage';
 
 async function resetDiagram(page: Page) {
   await confirmReset(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
-    .poll(async () => page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null)))
     .toBeNull();
 }
 
@@ -23,7 +24,7 @@ test('reset starts a clean session', async ({ page }) => {
   await submit(page, 'Create a simple approval process');
 
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const chat = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]'));
+  const chat = await storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]'));
   expect(chat).toHaveLength(2);
   // Snapshots survive a reset on purpose; the new first diagram adds the empty canvas as one more.
   await expect(restoreButton(page)).toHaveAttribute('aria-label', /3 saved/);
@@ -65,8 +66,8 @@ test('a manual edit keeps edit history', async ({ page }) => {
   await page.waitForTimeout(300);
 
   await submit(page, "Add a 'Billing DB' data store");
-  const history = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.meta.editHistory,
+  const history = await storedEval(page, 
+    (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph.meta.editHistory,
   );
   expect(history).toHaveLength(2);
 });
@@ -82,11 +83,11 @@ test('reset drops the forms of the old diagram', async ({ page }) => {
   await expect(page.getByTestId('form-workspace')).toBeHidden();
 
   const storedForms = () =>
-    page.evaluate(() => {
-      const raw = localStorage.getItem('bpmn-studio.forms.v1');
+    storedEval(page, (store) => {
+      const raw = (store['bpmn-studio.forms.v1'] ?? null);
       return raw ? Object.keys(JSON.parse(raw).forms ?? {}).length : 0;
     });
-  expect(await storedForms()).toBeGreaterThan(0);
+  await expect.poll(storedForms).toBeGreaterThan(0);
 
   await resetDiagram(page);
   await expect.poll(storedForms).toBe(0);

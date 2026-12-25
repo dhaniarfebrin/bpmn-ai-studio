@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { MOCK_BASE_URL, importCoverage, openApp, send } from './helpers';
+import { storedEval } from './storage';
 
 const promptBox = 'textarea[placeholder^="Describe"]';
 const storedGraph = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'));
+  storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null));
 
 test('a 401 shows the key message with the provider name', async ({ page }) => {
   await openApp(page);
@@ -51,8 +52,11 @@ test('a prompt sent before the canvas mounts still renders', async ({ page }) =>
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   }, MOCK_BASE_URL);
   await page.goto('/');
   await expect(page.locator(promptBox)).toBeEnabled();
@@ -79,7 +83,7 @@ test('a schema failure after the retry shows a plain message, not raw JSON', asy
   await expect(page.getByText('API Error')).toHaveCount(0);
   await expect(page.getByText('invalid_type')).toHaveCount(0);
   // The raw details stay in diagnostics.
-  const diagnostics = await page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? '');
+  const diagnostics = await storedEval(page, (store) => store['bpmn-studio.diagnostics.v1'] ?? '');
   expect(diagnostics).toContain('Schema retry');
   expect(diagnostics).toContain('invalid_type');
 });

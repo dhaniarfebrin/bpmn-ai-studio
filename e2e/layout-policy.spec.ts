@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { importCoverage, openApp, submit } from './helpers';
+import { readKey, storedEval } from './storage';
 
 type Graph = {
   elements: Array<{ id: string; type: string }>;
@@ -14,20 +15,20 @@ const NOTE = 'Layout was tidied because the change did not fit the current arran
 const ARRANGED_KEY = 'bpmn-studio.arranged.v1';
 
 const readGraph = (page: Page) =>
-  page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
+  storedEval(page, 
+    (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph,
   ) as Promise<Graph>;
 const flowTarget = async (page: Page, id: string) =>
   (await readGraph(page)).flows.find((flow) => flow.id === id)?.to;
 // '1' arranged by hand; '0' (or no key yet) the app's layout.
-const arranged = (page: Page) => page.evaluate((key) => localStorage.getItem(key) === '1', ARRANGED_KEY);
+const arranged = (page: Page) => readKey(page, ARRANGED_KEY).then((value) => value === '1');
 const box = (page: Page, id: string) =>
   page.locator(`g.djs-shape[data-element-id="${id}"]`).first().boundingBox();
 const diagnostics = (page: Page) =>
-  page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? '');
+  storedEval(page, (store) => store['bpmn-studio.diagnostics.v1'] ?? '');
 const lastReply = async (page: Page) =>
-  page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return chat[chat.length - 1]?.display as string;
   });
 

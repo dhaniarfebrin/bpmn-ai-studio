@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, exportAs } from './helpers';
+import { storedEval } from './storage';
 
 // What a v0.4.0 browser holds for a Camunda 7 diagram with a message start event: the Message root in
 // `definitions.roots` and the reference in `ext`, a graph v0.4.0's own importer made of
@@ -16,7 +17,7 @@ type Stored = {
   elements: { id: string; ref?: string; ext?: unknown }[];
 };
 const storedRecord = (page: Page): Promise<{ savedAt: string; graph: Stored }> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null'));
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null'));
 
 async function exportXml(page: Page): Promise<string> {
   const download = page.waitForEvent('download');

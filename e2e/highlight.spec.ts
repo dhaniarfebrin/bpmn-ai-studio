@@ -1,20 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NESTED_LANES_FIXTURE, PARTICIPANT_SELECTOR, chatLength, importCoverage, openApp, send, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const shape = (page: Page, id: string) => page.locator(`.djs-element[data-element-id="${id}"]`).first();
 const marked = (page: Page) => page.locator('.djs-container .djs-element.ai-changed');
 const ADD = "Add a service task named 'Notify Legal' after 'Manual check' and connect it.";
 
 async function lastReply(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return chat[chat.length - 1]?.display ?? '';
   });
 }
 
 async function lastChanges(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return (chat[chat.length - 1]?.changes ?? []).map((item: { text: string }) => item.text);
   });
 }
@@ -77,7 +78,7 @@ test('a pool added and then renamed is marked, and restore shows no marks', asyn
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 
   const before = await chatLength(page);

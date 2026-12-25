@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { chatLength, exportAs, openApp, send, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // The placeholder marker (`bpmnStudio.placeholder`) is an extension property the app writes on a step it filled.
 // It stays in the diagram and the export, but the properties panel does not list it.
@@ -9,7 +10,7 @@ const MARKER = 'bpmnStudio.placeholder';
 type Stored = { target?: string; elements: { id: string; name: string }[] };
 
 const storedGraph = (page: Page): Promise<Stored> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 const engine = (page: Page) => page.getByLabel('Engine', { exact: true });
 

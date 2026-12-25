@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { importCoverage, openApp, send } from './helpers';
+import { readKey, storedEval } from './storage';
 
 const DRAFT_KEY = 'bpmn-studio.canvasDraft.v1';
 
@@ -14,13 +15,19 @@ async function spyDraftWrites(page: Page) {
       if (k === key) w.__draftWrites.push(v);
       return setItem.call(this, k, v);
     };
+    // With IndexedDB the draft is a `put` on the `kv` store.
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, k?: IDBValidKey) {
+      if (k === key) w.__draftWrites.push(String(value));
+      return put.call(this, value, k);
+    };
   }, DRAFT_KEY);
 }
 
 const draftWrites = (page: Page) =>
   page.evaluate(() => (window as unknown as { __draftWrites: string[] }).__draftWrites.length);
 const hasDraft = (page: Page, key = DRAFT_KEY) =>
-  page.evaluate((k) => localStorage.getItem(k) !== null, key);
+  readKey(page, key).then((value) => value !== null);
 
 test('an import and an AI render never write a manual draft', async ({ page }) => {
   await spyDraftWrites(page);
@@ -36,8 +43,8 @@ test('an import and an AI render never write a manual draft', async ({ page }) =
   await expect(dialog).toBeHidden();
   await expect
     .poll(async () =>
-      page.evaluate(() =>
-        JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph.lanes?.some(
+      storedEval(page, (store) =>
+        JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph.lanes?.some(
           (lane: { name: string }) => lane.name === 'Legal',
         ),
       ),

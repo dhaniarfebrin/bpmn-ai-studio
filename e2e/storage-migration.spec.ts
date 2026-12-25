@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { MOCK_BASE_URL } from './helpers';
+import { STORAGE_IDB, snapshotIdb, snapshotStore } from './storage';
 
 // The localStorage a v0.3.1 browser holds (two diagrams, chat, one snapshot). The manual canvas draft
 // and the arranged flag are left out so the canvas is drawn from the saved graph.
@@ -48,21 +49,24 @@ test('v1 storage is shown on load and moved to v2, the v1 keys are gone', async 
     { baseUrl: MOCK_BASE_URL, seed: stored },
   );
 
-  const keys = () =>
-    page.evaluate(
-      ([v1, v2]) => ({
-        v1: v1.filter((key) => localStorage.getItem(key) !== null),
-        v2: v2.filter((key) => localStorage.getItem(key) !== null),
-        chat: localStorage.getItem('bpmn-studio.chat.v1'),
-      }),
-      [V1_KEYS, V2_KEYS] as const,
-    );
+  const keys = async () => {
+    // The migration never writes localStorage, so with IndexedDB the old v1 entries stay there (for a downgrade):
+    // what must hold is that the store the app now uses has the v2 layout only.
+    const all = STORAGE_IDB ? await snapshotIdb(page) : await snapshotStore(page);
+    return {
+      v1: V1_KEYS.filter((key) => key in all),
+      v2: V2_KEYS.filter((key) => key in all),
+      chat: all['bpmn-studio.chat.v1'] ?? null,
+    };
+  };
 
   await page.goto('/');
   const start = page.locator('.djs-element[data-element-id="Start_Order"]');
   await expect(start).toHaveCount(1);
   await expect(page.locator('.djs-element[data-element-id="Task_Check"]')).toHaveCount(1);
 
+  // With IndexedDB the moved keys are written with a short delay: wait for the v2 layout before asserting.
+  await expect.poll(async () => (await keys()).v2).toEqual(V2_KEYS);
   let state = await keys();
   expect(state.v1).toEqual([]);
   expect(state.v2).toEqual(V2_KEYS);
@@ -70,6 +74,7 @@ test('v1 storage is shown on load and moved to v2, the v1 keys are gone', async 
 
   await page.reload();
   await expect(start).toHaveCount(1);
+  await expect.poll(async () => (await keys()).v2).toEqual(V2_KEYS);
   state = await keys();
   expect(state.v1).toEqual([]);
   expect(state.v2).toEqual(V2_KEYS);

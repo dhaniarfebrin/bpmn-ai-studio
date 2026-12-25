@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { storedEval } from './storage';
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 const viewports = [
@@ -31,8 +32,11 @@ async function seed(page: Page, locale: 'en' | 'id', over: Record<string, unknow
         }),
       );
       sessionStorage.setItem('bpmn-studio.smallScreenDismissed', '1');
-      localStorage.removeItem('bpmn-studio.richGraph.v2');
-      localStorage.removeItem('bpmn-studio.chat.v1');
+      if (!sessionStorage.getItem('e2e-fresh')) {
+        sessionStorage.setItem('e2e-fresh', '1');
+        localStorage.removeItem('bpmn-studio.richGraph.v2');
+        localStorage.removeItem('bpmn-studio.chat.v1');
+      }
     },
     [locale, over] as const,
   );
@@ -123,7 +127,7 @@ for (const locale of ['en', 'id'] as const) {
     await expectFitsCard(dialog);
     await expectInsideCard(dialog, message);
 
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state);
+    const stored = await storedEval(page, (store) => JSON.parse(store['bpmn-ai-storage'] || '{}').state);
     expect(stored.apiKey).toBe('');
   });
 
@@ -143,7 +147,7 @@ for (const locale of ['en', 'id'] as const) {
 
     await expect(dialog.getByRole('status').filter({ hasText: 'DeepSeek' })).toBeVisible();
     await expectFitsCard(dialog);
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state);
+    const stored = await storedEval(page, (store) => JSON.parse(store['bpmn-ai-storage'] || '{}').state);
     expect(stored.apiKey).toBe('good-key');
     expect(stored.isConfigured).toBe(true);
 

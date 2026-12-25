@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, openApp, submit } from './helpers';
+import { storedEval } from './storage';
 
 const MOCK = MOCK_BASE_URL.replace(/\/v1$/, '');
 
@@ -9,19 +10,23 @@ async function counts(request: APIRequestContext, reset = false): Promise<Record
 }
 
 const picks = (page: Page) => page.getByRole('group', { name: 'Pick one to continue' });
-const storedGraph = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph ?? null);
+const storedGraph = (page: Page) => storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph ?? null);
 
 async function pick(page: Page, name: string) {
-  const before = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length);
+  const before = await storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]').length);
   await picks(page).getByRole('button', { name, exact: true }).click();
-  await page.waitForFunction(
-    (length) => {
-      const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
-      return chat.length > length + 1 && chat[chat.length - 1]?.role === 'assistant';
-    },
-    before,
-    { timeout: 20_000 },
-  );
+  await expect
+    .poll(
+      async () => {
+        const { length, last } = await storedEval(page, (store) => {
+          const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
+          return { length: chat.length as number, last: chat[chat.length - 1]?.role as string | undefined };
+        });
+        return length > before + 1 && last === 'assistant';
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 }
 
 test('an interview grows a diagram one answer at a time, with no router or classifier call', async ({ page, request }) => {
