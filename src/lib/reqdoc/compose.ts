@@ -12,6 +12,7 @@ import type { NoteField } from './derive/noteFields';
 import {
   MAX_REQDOC_NOTE_ELEMENTS,
   MAX_REQDOC_TEXT_CHARS,
+  type RaciRole,
   type ReqdocState,
   type StoredAiItem,
   type StoredMeta,
@@ -235,6 +236,38 @@ export function withNfrValue(state: ReqdocState, key: string, value: string): Re
   const rest = { ...state };
   delete rest.nfrValues;
   return Object.keys(values).length > 0 ? { ...rest, nfrValues: values } : rest;
+}
+
+/** Stores who is Accountable, Consulted or Informed for one task; blank removes it. A refused change returns the same state. */
+export function withRaci(
+  state: ReqdocState,
+  elementId: string,
+  role: RaciRole,
+  value: string
+): ReqdocState {
+  const text = value.trim();
+  if (text.length > MAX_REQDOC_TEXT_CHARS) return state;
+  const raci = { ...state.raci };
+  const entry = { ...raci[elementId] };
+  if (text) {
+    if (!raci[elementId] && Object.keys(raci).length >= MAX_REQDOC_NOTE_ELEMENTS) return state;
+    entry[role] = text;
+  } else delete entry[role];
+  if (Object.keys(entry).length > 0) raci[elementId] = entry;
+  else delete raci[elementId];
+  const rest = { ...state };
+  delete rest.raci;
+  return Object.keys(raci).length > 0 ? { ...rest, raci } : rest;
+}
+
+/** Drops the RACI fills of these elements (the elements are gone from the diagram). */
+export function withoutRaci(state: ReqdocState, elementIds: readonly string[]): ReqdocState {
+  if (!state.raci || !elementIds.some((id) => id in state.raci!)) return state;
+  const raci = { ...state.raci };
+  for (const id of elementIds) delete raci[id];
+  const rest = { ...state };
+  delete rest.raci;
+  return Object.keys(raci).length > 0 ? { ...rest, raci } : rest;
 }
 
 export function withMeta(state: ReqdocState, patch: StoredMeta): ReqdocState {

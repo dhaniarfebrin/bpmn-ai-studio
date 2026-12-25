@@ -27,6 +27,7 @@ export const TEXT_ID: Record<TextKey, string> = {
   'section.traceability': 'Matriks keterlacakan',
   'section.engine': 'Catatan engine',
   'section.diagram': 'Diagram',
+  'section.raci': 'Matriks tanggung jawab (RACI)',
 
   // Document titles
   'doc.title.prd': '{name}: kebutuhan produk',
@@ -63,6 +64,7 @@ export const TEXT_ID: Record<TextKey, string> = {
   'kind.EXC': 'Pengecualian',
   'kind.AC': 'Kriteria penerimaan',
   'kind.NFR': 'Kebutuhan non-fungsional',
+  'kind.RACI': 'Baris tanggung jawab',
   'kind.Q': 'Pertanyaan terbuka',
 
   // Phrase patterns

@@ -47,7 +47,7 @@ const FLOW_KIND = (f: RichGraphFlow) => f.kind ?? 'sequence';
 const DECISION_GATEWAYS = new Set(['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway', 'bpmn:ComplexGateway']);
 const AUTO_TASKS = new Set(['bpmn:ServiceTask', 'bpmn:ScriptTask']);
 const IMPLEMENTED = new Set(['bpmn:ServiceTask', 'bpmn:SendTask', 'bpmn:BusinessRuleTask', 'bpmn:ScriptTask', 'bpmn:CallActivity']);
-const TASK_LIKE = new Set([
+export const TASK_LIKE = new Set([
   'bpmn:Task',
   'bpmn:UserTask',
   'bpmn:ServiceTask',

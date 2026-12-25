@@ -258,6 +258,22 @@
 
 - Diagram "Persetujuan tagihan" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Cocokkan tagihan dengan pesanan pembelian | Staf keuangan |  |  |  |
+| `RACI-02` [?] | Setujui tagihan | Kepala departemen |  |  |  |
+| `RACI-03` [?] | Kembalikan tagihan ke pemasok | Staf keuangan |  |  |  |
+| `RACI-04` [?] | Tinjau untuk persetujuan akhir | Manajer keuangan |  |  |  |
+| `RACI-05` [?] | Jadwalkan pembayaran | Staf keuangan |  |  |  |
+
+- [?] "Cocokkan tagihan dengan pesanan pembelian" belum punya Accountable (orang atau peran).
+- [?] "Setujui tagihan" belum punya Accountable (orang atau peran).
+- [?] "Kembalikan tagihan ke pemasok" belum punya Accountable (orang atau peran).
+- [?] "Tinjau untuk persetujuan akhir" belum punya Accountable (orang atau peran).
+- [?] "Jadwalkan pembayaran" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

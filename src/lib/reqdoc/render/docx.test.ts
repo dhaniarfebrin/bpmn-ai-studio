@@ -306,4 +306,21 @@ describe('pngSize', () => {
     expect(pngSize(fakePng(30, 20))).toEqual({ width: 30, height: 20 });
     expect(pngSize(new Uint8Array(40))).toBeUndefined();
   });
+
+  it('prints the RACI table', async () => {
+    const raci: DocSection = {
+      ...section('raci', []),
+      tables: [
+        {
+          after: 0,
+          head: ['ID', 'Task', 'Responsible', 'Accountable', 'Consulted', 'Informed'],
+          code: [0],
+          rows: [{ cells: ['RACI-01', 'Do it', 'HR', 'Boss', '', ''], status: 'ok' }],
+        },
+      ],
+    };
+    const { text } = await unpack(await renderDocx(model([raci])));
+    expect(text).toContain('RACI-01');
+    expect(text).toContain('Accountable');
+  });
 });

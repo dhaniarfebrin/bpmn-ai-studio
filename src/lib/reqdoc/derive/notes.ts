@@ -157,7 +157,8 @@ export function applyNfrValues(
 
 export type FillTarget =
   | { kind: 'answer'; elementId: string; field: NoteField }
-  | { kind: 'nfr'; key: string };
+  | { kind: 'nfr'; key: string }
+  | { kind: 'raci'; elementId: string; role?: 'a' | 'c' | 'i' };
 
 /**
  * What an open question or a checklist item of the document can be filled with, found from its printed
@@ -170,6 +171,7 @@ export function fillTarget(registry: IdRegistry, reqId: string | undefined): Fil
     if (n !== parsed.n || !key.startsWith(`${parsed.kind}:`)) continue;
     const source = key.slice(parsed.kind.length + 1);
     if (parsed.kind === 'NFR' && source.startsWith('nfr:')) return { kind: 'nfr', key: source };
+    if (parsed.kind === 'RACI') return { kind: 'raci', elementId: source };
     if (parsed.kind === 'Q') {
       const [prefix, ...rest] = source.split(':');
       const type = QUESTION_PREFIX[prefix];
