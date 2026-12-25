@@ -1,0 +1,128 @@
+{
+  "id": "pengadaan-barang-jasa",
+  "title": {"en": "Procurement of goods or services", "id": "Pengadaan barang/jasa"},
+  "summary": {"en": "Request, quotes, approval level, order, delivery check and payment. Example only, not a legal requirement.", "id": "Permintaan, penawaran, tingkat persetujuan, pesanan, pemeriksaan kiriman, dan pembayaran. Contoh saja, bukan persyaratan hukum."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "A requester asks to buy goods or services. The unit head confirms the need, Procurement collects quotes, a decision table picks the approval level, Finance approves bigger purchases, Procurement orders and checks the delivery, and Finance pays. Example only, not a legal requirement.", "id": "Pemohon mengajukan pembelian barang atau jasa. Atasan unit memeriksa kebutuhan, Pengadaan mengumpulkan penawaran, tabel keputusan menentukan tingkat persetujuan, Keuangan menyetujui pembelian yang lebih besar, Pengadaan memesan dan memeriksa kiriman, lalu Keuangan membayar. Contoh saja, bukan persyaratan hukum."},
+    "process": {"id": "process_pengadaan", "name": {"en": "Procurement of goods or services", "id": "Pengadaan barang/jasa"}, "kind": "collaboration"},
+    "docAttrs": {"namespaces": {"studio": "http://bpmn-ai-studio/schema/studio/1.0"}},
+    "pools": [
+      {"id": "pool_org", "name": {"en": "Organisation", "id": "Organisasi"}}
+    ],
+    "lanes": [
+      {"id": "lane_requester", "name": {"en": "Requester", "id": "Pemohon"}, "order": 0, "poolId": "pool_org"},
+      {"id": "lane_head", "name": {"en": "Unit head", "id": "Atasan unit"}, "order": 1, "poolId": "pool_org"},
+      {"id": "lane_proc", "name": {"en": "Procurement", "id": "Pengadaan"}, "order": 2, "poolId": "pool_org"},
+      {"id": "lane_fin", "name": {"en": "Finance", "id": "Keuangan"}, "order": 3, "poolId": "pool_org"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Need goods or services", "id": "Perlu barang atau jasa"}, "laneId": "lane_requester"},
+      {"id": "t_request", "type": "bpmn:UserTask", "name": {"en": "Submit purchase request", "id": "Ajukan permintaan pembelian"}, "laneId": "lane_requester"},
+      {"id": "t_head", "type": "bpmn:UserTask", "name": {"en": "Review the need", "id": "Periksa kebutuhan"}, "laneId": "lane_head"},
+      {"id": "g_need", "type": "bpmn:ExclusiveGateway", "name": {"en": "Need approved?", "id": "Kebutuhan disetujui?"}, "laneId": "lane_head"},
+      {"id": "t_reject1", "type": "bpmn:SendTask", "name": {"en": "Notify requester: rejected", "id": "Beri tahu pemohon: ditolak"}, "laneId": "lane_head"},
+      {"id": "end_rejected", "type": "bpmn:EndEvent", "name": {"en": "Request rejected", "id": "Permintaan ditolak"}, "laneId": "lane_requester"},
+      {"id": "t_quotes", "type": "bpmn:UserTask", "name": {"en": "Collect and compare quotes", "id": "Kumpulkan dan bandingkan penawaran"}, "laneId": "lane_proc"},
+      {"id": "t_level", "type": "bpmn:BusinessRuleTask", "name": {"en": "Check approval level", "id": "Periksa tingkat persetujuan"}, "laneId": "lane_proc", "ext": {"attrs": {"studio:decisionRef": "approvalLevel"}}},
+      {"id": "g_level", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approval level?", "id": "Tingkat persetujuan?"}, "laneId": "lane_proc"},
+      {"id": "t_fin", "type": "bpmn:UserTask", "name": {"en": "Approve price and budget", "id": "Setujui harga dan anggaran"}, "laneId": "lane_fin"},
+      {"id": "g_fin", "type": "bpmn:ExclusiveGateway", "name": {"en": "Finance approved?", "id": "Keuangan menyetujui?"}, "laneId": "lane_fin"},
+      {"id": "t_reject2", "type": "bpmn:SendTask", "name": {"en": "Notify requester: rejected", "id": "Beri tahu pemohon: ditolak"}, "laneId": "lane_fin"},
+      {"id": "t_order", "type": "bpmn:SendTask", "name": {"en": "Place the order with the supplier", "id": "Pesan ke pemasok"}, "laneId": "lane_proc"},
+      {"id": "t_receive", "type": "bpmn:UserTask", "name": {"en": "Receive and check the delivery", "id": "Terima dan periksa kiriman"}, "laneId": "lane_proc"},
+      {"id": "g_ok", "type": "bpmn:ExclusiveGateway", "name": {"en": "Delivery as ordered?", "id": "Kiriman sesuai pesanan?"}, "laneId": "lane_proc"},
+      {"id": "t_return", "type": "bpmn:SendTask", "name": {"en": "Ask the supplier to correct it", "id": "Minta pemasok memperbaiki"}, "laneId": "lane_proc"},
+      {"id": "end_returned", "type": "bpmn:EndEvent", "name": {"en": "Delivery sent back", "id": "Kiriman dikembalikan"}, "laneId": "lane_proc"},
+      {"id": "t_pay", "type": "bpmn:UserTask", "name": {"en": "Pay the supplier", "id": "Bayar pemasok"}, "laneId": "lane_fin"},
+      {"id": "end_done", "type": "bpmn:EndEvent", "name": {"en": "Purchase completed", "id": "Pembelian selesai"}, "laneId": "lane_fin"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_request"},
+      {"id": "f2", "from": "t_request", "to": "t_head"},
+      {"id": "f3", "from": "t_head", "to": "g_need"},
+      {"id": "f4", "from": "g_need", "to": "t_quotes", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f5", "from": "g_need", "to": "t_reject1", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f6", "from": "t_reject1", "to": "end_rejected"},
+      {"id": "f7", "from": "t_quotes", "to": "t_level"},
+      {"id": "f8", "from": "t_level", "to": "g_level"},
+      {"id": "f9", "from": "g_level", "to": "t_fin", "label": {"en": "Unit head and Finance", "id": "Atasan unit dan Keuangan"}},
+      {"id": "f10", "from": "g_level", "to": "t_order", "label": {"en": "Unit head only", "id": "Atasan unit saja"}, "default": true},
+      {"id": "f11", "from": "t_fin", "to": "g_fin"},
+      {"id": "f12", "from": "g_fin", "to": "t_order", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f13", "from": "g_fin", "to": "t_reject2", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f14", "from": "t_reject2", "to": "end_rejected"},
+      {"id": "f15", "from": "t_order", "to": "t_receive"},
+      {"id": "f16", "from": "t_receive", "to": "g_ok"},
+      {"id": "f17", "from": "g_ok", "to": "t_pay", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f18", "from": "g_ok", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f19", "from": "t_return", "to": "end_returned"},
+      {"id": "f20", "from": "t_pay", "to": "end_done"}
+    ]
+  },
+  "forms": {
+    "t_request": {
+      "title": {"en": "Purchase request", "id": "Permintaan pembelian"}, "description": {"en": "Describe what you need and why.", "id": "Jelaskan apa yang dibutuhkan dan alasannya."},
+      "fields": [
+        {"key": "itemName", "kind": "text", "label": {"en": "What do you need?", "id": "Apa yang dibutuhkan?"}, "required": true, "rules": {"minLength": 3, "maxLength": 120}},
+        {"key": "itemType", "kind": "radio", "label": {"en": "Type", "id": "Jenis"}, "required": true, "options": [{"value": "goods", "label": {"en": "Goods", "id": "Barang"}}, {"value": "services", "label": {"en": "Services", "id": "Jasa"}}]},
+        {"key": "amount", "kind": "currency", "label": {"en": "Estimated amount", "id": "Perkiraan nilai"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "neededBy", "kind": "date", "label": {"en": "Needed by", "id": "Dibutuhkan paling lambat"}, "required": true, "rules": {"disallowPast": true}},
+        {"key": "reason", "kind": "textarea", "label": {"en": "Reason", "id": "Alasan"}, "required": true, "rows": 3}
+      ]
+    },
+    "t_head": {
+      "title": {"en": "Review the need", "id": "Periksa kebutuhan"}, "description": {"en": "Decide whether the request is needed.", "id": "Putuskan apakah permintaan ini memang perlu."},
+      "fields": [
+        {"key": "needApproved", "kind": "boolean", "label": {"en": "Need is approved", "id": "Kebutuhan disetujui"}, "required": true, "appearance": "checkbox"},
+        {"key": "headNote", "kind": "textarea", "label": {"en": "Note to the requester", "id": "Catatan untuk pemohon"}, "rows": 3}
+      ]
+    },
+    "t_quotes": {
+      "title": {"en": "Quotes", "id": "Penawaran"}, "description": {"en": "Record the quotes and the chosen supplier.", "id": "Catat penawaran dan pemasok yang dipilih."},
+      "fields": [
+        {"key": "supplierName", "kind": "text", "label": {"en": "Chosen supplier", "id": "Pemasok terpilih"}, "required": true, "rules": {"maxLength": 120}},
+        {"key": "quotedAmount", "kind": "currency", "label": {"en": "Quoted amount", "id": "Nilai penawaran"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "quoteFile", "kind": "file", "label": {"en": "Quotes", "id": "Berkas penawaran"}, "rules": {"accept": ["pdf", "image"], "maxSizeMb": 10, "multiple": true}},
+        {"key": "comparisonNote", "kind": "textarea", "label": {"en": "Why this supplier", "id": "Alasan memilih pemasok ini"}, "rows": 3}
+      ]
+    },
+    "t_fin": {
+      "title": {"en": "Finance approval", "id": "Persetujuan Keuangan"}, "description": {"en": "Check price and budget.", "id": "Periksa harga dan anggaran."},
+      "fields": [
+        {"key": "financeApproved", "kind": "boolean", "label": {"en": "Price and budget are approved", "id": "Harga dan anggaran disetujui"}, "required": true, "appearance": "checkbox"},
+        {"key": "financeNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    },
+    "t_receive": {
+      "title": {"en": "Delivery check", "id": "Pemeriksaan kiriman"}, "description": {"en": "Compare what arrived with the order.", "id": "Bandingkan kiriman dengan pesanan."},
+      "fields": [
+        {"key": "deliveryDate", "kind": "date", "label": {"en": "Delivery date", "id": "Tanggal kiriman"}, "required": true},
+        {"key": "deliveryMatches", "kind": "boolean", "label": {"en": "Delivery matches the order", "id": "Kiriman sesuai pesanan"}, "required": true, "appearance": "checkbox"},
+        {"key": "deliveryNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    },
+    "t_pay": {
+      "title": {"en": "Payment", "id": "Pembayaran"}, "description": {"en": "Record the payment to the supplier.", "id": "Catat pembayaran ke pemasok."},
+      "fields": [
+        {"key": "paymentDate", "kind": "date", "label": {"en": "Payment date", "id": "Tanggal bayar"}, "required": true},
+        {"key": "paidAmount", "kind": "currency", "label": {"en": "Amount paid", "id": "Jumlah dibayar"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "paymentReference", "kind": "text", "label": {"en": "Payment reference", "id": "Nomor referensi pembayaran"}, "rules": {"maxLength": 60}}
+      ]
+    }
+  },
+  "decision": {
+    "op": "addDecision",
+    "key": "approvalLevel",
+    "name": {"en": "Approval level (example)", "id": "Tingkat persetujuan (contoh)"},
+    "table": {
+      "hitPolicy": "FIRST",
+      "inputs": [{"label": {"en": "Amount (example limit)", "id": "Nilai (batas contoh)"}, "expr": "amount", "type": "number"}],
+      "outputs": [{"label": {"en": "Approval level", "id": "Tingkat persetujuan"}, "name": "approvalLevel", "type": "string"}],
+      "rules": [
+        {"when": ["<= 5000000"], "then": [{"en": "\"Unit head only\"", "id": "\"Atasan unit saja\""}], "note": {"en": "Example limit: set your own.", "id": "Batas contoh: ganti dengan milik Anda."}},
+        {"when": ["-"], "then": [{"en": "\"Unit head and Finance\"", "id": "\"Atasan unit dan Keuangan\""}]}
+      ]
+    }
+  }
+}

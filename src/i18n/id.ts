@@ -509,6 +509,12 @@ export const id: Record<keyof typeof en, string> = {
   'chat.templateTitle': 'Template dimuat',
   'chat.templateLoaded':
     'Template "{title}" dimuat. Edit di kanvas, atau tulis perubahan di kotak prompt.',
+  'chat.templateLoadedWithForms':
+    'Template "{title}" dimuat beserta contoh formulir (hanya contoh, bukan aturan hukum). Edit di Form, atau tulis perubahan di kotak prompt.',
+  'chat.templateLoadedDecisionsKept':
+    'Template "{title}" dimuat beserta contoh formulir (hanya contoh, bukan aturan hukum). Diagram ini sudah punya keputusan: keputusan itu dipertahankan, dan contoh keputusan tidak ditambahkan.',
+  'chat.templateLoadedWithSamples':
+    'Template "{title}" dimuat beserta contoh formulir dan contoh keputusan (hanya contoh, bukan aturan hukum). Edit di Form dan Keputusan, atau tulis perubahan di kotak prompt.',
   // trust and precision A-state: honest no-change outcome
   'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
   // Task B: freeze guard note after a full-graph edit
@@ -1834,7 +1840,7 @@ export const id: Record<keyof typeof en, string> = {
   'landing.demo.tab.edit': 'Ubah lewat chat',
   'landing.demo.tab.forms': 'Form dan keputusan',
   'landing.demo.tab.doc': 'Dokumen kebutuhan',
-  'landing.templates.sub': 'Enam proses umum, siap dibuka dan diubah lewat chat.',
+  'landing.templates.sub': 'Sepuluh proses umum, siap dibuka dan diubah lewat chat.',
   'landing.audience.lay.headline': 'Baca. Perbaiki. Selesai.',
   'landing.audience.tech.headline': 'Kendali penuh saat Anda butuh.',
   'landing.final.title': 'Diagram pertama Anda tinggal satu kalimat lagi.',

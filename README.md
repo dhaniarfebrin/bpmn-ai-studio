@@ -17,7 +17,7 @@ BPMN AI Studio turns a plain description such as *"the employee submits a leave 
 
 | Start screen with example prompts | Choosing an AI provider | Indonesian interface | Selected shapes as the context of a request |
 |---|---|---|---|
-| ![Empty start screen with three example prompts and six process templates](docs/screenshots/empty-state.png) | ![Settings dialog: language, AI provider, empty API key field and Test connection](docs/screenshots/settings.png) | ![The leave-request process with the interface in Indonesian](docs/screenshots/diagram-id.png) | ![Two selected steps shown as chips above the message box](docs/screenshots/selection.png) |
+| ![Empty start screen with three example prompts and ten process templates](docs/screenshots/empty-state.png) | ![Settings dialog: language, AI provider, empty API key field and Test connection](docs/screenshots/settings.png) | ![The leave-request process with the interface in Indonesian](docs/screenshots/diagram-id.png) | ![Two selected steps shown as chips above the message box](docs/screenshots/selection.png) |
 
 | Form workspace | Decisions workspace | Camunda 8 Properties and engine checks |
 |---|---|---|
@@ -31,7 +31,7 @@ Screenshots come from `bun run screenshots` (mock model, no key); the chat answe
 - Chat generates and edits the diagram: pools, nested lanes, subprocesses, events, gateways, data objects and annotations (26 BPMN types). Import a `.bpmn` and edit it with the assistant.
 - Changes only what you asked: your hand-renamed names and your arrangement stay, changed shapes are outlined and listed in the reply, and the assistant draws what it made step by step.
 - Selected shapes, flows, lanes and pools are the context for "this". An ambiguous request gets a question with buttons.
-- Automatic layout, a **Tidy layout** button, six process templates that work without a key, several diagrams per browser, undo and redo of AI changes.
+- Automatic layout, a **Tidy layout** button, ten process templates that work without a key, several diagrams per browser, undo and redo of AI changes.
 
 **Forms**
 - One form per User Task, in a form workspace (**Forms (n)** in the top bar) and a **Form** tab: drag fields, validation, "show only when", and a walkthrough of the process with sample data.
