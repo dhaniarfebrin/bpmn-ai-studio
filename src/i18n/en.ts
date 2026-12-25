@@ -1905,4 +1905,42 @@ export const en = {
   'shared.network.body': 'Check your connection and reload the page.',
   'shared.unavailable.title': 'Sharing is not available here',
   'shared.unavailable.body': 'This copy of the app is not connected to a server.',
+  'onboarding.introLocal':
+    "This app runs on your laptop. Nothing is sent to the authors of this app.",
+  'onboarding.chatgptData':
+    "If you continue with ChatGPT, prompts and diagram content go from this laptop to OpenAI under your ChatGPT account. The sign-in is stored in a file on this laptop, not in the browser.",
+  'chatgpt.continue':
+    "Continue with ChatGPT",
+  'chatgpt.orApiKey':
+    "Or use an API key",
+  'chatgpt.signedIn':
+    "Signed in to ChatGPT as {email}",
+  'chatgpt.signedInNoEmail':
+    "Signed in to ChatGPT",
+  'chatgpt.manageUsage':
+    "Manage usage",
+  'chatgpt.signOut':
+    "Sign out",
+  'chatgpt.signOutNotRevoked':
+    "Signed out on this laptop, but OpenAI did not confirm it. Remove the access in ChatGPT Settings.",
+  'chatgpt.denied':
+    "Sign-in was cancelled. You can try again.",
+  'chatgpt.noplan':
+    "Signed in, but plan use is not allowed. Continue with ChatGPT again and allow it.",
+  'chatgpt.error':
+    "ChatGPT sign-in failed. Try again.",
+  'chatgpt.notice':
+    "You're using your ChatGPT plan",
+  'chatgpt.gotIt':
+    "Got it",
+  'chatgpt.using':
+    "Using ChatGPT plan",
+  'errors.chatgpt.limit':
+    "You reached your ChatGPT plan's usage limit. Check Manage usage or try again later.",
+  'errors.chatgpt.notEligible':
+    "Your ChatGPT plan is not eligible for use in other apps. Use an API key instead.",
+  'errors.chatgpt.planDisabled':
+    "Plan use is not allowed for this sign-in. Continue with ChatGPT again and allow it.",
+  'errors.chatgpt.signedOut':
+    "Your ChatGPT sign-in ended. Sign in again.",
 } as const;

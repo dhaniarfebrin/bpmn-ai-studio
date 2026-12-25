@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { copyDiagnostics } from '@/lib/diagnostics';
 import { ModelFormatError } from '@/lib/richGraphParse';
-import { StudioLimitError } from '@/lib/providerErrors';
+import { ChatgptLimitError, StudioLimitError } from '@/lib/providerErrors';
+import { CHATGPT_USAGE_URL } from '@/lib/chatgpt/status';
 import { useT } from '@/i18n';
 
 interface AlertBannersProps {
@@ -48,6 +49,16 @@ export function AlertBanners({
               >
                 {t('chat.useOwnKey')}
               </button>
+            )}
+            {error instanceof ChatgptLimitError && (
+              <a
+                href={CHATGPT_USAGE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-block text-red-700 hover:text-red-800 text-xs font-medium underline"
+              >
+                {t('chatgpt.manageUsage')}
+              </a>
             )}
           </div>
           <button

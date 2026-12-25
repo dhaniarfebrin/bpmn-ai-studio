@@ -26,11 +26,20 @@ function namesOption(error: unknown, depth = 0): boolean {
   return named || namesOption(e.cause ?? e.lastError, depth + 1);
 }
 
+// ChatGPT plan usage names the refused field in error.param (`text.format`) under its own code.
+function refusesTextOption(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== 'object' || depth > 3) return false;
+  const e = error as { responseBody?: unknown; cause?: unknown; lastError?: unknown };
+  const body = typeof e.responseBody === 'string' ? e.responseBody : '';
+  const refused = body.includes('subscription_sharing_unsupported_capability') && /"param"\s*:\s*"text\b/.test(body);
+  return refused || refusesTextOption(e.cause ?? e.lastError, depth + 1);
+}
+
 /** True when a 400/422 (or a status-less) provider error says the JSON option is rejected or unavailable. */
 export function isJsonModeError(error: unknown): boolean {
   const status = errorStatus(error);
   if (status !== undefined && status !== 400 && status !== 422) return false;
-  return namesOption(error);
+  return namesOption(error) || refusesTextOption(error);
 }
 
 // Models that rejected JSON mode, as `provider:model`; later calls skip it quietly. Persisted so a

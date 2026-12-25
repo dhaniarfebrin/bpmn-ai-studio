@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { RememberKeyField } from '@/components/RememberKeyField';
 import { AiHowToKey, AiKeyField, AiKeyNotices, AiProviderFields } from '@/components/AiKeyFields';
 import { useAiKeyForm } from '@/components/useAiKeyForm';
+import { ChatgptConnect } from '@/components/ChatgptConnect';
+import { isLocalBuild } from '@/lib/chatgpt/status';
 import { getProviderDisplayName } from '@/lib/providers';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { useT } from '@/i18n';
@@ -67,6 +69,7 @@ function ConnectAiBody({
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4 py-2">
+        {isLocalBuild() && <ChatgptConnect onOpenChange={onOpenChange} />}
         <AiKeyNotices form={form} />
         <AiKeyField form={form} />
         <AiHowToKey form={form} />

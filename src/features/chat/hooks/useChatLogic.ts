@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
-import { friendlyProviderError, isStudioLimit, StudioLimitError } from '@/lib/providerErrors';
+import { friendlyProviderError, isStudioLimit, StudioLimitError, ChatgptLimitError, isChatgptLimit } from '@/lib/providerErrors';
 import { newStudioMessageId } from '@/lib/studio/messageId';
 import { refreshStudioQuota } from '@/lib/studio/quota';
 import { ModelFormatError } from '@/lib/richGraphParse';
@@ -608,7 +608,9 @@ export function useChatLogic() {
             ? new ModelFormatError(friendly, { cause: err })
             : isStudioLimit(err)
               ? new StudioLimitError(friendly, { cause: err })
-              : new Error(friendly),
+              : isChatgptLimit(err)
+                ? new ChatgptLimitError(friendly, { cause: err })
+                : new Error(friendly),
         );
         setLastFailedInput(prompt);
       }

@@ -80,6 +80,16 @@ Settings are stored in `localStorage`. Build-time variables (`.env.local` or the
 
 Tip: the pipeline needs a model with solid structured JSON output (GPT, Claude, Gemini or DeepSeek class).
 
+## Run on your laptop
+
+A local version lets you sign in with ChatGPT (Plus or Pro) instead of pasting an API key. It needs Node 22+ and bun.
+
+```bash
+./run.sh            # installs and builds when needed, then opens http://127.0.0.1:4141
+```
+
+Sign-in, data folder and options: [local/README.md](local/README.md).
+
 ## Testing
 
 ```bash

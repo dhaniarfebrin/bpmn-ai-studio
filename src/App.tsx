@@ -30,6 +30,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { getActiveDiagramName } from '@/lib/workspace';
 import { watchOtherTabs } from '@/lib/tabSync';
 import { useT } from '@/i18n';
+import { getChatgptReturn } from '@/lib/chatgpt/status';
 import './App.css';
 
 // Set per deployment (for example a Google Form link); the feedback button is hidden without it.
@@ -53,7 +54,8 @@ function App() {
   const acknowledgePrivacy = useAppStore((state) => state.acknowledgePrivacy);
   const assistantBusy = useAppStore((state) => state.assistantBusy);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
+  // A sign-in that came back without a connection reopens the dialog, which says why.
+  const [connectOpen, setConnectOpen] = useState(() => !['connected', null].includes(getChatgptReturn()));
   const [diagramsOpen, setDiagramsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [diagramName, setDiagramName] = useState(getActiveDiagramName);

@@ -14,6 +14,8 @@ From prototype to something a non-technical person can try, then to an agent and
 | **M5 — Self-hosted** | A company runs it inside its network | First org customer | Planned |
 | **M6 — Managed SaaS** | Teams sign up and pay | Teams | Planned |
 
+2026-12-26: the cloud work is postponed. The local version (runs on the user's laptop, "Continue with ChatGPT" or an API key; [../local/README.md](../local/README.md)) comes first.
+
 Rule: a milestone starts only when the previous one met its exit criteria. M3+ do not block M1/M2.
 
 ---

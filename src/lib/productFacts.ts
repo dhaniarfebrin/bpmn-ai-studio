@@ -1,6 +1,8 @@
 // What the assistant may say about the app itself. User-facing facts only: no internals.
 // Keep in step with the app on every release; skill.guardrails.test.ts and disclosure.test.ts check the parts that live in code.
 
+import { isLocalBuild } from './chatgpt/status';
+
 /** The sheet the assistant answers app questions from. */
 export const PRODUCT_FACTS = `- The app creates BPMN 2.0 diagrams from a text description, or from a photo or sketch (a photo works only with an AI provider that reads images; DeepSeek does not).
 - The user changes the diagram by chatting, asks questions about it, can undo AI changes and tidy the layout. Ten ready-made templates: leave request, purchase order, customer complaint, employee onboarding, invoice approval, IT incident, procurement of goods or services, permit application, employee health-benefit claim, expense reimbursement.
@@ -17,7 +19,11 @@ export const PRODUCT_FACTS = `- The app creates BPMN 2.0 diagrams from a text de
 - Selecting items on the canvas gives the assistant that selection as context for "this" and "these".
 - The assistant sees only the open diagram and its chat, not other diagrams in the workspace. An image sent earlier in the chat is not kept for later questions. Undo and redo of AI changes are the "Undo AI change" and "Redo AI change" buttons.
 - The app is available in English and Indonesian; answers follow the language the user writes in.
-- AI providers: OpenAI, Anthropic (Claude), Google Gemini, DeepSeek, or any OpenAI-compatible router.`;
+- AI providers: OpenAI, Anthropic (Claude), Google Gemini, DeepSeek, or any OpenAI-compatible router.${
+  isLocalBuild()
+    ? '\n- This copy runs on the user\'s own laptop and also offers "Continue with ChatGPT": the user\'s ChatGPT plan, no API key; requests then go from the laptop to OpenAI and the sign-in is stored in a file on the laptop.'
+    : ''
+}`;
 
 export const PRODUCT_RULE =
   'Answer questions about the app only from [PRODUCT]. If a feature is not listed there, say it is not available or that you do not know; never guess.';

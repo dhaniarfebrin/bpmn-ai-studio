@@ -12,7 +12,7 @@ import {
 } from './providers/jsonMode';
 import type { ImageAttachment, ProviderId, UIMessage } from './providers';
 import { MAX_TOKENS, REQUEST_IDLE_TIMEOUT_MS, REQUEST_MAX_MS, RETRYABLE_STATUS } from './llmLimits';
-import { errorStatus, isQuotaExhausted, isStudioLimit } from './providerErrors';
+import { errorStatus, isQuotaExhausted, isStudioLimit, chatgptStreamFailure, isChatgptLimit } from './providerErrors';
 import { t } from '../i18n';
 import { extractJson, parseRichGraph, schemaIssueLines } from './richGraphParse';
 import type { RichGraph as RichGraphType } from './richGraphSchema';
@@ -72,7 +72,7 @@ export async function* streamLLMResponse(
   const { provider, apiKey } = state;
 
   // Studio has no user key: its credential is the cloud sign-in token, added by the Studio fetch.
-  if (!apiKey && provider !== 'studio') {
+  if (!apiKey && provider !== 'studio' && provider !== 'chatgpt') {
     throw new Error(t('errors.keyRequired'));
   }
 
@@ -122,6 +122,7 @@ export async function* streamLLMResponse(
     for (let attempt = 1; ; attempt++) {
       // streamText swallows provider errors and ends the stream; the real one arrives here.
       let streamError: unknown;
+      let planError: Error | null = null;
       clearTimeout(idleTimer);
       try {
         const result = await streamText({
@@ -132,7 +133,7 @@ export async function* streamLLMResponse(
           maxOutputTokens: adapter.maxOutputTokens ?? MAX_TOKENS,
           abortSignal: controller.signal,
           // The SDK would back off and retry a Studio 429 (a daily limit) for seconds before the alert shows; the loop below decides retries.
-          maxRetries: provider === 'studio' ? 0 : undefined,
+          maxRetries: provider === 'studio' || provider === 'chatgpt' ? 0 : undefined,
           output: jsonMode ? jsonOutput : undefined,
           // OpenAI-compatible providers (DeepSeek in thinking mode) stream reasoning_content that the SDK
           // drops; raw chunks still reach fullStream and keep the idle timer alive.
@@ -146,6 +147,7 @@ export async function* streamLLMResponse(
         // 'start' is emitted before the provider answers, so it does not count.
         for await (const part of result.fullStream) {
           if (part.type !== 'start') armIdle();
+          if (part.type === 'raw' && provider === 'chatgpt') planError ??= chatgptStreamFailure(part.rawValue);
           if (part.type !== 'text-delta') continue;
           yieldedText = true;
           yield { type: 'text_delta', text: part.text };
@@ -154,7 +156,7 @@ export async function* streamLLMResponse(
         if (controller.signal.aborted) {
           throw timeoutMessage ? new Error(timeoutMessage) : new Error('Request aborted.');
         }
-        if (streamError) throw streamError;
+        if (planError || streamError) throw planError ?? streamError;
 
         const usage = await result.usage;
         if (import.meta.env.DEV) console.debug('[llm] usage', usage);
@@ -163,7 +165,7 @@ export async function* streamLLMResponse(
         yield { type: 'finish', finishReason, usage, provider: provider as ProviderId, model: modelToUse };
         return;
       } catch (caught) {
-        const error = streamError ?? caught;
+        const error = planError ?? streamError ?? caught;
         const message = error instanceof Error ? error.message : String(error);
         if (timeoutMessage) throw new Error(timeoutMessage, { cause: caught });
         if (controller.signal.aborted) throw new Error(message, { cause: caught });
@@ -181,7 +183,8 @@ export async function* streamLLMResponse(
           status === undefined ||
           !RETRYABLE_STATUS.has(status) ||
           isQuotaExhausted(error) ||
-          isStudioLimit(error)
+          isStudioLimit(error) ||
+          isChatgptLimit(error)
         ) {
           throw error instanceof Error ? error : new Error(message, { cause: caught });
         }

@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { RememberKeyField } from '@/components/RememberKeyField';
 import { AiHowToKey, AiKeyField, AiKeyNotices, AiProviderFields } from '@/components/AiKeyFields';
 import { useAiKeyForm } from '@/components/useAiKeyForm';
+import { ChatgptConnect } from '@/components/ChatgptConnect';
+import { isLocalBuild } from '@/lib/chatgpt/status';
 import { useAppStore } from '@/store/useAppStore';
 import { useT, type Locale } from '@/i18n';
 import { APP_INFO, versionLabel } from '@/lib/appInfo';
@@ -42,6 +44,8 @@ function SettingsBody({ onOpenChange }: { onOpenChange: (open: boolean) => void 
   const setLocale = useAppStore((state) => state.setLocale);
   const configured = useAppStore((state) => state.isConfigured);
   const form = useAiKeyForm(onOpenChange);
+  // The ChatGPT sign-in has its own Sign out; it holds no key to clear.
+  const usesChatgpt = useAppStore((state) => state.provider === 'chatgpt');
   const [tab, setTab] = useState<SettingsTab>('ai');
   const tabs: { id: SettingsTab; label: string }[] = [
     { id: 'general', label: t('settings.tab.general') },
@@ -101,6 +105,7 @@ function SettingsBody({ onOpenChange }: { onOpenChange: (open: boolean) => void 
           </>
         ) : (
           <>
+            {isLocalBuild() && <ChatgptConnect onOpenChange={onOpenChange} />}
             <AiKeyNotices form={form} />
             <AiKeyField form={form} />
             {form.testResult && (
@@ -124,7 +129,7 @@ function SettingsBody({ onOpenChange }: { onOpenChange: (open: boolean) => void 
               >
                 {form.isTesting ? t('settings.testing') : t('settings.testConnection')}
               </Button>
-              {configured && (
+              {configured && !usesChatgpt && (
                 <button
                   type="button"
                   onClick={form.handleClearKey}

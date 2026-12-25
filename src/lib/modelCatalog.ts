@@ -40,6 +40,7 @@ const RETIRED: Record<ProviderId, Array<[RegExp, ModelOption]>> = {
     [/^claude-3(-\d)?-opus(-\d{8})?$/, { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' }],
     [/^claude-3(-\d)?-haiku(-\d{8})?$/, { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' }],
   ],
+  chatgpt: [],
 };
 
 const replacementFor = (provider: ProviderId, id: string): ModelOption | undefined =>
@@ -53,6 +54,7 @@ const PREFERRED: Record<ProviderId, string[]> = {
   deepseek: ['deepseek-flash'],
   router: [],
   studio: ['deepseek-flash'],
+  chatgpt: [],
 };
 
 // Ids that are not text chat, matched as whole segments of the id ("gpt-4o-mini-tts", "gemini-2.5-flash-image").
@@ -195,7 +197,8 @@ const matchesDated = (id: string, preferred: string) => id === preferred || new 
  * The custom router has no prices, so it takes its first (manually entered) model.
  */
 export function pickDefaultModel(provider: ProviderId, models: ModelOption[]): string | undefined {
-  if (provider === 'router') return models[0]?.id;
+  // The ChatGPT sign-in lists its own models, unpriced, in its own order.
+  if (provider === 'router' || provider === 'chatgpt') return models[0]?.id;
   const candidates = models.filter((m) => {
     const c = classifyModel(provider, { id: m.id });
     return c.chat && !(m.deprecated ?? c.deprecated) && getModelPrice(provider, m.id) !== null;
@@ -227,7 +230,7 @@ export function migrateRetiredModels(provider: ProviderId, models: ModelOption[]
  * manual list is left alone.
  */
 export function normalizeSavedModels(provider: ProviderId, models: ModelOption[]): ModelOption[] {
-  if (provider === 'router') return models;
+  if (provider === 'router' || provider === 'chatgpt') return models;
   return migrateRetiredModels(provider, models)
     .filter((m) => classifyModel(provider, { id: m.id }).chat)
     .map((m) => (m.vision === undefined ? { ...m, vision: classifyModel(provider, { id: m.id }).vision } : m));

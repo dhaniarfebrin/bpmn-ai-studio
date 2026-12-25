@@ -1919,4 +1919,42 @@ export const id: Record<keyof typeof en, string> = {
   'shared.network.body': 'Periksa koneksi Anda lalu muat ulang halaman.',
   'shared.unavailable.title': 'Berbagi tidak tersedia di sini',
   'shared.unavailable.body': 'Salinan aplikasi ini tidak terhubung ke server.',
+  'onboarding.introLocal':
+    "Aplikasi ini berjalan di laptop Anda. Tidak ada yang dikirim ke pembuat aplikasi ini.",
+  'onboarding.chatgptData':
+    "Jika Anda melanjutkan dengan ChatGPT, prompt dan isi diagram dikirim dari laptop ini ke OpenAI memakai akun ChatGPT Anda. Data masuk disimpan di sebuah berkas di laptop ini, bukan di browser.",
+  'chatgpt.continue':
+    "Lanjutkan dengan ChatGPT",
+  'chatgpt.orApiKey':
+    "Atau pakai API key",
+  'chatgpt.signedIn':
+    "Masuk ke ChatGPT sebagai {email}",
+  'chatgpt.signedInNoEmail':
+    "Sudah masuk ke ChatGPT",
+  'chatgpt.manageUsage':
+    "Kelola pemakaian",
+  'chatgpt.signOut':
+    "Keluar",
+  'chatgpt.signOutNotRevoked':
+    "Sudah keluar di laptop ini, tetapi OpenAI tidak mengonfirmasinya. Cabut aksesnya di Pengaturan ChatGPT.",
+  'chatgpt.denied':
+    "Proses masuk dibatalkan. Anda bisa mencoba lagi.",
+  'chatgpt.noplan':
+    "Sudah masuk, tetapi pemakaian paket belum diizinkan. Lanjutkan dengan ChatGPT lagi dan izinkan.",
+  'chatgpt.error':
+    "Gagal masuk ke ChatGPT. Coba lagi.",
+  'chatgpt.notice':
+    "Anda memakai paket ChatGPT Anda",
+  'chatgpt.gotIt':
+    "Mengerti",
+  'chatgpt.using':
+    "Memakai paket ChatGPT",
+  'errors.chatgpt.limit':
+    "Batas pemakaian paket ChatGPT Anda tercapai. Cek Kelola pemakaian atau coba lagi nanti.",
+  'errors.chatgpt.notEligible':
+    "Paket ChatGPT Anda tidak bisa dipakai di aplikasi lain. Pakai API key sebagai gantinya.",
+  'errors.chatgpt.planDisabled':
+    "Pemakaian paket belum diizinkan untuk akun ini. Lanjutkan dengan ChatGPT lagi dan izinkan.",
+  'errors.chatgpt.signedOut':
+    "Sesi ChatGPT Anda berakhir. Masuk lagi.",
 };

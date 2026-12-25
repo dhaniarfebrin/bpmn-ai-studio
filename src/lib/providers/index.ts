@@ -4,6 +4,7 @@ import { geminiAdapter } from './gemini';
 import { deepseekAdapter } from './deepseek';
 import { routerAdapter } from './router';
 import { studioAdapter } from './studio';
+import { chatgptAdapter } from './chatgpt';
 import type { ProviderId, ProviderAdapter } from './types';
 
 export type { ProviderId, ProviderAdapter, UIMessage, ImageAttachment } from './types';
@@ -15,6 +16,7 @@ const providerRegistry: Record<ProviderId, ProviderAdapter> = {
   deepseek: deepseekAdapter,
   router: routerAdapter,
   studio: studioAdapter,
+  chatgpt: chatgptAdapter,
 };
 
 export function getAdapter(providerId: ProviderId): ProviderAdapter {
@@ -25,10 +27,10 @@ export function getAdapter(providerId: ProviderId): ProviderAdapter {
   return adapter;
 }
 
-/** The bring-your-own-key providers; Studio is the app's own AI and is never offered in the key pickers. */
+/** The bring-your-own-key providers; Studio (the app's own AI) and ChatGPT (a sign-in) are never offered in the key pickers. */
 export function getProviderList(): Array<{ id: ProviderId; name: string; keyUrl: string }> {
   return Object.values(providerRegistry)
-    .filter(({ id }) => id !== 'studio')
+    .filter(({ id }) => id !== 'studio' && id !== 'chatgpt')
     .map(({ id, name, keyUrl }) => ({ id, name, keyUrl }));
 }
 
