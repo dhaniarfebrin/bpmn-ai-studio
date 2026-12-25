@@ -282,7 +282,10 @@ describe('product facts match the app', () => {
   });
 
   it('knows the ten templates', () => {
-    expect(listTemplates('en')).toHaveLength(10);
+    const templates = listTemplates('en');
+    expect(templates).toHaveLength(10);
+    expect(facts).toContain('ten ready-made templates');
+    for (const { title } of templates) expect(facts, title).toContain(title.toLowerCase());
   });
 
   it('says DMN decision tables are available and User Task forms are available', () => {
