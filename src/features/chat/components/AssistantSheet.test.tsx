@@ -1,11 +1,13 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
 import type { ChatMessage } from '../types';
 import { AssistantSheet } from './AssistantSheet';
 
 beforeEach(() => {
-  useAppStore.setState({ locale: 'en' });
+  useAppStore.setState({ locale: 'en', assistantWidth: null, assistantReading: false });
+  document.documentElement.removeAttribute('style');
+  window.innerWidth = 1600;
   Element.prototype.scrollIntoView = () => {};
 });
 afterEach(cleanup);
@@ -105,5 +107,88 @@ describe('AssistantSheet', () => {
       </AssistantSheet>,
     );
     expect(screen.queryByTestId('assistant-scrim')).toBeNull();
+  });
+
+  const leftWidth = () => document.documentElement.style.getPropertyValue('--left-w');
+  const handle = () => screen.getByRole('separator', { name: 'Resize Assistant panel' });
+  const stored = () => useAppStore.getState().assistantWidth;
+
+  it('resizes from the keyboard within the limits, and double-click restores the default', () => {
+    const view = renderSheet();
+    expect(leftWidth()).toBe('');
+    fireEvent.keyDown(handle(), { key: 'ArrowRight' });
+    expect(stored()).toBe(376);
+    expect(leftWidth()).toBe('376px');
+    fireEvent.keyDown(handle(), { key: 'ArrowLeft' });
+    expect(stored()).toBe(360);
+    fireEvent.keyDown(handle(), { key: 'End' });
+    expect(stored()).toBe(560);
+    fireEvent.keyDown(handle(), { key: 'ArrowRight' });
+    expect(stored()).toBe(560);
+    expect(handle().getAttribute('aria-valuenow')).toBe('560');
+    fireEvent.keyDown(handle(), { key: 'Home' });
+    expect(stored()).toBe(320);
+    fireEvent.doubleClick(handle());
+    expect(stored()).toBeNull();
+    expect(leftWidth()).toBe('');
+    fireEvent.keyDown(handle(), { key: 'End' });
+    view.unmount();
+    expect(leftWidth()).toBe('');
+  });
+
+  it('clamps the applied width when the window shrinks, keeping the choice', () => {
+    useAppStore.setState({ assistantWidth: 560 });
+    renderSheet();
+    expect(leftWidth()).toBe('560px');
+    act(() => {
+      window.innerWidth = 1100;
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(leftWidth()).toBe('440px');
+    expect(handle().getAttribute('aria-valuemax')).toBe('440');
+    expect(stored()).toBe(560);
+  });
+
+  it('drags the width, and stores it only on release', () => {
+    renderSheet();
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 372, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientX: 472, pointerId: 1 });
+    expect(leftWidth()).toBe('460px');
+    expect(document.documentElement.dataset.resizing).toBe('true');
+    expect(stored()).toBeNull();
+    fireEvent.pointerUp(handle(), { pointerId: 1 });
+    expect(stored()).toBe(460);
+    expect(document.documentElement.dataset.resizing).toBeUndefined();
+  });
+
+  it('toggles reading mode, and Escape leaves it before minimizing', () => {
+    useAppStore.setState({ assistantWidth: 400 });
+    const view = renderSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Widen for reading' }));
+    expect(screen.getByTestId('assistant-dock').getAttribute('data-reading')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Back to normal width' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('separator')).toBeNull();
+    expect(leftWidth()).toBe('400px');
+    fireEvent.keyDown(screen.getByTestId('prompt-card'), { key: 'Escape' });
+    expect(useAppStore.getState().assistantReading).toBe(false);
+    expect(view.onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId('prompt-card'), { key: 'Escape' });
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves reading mode on Escape even while forced open', () => {
+    useAppStore.setState({ assistantReading: true });
+    renderSheet({ forced: true });
+    fireEvent.keyDown(screen.getByTestId('prompt-card'), { key: 'Escape' });
+    expect(useAppStore.getState().assistantReading).toBe(false);
+  });
+
+  it('ignores both choices in the drawer', () => {
+    useAppStore.setState({ assistantWidth: 500, assistantReading: true });
+    renderSheet({ narrow: true });
+    expect(screen.queryByRole('separator')).toBeNull();
+    expect(screen.queryByRole('button', { name: /reading|normal width/i })).toBeNull();
+    expect(screen.getByTestId('assistant-dock').getAttribute('data-reading')).toBe('false');
+    expect(leftWidth()).toBe('');
   });
 });

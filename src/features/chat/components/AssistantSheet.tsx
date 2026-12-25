@@ -1,11 +1,103 @@
-import { useEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
-import { MessageSquare, PanelLeftClose } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react';
+import { Maximize2, MessageSquare, Minimize2, PanelLeftClose } from 'lucide-react';
 import { SparkIcon } from './SparkIcon';
 import { ChatMessagesArea } from './ChatMessagesArea';
 import { EmptyState } from './EmptyState';
 import type { ChatMessage } from '../types';
 import { useT } from '@/i18n';
+import { useAppStore } from '@/store/useAppStore';
+
+const MIN_WIDTH = 320;
+const WIDTH_STEP = 16;
+
+const onResize = (notify: () => void) => {
+  window.addEventListener('resize', notify);
+  return () => window.removeEventListener('resize', notify);
+};
+
+/**
+ * The dragged width of the docked Assistant: applied as the `--left-w` token (the palette and the workspaces
+ * follow it), and the props of its resize handle. The drawer ignores it.
+ */
+function useAssistantWidth(dockRef: RefObject<HTMLElement | null>, narrow: boolean) {
+  const stored = useAppStore((state) => state.assistantWidth);
+  const setStored = useAppStore((state) => state.setAssistantWidth);
+  // While dragging the width lives here; the store (and localStorage) takes it on release.
+  const [drag, setDrag] = useState<number | null>(null);
+  const start = useRef<{ x: number; width: number } | null>(null);
+  const [dockWidth, setDockWidth] = useState(0);
+  const viewport = useSyncExternalStore(onResize, () => window.innerWidth);
+  const max = Math.max(MIN_WIDTH, Math.floor(Math.min(560, viewport * 0.4)));
+  const clamp = (width: number) => Math.min(max, Math.max(MIN_WIDTH, Math.round(width)));
+  const chosen = drag ?? stored;
+  const applied = narrow || chosen === null ? null : clamp(chosen);
+
+  // The one place that sets the token; without it the media-query defaults apply.
+  useLayoutEffect(() => {
+    if (applied === null) return;
+    const root = document.documentElement;
+    root.style.setProperty('--left-w', `${applied}px`);
+    return () => void root.style.removeProperty('--left-w');
+  }, [applied]);
+
+  const resizing = drag !== null;
+  useLayoutEffect(() => {
+    if (!resizing) return;
+    const root = document.documentElement;
+    root.dataset.resizing = 'true';
+    return () => void delete root.dataset.resizing;
+  }, [resizing]);
+
+  // The default width is a CSS token, so the handle's value is read from the dock.
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setDockWidth(dock.offsetWidth));
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, [dockRef]);
+
+  const current = () => clamp(chosen ?? (dockRef.current?.offsetWidth || 360));
+  const release = () => {
+    start.current = null;
+    if (drag !== null) setStored(drag);
+    setDrag(null);
+  };
+
+  return {
+    'aria-valuemin': MIN_WIDTH,
+    'aria-valuemax': max,
+    'aria-valuenow': clamp(chosen ?? (dockWidth || 360)),
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      event.currentTarget.focus();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      start.current = { x: event.clientX, width: current() };
+    },
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      const from = start.current;
+      // A click without movement keeps the default width.
+      if (from && (drag !== null || event.clientX !== from.x)) setDrag(clamp(from.width + event.clientX - from.x));
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onLostPointerCapture: release,
+    onDoubleClick: () => setStored(null),
+    onKeyDown: (event: KeyboardEvent) => {
+      const next = {
+        ArrowLeft: current() - WIDTH_STEP,
+        ArrowRight: current() + WIDTH_STEP,
+        Home: MIN_WIDTH,
+        End: max,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      setStored(clamp(next));
+    },
+  };
+}
 
 interface AssistantSheetProps {
   open: boolean;
@@ -63,6 +155,10 @@ export function AssistantSheet({
   const t = useT();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const railOpenRef = useRef<HTMLButtonElement>(null);
+  const dockRef = useRef<HTMLElement>(null);
+  const resizer = useAssistantWidth(dockRef, narrow);
+  const reading = useAppStore((state) => state.assistantReading) && !narrow;
+  const setReading = useAppStore((state) => state.setAssistantReading);
 
   // Follow the conversation: a new message or the loading row scrolls into view. Scroll the list itself:
   // scrollIntoView would also scroll the overflow:hidden canvas area and shift the notices up under the top bar.
@@ -80,7 +176,9 @@ export function AssistantSheet({
 
   return (
     <aside
+      ref={dockRef}
       className="assistant-dock"
+      data-reading={reading}
       data-open={open}
       data-narrow={narrow}
       data-testid="assistant-dock"
@@ -124,25 +222,41 @@ export function AssistantSheet({
         data-testid="assistant-panel"
         data-chrome="left"
         onKeyDown={(event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented || forced) return;
+          if (event.key !== 'Escape' || event.defaultPrevented) return;
+          if (!reading && forced) return;
           event.stopPropagation();
-          close();
+          if (reading) setReading(false);
+          else close();
         }}
         className="assistant-sheet fl-card"
       >
         <header className="flex h-[52px] flex-none items-center justify-between pl-[18px] pr-2.5">
           <h2 className="fl-title text-slate-900">{t('chat.assistant')}</h2>
-          {!forced && (
-            <button
-              type="button"
-              onClick={close}
-              className="fl-btn icon"
-              aria-label={t('chat.collapsePanel')}
-              title={t('chat.collapsePanel')}
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
-          )}
+          <div className="flex items-center">
+            {!narrow && (
+              <button
+                type="button"
+                onClick={() => setReading(!reading)}
+                className="fl-btn icon"
+                aria-pressed={reading}
+                aria-label={t(reading ? 'chat.readingOff' : 'chat.readingOn')}
+                title={t(reading ? 'chat.readingOff' : 'chat.readingOn')}
+              >
+                {reading ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
+            )}
+            {!forced && (
+              <button
+                type="button"
+                onClick={close}
+                className="fl-btn icon"
+                aria-label={t('chat.collapsePanel')}
+                title={t('chat.collapsePanel')}
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </header>
 
         {showExamples ? (
@@ -164,6 +278,19 @@ export function AssistantSheet({
 
         {children}
       </section>
+
+      {open && !narrow && !reading && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('chat.resizePanel')}
+          aria-controls="assistant-panel-body"
+          tabIndex={0}
+          className="assistant-resize"
+          data-testid="assistant-resize"
+          {...resizer}
+        />
+      )}
     </aside>
   );
 }

@@ -73,6 +73,7 @@ export function BpmnCanvas() {
   );
   const togglePropertiesPanel = useAppStore((state) => state.togglePropertiesPanel);
   const assistantSheetCollapsed = useAppStore((state) => state.assistantSheetCollapsed);
+  const assistantWidth = useAppStore((state) => state.assistantWidth);
   const bpmnImportWarnings = useAppStore((state) => state.bpmnImportWarnings);
   const engineLossy = useAppStore((state) => state.engineLossy);
   const markEngineLossySeen = useAppStore((state) => state.markEngineLossySeen);
@@ -83,14 +84,19 @@ export function BpmnCanvas() {
 
   // The canvas area changes width when the properties panel or the Assistant sheet slides in or out. Once the slide
   // ends, re-measure. The Assistant card minimizing or reopening fits the diagram to the free canvas, as the design
-  // shows; the properties card only fits again if an element ended up under the floating chrome, so a zoom the
-  // user chose is kept.
-  const lastSheetState = useRef({ propertiesPanelCollapsed, assistantSheetCollapsed });
+  // shows; the properties card and a resized Assistant only fit again if an element ended up under the floating
+  // chrome, so a zoom the user chose is kept.
+  const lastSheetState = useRef({ propertiesPanelCollapsed, assistantSheetCollapsed, assistantWidth });
   useEffect(() => {
     const last = lastSheetState.current;
-    if (last.propertiesPanelCollapsed === propertiesPanelCollapsed && last.assistantSheetCollapsed === assistantSheetCollapsed) return;
+    if (
+      last.propertiesPanelCollapsed === propertiesPanelCollapsed &&
+      last.assistantSheetCollapsed === assistantSheetCollapsed &&
+      last.assistantWidth === assistantWidth
+    )
+      return;
     const assistantChanged = last.assistantSheetCollapsed !== assistantSheetCollapsed;
-    lastSheetState.current = { propertiesPanelCollapsed, assistantSheetCollapsed };
+    lastSheetState.current = { propertiesPanelCollapsed, assistantSheetCollapsed, assistantWidth };
     const timer = window.setTimeout(() => {
       if (!modelerRef.current || !canvasRef.current) return;
       canvasRef.current.resized();
@@ -99,7 +105,7 @@ export function BpmnCanvas() {
       updateZoomLevel();
     }, SHEET_SLIDE_MS);
     return () => window.clearTimeout(timer);
-  }, [propertiesPanelCollapsed, assistantSheetCollapsed, canvasRef, modelerRef, updateZoomLevel]);
+  }, [propertiesPanelCollapsed, assistantSheetCollapsed, assistantWidth, canvasRef, modelerRef, updateZoomLevel]);
 
   const handleZoomIn = () => {
     if (canvasRef.current) {

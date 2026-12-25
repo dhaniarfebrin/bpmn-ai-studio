@@ -56,6 +56,8 @@
     "min-dash": "^5.0.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "zeebe-bpmn-moddle": "^1.13.0",
     "zeebe-dmn-moddle": "1.0.0",
     "zod": "^4.4.3",

@@ -139,6 +139,12 @@ interface AppState {
   /** The Assistant sheet is minimized to its rail. Kept per browser, like the properties panel. */
   assistantSheetCollapsed: boolean;
   setAssistantSheetCollapsed: (collapsed: boolean) => void;
+  /** Width of the docked Assistant in px, chosen by dragging; null follows the responsive default. */
+  assistantWidth: number | null;
+  setAssistantWidth: (width: number | null) => void;
+  /** The Assistant is widened for reading, over the canvas. */
+  assistantReading: boolean;
+  setAssistantReading: (reading: boolean) => void;
   availableModels: ModelOption[];
   routerBaseUrl: string;
   routerModels: ModelOption[];
@@ -220,6 +226,10 @@ export const useAppStore = create<AppState>()(
           // Below this width the two sheets would leave the canvas too small: one at a time.
           ...(!collapsed && isOneSheetViewport() ? { propertiesPanelCollapsed: true } : {}),
         })),
+      assistantWidth: null,
+      setAssistantWidth: (width: number | null) => set({ assistantWidth: width }),
+      assistantReading: false,
+      setAssistantReading: (reading: boolean) => set({ assistantReading: reading }),
       availableModels: [],
       routerBaseUrl: '',
       routerModels: [],
@@ -344,6 +354,7 @@ export const useAppStore = create<AppState>()(
       // A session-only key may be gone after a restart, so it cannot stay "configured".
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AppState>) };
+        if (!Number.isFinite(merged.assistantWidth)) merged.assistantWidth = null;
         // Studio only exists in a cloud build; with the cloud on and no key it is the default AI.
         if (merged.provider === 'studio' && !cloudOn()) merged.provider = 'deepseek';
         else if (merged.provider === 'chatgpt' && !isLocalBuild()) {
