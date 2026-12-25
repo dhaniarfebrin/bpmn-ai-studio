@@ -6,7 +6,7 @@ BPMN AI Studio turns a plain description such as *"the employee submits a leave 
 
 ![A leave-request process with three lanes generated from one sentence, with the assistant's summary and its answer to "Who approves leave of more than 5 days?"](docs/screenshots/diagram-en.png)
 
-**Try it:** https://bpmn-ai-studio.pages.dev (closed alpha, bring your own key). Release notes: [CHANGELOG.md](CHANGELOG.md).
+**Try it:** https://bpmn-ai-studio.pages.dev (closed alpha, not open to testers yet; bring your own key, or sign in for sync and Studio AI on a build with the cloud layer). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## How it works
 
@@ -57,7 +57,7 @@ Screenshots come from `bun run screenshots` (mock model, no key); the chat answe
 
 **Privacy and cost.** Diagrams, chat and settings stay in this browser. Prompts and diagram contents go straight from your browser to the provider you chose, never to us (the exception is Studio AI, on a build with the cloud layer: signed in, prompts and diagram contents pass through our server to DeepSeek), so do not paste what you may not share with it. Your key stays in this browser (**Clear stored key** in Settings); use a key with a spending limit. A typical diagram costs a fraction of a cent with DeepSeek. If you sign in with Google to sync, the diagrams you sync (and any you share by link) are stored on our server; chat and your key are never synced, and a share link can be revoked.
 
-*Ringkasan:* BPMN AI Studio mengubah penjelasan proses kerja dalam bahasa sehari-hari menjadi diagram BPMN, lengkap dengan form dan tabel keputusan. Dari diagram itu Anda bisa membuat dokumen kebutuhan (PRD/SRS) dan video walkthrough MP4 yang memutar prosesnya langkah demi langkah, langsung di browser. Tempel API key di Settings, ketik prosesnya, lalu minta perubahan lewat chat. Semua data tersimpan di browser Anda.
+*Ringkasan:* BPMN AI Studio mengubah penjelasan proses kerja dalam bahasa sehari-hari menjadi diagram BPMN, lengkap dengan form dan tabel keputusan. Dari diagram itu Anda bisa membuat dokumen kebutuhan (PRD/SRS) dan video walkthrough MP4 yang memutar prosesnya langkah demi langkah, langsung di browser. Tempel API key di Settings, ketik prosesnya, lalu minta perubahan lewat chat. Tanpa akun, diagram, chat, dan setelan tersimpan di browser Anda. Masuk dengan Google bersifat opsional dan hanya menyinkronkan diagram (tidak pernah chat, setelan, atau API key). Dengan API key sendiri, prompt langsung ke provider pilihan Anda; dengan Studio AI, prompt dan isi diagram melewati server kami ke DeepSeek.
 
 ## Quick start
 
@@ -75,6 +75,7 @@ Settings are stored in `localStorage`. Build-time variables (`.env.local` or the
 | Variable | Effect |
 |---|---|
 | `VITE_FEEDBACK_URL` | Link of the tester feedback form; shows the **Send feedback** button (hidden when unset) |
+| `VITE_API_URL` | Base URL of the cloud API (`api/`); shows sign-in, sync, share links and Studio AI (no cloud UI when unset). See [docs/CLOUD-ARCHITECTURE.md](docs/CLOUD-ARCHITECTURE.md) |
 | `VITE_INCREMENTAL_APPLY=false` | Always import the full diagram instead of patching the canvas (kill switch) |
 
 Tip: the pipeline needs a model with solid structured JSON output (GPT, Claude, Gemini or DeepSeek class).
@@ -130,7 +131,7 @@ Tech: React 19, Tailwind, Radix, Zustand, bpmn-js 18, dmn-js 18, Vercel AI SDK 6
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/INTERNALS.md](docs/INTERNALS.md) | Request flow, routing, apply path, layout, data model, storage keys, source map, tests |
 | [docs/AGENT-ARCHITECTURE.md](docs/AGENT-ARCHITECTURE.md) | Layer model, deployment tiers, status per component |
-| [docs/MILESTONES.md](docs/MILESTONES.md) | Milestones M0 to M6; M1 closed alpha is in progress |
+| [docs/MILESTONES.md](docs/MILESTONES.md) | Milestones M0 to M6; M1 closed alpha is not opened yet (it follows cloud slices 1 and 2) |
 | [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | Open limits and resolved defects with their evidence |
 | [FUTURE.md](FUTURE.md) | Open decisions, parked items, deferred release gates |
 | [DEPLOY.md](DEPLOY.md) | Hosting, branches, release check |
