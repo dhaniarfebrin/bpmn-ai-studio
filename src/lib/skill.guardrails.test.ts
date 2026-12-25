@@ -281,8 +281,8 @@ describe('product facts match the app', () => {
     for (const type of NodeType.options) expect(facts, type).toContain(words[type]);
   });
 
-  it('knows the six templates', () => {
-    expect(listTemplates('en')).toHaveLength(6);
+  it('knows the ten templates', () => {
+    expect(listTemplates('en')).toHaveLength(10);
   });
 
   it('says DMN decision tables are available and User Task forms are available', () => {

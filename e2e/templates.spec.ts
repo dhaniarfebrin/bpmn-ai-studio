@@ -94,3 +94,37 @@ test('a double click loads the template once', async ({ page }) => {
     )
     .toBe(1);
 });
+
+test('without an API key, the procurement template brings sample forms and a decision', async ({ page }) => {
+  const modelCalls: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(chat\/completions|models)(\?|$)/.test(request.url())) modelCalls.push(request.url());
+  });
+  await openWithoutKey(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The card name is the exact title followed by the summary, so no other card can match.
+  await page.getByRole('button', { name: /^Procurement of goods or services /, exact: false }).click();
+  await expect(page.locator('.djs-element[data-element-id="lane_proc"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('with sample forms and a sample decision').first()).toBeVisible();
+
+  // One form per user task, then the first form holds the sample fields.
+  await expect(page.getByTestId('forms-count')).toHaveText('6');
+  await page.getByTestId('forms-button').click();
+  await expect(page.getByTestId('form-workspace')).toBeVisible();
+  await expect(page.getByTestId('form-task-name')).toHaveText('Submit purchase request');
+  await expect(page.getByText('What do you need?').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('form-workspace')).toBeHidden();
+
+  // The decision table is stored and opens with its example rule.
+  await expect(page.getByTestId('decisions-count')).toHaveText('1');
+  await page.getByTestId('decisions-button').click();
+  await expect(page.getByTestId('dmn-workspace')).toBeVisible();
+  await expect(page.getByTestId('dmn-host')).toHaveAttribute('data-status', 'ready');
+  await page.getByTestId('dmn-view-decision').click();
+  await expect(page.locator('td.output-cell').first()).toContainText('"Unit head only"');
+  expect(modelCalls).toEqual([]);
+});

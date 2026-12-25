@@ -1,11 +1,17 @@
 import type { Locale } from '@/i18n';
 import { RichGraph } from '@/lib/richGraphSchema';
+import { FORM_SCHEMA_VERSION, FormSpecSchema, type FormSpec } from '@/lib/forms/formSpec';
+import { parseDmnOps, type DmnOp } from '@/lib/dmn/dmnOps';
 import leaveRequest from './leave-request.json';
 import purchaseOrder from './purchase-order.json';
 import customerComplaint from './customer-complaint.json';
 import employeeOnboarding from './employee-onboarding.json';
 import invoiceApproval from './invoice-approval.json';
 import itIncident from './it-incident.json';
+import pengadaanBarangJasa from './pengadaan-barang-jasa.json';
+import perizinan from './perizinan.json';
+import klaimBpjsKaryawan from './klaim-bpjs-karyawan.json';
+import reimburseBiaya from './reimburse-biaya.json';
 
 export interface TemplateSummary {
   id: string;
@@ -20,6 +26,10 @@ interface TemplateFile {
   title: { en: string; id: string };
   summary: { en: string; id: string };
   graph: unknown;
+  // Sample content seeded with the diagram: one form per user task (by task id, words as
+  // { en, id } pairs) and one `addDecision` op. Optional: the first six templates have neither.
+  forms?: Record<string, unknown>;
+  decision?: unknown;
 }
 
 const TEMPLATES: TemplateFile[] = [
@@ -29,6 +39,10 @@ const TEMPLATES: TemplateFile[] = [
   employeeOnboarding,
   invoiceApproval,
   itIncident,
+  pengadaanBarangJasa,
+  perizinan,
+  klaimBpjsKaryawan,
+  reimburseBiaya,
 ];
 
 function localize(value: unknown, locale: Locale): unknown {
@@ -68,4 +82,41 @@ export function getTemplate(id: string, locale: Locale): RichGraph {
       locale,
     ),
   );
+}
+
+export interface TemplateExtras {
+  forms: FormSpec[];
+  /** Task name by task id, for the forms store. */
+  names: Record<string, string>;
+  decisionOps: DmnOp[] | null;
+}
+
+/** Sample forms and the decision of a template, in `locale`. Throws when the template content is invalid. */
+export function getTemplateExtras(id: string, locale: Locale): TemplateExtras {
+  const template = TEMPLATES.find((item) => item.id === id);
+  if (!template) throw new Error(`Unknown template: ${id}`);
+  const graph = getTemplate(id, locale);
+  const nameOf = new Map(graph.elements.map((el) => [el.id, el.name]));
+  const forms: FormSpec[] = [];
+  const names: Record<string, string> = {};
+  for (const [taskId, raw] of Object.entries(template.forms ?? {})) {
+    const form = localize(raw, locale) as { fields: Record<string, unknown>[] };
+    forms.push(
+      FormSpecSchema.parse({
+        ...form,
+        schemaVersion: FORM_SCHEMA_VERSION,
+        taskId,
+        meta: {},
+        fields: form.fields.map((field) => ({ id: `f_${String(field.key)}`, origin: 'user', ...field })),
+      }),
+    );
+    names[taskId] = nameOf.get(taskId) ?? taskId;
+  }
+  let decisionOps: DmnOp[] | null = null;
+  if (template.decision !== undefined) {
+    const parsed = parseDmnOps([localize(template.decision, locale)]);
+    if (!parsed.ok) throw new Error(`Template ${id}: ${parsed.error}`);
+    decisionOps = parsed.ops;
+  }
+  return { forms, names, decisionOps };
 }

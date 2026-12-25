@@ -1,0 +1,104 @@
+{
+  "id": "perizinan",
+  "title": {"en": "Permit application", "id": "Perizinan"},
+  "summary": {"en": "Application, document check, review, who decides, and the answer. Example only, not a legal requirement.", "id": "Permohonan, pemeriksaan berkas, penilaian, penentuan pemutus, dan jawaban. Contoh saja, bukan persyaratan hukum."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "An applicant files for a permit. The service counter checks the documents, a reviewer assesses the application, a decision table says whether the reviewer or the head of the office decides, and the applicant is told the answer. Example only, not a legal requirement.", "id": "Pemohon mengajukan izin. Loket layanan memeriksa berkas, pemeriksa menilai permohonan, tabel keputusan menentukan apakah pemeriksa atau pimpinan yang memutuskan, lalu pemohon diberi tahu jawabannya. Contoh saja, bukan persyaratan hukum."},
+    "process": {"id": "process_perizinan", "name": {"en": "Permit application", "id": "Perizinan"}, "kind": "collaboration"},
+    "docAttrs": {"namespaces": {"studio": "http://bpmn-ai-studio/schema/studio/1.0"}},
+    "pools": [
+      {"id": "pool_org", "name": {"en": "Office", "id": "Kantor"}}
+    ],
+    "lanes": [
+      {"id": "lane_applicant", "name": {"en": "Applicant", "id": "Pemohon"}, "order": 0, "poolId": "pool_org"},
+      {"id": "lane_counter", "name": {"en": "Service counter", "id": "Loket layanan"}, "order": 1, "poolId": "pool_org"},
+      {"id": "lane_reviewer", "name": {"en": "Reviewer", "id": "Pemeriksa"}, "order": 2, "poolId": "pool_org"},
+      {"id": "lane_head", "name": {"en": "Head of office", "id": "Pimpinan"}, "order": 3, "poolId": "pool_org"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Need a permit", "id": "Perlu izin"}, "laneId": "lane_applicant"},
+      {"id": "t_apply", "type": "bpmn:UserTask", "name": {"en": "Fill in the application", "id": "Isi permohonan"}, "laneId": "lane_applicant"},
+      {"id": "t_check", "type": "bpmn:UserTask", "name": {"en": "Check the documents", "id": "Periksa kelengkapan berkas"}, "laneId": "lane_counter"},
+      {"id": "g_complete", "type": "bpmn:ExclusiveGateway", "name": {"en": "Documents complete?", "id": "Berkas lengkap?"}, "laneId": "lane_counter"},
+      {"id": "t_incomplete", "type": "bpmn:SendTask", "name": {"en": "Ask the applicant to complete the documents", "id": "Minta pemohon melengkapi berkas"}, "laneId": "lane_counter"},
+      {"id": "end_incomplete", "type": "bpmn:EndEvent", "name": {"en": "Application returned", "id": "Permohonan dikembalikan"}, "laneId": "lane_applicant"},
+      {"id": "t_review", "type": "bpmn:UserTask", "name": {"en": "Review the application", "id": "Nilai permohonan"}, "laneId": "lane_reviewer"},
+      {"id": "g_rec", "type": "bpmn:ExclusiveGateway", "name": {"en": "Recommendation?", "id": "Rekomendasi?"}, "laneId": "lane_reviewer"},
+      {"id": "t_route", "type": "bpmn:BusinessRuleTask", "name": {"en": "Check who decides", "id": "Periksa siapa yang memutuskan"}, "laneId": "lane_reviewer", "ext": {"attrs": {"studio:decisionRef": "reviewRoute"}}},
+      {"id": "g_route", "type": "bpmn:ExclusiveGateway", "name": {"en": "Who decides?", "id": "Siapa yang memutuskan?"}, "laneId": "lane_reviewer"},
+      {"id": "t_head", "type": "bpmn:UserTask", "name": {"en": "Decide on the application", "id": "Putuskan permohonan"}, "laneId": "lane_head"},
+      {"id": "g_head", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved by the head?", "id": "Disetujui pimpinan?"}, "laneId": "lane_head"},
+      {"id": "t_issue", "type": "bpmn:SendTask", "name": {"en": "Issue the permit and notify the applicant", "id": "Terbitkan izin dan beri tahu pemohon"}, "laneId": "lane_counter"},
+      {"id": "end_issued", "type": "bpmn:EndEvent", "name": {"en": "Permit issued", "id": "Izin terbit"}, "laneId": "lane_counter"},
+      {"id": "t_refuse", "type": "bpmn:SendTask", "name": {"en": "Notify the applicant: refused", "id": "Beri tahu pemohon: ditolak"}, "laneId": "lane_counter"},
+      {"id": "end_refused", "type": "bpmn:EndEvent", "name": {"en": "Application refused", "id": "Permohonan ditolak"}, "laneId": "lane_applicant"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_apply"},
+      {"id": "f2", "from": "t_apply", "to": "t_check"},
+      {"id": "f3", "from": "t_check", "to": "g_complete"},
+      {"id": "f4", "from": "g_complete", "to": "t_review", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f5", "from": "g_complete", "to": "t_incomplete", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f6", "from": "t_incomplete", "to": "end_incomplete"},
+      {"id": "f7", "from": "t_review", "to": "g_rec"},
+      {"id": "f8", "from": "g_rec", "to": "t_route", "label": {"en": "Approve", "id": "Setujui"}},
+      {"id": "f9", "from": "g_rec", "to": "t_refuse", "label": {"en": "Refuse", "id": "Tolak"}, "default": true},
+      {"id": "f10", "from": "t_route", "to": "g_route"},
+      {"id": "f11", "from": "g_route", "to": "t_head", "label": {"en": "Head must decide", "id": "Pimpinan memutuskan"}},
+      {"id": "f12", "from": "g_route", "to": "t_issue", "label": {"en": "Reviewer can decide", "id": "Pemeriksa dapat memutuskan"}, "default": true},
+      {"id": "f13", "from": "t_head", "to": "g_head"},
+      {"id": "f14", "from": "g_head", "to": "t_issue", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f15", "from": "g_head", "to": "t_refuse", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f16", "from": "t_issue", "to": "end_issued"},
+      {"id": "f17", "from": "t_refuse", "to": "end_refused"}
+    ]
+  },
+  "forms": {
+    "t_apply": {
+      "title": {"en": "Permit application", "id": "Permohonan izin"}, "description": {"en": "Tell us who you are and what the permit is for.", "id": "Isi data diri dan keperluan izin."},
+      "fields": [
+        {"key": "applicantName", "kind": "text", "label": {"en": "Applicant name", "id": "Nama pemohon"}, "required": true, "rules": {"minLength": 2, "maxLength": 100}},
+        {"key": "applicantPhone", "kind": "text", "label": {"en": "Phone number", "id": "Nomor telepon"}, "required": true, "format": "phone", "rules": {"preset": "phoneId"}},
+        {"key": "permitPurpose", "kind": "textarea", "label": {"en": "What is the permit for?", "id": "Izin ini untuk apa?"}, "required": true, "rows": 3},
+        {"key": "applicationFile", "kind": "file", "label": {"en": "Supporting documents", "id": "Berkas pendukung"}, "required": true, "rules": {"accept": ["pdf", "image"], "maxSizeMb": 10, "multiple": true}}
+      ]
+    },
+    "t_check": {
+      "title": {"en": "Document check", "id": "Pemeriksaan berkas"}, "description": {"en": "Check that all the documents are there.", "id": "Pastikan semua berkas sudah ada."},
+      "fields": [
+        {"key": "documentsComplete", "kind": "boolean", "label": {"en": "Documents are complete", "id": "Berkas lengkap"}, "required": true, "appearance": "checkbox"},
+        {"key": "missingDocuments", "kind": "textarea", "label": {"en": "Missing documents", "id": "Berkas yang kurang"}, "rows": 3, "showIf": {"field": "documentsComplete", "op": "eq", "value": false}}
+      ]
+    },
+    "t_review": {
+      "title": {"en": "Review", "id": "Penilaian"}, "description": {"en": "Assess the application and give a recommendation.", "id": "Nilai permohonan dan beri rekomendasi."},
+      "fields": [
+        {"key": "riskLevel", "kind": "select", "label": {"en": "Risk level", "id": "Tingkat risiko"}, "required": true, "options": [{"value": "low", "label": {"en": "Low", "id": "Rendah"}}, {"value": "medium", "label": {"en": "Medium", "id": "Sedang"}}, {"value": "high", "label": {"en": "High", "id": "Tinggi"}}]},
+        {"key": "recommendation", "kind": "radio", "label": {"en": "Recommendation", "id": "Rekomendasi"}, "required": true, "options": [{"value": "approve", "label": {"en": "Approve", "id": "Setujui"}}, {"value": "refuse", "label": {"en": "Refuse", "id": "Tolak"}}]},
+        {"key": "reviewNote", "kind": "textarea", "label": {"en": "Review notes", "id": "Catatan penilaian"}, "rows": 5}
+      ]
+    },
+    "t_head": {
+      "title": {"en": "Decision", "id": "Keputusan"}, "description": {"en": "Decide on the application.", "id": "Putuskan permohonan ini."},
+      "fields": [
+        {"key": "headApproved", "kind": "boolean", "label": {"en": "Approve the application", "id": "Setujui permohonan"}, "required": true, "appearance": "checkbox"},
+        {"key": "headNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    }
+  },
+  "decision": {
+    "op": "addDecision",
+    "key": "reviewRoute",
+    "name": {"en": "Who decides (example)", "id": "Siapa yang memutuskan (contoh)"},
+    "table": {
+      "hitPolicy": "FIRST",
+      "inputs": [{"label": {"en": "Risk level", "id": "Tingkat risiko"}, "expr": "riskLevel", "type": "string"}],
+      "outputs": [{"label": {"en": "Who decides", "id": "Pemutus"}, "name": "decider", "type": "string"}],
+      "rules": [
+        {"when": ["\"low\""], "then": [{"en": "\"Reviewer can decide\"", "id": "\"Pemeriksa dapat memutuskan\""}], "note": {"en": "Example rule: set your own.", "id": "Aturan contoh: ganti dengan milik Anda."}},
+        {"when": ["-"], "then": [{"en": "\"Head must decide\"", "id": "\"Pimpinan memutuskan\""}]}
+      ]
+    }
+  }
+}

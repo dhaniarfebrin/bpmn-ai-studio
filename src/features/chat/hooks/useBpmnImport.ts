@@ -34,6 +34,7 @@ import { extractDecisions } from '@/lib/dmn/dmnEmbed';
 import { loadDmn } from '@/lib/dmn/dmnStorage';
 import { getCurrentLocale, t, withLocale } from '@/i18n';
 import { getTemplate } from '../templates';
+import { seedTemplateExtras, type SeededExtras } from '../templates/seedTemplateExtras';
 import { waitForModelerOrAbort } from '../submit/waitForModeler';
 
 type BpmnImportDeps = {
@@ -53,6 +54,13 @@ type BpmnImportDeps = {
   setLastFailedInput: (input: string | null) => void;
   setCompletion: (notice: CompletionNotice | null) => void;
 };
+
+// The message names only what the template really brought.
+function templateLoadedKey({ forms, decision }: SeededExtras) {
+  if (!forms) return 'chat.templateLoaded';
+  if (decision === 'seeded') return 'chat.templateLoadedWithSamples';
+  return decision === 'kept' ? 'chat.templateLoadedDecisionsKept' : 'chat.templateLoadedWithForms';
+}
 
 // File import (registered with the modeler context) and whole-diagram replacement.
 export function useBpmnImport({
@@ -334,9 +342,11 @@ export function useBpmnImport({
           if (!ok) return;
         }
         await replaceDiagram(graph, t('snapshot.beforeTemplate', { title }));
-        const summary = t('chat.templateLoaded', { title });
+        const seeded = await seedTemplateExtras(templateId, getCurrentLocale(), graphTarget(graph));
+        const key = templateLoadedKey(seeded);
+        const summary = t(key, { title });
         // What the model reads stays English, whatever language the screen is in.
-        const payload = withLocale('en', () => t('chat.templateLoaded', { title }));
+        const payload = withLocale('en', () => t(key, { title }));
         updateMessages((prev) => [
           ...prev,
           { role: 'assistant', display: summary, payload },

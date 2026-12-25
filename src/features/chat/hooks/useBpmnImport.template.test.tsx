@@ -14,7 +14,11 @@ vi.mock('@/lib/bpmnImport', async (importOriginal) => ({
 }));
 vi.mock('../submit/healIfDiverged', () => ({ healIfDiverged: vi.fn(async () => false) }));
 
+import { useDmnStore } from '@/features/dmn/dmnStore';
+import { useFormsStore } from '@/features/forms/formsStore';
 import { BLANK_START_EVENT_ID } from '@/lib/constants';
+import { loadDmn, saveDmn } from '@/lib/dmn/dmnStorage';
+import { loadForms } from '@/lib/forms/formStorage';
 import { useAppStore } from '@/store/useAppStore';
 import { useBpmnImport } from './useBpmnImport';
 
@@ -238,5 +242,79 @@ describe('loadTemplate', () => {
     expect(deps.setRenderError).toHaveBeenLastCalledWith('Failed to render diagram: boom');
     expect(deps.setRichGraph).not.toHaveBeenCalled();
     expect(deps.notifyCompletion).not.toHaveBeenCalled();
+  });
+
+  describe('sample forms and decision', () => {
+    it('seeds one form per user task and the decision, and reloads both stores', async () => {
+      const { deps, load } = setup();
+      await load('reimburse-biaya');
+
+      expect(Object.keys(loadForms().forms).sort()).toEqual(['t_claim', 't_fin', 't_mgr', 't_pay']);
+      expect(loadForms().names.t_claim).toBe('Submit the expense claim with receipts');
+      expect(Object.keys(useFormsStore.getState().forms).sort()).toEqual(['t_claim', 't_fin', 't_mgr', 't_pay']);
+      expect(loadDmn()?.xml).toContain('id="expenseRoute"');
+      expect(useDmnStore.getState().count).toBe(1);
+      const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+        (prev: unknown[]) => { display: string }[],
+      ];
+      expect(updater([])[0].display).toContain('sample forms');
+    });
+
+    it('keeps a stored decision document and says so', async () => {
+      const own = '<definitions id="d"><decision id="old" name="old"/></definitions>';
+      saveDmn(own, 'none');
+      const { deps, load } = setup();
+      await load('reimburse-biaya');
+      expect(loadDmn()?.xml).toBe(own);
+      expect(Object.keys(loadForms().forms)).toHaveLength(4);
+      const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+        (prev: unknown[]) => { display: string }[],
+      ];
+      expect(updater([])[0].display).toContain('the sample decision was not added');
+    });
+
+    it('does not mention a decision for a template that has only forms', async () => {
+      const { deps, load } = setup();
+      await load('klaim-bpjs-karyawan');
+      expect(loadDmn()).toBeNull();
+      const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+        (prev: unknown[]) => { display: string }[],
+      ];
+      expect(updater([])[0].display).toContain('sample forms');
+      expect(updater([])[0].display).not.toContain('decision');
+    });
+
+    it('seeds forms in the screen language', async () => {
+      useAppStore.setState({ locale: 'id' });
+      const { load } = setup();
+      await load('reimburse-biaya');
+      expect(loadForms().forms.t_pay?.title).toBe('Pembayaran');
+    });
+
+    it('seeds nothing for a template without samples, and keeps the plain message', async () => {
+      const { deps, load } = setup();
+      await load('leave-request');
+      expect(loadForms().forms).toEqual({});
+      expect(loadDmn()).toBeNull();
+      const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+        (prev: unknown[]) => { display: string }[],
+      ];
+      expect(updater([])[0].display).not.toContain('sample forms');
+    });
+
+    it('still loads the template when the stores refuse the write', async () => {
+      localStorage.setItem('bpmn-studio.forms.v2', '{}');
+      localStorage.setItem('bpmn-studio.dmn.v2', '{}');
+      const { deps, load } = setup();
+      await load('reimburse-biaya');
+      expect(deps.setRichGraph).toHaveBeenCalledTimes(1);
+      expect(deps.setRenderError).not.toHaveBeenCalledWith(expect.stringContaining('failed'));
+      expect(loadForms().forms).toEqual({});
+      expect(loadDmn()).toBeNull();
+      const [updater] = deps.updateMessages.mock.calls[0] as unknown as [
+        (prev: unknown[]) => { display: string }[],
+      ];
+      expect(updater([])[0].display).not.toContain('sample forms');
+    });
   });
 });

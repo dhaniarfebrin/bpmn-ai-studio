@@ -495,6 +495,12 @@ export const en = {
   'chat.templateTitle': 'Template loaded',
   'chat.templateLoaded':
     'Loaded the template "{title}". Edit it on the canvas, or describe a change in the prompt box.',
+  'chat.templateLoadedWithForms':
+    'Loaded the template "{title}" with sample forms (examples, not legal rules). Edit them under Forms, or describe a change in the prompt box.',
+  'chat.templateLoadedDecisionsKept':
+    'Loaded the template "{title}" with sample forms (examples, not legal rules). This diagram already had decisions: they were kept, and the sample decision was not added.',
+  'chat.templateLoadedWithSamples':
+    'Loaded the template "{title}" with sample forms and a sample decision (examples, not legal rules). Edit them under Forms and Decisions, or describe a change in the prompt box.',
   // trust and precision A-state: honest no-change outcome
   'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
   // Task B: freeze guard note after a full-graph edit
@@ -1817,7 +1823,7 @@ export const en = {
   'landing.demo.tab.edit': 'Edit by chat',
   'landing.demo.tab.forms': 'Forms and decisions',
   'landing.demo.tab.doc': 'Requirements document',
-  'landing.templates.sub': 'Six common processes, ready to open and change by chatting.',
+  'landing.templates.sub': 'Ten common processes, ready to open and change by chatting.',
   'landing.audience.lay.headline': 'Read it. Fix it. Done.',
   'landing.audience.tech.headline': 'Full control when you want it.',
   'landing.final.title': 'Your first diagram is one sentence away.',
