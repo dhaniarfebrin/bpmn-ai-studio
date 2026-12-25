@@ -152,7 +152,7 @@ Updated 2026-11-26. The 2026-10-28 choice of a simpler alpha was extended by the
 **In scope:**
 - **Optional trial provider** (moved from M1): only if M1 shows that creating an API key is the main reason testers drop out. A small Cloudflare Worker at `/api/llm/v1` forwards to DeepSeek with a server-held key, behind a Turnstile check, per-IP and per-browser daily caps, and a global daily budget with a friendly "trial is busy, use your own key" fallback. **Changed 2026-11-14:** the owner decided on a managed free mode (Studio) with a required login (quota per account) as slice 2 of the [Cloud phase](../FUTURE.md#cloud-phase-after-the-alpha-gate), on the Go API; the Worker + Turnstile sketch above is superseded. Slice 1 (login, sync, share link) comes first, and the closed alpha (M1) opens after it (owner decision 2026-11-14). The M1 text above already covers both slices.
 - **Privacy page and terms**; an opt-in, anonymous usage counter (events only, never diagram content).
-- **Template gallery.** Six built-in templates already ship on the empty state (trust and precision round); M2 decides whether to grow the set (5–10 common processes) or add a gallery view.
+- **Template gallery.** Ten built-in templates already ship on the empty state (six from the trust and precision round, four Indonesian processes added later); M2 decides whether to grow the set further or add a gallery view.
 - **Clarifying questions decision** for vague first prompts, using M1 feedback and the live eval's vague-prompt results. Clarifying questions for ambiguous edits of an existing diagram already ship.
 - **Fixes** from M1 feedback; a refreshed tester kit as an in-app "How it works" page.
 
