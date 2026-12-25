@@ -45,11 +45,65 @@ function inline(text: string) {
   );
 }
 
-// Plain reply text, with "- item" lines shown as a bulleted list.
+// The cells of a "| a | b |" line; "\|" is a literal pipe and <br> a line break.
+const cellsOf = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replace(/\\\|/g, '|').replace(/<br\s*\/?>/gi, '\n'));
+
+// A table starts at a line with pipes whose next line is a "|---|---|" divider with as many columns.
+function startsTable(line: string, next: string | undefined) {
+  if (!line.includes('|') || !next?.includes('|')) return false;
+  const divider = cellsOf(next);
+  return divider.length === cellsOf(line).length && divider.every((cell) => /^:?-+:?$/.test(cell));
+}
+
+function ReplyTable({ lines }: { lines: string[] }) {
+  const [head, ...rows] = lines.map(cellsOf);
+  return (
+    <div className="overflow-x-auto rounded-lg border border-hair">
+      <table className="w-full border-collapse text-left text-[13px]">
+        <thead className="bg-surface-2">
+          <tr>
+            {head.map((cell, index) => (
+              <th key={index} scope="col" className="min-w-[100px] px-2.5 py-1.5 align-top font-semibold">
+                {inline(cell)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex} className="border-t border-hair">
+              {head.map((_, index) => (
+                <td key={index} className="whitespace-pre-line px-2.5 py-1.5 align-top">
+                  {inline(row[index] ?? '')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Plain reply text, with "- item" lines shown as a bulleted list and pipe tables as tables.
 function ReplyText({ text }: { text: string }) {
-  const blocks: { bullets: boolean; lines: string[] }[] = [];
-  for (const line of text.split('\n')) {
+  const blocks: { bullets: boolean; table?: boolean; lines: string[] }[] = [];
+  const source = text.split('\n');
+  for (let i = 0; i < source.length; i++) {
+    const line = source[i];
     if (!line.trim()) continue;
+    if (startsTable(line, source[i + 1])) {
+      const lines = [line];
+      for (i += 2; source[i]?.includes('|'); i++) lines.push(source[i]);
+      i--; // the loop steps past the table's last line
+      blocks.push({ bullets: false, table: true, lines });
+      continue;
+    }
     const bullets = BULLET.test(line);
     const last = blocks[blocks.length - 1];
     if (last && last.bullets === bullets && bullets) last.lines.push(line.replace(BULLET, ''));
@@ -58,7 +112,9 @@ function ReplyText({ text }: { text: string }) {
   return (
     <div className="break-words [&>*+*]:mt-1.5">
       {blocks.map((block, index) =>
-        block.bullets ? (
+        block.table ? (
+          <ReplyTable key={index} lines={block.lines} />
+        ) : block.bullets ? (
           <ul key={index} className="list-disc pl-[18px]">
             {block.lines.map((line, lineIndex) => (
               <li key={lineIndex} className="my-[3px]">
