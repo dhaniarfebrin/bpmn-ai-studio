@@ -395,6 +395,5 @@ for f in src/lib/*.selfcheck.ts; do npx tsx "$f" || exit 1; done
 - **Deletions made under an older build come back.** After a downgrade and an upgrade, the next boot merges the old `localStorage` copy and a diagram deleted in release N returns.
 - **A rename-only change made under an older build is lost** when the same diagram is merged back (the content is adopted, the name from IndexedDB wins).
 - **An old-build tab left open after the update keeps writing the `localStorage` copy**, which the next boot merges.
-- **`storageUsage` still divides by the 5 Mi localStorage budget** (`STORAGE_BUDGET_CHARS` in `src/lib/storagePort.ts`; only the backup reminder and tests use it). The real quota comes from `navigator.storage.estimate()` and is not read yet.
 - **Without Web Locks (old browsers) two tabs are not serialized:** a rare duplicate copy of a diagram.
 - **Safari and Firefox private windows have no persistent IndexedDB:** the app falls back to `localStorage`, or shows the blocking screen after a migration in the same profile.
