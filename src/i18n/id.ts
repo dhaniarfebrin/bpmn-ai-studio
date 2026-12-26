@@ -100,7 +100,7 @@ export const id: Record<keyof typeof en, string> = {
   // reset dialog
   'dialog.reset.title': 'Kosongkan Diagram',
   'dialog.reset.body':
-    'Yakin ingin mengosongkan kanvas? Semua pekerjaan yang belum disimpan akan hilang permanen, dan diagram kembali kosong.',
+    'Kanvas kembali kosong. Chat, form, dan dokumen kebutuhan diagram ini dihapus permanen. Tombol Batalkan perubahan AI di Asisten hanya mengembalikan diagramnya.',
   'dialog.reset.confirm': 'Kosongkan Diagram',
   'dialog.reset.alsoDecisions': 'Hapus juga {n} keputusan',
   'dialog.reset.alsoDecisions.one': 'Hapus juga 1 keputusan',

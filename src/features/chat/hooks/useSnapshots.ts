@@ -2,12 +2,14 @@ import { useCallback, useRef, useState } from 'react';
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { useAppStore } from '@/store/useAppStore';
 import type { ModelerRetargeter } from '@/features/bpmn/BpmnModelerContext';
+import { canvasHasDrawing } from '@/features/bpmn/canvasHasDrawing';
 import {
   fitCanvas,
   readXml,
   renderToModeler,
   type ModelerLike,
 } from '@/features/bpmn/canvasSync';
+import { importBpmnXml } from '@/lib/bpmnImport';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import { recordDiagnostic } from '@/lib/diagnostics';
 import { emptyBpmnXML } from '@/lib/constants';
@@ -94,6 +96,23 @@ export function useSnapshots({
     },
     [applied],
   );
+
+  // The diagram a reset is about to clear, edits made by hand included, so the next Undo brings back that one.
+  const saveBeforeReset = useCallback(async () => {
+    const modeler = getModeler();
+    if (!modeler) return;
+    const xml = await readXml(modeler);
+    let graph = await reconcileCanvas({ modeler }, useAppStore.getState().richGraph, { applied });
+    // A hand-drawn canvas has no stored graph; read it from the canvas, as replaceDiagram does.
+    if (!graph && xml && canvasHasDrawing(modeler)) {
+      try {
+        graph = (await importBpmnXml(xml, 'canvas.bpmn')).graph;
+      } catch (err) {
+        recordDiagnostic('warn', 'No restore point before reset', err instanceof Error ? err.message : String(err));
+      }
+    }
+    saveSnapshot(xml, graph, t('dialog.reset.title'));
+  }, [applied, getModeler, saveSnapshot]);
 
   // Back to the blank canvas. The graph is dropped, not cleared: a reset would wipe the chat and the redo slot.
   const restoreEmpty = useCallback(
@@ -281,5 +300,5 @@ export function useSnapshots({
     updateMessages,
   ]);
 
-  return { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious };
+  return { snapshotCount, canRedo, saveSnapshot, saveBeforeReset, clearRedo, restorePrevious, redoPrevious };
 }

@@ -67,7 +67,7 @@ export function BpmnCanvas() {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isExportLossyOpen, setIsExportLossyOpen] = useState(false);
 
-  const { importBpmnFile, ensureModelerTarget, syncPlaceholders, setCanvasActions } = useBpmnModeler();
+  const { importBpmnFile, ensureModelerTarget, syncPlaceholders, saveBeforeReset, setCanvasActions } = useBpmnModeler();
   const propertiesPanelCollapsed = useAppStore(
     (state) => state.propertiesPanelCollapsed
   );
@@ -207,6 +207,7 @@ export function BpmnCanvas() {
     if (alsoDecisions) await import('@/features/dmn/dmnFiles').then((m) => m.deleteAllDecisions());
     if (modelerRef.current) {
       try {
+        await saveBeforeReset();
         clearDiagramStorage();
         useFormsStore.getState().reloadForms();
         forgetSavedDraft();
@@ -221,7 +222,7 @@ export function BpmnCanvas() {
         console.error('Failed to reset diagram:', err);
       }
     }
-  }, [ensureModelerTarget, forgetSavedDraft, modelerRef, updateZoomLevel]);
+  }, [ensureModelerTarget, forgetSavedDraft, modelerRef, saveBeforeReset, updateZoomLevel]);
 
   // The top bar runs these; the canvas keeps the modeler and the dialogs they open.
   useEffect(() => {

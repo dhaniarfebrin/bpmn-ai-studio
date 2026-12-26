@@ -132,6 +132,7 @@ export function useChatLogic() {
     setTargetChanger,
     setPlaceholderSyncer,
     setGraphPatcher,
+    setResetSaver,
   } = useBpmnModeler();
   const applied = useAppliedCanvas();
   const canvasSelection = useCanvasSelectionList();
@@ -189,7 +190,7 @@ export function useChatLogic() {
   );
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
-  const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
+  const { snapshotCount, canRedo, saveSnapshot, saveBeforeReset, clearRedo, restorePrevious, redoPrevious } =
     useSnapshots({
       getModeler,
       ensureModelerTarget,
@@ -200,6 +201,12 @@ export function useChatLogic() {
       notifyCompletion,
       setRenderError,
     });
+
+  // The canvas runs the reset; the restore points are kept here.
+  useEffect(() => {
+    setResetSaver(saveBeforeReset);
+    return () => setResetSaver(null);
+  }, [saveBeforeReset, setResetSaver]);
 
   // Reset clears the stored graph. Drop everything that described the old
   // session, but keep snapshots: restore must still work after a reset. A reset

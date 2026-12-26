@@ -96,7 +96,7 @@ export const en = {
   // reset dialog
   'dialog.reset.title': 'Reset Diagram',
   'dialog.reset.body':
-    'Are you sure you want to reset the canvas? All unsaved progress will be permanently lost, and the diagram will return to its default empty state.',
+    'The canvas goes back to empty. The chat, forms and requirements document of this diagram are deleted for good. Undo in the Assistant brings back the diagram only.',
   'dialog.reset.confirm': 'Reset Diagram',
   'dialog.reset.alsoDecisions': 'Also delete {n} decisions',
   'dialog.reset.alsoDecisions.one': 'Also delete 1 decision',

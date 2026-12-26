@@ -10,6 +10,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ### Fixed
 
+- **Undo after Reset diagram brings back the diagram you reset.** Before, it went back to the version before the last edit. The reset dialog now says what is deleted for good.
 - **A share link no longer touches your saved diagrams.** Opening a shared diagram does not read or write the workspace, and the share viewer now uses the browser language instead of the saved app language.
 
 ## [0.20.0] — 2026-11-11

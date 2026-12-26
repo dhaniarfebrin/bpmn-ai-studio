@@ -26,8 +26,8 @@ test('reset starts a clean session', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const chat = await storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]'));
   expect(chat).toHaveLength(2);
-  // Snapshots survive a reset on purpose; the new first diagram adds the empty canvas as one more.
-  await expect(restoreButton(page)).toHaveAttribute('aria-label', /3 saved/);
+  // Snapshots survive a reset on purpose; the reset adds the diagram it cleared, the new first diagram the empty canvas.
+  await expect(restoreButton(page)).toHaveAttribute('aria-label', /4 saved/);
 });
 
 test('restore after reset brings the diagram back', async ({ page }) => {
@@ -36,6 +36,8 @@ test('restore after reset brings the diagram back', async ({ page }) => {
   // A second import snapshots the first one.
   await page.setInputFiles('input[type=file]', FIXTURE);
   await expect(restoreButton(page)).toBeVisible();
+  // The state right before the reset comes back, not the one before the last edit.
+  await submit(page, 'Add Notify Legal');
   const count = await page.locator('.djs-element').count();
 
   await resetDiagram(page);
@@ -44,7 +46,7 @@ test('restore after reset brings the diagram back', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.djs-element')).toHaveCount(count);
 
-  await submit(page, 'Add Notify Legal');
+  await submit(page, "Add a 'Billing DB' data store");
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

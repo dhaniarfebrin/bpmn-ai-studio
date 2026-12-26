@@ -20,6 +20,8 @@ export type GraphPatcher = (patch: (graph: RichGraph) => RichGraph, label: strin
 // Reads manual canvas edits into the graph and gives new steps their placeholders. `adopt` also stores the edits
 // that need no placeholder (and works on a plain diagram), for a view that reads the graph, like the requirements document.
 export type PlaceholderSyncer = (options?: { adopt?: boolean }) => Promise<void>;
+// Leaves a restore point of the diagram on the canvas, before a reset clears it.
+export type ResetSaver = () => Promise<void>;
 // File actions of the canvas, run from the top bar. The canvas owns the modeler and the dialogs they open.
 export interface CanvasActions {
   openImport: () => void;
@@ -48,6 +50,8 @@ interface BpmnModelerContextType {
   syncPlaceholders: PlaceholderSyncer;
   setGraphPatcher: (patcher: GraphPatcher | null) => void;
   patchGraph: GraphPatcher;
+  setResetSaver: (saver: ResetSaver | null) => void;
+  saveBeforeReset: ResetSaver;
   setCanvasActions: (actions: CanvasActions | null) => void;
   canvasActions: CanvasActions;
   // True once the (lazy) canvas is mounted and has its modeler: what the top bar's controls need.
@@ -67,6 +71,7 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
   const targetChangerRef = useRef<TargetChanger | null>(null);
   const placeholderSyncerRef = useRef<PlaceholderSyncer | null>(null);
   const graphPatcherRef = useRef<GraphPatcher | null>(null);
+  const resetSaverRef = useRef<ResetSaver | null>(null);
   const canvasActionsRef = useRef<CanvasActions | null>(null);
 
   const getModeler = useCallback(() => modelerRef.current, []);
@@ -118,6 +123,14 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
     [],
   );
 
+  const setResetSaver = useCallback((saver: ResetSaver | null) => {
+    resetSaverRef.current = saver;
+  }, []);
+
+  const saveBeforeReset = useCallback<ResetSaver>(async () => {
+    await resetSaverRef.current?.();
+  }, []);
+
   const [canvasReady, setCanvasReady] = useState(false);
   const setCanvasActions = useCallback((actions: CanvasActions | null) => {
     canvasActionsRef.current = actions;
@@ -165,6 +178,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       syncPlaceholders,
       setGraphPatcher,
       patchGraph,
+      setResetSaver,
+      saveBeforeReset,
       setCanvasActions,
       canvasActions,
       canvasReady,
@@ -184,6 +199,8 @@ export const BpmnModelerProvider: FC<{ children: ReactNode }> = ({ children }) =
       syncPlaceholders,
       setGraphPatcher,
       patchGraph,
+      setResetSaver,
+      saveBeforeReset,
       setCanvasActions,
       canvasActions,
       canvasReady,
