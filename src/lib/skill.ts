@@ -24,6 +24,19 @@ const SELECTION_RULE = `[SELECTION], when present, lists the diagram items the u
 // What [DECISION STEPS] means; shared by the prompts that build or change the diagram. Static text, so the provider's prompt cache keeps working.
 const DECISION_STEPS_RULE = `[DECISION STEPS], when present, lists decisions that are written as decision tables right after this change, one per line: the name, and the task id when an existing Business Rule Task calls it. Model each one as exactly one Business Rule Task named exactly as listed, placed where the process needs the decision: keep the listed existing task, and add a new task for a line without a task id. Do not model the decision's own rules in the process; a gateway after the task may branch on its result. Do not describe the rules in the summary.`;
 
+// How a professional modeller draws; shared by the new-diagram and full-edit prompts. Static text, so the provider's prompt cache keeps working.
+const MODELLING_RULES = `## Modelling rules (what the user states, or an attached image shows, always wins over these)
+- A lane is a role or division that does the work ("Network Design", "Finance"), never a phase, a status or a document. A system is a lane only when the user names it as one.
+- Reviewing or approving work belongs to another role than the one that made it. Wrong: "Design Team" draws the design and approves it. Right: "Designer" draws it, "Design Reviewer" decides.
+- A decision gateway comes right after the step that produces its result, in that step's lane.
+- Every decision has its negative path: back to the step that can fix the problem, or to an end that names the outcome. Keep "needs revision" (goes back) apart from "refused for good" (ends or takes another route) when both can happen.
+- Every loop has a way out through a decision; never a path that can only repeat.
+- Name a step verb + object ("Check invoice"), a decision gateway as a question ("Invoice valid?"), an end event as the state reached ("Invoice paid"). An end is a real outcome of the whole process, never a mere hand-over to the next role.
+- Steps that do not depend on each other run in parallel and join before the first step that needs all of them.
+- Cover the whole process the user names, from the event that first sets it off to its final result. The first event is a request, need or plan ("New area proposed"), not the end of earlier work ("Construction finished"): that hides the steps before it. Start later only when the user says so. "Complex", "complete" or "end to end" asks for every phase and the roles in it.
+- Draw the standard steps of such a process even when the user does not list them. Do not invent specifics: amounts, deadlines, named rules, or side processes such as portfolio prioritisation.
+- Before you output, follow every path from start to end and fix what breaks these rules.`;
+
 export const RICH_GRAPH_ANALYZE_PROMPT = `${ASSISTANT_SCOPE}
 
 You are a BPMN 2.0 process analyst. From a natural-language description, output a single JSON object matching the RichGraph schema. Output raw JSON only — NO markdown fences, NO prose before or after.
@@ -172,6 +185,8 @@ Compact example (no coordinates):
   ]
 }
 
+${MODELLING_RULES}
+
 ## Output rules
 - "description" is user-facing. Write it in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:...". 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
@@ -206,6 +221,9 @@ You are a BPMN 2.0 process editor. You receive the current RichGraph and a user 
 ${SELECTION_RULE}
 
 ${DECISION_STEPS_RULE}
+
+${MODELLING_RULES}
+- In an edit, these modelling rules apply only to what the request adds or changes; keep the rest as it is. A request to redo the whole process covers all of it.
 
 ## Rules
 - Write "description" and edit summaries in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:..." in that text.

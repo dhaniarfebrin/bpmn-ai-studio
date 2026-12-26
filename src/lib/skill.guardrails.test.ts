@@ -72,6 +72,18 @@ describe('id rule', () => {
   });
 });
 
+describe('modelling rules', () => {
+  it('are in the new-diagram and full-edit prompts only, and an edit keeps what it was not asked to change', () => {
+    for (const prompt of [skill.RICH_GRAPH_ANALYZE_PROMPT, skill.RICH_GRAPH_EDIT_PROMPT]) {
+      expect(prompt).toContain('## Modelling rules');
+    }
+    for (const prompt of [skill.RICH_GRAPH_OPS_PROMPT, skill.RICH_GRAPH_REPAIR_PROMPT]) {
+      expect(prompt).not.toContain('## Modelling rules');
+    }
+    expect(skill.RICH_GRAPH_EDIT_PROMPT).toContain('apply only to what the request adds or changes');
+  });
+});
+
 describe('selection rule', () => {
   it('is named in the disclosure list', () => {
     expect(skill.ASSISTANT_SCOPE).toContain('QUESTION, SELECTION, SCREEN, FORMS)');
