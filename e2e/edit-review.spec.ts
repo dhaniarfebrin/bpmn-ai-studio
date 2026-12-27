@@ -92,7 +92,8 @@ test('applies a supported structural edit without a dialog', async ({ page }) =>
   await submit(page, "Add a service task named 'Notify Legal' after 'Manual check' and connect it.");
   await expect(page.getByText('BPMN diagram updated')).toBeVisible();
   await expect(page.getByTitle('Tokens used by the last request')).toHaveText('150 tok');
-  expect(apiCalls).toBe(1);
+  // The edit, then the follow-up for the step the mock leaves with two outgoing flows.
+  expect(apiCalls).toBe(2);
   await expect
     .poll(async () =>
       storedEval(page, (store) => {

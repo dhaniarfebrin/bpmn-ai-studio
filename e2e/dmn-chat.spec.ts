@@ -54,7 +54,7 @@ async function openRisk(page: Page) {
   await expect(composer(page)).toBeVisible();
 }
 
-test('a plain diagram prompt costs two small checks and one edit call, and no router call', async ({ page, request }) => {
+test('a plain diagram prompt costs two small checks, the edit and its follow-up, and no router call', async ({ page, request }) => {
   await openApp(page);
   await importCoverage(page);
   await count(request, true);
@@ -62,8 +62,9 @@ test('a plain diagram prompt costs two small checks and one edit call, and no ro
   await ask(page, 'Notify Legal after the first task');
 
   const seen = await count(request, true);
-  // The short prompt has no edit verb: it takes the small "is this request concrete?" check and the intent check first, then the one edit call.
-  expect(seen.counts).toEqual({ classify: 1, concrete: 1, ops: 1 });
+  // The short prompt has no edit verb: it takes the small "is this request concrete?" check and the intent check first, then the edit call.
+  // The mock gives the first task two outgoing flows, so the app sends one follow-up edit.
+  expect(seen.counts).toEqual({ classify: 1, concrete: 1, ops: 2 });
   expect(seen.sequence).not.toContain('route');
 });
 

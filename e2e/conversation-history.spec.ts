@@ -29,7 +29,8 @@ test('an explain answer reaches the next edit, so "add that" can refer to it', a
       }),
     )
     .toContain('Wait for PT1H');
-  expect(editBodies).toHaveLength(1);
+  // The edit, then the follow-up for the step the mock leaves with two outgoing flows.
+  expect(editBodies).toHaveLength(2);
   expect(editBodies[0]).toContain('User: Explain the timer.');
   expect(editBodies[0]).toContain('Assistant: The timer waits for PT1H');
 
