@@ -1,7 +1,18 @@
 {
   "name": "bpmn-ai-studio",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "description": "Chat-to-BPMN app that runs on your own computer, with Continue with ChatGPT.",
+  "keywords": [
+    "bpmn",
+    "bpmn-js",
+    "dmn",
+    "business-process",
+    "process-modeling",
+    "diagram",
+    "ai",
+    "chatgpt",
+    "self-hosted"
+  ],
   "author": "Dhaniar Febrin",
   "license": "MIT",
   "homepage": "https://github.com/dhaniarfebrin/bpmn-ai-studio#readme",

@@ -2,6 +2,12 @@
 
 What changed in each release of BPMN AI Studio. A release is what the `release` branch deploys to https://bpmn-ai-studio.pages.dev. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) (0.x while the app is in testing). How to cut a release: [DEPLOY.md](DEPLOY.md#releasing-a-version).
 
+## [0.21.1] — 2026-12-28
+
+### Changed
+
+- **The npm page explains the app with pictures.** A short quick start, what you can do, and search keywords. The app itself is unchanged.
+
 ## [0.21.0] — 2026-12-28
 
 ### Added
@@ -565,7 +571,8 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.20.0...v0.21.0
 [0.17.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.15.2...v0.16.0
