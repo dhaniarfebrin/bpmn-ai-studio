@@ -428,6 +428,20 @@ describe('advice, review and analysis prompts', () => {
     });
   });
 
+  it('passes the answer on while it is written, filtered, and nothing after an abort', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    const controller = new AbortController();
+    const onAnswerText = vi.fn();
+    vi.mocked(explainRichGraph).mockImplementation(async (_graph, _question, _model, opts) => {
+      opts?.onText?.('One bpmn:UserTask here\nFINDING: sta');
+      controller.abort();
+      opts?.onText?.('later text');
+      return 'An answer.';
+    });
+    await runModel({ ...context(controller), onAnswerText }, { prompt: 'cek proses ini', image: null, baseGraph: graph() });
+    expect(onAnswerText.mock.calls).toEqual([['One User Task here']]);
+  });
+
   it('answers instead of editing when the classifier throws', async () => {
     vi.mocked(determineIntent).mockRejectedValue(new Error('classifier down'));
     const outcome = await runModel(context(), { prompt: 'review diagram ini', image: null, baseGraph: graph() });

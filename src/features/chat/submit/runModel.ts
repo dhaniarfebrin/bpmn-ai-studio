@@ -70,6 +70,7 @@ import { resolveFormTargets } from './formTargets';
 import { looksLikeQuestion, needsIntentCheck } from './questionShape';
 import { parseFindings } from './findings';
 import { parseSuggestions } from './suggestions';
+import { visibleDraft } from './answerDraft';
 import type { ChatDecisions, ChatForms, ChatScreen, ModelOutcome, SubmitContext } from './types';
 
 function semanticErrors(graph: RichGraph) {
@@ -523,10 +524,16 @@ export async function runModel(
   args: Parameters<typeof runModelRaw>[1],
 ): Promise<ModelOutcome> {
   // Form labels are the user's text too: a label such as "Rich graph id" stays as written.
-  return scrubOutcome(await runModelRaw(ctx, args), args.baseGraph, [
-    ...formTexts(args.screen?.forms.forms ?? {}),
-    ...(args.decisions?.names ?? []),
-  ]);
+  const userTexts = [...formTexts(args.screen?.forms.forms ?? {}), ...(args.decisions?.names ?? [])];
+  const { onAnswerText } = ctx;
+  const keep = [...graphNames(args.baseGraph), ...userTexts];
+  const shown = onAnswerText && {
+    ...ctx,
+    onAnswerText: (text: string) => {
+      if (!ctx.signal.aborted) onAnswerText(visibleDraft(text, args.baseGraph, keep));
+    },
+  };
+  return scrubOutcome(await runModelRaw(shown ?? ctx, args), args.baseGraph, userTexts);
 }
 
 // A question with four picks and nothing changed: what to draw (`bare`) or what to change (`vague`).
@@ -793,6 +800,7 @@ async function runModelRaw(
     const reply = await explainRichGraph(baseGraph, prompt, ctx.model, {
       signal: ctx.signal,
       studioMessageId: ctx.studioMessageId,
+      onText: ctx.onAnswerText,
       history,
       selection,
       context: [screenContext(baseGraph, screen, selection, prompt, forms), await decisionsContext(decisions, prompt)]

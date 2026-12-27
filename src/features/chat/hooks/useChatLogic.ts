@@ -44,6 +44,7 @@ import { useTidyLayout } from './useTidyLayout';
 import { useTargetChange } from './useTargetChange';
 import { useGraphPatch } from './useGraphPatch';
 import { useElapsedProgress } from './useElapsedProgress';
+import { useAnswerDraft } from './useAnswerDraft';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
 import { useModelSelection } from './useModelSelection';
@@ -62,6 +63,7 @@ export function useChatLogic() {
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const { progress, start: startProgress, onProgress, holdStatus, releaseStatus } =
     useElapsedProgress();
+  const { draft, onAnswerText, clearDraft } = useAnswerDraft();
   const [completion, setCompletion] = useState<CompletionNotice | null>(null);
   const completionIdRef = useRef(0);
   const { confirmRequest, requestConfirmation, resolveConfirmation } = useConfirmation();
@@ -389,6 +391,7 @@ export function useChatLogic() {
         studioMessageId,
         model: modelToUse,
         onProgress,
+        onAnswerText,
         holdStatus,
         releaseStatus,
         requestConfirmation,
@@ -453,6 +456,8 @@ export function useChatLogic() {
       try {
         outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
       } finally {
+        // The draft goes in the same render that posts the final reply.
+        clearDraft();
         if (provider === 'studio') void refreshStudioQuota();
       }
       turn.route = routeOfOutcome(outcome);
@@ -693,6 +698,7 @@ export function useChatLogic() {
       lastFailedInput,
       progress,
       revealStatus,
+      draft,
       attachment,
       selection: selectedChips,
       contextHint,

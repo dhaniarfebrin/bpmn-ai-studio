@@ -205,7 +205,7 @@ export async function collectStream(
   messages: UIMessage[],
   systemPrompt: string,
   customModel?: string,
-  // `onText` gets the whole reply so far; the form draft reads it. BPMN callers pass none.
+  // `onText` gets the whole reply so far; the form draft and the chat answer read it. Other BPMN callers pass none.
   opts?: TransportOpts & { json?: boolean; onText?: (text: string) => void },
 ): Promise<{ text: string; finishReason?: FinishReason }> {
   let text = '';
@@ -630,7 +630,7 @@ export async function explainRichGraph(
   question: string,
   customModel?: string,
   // `context` holds the pre-built [SCREEN] and [FORMS] blocks; only the answer call reads them.
-  opts?: { signal?: AbortSignal; studioMessageId?: string; context?: string } & WithHistory,
+  opts?: { signal?: AbortSignal; studioMessageId?: string; context?: string; onText?: (text: string) => void } & WithHistory,
 ): Promise<string> {
   const context = opts?.context ? `\n\n${opts.context}` : '';
   const content = `[STATE]\n${stateFor(graph)}${historyFor(graph, opts?.history)}${selectionFor(graph, opts?.selection)}${context}\n\n[QUESTION]\n${question}`;

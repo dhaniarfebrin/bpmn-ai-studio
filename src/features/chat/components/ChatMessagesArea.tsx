@@ -16,6 +16,8 @@ interface ChatMessagesAreaProps {
   messages: ChatMessage[];
   isLoading: boolean;
   progress?: string | null;
+  /** The answer while it is written; shown in the loading row. */
+  draft?: string;
   /** The text of the step the diagram is being drawn at; set while a reveal plays. */
   revealStatus?: string | null;
   onSkipReveal?: () => void;
@@ -56,6 +58,7 @@ export function ChatMessagesArea({
   messages,
   isLoading,
   progress,
+  draft,
   revealStatus,
   onSkipReveal,
   messagesEndRef,
@@ -219,6 +222,12 @@ export function ChatMessagesArea({
 
         {isLoading && !revealStatus && (
           <AssistantRow>
+            {/* Outside the status line: a screen reader would be flooded by the growing text. */}
+            {draft && (
+              <div data-testid="answer-draft">
+                <ReplyMarkdown text={draft} />
+              </div>
+            )}
             <p role="status" className="flex items-center gap-2.5 pt-0.5 text-[13.5px] text-slate-900">
               <span className="flex h-5 w-5 flex-none items-center justify-center">
                 <span className="assistant-spin" aria-hidden="true" />

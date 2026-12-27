@@ -734,7 +734,7 @@ const server = http.createServer(async (req, res) => {
     const aboutForm = at >= 0 && /\bforms?\b/i.test(user.slice(at));
     // Only the request decides, not the [HISTORY] before it: a verbless edit follows earlier questions in the same chat.
     const asked = at >= 0 ? user.slice(at) : user;
-    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('mock-findings') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
+    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('mock-findings') || asked.includes('mock-answer-slow') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
@@ -780,6 +780,16 @@ const server = http.createServer(async (req, res) => {
         'Two problems.',
         'FINDING: manual | The check has no clear name | rename this to Verify request',
         'FINDING: send | The notice does not say who gets it | rename this to Notify applicant',
+      ].join('\n'));
+      return;
+    }
+    // `mock-answer-slow`: an answer that arrives in pieces, so a test sees it while it is written.
+    if (user.includes('mock-answer-slow')) {
+      await sendSlow(res, [
+        'The request is checked first.',
+        '',
+        'After the check the process waits for the timer, then sends a notice to the person who asked and closes the case. Nothing else happens before the end.',
+        'FINDING: manual | The check has no clear name | rename this to Verify request',
       ].join('\n'));
       return;
     }

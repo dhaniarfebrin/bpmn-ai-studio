@@ -22,6 +22,8 @@ export type SubmitContext = {
   studioMessageId: string;
   model: string;
   onProgress: (progress: { elements: number }) => void;
+  // The answer while it is written; `runModel` passes on only what is safe to show.
+  onAnswerText?: (text: string) => void;
   // Pins a status label over the elapsed timer until released.
   holdStatus: (text: string) => void;
   releaseStatus: () => void;

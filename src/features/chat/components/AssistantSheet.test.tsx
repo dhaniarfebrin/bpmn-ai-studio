@@ -63,6 +63,72 @@ describe('AssistantSheet', () => {
     expect(view.onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('follows the draft, stops once the user scrolls up, and resumes at the bottom or on a send', () => {
+    const scrollTo = vi.fn();
+    // The same array between renders, as the hook's state is while a draft grows.
+    const asked = [user];
+    const sheet = (props: Partial<React.ComponentProps<typeof AssistantSheet>>) => (
+      <AssistantSheet
+        open
+        forced={false}
+        narrow={false}
+        unread={false}
+        shortcutLabel="Ctrl+K"
+        messages={asked}
+        isLoading
+        showExamples={false}
+        onOpen={vi.fn()}
+        onClose={vi.fn()}
+        onAskAi={vi.fn()}
+        onPickOption={vi.fn()}
+        onPickExample={vi.fn()}
+        onTemplate={vi.fn()}
+        {...props}
+      >
+        <div />
+      </AssistantSheet>
+    );
+    const view = render(sheet({}));
+    const list = view.container.querySelector('.assistant-scroll') as HTMLElement;
+    let top = 600;
+    Object.defineProperties(list, {
+      scrollHeight: { get: () => 1000 },
+      clientHeight: { get: () => 400 },
+      scrollTop: { get: () => top },
+      scrollTo: { value: scrollTo },
+    });
+    const scroll = (next: number) => {
+      top = next;
+      fireEvent.scroll(list);
+    };
+    scroll(600);
+
+    view.rerender(sheet({ draft: 'One' }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 1000, behavior: 'instant' });
+    scrollTo.mockClear();
+    scroll(300);
+    view.rerender(sheet({ draft: 'One two' }));
+    view.rerender(sheet({ messages: [user, reply], isLoading: false }));
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    scroll(600);
+    view.rerender(sheet({ draft: 'One two three' }));
+    expect(scrollTo).toHaveBeenCalled();
+
+    scroll(300);
+    scrollTo.mockClear();
+    const askedAgain = [user, reply, user];
+    view.rerender(sheet({ messages: askedAgain }));
+    expect(scrollTo).toHaveBeenCalled();
+
+    // The next piece of text can come before the browser reports the scroll.
+    scroll(600);
+    scrollTo.mockClear();
+    top = 300;
+    view.rerender(sheet({ messages: askedAgain, draft: 'One two three four' }));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('cannot be minimized while forced open', () => {
     const view = renderSheet({ forced: true });
     expect(screen.queryByRole('button', { name: 'Collapse panel' })).toBeNull();

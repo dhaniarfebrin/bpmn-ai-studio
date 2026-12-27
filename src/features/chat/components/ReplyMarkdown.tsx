@@ -1,4 +1,4 @@
-import type { ComponentProps, ElementType } from 'react';
+import { memo, type ComponentProps, type ElementType } from 'react';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -87,8 +87,8 @@ const components: Components = {
   img: ({ alt }) => <>{alt}</>,
 };
 
-/** One reply of the Assistant, laid out from its Markdown. */
-export function ReplyMarkdown({ text }: { text: string }) {
+/** One reply of the Assistant, laid out from its Markdown. Memoised: a growing draft must not parse old replies again. */
+export const ReplyMarkdown = memo(function ReplyMarkdown({ text }: { text: string }) {
   return (
     <div className="assistant-reply break-words [&>*+*]:mt-1.5">
       <Markdown
@@ -100,4 +100,4 @@ export function ReplyMarkdown({ text }: { text: string }) {
       </Markdown>
     </div>
   );
-}
+});

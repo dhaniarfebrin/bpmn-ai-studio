@@ -21,6 +21,12 @@ const draw = (messages: ChatMessage[], extra: Partial<React.ComponentProps<typeo
 const change = (n: number) => ({ kind: 'added' as const, text: `Added step "S${n}"` });
 
 describe('ChatMessagesArea', () => {
+  it('shows the draft in the loading row, outside the status line', () => {
+    draw([], { isLoading: true, draft: 'The manager **approves**' });
+    expect(screen.getByText('approves').tagName).toBe('STRONG');
+    expect(screen.getByRole('status').textContent).not.toContain('manager');
+  });
+
   it('shows the greeting before any message', () => {
     draw([]);
     expect(screen.getByText(/BPMN AI Assistant/)).toBeTruthy();

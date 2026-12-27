@@ -119,6 +119,7 @@ export function ChatWindow({ onOpenConnect }: { onOpenConnect?: () => void } = {
         messages={state.messages}
         isLoading={state.isLoading}
         progress={state.progress}
+        draft={state.draft}
         revealStatus={state.revealStatus}
         onSkipReveal={actions.skipReveal}
         showExamples={showExamples && !state.isLoading}
