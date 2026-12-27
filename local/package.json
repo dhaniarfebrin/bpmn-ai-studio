@@ -1,6 +1,5 @@
 {
   "name": "bpmn-ai-studio",
-  "private": true,
   "version": "0.21.0",
   "description": "Chat-to-BPMN app that runs on your own computer, with Continue with ChatGPT.",
   "author": "Dhaniar Febrin",
