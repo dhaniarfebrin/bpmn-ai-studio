@@ -1,29 +1,50 @@
-# BPMN AI Studio (on your computer)
+# BPMN AI Studio
 
-Describe a process in plain words and get a BPMN diagram, forms, DMN decisions and a requirements
-document. This package runs the app on your own computer and lets you sign in with your ChatGPT
-Plus or Pro account, so no API key is needed. API keys still work.
+[![npm](https://img.shields.io/npm/v/bpmn-ai-studio.svg)](https://www.npmjs.com/package/bpmn-ai-studio)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/dhaniarfebrin/bpmn-ai-studio/blob/main/LICENSE)
 
-This project is not affiliated with, or endorsed by, OpenAI.
+**Describe a process in plain words and get a BPMN diagram, forms, DMN decisions and a requirements
+document.** It runs on your own computer. Sign in with your ChatGPT Plus or Pro account, or use an
+API key.
 
-## Install and run
+![A leave request process drawn from a chat message](https://raw.githubusercontent.com/dhaniarfebrin/bpmn-ai-studio/v0.21.0/docs/screenshots/diagram-en.png)
 
-Needs Node 22 or newer.
+[Full tutorial](https://github.com/dhaniarfebrin/bpmn-ai-studio#-your-first-diagram) · [Features](https://github.com/dhaniarfebrin/bpmn-ai-studio#-features) · [Report a bug](https://github.com/dhaniarfebrin/bpmn-ai-studio/issues)
 
-```bash
-npx bpmn-ai-studio
-```
+## Quick start
 
-or
+Needs [Node.js](https://nodejs.org) 22 or newer.
 
-```bash
-npm install -g bpmn-ai-studio
-bpmn-ai-studio
-```
+1. Start the app. It opens at http://127.0.0.1:4141; stop it with Ctrl+C.
 
-The app opens at http://127.0.0.1:4141. Stop it with Ctrl+C.
+   ```bash
+   npx bpmn-ai-studio
+   ```
 
-Options: `--no-open`, `--port <number>` (or `BPMN_STUDIO_PORT`), `--help`, `--version`.
+2. Choose **Continue with ChatGPT**, or paste an API key (OpenAI, Anthropic, Google Gemini, DeepSeek
+   or any OpenAI-compatible router).
+3. Describe your process, for example: *An employee files a leave request. The manager approves or
+   rejects it.*
+
+To install it for good: `npm install -g bpmn-ai-studio`, then run `bpmn-ai-studio`.
+
+## What you can do
+
+- **Draw and change by chatting.** Only what you asked for changes, and you can still edit by hand.
+- **Check the diagram.** Each problem gets a card with the step and the fix.
+- **Add forms and decision tables** to the steps that need them.
+- **Export** BPMN, PNG, PDF, a Word requirements document or a video.
+
+| Problems found, with fixes | Decision tables |
+|---|---|
+| ![Cards with problems and fixes](https://raw.githubusercontent.com/dhaniarfebrin/bpmn-ai-studio/v0.21.0/docs/screenshots/findings.png) | ![DMN decision table](https://raw.githubusercontent.com/dhaniarfebrin/bpmn-ai-studio/v0.21.0/docs/screenshots/decisions.png) |
+
+The chat answers in the screenshots are written by hand. A real model can make mistakes: check a
+diagram before you use it.
+
+## Options
+
+`--no-open`, `--port <number>` (or `BPMN_STUDIO_PORT`), `--help`, `--version`.
 
 Keep the same port: the browser keeps diagrams per address, so another port shows an empty app.
 
@@ -50,3 +71,7 @@ To use a different ChatGPT account: sign out, stop the app, delete that file, an
 - Remove: sign out in Settings, then `npm uninstall -g bpmn-ai-studio` and delete
   `~/.config/bpmn-ai-studio`. You can also disconnect the app in ChatGPT Settings. Diagrams are in
   your browser's storage for http://127.0.0.1:4141; back them up first if you want to keep them.
+
+## License
+
+MIT. This project is not affiliated with, or endorsed by, OpenAI.
