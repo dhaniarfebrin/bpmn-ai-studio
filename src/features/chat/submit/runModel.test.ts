@@ -988,6 +988,16 @@ describe('runModel outline of a large new diagram', () => {
     expect(vi.mocked(repairRichGraph).mock.calls[0]![1]).toEqual([expect.stringContaining('task_lost has no incoming sequence flow')]);
     expect((outcome as { graph: RichGraph }).graph.description).toBe('Process with Repaired');
 
+    // Two ways out of a step with no gateway: both would run.
+    vi.mocked(repairRichGraph).mockClear();
+    const split = graph();
+    split.elements.push({ id: 'end_no', type: 'bpmn:EndEvent', name: 'Refused' });
+    split.flows.push({ id: 'flow_3', from: split.flows.at(-1)!.from, to: 'end_no', kind: 'sequence', label: 'refused' });
+    vi.mocked(analyzeRichGraph).mockResolvedValue(split);
+    await draw(request);
+    expect(vi.mocked(repairRichGraph).mock.calls.map((call) => call[1])).toEqual([[expect.stringContaining('several outgoing sequence flows')]]);
+    vi.mocked(analyzeRichGraph).mockResolvedValue(cut);
+
     // A repair that cannot be drawn is dropped: the draft could be.
     const broken = graph('Broken');
     broken.elements[0] = { ...broken.elements[0]!, eventDefinition: 'link', linkName: 'BROKEN' };

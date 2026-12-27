@@ -11,6 +11,7 @@ import {
   isSequenceFlow,
   pickBranch,
   stepsNeverReached,
+  stepsSplitting,
   topLevelStarts,
 } from './graphTopology';
 import { richLeaveInput, TEMPLATE_IDS, templateInput } from './reqdoc/fixtures';
@@ -75,6 +76,15 @@ describe('graphTopology', () => {
       expect(indexGraph(stripped).seq.length).toBe(0);
       expect(stripped.flows.filter(isSequenceFlow).length).toBe(stripped.flows.length);
     }
+  });
+});
+
+describe('stepsSplitting', () => {
+  it('lists each step with several outgoing sequence flows once, and no gateway', () => {
+    const elements = ['bpmn:StartEvent', 'bpmn:UserTask', 'bpmn:ExclusiveGateway', 'bpmn:EndEvent'].map((type, i) => ({ id: `n${i}`, type, name: '' }));
+    const flows = [['n0', 'n1'], ['n1', 'n2'], ['n1', 'n3'], ['n2', 'n1'], ['n2', 'n3']].map(([from, to], i) => ({ id: `f${i}`, from, to, kind: 'sequence' }));
+    const message = { id: 'm', from: 'n0', to: 'n3', kind: 'message' };
+    expect(stepsSplitting({ elements, lanes: [], flows: [...flows, message] } as never)).toEqual(['n1']);
   });
 });
 

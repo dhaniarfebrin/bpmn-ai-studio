@@ -164,3 +164,9 @@ export function stepsNeverReached(graph: RichGraph): string[] {
     )
     .map((e) => e.id);
 }
+
+/** Activities and events with several outgoing sequence flows: BPMN runs all of them at once, with no gateway to say so. */
+export function stepsSplitting(graph: RichGraph): string[] {
+  const { outOf } = indexGraph(graph);
+  return graph.elements.filter((e) => !e.type.endsWith('Gateway') && outOf(e.id).length > 1).map((e) => e.id);
+}

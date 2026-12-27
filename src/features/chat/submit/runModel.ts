@@ -36,7 +36,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { servedBy } from '@/lib/servedBy';
 import { useAppStore } from '@/store/useAppStore';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
-import { stepsNeverReached } from '@/lib/graphTopology';
+import { stepsNeverReached, stepsSplitting } from '@/lib/graphTopology';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ResolvedSelection } from '@/lib/selectionContext';
@@ -91,7 +91,8 @@ function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph, 
 // One bounded repair pass when deterministic validation would block the
 // render. The error text is fed back verbatim; a second failure falls
 // through to the normal blocker so the user sees the real issue.
-// `newDraft` (a new diagram from text): a step the process never reaches is repaired too; validation allows it.
+// `newDraft` (a new diagram from text): a step the process never reaches, or that splits with no gateway, is
+// repaired too; validation allows both.
 async function repairIfInvalid(
   ctx: SubmitContext,
   graph: RichGraph,
@@ -99,18 +100,27 @@ async function repairIfInvalid(
   newDraft = false,
 ): Promise<RichGraph> {
   const errors = semanticErrors(graph).map((issue) => issue.message);
-  const unreached = (newDraft ? stepsNeverReached(normalizeRichGraph(graph).graph) : []).map(
-    (id) =>
-      `${id} has no incoming sequence flow, so the process never reaches it. Connect it from the step before it, through a parallel split when it runs alongside other steps.`,
-  );
-  if (errors.length === 0 && unreached.length === 0) return graph;
+  const draft = newDraft ? normalizeRichGraph(graph).graph : null;
+  const flaws = draft
+    ? [
+        ...stepsNeverReached(draft).map(
+          (id) =>
+            `${id} has no incoming sequence flow, so the process never reaches it. Connect it from the step before it, through a parallel split when it runs alongside other steps.`,
+        ),
+        ...stepsSplitting(draft).map(
+          (id) =>
+            `${id} has several outgoing sequence flows and no gateway, so all of them run at once. Give it one outgoing flow, to a gateway that takes over the others: an exclusive one named as a short question with a label on each outcome when only one applies, a parallel one when all do.`,
+        ),
+      ]
+    : [];
+  if (errors.length === 0 && flaws.length === 0) return graph;
   ctx.holdStatus(t('chat.progressRepair'));
   try {
-    const repaired = await repairRichGraph(graph, [...errors, ...unreached], prompt, ctx.model, {
+    const repaired = await repairRichGraph(graph, [...errors, ...flaws], prompt, ctx.model, {
       signal: ctx.signal,
       studioMessageId: ctx.studioMessageId,
     });
-    // The draft could be drawn: a repair of unreached steps must not turn it into one that cannot.
+    // The draft could be drawn: a repair of such steps must not turn it into one that cannot.
     return errors.length === 0 && semanticErrors(repaired).length > 0 ? graph : repaired;
   } catch (err) {
     if (ctx.signal.aborted) throw err;
