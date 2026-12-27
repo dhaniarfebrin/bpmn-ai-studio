@@ -141,3 +141,26 @@ export function pickBranch(ix: GraphIndex, gatewayId: string): string {
   }
   return best.id;
 }
+
+/**
+ * Activities and gateways with no incoming sequence flow although their own scope (the same subprocess, else the same
+ * pool) has a start event, so the process never reaches them. Event subprocesses, compensation handlers and the
+ * children of an ad-hoc subprocess start without one by design.
+ */
+export function stepsNeverReached(graph: RichGraph): string[] {
+  const ix = indexGraph(graph);
+  const targets = new Set(graph.flows.filter(isSequenceFlow).map((f) => f.to));
+  const scopeOf = (el: El) => el.subprocessId ?? ix.poolOf(el) ?? '';
+  const started = new Set(graph.elements.filter((e) => e.type === 'bpmn:StartEvent').map(scopeOf));
+  return graph.elements
+    .filter(
+      (e) =>
+        /(Task|SubProcess|Transaction|CallActivity|Gateway)$/.test(e.type) &&
+        !targets.has(e.id) &&
+        started.has(scopeOf(e)) &&
+        !e.triggeredByEvent &&
+        !e.isForCompensation &&
+        ix.els.get(e.subprocessId ?? '')?.type !== 'bpmn:AdHocSubProcess',
+    )
+    .map((e) => e.id);
+}

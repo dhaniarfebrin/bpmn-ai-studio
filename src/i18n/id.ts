@@ -189,6 +189,11 @@ export const id: Record<keyof typeof en, string> = {
   'interview.unplaced': 'Saya tidak bisa menempatkan itu. Jawab sekali lagi:',
   'interview.needsEmpty': 'Mode wawancara dimulai dari kanvas kosong. Reset diagram, atau jelaskan perubahan yang Anda inginkan.',
   'interview.stopped': 'Wawancara dihentikan. Jelaskan prosesnya dengan kata-kata Anda sendiri kapan pun Anda siap.',
+  // the outline of a large new diagram, shown before it is drawn
+  'outline.intro': 'Ini yang akan saya gambar. Gambar, lewati, atau tulis apa yang perlu diubah.',
+  'outline.ifNo': 'Jika tidak:',
+  'outline.draw': 'Gambar ini',
+  'outline.skip': 'Lewati, gambar sekarang',
 
   // empty state
   'empty.heading': 'Proses apa yang ingin Anda petakan?',
@@ -268,6 +273,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.imageTag': '[gambar: {name}]',
   'chat.progressElements': '{time} · {n} elemen',
   'chat.progressRepair': 'memperbaiki kesalahan alur...',
+  'chat.progressOutline': 'menyusun kerangka diagram...',
   'reveal.skip': 'Lewati',
   'reveal.drawing': 'Menggambar {name}…',
   'reveal.thePool': 'pool',

@@ -28,6 +28,7 @@ import {
   RICH_GRAPH_SUBJECT_PROMPT,
   RICH_GRAPH_CONCRETE_PROMPT,
   RICH_GRAPH_INTERVIEW_PROMPT,
+  RICH_GRAPH_OUTLINE_PROMPT,
   RICH_GRAPH_ROUTE_PROMPT,
   RICH_GRAPH_EXPLAIN_PROMPT,
   RICH_GRAPH_REPAIR_PROMPT,
@@ -487,6 +488,43 @@ export async function interviewQuestion(
       .filter((pick): pick is string => typeof pick === 'string' && pick.trim() !== '' && pick.length <= 80)
       .map((pick) => pick.trim());
     return { question, picks: picks.length >= 2 ? picks.slice(0, 3) : [] };
+  } catch {
+    return null;
+  }
+}
+
+export type Outline = { phases: string[]; decisions: { question: string; onNo: string }[] };
+
+/**
+ * The phases and decisions of a new diagram, shown to the user before it is drawn. Any failure, unreadable reply or
+ * fewer than 4 phases is null: the caller draws at once.
+ */
+export async function outlineNewDiagram(
+  prompt: string,
+  customModel?: string,
+  opts?: { signal?: AbortSignal; studioMessageId?: string },
+): Promise<Outline | null> {
+  try {
+    const { text } = await collectStream(
+      [{ role: 'user', content: prompt }],
+      RICH_GRAPH_OUTLINE_PROMPT,
+      customModel,
+      { ...opts, json: true },
+    );
+    const parsed = JSON.parse(extractJson(text)) as { phases?: unknown; decisions?: unknown };
+    // One line each: the outline is sent back to the model as a numbered list.
+    const line = (value: unknown, max: number): string => {
+      const out = typeof value === 'string' ? flat(value) : '';
+      return out.length <= max ? out : '';
+    };
+    const phases = (Array.isArray(parsed.phases) ? parsed.phases : []).map((phase) => line(phase, 120)).filter(Boolean);
+    if (phases.length < 4) return null;
+    const decisions = (Array.isArray(parsed.decisions) ? parsed.decisions : []).flatMap((item) => {
+      const { question, onNo } = (item ?? {}) as { question?: unknown; onNo?: unknown };
+      const decision = { question: line(question, 200), onNo: line(onNo, 200) };
+      return decision.question && decision.onNo ? [decision] : [];
+    });
+    return { phases: phases.slice(0, 10), decisions: decisions.slice(0, 5) };
   } catch {
     return null;
   }

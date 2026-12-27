@@ -42,11 +42,17 @@ function validInterview(value: unknown): value is NonNullable<ChatMessage['inter
   );
 }
 
+function validOutline(value: unknown): value is NonNullable<ChatMessage['outline']> {
+  if (typeof value !== 'object' || value === null) return false;
+  const { request, text } = value as Record<string, unknown>;
+  return typeof request === 'string' && request !== '' && typeof text === 'string' && text !== '';
+}
+
 const CHANGE_KINDS = ['added', 'removed', 'updated', 'renamed', 'other'];
 
 // Malformed extras are dropped; the message itself still loads.
 function withValidExtras(message: ChatMessage): ChatMessage {
-  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, interview, ...rest } = message;
+  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, interview, outline, ...rest } = message;
   const validChanges =
     Array.isArray(changes) &&
     changes.length > 0 &&
@@ -65,6 +71,7 @@ function withValidExtras(message: ChatMessage): ChatMessage {
     ...(message.role === 'assistant' && (openReqdoc === 'prd' || openReqdoc === 'srs') && { openReqdoc }),
     ...(message.role === 'assistant' && (route === 'form' || route === 'dmn') && { route }),
     ...(message.role === 'assistant' && validInterview(interview) && { interview }),
+    ...(message.role === 'assistant' && validOutline(outline) && { outline }),
     ...(message.role === 'assistant' && typeof openForm === 'string' && openForm !== '' && {
       openForm,
       ...(openFormReview === true && { openFormReview }),

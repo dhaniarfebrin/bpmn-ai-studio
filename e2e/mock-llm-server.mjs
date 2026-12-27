@@ -369,6 +369,7 @@ function seenFor(ns) {
 
 function kindOf(system) {
   if (system.includes('write one interview question')) return 'interview';
+  if (system.includes('outline a new BPMN diagram')) return 'outline';
   if (system.includes('narrative parts of a requirements document')) return 'reqdoc';
   if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
@@ -683,6 +684,11 @@ const server = http.createServer(async (req, res) => {
     const body = typeof reply === 'string' ? reply : JSON.stringify(reply);
     if (user.includes('mock-reqdoc-slow')) await sendSlow(res, body);
     else send(res, body);
+    return;
+  }
+  if (kind === 'outline') {
+    // No phases: the app draws at once, as before the outline existed.
+    send(res, JSON.stringify({ phases: [] }));
     return;
   }
   if (kind === 'interview') {

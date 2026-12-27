@@ -7,6 +7,7 @@ import {
   hasProcessSubject,
   interviewQuestion,
   isConcreteRequest,
+  outlineNewDiagram,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -35,6 +36,7 @@ import { recordDiagnostic } from '@/lib/diagnostics';
 import { servedBy } from '@/lib/servedBy';
 import { useAppStore } from '@/store/useAppStore';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
+import { stepsNeverReached } from '@/lib/graphTopology';
 import { classifyOpsFallback, describeOpsFallback, type OpsPhase } from '@/lib/opsFallback';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { ResolvedSelection } from '@/lib/selectionContext';
@@ -54,6 +56,7 @@ import {
   type InterviewNext,
   type InterviewSlot,
 } from '../interview';
+import { outlineText, outlineTurn } from '../outline';
 import {
   MAX_BATCHES,
   MAX_CHANGE_FORMS,
@@ -88,22 +91,27 @@ function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph, 
 // One bounded repair pass when deterministic validation would block the
 // render. The error text is fed back verbatim; a second failure falls
 // through to the normal blocker so the user sees the real issue.
+// `newDraft` (a new diagram from text): a step the process never reaches is repaired too; validation allows it.
 async function repairIfInvalid(
   ctx: SubmitContext,
   graph: RichGraph,
   prompt: string,
+  newDraft = false,
 ): Promise<RichGraph> {
-  const errors = semanticErrors(graph);
-  if (errors.length === 0) return graph;
+  const errors = semanticErrors(graph).map((issue) => issue.message);
+  const unreached = (newDraft ? stepsNeverReached(normalizeRichGraph(graph).graph) : []).map(
+    (id) =>
+      `${id} has no incoming sequence flow, so the process never reaches it. Connect it from the step before it, through a parallel split when it runs alongside other steps.`,
+  );
+  if (errors.length === 0 && unreached.length === 0) return graph;
   ctx.holdStatus(t('chat.progressRepair'));
   try {
-    return await repairRichGraph(
-      graph,
-      errors.map((issue) => issue.message),
-      prompt,
-      ctx.model,
-      { signal: ctx.signal, studioMessageId: ctx.studioMessageId },
-    );
+    const repaired = await repairRichGraph(graph, [...errors, ...unreached], prompt, ctx.model, {
+      signal: ctx.signal,
+      studioMessageId: ctx.studioMessageId,
+    });
+    // The draft could be drawn: a repair of unreached steps must not turn it into one that cannot.
+    return errors.length === 0 && semanticErrors(repaired).length > 0 ? graph : repaired;
   } catch (err) {
     if (ctx.signal.aborted) throw err;
     // Keep the original result; renderToModeler will show the errors.
@@ -502,6 +510,26 @@ async function interviewNext(
   return { kind: 'question', question, options, state: { slot: next, n: n + 1 } };
 }
 
+// A longer request already describes the process.
+const MAX_OUTLINE_WORDS = 60;
+
+// What a new diagram will hold, shown before it is drawn. Null: draw at once (nothing to outline, or the call failed).
+async function askOutline(ctx: SubmitContext, prompt: string): Promise<ModelOutcome | null> {
+  ctx.holdStatus(t('chat.progressOutline'));
+  try {
+    const outline = await outlineNewDiagram(prompt, ctx.model, { signal: ctx.signal, studioMessageId: ctx.studioMessageId });
+    if (!outline) return null;
+    return {
+      kind: 'clarify',
+      question: `${t('outline.intro')}\n\n${outlineText(outline, t('outline.ifNo'))}`,
+      options: [t('outline.draw'), t('outline.skip')],
+      outline: { request: prompt, text: outlineText(outline) },
+    };
+  } finally {
+    ctx.releaseStatus();
+  }
+}
+
 // A diagram with content: more than the lone start event a fresh canvas holds.
 const hasContent = (graph: RichGraph | null): graph is RichGraph =>
   graph !== null && (graph.elements.length > 1 || graph.elements.some((element) => element.type !== 'bpmn:StartEvent'));
@@ -562,11 +590,14 @@ async function runModelRaw(
       ? { kind: 'answer', text: next.text }
       : { kind: 'clarify', question: next.question, options: next.options, interview: next.state };
   }
-  // What the edit gets: the composed request of an interview answer, else what the user typed.
-  const editRequest = interview?.request ?? prompt;
+  // An answer to an outline on an empty canvas is drawn: like an interview answer, it skips the router, the intent
+  // check and the bare and vague gates.
+  const outlined = !baseGraph && !interview ? outlineTurn(chat, prompt) : null;
+  // What the edit gets: the composed request of an interview or outline answer, else what the user typed.
+  const editRequest = interview?.request ?? outlined ?? prompt;
   // No subject to draw: ask what, with picks, instead of guessing. A word list decides the plain cases with no model
   // call; a short prompt it does not catch ("bikinin yang bagus") takes one small subject check. The check fails open.
-  if (!interview && !baseGraph && !decisions?.workspaceOpen && forms === undefined) {
+  if (!interview && outlined === null && !baseGraph && !decisions?.workspaceOpen && forms === undefined) {
     // A question ("does it support DMN?") has no subject to draw by nature: it skips the check and keeps its own path.
     const noSubject = async () =>
       isShortPrompt(prompt) &&
@@ -621,7 +652,7 @@ async function runModelRaw(
   // The gate opened on field words alone (no "form" word): if the router then fails, the prompt may be about
   // a form, so the diagram is not edited on a guess. A prompt that names a form keeps the edit fallback.
   const formSignalOnly = signals.hit && !signals.formTerm && !shouldRoute({ ...gate, formSignal: false });
-  if (!interview && shouldRoute(gate)) {
+  if (!interview && outlined === null && shouldRoute(gate)) {
     try {
       const route = await routeModelRequest(
         prompt,
@@ -657,7 +688,7 @@ async function runModelRaw(
       // Router failure must not block the request.
     }
   }
-  if (!routed && !interview && formSignalOnly) {
+  if (!routed && !interview && outlined === null && formSignalOnly) {
     // Editing the diagram on a guess could change tasks the user meant to leave alone: ask instead.
     const hint = tasksOf().find((task) => task.id === selectedUserTasks[0]) ?? tasksOf().find((task) => stored[task.id]);
     recordDiagnostic('info', 'Form request not routed', prompt.slice(0, 80));
@@ -665,7 +696,7 @@ async function runModelRaw(
   }
   // On a diagram every prompt but a clear edit command is judged by the classifier first, so the word list does not
   // decide what the user may say; the edit call can still answer (`talk`) when the classifier says modify.
-  if (!routed && !interview && needsIntentCheck(prompt, baseGraph !== null)) {
+  if (!routed && !interview && outlined === null && needsIntentCheck(prompt, baseGraph !== null)) {
     try {
       intent = await determineIntent(prompt, baseGraph, ctx.model, {
         signal: ctx.signal,
@@ -753,6 +784,18 @@ async function runModelRaw(
   let frozen: string[] = [];
   let scope: EditScope | undefined;
   if (!baseGraph) {
+    // A larger request is outlined first, so the user can correct it before the draft.
+    if (
+      !interview &&
+      outlined === null &&
+      chain.length === 0 &&
+      !isShortPrompt(prompt) &&
+      prompt.trim().split(/\s+/).length <= MAX_OUTLINE_WORDS
+    ) {
+      const ask = await askOutline(ctx, prompt);
+      if (ctx.signal.aborted) return { kind: 'cancelled' };
+      if (ask) return ask;
+    }
     result = await analyzeRichGraph(editRequest, ctx.model, {
       signal: ctx.signal,
       studioMessageId: ctx.studioMessageId,
@@ -805,7 +848,7 @@ async function runModelRaw(
     }
   }
 
-  const repaired = await repairIfInvalid(ctx, result, editRequest);
+  const repaired = await repairIfInvalid(ctx, result, editRequest, !baseGraph);
   if (repaired !== result && baseGraph && scope) {
     // The repair reply is a full graph too: hold it to the same scope.
     const again = freezeOrSkip(baseGraph, repaired, scope);
@@ -851,6 +894,7 @@ async function runModelRaw(
     kind: 'graph',
     graph: result,
     ...(after && { interview: after }),
+    ...(outlined !== null && { request: outlined.split('\n\n[OUTLINE]\n')[0] }),
     ...(frozen.length > 0 && { frozen: frozen.length }),
     ...(chain.length > 0 && { chain }),
   };

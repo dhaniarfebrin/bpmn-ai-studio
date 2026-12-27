@@ -13,6 +13,7 @@ vi.mock('@/lib/llmTransport', () => ({
   explainRichGraph: vi.fn(),
   hasProcessSubject: vi.fn(async () => true),
   isConcreteRequest: vi.fn(async () => true),
+  outlineNewDiagram: vi.fn(), interviewQuestion: vi.fn(),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
   routeModelRequest: vi.fn(),
@@ -26,6 +27,7 @@ import {
   explainRichGraph,
   hasProcessSubject,
   isConcreteRequest,
+  outlineNewDiagram,
   proposeGraphOps,
   repairRichGraph,
   routeModelRequest,
@@ -882,5 +884,115 @@ describe('runModel decision lanes', () => {
       baseGraph: RichGraph.parse(draft),
     });
     expect(laneOfGate(outcome)).toBe('lane_planning');
+  });
+});
+
+describe('runModel outline of a large new diagram', () => {
+  const request = 'draw the whole ready for service process of a telco company until the home is connected';
+  const outline = { phases: ['Plan', 'Permit', 'Build', 'Test'], decisions: [{ question: 'Permit granted?', onNo: 'close' }] };
+  const asked: ChatMessage = { role: 'assistant', display: 'o', payload: 'o', outline: { request, text: '1. Plan' } };
+  const draw = (prompt: string, extra: Partial<Parameters<typeof runModel>[1]> = {}, controller?: AbortController) =>
+    runModel(context(controller), { prompt, image: null, baseGraph: null, ...extra });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(outlineNewDiagram).mockResolvedValue(outline);
+    vi.mocked(analyzeRichGraph).mockResolvedValue(graph());
+    vi.mocked(analyzeRichGraphFromImage).mockResolvedValue(graph());
+  });
+
+  it('asks with the outline and draws nothing', async () => {
+    const outcome = await draw(request);
+
+    expect(outcome).toMatchObject({
+      kind: 'clarify',
+      options: ['Draw this', 'Skip, draw now'],
+      outline: { request, text: '1. Plan\n2. Permit\n3. Build\n4. Test\n- Permit granted? If no: close' },
+    });
+    expect((outcome as { question: string }).question).toContain('Permit granted? If no: close');
+    expect(analyzeRichGraph).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Draw this', `${request}\n\n[OUTLINE]\n1. Plan`],
+    ['add a survey first', `${request}\n\n[OUTLINE]\n1. Plan\n\n[CHANGES]\nadd a survey first`],
+    ['Skip, draw now', request],
+  ])('draws once for "%s", past the router and the gates', async (prompt, sent) => {
+    const outcome = await draw(prompt, { chat: [asked] });
+
+    // Undo and the edit history name the request, not the pick.
+    expect(outcome).toMatchObject({ kind: 'graph', request });
+    expect(analyzeRichGraph).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(analyzeRichGraph).mock.calls[0]![0]).toBe(sent);
+    for (const call of [outlineNewDiagram, determineIntent, hasProcessSubject, routeModelRequest]) expect(call).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for a short prompt, over 60 words, an edit, an image or an interview', async () => {
+    await draw('draw a leave request process');
+    await draw(Array.from({ length: 61 }, () => 'step').join(' '));
+    vi.mocked(proposeGraphOps).mockResolvedValue({ needsFullGraph: true });
+    vi.mocked(editRichGraph).mockResolvedValue(graph('Approve'));
+    await draw('add an approval step after the review step and before the end of the process', { baseGraph: graph() });
+    await draw(request, { image: { dataUrl: 'data:image/png;base64,AA==', mediaType: 'image/png' } as never });
+    await draw('interview me');
+
+    expect(outlineNewDiagram).not.toHaveBeenCalled();
+  });
+
+  it('does not ask while an interview answer draws on the empty canvas', async () => {
+    const question: ChatMessage = { role: 'assistant', display: 'q', payload: 'q', interview: { slot: 'start', n: 2 } as never };
+    await draw('the customer sends an order through the web shop and then waits for a confirmation', { chat: [question] });
+
+    expect(analyzeRichGraph).toHaveBeenCalledTimes(1);
+    expect(outlineNewDiagram).not.toHaveBeenCalled();
+  });
+
+  it('does not ask before a diagram that also needs decisions', async () => {
+    vi.mocked(routeModelRequest).mockResolvedValue({ intent: 'modify', kind: 'both', decisions: [{ name: 'Discount' }] });
+
+    const outcome = await draw('draw the order approval process with a decision table that sets the customer discount');
+
+    expect(outcome).toMatchObject({ kind: 'graph', chain: [{ name: 'Discount' }] });
+    expect(outlineNewDiagram).not.toHaveBeenCalled();
+  });
+
+  it('draws when the outline call fails, and nothing when the user cancels it', async () => {
+    vi.mocked(outlineNewDiagram).mockResolvedValue(null);
+    expect((await draw(request)).kind).toBe('graph');
+
+    vi.mocked(analyzeRichGraph).mockClear();
+    const controller = new AbortController();
+    vi.mocked(outlineNewDiagram).mockImplementation(async () => {
+      controller.abort();
+      return null;
+    });
+    expect(await draw(request, {}, controller)).toEqual({ kind: 'cancelled' });
+    expect(analyzeRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('repairs a step the draft never reaches with one call, and a sound draft with none', async () => {
+    vi.mocked(outlineNewDiagram).mockResolvedValue(null);
+    await draw(request);
+    expect(repairRichGraph).not.toHaveBeenCalled();
+
+    const cut = graph();
+    cut.elements.push({ id: 'task_lost', type: 'bpmn:UserTask', name: 'Lost' });
+    cut.flows.push({ id: 'flow_3', from: 'task_lost', to: 'end', kind: 'sequence' });
+    vi.mocked(analyzeRichGraph).mockResolvedValue(cut);
+    vi.mocked(repairRichGraph).mockResolvedValue(graph('Repaired'));
+
+    const outcome = await draw(request);
+
+    expect(repairRichGraph).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(repairRichGraph).mock.calls[0]![1]).toEqual([expect.stringContaining('task_lost has no incoming sequence flow')]);
+    expect((outcome as { graph: RichGraph }).graph.description).toBe('Process with Repaired');
+
+    // A repair that cannot be drawn is dropped: the draft could be.
+    const broken = graph('Broken');
+    broken.elements[0] = { ...broken.elements[0]!, eventDefinition: 'link', linkName: 'BROKEN' };
+    vi.mocked(repairRichGraph).mockResolvedValue(broken);
+    const kept = await draw(request);
+    expect((kept as { graph: RichGraph }).graph.elements.map((element) => element.id)).toContain('task_lost');
   });
 });

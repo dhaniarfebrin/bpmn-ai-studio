@@ -166,6 +166,24 @@ describe('chat history storage', () => {
   });
 });
 
+describe('outline', () => {
+  it('keeps a valid outline on an assistant message, and drops a bad one or one on a user message', () => {
+    const outline = { request: 'draw RFS', text: '1. Plan' };
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', outline },
+        { role: 'assistant', display: 'b', payload: 'b', outline: { request: 'draw RFS' } },
+        { role: 'assistant', display: 'c', payload: 'c', outline: 'x' },
+        { role: 'user', display: 'd', payload: 'd', outline },
+      ]),
+    );
+    const [a, b, c, d] = loadChatMessages();
+    expect(a.outline).toEqual(outline);
+    for (const message of [b, c, d]) expect(message).not.toHaveProperty('outline');
+  });
+});
+
 describe('through the storage port', () => {
   afterEach(() => setStoragePort(null));
 

@@ -9,6 +9,7 @@ import type { RouteDecision } from '@/lib/routing/routeRequest';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { RichGraph } from '@/lib/richGraphSchema';
 import type { InterviewNext, InterviewState } from '../interview';
+import type { OutlineState } from '../outline';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
 import type { NotChanged } from './formBatches';
 
@@ -99,13 +100,15 @@ export type ModelOutcome =
   // `suggestions`: up to 3 changes the answer recommends; each is a button that sends it as a new request.
   | { kind: 'answer'; text: string; route?: StickyRoute; suggestions?: string[] }
   // The request is ambiguous: ask, change nothing. `interview`: the question of the interview mode (options may be empty).
-  | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute; interview?: InterviewState }
+  // `outline`: the outline of a new diagram, shown before it is drawn.
+  | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute; interview?: InterviewState; outline?: OutlineState }
   | { kind: 'image-declined' }
   | { kind: 'image'; graph: RichGraph }
   // frozen: how many out-of-scope items the freeze guard kept unchanged. chain: the decisions the request also needs
   // ("both"): once the diagram is stored, the caller writes them and links them to their Business Rule Tasks.
   // interview: an interview answer was applied; this is the question (or summary) that follows it.
-  | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[]; interview?: InterviewNext }
+  // request: an outline answer was drawn; the request it answers, which names the change instead of the pick.
+  | { kind: 'graph'; graph: RichGraph; frozen?: number; chain?: RouteDecision[]; interview?: InterviewNext; request?: string }
   // The model changed decisions; nothing is stored yet. `brtId`: the one Business Rule Task selected, which a new decision links to.
   // `steps`: the decisions the router named; each new one links to its Business Rule Task (by id, else by name).
   | { kind: 'decisions'; result: Extract<DmnChangeResult, { kind: 'applied' }>; brtId?: string; steps?: RouteDecision[] }

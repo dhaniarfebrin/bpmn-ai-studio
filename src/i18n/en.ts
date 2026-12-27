@@ -184,6 +184,11 @@ export const en = {
   'interview.unplaced': 'I could not place that. Answer once more:',
   'interview.needsEmpty': 'Interview mode starts on an empty canvas. Reset the diagram, or describe the change you want.',
   'interview.stopped': 'Interview stopped. Describe the process in your own words whenever you are ready.',
+  // the outline of a large new diagram, shown before it is drawn
+  'outline.intro': 'This is what I plan to draw. Draw it, skip the outline, or tell me what to change.',
+  'outline.ifNo': 'If no:',
+  'outline.draw': 'Draw this',
+  'outline.skip': 'Skip, draw now',
 
   // empty state
   'empty.heading': 'What process do you want to map?',
@@ -263,6 +268,7 @@ export const en = {
   'chat.imageTag': '[image: {name}]',
   'chat.progressElements': '{time} · {n} elements',
   'chat.progressRepair': 'fixing semantic errors...',
+  'chat.progressOutline': 'outlining the diagram...',
   'reveal.skip': 'Skip',
   'reveal.drawing': 'Drawing {name}…',
   'reveal.thePool': 'the pool',

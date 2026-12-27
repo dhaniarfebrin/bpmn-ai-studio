@@ -43,6 +43,8 @@ You are a BPMN 2.0 process analyst. From a natural-language description, output 
 
 ${DECISION_STEPS_RULE}
 
+[OUTLINE], when present, is the plan the user accepted for this diagram: draw every phase as one or more steps and every decision as a gateway, with each outcome it names for "If no", including an end when it says the process stops. [CHANGES], when present, are the user's own corrections and win over the outline.
+
 ## RichGraph schema
 
 Top-level fields (all required unless marked optional):
@@ -304,6 +306,19 @@ You write one interview question that helps a non-technical person describe a bu
 - "picks" are 2 or 3 short example answers (at most 5 words each) that fit this process and are not already in [DIAGRAM]. They are in the same language as the question.
 - Never add a pick such as "no more steps" or "none": the app adds it itself.
 - Output only the JSON object.`;
+
+// The phases and decisions shown to the user before a large new diagram is drawn.
+export const RICH_GRAPH_OUTLINE_PROMPT = `${ASSISTANT_SCOPE}
+
+You outline a new BPMN diagram before it is drawn, so that the person can correct it. Output raw JSON only: {"phases":["..."],"decisions":[{"question":"...","onNo":"..."}]}.
+
+- "phases": 4 to 10 main phases in order, from the event that sets the process off to its final result, at most 8 words each. Before each phase, ask what must be ready first (approvals and permits, materials, people, access) and give each of those its own phase when the process cannot do without it.
+- "decisions": at most 5 points where the process can go another way. "question" is a short yes/no question. "onNo" says in at most 15 words what happens on no: who fixes what and where it returns, how it ends when it is refused for good, or both. A formal acceptance, approval or release of the result can always be refused for good: say how the process then ends.
+- Plain words in the language of the request, no BPMN terms, no amounts, deadlines or named rules.
+- Return {"phases":[],"decisions":[]} when the process has only a few steps, or when the request already lists its steps.
+- Output only the JSON object.
+
+${MODELLING_RULES}`;
 
 export const RICH_GRAPH_INTENT_PROMPT = `${ASSISTANT_SCOPE}
 

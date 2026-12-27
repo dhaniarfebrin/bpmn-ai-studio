@@ -16,6 +16,7 @@ const PROMPTS = [
   skill.RICH_GRAPH_EXPLAIN_PROMPT,
   skill.RICH_GRAPH_REPAIR_PROMPT,
   skill.RICH_GRAPH_OPS_PROMPT,
+  skill.RICH_GRAPH_OUTLINE_PROMPT,
 ];
 
 // The e2e mock server routes a call by these substrings (e2e/mock-llm-server.mjs, kindOf).
@@ -26,6 +27,7 @@ const ROUTING = [
   'BPMN 2.0 process analyst',
   'small JSON edit plan',
   'BPMN 2.0 process editor',
+  'outline a new BPMN diagram',
 ];
 
 describe('ASSISTANT_SCOPE', () => {
@@ -347,5 +349,14 @@ describe('product facts match the app', () => {
     expect(facts).toContain('cannot create or change the document yet');
     expect(facts).toContain('not available from chat');
     expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
+  });
+});
+
+describe('outline', () => {
+  it('asks for phases and decisions under the modelling rules, and the draft must follow an accepted outline', () => {
+    expect(skill.RICH_GRAPH_OUTLINE_PROMPT).toContain('{"phases":["..."],"decisions":[{"question":"...","onNo":"..."}]}');
+    expect(skill.RICH_GRAPH_OUTLINE_PROMPT).toContain('## Modelling rules');
+    expect(skill.RICH_GRAPH_ANALYZE_PROMPT).toContain('[OUTLINE], when present');
+    expect(skill.RICH_GRAPH_ANALYZE_PROMPT).toContain('win over the outline');
   });
 });

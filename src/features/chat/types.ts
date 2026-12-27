@@ -1,6 +1,7 @@
 import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { InterviewState } from './interview';
+import type { OutlineState } from './outline';
 
 export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
 export type ChangeItem = { kind: ChangeKind; text: string };
@@ -31,6 +32,8 @@ export type ChatMessage = {
   route?: StickyRoute;
   // An assistant question of the interview mode: the next user turn answers it.
   interview?: InterviewState;
+  // An assistant outline of a diagram not drawn yet: the next user turn accepts, corrects or skips it.
+  outline?: OutlineState;
 };
 
 

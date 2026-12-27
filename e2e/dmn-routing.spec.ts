@@ -76,7 +76,7 @@ test('a router that says "bpmn" leaves the diagram path: the diagram is made, no
 
   await ask(page, 'A leave flow: if the score is below 600 reject, above 700 approve, between 600 and 700 review mock-bpmn');
 
-  expect((await count(request, true)).sequence).toEqual(['route', 'analyze']);
+  expect((await count(request, true)).sequence).toEqual(['route', 'outline', 'analyze']);
   expect(await stored(page)).toBe('');
   expect(await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).not.toBeNull();
 });

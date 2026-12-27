@@ -10,6 +10,7 @@ vi.mock('@/lib/llmTransport', () => ({
   explainRichGraph: vi.fn(),
   hasProcessSubject: vi.fn(async () => true),
   interviewQuestion: vi.fn(),
+  outlineNewDiagram: vi.fn(),
   isConcreteRequest: vi.fn(async () => true),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),

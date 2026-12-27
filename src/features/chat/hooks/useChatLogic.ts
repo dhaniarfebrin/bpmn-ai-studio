@@ -451,16 +451,18 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'clarify') {
-        const { question, options, interview } = outcome;
-        // An interview question may have no picks (nothing to click); its picks send only the pick, no earlier prompt.
+        const { question, options, interview, outline } = outcome;
+        // An interview question may have no picks (nothing to click). Its picks, and those of an outline, send only the
+        // pick, no earlier prompt.
         updateMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
             display: question,
             payload: options.length > 0 ? clarifyPayload(question, options) : question,
-            ...(options.length > 0 && { clarify: { prompt: interview ? '' : prompt, options } }),
+            ...(options.length > 0 && { clarify: { prompt: interview || outline ? '' : prompt, options } }),
             ...(interview && { interview }),
+            ...(outline && { outline }),
             ...(turn.route && { route: turn.route }),
           },
         ]);
@@ -537,7 +539,13 @@ export function useChatLogic() {
       replyGate.hold();
       const applyOutcome = await applyResult(
         ctx,
-        { prompt, baseGraph, result: outcome.graph, manualEditsSynced, skipReview: outcome.kind === 'graph' && outcome.interview !== undefined },
+        {
+          prompt: (outcome.kind === 'graph' && outcome.request) || prompt,
+          baseGraph,
+          result: outcome.graph,
+          manualEditsSynced,
+          skipReview: outcome.kind === 'graph' && outcome.interview !== undefined,
+        },
         sync,
       );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);

@@ -10,6 +10,7 @@ import {
   indexGraph,
   isSequenceFlow,
   pickBranch,
+  stepsNeverReached,
   topLevelStarts,
 } from './graphTopology';
 import { richLeaveInput, TEMPLATE_IDS, templateInput } from './reqdoc/fixtures';
@@ -74,5 +75,45 @@ describe('graphTopology', () => {
       expect(indexGraph(stripped).seq.length).toBe(0);
       expect(stripped.flows.filter(isSequenceFlow).length).toBe(stripped.flows.length);
     }
+  });
+});
+
+describe('stepsNeverReached', () => {
+  const el = (id: string, type: string, extra: object = {}) => ({ id, type, name: id, ...extra });
+  const lanes = [{ id: 'la', poolId: 'a' }, { id: 'lb', poolId: 'b' }];
+  const of = (elements: object[], flows: [string, string][] = []) =>
+    stepsNeverReached({
+      elements,
+      lanes,
+      flows: flows.map(([from, to], i) => ({ id: `f${i}`, from, to, kind: 'sequence' })),
+    } as never);
+
+  it('lists activities and gateways with no incoming flow in a scope that has a start', () => {
+    const elements = [el('s', 'bpmn:StartEvent'), el('a', 'bpmn:UserTask'), el('lost', 'bpmn:Task'), el('gw', 'bpmn:ParallelGateway'), el('e', 'bpmn:EndEvent')];
+    expect(of(elements, [['s', 'a'], ['lost', 'e']])).toEqual(['lost', 'gw']);
+  });
+
+  it('takes each pool as its own scope', () => {
+    const elements = [
+      el('s', 'bpmn:StartEvent', { laneId: 'la' }),
+      el('lost', 'bpmn:Task', { laneId: 'la' }),
+      el('other', 'bpmn:Task', { laneId: 'lb' }),
+    ];
+    expect(of(elements)).toEqual(['lost']);
+  });
+
+  it('leaves out event subprocesses, compensation handlers, ad-hoc children and scopes without a start', () => {
+    expect(
+      of([
+        el('s', 'bpmn:StartEvent'),
+        el('events', 'bpmn:SubProcess', { triggeredByEvent: true }),
+        el('undo', 'bpmn:ServiceTask', { isForCompensation: true }),
+        el('adhoc', 'bpmn:AdHocSubProcess'),
+        el('inner_start', 'bpmn:StartEvent', { subprocessId: 'adhoc' }),
+        el('any', 'bpmn:UserTask', { subprocessId: 'adhoc' }),
+        el('sub', 'bpmn:SubProcess'),
+        el('inner', 'bpmn:UserTask', { subprocessId: 'sub' }),
+      ], [['s', 'adhoc'], ['adhoc', 'sub']]),
+    ).toEqual([]);
   });
 });
