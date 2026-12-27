@@ -23,6 +23,7 @@ import type { FormChangeResult } from '@/lib/forms/formEditTransport';
 import type { EditTarget } from '@/lib/forms/formEditApply';
 import { screenBlock } from '@/lib/screenContext';
 import { withProcessPool } from '@/lib/richGraphBlackBox';
+import { decisionsInStepLane } from '@/lib/decisionCheck';
 import { normalizeRichGraph } from '@/lib/richGraphNormalize';
 import { applyGraphEditPlan } from '@/lib/richGraphOps';
 import { discardHeldEngineLossy, holdEngineLossy } from '@/lib/engineLossy';
@@ -831,6 +832,8 @@ async function runModelRaw(
   // Black boxes next to a process with no pool of its own: store that pool, as the ops path does,
   // so the canvas and the stored graph agree on it.
   result = withProcessPool(result);
+  // A new diagram only: an edit keeps the lane the user chose.
+  if (!baseGraph) result = decisionsInStepLane(result);
   // A new diagram takes the engine picked before it existed. A Camunda diagram then gets the
   // placeholders its empty required fields need, in the graph the edit is verified against.
   if (!baseGraph) result = adoptPendingTarget(result, useAppStore.getState().pendingTarget);

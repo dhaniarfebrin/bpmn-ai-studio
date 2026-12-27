@@ -1,6 +1,7 @@
 import type BpmnModeler from 'bpmn-js/lib/Modeler';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RichGraph } from '@/lib/richGraphSchema';
+import draft from '@/lib/fixtures/ftth-draft.json';
+import { RichGraph } from '@/lib/richGraphSchema';
 import { parseGraphEditPlan, type EditPlanOp } from '@/lib/richGraphOps';
 import { clearDiagnostics, getDiagnostics } from '@/lib/diagnostics';
 
@@ -859,5 +860,27 @@ describe('runModel forms and screen context', () => {
     vi.mocked(explainRichGraph).mockResolvedValue('See the Rich graph id.');
     const other = await runModel(context(), { prompt: 'list the fields', image: null, baseGraph: graph(), selection });
     expect(other).toEqual({ kind: 'answer', text: 'See the diagram id.' });
+  });
+});
+
+describe('runModel decision lanes', () => {
+  const laneOfGate = (outcome: Awaited<ReturnType<typeof runModel>>) =>
+    outcome.kind === 'graph' ? outcome.graph.elements.find((e) => e.id === 'gw_qa_pass')?.laneId : outcome.kind;
+
+  it('puts a decision of a new diagram in the lane of its step', async () => {
+    vi.mocked(analyzeRichGraph).mockResolvedValue(RichGraph.parse(draft));
+    const outcome = await runModel(context(), { prompt: draft.meta.originalPrompt, image: null, baseGraph: null });
+    expect(laneOfGate(outcome)).toBe('lane_qa');
+  });
+
+  it('keeps the lane on an edit', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    vi.mocked(editRichGraph).mockResolvedValue(RichGraph.parse(draft));
+    const outcome = await runModel(context(), {
+      prompt: 'add an approval step after the quality check',
+      image: null,
+      baseGraph: RichGraph.parse(draft),
+    });
+    expect(laneOfGate(outcome)).toBe('lane_planning');
   });
 });
