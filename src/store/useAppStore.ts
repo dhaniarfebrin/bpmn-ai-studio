@@ -10,6 +10,7 @@ import type { EngineIssue } from '@/lib/engineLint/engineLint';
 import type { UsageTotals } from '@/lib/usage';
 import { estimateCost } from '@/lib/modelPricing';
 import { getCloudConfig } from '@/lib/cloud/config';
+import { getChatgptStatus, isLocalBuild } from '@/lib/chatgpt/status';
 import { detectLocale, setCurrentLocale, t, type Locale } from '../i18n';
 import { storageMigrationFailures } from '../lib/storageMigrate';
 import { loadDmnTarget } from '../lib/dmn/dmnStorage';
@@ -28,6 +29,10 @@ const cloudOn = (): boolean => getCloudConfig() !== null;
 
 function computeConfigured(provider: ProviderId, apiKey: string, routerBaseUrl: string): boolean {
   if (provider === 'studio') return cloudOn();
+  if (provider === 'chatgpt') {
+    const { signedIn, planEnabled } = getChatgptStatus();
+    return isLocalBuild() && signedIn && planEnabled;
+  }
   if (provider === 'router') return !!(apiKey && routerBaseUrl);
   return !!apiKey;
 }
@@ -125,12 +130,21 @@ interface AppState {
   isConfigured: boolean;
   hasAcknowledgedPrivacy: boolean;
   acknowledgePrivacy: () => void;
+  /** The one-time "You're using your ChatGPT plan" line was dismissed. */
+  chatgptNoticeSeen: boolean;
+  acknowledgeChatgptNotice: () => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   propertiesPanelCollapsed: boolean;
   /** The Assistant sheet is minimized to its rail. Kept per browser, like the properties panel. */
   assistantSheetCollapsed: boolean;
   setAssistantSheetCollapsed: (collapsed: boolean) => void;
+  /** Width of the docked Assistant in px, chosen by dragging; null follows the responsive default. */
+  assistantWidth: number | null;
+  setAssistantWidth: (width: number | null) => void;
+  /** The Assistant is widened for reading, over the canvas. */
+  assistantReading: boolean;
+  setAssistantReading: (reading: boolean) => void;
   availableModels: ModelOption[];
   routerBaseUrl: string;
   routerModels: ModelOption[];
@@ -162,7 +176,10 @@ interface AppState {
   /** Field selected in the open form (stable field id, never an index), or null. Not persisted. */
   selectedFieldId: string | null;
   setSelectedFieldId: (fieldId: string | null) => void;
-  /** The model picked in the composer ('' = the provider's default), for the other features that call the model. Not persisted. */
+  /** The user's own pick ('' = none), kept while the current provider does not offer it. */
+  pickedModel: string;
+  setPickedModel: (model: string) => void;
+  /** The model the composer shows ('' = the provider's default), for the other features that call the model. Not persisted. */
   composerModel: string;
   setComposerModel: (model: string) => void;
   assistantBusy: boolean;
@@ -200,6 +217,8 @@ export const useAppStore = create<AppState>()(
       isConfigured: cloudOn(),
       hasAcknowledgedPrivacy: false,
       acknowledgePrivacy: () => set({ hasAcknowledgedPrivacy: true }),
+      chatgptNoticeSeen: false,
+      acknowledgeChatgptNotice: () => set({ chatgptNoticeSeen: true }),
       locale: detectLocale(),
       setLocale: (locale: Locale) => set({ locale }),
       propertiesPanelCollapsed: true,
@@ -210,6 +229,10 @@ export const useAppStore = create<AppState>()(
           // Below this width the two sheets would leave the canvas too small: one at a time.
           ...(!collapsed && isOneSheetViewport() ? { propertiesPanelCollapsed: true } : {}),
         })),
+      assistantWidth: null,
+      setAssistantWidth: (width: number | null) => set({ assistantWidth: width }),
+      assistantReading: false,
+      setAssistantReading: (reading: boolean) => set({ assistantReading: reading }),
       availableModels: [],
       routerBaseUrl: '',
       routerModels: [],
@@ -221,7 +244,7 @@ export const useAppStore = create<AppState>()(
       setApiKey: (key: string) =>
         set((state) => {
           // Removing the key with the cloud on falls back to Studio instead of leaving the chat dead.
-          const provider = !key && cloudOn() ? 'studio' : state.provider;
+          const provider = !key && cloudOn() && state.provider !== 'chatgpt' ? 'studio' : state.provider;
           return { apiKey: key, provider, isConfigured: computeConfigured(provider, key, state.routerBaseUrl) };
         }),
       setAvailableModels: (models: ModelOption[]) => set({ availableModels: models }),
@@ -253,6 +276,8 @@ export const useAppStore = create<AppState>()(
         ),
       selectedFieldId: null,
       setSelectedFieldId: (fieldId: string | null) => set({ selectedFieldId: fieldId }),
+      pickedModel: '',
+      setPickedModel: (model: string) => set({ pickedModel: model }),
       composerModel: '',
       setComposerModel: (model: string) => set((state) => (state.composerModel === model ? {} : { composerModel: model })),
       assistantBusy: false,
@@ -334,15 +359,23 @@ export const useAppStore = create<AppState>()(
       // A session-only key may be gone after a restart, so it cannot stay "configured".
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<AppState>) };
+        if (!Number.isFinite(merged.assistantWidth)) merged.assistantWidth = null;
         // Studio only exists in a cloud build; with the cloud on and no key it is the default AI.
         if (merged.provider === 'studio' && !cloudOn()) merged.provider = 'deepseek';
-        else if (cloudOn() && !merged.apiKey) merged.provider = 'studio';
+        else if (merged.provider === 'chatgpt' && !isLocalBuild()) {
+          merged.provider = cloudOn() && !merged.apiKey ? 'studio' : 'deepseek';
+          merged.availableModels = [];
+        } else if (cloudOn() && !merged.apiKey && merged.provider !== 'chatgpt') merged.provider = 'studio';
+        // The sign-in's own model list is fresher than the saved one.
+        if (merged.provider === 'chatgpt' && getChatgptStatus().models.length > 0) {
+          merged.availableModels = getChatgptStatus().models;
+        }
         // A saved list must not keep offering retired ids or non-chat models saved by an older filter.
         merged.availableModels = normalizeSavedModels(merged.provider, merged.availableModels);
         // Another tab may have saved false while this tab still holds a session key.
         const isConfigured =
-          merged.provider === 'studio'
-            ? cloudOn()
+          merged.provider === 'studio' || merged.provider === 'chatgpt'
+            ? computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl)
             : !!merged.apiKey &&
               (merged.isConfigured || computeConfigured(merged.provider, merged.apiKey, merged.routerBaseUrl));
         return { ...merged, isConfigured };

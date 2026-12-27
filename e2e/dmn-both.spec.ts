@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, openApp, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // "Both": a request for a process and the decisions behind it is two commits. The diagram is stored first, then the
 // decisions are written and linked to their Business Rule Tasks. When the second commit fails the diagram stays and
@@ -15,9 +16,9 @@ async function count(request: APIRequestContext, reset = false): Promise<{ seque
 
 const composer = (page: Page) => page.locator('.assistant-composer textarea');
 const stored = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string) : '';
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string).xml as string) : '';
   });
 
 async function ask(page: Page, text: string) {
@@ -28,7 +29,7 @@ async function ask(page: Page, text: string) {
 }
 
 async function chat(page: Page): Promise<{ role: string; display: string }[]> {
-  return page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]'));
+  return storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]'));
 }
 
 test('the process is stored, then its two decisions are written and linked by name', async ({ page, request }) => {

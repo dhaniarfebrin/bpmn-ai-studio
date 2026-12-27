@@ -1,6 +1,7 @@
 import { getStoragePort } from '@/lib/storagePort';
 import { isTabStale, scopedKey } from '@/lib/workspace';
 import { INTERVIEW_SLOTS, MAX_QUESTIONS } from './interview';
+import { MAX_FINDINGS, type Finding } from './submit/findings';
 import type { ChatMessage } from './types';
 
 export const CHAT_STORAGE_KEY = 'bpmn-studio.chat.v1';
@@ -42,11 +43,30 @@ function validInterview(value: unknown): value is NonNullable<ChatMessage['inter
   );
 }
 
+function validOutline(value: unknown): value is NonNullable<ChatMessage['outline']> {
+  if (typeof value !== 'object' || value === null) return false;
+  const { request, text } = value as Record<string, unknown>;
+  return typeof request === 'string' && request !== '' && typeof text === 'string' && text !== '';
+}
+
+function validFinding(value: unknown): value is Finding {
+  if (typeof value !== 'object' || value === null) return false;
+  const { elementId, name, problem, fix } = value as Record<string, unknown>;
+  return (
+    typeof problem === 'string' &&
+    typeof fix === 'string' &&
+    fix !== '' &&
+    (elementId === undefined || typeof elementId === 'string') &&
+    (name === undefined || typeof name === 'string')
+  );
+}
+
 const CHANGE_KINDS = ['added', 'removed', 'updated', 'renamed', 'other'];
 
 // Malformed extras are dropped; the message itself still loads.
 function withValidExtras(message: ChatMessage): ChatMessage {
-  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, interview, ...rest } = message;
+  const { changes, cancelled, selection, openDecision, openForm, openFormReview, openReqdoc, route, suggestions, findings, interview, outline, ...rest } = message;
+  const validFindings = Array.isArray(findings) ? findings.filter(validFinding).slice(0, MAX_FINDINGS) : [];
   const validChanges =
     Array.isArray(changes) &&
     changes.length > 0 &&
@@ -60,11 +80,13 @@ function withValidExtras(message: ChatMessage): ChatMessage {
   return {
     ...rest,
     ...(validChanges && { changes }),
+    ...(message.role === 'assistant' && validFindings.length > 0 && { findings: validFindings }),
     ...(cancelled === true && message.role === 'user' && { cancelled }),
     ...(message.role === 'assistant' && typeof openDecision === 'string' && openDecision !== '' && { openDecision }),
     ...(message.role === 'assistant' && (openReqdoc === 'prd' || openReqdoc === 'srs') && { openReqdoc }),
     ...(message.role === 'assistant' && (route === 'form' || route === 'dmn') && { route }),
     ...(message.role === 'assistant' && validInterview(interview) && { interview }),
+    ...(message.role === 'assistant' && validOutline(outline) && { outline }),
     ...(message.role === 'assistant' && typeof openForm === 'string' && openForm !== '' && {
       openForm,
       ...(openFormReview === true && { openFormReview }),

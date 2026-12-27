@@ -2,26 +2,31 @@ import { Ban, CornerDownRight, FileText, Table2 } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
 import { ChangeList } from './ChangeList';
+import { FindingCards } from './FindingCards';
+import { ReplyMarkdown } from './ReplyMarkdown';
 import { SparkIcon } from './SparkIcon';
 import { useDmnStore } from '@/features/dmn/dmnStore';
 import { openForm } from '@/features/forms/useFormsActions';
 import { openReqdocWith } from '@/features/reqdoc/reqdocStore';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
+import type { Finding } from '../submit/findings';
 
 interface ChatMessagesAreaProps {
   messages: ChatMessage[];
   isLoading: boolean;
   progress?: string | null;
+  /** The answer while it is written; shown in the loading row. */
+  draft?: string;
   /** The text of the step the diagram is being drawn at; set while a reveal plays. */
   revealStatus?: string | null;
   onSkipReveal?: () => void;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onPickOption?: (prompt: string, option: string) => void;
   onPickSuggestion?: (text: string) => void;
+  onShowStep?: (id: string) => boolean | Promise<boolean>;
+  onApplyFinding?: (finding: Finding) => void;
 }
-
-const BULLET = /^\s*(?:[-*•])\s+/;
 
 // "View table": the Decisions workspace on the decision the reply is about.
 function openDecision(id: string) {
@@ -32,46 +37,6 @@ function openDecision(id: string) {
   }
   useDmnStore.setState({ focusId: id });
   store.openWorkspace();
-}
-
-// `**bold**` lead-ins read as emphasis; everything else stays literal text.
-function inline(text: string) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-      <strong key={index} className="font-semibold">{part.slice(2, -2)}</strong>
-    ) : (
-      part
-    ),
-  );
-}
-
-// Plain reply text, with "- item" lines shown as a bulleted list.
-function ReplyText({ text }: { text: string }) {
-  const blocks: { bullets: boolean; lines: string[] }[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    const bullets = BULLET.test(line);
-    const last = blocks[blocks.length - 1];
-    if (last && last.bullets === bullets && bullets) last.lines.push(line.replace(BULLET, ''));
-    else blocks.push({ bullets, lines: [bullets ? line.replace(BULLET, '') : line] });
-  }
-  return (
-    <div className="break-words [&>*+*]:mt-1.5">
-      {blocks.map((block, index) =>
-        block.bullets ? (
-          <ul key={index} className="list-disc pl-[18px]">
-            {block.lines.map((line, lineIndex) => (
-              <li key={lineIndex} className="my-[3px]">
-                {inline(line)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p key={index}>{inline(block.lines[0])}</p>
-        ),
-      )}
-    </div>
-  );
 }
 
 function AssistantRow({ children }: { children: React.ReactNode }) {
@@ -93,13 +58,17 @@ export function ChatMessagesArea({
   messages,
   isLoading,
   progress,
+  draft,
   revealStatus,
   onSkipReveal,
   messagesEndRef,
   onPickOption,
   onPickSuggestion,
+  onShowStep,
+  onApplyFinding,
 }: ChatMessagesAreaProps) {
   const t = useT();
+  const latestFindings = messages.reduce((latest, message, index) => (message.findings ? index : latest), -1);
   return (
     <div className="assistant-scroll">
       <div className="flex flex-col gap-4 px-[18px] pb-5 pt-2">
@@ -147,7 +116,7 @@ export function ChatMessagesArea({
             return (
               <Fragment key={idx}>
                 <AssistantRow>
-                  {message.display.trim() && <ReplyText text={message.display} />}
+                  {message.display.trim() && <ReplyMarkdown text={message.display} />}
                   {message.changes && message.changes.length > 0 && <ChangeList changes={message.changes} />}
                   {message.openDecision && (
                     <button
@@ -201,6 +170,15 @@ export function ChatMessagesArea({
                     ))}
                   </div>
                 )}
+                {message.findings && message.findings.length > 0 && (
+                  <FindingCards
+                    findings={message.findings}
+                    latest={idx === latestFindings}
+                    isLoading={isLoading}
+                    onShow={onShowStep}
+                    onApply={onApplyFinding}
+                  />
+                )}
                 {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
                 {message.clarify && (
                   <div role="group" aria-label={t('chat.clarifyOptions')} className="-mt-3.5 flex flex-col gap-2">
@@ -244,6 +222,12 @@ export function ChatMessagesArea({
 
         {isLoading && !revealStatus && (
           <AssistantRow>
+            {/* Outside the status line: a screen reader would be flooded by the growing text. */}
+            {draft && (
+              <div data-testid="answer-draft">
+                <ReplyMarkdown text={draft} />
+              </div>
+            )}
             <p role="status" className="flex items-center gap-2.5 pt-0.5 text-[13.5px] text-slate-900">
               <span className="flex h-5 w-5 flex-none items-center justify-center">
                 <span className="assistant-spin" aria-hidden="true" />

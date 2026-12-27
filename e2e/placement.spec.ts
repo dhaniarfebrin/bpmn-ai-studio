@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { importCoverage, openApp, submit } from './helpers';
+import { storedEval } from './storage';
 
 type GraphShape = {
   elements: Array<{ id: string; type: string; name: string; loop?: { type: string } }>;
@@ -7,8 +8,8 @@ type GraphShape = {
 };
 
 const readGraph = (page: import('@playwright/test').Page) =>
-  page.evaluate(
-    () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph,
+  storedEval(page, 
+    (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph,
   ) as Promise<GraphShape>;
 
 const box = (page: import('@playwright/test').Page, id: string) =>
@@ -83,8 +84,8 @@ test('updates a loop marker in place', async ({ page }) => {
   expect(Math.abs(after.x - moved.x)).toBeLessThan(5);
   expect(Math.abs(after.y - moved.y)).toBeLessThan(5);
 
-  const diagnostics = await page.evaluate(() =>
-    localStorage.getItem('bpmn-studio.diagnostics.v1'),
+  const diagnostics = await storedEval(page, (store) =>
+    (store['bpmn-studio.diagnostics.v1'] ?? null),
   );
   expect(diagnostics ?? '').not.toContain('Incremental apply fallback');
 });
@@ -127,8 +128,8 @@ test('keeps a new boundary event on its host after its successor was moved', asy
   expect(cy).toBeGreaterThanOrEqual(host.y - 2);
   expect(cy).toBeLessThanOrEqual(host.y + host.height + 2);
 
-  const diagnostics = await page.evaluate(() =>
-    localStorage.getItem('bpmn-studio.diagnostics.v1'),
+  const diagnostics = await storedEval(page, (store) =>
+    (store['bpmn-studio.diagnostics.v1'] ?? null),
   );
   expect(diagnostics ?? '').not.toContain('Incremental apply fallback');
 });

@@ -9,7 +9,7 @@ export type DocLang = 'en' | 'id';
 /**
  * Requirement id kinds. The prefix is the printed id (`FR-03`): US user story, FR functional
  * requirement, BR business rule, DATA data item, UI screen, INT interface, EVT event or timing,
- * EXC exception, AC acceptance criterion, NFR non-functional requirement, Q open question.
+ * EXC exception, AC acceptance criterion, NFR non-functional requirement, RACI responsibility row, Q open question.
  */
 export const REQ_KINDS = [
   'US',
@@ -22,6 +22,7 @@ export const REQ_KINDS = [
   'EXC',
   'AC',
   'NFR',
+  'RACI',
   'Q',
 ] as const;
 export type ReqKind = (typeof REQ_KINDS)[number];
@@ -55,6 +56,7 @@ export const SECTION_IDS = [
   'traceability',
   'engine',
   'diagram',
+  'raci',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 

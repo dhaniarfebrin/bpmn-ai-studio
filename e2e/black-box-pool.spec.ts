@@ -1,30 +1,31 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 const storedPools = (page: Page) =>
-  page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return (graph.pools ?? []) as { id: string; name: string; blackBox?: boolean }[];
   });
 
 const storedLanePools = (page: Page) =>
-  page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return [...new Set((graph.lanes ?? []).map((lane: { poolId?: string }) => lane.poolId))];
   });
 
 const diagnostics = (page: Page) =>
-  page.evaluate(() => localStorage.getItem('bpmn-studio.diagnostics.v1') ?? '');
+  storedEval(page, (store) => store['bpmn-studio.diagnostics.v1'] ?? '');
 
 async function importNestedLanes(page: Page) {
   await openApp(page);
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(participants(page)).toHaveCount(1);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 }
 
@@ -91,7 +92,7 @@ test('an empty pool drawn on the canvas syncs and stays a black box through a ch
   await page.locator('.djs-popup [data-id="replace-with-collapsed-pool"]').click();
   await expect(participants(page)).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']))
     .toBe(true);
 
   const before = await chatLength(page);
@@ -129,7 +130,7 @@ test('a manual edit after adding a black box keeps the stored process pool', asy
   await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']))
     .toBe(true);
 
   const next = await chatLength(page);
@@ -156,7 +157,7 @@ test('a file of black boxes only imports and renders as stacked bands without a 
   const bands = page.locator('g.djs-shape[data-element-id="P1"], g.djs-shape[data-element-id="P2"]');
   await expect(bands).toHaveCount(2);
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 
   const pools = await storedPools(page);

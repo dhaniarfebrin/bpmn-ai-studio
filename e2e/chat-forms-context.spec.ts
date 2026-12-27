@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, openApp, send, waitAssistant } from './helpers';
 import { generate } from './ux-helpers';
+import { storedEval } from './storage';
 
 // The chat sees the stored forms: it lists the fields of the selected task, never shows the block tag, and a
 // request to change a form changes the form without touching the diagram.
@@ -14,8 +15,8 @@ async function mockCounts(page: Page) {
 }
 
 async function lastReply(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return String(chat[chat.length - 1]?.display ?? '');
   });
 }
@@ -69,7 +70,7 @@ test('a request to add a field changes the form and never the diagram', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.locator('.djs-element').count()).toBe(elements);
   await expect(task(page).locator('text').first()).toContainText('Work');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.forms.v1') || 'null').forms.task.fields.length)).toBe(6);
+  expect(await storedEval(page, (store) => JSON.parse(store['bpmn-studio.forms.v1'] || 'null').forms.task.fields.length)).toBe(6);
 });
 
 test('a casual "formnya" prompt with no task selected still reaches the router', async ({ page }) => {

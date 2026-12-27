@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { storedEval } from './storage';
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 // Docs-derived list (see the note in the file), not a live capture.
@@ -30,8 +31,11 @@ test('saving OpenAI settings defaults to gpt-6-luna and hides non-chat models', 
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();
@@ -76,8 +80,11 @@ test('saving a DeepSeek key that /models rejects does not store it', async ({ pa
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
 
@@ -86,7 +93,7 @@ test('saving a DeepSeek key that /models rejects does not store it', async ({ pa
   await dialog.getByRole('button', { name: 'Connect' }).click();
 
   await expect(dialog.getByText('The key was not saved.')).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-ai-storage') || '{}').state);
+  const stored = await storedEval(page, (store) => JSON.parse(store['bpmn-ai-storage'] || '{}').state);
   expect(stored.apiKey).toBe('');
   expect(stored.isConfigured).toBe(false);
 });

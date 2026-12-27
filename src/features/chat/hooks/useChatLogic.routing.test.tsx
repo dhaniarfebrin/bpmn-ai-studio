@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RichGraph } from '@/lib/richGraphSchema';
 
@@ -18,6 +18,7 @@ vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
     setLayoutTidier: () => {},
     setTargetChanger: () => {},
     setPlaceholderSyncer: () => {},
+    setResetSaver: () => {},
     setGraphPatcher: () => {},
   }),
 }));
@@ -134,6 +135,81 @@ describe('useChatLogic routing', () => {
     expect(result.current.state.messages[1].display).toBe('The manager approves it.');
     expect(result.current.state.error).toBeNull();
     expect(result.current.state.renderError).toBeNull();
+  });
+
+  describe('answer draft', () => {
+    // The answer call stays open until the test ends or fails it.
+    function openAnswer() {
+      vi.mocked(determineIntent).mockResolvedValue('talk');
+      const call: { end: (reply: string) => void; fail: (error: Error) => void } = { end: () => {}, fail: () => {} };
+      vi.mocked(explainRichGraph).mockImplementation(
+        (_graph, _question, _model, opts) =>
+          new Promise((resolve, reject) => {
+            call.end = resolve;
+            call.fail = reject;
+            opts?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+            opts?.onText?.('The manager approves it');
+          }),
+      );
+      return call;
+    }
+
+    async function start() {
+      const renders: { draft: string; messages: number }[] = [];
+      const hook = renderHook(() => {
+        const logic = useChatLogic();
+        renders.push({ draft: logic.state.draft, messages: logic.state.messages.length });
+        return logic;
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      act(() => hook.result.current.actions.setInput('Who approves the request?'));
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = hook.result.current.actions.onSubmit();
+      });
+      await waitFor(() => expect(hook.result.current.state.draft).toBe('The manager approves'));
+      expect(localStorage.getItem('bpmn-studio.chat.v1')).not.toContain('The manager');
+      return { ...hook, renders, pending };
+    }
+
+    it('shows the draft, then replaces it with the reply in one render', async () => {
+      const call = openAnswer();
+      const { result, renders, pending } = await start();
+      await act(async () => {
+        call.end('The manager approves it.');
+        await pending;
+      });
+      expect(result.current.state.draft).toBe('');
+      expect(result.current.state.messages.map((m) => m.display)).toEqual(['Who approves the request?', 'The manager approves it.']);
+      expect(renders.filter((render) => render.draft && render.messages > 1)).toEqual([]);
+    });
+
+    it('drops the draft on Stop and keeps only the cancelled question', async () => {
+      openAnswer();
+      const { result, pending } = await start();
+      await act(async () => {
+        result.current.actions.cancel();
+        await pending;
+      });
+      expect(result.current.state.draft).toBe('');
+      expect(result.current.state.messages).toMatchObject([{ role: 'user', cancelled: true }]);
+      expect(localStorage.getItem('bpmn-studio.chat.v1')).not.toContain('The manager');
+    });
+
+    it('drops the draft when the answer fails halfway', async () => {
+      const call = openAnswer();
+      const { result, pending } = await start();
+      await act(async () => {
+        call.fail(new Error('stream broke'));
+        await pending;
+      });
+      expect(result.current.state.draft).toBe('');
+      expect(result.current.state.messages.map((m) => m.role)).toEqual(['user']);
+      expect(result.current.state.error).not.toBeNull();
+      expect(localStorage.getItem('bpmn-studio.chat.v1')).not.toContain('The manager');
+    });
   });
 
   it('sends an edit prompt to editRichGraph once and skips the classifier', async () => {

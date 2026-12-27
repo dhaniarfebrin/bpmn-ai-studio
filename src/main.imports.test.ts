@@ -26,6 +26,8 @@ describe('entry imports', () => {
         './styles/notices.css',
         './startApp',
         './lib/route',
+        // Imports nothing: it only asks the local server for the sign-in state, before storage is read.
+        './lib/chatgpt/status',
       ].sort(),
     );
     expect(dynamic).toEqual(['./mountShared']);

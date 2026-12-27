@@ -3,7 +3,8 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FORCE_FULL_IMPORT_KEY, semanticMismatches } from '../src/lib/applyVerify';
 import { importBpmnXml } from '../src/lib/bpmnImport';
-import { FIXTURE, PARTICIPANT_MESSAGE_FIXTURE, chatLength, openApp, send, waitAssistant, exportAs } from './helpers';
+import { FIXTURE, PARTICIPANT_MESSAGE_FIXTURE, arrangeByHand, chatLength, openApp, send, waitAssistant, exportAs } from './helpers';
+import { storedEval } from './storage';
 
 interface Scenario {
   name: string;
@@ -72,11 +73,11 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   await page.setInputFiles('input[type=file]', scenario.fixture);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
   // A diagram never arranged by hand gets a fresh layout (a full import) on a structural edit.
   // Mark it arranged, as a manual move would, so these scenarios keep exercising the in-place patch.
-  await page.evaluate(() => localStorage.setItem('bpmn-studio.arranged.v1', '1'));
+  await arrangeByHand(page);
   for (const [index, prompt] of scenario.prompts.entries()) {
     // A full importXML recreates the SVG and drops this marker; an incremental patch keeps the node.
     if (index === scenario.prompts.length - 1) {
@@ -91,8 +92,15 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
     await send(page, prompt);
     // Structural changes ask for confirmation first.
     const apply = page.getByRole('dialog').getByRole('button', { name: 'Apply change' });
-    await Promise.race([apply.waitFor({ timeout: 20_000 }), waitAssistant(page, before)]).catch(() => {});
+    // The hand-moved shape makes a full import ask whether to keep its position.
+    const preserve = page.getByRole('dialog').getByRole('button', { name: 'Apply and preserve positions' });
+    await Promise.race([
+      apply.waitFor({ timeout: 20_000 }),
+      preserve.waitFor({ timeout: 20_000 }),
+      waitAssistant(page, before),
+    ]).catch(() => {});
     if (await apply.isVisible()) await apply.click();
+    await preserve.click({ timeout: 3_000 }).catch(() => {});
     await waitAssistant(page, before);
   }
   // Let the canvas finish applying the last graph before exporting.
@@ -103,8 +111,8 @@ async function run(page: Page, scenario: Scenario, forceFull: boolean) {
   ]);
   const file = await download.path();
   const xml = fs.readFileSync(file, 'utf8');
-  const diagnostics = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('bpmn-studio.diagnostics.v1') || '[]'),
+  const diagnostics = await storedEval(page, (store) =>
+    JSON.parse(store['bpmn-studio.diagnostics.v1'] || '[]'),
   );
   const markerSurvived = await page.evaluate(() => !!document.querySelector('[data-diff-marker="1"]'));
   return { xml, diagnostics: diagnostics as Fallback[], markerSurvived };

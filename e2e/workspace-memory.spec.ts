@@ -1,21 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { importCoverage, openApp } from './helpers';
+import { readKey } from './storage';
 
 // A refresh reopens the workspace the tab was in (Forms on the same task, the requirements document).
 // Run with `E2E_SERVER=dev bunx playwright test e2e/workspace-memory.spec.ts --workers=1`.
 
 const RICH_KEY = 'bpmn-studio.richGraph.v2';
 
-// `openApp` clears the diagram on every navigation, so put it back (a later init script runs after it) before reloading.
+// `openApp` clears the diagram on the first load only, so a plain reload keeps it.
 async function reloadKeepingDiagram(page: Page) {
-  const graph = await page.evaluate((key) => localStorage.getItem(key), RICH_KEY);
-  expect(graph).not.toBeNull();
-  await page.addInitScript(
-    ([key, value]) => {
-      localStorage.setItem(key, value);
-    },
-    [RICH_KEY, graph as string] as const
-  );
+  expect(await readKey(page, RICH_KEY)).not.toBeNull();
   await page.reload();
 }
 

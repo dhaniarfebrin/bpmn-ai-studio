@@ -191,6 +191,24 @@
 
 - Diagram "Insiden IT" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Laporkan masalah | Pengguna |  |  |  |
+| `RACI-02` [?] | Catat dan periksa tiket | Helpdesk |  |  |  |
+| `RACI-03` [?] | Perbaiki masalahnya | Teknisi |  |  |  |
+| `RACI-04` [?] | Selesaikan dengan langkah standar | Helpdesk |  |  |  |
+| `RACI-05` [?] | Beri tahu pengguna: sudah teratasi | Helpdesk |  |  |  |
+| `RACI-06` [?] | Tutup tiket | Helpdesk |  |  |  |
+
+- [?] "Laporkan masalah" belum punya Accountable (orang atau peran).
+- [?] "Catat dan periksa tiket" belum punya Accountable (orang atau peran).
+- [?] "Perbaiki masalahnya" belum punya Accountable (orang atau peran).
+- [?] "Selesaikan dengan langkah standar" belum punya Accountable (orang atau peran).
+- [?] "Beri tahu pengguna: sudah teratasi" belum punya Accountable (orang atau peran).
+- [?] "Tutup tiket" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

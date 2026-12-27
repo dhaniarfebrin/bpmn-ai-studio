@@ -369,6 +369,7 @@ function seenFor(ns) {
 
 function kindOf(system) {
   if (system.includes('write one interview question')) return 'interview';
+  if (system.includes('outline a new BPMN diagram')) return 'outline';
   if (system.includes('narrative parts of a requirements document')) return 'reqdoc';
   if (system.includes('You change the data-entry forms of User Tasks')) return 'formEdit';
   if (system.includes('You design the data-entry forms')) return 'forms';
@@ -685,6 +686,11 @@ const server = http.createServer(async (req, res) => {
     else send(res, body);
     return;
   }
+  if (kind === 'outline') {
+    // No phases: the app draws at once, as before the outline existed.
+    send(res, JSON.stringify({ phases: [] }));
+    return;
+  }
   if (kind === 'interview') {
     // Interview mode: a worded question for the [SLOT]. `mock-interview-fail` in the last answer: the call fails (the app keeps its fixed question).
     if (user.includes('mock-interview-fail')) {
@@ -728,7 +734,7 @@ const server = http.createServer(async (req, res) => {
     const aboutForm = at >= 0 && /\bforms?\b/i.test(user.slice(at));
     // Only the request decides, not the [HISTORY] before it: a verbless edit follows earlier questions in the same chat.
     const asked = at >= 0 ? user.slice(at) : user;
-    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
+    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('mock-findings') || asked.includes('mock-answer-slow') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
@@ -766,6 +772,25 @@ const server = http.createServer(async (req, res) => {
     // `mock-suggest`: an answer that recommends a change ends with a SUGGEST line, which the app turns into a button.
     if (user.includes('mock-suggest')) {
       send(res, 'A notice to Legal after the first task would help.\nSUGGEST: Notify Legal after the first task');
+      return;
+    }
+    // `mock-findings`: a check of the coverage fixture; each FINDING line becomes a card.
+    if (user.includes('mock-findings')) {
+      send(res, [
+        'Two problems.',
+        'FINDING: manual | The check has no clear name | rename this to Verify request',
+        'FINDING: send | The notice does not say who gets it | rename this to Notify applicant',
+      ].join('\n'));
+      return;
+    }
+    // `mock-answer-slow`: an answer that arrives in pieces, so a test sees it while it is written.
+    if (user.includes('mock-answer-slow')) {
+      await sendSlow(res, [
+        'The request is checked first.',
+        '',
+        'After the check the process waits for the timer, then sends a notice to the person who asked and closes the case. Nothing else happens before the end.',
+        'FINDING: manual | The check has no clear name | rename this to Verify request',
+      ].join('\n'));
       return;
     }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');

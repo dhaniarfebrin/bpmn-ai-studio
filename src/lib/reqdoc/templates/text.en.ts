@@ -29,6 +29,7 @@ export const TEXT_EN = {
   'section.traceability': 'Traceability matrix',
   'section.engine': 'Engine notes',
   'section.diagram': 'Diagram',
+  'section.raci': 'Responsibility matrix (RACI)',
 
   // Document titles
   'doc.title.prd': '{name}: product requirements',
@@ -65,6 +66,7 @@ export const TEXT_EN = {
   'kind.EXC': 'Exception',
   'kind.AC': 'Acceptance criterion',
   'kind.NFR': 'Non-functional requirement',
+  'kind.RACI': 'Responsibility row',
   'kind.Q': 'Open question',
 
   // Phrase patterns

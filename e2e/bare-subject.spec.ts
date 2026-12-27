@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { MOCK_BASE_URL, openApp, submit } from './helpers';
+import { storedEval } from './storage';
 
 const MOCK = MOCK_BASE_URL.replace(/\/v1$/, '');
 
@@ -10,7 +11,7 @@ async function counts(request: APIRequestContext, reset = false): Promise<Record
 
 const picks = (page: import('@playwright/test').Page) => page.getByRole('group', { name: 'Pick one to continue' });
 const storedGraph = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'));
+  storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null));
 
 test('a short first prompt that names no subject asks with four picks and draws nothing', async ({ page, request }) => {
   await openApp(page);

@@ -216,6 +216,24 @@
 
 - The diagram of "Customer complaint" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Log the complaint | Customer service |  |  |  |
+| `RACI-02` [?] | Solve it with the customer | Customer service |  |  |  |
+| `RACI-03` [?] | Investigate the complaint | Supervisor |  |  |  |
+| `RACI-04` [?] | Close the ticket | Customer service |  |  |  |
+| `RACI-05` [?] | Correct the problem | Operations |  |  |  |
+| `RACI-06` [?] | Tell the customer the outcome | Customer service |  |  |  |
+
+- [?] "Log the complaint" has no Accountable person or role.
+- [?] "Solve it with the customer" has no Accountable person or role.
+- [?] "Investigate the complaint" has no Accountable person or role.
+- [?] "Close the ticket" has no Accountable person or role.
+- [?] "Correct the problem" has no Accountable person or role.
+- [?] "Tell the customer the outcome" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

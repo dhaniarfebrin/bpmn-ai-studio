@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getProviderDisplayName } from '@/lib/providers';
-import { friendlyProviderError, isStudioLimit, StudioLimitError } from '@/lib/providerErrors';
+import { friendlyProviderError, isStudioLimit, StudioLimitError, ChatgptLimitError, isChatgptLimit } from '@/lib/providerErrors';
 import { newStudioMessageId } from '@/lib/studio/messageId';
 import { refreshStudioQuota } from '@/lib/studio/quota';
 import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
+import { showOnCanvas } from '@/features/bpmn/showOnCanvas';
 import { captureBefore, revealChanges, type RevealHandle } from '@/features/bpmn/reveal';
 import { useCanvasSelectionList, useSelectionActions } from '@/features/bpmn/useCanvasSelection';
 import { resolveSelection, selectionChips } from '@/lib/selectionContext';
@@ -27,6 +28,7 @@ import { interviewMessage } from '../interview';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { routeOfOutcome } from '../submit/routeOfOutcome';
+import { findingsPayload, type Finding } from '../submit/findings';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
@@ -42,6 +44,7 @@ import { useTidyLayout } from './useTidyLayout';
 import { useTargetChange } from './useTargetChange';
 import { useGraphPatch } from './useGraphPatch';
 import { useElapsedProgress } from './useElapsedProgress';
+import { useAnswerDraft } from './useAnswerDraft';
 import { useAppliedCanvas } from './useAppliedCanvas';
 import { useBootRender } from './useBootRender';
 import { useModelSelection } from './useModelSelection';
@@ -50,7 +53,8 @@ import { t } from '@/i18n';
 export function useChatLogic() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadChatMessages);
   const [input, setInput] = useState('');
-  const [selectedModel, setSelectedModel] = useState('');
+  const selectedModel = useAppStore((state) => state.pickedModel);
+  const setSelectedModel = useAppStore((state) => state.setPickedModel);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -60,6 +64,7 @@ export function useChatLogic() {
   const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
   const { progress, start: startProgress, onProgress, holdStatus, releaseStatus } =
     useElapsedProgress();
+  const { draft, onAnswerText, clearDraft } = useAnswerDraft();
   const [completion, setCompletion] = useState<CompletionNotice | null>(null);
   const completionIdRef = useRef(0);
   const { confirmRequest, requestConfirmation, resolveConfirmation } = useConfirmation();
@@ -132,6 +137,7 @@ export function useChatLogic() {
     setTargetChanger,
     setPlaceholderSyncer,
     setGraphPatcher,
+    setResetSaver,
   } = useBpmnModeler();
   const applied = useAppliedCanvas();
   const canvasSelection = useCanvasSelectionList();
@@ -189,7 +195,7 @@ export function useChatLogic() {
   );
   const setRichGraph = useAppStore((state) => state.setRichGraph);
 
-  const { snapshotCount, canRedo, saveSnapshot, clearRedo, restorePrevious, redoPrevious } =
+  const { snapshotCount, canRedo, saveSnapshot, saveBeforeReset, clearRedo, restorePrevious, redoPrevious } =
     useSnapshots({
       getModeler,
       ensureModelerTarget,
@@ -200,6 +206,12 @@ export function useChatLogic() {
       notifyCompletion,
       setRenderError,
     });
+
+  // The canvas runs the reset; the restore points are kept here.
+  useEffect(() => {
+    setResetSaver(saveBeforeReset);
+    return () => setResetSaver(null);
+  }, [saveBeforeReset, setResetSaver]);
 
   // Reset clears the stored graph. Drop everything that described the old
   // session, but keep snapshots: restore must still work after a reset. A reset
@@ -302,8 +314,9 @@ export function useChatLogic() {
   const onSubmitRef = useRef<typeof onSubmit | null>(null);
 
   // `text` sends a picked clarify option instead of the input box (no image). `decisionSteps` is the offer card's
-  // retry: those decisions are written, with no router call and no diagram edit.
-  const onSubmit = async (onFocusInput?: () => void, text?: string, decisionSteps?: RouteDecision[]) => {
+  // retry: those decisions are written, with no router call and no diagram edit. `stepId` (a finding's card) replaces
+  // the canvas selection for this request; null sends none.
+  const onSubmit = async (onFocusInput?: () => void, text?: string, decisionSteps?: RouteDecision[], stepId?: string | null) => {
     const image = text === undefined ? attachment : null;
     const prompt = (text ?? input).trim();
     // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
@@ -321,7 +334,8 @@ export function useChatLogic() {
     const dmnExplicit = image || !dmnWorkspaceOpen ? [] : dmnSelected;
     const dmnPicked = dmnExplicit.length > 0 || image || !openDecision ? dmnExplicit : [openDecision];
     const formPicked = image || !formsActive || !openFormTask ? null : { openTaskId: openFormTask.id, fieldIds: formSelection };
-    const picked = image || dmnWorkspaceOpen || formsActive ? [] : canvasSelection;
+    const ofStep = () => (richGraph?.elements ?? []).filter((element) => element.id === stepId);
+    const picked = image || dmnWorkspaceOpen || formsActive ? [] : stepId !== undefined ? ofStep() : canvasSelection;
     const pickedLabels =
       dmnExplicit.length > 0
         ? dmnChips(dmnExplicit).map((chip) => chip.label)
@@ -378,6 +392,7 @@ export function useChatLogic() {
         studioMessageId,
         model: modelToUse,
         onProgress,
+        onAnswerText,
         holdStatus,
         releaseStatus,
         requestConfirmation,
@@ -386,10 +401,17 @@ export function useChatLogic() {
         notify: (notice) => replyGate.run(() => notifyCompletion(notice)),
       };
       const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
-      const say = (text: string, suggestions?: string[]) =>
+      const say = (text: string, suggestions?: string[], findings?: Finding[]) =>
         updateMessages((prev) => [
           ...prev,
-          { role: 'assistant', display: text, payload: text, ...(turn.route && { route: turn.route }), ...(suggestions && { suggestions }) },
+          {
+            role: 'assistant',
+            display: text,
+            payload: findings ? findingsPayload(text, findings) : text,
+            ...(turn.route && { route: turn.route }),
+            ...(suggestions && { suggestions }),
+            ...(findings && { findings }),
+          },
         ]);
       const fail = (message: string) => {
         setRenderError(message);
@@ -435,6 +457,8 @@ export function useChatLogic() {
       try {
         outcome = await runModel(ctx, { prompt, image, baseGraph, chat: messages, selection, screen, decisions, decisionSteps, forms });
       } finally {
+        // The draft goes in the same render that posts the final reply.
+        clearDraft();
         if (provider === 'studio') void refreshStudioQuota();
       }
       turn.route = routeOfOutcome(outcome);
@@ -444,24 +468,28 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'clarify') {
-        const { question, options, interview } = outcome;
-        // An interview question may have no picks (nothing to click); its picks send only the pick, no earlier prompt.
+        const { question, options, interview, outline } = outcome;
+        // An interview question may have no picks (nothing to click). Its picks, and those of an outline, send only the
+        // pick, no earlier prompt.
         updateMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
             display: question,
             payload: options.length > 0 ? clarifyPayload(question, options) : question,
-            ...(options.length > 0 && { clarify: { prompt: interview ? '' : prompt, options } }),
+            ...(options.length > 0 && { clarify: { prompt: interview || outline ? '' : prompt, options } }),
             ...(interview && { interview }),
+            ...(outline && { outline }),
             ...(turn.route && { route: turn.route }),
           },
         ]);
         return;
       }
       if (outcome.kind === 'answer') {
-        say(outcome.text, outcome.suggestions);
-        notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
+        say(outcome.text, outcome.suggestions, outcome.findings);
+        const count = outcome.findings?.length;
+        const detail = outcome.text || (count ? t('chat.findings.count', { count }) : '');
+        notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail });
         return;
       }
       if (outcome.kind === 'decisions') {
@@ -530,7 +558,13 @@ export function useChatLogic() {
       replyGate.hold();
       const applyOutcome = await applyResult(
         ctx,
-        { prompt, baseGraph, result: outcome.graph, manualEditsSynced, skipReview: outcome.kind === 'graph' && outcome.interview !== undefined },
+        {
+          prompt: (outcome.kind === 'graph' && outcome.request) || prompt,
+          baseGraph,
+          result: outcome.graph,
+          manualEditsSynced,
+          skipReview: outcome.kind === 'graph' && outcome.interview !== undefined,
+        },
         sync,
       );
       if (applyOutcome.kind === 'failed') fail(applyOutcome.renderError);
@@ -587,7 +621,7 @@ export function useChatLogic() {
       }
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.
-        if (picked.length > 0) selectionActions.clear();
+        if (stepId === undefined && picked.length > 0) selectionActions.clear();
         // Linking a decision draws the canvas again, which wipes the marks the reveal put up: mark once more.
         if (chainRan && !revealRef.current && applyOutcome.changedIds?.length) {
           highlightRef.current?.();
@@ -608,7 +642,9 @@ export function useChatLogic() {
             ? new ModelFormatError(friendly, { cause: err })
             : isStudioLimit(err)
               ? new StudioLimitError(friendly, { cause: err })
-              : new Error(friendly),
+              : isChatgptLimit(err)
+                ? new ChatgptLimitError(friendly, { cause: err })
+                : new Error(friendly),
         );
         setLastFailedInput(prompt);
       }
@@ -640,6 +676,12 @@ export function useChatLogic() {
   // A suggestion is a request of its own: it takes the normal path, with no picked prompt.
   const pickSuggestion = (text: string, onFocusInput?: () => void) => onSubmit(onFocusInput, text);
 
+  // A card's fix is an edit request about that card's own step, whatever is selected on the canvas.
+  const applyFinding = (finding: Finding, onFocusInput?: () => void) =>
+    onSubmit(onFocusInput, finding.fix, undefined, finding.elementId ?? null);
+
+  const showStep = (id: string) => showOnCanvas(getModeler(), id);
+
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.
     abortRef.current?.abort();
@@ -657,6 +699,7 @@ export function useChatLogic() {
       lastFailedInput,
       progress,
       revealStatus,
+      draft,
       attachment,
       selection: selectedChips,
       contextHint,
@@ -686,6 +729,8 @@ export function useChatLogic() {
       onSubmit,
       pickOption,
     pickSuggestion,
+      applyFinding,
+      showStep,
       cancel,
       skipReveal,
       restorePrevious,

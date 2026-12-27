@@ -26,8 +26,9 @@ export default defineConfig({
       command: `bunx vite build --outDir dist-e2e/${port} --emptyOutDir && bunx vite preview --outDir dist-e2e/${port} --port ${port} --strictPort`,
       url: `http://localhost:${port}`,
       cwd: '../..',
-      // Empty values override .env.local: the shots show the plain editor, not the signed-out landing.
-      env: { VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0', VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
+      // Empty values override .env.local: the shots show the plain editor, not the signed-out landing. The local build
+      // adds "Continue with ChatGPT"; with no local server behind it the app counts as signed out, so no account shows.
+      env: { VITE_LOCAL_SERVER: '1', VITE_STORAGE_IDB: process.env.E2E_STORAGE_IDB ?? '0', VITE_API_URL: '', VITE_FIREBASE_API_KEY: '', VITE_FIREBASE_AUTH_DOMAIN: '', VITE_FIREBASE_PROJECT_ID: '' },
       reuseExistingServer: false,
       timeout: 120_000,
     },

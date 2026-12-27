@@ -10,13 +10,13 @@ import leaveRich from './leave-rich.json';
 
 /**
  * Inputs for tests and golden documents. `leave-rich.json` is the leave request with three forms,
- * one decision table, a timer boundary and an error boundary; the six chat templates are the bare
+ * one decision table, a timer boundary and an error boundary; the chat templates are the bare
  * diagrams. Timestamps are fixed so a snapshot never changes with the clock.
  */
 
 export const FIXED_TIME = '2026-11-02T09:30:00.000Z';
 
-/** Ids of the six chat templates. */
+/** Ids of the chat templates. */
 export const TEMPLATE_IDS = listTemplates('en').map((t) => t.id);
 
 /** A template diagram, no forms, no decisions, in the given language. */

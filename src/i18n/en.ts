@@ -96,7 +96,7 @@ export const en = {
   // reset dialog
   'dialog.reset.title': 'Reset Diagram',
   'dialog.reset.body':
-    'Are you sure you want to reset the canvas? All unsaved progress will be permanently lost, and the diagram will return to its default empty state.',
+    'The canvas goes back to empty. The chat, forms and requirements document of this diagram are deleted for good. Undo in the Assistant brings back the diagram only.',
   'dialog.reset.confirm': 'Reset Diagram',
   'dialog.reset.alsoDecisions': 'Also delete {n} decisions',
   'dialog.reset.alsoDecisions.one': 'Also delete 1 decision',
@@ -184,6 +184,11 @@ export const en = {
   'interview.unplaced': 'I could not place that. Answer once more:',
   'interview.needsEmpty': 'Interview mode starts on an empty canvas. Reset the diagram, or describe the change you want.',
   'interview.stopped': 'Interview stopped. Describe the process in your own words whenever you are ready.',
+  // the outline of a large new diagram, shown before it is drawn
+  'outline.intro': 'This is what I plan to draw. Draw it, skip the outline, or tell me what to change.',
+  'outline.ifNo': 'If no:',
+  'outline.draw': 'Draw this',
+  'outline.skip': 'Skip, draw now',
 
   // empty state
   'empty.heading': 'What process do you want to map?',
@@ -214,6 +219,9 @@ export const en = {
   'chat.assistant': 'Assistant',
   'chat.collapsePanel': 'Collapse panel',
   'chat.expandPanel': 'Expand assistant panel',
+  'chat.resizePanel': 'Resize Assistant panel',
+  'chat.readingOn': 'Widen for reading',
+  'chat.readingOff': 'Back to normal width',
   'chat.rail': 'Assistant shortcuts',
   'chat.askAi': 'Ask AI',
   'chat.askAiTitle': 'Ask AI ({key})',
@@ -260,6 +268,7 @@ export const en = {
   'chat.imageTag': '[image: {name}]',
   'chat.progressElements': '{time} · {n} elements',
   'chat.progressRepair': 'fixing semantic errors...',
+  'chat.progressOutline': 'outlining the diagram...',
   'reveal.skip': 'Skip',
   'reveal.drawing': 'Drawing {name}…',
   'reveal.thePool': 'the pool',
@@ -495,6 +504,12 @@ export const en = {
   'chat.templateTitle': 'Template loaded',
   'chat.templateLoaded':
     'Loaded the template "{title}". Edit it on the canvas, or describe a change in the prompt box.',
+  'chat.templateLoadedWithForms':
+    'Loaded the template "{title}" with sample forms (examples, not legal rules). Edit them under Forms, or describe a change in the prompt box.',
+  'chat.templateLoadedDecisionsKept':
+    'Loaded the template "{title}" with sample forms (examples, not legal rules). This diagram already had decisions: they were kept, and the sample decision was not added.',
+  'chat.templateLoadedWithSamples':
+    'Loaded the template "{title}" with sample forms and a sample decision (examples, not legal rules). Edit them under Forms and Decisions, or describe a change in the prompt box.',
   // trust and precision A-state: honest no-change outcome
   'chat.noChange': 'I could not find anything to change for that request. Try naming the step, lane or pool you mean.',
   // Task B: freeze guard note after a full-graph edit
@@ -502,6 +517,11 @@ export const en = {
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pick one to continue',
   'chat.suggestOptions': 'Apply a suggestion',
+  'chat.findings.count': '{count} finding(s)',
+  'chat.findings.show': 'Show on diagram',
+  'chat.findings.apply': 'Apply',
+  'chat.findings.applyAgain': 'Apply again',
+  'chat.findings.gone': 'This step is no longer in the diagram',
   'chat.bare.question': "What should the diagram be about? Pick one or type your own.",
   'chat.bare.option1': 'Leave request approval',
   'chat.bare.option2': 'Purchase approval',
@@ -1415,6 +1435,9 @@ export const en = {
   'reqdoc.notes.dropped.other': 'The notes of {n} deleted steps were removed.',
   'reqdoc.answer.label': 'Answer',
   'reqdoc.answer.placeholder': 'Type the answer; the question moves to answered',
+  'reqdoc.raci.placeholder': 'Type who, or leave empty',
+  'reqdoc.raci.csv': 'CSV',
+  'reqdoc.raci.csv.title': 'Download the responsibility matrix as CSV (.csv)',
   'reqdoc.nfr.label': 'Target',
   'reqdoc.nfr.placeholder': 'Type the target value',
   'reqdoc.ai': 'Write with AI',
@@ -1817,7 +1840,7 @@ export const en = {
   'landing.demo.tab.edit': 'Edit by chat',
   'landing.demo.tab.forms': 'Forms and decisions',
   'landing.demo.tab.doc': 'Requirements document',
-  'landing.templates.sub': 'Six common processes, ready to open and change by chatting.',
+  'landing.templates.sub': 'Ten common processes, ready to open and change by chatting.',
   'landing.audience.lay.headline': 'Read it. Fix it. Done.',
   'landing.audience.tech.headline': 'Full control when you want it.',
   'landing.final.title': 'Your first diagram is one sentence away.',
@@ -1896,4 +1919,42 @@ export const en = {
   'shared.network.body': 'Check your connection and reload the page.',
   'shared.unavailable.title': 'Sharing is not available here',
   'shared.unavailable.body': 'This copy of the app is not connected to a server.',
+  'onboarding.introLocal':
+    "This app runs on your laptop. Nothing is sent to the authors of this app.",
+  'onboarding.chatgptData':
+    "If you continue with ChatGPT, prompts and diagram content go from this laptop to OpenAI under your ChatGPT account. The sign-in is stored in a file on this laptop, not in the browser.",
+  'chatgpt.continue':
+    "Continue with ChatGPT",
+  'chatgpt.orApiKey':
+    "Or use an API key",
+  'chatgpt.signedIn':
+    "Signed in to ChatGPT as {email}",
+  'chatgpt.signedInNoEmail':
+    "Signed in to ChatGPT",
+  'chatgpt.manageUsage':
+    "Manage usage",
+  'chatgpt.signOut':
+    "Sign out",
+  'chatgpt.signOutNotRevoked':
+    "Signed out on this laptop, but OpenAI did not confirm it. Remove the access in ChatGPT Settings.",
+  'chatgpt.denied':
+    "Sign-in was cancelled. You can try again.",
+  'chatgpt.noplan':
+    "Signed in, but plan use is not allowed. Continue with ChatGPT again and allow it.",
+  'chatgpt.error':
+    "ChatGPT sign-in failed. Try again.",
+  'chatgpt.notice':
+    "You're using your ChatGPT plan",
+  'chatgpt.gotIt':
+    "Got it",
+  'chatgpt.using':
+    "Using ChatGPT plan",
+  'errors.chatgpt.limit':
+    "You reached your ChatGPT plan's usage limit. Check Manage usage or try again later.",
+  'errors.chatgpt.notEligible':
+    "Your ChatGPT plan is not eligible for use in other apps. Use an API key instead.",
+  'errors.chatgpt.planDisabled':
+    "Plan use is not allowed for this sign-in. Continue with ChatGPT again and allow it.",
+  'errors.chatgpt.signedOut':
+    "Your ChatGPT sign-in ended. Sign in again.",
 } as const;

@@ -156,7 +156,8 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole('button', { name: 'Collapse panel' }).click();
       await expect(page.getByTestId('assistant-panel')).toBeHidden();
       const toast = page.getByTestId('completion-toast');
-      await expect(toast).toBeVisible({ timeout: 30_000 });
+      // mock-slow waits 10 s in each of the three calls: the intent check, the edit and its follow-up.
+      await expect(toast).toBeVisible({ timeout: 45_000 });
       await expect(page.getByTestId('assistant-unread')).toBeVisible();
       await shot(page, 'minimized-reply');
       await toast.getByRole('button', { name: 'View in Assistant' }).click();
@@ -340,8 +341,11 @@ test.describe('composer footer in Indonesian', () => {
           version: 0,
         }),
       );
-      localStorage.removeItem('bpmn-studio.richGraph.v2');
-      localStorage.removeItem('bpmn-studio.chat.v1');
+      if (!sessionStorage.getItem('e2e-fresh')) {
+        sessionStorage.setItem('e2e-fresh', '1');
+        localStorage.removeItem('bpmn-studio.richGraph.v2');
+        localStorage.removeItem('bpmn-studio.chat.v1');
+      }
     }, MOCK_BASE_URL);
     await page.goto('/');
     const prompt = page.locator('textarea[placeholder^="Jelaskan"]');

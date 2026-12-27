@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, resetDiagram } from './helpers';
+import { storedEval } from './storage';
 
 const heading = (page: Page) => page.getByRole('heading', { name: 'Or start from a template' });
 
@@ -21,8 +22,11 @@ async function openWithoutKey(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'I understand' }).click();
@@ -54,8 +58,8 @@ test('without an API key, a template loads with its lanes and no model call', as
 
   await expect
     .poll(() =>
-      page.evaluate(
-        () => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null')?.graph.process.name,
+      storedEval(page, 
+        (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null')?.graph.process.name,
       ),
     )
     .toBe('Leave request');
@@ -90,7 +94,41 @@ test('a double click loads the template once', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]').length),
+      storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]').length),
     )
     .toBe(1);
+});
+
+test('without an API key, the procurement template brings sample forms and a decision', async ({ page }) => {
+  const modelCalls: string[] = [];
+  page.on('request', (request) => {
+    if (/\/(chat\/completions|models)(\?|$)/.test(request.url())) modelCalls.push(request.url());
+  });
+  await openWithoutKey(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The card name is the exact title followed by the summary, so no other card can match.
+  await page.getByRole('button', { name: /^Procurement of goods or services /, exact: false }).click();
+  await expect(page.locator('.djs-element[data-element-id="lane_proc"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('with sample forms and a sample decision').first()).toBeVisible();
+
+  // One form per user task, then the first form holds the sample fields.
+  await expect(page.getByTestId('forms-count')).toHaveText('6');
+  await page.getByTestId('forms-button').click();
+  await expect(page.getByTestId('form-workspace')).toBeVisible();
+  await expect(page.getByTestId('form-task-name')).toHaveText('Submit purchase request');
+  await expect(page.getByText('What do you need?').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('form-workspace')).toBeHidden();
+
+  // The decision table is stored and opens with its example rule.
+  await expect(page.getByTestId('decisions-count')).toHaveText('1');
+  await page.getByTestId('decisions-button').click();
+  await expect(page.getByTestId('dmn-workspace')).toBeVisible();
+  await expect(page.getByTestId('dmn-host')).toHaveAttribute('data-status', 'ready');
+  await page.getByTestId('dmn-view-decision').click();
+  await expect(page.locator('td.output-cell').first()).toContainText('"Unit head only"');
+  expect(modelCalls).toEqual([]);
 });

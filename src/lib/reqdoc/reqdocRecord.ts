@@ -54,6 +54,11 @@ export type StepNotes = Record<string, Partial<Record<NoteField, string>>>;
 /** Target value per non-functional checklist item, keyed by its source key (`nfr:performance`). */
 export type NfrValues = Record<string, string>;
 
+/** Who is Accountable, Consulted and Informed per task element id; free text, Responsible is the lane. */
+export type RaciRole = 'a' | 'c' | 'i';
+export type RaciFills = Record<string, Partial<Record<RaciRole, string>>>;
+export const RACI_ROLES: readonly RaciRole[] = ['a', 'c', 'i'];
+
 export interface ReqdocState {
   registry: IdRegistry;
   sections: Partial<Record<SectionId, StoredSection>>;
@@ -61,6 +66,7 @@ export interface ReqdocState {
   /** Absent while empty, so a record that never had notes reads and writes as before. */
   notes?: StepNotes;
   nfrValues?: NfrValues;
+  raci?: RaciFills;
 }
 
 export type ReqdocRead = {
@@ -77,7 +83,8 @@ export const isReqdocEmpty = (s: ReqdocState): boolean =>
   Object.keys(s.sections).length === 0 &&
   Object.keys(s.meta).length === 0 &&
   Object.keys(s.notes ?? {}).length === 0 &&
-  Object.keys(s.nfrValues ?? {}).length === 0;
+  Object.keys(s.nfrValues ?? {}).length === 0 &&
+  Object.keys(s.raci ?? {}).length === 0;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_REQDOC_TEXT_CHARS;
@@ -145,6 +152,22 @@ function nfrValuesOf(raw: unknown): NfrValues {
   return out;
 }
 
+function raciOf(raw: unknown): RaciFills {
+  const out: RaciFills = {};
+  if (!isObj(raw)) return out;
+  for (const [elementId, roles] of Object.entries(raw)) {
+    if (Object.keys(out).length >= MAX_REQDOC_NOTE_ELEMENTS) break;
+    if (!isObj(roles) || elementId.length > MAX_META_CHARS) continue;
+    const kept: Partial<Record<RaciRole, string>> = {};
+    for (const role of RACI_ROLES) {
+      const v = roles[role];
+      if (text(v) && v.trim()) kept[role] = v;
+    }
+    if (Object.keys(kept).length > 0) out[elementId] = kept;
+  }
+  return out;
+}
+
 /**
  * The members of a stored record or of a backup member, checked field by field. Unknown section ids,
  * malformed entries and over-long texts are dropped; the registry is read defensively. Never throws.
@@ -159,12 +182,14 @@ export function reqdocFromParts(raw: unknown): ReqdocState {
     }
   const notes = notesOf(raw.notes);
   const nfrValues = nfrValuesOf(raw.nfrValues);
+  const raci = raciOf(raw.raci);
   return {
     registry: parseRegistry(raw.registry),
     sections,
     meta: metaOf(raw.meta),
     ...(Object.keys(notes).length > 0 ? { notes } : {}),
     ...(Object.keys(nfrValues).length > 0 ? { nfrValues } : {}),
+    ...(Object.keys(raci).length > 0 ? { raci } : {}),
   };
 }
 
@@ -194,6 +219,7 @@ export function serializeReqdocRecord(state: ReqdocState, savedAt: string): stri
     ...(state.nfrValues && Object.keys(state.nfrValues).length > 0
       ? { nfrValues: state.nfrValues }
       : {}),
+    ...(state.raci && Object.keys(state.raci).length > 0 ? { raci: state.raci } : {}),
   });
 }
 

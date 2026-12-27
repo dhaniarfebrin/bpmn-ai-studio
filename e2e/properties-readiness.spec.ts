@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // Live engine readiness: the placeholder summary follows the canvas, not only the stored graph.
 
 type Stored = { target?: string; elements: { id: string; name: string }[] };
 
 const storedGraph = (page: Page): Promise<Stored> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 async function generate(page: Page) {
   await submit(page, 'Make a simple approval process');

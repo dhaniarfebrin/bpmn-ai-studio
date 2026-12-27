@@ -31,7 +31,9 @@ export function useAiKeyForm(onOpenChange: (open: boolean) => void) {
   const setRouterModels = useAppStore((state) => state.setRouterModels);
 
   const [apiKey, setApiKeyState] = useState('');
-  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(storedProvider === 'studio' ? 'deepseek' : storedProvider);
+  const [selectedProvider, setSelectedProvider] = useState<ProviderId>(
+    storedProvider === 'studio' || storedProvider === 'chatgpt' ? 'deepseek' : storedProvider,
+  );
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [unverifiedNotice, setUnverifiedNotice] = useState<string | null>(null);
@@ -146,7 +148,8 @@ export function useAiKeyForm(onOpenChange: (open: boolean) => void) {
       );
       // Do not persist a key that failed validation. Keeping the dialog open and
       // the previous configuration intact is safer for a non-technical user.
-      setAvailableModels([]);
+      // The ChatGPT list belongs to the sign-in, not to the key being tried.
+      if (storedProvider !== 'chatgpt') setAvailableModels([]);
     } finally {
       setIsFetching(false);
     }

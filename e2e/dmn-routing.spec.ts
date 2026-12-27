@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, exportAs, openApp, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // Which request goes where, seen from the model calls the mock counts: a plain diagram prompt takes the old path and
 // costs one call, a request about decisions goes through the router and writes a table, a router that answers "bpmn"
@@ -17,9 +18,9 @@ async function count(request: APIRequestContext, reset = false): Promise<{ count
 
 const composer = (page: Page) => page.locator('.assistant-composer textarea');
 const stored = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string) : '';
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string).xml as string) : '';
   });
 
 async function ask(page: Page, text: string) {
@@ -30,8 +31,8 @@ async function ask(page: Page, text: string) {
 }
 
 async function lastReply(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return String(chat[chat.length - 1]?.display ?? '');
   });
 }
@@ -57,7 +58,7 @@ test('a request for a decision table goes through the router and writes the tabl
   // The decisions are stored, the diagram is not touched, and the reply offers the table.
   await expect(page.getByTestId('chat-view-table')).toBeVisible();
   await expect(page.getByTestId('decisions-count')).toHaveText('1');
-  expect(await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).toBeNull();
+  expect(await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).toBeNull();
 });
 
 test('the same request in Indonesian takes the same path', async ({ page, request }) => {
@@ -75,9 +76,9 @@ test('a router that says "bpmn" leaves the diagram path: the diagram is made, no
 
   await ask(page, 'A leave flow: if the score is below 600 reject, above 700 approve, between 600 and 700 review mock-bpmn');
 
-  expect((await count(request, true)).sequence).toEqual(['route', 'analyze']);
+  expect((await count(request, true)).sequence).toEqual(['route', 'outline', 'analyze']);
   expect(await stored(page)).toBe('');
-  expect(await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).not.toBeNull();
+  expect(await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).not.toBeNull();
 });
 
 test('a router that answers garbage falls back to the diagram path and writes no decisions', async ({ page, request }) => {
@@ -90,7 +91,7 @@ test('a router that answers garbage falls back to the diagram path and writes no
   expect(seen.sequence).not.toContain('dmn');
   expect(await stored(page)).toBe('');
   // The old path still answers: the user gets a diagram, not an error.
-  expect(await page.evaluate(() => localStorage.getItem('bpmn-studio.richGraph.v2'))).not.toBeNull();
+  expect(await storedEval(page, (store) => (store['bpmn-studio.richGraph.v2'] ?? null))).not.toBeNull();
 });
 
 test('"does the app support DMN?" is answered from the product facts: it says it is available', async ({ page, request }) => {

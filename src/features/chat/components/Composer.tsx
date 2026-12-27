@@ -7,6 +7,7 @@ import type { Vision } from '@/lib/modelCatalog';
 import type { ImageAttachment } from '../imageAttachment';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useAppStore } from '@/store/useAppStore';
+import { CHATGPT_USAGE_URL } from '@/lib/chatgpt/status';
 import { useT } from '@/i18n';
 
 const MAX_PROMPT_HEIGHT = 128;
@@ -100,6 +101,10 @@ export function Composer({
   const hiddenChips = chips.slice(MAX_SELECTION_CHIPS);
   // A request, or the canvas toolbar's Tidy layout, holds the assistant: input, undo and redo wait.
   const assistantBusy = useAppStore((state) => state.assistantBusy);
+  // Only the local build can have this provider selected.
+  const usesChatgpt = useAppStore((state) => state.provider === 'chatgpt');
+  const chatgptNoticeSeen = useAppStore((state) => state.chatgptNoticeSeen);
+  const acknowledgeChatgptNotice = useAppStore((state) => state.acknowledgeChatgptNotice);
   const locked = isLoading || assistantBusy;
   const modelOptions = availableModels.map((model) => ({
     id: model.id,
@@ -354,6 +359,19 @@ export function Composer({
         {usageLabel && costLabel && <span aria-hidden="true">·</span>}
         {costLabel && <span title={t('chat.costTitle')}>{costLabel}</span>}
       </p>
+      {usesChatgpt && isConfigured && (
+        <p className="-mt-1.5 mb-2 flex flex-wrap items-center justify-center gap-x-2 text-[11.5px] text-slate-500">
+          <span>{t(chatgptNoticeSeen ? 'chatgpt.using' : 'chatgpt.notice')}</span>
+          <a href={CHATGPT_USAGE_URL} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 hover:text-indigo-800">
+            {t('chatgpt.manageUsage')}
+          </a>
+          {!chatgptNoticeSeen && (
+            <button type="button" onClick={acknowledgeChatgptNotice} className="font-medium text-indigo-600 hover:text-indigo-800">
+              {t('chatgpt.gotIt')}
+            </button>
+          )}
+        </p>
+      )}
       {modelListFallback && isConfigured && (
         <p className="-mt-1 px-4 pb-2 text-[11px] leading-4 text-amber-700">{t('chat.modelListFallback')}</p>
       )}

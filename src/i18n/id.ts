@@ -100,7 +100,7 @@ export const id: Record<keyof typeof en, string> = {
   // reset dialog
   'dialog.reset.title': 'Kosongkan Diagram',
   'dialog.reset.body':
-    'Yakin ingin mengosongkan kanvas? Semua pekerjaan yang belum disimpan akan hilang permanen, dan diagram kembali kosong.',
+    'Kanvas kembali kosong. Chat, form, dan dokumen kebutuhan diagram ini dihapus permanen. Tombol Batalkan perubahan AI di Asisten hanya mengembalikan diagramnya.',
   'dialog.reset.confirm': 'Kosongkan Diagram',
   'dialog.reset.alsoDecisions': 'Hapus juga {n} keputusan',
   'dialog.reset.alsoDecisions.one': 'Hapus juga 1 keputusan',
@@ -189,6 +189,11 @@ export const id: Record<keyof typeof en, string> = {
   'interview.unplaced': 'Saya tidak bisa menempatkan itu. Jawab sekali lagi:',
   'interview.needsEmpty': 'Mode wawancara dimulai dari kanvas kosong. Reset diagram, atau jelaskan perubahan yang Anda inginkan.',
   'interview.stopped': 'Wawancara dihentikan. Jelaskan prosesnya dengan kata-kata Anda sendiri kapan pun Anda siap.',
+  // the outline of a large new diagram, shown before it is drawn
+  'outline.intro': 'Ini yang akan saya gambar. Gambar, lewati, atau tulis apa yang perlu diubah.',
+  'outline.ifNo': 'Jika tidak:',
+  'outline.draw': 'Gambar ini',
+  'outline.skip': 'Lewati, gambar sekarang',
 
   // empty state
   'empty.heading': 'Proses apa yang ingin Anda petakan?',
@@ -219,6 +224,9 @@ export const id: Record<keyof typeof en, string> = {
   'chat.assistant': 'Asisten',
   'chat.collapsePanel': 'Ciutkan panel',
   'chat.expandPanel': 'Buka panel asisten',
+  'chat.resizePanel': 'Ubah lebar panel asisten',
+  'chat.readingOn': 'Lebarkan untuk membaca',
+  'chat.readingOff': 'Kembali ke lebar normal',
   'chat.rail': 'Pintasan asisten',
   'chat.askAi': 'Tanya AI',
   'chat.askAiTitle': 'Tanya AI ({key})',
@@ -265,6 +273,7 @@ export const id: Record<keyof typeof en, string> = {
   'chat.imageTag': '[gambar: {name}]',
   'chat.progressElements': '{time} · {n} elemen',
   'chat.progressRepair': 'memperbaiki kesalahan alur...',
+  'chat.progressOutline': 'menyusun kerangka diagram...',
   'reveal.skip': 'Lewati',
   'reveal.drawing': 'Menggambar {name}…',
   'reveal.thePool': 'pool',
@@ -509,6 +518,12 @@ export const id: Record<keyof typeof en, string> = {
   'chat.templateTitle': 'Template dimuat',
   'chat.templateLoaded':
     'Template "{title}" dimuat. Edit di kanvas, atau tulis perubahan di kotak prompt.',
+  'chat.templateLoadedWithForms':
+    'Template "{title}" dimuat beserta contoh formulir (hanya contoh, bukan aturan hukum). Edit di Form, atau tulis perubahan di kotak prompt.',
+  'chat.templateLoadedDecisionsKept':
+    'Template "{title}" dimuat beserta contoh formulir (hanya contoh, bukan aturan hukum). Diagram ini sudah punya keputusan: keputusan itu dipertahankan, dan contoh keputusan tidak ditambahkan.',
+  'chat.templateLoadedWithSamples':
+    'Template "{title}" dimuat beserta contoh formulir dan contoh keputusan (hanya contoh, bukan aturan hukum). Edit di Form dan Keputusan, atau tulis perubahan di kotak prompt.',
   // trust and precision A-state: honest no-change outcome
   'chat.noChange': 'Saya tidak menemukan apa pun yang perlu diubah untuk permintaan itu. Coba sebutkan langkah, lane, atau pool yang Anda maksud.',
   // Task B: freeze guard note after a full-graph edit
@@ -516,6 +531,11 @@ export const id: Record<keyof typeof en, string> = {
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
   'chat.suggestOptions': 'Terapkan saran',
+  'chat.findings.count': '{count} temuan',
+  'chat.findings.show': 'Tunjukkan di diagram',
+  'chat.findings.apply': 'Terapkan',
+  'chat.findings.applyAgain': 'Terapkan lagi',
+  'chat.findings.gone': 'Langkah ini sudah tidak ada di diagram',
   'chat.bare.question': "Diagram tentang apa? Pilih salah satu atau ketik sendiri.",
   'chat.bare.option1': 'Persetujuan pengajuan cuti',
   'chat.bare.option2': 'Persetujuan pembelian',
@@ -1429,6 +1449,9 @@ export const id: Record<keyof typeof en, string> = {
   'reqdoc.notes.dropped.other': 'Catatan {n} langkah yang sudah dihapus ikut dibuang.',
   'reqdoc.answer.label': 'Jawaban',
   'reqdoc.answer.placeholder': 'Tulis jawabannya; pertanyaan pindah ke terjawab',
+  'reqdoc.raci.placeholder': 'Tulis siapa, atau kosongkan',
+  'reqdoc.raci.csv': 'CSV',
+  'reqdoc.raci.csv.title': 'Unduh matriks tanggung jawab sebagai CSV (.csv)',
   'reqdoc.nfr.label': 'Target',
   'reqdoc.nfr.placeholder': 'Tulis nilai targetnya',
   'reqdoc.ai': 'Tulis dengan AI',
@@ -1831,7 +1854,7 @@ export const id: Record<keyof typeof en, string> = {
   'landing.demo.tab.edit': 'Ubah lewat chat',
   'landing.demo.tab.forms': 'Form dan keputusan',
   'landing.demo.tab.doc': 'Dokumen kebutuhan',
-  'landing.templates.sub': 'Enam proses umum, siap dibuka dan diubah lewat chat.',
+  'landing.templates.sub': 'Sepuluh proses umum, siap dibuka dan diubah lewat chat.',
   'landing.audience.lay.headline': 'Baca. Perbaiki. Selesai.',
   'landing.audience.tech.headline': 'Kendali penuh saat Anda butuh.',
   'landing.final.title': 'Diagram pertama Anda tinggal satu kalimat lagi.',
@@ -1910,4 +1933,42 @@ export const id: Record<keyof typeof en, string> = {
   'shared.network.body': 'Periksa koneksi Anda lalu muat ulang halaman.',
   'shared.unavailable.title': 'Berbagi tidak tersedia di sini',
   'shared.unavailable.body': 'Salinan aplikasi ini tidak terhubung ke server.',
+  'onboarding.introLocal':
+    "Aplikasi ini berjalan di laptop Anda. Tidak ada yang dikirim ke pembuat aplikasi ini.",
+  'onboarding.chatgptData':
+    "Jika Anda melanjutkan dengan ChatGPT, prompt dan isi diagram dikirim dari laptop ini ke OpenAI memakai akun ChatGPT Anda. Data masuk disimpan di sebuah berkas di laptop ini, bukan di browser.",
+  'chatgpt.continue':
+    "Lanjutkan dengan ChatGPT",
+  'chatgpt.orApiKey':
+    "Atau pakai API key",
+  'chatgpt.signedIn':
+    "Masuk ke ChatGPT sebagai {email}",
+  'chatgpt.signedInNoEmail':
+    "Sudah masuk ke ChatGPT",
+  'chatgpt.manageUsage':
+    "Kelola pemakaian",
+  'chatgpt.signOut':
+    "Keluar",
+  'chatgpt.signOutNotRevoked':
+    "Sudah keluar di laptop ini, tetapi OpenAI tidak mengonfirmasinya. Cabut aksesnya di Pengaturan ChatGPT.",
+  'chatgpt.denied':
+    "Proses masuk dibatalkan. Anda bisa mencoba lagi.",
+  'chatgpt.noplan':
+    "Sudah masuk, tetapi pemakaian paket belum diizinkan. Lanjutkan dengan ChatGPT lagi dan izinkan.",
+  'chatgpt.error':
+    "Gagal masuk ke ChatGPT. Coba lagi.",
+  'chatgpt.notice':
+    "Anda memakai paket ChatGPT Anda",
+  'chatgpt.gotIt':
+    "Mengerti",
+  'chatgpt.using':
+    "Memakai paket ChatGPT",
+  'errors.chatgpt.limit':
+    "Batas pemakaian paket ChatGPT Anda tercapai. Cek Kelola pemakaian atau coba lagi nanti.",
+  'errors.chatgpt.notEligible':
+    "Paket ChatGPT Anda tidak bisa dipakai di aplikasi lain. Pakai API key sebagai gantinya.",
+  'errors.chatgpt.planDisabled':
+    "Pemakaian paket belum diizinkan untuk akun ini. Lanjutkan dengan ChatGPT lagi dan izinkan.",
+  'errors.chatgpt.signedOut':
+    "Sesi ChatGPT Anda berakhir. Masuk lagi.",
 };

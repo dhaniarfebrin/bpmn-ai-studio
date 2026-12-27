@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, importCoverage, openApp, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // Decisions from chat: the router decides which requests are about decisions, a plain diagram prompt costs no
 // extra call, the item picked in the Decisions workspace is a chip and goes with the request, and questions about
@@ -23,9 +24,9 @@ async function count(request: APIRequestContext, reset = false): Promise<Count> 
 const composer = (page: Page) => page.locator('.assistant-composer textarea');
 const chips = (page: Page) => page.getByTestId('selection-chips');
 const stored = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string) : '';
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string).xml as string) : '';
   });
 
 async function ask(page: Page, text: string) {
@@ -36,8 +37,8 @@ async function ask(page: Page, text: string) {
 }
 
 async function lastReply(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  return storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return String(chat[chat.length - 1]?.display ?? '');
   });
 }
@@ -53,7 +54,7 @@ async function openRisk(page: Page) {
   await expect(composer(page)).toBeVisible();
 }
 
-test('a plain diagram prompt costs two small checks and one edit call, and no router call', async ({ page, request }) => {
+test('a plain diagram prompt costs two small checks, the edit and its follow-up, and no router call', async ({ page, request }) => {
   await openApp(page);
   await importCoverage(page);
   await count(request, true);
@@ -61,8 +62,9 @@ test('a plain diagram prompt costs two small checks and one edit call, and no ro
   await ask(page, 'Notify Legal after the first task');
 
   const seen = await count(request, true);
-  // The short prompt has no edit verb: it takes the small "is this request concrete?" check and the intent check first, then the one edit call.
-  expect(seen.counts).toEqual({ classify: 1, concrete: 1, ops: 1 });
+  // The short prompt has no edit verb: it takes the small "is this request concrete?" check and the intent check first, then the edit call.
+  // The mock gives the first task two outgoing flows, so the app sends one follow-up edit.
+  expect(seen.counts).toEqual({ classify: 1, concrete: 1, ops: 2 });
   expect(seen.sequence).not.toContain('route');
 });
 

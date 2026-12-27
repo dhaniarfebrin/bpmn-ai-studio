@@ -1,6 +1,8 @@
 import type { DocTemplate } from '@/lib/reqdoc/model';
 import type { StickyRoute } from '@/lib/routing/stickyRoute';
 import type { InterviewState } from './interview';
+import type { OutlineState } from './outline';
+import type { Finding } from './submit/findings';
 
 export type ChangeKind = 'added' | 'removed' | 'updated' | 'renamed' | 'other';
 export type ChangeItem = { kind: ChangeKind; text: string };
@@ -13,6 +15,8 @@ export type ChatMessage = {
   clarify?: { prompt: string; options: string[] };
   // Changes an answer recommends; each is a button that sends it as a new request.
   suggestions?: string[];
+  // Problems a check of the diagram found; each is a card with "Show on diagram" and "Apply".
+  findings?: Finding[];
   // What an applied edit changed, for the reader only; the model gets `payload`.
   changes?: ChangeItem[];
   // A user request cancelled before any reply. UI only: it adds no chat line, so the model's history is unchanged.
@@ -31,6 +35,8 @@ export type ChatMessage = {
   route?: StickyRoute;
   // An assistant question of the interview mode: the next user turn answers it.
   interview?: InterviewState;
+  // An assistant outline of a diagram not drawn yet: the next user turn accepts, corrects or skips it.
+  outline?: OutlineState;
 };
 
 

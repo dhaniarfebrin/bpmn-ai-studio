@@ -8,6 +8,7 @@ import {
   Loader2,
   Printer,
   Sparkles,
+  Table,
   TriangleAlert,
   X,
 } from 'lucide-react';
@@ -31,9 +32,11 @@ import {
   withNfrValue,
   withNote,
   withOverride,
+  withRaci,
   withoutAi,
   withoutNotes,
   withoutOverride,
+  withoutRaci,
 } from '@/lib/reqdoc/compose';
 import { fillTarget, notesOf, type FillTarget } from '@/lib/reqdoc/derive/notes';
 import { digestHash, type ReqDocInput } from '@/lib/reqdoc/digest';
@@ -45,7 +48,8 @@ import { useT } from '@/i18n';
 import { readDiagramSvg } from './diagramSvg';
 import { ReqDocPaper, type AiActions, type FillActions, type SectionActions } from './ReqDocPaper';
 import { StepNotesPanel } from './StepNotes';
-import { downloadDocx, downloadMarkdown, downloadSpecPack } from './reqdocExport';
+import { downloadDocx, downloadMarkdown, downloadRaciCsv, downloadSpecPack } from './reqdocExport';
+import { hasRaciRows } from '@/lib/reqdoc/render/raciCsv';
 import { cancelAi, discardAi, writeAi } from './reqdocAi';
 import { assembleInput } from './reqdocInput';
 import { useReqdocStore, type AiState } from './reqdocStore';
@@ -191,9 +195,10 @@ export default function ReqDocWorkspace() {
             meta: metaOptions(state.meta),
             notes: state.notes,
             nfrValues: state.nfrValues,
+            raci: state.raci,
           })
         : null,
-    [input, lang, template, state.registry, state.meta, state.notes, state.nfrValues]
+    [input, lang, template, state.registry, state.meta, state.notes, state.nfrValues, state.raci]
   );
 
   // New requirement numbers are stored as soon as they exist, so a printed id keeps its meaning.
@@ -210,6 +215,14 @@ export default function ReqDocWorkspace() {
     change((s) => withoutNotes(s, orphans));
     useReqdocStore.getState().setDroppedNotes(orphans.length);
   }, [input, state.notes, change]);
+
+  // RACI fills of tasks deleted from the diagram go with them.
+  useEffect(() => {
+    if (!input || input.graph.elements.length === 0 || !state.raci) return;
+    const known = new Set(input.graph.elements.map((e) => e.id));
+    const orphans = Object.keys(state.raci).filter((id) => !known.has(id));
+    if (orphans.length > 0) change((s) => withoutRaci(s, orphans));
+  }, [input, state.raci, change]);
 
   const digest = useMemo(() => (input ? digestHash(input) : undefined), [input]);
   const doc = useMemo(
@@ -276,12 +289,20 @@ export default function ReqDocWorkspace() {
         value: (target: FillTarget) =>
           target.kind === 'nfr'
             ? (state.nfrValues?.[target.key] ?? '')
-            : (state.notes?.[target.elementId]?.[target.field] ?? ''),
+            : target.kind === 'raci'
+              ? target.role
+                ? (state.raci?.[target.elementId]?.[target.role] ?? '')
+                : ''
+              : (state.notes?.[target.elementId]?.[target.field] ?? ''),
         onFill: (target, value) =>
           change((s) =>
             target.kind === 'nfr'
               ? withNfrValue(s, target.key, value)
-              : withNote(s, target.elementId, target.field, value)
+              : target.kind === 'raci'
+                ? target.role
+                  ? withRaci(s, target.elementId, target.role, value)
+                  : s
+                : withNote(s, target.elementId, target.field, value)
           ),
       }
     : undefined;
@@ -467,6 +488,17 @@ export default function ReqDocWorkspace() {
           >
             <FileDown size={16} strokeWidth={1.75} />
             <span className="rd-label">{t('reqdoc.markdown')}</span>
+          </button>
+          <button
+            type="button"
+            className="fl-btn"
+            disabled={!doc || !hasRaciRows(doc)}
+            title={t('reqdoc.raci.csv.title')}
+            data-testid="rd-raci-csv"
+            onClick={() => doc && downloadRaciCsv(doc)}
+          >
+            <Table size={16} strokeWidth={1.75} />
+            <span className="rd-label">{t('reqdoc.raci.csv')}</span>
           </button>
           <button
             type="button"

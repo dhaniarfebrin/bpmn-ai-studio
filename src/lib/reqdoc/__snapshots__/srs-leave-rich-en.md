@@ -359,6 +359,32 @@
 
 - The diagram of "Leave request" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Fill in leave form | Employee |  |  |  |
+| `RACI-02` [?] | Check leave entitlement | HR |  |  |  |
+| `RACI-03` [?] | Review request | Manager |  |  |  |
+| `RACI-04` [?] | Notify employee: rejected | Manager |  |  |  |
+| `RACI-05` [?] | Remind manager | Manager |  |  |  |
+| `RACI-06` [?] | Approve long leave | HR |  |  |  |
+| `RACI-07` [?] | Deduct leave balance in HRIS | HR |  |  |  |
+| `RACI-08` [?] | Confirm leave to employee | HR |  |  |  |
+| `RACI-09` [?] | Notify employee: rejected by HR | HR |  |  |  |
+| `RACI-10` [?] | Alert HR: balance not updated | HR |  |  |  |
+
+- [?] "Fill in leave form" has no Accountable person or role.
+- [?] "Check leave entitlement" has no Accountable person or role.
+- [?] "Review request" has no Accountable person or role.
+- [?] "Notify employee: rejected" has no Accountable person or role.
+- [?] "Remind manager" has no Accountable person or role.
+- [?] "Approve long leave" has no Accountable person or role.
+- [?] "Deduct leave balance in HRIS" has no Accountable person or role.
+- [?] "Confirm leave to employee" has no Accountable person or role.
+- [?] "Notify employee: rejected by HR" has no Accountable person or role.
+- [?] "Alert HR: balance not updated" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

@@ -200,3 +200,33 @@ describe('ReqDocPaper', () => {
     });
   });
 });
+
+describe('ReqDocPaper: RACI inputs', () => {
+  it('shows A/C/I inputs in the RACI table and reports a fill', () => {
+    const built = doc('srs');
+    const raci = built.sections.find((s) => s.id === 'raci')!;
+    const taskId = raci.tables![0].rows[0].refs![0];
+    const onFill = vi.fn();
+    render(
+      <ReqDocPaper
+        doc={built}
+        diagramSrc={null}
+        actions={actions({
+          fill: {
+            target: (reqId) =>
+              reqId === raci.tables![0].rows[0].cells[0]
+                ? { kind: 'raci', elementId: taskId }
+                : null,
+            value: () => '',
+            onFill,
+          },
+        })}
+      />
+    );
+    const inputs = screen.getAllByTestId('rd-raci-input') as HTMLInputElement[];
+    expect(inputs).toHaveLength(3);
+    fireEvent.change(inputs[0], { target: { value: 'Manager' } });
+    fireEvent.blur(inputs[0]);
+    expect(onFill).toHaveBeenCalledWith({ kind: 'raci', elementId: taskId, role: 'a' }, 'Manager');
+  });
+});

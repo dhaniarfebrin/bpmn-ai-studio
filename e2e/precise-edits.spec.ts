@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PARTICIPANT_SELECTOR, NESTED_LANES_FIXTURE, chatLength, openApp, send, submit, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 const participants = (page: Page) => page.locator(PARTICIPANT_SELECTOR);
 
 const storedGraph = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph);
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph);
 
 const lastAssistant = (page: Page) =>
-  page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return chat[chat.length - 1]?.display as string;
   });
 
@@ -17,7 +18,7 @@ async function importNestedLanes(page: Page) {
   await page.setInputFiles('input[type=file]', NESTED_LANES_FIXTURE);
   await expect(page.locator('.djs-element').first()).toBeVisible();
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.richGraph.v2')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2']))
     .toBe(true);
 }
 
@@ -91,7 +92,7 @@ test('a name typed on the canvas survives a later full-graph edit', async ({ pag
   await page.locator('.djs-container svg').first().click({ position: { x: 5, y: 5 } });
   await expect(approve).toContainText('Sign off');
   await expect
-    .poll(async () => page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')))
+    .poll(async () => storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']))
     .toBe(true);
 
   await submit(page, 'rename the first task to Inspect with drift');

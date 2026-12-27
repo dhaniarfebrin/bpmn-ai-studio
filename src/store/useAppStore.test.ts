@@ -492,3 +492,17 @@ describe('Studio AI (cloud on, no key)', () => {
     expect(plain.getState()).toMatchObject({ provider: 'deepseek', isConfigured: false });
   });
 });
+
+describe('assistant width', () => {
+  async function rehydrate(assistantWidth: unknown) {
+    localStorage.setItem('bpmn-ai-storage', JSON.stringify({ state: { assistantWidth, assistantReading: true }, version: 0 }));
+    vi.resetModules();
+    const { useAppStore: fresh } = await import('./useAppStore');
+    return fresh.getState();
+  }
+
+  it('keeps a saved width and reading mode, and drops a width that is not a number', async () => {
+    expect(await rehydrate(420)).toMatchObject({ assistantWidth: 420, assistantReading: true });
+    for (const bad of ['420', {}, null]) expect((await rehydrate(bad)).assistantWidth).toBeNull();
+  });
+});

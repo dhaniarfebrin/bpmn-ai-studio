@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { importCoverage, openApp, send, waitAssistant, chatLength } from './helpers';
+import { STORAGE_IDB, storedEval } from './storage';
 
 // The progressive reveal of what the assistant draws. Motion is ON here (openApp turns it off for every other spec).
 const SKETCH = path.resolve('e2e/fixtures/sketch.png');
@@ -22,7 +23,35 @@ type Probe = {
 // `slow` stretches the animations the moment a run starts, so a test has time to interact with it.
 async function probe(page: Page, ids: string[], slow = false) {
   await page.evaluate(
-    ([watch, stretch]) => {
+    ([watch, stretch, idb]) => {
+      // The stored chat: IndexedDB with the flag on (read asynchronously), localStorage otherwise.
+      const readChat = (): Promise<{ role?: string }[]> =>
+        new Promise((resolve) => {
+          if (!idb) return resolve(JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]'));
+          const open = indexedDB.open('bpmn-studio');
+          open.onerror = () => resolve([]);
+          open.onsuccess = () => {
+            const db = open.result;
+            if (!db.objectStoreNames.contains('kv')) {
+              db.close();
+              return resolve([]);
+            }
+            const req = db.transaction('kv', 'readonly').objectStore('kv').get('bpmn-studio.chat.v1');
+            req.onsuccess = () => {
+              db.close();
+              resolve(JSON.parse((req.result as string | undefined) ?? '[]'));
+            };
+            req.onerror = () => {
+              db.close();
+              resolve([]);
+            };
+          };
+        });
+      // The stored chat lags the app by a flush, so a reply is a chat longer than it was when the probe started.
+      let baseLength = -1;
+      void readChat().then((chat) => {
+        baseLength = chat.length;
+      });
       const state = {
         playing: false,
         sawPlaying: false,
@@ -41,8 +70,10 @@ async function probe(page: Page, ids: string[], slow = false) {
         state.playing = playing;
         if (playing) {
           state.sawPlaying = true;
-          const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
-          if (chat[chat.length - 1]?.role === 'assistant') state.replyWhilePlaying = true;
+          void readChat().then((chat) => {
+            const stillPlaying = document.querySelector('.djs-container')?.getAttribute('data-reveal') === 'playing';
+            if (stillPlaying && baseLength >= 0 && chat.length > baseLength && chat[chat.length - 1]?.role === 'assistant') state.replyWhilePlaying = true;
+          });
           if (document.querySelector('.djs-container .ai-changed')) state.markedWhilePlaying = true;
           const text = document.querySelector('[data-testid="reveal-status"]')?.textContent;
           if (text && !state.statusText) state.statusText = text;
@@ -58,14 +89,14 @@ async function probe(page: Page, ids: string[], slow = false) {
       };
       requestAnimationFrame(tick);
     },
-    [ids, slow] as const,
+    [ids, slow, STORAGE_IDB] as const,
   );
 }
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __reveal: Probe }).__reveal);
 const lastRole = (page: Page) =>
-  page.evaluate(() => {
-    const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+  storedEval(page, (store) => {
+    const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
     return chat[chat.length - 1]?.role as string;
   });
 
@@ -100,7 +131,8 @@ test('a click on the canvas skips to the end at once, and the reply follows', as
   const before = await chatLength(page);
   await send(page, 'Create a simple process');
   await expect(page.locator(container)).toHaveAttribute('data-reveal', 'playing');
-  expect(await lastRole(page)).toBe('user');
+  // Not the reply yet (the user's line itself may still be on its way to the store).
+  expect(await lastRole(page)).not.toBe('assistant');
 
   await page.mouse.click(900, 700);
 
@@ -129,6 +161,7 @@ test('the Skip button in the Assistant ends the drawing', async ({ page }) => {
 test('an edit shows only what changed, and the orange marks come after the drawing', async ({ page }) => {
   await openApp(page, { motion: true });
   await importCoverage(page);
+  await expect.poll(() => lastRole(page)).toBe('assistant');
   await probe(page, ['task_notify_legal']);
   const before = await chatLength(page);
   await send(page, ADD);

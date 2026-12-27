@@ -16,6 +16,7 @@ const PROMPTS = [
   skill.RICH_GRAPH_EXPLAIN_PROMPT,
   skill.RICH_GRAPH_REPAIR_PROMPT,
   skill.RICH_GRAPH_OPS_PROMPT,
+  skill.RICH_GRAPH_OUTLINE_PROMPT,
 ];
 
 // The e2e mock server routes a call by these substrings (e2e/mock-llm-server.mjs, kindOf).
@@ -26,6 +27,7 @@ const ROUTING = [
   'BPMN 2.0 process analyst',
   'small JSON edit plan',
   'BPMN 2.0 process editor',
+  'outline a new BPMN diagram',
 ];
 
 describe('ASSISTANT_SCOPE', () => {
@@ -69,6 +71,18 @@ describe('id rule', () => {
       expect(prompt).toMatch(/XML names?/);
       expect(prompt).toContain('letters, digits');
     }
+  });
+});
+
+describe('modelling rules', () => {
+  it('are in the new-diagram and full-edit prompts only, and an edit keeps what it was not asked to change', () => {
+    for (const prompt of [skill.RICH_GRAPH_ANALYZE_PROMPT, skill.RICH_GRAPH_EDIT_PROMPT]) {
+      expect(prompt).toContain('## Modelling rules');
+    }
+    for (const prompt of [skill.RICH_GRAPH_OPS_PROMPT, skill.RICH_GRAPH_REPAIR_PROMPT]) {
+      expect(prompt).not.toContain('## Modelling rules');
+    }
+    expect(skill.RICH_GRAPH_EDIT_PROMPT).toContain('apply only to what the request adds or changes');
   });
 });
 
@@ -117,6 +131,12 @@ describe('explain prompt', () => {
   it('asks for readable type names, not bpmn: QNames', () => {
     expect(explain).toContain('Name BPMN types readably');
     expect(explain).not.toContain('BPMN type names stay English');
+  });
+
+  it('asks for FINDING lines on a check, the only place an id may appear', () => {
+    expect(explain).toContain('"FINDING: <step id> | <problem> | <fix>"');
+    expect(explain).toContain('This is the only place an id may appear');
+    expect(explain).toContain('Write no SUGGEST line in such an answer');
   });
 
   it('tells apart same-named elements without ids', () => {
@@ -281,8 +301,11 @@ describe('product facts match the app', () => {
     for (const type of NodeType.options) expect(facts, type).toContain(words[type]);
   });
 
-  it('knows the six templates', () => {
-    expect(listTemplates('en')).toHaveLength(6);
+  it('knows the ten templates', () => {
+    const templates = listTemplates('en');
+    expect(templates).toHaveLength(10);
+    expect(facts).toContain('ten ready-made templates');
+    for (const { title } of templates) expect(facts, title).toContain(title.toLowerCase());
   });
 
   it('says DMN decision tables are available and User Task forms are available', () => {
@@ -332,5 +355,14 @@ describe('product facts match the app', () => {
     expect(facts).toContain('cannot create or change the document yet');
     expect(facts).toContain('not available from chat');
     expect(scrubInternal(PRODUCT_FACTS).hits).toEqual([]);
+  });
+});
+
+describe('outline', () => {
+  it('asks for phases and decisions under the modelling rules, and the draft must follow an accepted outline', () => {
+    expect(skill.RICH_GRAPH_OUTLINE_PROMPT).toContain('{"phases":["..."],"decisions":[{"question":"...","onNo":"..."}]}');
+    expect(skill.RICH_GRAPH_OUTLINE_PROMPT).toContain('## Modelling rules');
+    expect(skill.RICH_GRAPH_ANALYZE_PROMPT).toContain('[OUTLINE], when present');
+    expect(skill.RICH_GRAPH_ANALYZE_PROMPT).toContain('win over the outline');
   });
 });

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { importCoverage, openApp, submit } from './helpers';
+import { storedEval } from './storage';
 
 const storedChat = (page: Page) =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]'));
+  storedEval(page, (store) => JSON.parse(store['bpmn-studio.chat.v1'] || '[]'));
 
 // "add that" means nothing without the answer before it. The mock names the new task after
 // the explain answer only when that answer is in the [HISTORY] block of the edit call.
@@ -22,13 +23,14 @@ test('an explain answer reaches the next edit, so "add that" can refer to it', a
 
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+      storedEval(page, (store) => {
+        const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
         return graph.elements.map((element: { name: string }) => element.name);
       }),
     )
     .toContain('Wait for PT1H');
-  expect(editBodies).toHaveLength(1);
+  // The edit, then the follow-up for the step the mock leaves with two outgoing flows.
+  expect(editBodies).toHaveLength(2);
   expect(editBodies[0]).toContain('User: Explain the timer.');
   expect(editBodies[0]).toContain('Assistant: The timer waits for PT1H');
 

@@ -226,6 +226,8 @@ Ordered; each phase shipped working software. All eleven phases are done.
 
 ## Cloud phase (after the alpha gate)
 
+Postponed (2026-12-26): the local version ([local/README.md](local/README.md)) comes first.
+
 Decided with the owner on 2026-11-14 (see `NOTES.md` Memory). Goal: wider features, namely sharing and using the app on several devices. The closed alpha (M1) opens after slice 1, so the alpha build already has the login.
 
 Architecture, API, data model and decisions: [docs/CLOUD-ARCHITECTURE.md](docs/CLOUD-ARCHITECTURE.md).

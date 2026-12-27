@@ -18,6 +18,7 @@ import {
   explainRichGraph,
   hasProcessSubject,
   isConcreteRequest,
+  outlineNewDiagram,
   proposeGraphOps,
   repairRichGraph,
 } from './llmTransport';
@@ -153,6 +154,27 @@ describe('JSON mode request option', () => {
     ]) {
       expect(prompt).toMatch(/json/i);
     }
+  });
+});
+
+describe('outlineNewDiagram', () => {
+  const phases = ['Plan', 'Permit', 'Build', 'Test'];
+
+  it('reads the phases and decisions in JSON mode, dropping what is too long or incomplete', async () => {
+    useProvider('deepseek');
+    const decisions = [{ question: 'Permit granted?', onNo: 'close' }, { question: 'No outcome?' }];
+    streamText.mockResolvedValue(result(JSON.stringify({ phases: [...phases, 'x'.repeat(121)], decisions })));
+
+    await expect(outlineNewDiagram('draw RFS')).resolves.toEqual({ phases, decisions: [decisions[0]] });
+    await expect(callAt(0).output?.responseFormat).resolves.toEqual({ type: 'json' });
+  });
+
+  it('is null for fewer than 4 phases, an unreadable reply or a failed call', async () => {
+    streamText.mockResolvedValueOnce(result('{"phases":[]}')).mockResolvedValueOnce(result('nope'));
+    await expect(outlineNewDiagram('p')).resolves.toBeNull();
+    await expect(outlineNewDiagram('p')).resolves.toBeNull();
+    streamText.mockImplementationOnce(failWith(new Error('boom')));
+    await expect(outlineNewDiagram('p')).resolves.toBeNull();
   });
 });
 

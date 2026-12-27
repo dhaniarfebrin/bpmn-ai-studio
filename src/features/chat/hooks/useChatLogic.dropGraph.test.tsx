@@ -18,6 +18,7 @@ vi.mock('@/features/bpmn/BpmnModelerContext', () => ({
     setLayoutTidier: () => {},
     setTargetChanger: () => {},
     setPlaceholderSyncer: () => {},
+    setResetSaver: () => {},
     setGraphPatcher: () => {},
   }),
 }));

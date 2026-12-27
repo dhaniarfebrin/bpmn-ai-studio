@@ -5,6 +5,7 @@ import {
   send,
   submit,
 } from './helpers';
+import { storedEval } from './storage';
 
 test('restores a manual canvas edit after reload', async ({ page, context }) => {
   await openApp(page);
@@ -25,7 +26,7 @@ test('restores a manual canvas edit after reload', async ({ page, context }) => 
 
   await expect
     .poll(async () =>
-      page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')),
+      storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']),
     )
     .toBe(true);
 
@@ -66,8 +67,8 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
 
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+      storedEval(page, (store) => {
+        const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -83,8 +84,8 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
 
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+      storedEval(page, (store) => {
+        const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -94,8 +95,8 @@ test('restores the diagram before an applied AI edit', async ({ page }) => {
   await page.getByRole('button', { name: 'Redo AI change' }).click();
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+      storedEval(page, (store) => {
+        const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'task_notify_legal');
       }),
     )
@@ -112,7 +113,7 @@ test('keeps a manual canvas deletion when the assistant edits', async ({ page })
   await expect(shape).toHaveCount(0);
   await expect
     .poll(async () =>
-      page.evaluate(() => !!localStorage.getItem('bpmn-studio.canvasDraft.v1')),
+      storedEval(page, (store) => !!store['bpmn-studio.canvasDraft.v1']),
     )
     .toBe(true);
 
@@ -120,8 +121,8 @@ test('keeps a manual canvas deletion when the assistant edits', async ({ page })
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+      storedEval(page, (store) => {
+        const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
         return graph.elements.some((element: { id: string }) => element.id === 'manual');
       }),
     )

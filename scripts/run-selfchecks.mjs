@@ -13,10 +13,12 @@ if (files.length === 0) {
 }
 
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+// vite.config.ts defines these at build time; tsx runs without it.
+const defines = "data:text/javascript,globalThis.__APP_VERSION__='selfcheck';globalThis.__APP_COMMIT__='selfcheck'";
 let failed = 0;
 
 for (const file of files) {
-  const result = spawnSync(npx, ['tsx', join(dir, file)], {
+  const result = spawnSync(npx, ['tsx', '--import', defines, join(dir, file)], {
     stdio: 'inherit',
     shell: false,
   });

@@ -1,0 +1,33 @@
+{
+  "name": "bpmn-ai-studio",
+  "version": "0.21.0",
+  "description": "Chat-to-BPMN app that runs on your own computer, with Continue with ChatGPT.",
+  "author": "Dhaniar Febrin",
+  "license": "MIT",
+  "homepage": "https://github.com/dhaniarfebrin/bpmn-ai-studio#readme",
+  "bugs": "https://github.com/dhaniarfebrin/bpmn-ai-studio/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaniarfebrin/bpmn-ai-studio.git",
+    "directory": "local"
+  },
+  "type": "module",
+  "bin": {
+    "bpmn-ai-studio": "cli.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "cd .. && bun run build:local && bun run test:local"
+  },
+  "files": [
+    "cli.mjs",
+    "server.mjs",
+    "oauth.mjs",
+    "store.mjs",
+    "dist",
+    "!dist/**/*.map",
+    "!dist/.build-commit"
+  ]
+}

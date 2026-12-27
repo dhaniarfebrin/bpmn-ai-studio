@@ -43,6 +43,53 @@
   transform: none;
   transition: opacity var(--dock-ms) ease, transform var(--dock-ms) ease;
 }
+/* Drag handle: in the gutter right of the card, so it never covers the card's scrollbar. */
+.assistant-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  pointer-events: auto;
+  outline: none;
+}
+.assistant-resize::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 48px;
+  border-radius: 99px;
+  background: var(--hair-2);
+  transform: translateY(-50%);
+}
+.assistant-resize:hover::after,
+.assistant-resize:focus-visible::after {
+  background: var(--accent-2);
+}
+:root[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+:root[data-resizing] .app-main .djs-palette {
+  transition: none;
+}
+
+/* Reading mode: wider, over the canvas or workspace. `--left-w` is untouched, so nothing behind it moves. */
+.assistant-dock[data-reading='true'] {
+  width: min(720px, calc(100vw - 2 * var(--edge)));
+}
+.assistant-dock[data-reading='true'] .assistant-reply {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.assistant-dock[data-reading='true'] .assistant-reply > :not(.reply-table) {
+  max-width: 68ch;
+}
+
 /* Minimized: a horizontal pill at the top of the dock, [chat + unread dot | Ask AI + shortcut]. */
 .assistant-rail {
   position: absolute;

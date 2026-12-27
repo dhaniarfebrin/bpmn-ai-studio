@@ -1,0 +1,100 @@
+{
+  "id": "reimburse-biaya",
+  "title": {"en": "Expense reimbursement", "id": "Reimburse biaya"},
+  "summary": {"en": "Claim with receipts, approval route, checks and payment. Example only, not a legal requirement.", "id": "Pengajuan dengan bukti, jalur persetujuan, pemeriksaan, dan pembayaran. Contoh saja, bukan persyaratan hukum."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "An employee claims a work expense with receipts. A decision table picks the approval route, the manager and Finance check it, and Finance pays the employee. Example only, not a legal requirement.", "id": "Karyawan mengajukan penggantian biaya kerja beserta bukti. Tabel keputusan menentukan jalur persetujuan, atasan dan Keuangan memeriksanya, lalu Keuangan membayar karyawan. Contoh saja, bukan persyaratan hukum."},
+    "process": {"id": "process_reimburse", "name": {"en": "Expense reimbursement", "id": "Reimburse biaya"}, "kind": "collaboration"},
+    "docAttrs": {"namespaces": {"studio": "http://bpmn-ai-studio/schema/studio/1.0"}},
+    "pools": [
+      {"id": "pool_company", "name": {"en": "Company", "id": "Perusahaan"}}
+    ],
+    "lanes": [
+      {"id": "lane_employee", "name": {"en": "Employee", "id": "Karyawan"}, "order": 0, "poolId": "pool_company"},
+      {"id": "lane_manager", "name": {"en": "Manager", "id": "Atasan"}, "order": 1, "poolId": "pool_company"},
+      {"id": "lane_fin", "name": {"en": "Finance", "id": "Keuangan"}, "order": 2, "poolId": "pool_company"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Paid a work expense", "id": "Mengeluarkan biaya kerja"}, "laneId": "lane_employee"},
+      {"id": "t_claim", "type": "bpmn:UserTask", "name": {"en": "Submit the expense claim with receipts", "id": "Ajukan reimburse beserta bukti"}, "laneId": "lane_employee"},
+      {"id": "t_route", "type": "bpmn:BusinessRuleTask", "name": {"en": "Check the approval route", "id": "Periksa jalur persetujuan"}, "laneId": "lane_fin", "ext": {"attrs": {"studio:decisionRef": "expenseRoute"}}},
+      {"id": "g_route", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approval route?", "id": "Jalur persetujuan?"}, "laneId": "lane_fin"},
+      {"id": "t_mgr", "type": "bpmn:UserTask", "name": {"en": "Review the expense claim", "id": "Periksa pengajuan reimburse"}, "laneId": "lane_manager"},
+      {"id": "g_mgr", "type": "bpmn:ExclusiveGateway", "name": {"en": "Approved by the manager?", "id": "Disetujui atasan?"}, "laneId": "lane_manager"},
+      {"id": "t_reject1", "type": "bpmn:SendTask", "name": {"en": "Notify the employee: rejected", "id": "Beri tahu karyawan: ditolak"}, "laneId": "lane_manager"},
+      {"id": "t_fin", "type": "bpmn:UserTask", "name": {"en": "Check receipts and approve payment", "id": "Periksa bukti dan setujui pembayaran"}, "laneId": "lane_fin"},
+      {"id": "g_fin", "type": "bpmn:ExclusiveGateway", "name": {"en": "Payment approved?", "id": "Pembayaran disetujui?"}, "laneId": "lane_fin"},
+      {"id": "t_reject2", "type": "bpmn:SendTask", "name": {"en": "Notify the employee: rejected", "id": "Beri tahu karyawan: ditolak"}, "laneId": "lane_fin"},
+      {"id": "end_rejected", "type": "bpmn:EndEvent", "name": {"en": "Claim rejected", "id": "Pengajuan ditolak"}, "laneId": "lane_employee"},
+      {"id": "t_pay", "type": "bpmn:UserTask", "name": {"en": "Pay the employee", "id": "Bayar karyawan"}, "laneId": "lane_fin"},
+      {"id": "end_done", "type": "bpmn:EndEvent", "name": {"en": "Expense reimbursed", "id": "Biaya diganti"}, "laneId": "lane_fin"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_claim"},
+      {"id": "f2", "from": "t_claim", "to": "t_route"},
+      {"id": "f3", "from": "t_route", "to": "g_route"},
+      {"id": "f4", "from": "g_route", "to": "t_mgr", "label": {"en": "Manager, then Finance", "id": "Atasan, lalu Keuangan"}},
+      {"id": "f5", "from": "g_route", "to": "t_fin", "label": {"en": "Finance only", "id": "Keuangan saja"}, "default": true},
+      {"id": "f6", "from": "t_mgr", "to": "g_mgr"},
+      {"id": "f7", "from": "g_mgr", "to": "t_fin", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f8", "from": "g_mgr", "to": "t_reject1", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f9", "from": "t_reject1", "to": "end_rejected"},
+      {"id": "f10", "from": "t_fin", "to": "g_fin"},
+      {"id": "f11", "from": "g_fin", "to": "t_pay", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f12", "from": "g_fin", "to": "t_reject2", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f13", "from": "t_reject2", "to": "end_rejected"},
+      {"id": "f14", "from": "t_pay", "to": "end_done"}
+    ]
+  },
+  "forms": {
+    "t_claim": {
+      "title": {"en": "Expense claim", "id": "Pengajuan reimburse"}, "description": {"en": "List the expense and attach the receipts.", "id": "Isi data biaya dan lampirkan bukti."},
+      "fields": [
+        {"key": "employeeName", "kind": "text", "label": {"en": "Employee name", "id": "Nama karyawan"}, "required": true, "rules": {"minLength": 2, "maxLength": 100}},
+        {"key": "expenseDate", "kind": "date", "label": {"en": "Date of expense", "id": "Tanggal biaya"}, "required": true},
+        {"key": "expenseCategory", "kind": "select", "label": {"en": "Category", "id": "Kategori"}, "required": true, "options": [{"value": "travel", "label": {"en": "Travel", "id": "Perjalanan"}}, {"value": "meal", "label": {"en": "Meals", "id": "Makan"}}, {"value": "supplies", "label": {"en": "Supplies", "id": "Perlengkapan"}}, {"value": "other", "label": {"en": "Other", "id": "Lainnya"}}]},
+        {"key": "amount", "kind": "currency", "label": {"en": "Amount", "id": "Jumlah"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "expensePurpose", "kind": "textarea", "label": {"en": "Purpose", "id": "Keperluan"}, "required": true, "rows": 3},
+        {"key": "receiptFile", "kind": "file", "label": {"en": "Receipts", "id": "Bukti pengeluaran"}, "required": true, "rules": {"accept": ["pdf", "image"], "maxSizeMb": 10, "multiple": true}}
+      ]
+    },
+    "t_mgr": {
+      "title": {"en": "Manager review", "id": "Pemeriksaan atasan"}, "description": {"en": "Decide whether the expense was needed for work.", "id": "Putuskan apakah biaya ini memang untuk keperluan kerja."},
+      "fields": [
+        {"key": "managerApproved", "kind": "boolean", "label": {"en": "Expense is approved", "id": "Biaya disetujui"}, "required": true, "appearance": "checkbox"},
+        {"key": "managerNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    },
+    "t_fin": {
+      "title": {"en": "Finance check", "id": "Pemeriksaan Keuangan"}, "description": {"en": "Check the receipts against the amount.", "id": "Cocokkan bukti dengan jumlah yang diajukan."},
+      "fields": [
+        {"key": "receiptsMatch", "kind": "boolean", "label": {"en": "Receipts match the amount", "id": "Bukti sesuai dengan jumlah"}, "required": true, "appearance": "checkbox"},
+        {"key": "financeApproved", "kind": "boolean", "label": {"en": "Payment is approved", "id": "Pembayaran disetujui"}, "required": true, "appearance": "checkbox"},
+        {"key": "financeNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    },
+    "t_pay": {
+      "title": {"en": "Payment", "id": "Pembayaran"}, "description": {"en": "Record the payment to the employee.", "id": "Catat pembayaran ke karyawan."},
+      "fields": [
+        {"key": "paymentDate", "kind": "date", "label": {"en": "Payment date", "id": "Tanggal bayar"}, "required": true},
+        {"key": "paidAmount", "kind": "currency", "label": {"en": "Amount paid", "id": "Jumlah dibayar"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "paymentReference", "kind": "text", "label": {"en": "Payment reference", "id": "Nomor referensi pembayaran"}, "rules": {"maxLength": 60}}
+      ]
+    }
+  },
+  "decision": {
+    "op": "addDecision",
+    "key": "expenseRoute",
+    "name": {"en": "Expense approval route (example)", "id": "Jalur persetujuan biaya (contoh)"},
+    "table": {
+      "hitPolicy": "FIRST",
+      "inputs": [{"label": {"en": "Amount (example limit)", "id": "Jumlah (batas contoh)"}, "expr": "amount", "type": "number"}],
+      "outputs": [{"label": {"en": "Approval route", "id": "Jalur persetujuan"}, "name": "route", "type": "string"}],
+      "rules": [
+        {"when": ["<= 500000"], "then": [{"en": "\"Finance only\"", "id": "\"Keuangan saja\""}], "note": {"en": "Example limit: set your own.", "id": "Batas contoh: ganti dengan milik Anda."}},
+        {"when": ["-"], "then": [{"en": "\"Manager, then Finance\"", "id": "\"Atasan, lalu Keuangan\""}]}
+      ]
+    }
+  }
+}

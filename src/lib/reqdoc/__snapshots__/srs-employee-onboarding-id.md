@@ -216,6 +216,26 @@
 
 - Diagram "Onboarding karyawan baru" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Siapkan kontrak dan berkas karyawan | HR |  |  |  |
+| `RACI-02` [?] | Siapkan meja dan kartu akses | HR |  |  |  |
+| `RACI-03` [?] | Siapkan laptop dan akun | IT |  |  |  |
+| `RACI-04` [?] | Siapkan rencana kerja 30 hari | Atasan |  |  |  |
+| `RACI-05` [?] | Adakan orientasi hari pertama | HR |  |  |  |
+| `RACI-06` [?] | Evaluasi setelah 30 hari | Atasan |  |  |  |
+| `RACI-07` [?] | Sepakati pendampingan tambahan | HR |  |  |  |
+
+- [?] "Siapkan kontrak dan berkas karyawan" belum punya Accountable (orang atau peran).
+- [?] "Siapkan meja dan kartu akses" belum punya Accountable (orang atau peran).
+- [?] "Siapkan laptop dan akun" belum punya Accountable (orang atau peran).
+- [?] "Siapkan rencana kerja 30 hari" belum punya Accountable (orang atau peran).
+- [?] "Adakan orientasi hari pertama" belum punya Accountable (orang atau peran).
+- [?] "Evaluasi setelah 30 hari" belum punya Accountable (orang atau peran).
+- [?] "Sepakati pendampingan tambahan" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

@@ -15,4 +15,5 @@ export const PRD_SECTIONS: readonly TemplateSection[] = [
   s('metrics', 'ai'),
   s('questions', 'derived'),
   s('assumptions', 'ai'),
+  s('raci', 'derived', false),
 ];

@@ -791,3 +791,11 @@
     display: none;
   }
 }
+.rd-raci-print {
+  display: none;
+}
+@media print {
+  .rd-raci-print {
+    display: inline;
+  }
+}

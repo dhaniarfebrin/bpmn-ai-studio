@@ -618,3 +618,17 @@ exports[`semantic validation characterization > pins issues for fixture service-
 exports[`semantic validation characterization > pins issues for fixture standard-fields.bpmn 1`] = `[]`;
 
 exports[`semantic validation characterization > pins issues for fixture transaction.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture walk-loop.bpmn 1`] = `
+[
+  {
+    "code": "no-end",
+    "message": "process walk_loop has no end event",
+    "severity": "warning",
+  },
+]
+`;
+
+exports[`semantic validation characterization > pins issues for fixture walk-pools.bpmn 1`] = `[]`;
+
+exports[`semantic validation characterization > pins issues for fixture walk-subprocess-boundary.bpmn 1`] = `[]`;

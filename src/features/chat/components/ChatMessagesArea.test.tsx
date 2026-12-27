@@ -21,6 +21,12 @@ const draw = (messages: ChatMessage[], extra: Partial<React.ComponentProps<typeo
 const change = (n: number) => ({ kind: 'added' as const, text: `Added step "S${n}"` });
 
 describe('ChatMessagesArea', () => {
+  it('shows the draft in the loading row, outside the status line', () => {
+    draw([], { isLoading: true, draft: 'The manager **approves**' });
+    expect(screen.getByText('approves').tagName).toBe('STRONG');
+    expect(screen.getByRole('status').textContent).not.toContain('manager');
+  });
+
   it('shows the greeting before any message', () => {
     draw([]);
     expect(screen.getByText(/BPMN AI Assistant/)).toBeTruthy();
@@ -40,6 +46,28 @@ describe('ChatMessagesArea', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('Intake').tagName).toBe('STRONG');
     expect(screen.getByText('Plan:')).toBeTruthy();
+  });
+
+  it('renders a pipe table as a table, with the text around it kept', () => {
+    draw([
+      {
+        role: 'assistant',
+        display:
+          'Checked:\n\n| Gateway | Result |\n|:--|---|\n| **Design ok?** | Fine \\| clear<br>Keep it |\n| Stock ok? |\n\nDone.',
+        payload: 'x',
+      },
+    ]);
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Gateway', 'Result']);
+    expect(screen.getAllByRole('cell').map((c) => c.textContent)).toEqual(['Design ok?', 'Fine | clear\nKeep it', 'Stock ok?', '']);
+    expect(screen.getByText('Design ok?').tagName).toBe('STRONG');
+    expect(screen.getByText('Checked:').tagName).toBe('P');
+    expect(screen.getByText('Done.').tagName).toBe('P');
+  });
+
+  it('keeps a line with a pipe but no table under it as text', () => {
+    draw([{ role: 'assistant', display: 'Use A | B here\n---\nNext', payload: 'x' }]);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('Use A | B here')).toBeTruthy();
   });
 
   it('shows 3 changes and reveals the rest on demand', () => {

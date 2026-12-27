@@ -191,6 +191,24 @@
 
 - The diagram of "IT incident" is included as a picture in the Word and PDF export.
 
+## 13. Responsibility matrix (RACI)
+
+| ID | Task | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Report the problem | User |  |  |  |
+| `RACI-02` [?] | Log and triage the ticket | Helpdesk |  |  |  |
+| `RACI-03` [?] | Fix the problem | Engineer |  |  |  |
+| `RACI-04` [?] | Solve with standard steps | Helpdesk |  |  |  |
+| `RACI-05` [?] | Tell the user it is solved | Helpdesk |  |  |  |
+| `RACI-06` [?] | Close the ticket | Helpdesk |  |  |  |
+
+- [?] "Report the problem" has no Accountable person or role.
+- [?] "Log and triage the ticket" has no Accountable person or role.
+- [?] "Fix the problem" has no Accountable person or role.
+- [?] "Solve with standard steps" has no Accountable person or role.
+- [?] "Tell the user it is solved" has no Accountable person or role.
+- [?] "Close the ticket" has no Accountable person or role.
+
 ---
 
 *Generated from the diagram saved at 2026-11-02T09:30:00.000Z.*

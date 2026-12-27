@@ -1,0 +1,83 @@
+{
+  "id": "klaim-bpjs-karyawan",
+  "title": {"en": "Employee health-benefit claim", "id": "Klaim BPJS karyawan"},
+  "summary": {"en": "Claim, document check, insurer result and any remaining payment. Example only, not a legal requirement.", "id": "Klaim, pemeriksaan berkas, hasil dari penyelenggara, dan sisa pembayaran. Contoh saja, bukan persyaratan hukum."},
+  "graph": {
+    "version": 1,
+    "description": {"en": "An employee submits a health claim with proof. HR checks the documents and sends the claim to the health insurer, then records the result and pays any remaining amount. Example only, not a legal requirement.", "id": "Karyawan mengajukan klaim kesehatan beserta bukti. HR memeriksa berkas dan mengirim klaim ke penyelenggara jaminan kesehatan, lalu mencatat hasilnya dan membayar sisa biaya bila ada. Contoh saja, bukan persyaratan hukum."},
+    "process": {"id": "process_klaim", "name": {"en": "Employee health-benefit claim", "id": "Klaim BPJS karyawan"}, "kind": "collaboration"},
+    "pools": [
+      {"id": "pool_company", "name": {"en": "Company", "id": "Perusahaan"}},
+      {"id": "pool_insurer", "name": {"en": "Health insurer", "id": "Penyelenggara jaminan kesehatan"}}
+    ],
+    "lanes": [
+      {"id": "lane_employee", "name": {"en": "Employee", "id": "Karyawan"}, "order": 0, "poolId": "pool_company"},
+      {"id": "lane_hr", "name": {"en": "HR", "id": "HR"}, "order": 1, "poolId": "pool_company"},
+      {"id": "lane_insurer", "name": {"en": "Health insurer", "id": "Penyelenggara jaminan kesehatan"}, "order": 0, "poolId": "pool_insurer"}
+    ],
+    "elements": [
+      {"id": "start", "type": "bpmn:StartEvent", "name": {"en": "Medical cost to claim", "id": "Ada biaya kesehatan untuk diklaim"}, "laneId": "lane_employee"},
+      {"id": "t_submit", "type": "bpmn:UserTask", "name": {"en": "Submit the claim with proof", "id": "Ajukan klaim beserta bukti"}, "laneId": "lane_employee"},
+      {"id": "t_check", "type": "bpmn:UserTask", "name": {"en": "Check the claim documents", "id": "Periksa berkas klaim"}, "laneId": "lane_hr"},
+      {"id": "g_ok", "type": "bpmn:ExclusiveGateway", "name": {"en": "Documents complete?", "id": "Berkas lengkap?"}, "laneId": "lane_hr"},
+      {"id": "t_return", "type": "bpmn:SendTask", "name": {"en": "Ask the employee to complete the claim", "id": "Minta karyawan melengkapi klaim"}, "laneId": "lane_hr"},
+      {"id": "end_incomplete", "type": "bpmn:EndEvent", "name": {"en": "Claim returned", "id": "Klaim dikembalikan"}, "laneId": "lane_employee"},
+      {"id": "t_forward", "type": "bpmn:SendTask", "name": {"en": "Send the claim to the health insurer", "id": "Kirim klaim ke penyelenggara jaminan kesehatan"}, "laneId": "lane_hr"},
+      {"id": "t_wait", "type": "bpmn:ReceiveTask", "name": {"en": "Receive the insurer's result", "id": "Terima hasil dari penyelenggara"}, "laneId": "lane_hr"},
+      {"id": "g_result", "type": "bpmn:ExclusiveGateway", "name": {"en": "Claim accepted?", "id": "Klaim diterima?"}, "laneId": "lane_hr"},
+      {"id": "t_settle", "type": "bpmn:UserTask", "name": {"en": "Record the result and pay any remaining amount", "id": "Catat hasil dan bayar sisa biaya bila ada"}, "laneId": "lane_hr"},
+      {"id": "end_done", "type": "bpmn:EndEvent", "name": {"en": "Claim completed", "id": "Klaim selesai"}, "laneId": "lane_hr"},
+      {"id": "t_notify", "type": "bpmn:SendTask", "name": {"en": "Notify the employee: not accepted", "id": "Beri tahu karyawan: tidak diterima"}, "laneId": "lane_hr"},
+      {"id": "end_not", "type": "bpmn:EndEvent", "name": {"en": "Claim not accepted", "id": "Klaim tidak diterima"}, "laneId": "lane_employee"},
+      {"id": "s_start", "type": "bpmn:StartEvent", "name": {"en": "Claim received", "id": "Klaim diterima"}, "laneId": "lane_insurer", "eventDefinition": "message"},
+      {"id": "s_process", "type": "bpmn:SendTask", "name": {"en": "Assess the claim and send the result", "id": "Nilai klaim dan kirim hasilnya"}, "laneId": "lane_insurer"},
+      {"id": "s_end", "type": "bpmn:EndEvent", "name": {"en": "Result sent", "id": "Hasil terkirim"}, "laneId": "lane_insurer"}
+    ],
+    "flows": [
+      {"id": "f1", "from": "start", "to": "t_submit"},
+      {"id": "f2", "from": "t_submit", "to": "t_check"},
+      {"id": "f3", "from": "t_check", "to": "g_ok"},
+      {"id": "f4", "from": "g_ok", "to": "t_forward", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f5", "from": "g_ok", "to": "t_return", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f6", "from": "t_return", "to": "end_incomplete"},
+      {"id": "f7", "from": "t_forward", "to": "t_wait"},
+      {"id": "f8", "from": "t_wait", "to": "g_result"},
+      {"id": "f9", "from": "g_result", "to": "t_settle", "label": {"en": "Yes", "id": "Ya"}},
+      {"id": "f10", "from": "g_result", "to": "t_notify", "label": {"en": "No", "id": "Tidak"}, "default": true},
+      {"id": "f11", "from": "t_settle", "to": "end_done"},
+      {"id": "f12", "from": "t_notify", "to": "end_not"},
+      {"id": "f13", "from": "s_start", "to": "s_process"},
+      {"id": "f14", "from": "s_process", "to": "s_end"},
+      {"id": "m1", "from": "t_forward", "to": "s_start", "label": {"en": "Claim", "id": "Klaim"}, "kind": "message"},
+      {"id": "m2", "from": "s_process", "to": "t_wait", "label": {"en": "Result", "id": "Hasil"}, "kind": "message"}
+    ]
+  },
+  "forms": {
+    "t_submit": {
+      "title": {"en": "Health claim", "id": "Klaim kesehatan"}, "description": {"en": "Tell us about the cost and attach the proof.", "id": "Isi data biaya dan lampirkan bukti."},
+      "fields": [
+        {"key": "employeeName", "kind": "text", "label": {"en": "Employee name", "id": "Nama karyawan"}, "required": true, "rules": {"minLength": 2, "maxLength": 100}},
+        {"key": "treatmentDate", "kind": "date", "label": {"en": "Date of treatment", "id": "Tanggal berobat"}, "required": true},
+        {"key": "providerName", "kind": "text", "label": {"en": "Clinic or hospital", "id": "Klinik atau rumah sakit"}, "required": true, "rules": {"maxLength": 120}},
+        {"key": "costAmount", "kind": "currency", "label": {"en": "Total cost", "id": "Total biaya"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "proofFile", "kind": "file", "label": {"en": "Receipt and medical note", "id": "Kuitansi dan surat keterangan"}, "required": true, "rules": {"accept": ["pdf", "image"], "maxSizeMb": 10, "multiple": true}}
+      ]
+    },
+    "t_check": {
+      "title": {"en": "Document check", "id": "Pemeriksaan berkas"}, "description": {"en": "Check the claim before it goes to the insurer.", "id": "Periksa klaim sebelum dikirim ke penyelenggara."},
+      "fields": [
+        {"key": "documentsComplete", "kind": "boolean", "label": {"en": "Documents are complete", "id": "Berkas lengkap"}, "required": true, "appearance": "checkbox"},
+        {"key": "missingDocuments", "kind": "textarea", "label": {"en": "What is missing", "id": "Yang masih kurang"}, "rows": 3, "showIf": {"field": "documentsComplete", "op": "eq", "value": false}}
+      ]
+    },
+    "t_settle": {
+      "title": {"en": "Result and payment", "id": "Hasil dan pembayaran"}, "description": {"en": "Record the insurer's result and any amount paid to the employee.", "id": "Catat hasil dari penyelenggara dan sisa biaya yang dibayar ke karyawan."},
+      "fields": [
+        {"key": "acceptedAmount", "kind": "currency", "label": {"en": "Amount accepted by the insurer", "id": "Jumlah yang diterima penyelenggara"}, "required": true, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "remainingAmount", "kind": "currency", "label": {"en": "Amount paid to the employee", "id": "Jumlah dibayar ke karyawan"}, "currency": "IDR", "locale": "id-ID", "rules": {"min": 0}},
+        {"key": "paymentDate", "kind": "date", "label": {"en": "Payment date", "id": "Tanggal bayar"}},
+        {"key": "settleNote", "kind": "textarea", "label": {"en": "Note", "id": "Catatan"}, "rows": 3}
+      ]
+    }
+  }
+}

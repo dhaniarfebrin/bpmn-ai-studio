@@ -5,7 +5,10 @@ import { RichGraph } from '@/lib/richGraphSchema';
 import { validateGraphSemantics } from '@/lib/semanticValidate';
 import { validateLayoutXml } from '@/lib/layoutValidate';
 import type { Locale } from '@/i18n';
-import { getTemplate, listTemplates } from './index';
+import { FormSpecSchema } from '@/lib/forms/formSpec';
+import { validateForms } from '@/lib/forms/formValidate';
+import { buildDmnXml } from '@/lib/dmn/dmnFromOps';
+import { getTemplate, getTemplateExtras, listTemplates } from './index';
 
 const LOCALES: Locale[] = ['en', 'id'];
 const IDS = [
@@ -15,7 +18,12 @@ const IDS = [
   'employee-onboarding',
   'invoice-approval',
   'it-incident',
+  'pengadaan-barang-jasa',
+  'perizinan',
+  'klaim-bpjs-karyawan',
+  'reimburse-biaya',
 ];
+const NEW_IDS = IDS.slice(6);
 const DECISION = new Set(['bpmn:ExclusiveGateway', 'bpmn:InclusiveGateway']);
 
 // Everything except the words: ids, types, lanes and flow wiring.
@@ -30,7 +38,7 @@ function structure(graph: RichGraph) {
 }
 
 describe('process templates', () => {
-  it.each(LOCALES)('lists the six templates in %s with a title and summary', (locale) => {
+  it.each(LOCALES)('lists the ten templates in %s with a title and summary', (locale) => {
     const list = listTemplates(locale);
     expect(list.map((item) => item.id)).toEqual(IDS);
     for (const item of list) {
@@ -119,6 +127,78 @@ describe('process templates', () => {
       expect(listTemplates('id').find((item) => item.id === 'invoice-approval')?.title).toBe(
         'Persetujuan tagihan',
       );
+    });
+
+    it.each(NEW_IDS)('%s says in English and Indonesian that it is an example, not a legal rule', (id) => {
+      for (const [locale, example, notLegal] of [
+        ['en', /example/i, /not a legal requirement/i],
+        ['id', /contoh/i, /bukan persyaratan hukum/i],
+      ] as const) {
+        const summary = listTemplates(locale).find((item) => item.id === id)?.summary ?? '';
+        const { description } = getTemplate(id, locale);
+        for (const text of [summary, description ?? '']) {
+          expect(text, `${id} ${locale}`).toMatch(example);
+          expect(text, `${id} ${locale}`).toMatch(notLegal);
+        }
+      }
+    });
+
+    it.each(NEW_IDS)('%s names no statute, agency system, rate or deadline', (id) => {
+      for (const locale of LOCALES) {
+        const text = JSON.stringify([getTemplate(id, locale), getTemplateExtras(id, locale)]);
+        expect(text, `${id} ${locale}`).not.toMatch(
+          /\b(UU|Perpres|Permen|PP No|Undang-Undang|NIB|OSS|LPSE|SIPLah|JKN|P-Care|Law No|Act No)\b|\d\s?%|persen|percent/i,
+        );
+      }
+    });
+
+    it.each(NEW_IDS)('%s carries a form for every user task that passes the form checks', (id) => {
+      for (const locale of LOCALES) {
+        const graph = getTemplate(id, locale);
+        const { forms, names } = getTemplateExtras(id, locale);
+        const userTasks = graph.elements.filter((el) => el.type === 'bpmn:UserTask');
+        expect(forms.map((f) => f.taskId).sort(), `${id} ${locale}`).toEqual(
+          userTasks.map((el) => el.id).sort(),
+        );
+        for (const form of forms) {
+          expect(FormSpecSchema.safeParse(form).success, form.taskId).toBe(true);
+          expect(names[form.taskId], form.taskId).toBe(
+            userTasks.find((el) => el.id === form.taskId)?.name,
+          );
+        }
+        expect(validateForms(forms), `${id} ${locale}`).toEqual([]);
+      }
+    });
+
+    it.each(NEW_IDS)('%s decision ops build a DMN document', async (id) => {
+      for (const locale of LOCALES) {
+        const { decisionOps } = getTemplateExtras(id, locale);
+        if (id === 'klaim-bpjs-karyawan') {
+          expect(decisionOps).toBeNull();
+          continue;
+        }
+        expect(decisionOps).not.toBeNull();
+        const xml = await buildDmnXml(decisionOps ?? [], 'none', id);
+        expect(xml).toContain('decisionTable');
+        expect(xml).not.toContain('"en"');
+      }
+    });
+
+    it('the first six templates carry no forms or decision', () => {
+      for (const id of IDS.slice(0, 6)) {
+        expect(getTemplateExtras(id, 'en')).toEqual({ forms: [], names: {}, decisionOps: null });
+      }
+    });
+
+    it('a business rule task points at the decision its template carries', () => {
+      for (const id of NEW_IDS) {
+        const { decisionOps } = getTemplateExtras(id, 'en');
+        const key = decisionOps?.[0]?.op === 'addDecision' ? decisionOps[0].key : undefined;
+        const refs = getTemplate(id, 'en')
+          .elements.filter((el) => el.type === 'bpmn:BusinessRuleTask')
+          .map((el) => el.ext?.attrs?.['studio:decisionRef']);
+        expect(refs, id).toEqual(key ? [key] : []);
+      }
     });
 
     it('leave request: each rejection notice sits in the lane of the gateway that rejects', () => {

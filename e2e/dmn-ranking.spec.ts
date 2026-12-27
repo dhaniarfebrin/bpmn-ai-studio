@@ -2,6 +2,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { MOCK_BASE_URL, chatLength, openApp, waitAssistant } from './helpers';
+import { storedEval } from './storage';
 
 // PRIORITY and OUTPUT ORDER rank the matches by the values of an output. The model writes those values, a table that
 // lacks them is flagged, a first reply without them costs one correction call, and dmn-js edits them for a string
@@ -14,9 +15,9 @@ const PRIORITY_NO_VALUES = readFileSync(DMN, 'utf8').replace('hitPolicy="FIRST"'
 const composer = (page: Page) => page.locator('.assistant-composer textarea');
 const engine = (page: Page) => page.getByLabel('Engine', { exact: true });
 const stored = (page: Page) =>
-  page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
-    return key ? (JSON.parse(localStorage.getItem(key) as string).xml as string) : '';
+  storedEval(page, (store) => {
+    const key = Object.keys(store).find((k) => k.startsWith('bpmn-studio.dmn.v1'));
+    return key ? (JSON.parse((store[key] ?? null) as string).xml as string) : '';
   });
 
 async function sequence(request: APIRequestContext, reset = false): Promise<string[]> {

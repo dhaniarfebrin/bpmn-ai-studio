@@ -55,6 +55,37 @@ export class StudioLimitError extends Error {}
 
 export const isStudioLimit = (error: unknown): boolean => studioLimitCode(error) !== null;
 
+const CHATGPT_LIMIT_RE = /subscription_sharing_usage_limit_exceeded/;
+
+/** The ChatGPT plan's usage limit; it will not clear in seconds, so it is never retried. */
+export const isChatgptLimit = (error: unknown): boolean => errorTextMatches(error, CHATGPT_LIMIT_RE);
+
+/** A ChatGPT plan limit; the chat offers "Manage usage" next to it. */
+export class ChatgptLimitError extends Error {}
+
+/**
+ * The failure inside a ChatGPT stream chunk (`response.failed` or `error`). The SDK reports `response.failed` only
+ * as a finish reason and drops the code and message, so the transport reads the raw chunk.
+ */
+export function chatgptStreamFailure(chunk: unknown): Error | null {
+  const c = chunk as { type?: unknown; error?: unknown; response?: { error?: unknown } } | null;
+  if (c?.type !== 'response.failed' && c?.type !== 'error') return null;
+  const detail = (c.type === 'error' ? c.error : c.response?.error) as { code?: string; message?: string } | undefined;
+  const code = detail?.code ?? 'response_failed';
+  // The statuses let the retry rules treat it like the same failure sent as an HTTP response.
+  const status = CHATGPT_LIMIT_RE.test(code) ? 429 : code === 'subscription_sharing_usage_unavailable' ? 503 : undefined;
+  return Object.assign(new Error(`${code}: ${detail?.message ?? ''}`), { status });
+}
+
+function chatgptMessage(error: unknown, status: number | undefined): string | null {
+  if (isChatgptLimit(error)) return t('errors.chatgpt.limit');
+  if (errorTextMatches(error, /subscription_sharing_user_not_eligible/)) return t('errors.chatgpt.notEligible');
+  if (errorTextMatches(error, /chatgpt_plan_disabled/)) return t('errors.chatgpt.planDisabled');
+  if (status === 401 || errorTextMatches(error, /chatgpt_signed_out/)) return t('errors.chatgpt.signedOut');
+  if (status === 403) return t('errors.chatgpt.planDisabled');
+  return null;
+}
+
 /** Plain-language text for common provider failures; any other error keeps its own message. */
 export function friendlyProviderError(error: unknown, providerName: string): string {
   // An empty answer or a refusal is not a format problem; "one change at a time" would mislead.
@@ -62,6 +93,9 @@ export function friendlyProviderError(error: unknown, providerName: string): str
   const limit = studioLimitCode(error);
   if (limit) return t(`errors.studio.${limit}`);
   const status = errorStatus(error);
+  // A sign-in, not a key: never "API key rejected".
+  const plan = providerName === 'ChatGPT' ? chatgptMessage(error, status) : null;
+  if (plan) return plan;
   if (status === 401 || status === 403) return t('errors.keyRejected', { provider: providerName });
   if (status === 402) return t('errors.insufficientBalance', { provider: providerName });
   if (isQuotaExhausted(error) || (status === 400 && errorTextMatches(error, CREDIT_RE))) {

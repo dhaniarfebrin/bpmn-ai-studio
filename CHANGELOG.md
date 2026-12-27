@@ -2,14 +2,25 @@
 
 What changed in each release of BPMN AI Studio. A release is what the `release` branch deploys to https://bpmn-ai-studio.pages.dev. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) (0.x while the app is in testing). How to cut a release: [DEPLOY.md](DEPLOY.md#releasing-a-version).
 
-## [Unreleased]
+## [0.21.0] — 2026-12-28
+
+### Added
+
+- **Run it on your own computer, with Continue with ChatGPT.** A small local server opens the app at http://127.0.0.1:4141 and signs in with your ChatGPT Plus or Pro account, so no API key is needed. API keys and routers still work. The sign-in stays in a file on your computer. Tested on macOS only.
+- **An outline before a large new diagram.** A new diagram from a request of 11 to 60 words first shows its phases and decisions. Draw it, skip it, or type a correction.
+- **One card per problem.** Ask the chat to check your diagram and each problem gets a card with the step, the fix, **Show on diagram** and **Apply**.
+- **Answers appear while they are written.** Scroll up and the chat stays where you are reading. Stop drops the unfinished answer.
+- **A wider Assistant.** Drag the panel's edge to resize it, or choose **Widen for reading**. Replies show headings, lists, code and tables.
 
 ### Changed
 
+- **New diagrams follow BPMN modelling rules more closely.** Decisions sit in the lane of the step they judge. A step that nothing leads to, or that splits with no gateway, gets one repair call. An edit that causes either gets one small follow-up edit.
 - **Your diagrams now live in IndexedDB.** IndexedDB is the default storage; the browser's localStorage is limited to about 5 MB and writes block the page, while IndexedDB has far more room. The first time you open this version your diagrams are copied over; the old localStorage copy is kept and never written, so you can roll back for one release. Building with `VITE_STORAGE_IDB=0` opts out and keeps the localStorage starter. If your browser blocks IndexedDB (a private window in some browsers), the app keeps using localStorage. After going back to an older build, changes made there are merged at the next load (a diagram changed on both sides keeps the newer one and a "(copy from older version)" diagram), and if IndexedDB cannot be opened after a migration a blocking screen explains it instead of showing an old copy. Known limits: if you go back to an older version and edit, deleted diagrams come back and a rename-only change is lost.
 
 ### Fixed
 
+- **The model you pick is remembered.** Before, reloading the page went back to the default model.
+- **Undo after Reset diagram brings back the diagram you reset.** Before, it went back to the version before the last edit. The reset dialog now says what is deleted for good.
 - **A share link no longer touches your saved diagrams.** Opening a shared diagram does not read or write the workspace, and the share viewer now uses the browser language instead of the saved app language.
 
 ## [0.20.0] — 2026-11-11
@@ -554,38 +565,39 @@ First version for testers on Cloudflare Pages.
 - Several diagrams per browser, BPMN import and export, PNG and SVG export, undo of AI changes.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
-[Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.17.0...HEAD
-[0.17.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.16.0...v0.17.0
-[0.16.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.2...v0.16.0
-[0.15.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.1...v0.15.2
-[0.15.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.0...v0.15.1
-[0.15.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.2...v0.15.0
-[0.14.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.1...v0.14.2
-[0.14.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.14.0...v0.14.1
-[0.14.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.12.0...v0.13.0
-[0.12.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.1...v0.11.0
-[0.10.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.10.0...v0.10.1
-[0.10.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.2...v0.9.0
-[0.8.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.1...v0.8.2
-[0.8.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.8.0...v0.8.1
-[0.8.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.1...v0.8.0
-[0.7.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.4...v0.7.0
-[0.6.4]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.3...v0.6.4
-[0.6.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.2...v0.6.3
-[0.6.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.1...v0.6.2
-[0.6.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.3...v0.6.0
-[0.5.3]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.2...v0.5.3
-[0.5.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.2...v0.4.0
-[0.3.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/releases/tag/v0.1.0
+[Unreleased]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.17.0...HEAD
+[0.21.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.20.0...v0.21.0
+[0.17.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.15.2...v0.16.0
+[0.15.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.15.1...v0.15.2
+[0.15.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.15.0...v0.15.1
+[0.15.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.14.2...v0.15.0
+[0.14.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.14.1...v0.14.2
+[0.14.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.10.1...v0.11.0
+[0.10.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.8.2...v0.9.0
+[0.8.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.8.1...v0.8.2
+[0.8.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.7.1...v0.8.0
+[0.7.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.6.4...v0.7.0
+[0.6.4]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.5.3...v0.6.0
+[0.5.3]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.3.2...v0.4.0
+[0.3.2]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.3.1...v0.3.2
+[0.3.1]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/dhaniarfebrin/bpmn-ai-studio/releases/tag/v0.1.0

@@ -14,6 +14,7 @@ pnpm-lock.yaml
 dist/
 dist-e2e/
 dist-ssr/
+local/dist/
 *.local
 
 # Logs

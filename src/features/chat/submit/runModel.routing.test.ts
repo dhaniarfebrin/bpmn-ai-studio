@@ -14,6 +14,7 @@ vi.mock('@/lib/llmTransport', () => ({
   explainRichGraph: vi.fn(),
   hasProcessSubject: vi.fn(async () => true),
   isConcreteRequest: vi.fn(async () => true),
+  outlineNewDiagram: vi.fn(),
   proposeGraphOps: vi.fn(),
   repairRichGraph: vi.fn(),
   routeModelRequest: vi.fn(),
@@ -414,6 +415,31 @@ describe('advice, review and analysis prompts', () => {
     vi.mocked(explainRichGraph).mockResolvedValue('Add a rejection path.\nSUGGEST: Add a rejection path after Start');
     const outcome = await runModel(context(), { prompt: 'kasih saran untuk proses ini', image: null, baseGraph: graph() });
     expect(outcome).toEqual({ kind: 'answer', text: 'Add a rejection path.', suggestions: ['Add a rejection path after Start'] });
+  });
+
+  it('returns FINDING lines as findings and drops the suggestions', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('One problem.\nFINDING: start | No trigger in RichGraph | Name Start\nSUGGEST: Name Start');
+    const outcome = await runModel(context(), { prompt: 'cek proses ini', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({
+      kind: 'answer',
+      text: 'One problem.',
+      findings: [{ elementId: 'start', name: expect.any(String), problem: 'No trigger in diagram', fix: 'Name Start' }],
+    });
+  });
+
+  it('passes the answer on while it is written, filtered, and nothing after an abort', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    const controller = new AbortController();
+    const onAnswerText = vi.fn();
+    vi.mocked(explainRichGraph).mockImplementation(async (_graph, _question, _model, opts) => {
+      opts?.onText?.('One bpmn:UserTask here\nFINDING: sta');
+      controller.abort();
+      opts?.onText?.('later text');
+      return 'An answer.';
+    });
+    await runModel({ ...context(controller), onAnswerText }, { prompt: 'cek proses ini', image: null, baseGraph: graph() });
+    expect(onAnswerText.mock.calls).toEqual([['One User Task here']]);
   });
 
   it('answers instead of editing when the classifier throws', async () => {

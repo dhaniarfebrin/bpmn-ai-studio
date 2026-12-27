@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { PARTICIPANT_SELECTOR, openApp } from './helpers';
+import { storedEval } from './storage';
 
 const SKETCH = path.resolve('e2e/fixtures/sketch.png');
 
@@ -16,16 +17,16 @@ test('generates a diagram from an attached image with no text', async ({ page })
   await expect(page.locator('.djs-element').first()).toBeVisible({ timeout: 20_000 });
   await expect
     .poll(async () =>
-      page.evaluate(() => {
-        const chat = JSON.parse(localStorage.getItem('bpmn-studio.chat.v1') || '[]');
+      storedEval(page, (store) => {
+        const chat = JSON.parse(store['bpmn-studio.chat.v1'] || '[]');
         return chat[chat.length - 1]?.display;
       }),
     )
     .toBe('Mock generated process.');
   await expect(page.getByRole('button', { name: 'Remove image' })).toHaveCount(0);
   // The mock returns a start event with a link definition for image requests; the repair pass fixes it.
-  const start = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  const start = await storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return graph.elements.find((element: { id: string }) => element.id === 'start');
   });
   expect(start).toBeDefined();
@@ -42,8 +43,9 @@ test('an image of a process next to an external party is stored with the process
   await page.getByRole('button', { name: 'Send prompt' }).click();
 
   await expect(page.locator(PARTICIPANT_SELECTOR)).toHaveCount(2, { timeout: 20_000 });
-  const stored = await page.evaluate(() => {
-    const graph = JSON.parse(localStorage.getItem('bpmn-studio.richGraph.v2') || 'null').graph;
+  await expect.poll(async () => storedEval(page, (store) => !!store['bpmn-studio.richGraph.v2'])).toBe(true);
+  const stored = await storedEval(page, (store) => {
+    const graph = JSON.parse(store['bpmn-studio.richGraph.v2'] || 'null').graph;
     return {
       pools: graph.pools.map((pool: { id: string; blackBox?: boolean }) => [pool.id, !!pool.blackBox]),
       lanePools: graph.lanes.map((lane: { poolId?: string }) => lane.poolId),
@@ -71,8 +73,11 @@ async function openOnDeepseekPresets(page: Page) {
         version: 0,
       }),
     );
-    localStorage.removeItem('bpmn-studio.richGraph.v2');
-    localStorage.removeItem('bpmn-studio.chat.v1');
+    if (!sessionStorage.getItem('e2e-fresh')) {
+      sessionStorage.setItem('e2e-fresh', '1');
+      localStorage.removeItem('bpmn-studio.richGraph.v2');
+      localStorage.removeItem('bpmn-studio.chat.v1');
+    }
   });
   await page.goto('/');
   await expect(page.locator('textarea[placeholder^="Describe"]')).toBeVisible();

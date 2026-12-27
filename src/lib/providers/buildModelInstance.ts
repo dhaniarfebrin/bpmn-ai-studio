@@ -1,5 +1,7 @@
 import type { ProviderId } from './types';
 import { createStudioFetch, getStudioSource } from '../studio/studioFetch';
+import { isLocalBuild } from '../chatgpt/status';
+import { createChatgptFetch } from '../chatgpt/chatgptFetch';
 
 // DeepSeek V4 thinks by default (https://api-docs.deepseek.com/guides/thinking_mode). The AI SDK has no
 // pass-through for this body field, so the request is rewritten here. Both models run non-thinking: the JSON graph
@@ -44,6 +46,15 @@ export async function buildModelInstance(
       baseURL: `${source.apiUrl}/v1/ai`,
       fetch: createStudioFetch(source.getToken, undefined, studioMessageId),
     }).chat(modelToUse);
+  }
+  if (provider === 'chatgpt' && isLocalBuild()) {
+    const { createOpenAI } = await import('@ai-sdk/openai');
+    // The SDK insists on an apiKey; this is a placeholder, the local server adds the real token.
+    return createOpenAI({
+      apiKey: 'chatgpt',
+      baseURL: `${window.location.origin}/api/chatgpt/v1`,
+      fetch: createChatgptFetch(),
+    }).responses(modelToUse);
   }
   if (provider === 'deepseek' || provider === 'router') {
     const { createOpenAI } = await import('@ai-sdk/openai');

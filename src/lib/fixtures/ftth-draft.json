@@ -1,0 +1,536 @@
+{
+  "version": 1,
+  "description": "Proses end-to-end dimulai dari kebutuhan perluasan jaringan telko, lalu mencakup survei, desain, konstruksi, pengujian, penetapan Ready for Service (RFS), dan pendataan ke Service Inventory. Jika hasil pemeriksaan belum memenuhi syarat, pekerjaan dikembalikan ke langkah yang perlu diperbaiki sebelum dilanjutkan.",
+  "meta": {
+    "createdAt": "2025-03-08T00:00:00Z",
+    "updatedAt": "2026-12-27T03:58:00.942Z",
+    "originalPrompt": "buat diagram yang kompleks, seperti proses RFS dari suatu perusahaan telco hingga pendataan ke service inventory",
+    "editHistory": []
+  },
+  "process": {
+    "id": "telco_rfs_service_inventory",
+    "name": "Proses RFS hingga Pendataan Service Inventory",
+    "kind": "collaboration",
+    "goal": "Menyiapkan jaringan akses fiber agar siap digunakan dan tercatat di Service Inventory."
+  },
+  "pools": [
+    {
+      "id": "pool_default",
+      "name": "Proses RFS hingga Pendataan Service Inventory"
+    }
+  ],
+  "lanes": [
+    {
+      "id": "lane_planning",
+      "name": "Perencanaan Jaringan",
+      "order": 0,
+      "poolId": "pool_default",
+      "responsibilities": [
+        "Mengusulkan dan memvalidasi kebutuhan perluasan jaringan"
+      ]
+    },
+    {
+      "id": "lane_engineering",
+      "name": "Engineering",
+      "order": 1,
+      "poolId": "pool_default",
+      "responsibilities": [
+        "Melakukan survei dan menyiapkan desain jaringan"
+      ]
+    },
+    {
+      "id": "lane_construction",
+      "name": "Konstruksi",
+      "order": 2,
+      "poolId": "pool_default",
+      "responsibilities": [
+        "Membangun jaringan sesuai desain dan mencatat hasil pekerjaan"
+      ]
+    },
+    {
+      "id": "lane_qa",
+      "name": "Quality Assurance",
+      "order": 3,
+      "poolId": "pool_default",
+      "responsibilities": [
+        "Memeriksa hasil konstruksi dan kelengkapan bukti"
+      ]
+    },
+    {
+      "id": "lane_oss",
+      "name": "Operasi dan Pendataan Jaringan",
+      "order": 4,
+      "poolId": "pool_default",
+      "responsibilities": [
+        "Menetapkan status RFS dan mencatat jaringan di Service Inventory"
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "start_need",
+      "type": "bpmn:StartEvent",
+      "name": "Kebutuhan perluasan jaringan muncul",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_validate_need",
+      "type": "bpmn:UserTask",
+      "name": "Validasi kebutuhan perluasan",
+      "laneId": "lane_planning",
+      "attributes": {
+        "inputs": [
+          "Usulan kebutuhan jaringan"
+        ],
+        "outputs": [
+          "Kebutuhan perluasan tervalidasi"
+        ]
+      }
+    },
+    {
+      "id": "gw_need_valid",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Kebutuhan valid?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_refine_need",
+      "type": "bpmn:UserTask",
+      "name": "Lengkapi usulan kebutuhan",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_survey",
+      "type": "bpmn:UserTask",
+      "name": "Lakukan survei lapangan",
+      "laneId": "lane_engineering",
+      "attributes": {
+        "inputs": [
+          "Kebutuhan perluasan tervalidasi"
+        ],
+        "outputs": [
+          "Hasil survei lapangan"
+        ]
+      }
+    },
+    {
+      "id": "gw_survey_feasible",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Lokasi layak dibangun?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_close_unfeasible",
+      "type": "bpmn:UserTask",
+      "name": "Catat lokasi tidak layak",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "end_unfeasible",
+      "type": "bpmn:EndEvent",
+      "name": "Usulan dihentikan karena lokasi tidak layak",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_design",
+      "type": "bpmn:UserTask",
+      "name": "Susun desain jaringan fiber",
+      "laneId": "lane_engineering",
+      "attributes": {
+        "inputs": [
+          "Hasil survei lapangan"
+        ],
+        "outputs": [
+          "Desain jaringan",
+          "Rencana kebutuhan material"
+        ]
+      }
+    },
+    {
+      "id": "task_review_design",
+      "type": "bpmn:UserTask",
+      "name": "Tinjau desain jaringan",
+      "laneId": "lane_planning",
+      "attributes": {
+        "inputs": [
+          "Desain jaringan",
+          "Rencana kebutuhan material"
+        ],
+        "outputs": [
+          "Hasil tinjauan desain"
+        ]
+      }
+    },
+    {
+      "id": "gw_design_approved",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Desain disetujui?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_revise_design",
+      "type": "bpmn:UserTask",
+      "name": "Revisi desain jaringan",
+      "laneId": "lane_engineering"
+    },
+    {
+      "id": "task_prepare_work",
+      "type": "bpmn:UserTask",
+      "name": "Siapkan pekerjaan konstruksi",
+      "laneId": "lane_construction",
+      "attributes": {
+        "inputs": [
+          "Desain jaringan disetujui",
+          "Rencana kebutuhan material"
+        ],
+        "outputs": [
+          "Pekerjaan konstruksi siap"
+        ]
+      }
+    },
+    {
+      "id": "task_build",
+      "type": "bpmn:UserTask",
+      "name": "Bangun jaringan fiber",
+      "laneId": "lane_construction",
+      "attributes": {
+        "inputs": [
+          "Desain jaringan disetujui",
+          "Pekerjaan konstruksi siap"
+        ],
+        "outputs": [
+          "Jaringan terbangun"
+        ]
+      }
+    },
+    {
+      "id": "task_record_build",
+      "type": "bpmn:UserTask",
+      "name": "Catat hasil konstruksi",
+      "laneId": "lane_construction",
+      "attributes": {
+        "inputs": [
+          "Jaringan terbangun"
+        ],
+        "outputs": [
+          "Catatan hasil konstruksi",
+          "Bukti pekerjaan"
+        ]
+      }
+    },
+    {
+      "id": "task_qa",
+      "type": "bpmn:UserTask",
+      "name": "Periksa hasil konstruksi",
+      "laneId": "lane_qa",
+      "attributes": {
+        "inputs": [
+          "Jaringan terbangun",
+          "Catatan hasil konstruksi",
+          "Bukti pekerjaan"
+        ],
+        "outputs": [
+          "Hasil pemeriksaan konstruksi"
+        ]
+      }
+    },
+    {
+      "id": "gw_qa_pass",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Hasil konstruksi memenuhi syarat?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_fix_build",
+      "type": "bpmn:UserTask",
+      "name": "Perbaiki hasil konstruksi",
+      "laneId": "lane_construction",
+      "attributes": {
+        "inputs": [
+          "Catatan temuan pemeriksaan"
+        ],
+        "outputs": [
+          "Jaringan hasil perbaikan"
+        ]
+      }
+    },
+    {
+      "id": "task_test",
+      "type": "bpmn:UserTask",
+      "name": "Uji jaringan fiber",
+      "laneId": "lane_qa",
+      "attributes": {
+        "inputs": [
+          "Jaringan terbangun",
+          "Hasil pemeriksaan konstruksi"
+        ],
+        "outputs": [
+          "Hasil pengujian jaringan"
+        ]
+      }
+    },
+    {
+      "id": "gw_test_pass",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Hasil pengujian lulus?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_repair_test",
+      "type": "bpmn:UserTask",
+      "name": "Perbaiki gangguan jaringan",
+      "laneId": "lane_construction",
+      "attributes": {
+        "inputs": [
+          "Temuan pengujian jaringan"
+        ],
+        "outputs": [
+          "Jaringan siap diuji ulang"
+        ]
+      }
+    },
+    {
+      "id": "task_confirm_rfs",
+      "type": "bpmn:UserTask",
+      "name": "Tetapkan status RFS",
+      "laneId": "lane_oss",
+      "attributes": {
+        "inputs": [
+          "Hasil pengujian lulus",
+          "Catatan hasil konstruksi"
+        ],
+        "outputs": [
+          "Status RFS"
+        ]
+      }
+    },
+    {
+      "id": "task_enter_service_inventory",
+      "type": "bpmn:UserTask",
+      "name": "Catat jaringan di Service Inventory",
+      "laneId": "lane_oss",
+      "attributes": {
+        "inputs": [
+          "Status RFS",
+          "Desain jaringan",
+          "Catatan hasil konstruksi"
+        ],
+        "outputs": [
+          "Data jaringan tercatat di Service Inventory"
+        ]
+      }
+    },
+    {
+      "id": "gw_service_inventory_recorded",
+      "type": "bpmn:ExclusiveGateway",
+      "name": "Data Service Inventory tercatat lengkap?",
+      "laneId": "lane_planning"
+    },
+    {
+      "id": "task_correct_service_inventory",
+      "type": "bpmn:UserTask",
+      "name": "Lengkapi data Service Inventory",
+      "laneId": "lane_oss"
+    },
+    {
+      "id": "end_complete",
+      "type": "bpmn:EndEvent",
+      "name": "Jaringan RFS tercatat di Service Inventory",
+      "laneId": "lane_oss"
+    }
+  ],
+  "flows": [
+    {
+      "id": "flow_1",
+      "from": "start_need",
+      "to": "task_validate_need",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_2",
+      "from": "task_validate_need",
+      "to": "gw_need_valid",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_3",
+      "from": "gw_need_valid",
+      "to": "task_survey",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_4",
+      "from": "gw_need_valid",
+      "to": "task_refine_need",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_5",
+      "from": "task_refine_need",
+      "to": "task_validate_need",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_6",
+      "from": "task_survey",
+      "to": "gw_survey_feasible",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_7",
+      "from": "gw_survey_feasible",
+      "to": "task_design",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_8",
+      "from": "gw_survey_feasible",
+      "to": "task_close_unfeasible",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_9",
+      "from": "task_close_unfeasible",
+      "to": "end_unfeasible",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_10",
+      "from": "task_design",
+      "to": "task_review_design",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_11",
+      "from": "task_review_design",
+      "to": "gw_design_approved",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_12",
+      "from": "gw_design_approved",
+      "to": "task_prepare_work",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_13",
+      "from": "gw_design_approved",
+      "to": "task_revise_design",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_14",
+      "from": "task_revise_design",
+      "to": "task_review_design",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_15",
+      "from": "task_prepare_work",
+      "to": "task_build",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_16",
+      "from": "task_build",
+      "to": "task_record_build",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_17",
+      "from": "task_record_build",
+      "to": "task_qa",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_18",
+      "from": "task_qa",
+      "to": "gw_qa_pass",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_19",
+      "from": "gw_qa_pass",
+      "to": "task_test",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_20",
+      "from": "gw_qa_pass",
+      "to": "task_fix_build",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_21",
+      "from": "task_fix_build",
+      "to": "task_record_build",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_22",
+      "from": "task_test",
+      "to": "gw_test_pass",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_23",
+      "from": "gw_test_pass",
+      "to": "task_confirm_rfs",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_24",
+      "from": "gw_test_pass",
+      "to": "task_repair_test",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_25",
+      "from": "task_repair_test",
+      "to": "task_qa",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_26",
+      "from": "task_confirm_rfs",
+      "to": "task_enter_service_inventory",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_27",
+      "from": "task_enter_service_inventory",
+      "to": "gw_service_inventory_recorded",
+      "kind": "sequence"
+    },
+    {
+      "id": "flow_28",
+      "from": "gw_service_inventory_recorded",
+      "to": "end_complete",
+      "kind": "sequence",
+      "label": "Ya"
+    },
+    {
+      "id": "flow_29",
+      "from": "gw_service_inventory_recorded",
+      "to": "task_correct_service_inventory",
+      "kind": "sequence",
+      "label": "Tidak"
+    },
+    {
+      "id": "flow_30",
+      "from": "task_correct_service_inventory",
+      "to": "task_enter_service_inventory",
+      "kind": "sequence"
+    }
+  ]
+}

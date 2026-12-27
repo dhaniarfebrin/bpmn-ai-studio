@@ -216,6 +216,24 @@
 
 - Diagram "Keluhan pelanggan" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Catat keluhan | Layanan pelanggan |  |  |  |
+| `RACI-02` [?] | Selesaikan bersama pelanggan | Layanan pelanggan |  |  |  |
+| `RACI-03` [?] | Selidiki keluhan | Supervisor |  |  |  |
+| `RACI-04` [?] | Tutup tiket | Layanan pelanggan |  |  |  |
+| `RACI-05` [?] | Perbaiki masalahnya | Operasional |  |  |  |
+| `RACI-06` [?] | Sampaikan hasil ke pelanggan | Layanan pelanggan |  |  |  |
+
+- [?] "Catat keluhan" belum punya Accountable (orang atau peran).
+- [?] "Selesaikan bersama pelanggan" belum punya Accountable (orang atau peran).
+- [?] "Selidiki keluhan" belum punya Accountable (orang atau peran).
+- [?] "Tutup tiket" belum punya Accountable (orang atau peran).
+- [?] "Perbaiki masalahnya" belum punya Accountable (orang atau peran).
+- [?] "Sampaikan hasil ke pelanggan" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

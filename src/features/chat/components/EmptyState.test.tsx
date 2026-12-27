@@ -62,7 +62,7 @@ describe('EmptyState', () => {
       render(<EmptyState onPick={() => {}} onTemplate={() => {}} />);
       expect(screen.getByText(t('templates.heading'))).toBeDefined();
       const templates = listTemplates('en');
-      expect(templates).toHaveLength(6);
+      expect(templates).toHaveLength(10);
       for (const item of templates) {
         expect(screen.getByText(item.title)).toBeDefined();
         expect(screen.getByText(item.summary)).toBeDefined();

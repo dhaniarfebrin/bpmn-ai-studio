@@ -166,6 +166,40 @@ describe('chat history storage', () => {
   });
 });
 
+describe('outline', () => {
+  it('keeps a valid outline on an assistant message, and drops a bad one or one on a user message', () => {
+    const outline = { request: 'draw RFS', text: '1. Plan' };
+    localStorage.setItem(
+      scopedKey(CHAT_STORAGE_KEY),
+      JSON.stringify([
+        { role: 'assistant', display: 'a', payload: 'a', outline },
+        { role: 'assistant', display: 'b', payload: 'b', outline: { request: 'draw RFS' } },
+        { role: 'assistant', display: 'c', payload: 'c', outline: 'x' },
+        { role: 'user', display: 'd', payload: 'd', outline },
+      ]),
+    );
+    const [a, b, c, d] = loadChatMessages();
+    expect(a.outline).toEqual(outline);
+    for (const message of [b, c, d]) expect(message).not.toHaveProperty('outline');
+  });
+});
+
+describe('findings', () => {
+  it('round-trips at most eight valid findings and drops malformed ones', () => {
+    const finding = { elementId: 'task', name: 'Review', problem: 'No reject path', fix: 'Add one' };
+    const bad = [null, 'text', { problem: 'No fix' }, { problem: 'p', fix: 'f', name: 3 }];
+    saveChatMessages([
+      { role: 'assistant', display: 'a', payload: 'a', findings: [...bad, ...Array(9).fill(finding)] as never },
+      { role: 'assistant', display: 'b', payload: 'b', findings: bad as never },
+      { role: 'user', display: 'c', payload: 'c', findings: [finding] },
+    ]);
+    const [a, b, c] = loadChatMessages();
+    expect(a.findings).toEqual(Array(8).fill(finding));
+    expect(b).not.toHaveProperty('findings');
+    expect(c).not.toHaveProperty('findings');
+  });
+});
+
 describe('through the storage port', () => {
   afterEach(() => setStoragePort(null));
 

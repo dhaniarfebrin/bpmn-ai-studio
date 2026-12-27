@@ -359,6 +359,32 @@
 
 - Diagram "Leave request" disertakan sebagai gambar pada ekspor Word dan PDF.
 
+## 13. Matriks tanggung jawab (RACI)
+
+| ID | Tugas | Responsible | Accountable | Consulted | Informed |
+| --- | --- | --- | --- | --- | --- |
+| `RACI-01` [?] | Fill in leave form | Employee |  |  |  |
+| `RACI-02` [?] | Check leave entitlement | HR |  |  |  |
+| `RACI-03` [?] | Review request | Manager |  |  |  |
+| `RACI-04` [?] | Notify employee: rejected | Manager |  |  |  |
+| `RACI-05` [?] | Remind manager | Manager |  |  |  |
+| `RACI-06` [?] | Approve long leave | HR |  |  |  |
+| `RACI-07` [?] | Deduct leave balance in HRIS | HR |  |  |  |
+| `RACI-08` [?] | Confirm leave to employee | HR |  |  |  |
+| `RACI-09` [?] | Notify employee: rejected by HR | HR |  |  |  |
+| `RACI-10` [?] | Alert HR: balance not updated | HR |  |  |  |
+
+- [?] "Fill in leave form" belum punya Accountable (orang atau peran).
+- [?] "Check leave entitlement" belum punya Accountable (orang atau peran).
+- [?] "Review request" belum punya Accountable (orang atau peran).
+- [?] "Notify employee: rejected" belum punya Accountable (orang atau peran).
+- [?] "Remind manager" belum punya Accountable (orang atau peran).
+- [?] "Approve long leave" belum punya Accountable (orang atau peran).
+- [?] "Deduct leave balance in HRIS" belum punya Accountable (orang atau peran).
+- [?] "Confirm leave to employee" belum punya Accountable (orang atau peran).
+- [?] "Notify employee: rejected by HR" belum punya Accountable (orang atau peran).
+- [?] "Alert HR: balance not updated" belum punya Accountable (orang atau peran).
+
 ---
 
 *Dibuat dari diagram yang disimpan pada 2026-11-02T09:30:00.000Z.*

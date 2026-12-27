@@ -109,7 +109,42 @@ function ItemLine({ item, confirm }: { item: DocItem; confirm: string }) {
   );
 }
 
+/** Columns of the RACI table that the analyst fills, by role. */
+const RACI_COLUMNS = { 3: 'a', 4: 'c', 5: 'i' } as const;
+
+/** The input of one Accountable, Consulted or Informed cell; the text stays for the printed copy. */
+function RaciInput({
+  target,
+  fill,
+  label,
+  text,
+}: {
+  target: FillTarget;
+  fill: FillActions;
+  label: string;
+  text: string;
+}) {
+  const t = useT();
+  const stored = fill.value(target);
+  return (
+    <>
+      <span className="rd-raci-print">{text}</span>
+      <input
+        key={stored}
+        className="rd-fill"
+        data-testid="rd-raci-input"
+        aria-label={label}
+        placeholder={t('reqdoc.raci.placeholder')}
+        defaultValue={stored}
+        onBlur={(e) => e.target.value.trim() !== stored && fill.onFill(target, e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+    </>
+  );
+}
+
 function Grid({ table, confirm }: { table: DocTable; confirm: string }) {
+  const fill = useContext(FillContext);
   const code = new Set(table.code ?? []);
   return (
     <div className="rd-table-wrap">
@@ -122,16 +157,34 @@ function Grid({ table, confirm }: { table: DocTable; confirm: string }) {
           </tr>
         </thead>
         <tbody>
-          {table.rows.map((row, r) => (
-            <tr key={r} data-confirm={row.status === 'confirm' ? '' : undefined}>
-              {table.head.map((_, col) => (
-                <td key={col}>
-                  {code.has(col) ? <code>{row.cells[col]}</code> : row.cells[col]}
-                  {col === 0 && row.status === 'confirm' && <Flag label={confirm} />}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {table.rows.map((row, r) => {
+            const found = fill ? fill.target(row.cells[0]) : null;
+            const raci = found?.kind === 'raci' ? found : null;
+            return (
+              <tr key={r} data-confirm={row.status === 'confirm' ? '' : undefined}>
+                {table.head.map((head, col) => {
+                  const role = raci && fill ? RACI_COLUMNS[col as keyof typeof RACI_COLUMNS] : undefined;
+                  return (
+                    <td key={col}>
+                      {raci && fill && role ? (
+                        <RaciInput
+                          target={{ ...raci, role }}
+                          fill={fill}
+                          label={head}
+                          text={row.cells[col]}
+                        />
+                      ) : code.has(col) ? (
+                        <code>{row.cells[col]}</code>
+                      ) : (
+                        row.cells[col]
+                      )}
+                      {col === 0 && row.status === 'confirm' && <Flag label={confirm} />}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

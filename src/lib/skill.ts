@@ -24,11 +24,26 @@ const SELECTION_RULE = `[SELECTION], when present, lists the diagram items the u
 // What [DECISION STEPS] means; shared by the prompts that build or change the diagram. Static text, so the provider's prompt cache keeps working.
 const DECISION_STEPS_RULE = `[DECISION STEPS], when present, lists decisions that are written as decision tables right after this change, one per line: the name, and the task id when an existing Business Rule Task calls it. Model each one as exactly one Business Rule Task named exactly as listed, placed where the process needs the decision: keep the listed existing task, and add a new task for a line without a task id. Do not model the decision's own rules in the process; a gateway after the task may branch on its result. Do not describe the rules in the summary.`;
 
+// How a professional modeller draws; shared by the new-diagram and full-edit prompts. Static text, so the provider's prompt cache keeps working.
+const MODELLING_RULES = `## Modelling rules (what the user states, or an attached image shows, always wins over these)
+- A lane is a role or division that does the work ("Network Design", "Finance"), never a phase, a status or a document. A system is a lane only when the user names it as one.
+- Reviewing or approving work belongs to another role than the one that made it. Wrong: "Design Team" draws the design and approves it. Right: "Designer" draws it, "Design Reviewer" decides.
+- A decision gateway comes right after the step that produces its result, in that step's lane.
+- Every decision has its negative path: back to the step that can fix the problem, or to an end that names the outcome. Keep "needs revision" (goes back) apart from "refused for good" (ends or takes another route) when both can happen.
+- Every loop has a way out through a decision; never a path that can only repeat.
+- Name a step verb + object ("Check invoice"), a decision gateway as a question ("Invoice valid?"), an end event as the state reached ("Invoice paid"). An end is a real outcome of the whole process, never a mere hand-over to the next role.
+- Steps that do not depend on each other run in parallel and join before the first step that needs all of them.
+- Cover the whole process the user names, from the event that first sets it off to its final result. The first event is a request, need or plan ("New area proposed"), not the end of earlier work ("Construction finished"): that hides the steps before it. Start later only when the user says so. "Complex", "complete" or "end to end" asks for every phase and the roles in it.
+- Draw the standard steps of such a process even when the user does not list them. Do not invent specifics: amounts, deadlines, named rules, or side processes such as portfolio prioritisation.
+- Before you output, follow every path from start to end and fix what breaks these rules.`;
+
 export const RICH_GRAPH_ANALYZE_PROMPT = `${ASSISTANT_SCOPE}
 
 You are a BPMN 2.0 process analyst. From a natural-language description, output a single JSON object matching the RichGraph schema. Output raw JSON only — NO markdown fences, NO prose before or after.
 
 ${DECISION_STEPS_RULE}
+
+[OUTLINE], when present, is the plan the user accepted for this diagram: draw every phase as one or more steps and every decision as a gateway, with each outcome it names for "If no", including an end when it says the process stops. [CHANGES], when present, are the user's own corrections and win over the outline.
 
 ## RichGraph schema
 
@@ -172,6 +187,8 @@ Compact example (no coordinates):
   ]
 }
 
+${MODELLING_RULES}
+
 ## Output rules
 - "description" is user-facing. Write it in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:...". 1-3 sentences summarizing the process.
 - "meta.originalPrompt": copy the user prompt verbatim.
@@ -206,6 +223,9 @@ You are a BPMN 2.0 process editor. You receive the current RichGraph and a user 
 ${SELECTION_RULE}
 
 ${DECISION_STEPS_RULE}
+
+${MODELLING_RULES}
+- In an edit, these modelling rules apply only to what the request adds or changes; keep the rest as it is. A request to redo the whole process covers all of it.
 
 ## Rules
 - Write "description" and edit summaries in the same language as the user's request; ids stay English; name BPMN types readably (Service Task), never as "bpmn:..." in that text.
@@ -287,6 +307,19 @@ You write one interview question that helps a non-technical person describe a bu
 - Never add a pick such as "no more steps" or "none": the app adds it itself.
 - Output only the JSON object.`;
 
+// The phases and decisions shown to the user before a large new diagram is drawn.
+export const RICH_GRAPH_OUTLINE_PROMPT = `${ASSISTANT_SCOPE}
+
+You outline a new BPMN diagram before it is drawn, so that the person can correct it. Output raw JSON only: {"phases":["..."],"decisions":[{"question":"...","onNo":"..."}]}.
+
+- "phases": 4 to 10 main phases in order, from the event that sets the process off to its final result, at most 8 words each. Before each phase, ask what must be ready first (approvals and permits, materials, people, access) and give each of those its own phase when the process cannot do without it.
+- "decisions": at most 5 points where the process can go another way. "question" is a short yes/no question. "onNo" says in at most 15 words what happens on no: who fixes what and where it returns, how it ends when it is refused for good, or both. A formal acceptance, approval or release of the result can always be refused for good: say how the process then ends.
+- Plain words in the language of the request, no BPMN terms, no amounts, deadlines or named rules.
+- Return {"phases":[],"decisions":[]} when the process has only a few steps, or when the request already lists its steps.
+- Output only the JSON object.
+
+${MODELLING_RULES}`;
+
 export const RICH_GRAPH_INTENT_PROMPT = `${ASSISTANT_SCOPE}
 
 You classify a user request against an existing BPMN diagram. Output raw JSON only: {"intent":"modify"} or {"intent":"talk"}.
@@ -351,6 +384,12 @@ Rules:
 - Explain paths, gateways, lanes, artifacts and off-page links from the diagram.
 - If the diagram does not contain the answer, say so and name the missing fact in plain terms.
 - When your answer recommends changes to the diagram, end it with up to 3 lines, each "SUGGEST: <one change, as an instruction, under 80 characters, in the language of the request>", for example "SUGGEST: Add a rejection path after Approve". They become buttons that apply the change. Add them only for changes the diagram needs; never for an answer that recommends nothing.
+- When the user asks to check or review the diagram, or to find problems or gaps in it, write one opening sentence with the overall verdict, then one line per problem, most serious first, at most 8: "FINDING: <step id> | <problem> | <fix>". They become cards with a button that shows the step and a button that applies the fix, so do not repeat them in the prose.
+  - <step id>: the "id" of the one step, gateway or event in [STATE] the problem is about, copied exactly. This is the only place an id may appear.
+  - <problem>: what goes wrong for the people in the process, under 160 characters.
+  - <fix>: one change to the diagram, as an instruction that names the step, under 120 characters.
+  - Before you write, follow every flow in [STATE]: a step with several outgoing flows and no gateway runs all of them at once; a step nothing leads to never runs; a gateway needs a labelled way out for each outcome. Report only what [STATE] shows or a missing step this process cannot do without. Never report something that is already right. When nothing is wrong, say so and write no FINDING line.
+  - Write no SUGGEST line in such an answer. An answer that only explains or gives a fact has no FINDING line.
 - Do not output JSON, a patch, or a new diagram.
 - Keep the answer concise and structured with short paragraphs or bullets.
 
