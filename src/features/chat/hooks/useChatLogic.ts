@@ -53,7 +53,8 @@ import { t } from '@/i18n';
 export function useChatLogic() {
   const [messages, setMessages] = useState<ChatMessage[]>(loadChatMessages);
   const [input, setInput] = useState('');
-  const [selectedModel, setSelectedModel] = useState('');
+  const selectedModel = useAppStore((state) => state.pickedModel);
+  const setSelectedModel = useAppStore((state) => state.setPickedModel);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);

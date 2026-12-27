@@ -176,7 +176,10 @@ interface AppState {
   /** Field selected in the open form (stable field id, never an index), or null. Not persisted. */
   selectedFieldId: string | null;
   setSelectedFieldId: (fieldId: string | null) => void;
-  /** The model picked in the composer ('' = the provider's default), for the other features that call the model. Not persisted. */
+  /** The user's own pick ('' = none), kept while the current provider does not offer it. */
+  pickedModel: string;
+  setPickedModel: (model: string) => void;
+  /** The model the composer shows ('' = the provider's default), for the other features that call the model. Not persisted. */
   composerModel: string;
   setComposerModel: (model: string) => void;
   assistantBusy: boolean;
@@ -273,6 +276,8 @@ export const useAppStore = create<AppState>()(
         ),
       selectedFieldId: null,
       setSelectedFieldId: (fieldId: string | null) => set({ selectedFieldId: fieldId }),
+      pickedModel: '',
+      setPickedModel: (model: string) => set({ pickedModel: model }),
       composerModel: '',
       setComposerModel: (model: string) => set((state) => (state.composerModel === model ? {} : { composerModel: model })),
       assistantBusy: false,
