@@ -2,7 +2,7 @@
 
 What changed in each release of BPMN AI Studio. A release is what the `release` branch deploys to https://bpmn-ai-studio.pages.dev. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) (0.x while the app is in testing). How to cut a release: [DEPLOY.md](DEPLOY.md#releasing-a-version).
 
-## [Unreleased]
+## [0.21.0] — 2026-12-28
 
 ### Added
 
@@ -19,6 +19,7 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ### Fixed
 
+- **The model you pick is remembered.** Before, reloading the page went back to the default model.
 - **Undo after Reset diagram brings back the diagram you reset.** Before, it went back to the version before the last edit. The reset dialog now says what is deleted for good.
 - **A share link no longer touches your saved diagrams.** Opening a shared diagram does not read or write the workspace, and the share viewer now uses the browser language instead of the saved app language.
 
@@ -565,6 +566,7 @@ First version for testers on Cloudflare Pages.
 - Feedback button, small-screen notice, link previews for WhatsApp and Telegram.
 
 [Unreleased]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.17.0...HEAD
+[0.21.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.20.0...v0.21.0
 [0.17.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/Para-Pencari-Uang/bpmn-ai-studio/compare/v0.15.1...v0.15.2
