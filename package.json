@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build:local": "VITE_LOCAL_SERVER=1 VITE_API_URL= VITE_FIREBASE_API_KEY= VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_PROJECT_ID= vite build --outDir local/dist --emptyOutDir && rm -f local/dist/_headers",
+    "build:local": "VITE_LOCAL_SERVER=1 VITE_API_URL= VITE_FIREBASE_API_KEY= VITE_FIREBASE_AUTH_DOMAIN= VITE_FIREBASE_PROJECT_ID= VITE_FEEDBACK_URL= VITE_INCREMENTAL_APPLY= VITE_STORAGE_IDB= vite build --outDir local/dist --emptyOutDir && rm -f local/dist/_headers",
     "local": "node local/cli.mjs",
     "test:local": "node --test local/*.test.mjs",
     "test": "node scripts/run-selfchecks.mjs && vitest run && node --test local/*.test.mjs",

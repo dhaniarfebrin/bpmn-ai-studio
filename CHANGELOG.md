@@ -4,8 +4,17 @@ What changed in each release of BPMN AI Studio. A release is what the `release` 
 
 ## [Unreleased]
 
+### Added
+
+- **Run it on your own computer, with Continue with ChatGPT.** A small local server opens the app at http://127.0.0.1:4141 and signs in with your ChatGPT Plus or Pro account, so no API key is needed. API keys and routers still work. The sign-in stays in a file on your computer. Tested on macOS only.
+- **An outline before a large new diagram.** A new diagram from a request of 11 to 60 words first shows its phases and decisions. Draw it, skip it, or type a correction.
+- **One card per problem.** Ask the chat to check your diagram and each problem gets a card with the step, the fix, **Show on diagram** and **Apply**.
+- **Answers appear while they are written.** Scroll up and the chat stays where you are reading. Stop drops the unfinished answer.
+- **A wider Assistant.** Drag the panel's edge to resize it, or choose **Widen for reading**. Replies show headings, lists, code and tables.
+
 ### Changed
 
+- **New diagrams follow BPMN modelling rules more closely.** Decisions sit in the lane of the step they judge. A step that nothing leads to, or that splits with no gateway, gets one repair call. An edit that causes either gets one small follow-up edit.
 - **Your diagrams now live in IndexedDB.** IndexedDB is the default storage; the browser's localStorage is limited to about 5 MB and writes block the page, while IndexedDB has far more room. The first time you open this version your diagrams are copied over; the old localStorage copy is kept and never written, so you can roll back for one release. Building with `VITE_STORAGE_IDB=0` opts out and keeps the localStorage starter. If your browser blocks IndexedDB (a private window in some browsers), the app keeps using localStorage. After going back to an older build, changes made there are merged at the next load (a diagram changed on both sides keeps the newer one and a "(copy from older version)" diagram), and if IndexedDB cannot be opened after a migration a blocking screen explains it instead of showing an old copy. Known limits: if you go back to an older version and edit, deleted diagrams come back and a rename-only change is lost.
 
 ### Fixed

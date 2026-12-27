@@ -67,12 +67,12 @@ test('no token reaches any response or the console', async (t) => {
   await respond(app);
   expire(app);
   await status(app);
-  const idToken = (await saved(app)).idToken;
+  await app.login();
   await logout(app);
   await app.login();
   const everything = app.seen.join('\n') + logged.join('\n');
   assert.doesNotMatch(everything, /access-secret|refresh-secret/);
-  assert.ok(!everything.includes(idToken));
+  assert.doesNotMatch(everything, /eyJ/); // the start of a JWT
 });
 
 test('state is checked, single use and expires', async (t) => {
@@ -109,14 +109,14 @@ test('a new registration needs an issued client_id', async (t) => {
   assert.equal(app.fake.of('token').length, 0);
 });
 
-test('reauthorization reuses the client, sends the hints and rejects another client_id', async (t) => {
+test('reauthorization reuses the client, sends the email hint and rejects another client_id', async (t) => {
   const app = await startApp(t);
   await app.signIn();
-  const { idToken } = await saved(app);
   const url = await app.login();
   assert.equal(url.searchParams.get('client_id'), 'oaiapp_1');
   assert.equal(url.searchParams.get('agent_name_hint'), null);
-  assert.equal(url.searchParams.get('id_token_hint'), idToken);
+  // The browser opens this URL, so it must not carry the ID token.
+  assert.equal(url.searchParams.get('id_token_hint'), null);
   assert.equal(url.searchParams.get('login_hint'), 'user@example.test');
   const state = url.searchParams.get('state');
   assert.equal(where(await app.callback({ state, code: 'c', client_id: 'oaiapp_2' })), '/?chatgpt=error');
@@ -289,4 +289,25 @@ test('a sign-out during a refresh leaves no token behind', async (t) => {
   const record = await saved(app);
   assert.equal(record.accessToken ?? record.refreshToken, undefined);
   assert.equal(app.fake.of('revoke')[0].form.token, 'refresh-secret-late');
+});
+
+test('a request during the revoke call cannot refresh the token back', async (t) => {
+  const app = await startApp(t);
+  await app.signIn();
+  expire(app);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  app.fake.handler = answer(app, 'revoke', async () => {
+    await held;
+    return new Response(null, { status: 200 });
+  });
+  const out = logout(app);
+  while (app.fake.of('revoke').length < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  const during = await status(app);
+  release();
+  assert.deepEqual(await out, { revoked: true });
+  assert.equal(during.signedIn, false);
+  assert.equal(app.fake.of('token').length, 1);
+  const record = await saved(app);
+  assert.equal(record.accessToken ?? record.refreshToken, undefined);
 });

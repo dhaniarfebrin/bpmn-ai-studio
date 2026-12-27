@@ -50,6 +50,9 @@ export function createOAuth({ store, endpoints = OPENAI_ENDPOINTS, fetch: fetchF
   // The issued client id of a registration whose code exchange failed: the next attempt reuses it.
   let retainedClientId = null;
   let refreshing = null;
+  // The sign-out that is clearing the saved tokens; a new session waits for it, so it cannot refresh them back.
+  let clearing = null;
+  let signOuts = 0;
   // Bumped by sign-in and sign-out, so a refresh that was in flight cannot write old tokens back.
   let generation = 0;
 
@@ -74,7 +77,7 @@ export function createOAuth({ store, endpoints = OPENAI_ENDPOINTS, fetch: fetchF
       client_id: clientId ?? NEW_CLIENT,
       ...(clientId ? {} : { agent_name_hint: 'BPMN AI Studio' }),
       ext_agent_host_id: record.hostId,
-      ...(clientId && record.idToken ? { id_token_hint: record.idToken } : {}),
+      // No id_token_hint: the browser opens this URL and would keep the token in its history.
       ...(clientId && record.email ? { login_hint: record.email } : {}),
       // A returning sign-in shows no consent screen, so plan use could never be allowed after a decline.
       ...(record.clientId && record.scopes && !hasPlan(record) ? { prompt: 'consent' } : {}),
@@ -150,7 +153,6 @@ export function createOAuth({ store, endpoints = OPENAI_ENDPOINTS, fetch: fetchF
         clientId,
         sub: claims.sub,
         email: typeof claims.email === 'string' ? claims.email : null,
-        idToken: tokens.id_token,
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token ?? null,
         expiresAt: now() + (Number(tokens.expires_in) || 3600) * 1000,
@@ -203,8 +205,10 @@ export function createOAuth({ store, endpoints = OPENAI_ENDPOINTS, fetch: fetchF
 
   /** The saved record with a usable access token, refreshed when it has under five minutes left. */
   async function session() {
-    let record = await store.load();
-    if (!record.accessToken) throw signedOut();
+    await clearing?.catch(() => {});
+    const seen = signOuts;
+    const record = await store.load();
+    if (seen !== signOuts || !record.accessToken) throw signedOut();
     if (record.expiresAt - now() >= REFRESH_EARLY_MS) return record;
     if (record.refreshToken) {
       // Refresh tokens rotate: one refresh at a time, everyone waits for it.
@@ -266,21 +270,28 @@ export function createOAuth({ store, endpoints = OPENAI_ENDPOINTS, fetch: fetchF
         if (response.ok) return true;
         if (response.status < 500) return false;
       } catch {
-        // network failure: try again while the token is still here
+        // network failure: try again
       }
       if (attempt < REVOKE_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, retryMs * attempt));
     }
     return false;
   }
 
-  async function logout() {
-    pending = null;
+  /** Removes the saved tokens and returns the record that still has them, for the revoke call. */
+  async function clearTokens() {
     await refreshing?.catch(() => {});
     generation++;
     const record = await store.load();
-    const revoked = record.refreshToken ? await revoke(record) : !record.accessToken;
     if (record.accessToken || record.refreshToken) await store.save(withoutTokens(record));
-    return { revoked };
+    return record;
+  }
+
+  async function logout() {
+    pending = null;
+    signOuts++;
+    clearing = clearTokens();
+    const record = await clearing;
+    return { revoked: record.refreshToken ? await revoke(record) : !record.accessToken };
   }
 
   return { login, callback, status, logout, accessToken };

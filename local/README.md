@@ -39,6 +39,9 @@ Prompts and diagram content go from your computer to OpenAI under your ChatGPT a
 In `~/.config/bpmn-ai-studio/chatgpt.json` (set `BPMN_STUDIO_DATA` to use another folder), readable
 only by your user on macOS and Linux. It is not stored in the browser. Treat the file as a password.
 
+Use the app only on a computer you do not share. While it runs, other programs and other users on the
+same computer can reach it and use your ChatGPT plan. Other websites and other devices cannot.
+
 To use a different ChatGPT account: sign out, stop the app, delete that file, and sign in again.
 
 ## Update and remove
