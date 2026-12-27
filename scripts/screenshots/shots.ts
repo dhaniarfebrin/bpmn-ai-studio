@@ -73,6 +73,18 @@ export async function answerCalls(page: Page, lang: Lang) {
   });
 }
 
+// Answers the calls whose system prompt holds `marker` with a fixed reply; every other call goes on.
+export async function answerWith(page: Page, marker: string, reply: string) {
+  await page.route('**/v1/chat/completions', async (route: Route) => {
+    if (!route.request().postData()?.includes(marker)) return route.fallback();
+    return route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' },
+      body: stream(reply),
+    });
+  });
+}
+
 // Same start as openApp in e2e/helpers.ts (mock provider, privacy notice accepted, motion off), but it does not wait for
 // the English composer placeholder, so the Indonesian interface opens too.
 export async function openApp(page: Page, extra: Record<string, unknown> = {}) {
