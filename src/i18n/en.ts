@@ -517,6 +517,11 @@ export const en = {
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pick one to continue',
   'chat.suggestOptions': 'Apply a suggestion',
+  'chat.findings.count': '{count} finding(s)',
+  'chat.findings.show': 'Show on diagram',
+  'chat.findings.apply': 'Apply',
+  'chat.findings.applyAgain': 'Apply again',
+  'chat.findings.gone': 'This step is no longer in the diagram',
   'chat.bare.question': "What should the diagram be about? Pick one or type your own.",
   'chat.bare.option1': 'Leave request approval',
   'chat.bare.option2': 'Purchase approval',

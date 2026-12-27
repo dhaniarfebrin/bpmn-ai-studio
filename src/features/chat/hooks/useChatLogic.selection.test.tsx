@@ -234,6 +234,31 @@ describe('useChatLogic selection', () => {
   });
 });
 
+describe('useChatLogic findings', () => {
+  it('applies a card with its own step as the selection, not the one on the canvas', async () => {
+    picked = [{ id: 'task_notify', type: 'bpmn:Task', name: 'Notify' }];
+    actions.clear.mockClear();
+    const { result } = await mountAndSettle();
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('FINDING: task_review | No reject path | Rename this step');
+    await submit(result, 'check this process?');
+    const answer = result.current.state.messages[1];
+    expect(answer.findings).toEqual([{ elementId: 'task_review', name: 'Review', problem: 'No reject path', fix: 'Rename this step' }]);
+    expect(answer.payload).toBe('1. Review: No reject path Fix: Rename this step');
+    expect(result.current.state.completion?.detail).toBe('1 finding(s)');
+
+    vi.mocked(determineIntent).mockResolvedValue('modify');
+    await act(async () => {
+      await result.current.actions.applyFinding(answer.findings![0]);
+    });
+    expect(vi.mocked(proposeGraphOps).mock.calls[0][3]).toMatchObject({
+      selection: { refs: [{ kind: 'element', id: 'task_review' }] },
+    });
+    expect(result.current.state.messages[2]).toMatchObject({ role: 'user', display: 'Rename this step', selection: ['Review'] });
+    expect(actions.clear).not.toHaveBeenCalled();
+  });
+});
+
 describe('reset', () => {
   it('clears the chat even when the canvas was already empty', async () => {
     useAppStore.setState({ richGraph: null });

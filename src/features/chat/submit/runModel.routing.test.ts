@@ -417,6 +417,17 @@ describe('advice, review and analysis prompts', () => {
     expect(outcome).toEqual({ kind: 'answer', text: 'Add a rejection path.', suggestions: ['Add a rejection path after Start'] });
   });
 
+  it('returns FINDING lines as findings and drops the suggestions', async () => {
+    vi.mocked(determineIntent).mockResolvedValue('talk');
+    vi.mocked(explainRichGraph).mockResolvedValue('One problem.\nFINDING: start | No trigger in RichGraph | Name Start\nSUGGEST: Name Start');
+    const outcome = await runModel(context(), { prompt: 'cek proses ini', image: null, baseGraph: graph() });
+    expect(outcome).toEqual({
+      kind: 'answer',
+      text: 'One problem.',
+      findings: [{ elementId: 'start', name: expect.any(String), problem: 'No trigger in diagram', fix: 'Name Start' }],
+    });
+  });
+
   it('answers instead of editing when the classifier throws', async () => {
     vi.mocked(determineIntent).mockRejectedValue(new Error('classifier down'));
     const outcome = await runModel(context(), { prompt: 'review diagram ini', image: null, baseGraph: graph() });

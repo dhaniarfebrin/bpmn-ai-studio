@@ -7,6 +7,7 @@ import { refreshStudioQuota } from '@/lib/studio/quota';
 import { ModelFormatError } from '@/lib/richGraphParse';
 import { useBpmnModeler } from '@/features/bpmn/BpmnModelerContext';
 import { highlightChanges } from '@/features/bpmn/highlightChanges';
+import { showOnCanvas } from '@/features/bpmn/showOnCanvas';
 import { captureBefore, revealChanges, type RevealHandle } from '@/features/bpmn/reveal';
 import { useCanvasSelectionList, useSelectionActions } from '@/features/bpmn/useCanvasSelection';
 import { resolveSelection, selectionChips } from '@/lib/selectionContext';
@@ -27,6 +28,7 @@ import { interviewMessage } from '../interview';
 import { readImageFile, validateImageFile, type ImageAttachment } from '../imageAttachment';
 import { reconcileCanvas } from '../submit/reconcileCanvas';
 import { routeOfOutcome } from '../submit/routeOfOutcome';
+import { findingsPayload, type Finding } from '../submit/findings';
 import { runModel } from '../submit/runModel';
 import { applyResult } from '../submit/applyResult';
 import { applyImage } from '../submit/applyImage';
@@ -309,8 +311,9 @@ export function useChatLogic() {
   const onSubmitRef = useRef<typeof onSubmit | null>(null);
 
   // `text` sends a picked clarify option instead of the input box (no image). `decisionSteps` is the offer card's
-  // retry: those decisions are written, with no router call and no diagram edit.
-  const onSubmit = async (onFocusInput?: () => void, text?: string, decisionSteps?: RouteDecision[]) => {
+  // retry: those decisions are written, with no router call and no diagram edit. `stepId` (a finding's card) replaces
+  // the canvas selection for this request; null sends none.
+  const onSubmit = async (onFocusInput?: () => void, text?: string, decisionSteps?: RouteDecision[], stepId?: string | null) => {
     const image = text === undefined ? attachment : null;
     const prompt = (text ?? input).trim();
     // Tidy layout also holds the assistant (assistantBusy) without a request in flight.
@@ -328,7 +331,8 @@ export function useChatLogic() {
     const dmnExplicit = image || !dmnWorkspaceOpen ? [] : dmnSelected;
     const dmnPicked = dmnExplicit.length > 0 || image || !openDecision ? dmnExplicit : [openDecision];
     const formPicked = image || !formsActive || !openFormTask ? null : { openTaskId: openFormTask.id, fieldIds: formSelection };
-    const picked = image || dmnWorkspaceOpen || formsActive ? [] : canvasSelection;
+    const ofStep = () => (richGraph?.elements ?? []).filter((element) => element.id === stepId);
+    const picked = image || dmnWorkspaceOpen || formsActive ? [] : stepId !== undefined ? ofStep() : canvasSelection;
     const pickedLabels =
       dmnExplicit.length > 0
         ? dmnChips(dmnExplicit).map((chip) => chip.label)
@@ -393,10 +397,17 @@ export function useChatLogic() {
         notify: (notice) => replyGate.run(() => notifyCompletion(notice)),
       };
       const sync: CanvasSync = { applied, saveSnapshot, setRichGraph, clearRedo };
-      const say = (text: string, suggestions?: string[]) =>
+      const say = (text: string, suggestions?: string[], findings?: Finding[]) =>
         updateMessages((prev) => [
           ...prev,
-          { role: 'assistant', display: text, payload: text, ...(turn.route && { route: turn.route }), ...(suggestions && { suggestions }) },
+          {
+            role: 'assistant',
+            display: text,
+            payload: findings ? findingsPayload(text, findings) : text,
+            ...(turn.route && { route: turn.route }),
+            ...(suggestions && { suggestions }),
+            ...(findings && { findings }),
+          },
         ]);
       const fail = (message: string) => {
         setRenderError(message);
@@ -469,8 +480,10 @@ export function useChatLogic() {
         return;
       }
       if (outcome.kind === 'answer') {
-        say(outcome.text, outcome.suggestions);
-        notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail: outcome.text });
+        say(outcome.text, outcome.suggestions, outcome.findings);
+        const count = outcome.findings?.length;
+        const detail = outcome.text || (count ? t('chat.findings.count', { count }) : '');
+        notifyCompletion({ kind: 'answer', title: t('chat.answerReady'), detail });
         return;
       }
       if (outcome.kind === 'decisions') {
@@ -602,7 +615,7 @@ export function useChatLogic() {
       }
       if (applyOutcome.kind === 'applied') {
         // The highlight shows what changed; the old selection would ride along on the next request.
-        if (picked.length > 0) selectionActions.clear();
+        if (stepId === undefined && picked.length > 0) selectionActions.clear();
         // Linking a decision draws the canvas again, which wipes the marks the reveal put up: mark once more.
         if (chainRan && !revealRef.current && applyOutcome.changedIds?.length) {
           highlightRef.current?.();
@@ -657,6 +670,12 @@ export function useChatLogic() {
   // A suggestion is a request of its own: it takes the normal path, with no picked prompt.
   const pickSuggestion = (text: string, onFocusInput?: () => void) => onSubmit(onFocusInput, text);
 
+  // A card's fix is an edit request about that card's own step, whatever is selected on the canvas.
+  const applyFinding = (finding: Finding, onFocusInput?: () => void) =>
+    onSubmit(onFocusInput, finding.fix, undefined, finding.elementId ?? null);
+
+  const showStep = (id: string) => showOnCanvas(getModeler(), id);
+
   const cancel = () => {
     // The submit's finally block resets loading and progress once it unwinds.
     abortRef.current?.abort();
@@ -703,6 +722,8 @@ export function useChatLogic() {
       onSubmit,
       pickOption,
     pickSuggestion,
+      applyFinding,
+      showStep,
       cancel,
       skipReveal,
       restorePrevious,

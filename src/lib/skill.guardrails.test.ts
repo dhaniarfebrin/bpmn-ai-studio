@@ -133,6 +133,12 @@ describe('explain prompt', () => {
     expect(explain).not.toContain('BPMN type names stay English');
   });
 
+  it('asks for FINDING lines on a check, the only place an id may appear', () => {
+    expect(explain).toContain('"FINDING: <step id> | <problem> | <fix>"');
+    expect(explain).toContain('This is the only place an id may appear');
+    expect(explain).toContain('Write no SUGGEST line in such an answer');
+  });
+
   it('tells apart same-named elements without ids', () => {
     expect(explain).toContain('never by id');
     expect(explain).not.toContain('mention an id only when');

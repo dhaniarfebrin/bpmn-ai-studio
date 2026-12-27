@@ -5,11 +5,14 @@ import { SparkIcon } from './SparkIcon';
 import { ChatMessagesArea } from './ChatMessagesArea';
 import { EmptyState } from './EmptyState';
 import type { ChatMessage } from '../types';
+import type { Finding } from '../submit/findings';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 
 const MIN_WIDTH = 320;
 const WIDTH_STEP = 16;
+// The card leaves reading mode or slides away in about 200ms: the canvas is measured after that.
+const SETTLE_MS = 260;
 
 const onResize = (notify: () => void) => {
   window.addEventListener('resize', notify);
@@ -119,6 +122,9 @@ interface AssistantSheetProps {
   showExamples: boolean;
   onPickOption: (prompt: string, option: string) => void;
   onPickSuggestion?: (text: string) => void;
+  /** Shows a finding's step on the canvas; false when it is gone. */
+  onShowStep?: (id: string) => boolean;
+  onApplyFinding?: (finding: Finding) => void;
   onPickExample: (text: string) => void;
   onInterview?: () => void;
   onTemplate: (id: string) => void;
@@ -147,6 +153,8 @@ export function AssistantSheet({
   showExamples,
   onPickOption,
   onPickSuggestion,
+  onShowStep,
+  onApplyFinding,
   onPickExample,
   onInterview,
   onTemplate,
@@ -172,6 +180,15 @@ export function AssistantSheet({
   const close = () => {
     onClose();
     railOpenRef.current?.focus();
+  };
+
+  // The canvas must be in sight before it pans: reading mode ends, and the drawer closes.
+  const showStep = (id: string) => {
+    if (!onShowStep) return false;
+    if (!reading && !narrow) return onShowStep(id);
+    if (reading) setReading(false);
+    if (narrow) close();
+    return new Promise<boolean>((resolve) => window.setTimeout(() => resolve(onShowStep(id)), SETTLE_MS));
   };
 
   return (
@@ -272,6 +289,8 @@ export function AssistantSheet({
               messagesEndRef={messagesEndRef}
               onPickOption={onPickOption}
               onPickSuggestion={onPickSuggestion}
+              onShowStep={showStep}
+              onApplyFinding={onApplyFinding}
             />
           </div>
         )}

@@ -124,6 +124,8 @@ export function ChatWindow({ onOpenConnect }: { onOpenConnect?: () => void } = {
         showExamples={showExamples && !state.isLoading}
         onPickOption={(prompt, option) => void actions.pickOption(prompt, option, focusInput)}
         onPickSuggestion={(text) => void actions.pickSuggestion(text, focusInput)}
+        onShowStep={actions.showStep}
+        onApplyFinding={(finding) => void actions.applyFinding(finding, focusInput)}
         onPickExample={(text) => {
           actions.setInput(text);
           inputRef.current?.focus();

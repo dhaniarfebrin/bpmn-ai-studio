@@ -531,6 +531,11 @@ export const id: Record<keyof typeof en, string> = {
   // Task D1: clarifying question options
   'chat.clarifyOptions': 'Pilih salah satu untuk lanjut',
   'chat.suggestOptions': 'Terapkan saran',
+  'chat.findings.count': '{count} temuan',
+  'chat.findings.show': 'Tunjukkan di diagram',
+  'chat.findings.apply': 'Terapkan',
+  'chat.findings.applyAgain': 'Terapkan lagi',
+  'chat.findings.gone': 'Langkah ini sudah tidak ada di diagram',
   'chat.bare.question': "Diagram tentang apa? Pilih salah satu atau ketik sendiri.",
   'chat.bare.option1': 'Persetujuan pengajuan cuti',
   'chat.bare.option2': 'Persetujuan pembelian',

@@ -734,7 +734,7 @@ const server = http.createServer(async (req, res) => {
     const aboutForm = at >= 0 && /\bforms?\b/i.test(user.slice(at));
     // Only the request decides, not the [HISTORY] before it: a verbless edit follows earlier questions in the same chat.
     const asked = at >= 0 ? user.slice(at) : user;
-    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
+    send(res, JSON.stringify({ intent: aboutForm || asked.includes('mock-suggest') || asked.includes('mock-findings') || asked.includes('Explain') || asked.includes('What') || asked.includes('?') ? 'talk' : 'modify' }));
     return;
   }
   if (system.includes('answer questions about an existing BPMN process')) {
@@ -772,6 +772,15 @@ const server = http.createServer(async (req, res) => {
     // `mock-suggest`: an answer that recommends a change ends with a SUGGEST line, which the app turns into a button.
     if (user.includes('mock-suggest')) {
       send(res, 'A notice to Legal after the first task would help.\nSUGGEST: Notify Legal after the first task');
+      return;
+    }
+    // `mock-findings`: a check of the coverage fixture; each FINDING line becomes a card.
+    if (user.includes('mock-findings')) {
+      send(res, [
+        'Two problems.',
+        'FINDING: manual | The check has no clear name | rename this to Verify request',
+        'FINDING: send | The notice does not say who gets it | rename this to Notify applicant',
+      ].join('\n'));
       return;
     }
     send(res, 'The timer waits for PT1H before the process continues. Element id: timer.');

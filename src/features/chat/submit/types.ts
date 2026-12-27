@@ -11,6 +11,7 @@ import type { RichGraph } from '@/lib/richGraphSchema';
 import type { InterviewNext, InterviewState } from '../interview';
 import type { OutlineState } from '../outline';
 import type { ChatMessage, CompletionNotice, RequestConfirmation } from '../types';
+import type { Finding } from './findings';
 import type { NotChanged } from './formBatches';
 
 // Everything one prompt submission needs from the hook, without React.
@@ -98,7 +99,8 @@ export type ModelOutcome =
   | { kind: 'cancelled' }
   // `route`: the answer or question belongs to a form or decisions turn, so a short follow-up continues it.
   // `suggestions`: up to 3 changes the answer recommends; each is a button that sends it as a new request.
-  | { kind: 'answer'; text: string; route?: StickyRoute; suggestions?: string[] }
+  // `findings`: the problems a check of the diagram found; each is a card. They replace the suggestions.
+  | { kind: 'answer'; text: string; route?: StickyRoute; suggestions?: string[]; findings?: Finding[] }
   // The request is ambiguous: ask, change nothing. `interview`: the question of the interview mode (options may be empty).
   // `outline`: the outline of a new diagram, shown before it is drawn.
   | { kind: 'clarify'; question: string; options: string[]; route?: StickyRoute; interview?: InterviewState; outline?: OutlineState }

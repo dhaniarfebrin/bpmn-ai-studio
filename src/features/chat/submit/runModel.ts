@@ -68,6 +68,7 @@ import {
 } from './formBatches';
 import { resolveFormTargets } from './formTargets';
 import { looksLikeQuestion, needsIntentCheck } from './questionShape';
+import { parseFindings } from './findings';
 import { parseSuggestions } from './suggestions';
 import type { ChatDecisions, ChatForms, ChatScreen, ModelOutcome, SubmitContext } from './types';
 
@@ -88,6 +89,21 @@ function recordOpsFallback(err: unknown, phase: OpsPhase, baseGraph: RichGraph, 
   }
 }
 
+// Steps the process never reaches, or that split with no gateway, each with what is wrong and how to mend it.
+function flowFlaws(graph: RichGraph): Map<string, string> {
+  const drawn = normalizeRichGraph(graph).graph;
+  return new Map([
+    ...stepsNeverReached(drawn).map((id): [string, string] => [
+      `reach:${id}`,
+      `${id} has no incoming sequence flow, so the process never reaches it. Connect it from the step before it, through a parallel split when it runs alongside other steps.`,
+    ]),
+    ...stepsSplitting(drawn).map((id): [string, string] => [
+      `split:${id}`,
+      `${id} has several outgoing sequence flows and no gateway, so all of them run at once. Give it one outgoing flow, to a gateway that takes over the others: an exclusive one named as a short question with a label on each outcome when only one applies, a parallel one when all do.`,
+    ]),
+  ]);
+}
+
 // One bounded repair pass when deterministic validation would block the
 // render. The error text is fed back verbatim; a second failure falls
 // through to the normal blocker so the user sees the real issue.
@@ -100,19 +116,7 @@ async function repairIfInvalid(
   newDraft = false,
 ): Promise<RichGraph> {
   const errors = semanticErrors(graph).map((issue) => issue.message);
-  const draft = newDraft ? normalizeRichGraph(graph).graph : null;
-  const flaws = draft
-    ? [
-        ...stepsNeverReached(draft).map(
-          (id) =>
-            `${id} has no incoming sequence flow, so the process never reaches it. Connect it from the step before it, through a parallel split when it runs alongside other steps.`,
-        ),
-        ...stepsSplitting(draft).map(
-          (id) =>
-            `${id} has several outgoing sequence flows and no gateway, so all of them run at once. Give it one outgoing flow, to a gateway that takes over the others: an exclusive one named as a short question with a label on each outcome when only one applies, a parallel one when all do.`,
-        ),
-      ]
-    : [];
+  const flaws = newDraft ? [...flowFlaws(graph).values()] : [];
   if (errors.length === 0 && flaws.length === 0) return graph;
   ctx.holdStatus(t('chat.progressRepair'));
   try {
@@ -126,6 +130,33 @@ async function repairIfInvalid(
     if (ctx.signal.aborted) throw err;
     // Keep the original result; renderToModeler will show the errors.
     return graph;
+  } finally {
+    ctx.releaseStatus();
+  }
+}
+
+// An edit that itself left such a step gets one small follow-up edit; what was there before the edit stays. The edit is
+// kept as it is when the follow-up declines, fails, removes something or leaves as many of these steps.
+async function mendEdit(ctx: SubmitContext, base: RichGraph, edited: RichGraph, prompt: string): Promise<RichGraph> {
+  const before = flowFlaws(base);
+  const added = (graph: RichGraph) => [...flowFlaws(graph)].filter(([key]) => !before.has(key)).map(([, text]) => text);
+  const flaws = added(edited);
+  if (flaws.length === 0 || semanticErrors(edited).length > 0) return edited;
+  ctx.holdStatus(t('chat.progressRepair'));
+  try {
+    const plan = await proposeGraphOps(
+      edited,
+      `This request was just applied to the diagram: ${prompt}\n\nIt left these steps broken:\n${flaws.map((flaw) => `- ${flaw}`).join('\n')}\n\nMend only these steps with the fewest operations. Remove no element and keep what the request asked for. If the request asked for exactly this result, answer {"talk": true}.`,
+      ctx.model,
+      { signal: ctx.signal, studioMessageId: ctx.studioMessageId },
+    );
+    if (!plan.ops?.length) return edited;
+    const mended = applyGraphEditPlan(edited, plan, holdEngineLossy);
+    const kept = new Set(mended.elements.map((element) => element.id));
+    return edited.elements.every((element) => kept.has(element.id)) && added(mended).length < flaws.length ? mended : edited;
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    return edited;
   } finally {
     ctx.releaseStatus();
   }
@@ -200,6 +231,9 @@ function scrubOutcome(outcome: ModelOutcome, baseGraph: RichGraph | null, extraN
         ...outcome,
         text: scrub(outcome.text),
         ...(outcome.suggestions && { suggestions: outcome.suggestions.map((suggestion) => scrub(suggestion)) }),
+        ...(outcome.findings && {
+          findings: outcome.findings.map((finding) => ({ ...finding, problem: scrub(finding.problem), fix: scrub(finding.fix) })),
+        }),
       };
     case 'clarify':
       return { ...outcome, question: scrub(outcome.question), options: outcome.options.map((option) => scrub(option)) };
@@ -766,8 +800,15 @@ async function runModelRaw(
         .join('\n\n'),
     });
     if (ctx.signal.aborted) return { kind: 'cancelled' };
-    const { text, suggestions } = parseSuggestions(reply);
-    return { kind: 'answer', text, ...(suggestions.length > 0 && { suggestions }), ...(routed && (kind === 'form' || kind === 'dmn') && { route: kind }) };
+    const found = parseFindings(reply, baseGraph);
+    const { text, suggestions } = parseSuggestions(found.text);
+    const { findings } = found;
+    return {
+      kind: 'answer',
+      text,
+      ...(findings.length > 0 ? { findings } : suggestions.length > 0 && { suggestions }),
+      ...(routed && (kind === 'form' || kind === 'dmn') && { route: kind }),
+    };
   };
   if (intent === 'talk') return answer();
   if (kind === 'dmn') {
@@ -882,6 +923,8 @@ async function runModelRaw(
   } else {
     result = repaired;
   }
+  // An interview builds the diagram answer by answer, so a loose step is expected there.
+  if (baseGraph && !interview) result = await mendEdit(ctx, baseGraph, result, prompt);
   // Black boxes next to a process with no pool of its own: store that pool, as the ops path does,
   // so the canvas and the stored graph agree on it.
   result = withProcessPool(result);

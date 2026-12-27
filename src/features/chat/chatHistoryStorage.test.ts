@@ -184,6 +184,22 @@ describe('outline', () => {
   });
 });
 
+describe('findings', () => {
+  it('round-trips at most eight valid findings and drops malformed ones', () => {
+    const finding = { elementId: 'task', name: 'Review', problem: 'No reject path', fix: 'Add one' };
+    const bad = [null, 'text', { problem: 'No fix' }, { problem: 'p', fix: 'f', name: 3 }];
+    saveChatMessages([
+      { role: 'assistant', display: 'a', payload: 'a', findings: [...bad, ...Array(9).fill(finding)] as never },
+      { role: 'assistant', display: 'b', payload: 'b', findings: bad as never },
+      { role: 'user', display: 'c', payload: 'c', findings: [finding] },
+    ]);
+    const [a, b, c] = loadChatMessages();
+    expect(a.findings).toEqual(Array(8).fill(finding));
+    expect(b).not.toHaveProperty('findings');
+    expect(c).not.toHaveProperty('findings');
+  });
+});
+
 describe('through the storage port', () => {
   afterEach(() => setStoragePort(null));
 

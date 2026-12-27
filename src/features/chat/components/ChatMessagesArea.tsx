@@ -2,6 +2,7 @@ import { Ban, CornerDownRight, FileText, Table2 } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ChatMessage } from '../types';
 import { ChangeList } from './ChangeList';
+import { FindingCards } from './FindingCards';
 import { ReplyMarkdown } from './ReplyMarkdown';
 import { SparkIcon } from './SparkIcon';
 import { useDmnStore } from '@/features/dmn/dmnStore';
@@ -9,6 +10,7 @@ import { openForm } from '@/features/forms/useFormsActions';
 import { openReqdocWith } from '@/features/reqdoc/reqdocStore';
 import { MAX_SELECTION_CHIPS } from '@/lib/selectionContext';
 import { useT } from '@/i18n';
+import type { Finding } from '../submit/findings';
 
 interface ChatMessagesAreaProps {
   messages: ChatMessage[];
@@ -20,6 +22,8 @@ interface ChatMessagesAreaProps {
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   onPickOption?: (prompt: string, option: string) => void;
   onPickSuggestion?: (text: string) => void;
+  onShowStep?: (id: string) => boolean | Promise<boolean>;
+  onApplyFinding?: (finding: Finding) => void;
 }
 
 // "View table": the Decisions workspace on the decision the reply is about.
@@ -57,8 +61,11 @@ export function ChatMessagesArea({
   messagesEndRef,
   onPickOption,
   onPickSuggestion,
+  onShowStep,
+  onApplyFinding,
 }: ChatMessagesAreaProps) {
   const t = useT();
+  const latestFindings = messages.reduce((latest, message, index) => (message.findings ? index : latest), -1);
   return (
     <div className="assistant-scroll">
       <div className="flex flex-col gap-4 px-[18px] pb-5 pt-2">
@@ -159,6 +166,15 @@ export function ChatMessagesArea({
                       </button>
                     ))}
                   </div>
+                )}
+                {message.findings && message.findings.length > 0 && (
+                  <FindingCards
+                    findings={message.findings}
+                    latest={idx === latestFindings}
+                    isLoading={isLoading}
+                    onShow={onShowStep}
+                    onApply={onApplyFinding}
+                  />
                 )}
                 {/* Only the latest question takes a pick; answered ones stay inert, also after a reload. */}
                 {message.clarify && (

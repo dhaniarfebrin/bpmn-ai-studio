@@ -1006,3 +1006,76 @@ describe('runModel outline of a large new diagram', () => {
     expect((kept as { graph: RichGraph }).graph.elements.map((element) => element.id)).toContain('task_lost');
   });
 });
+
+describe('an edit that breaks the flow of a step', () => {
+  const flow = (id: string, from: string, to: string, label?: string) => ({ id, from, to, kind: 'sequence' as const, ...(label && { label }) });
+  // A check that loops through a fix: "No" leads to the fix, the fix leads back.
+  const loop = (): RichGraph => {
+    const base = graph();
+    base.elements.push(
+      { id: 'gw', type: 'bpmn:ExclusiveGateway', name: 'Valid?' },
+      { id: 'task_fix', type: 'bpmn:UserTask', name: 'Fix' },
+      { id: 'end_no', type: 'bpmn:EndEvent', name: 'Refused' },
+    );
+    base.flows = [
+      flow('f1', 'start', 'task_review'),
+      flow('f2', 'task_review', 'gw'),
+      flow('f3', 'gw', 'end', 'Yes'),
+      flow('f4', 'gw', 'task_fix', 'No'),
+      flow('f5', 'task_fix', 'task_review'),
+      flow('f6', 'gw', 'end_no', 'Stop'),
+    ];
+    return base;
+  };
+  const cutFix = { ops: [{ kind: 'remove-flow', id: 'f4' }] as EditPlanOp[] };
+  const edit = (baseGraph = loop()) => runModel(context(), { prompt: 'remove the No flow', image: null, baseGraph });
+  const flowIds = (outcome: unknown) => (outcome as { graph: RichGraph }).graph.flows.map((f) => f.id);
+
+  beforeEach(() => {
+    vi.mocked(proposeGraphOps).mockReset();
+    vi.mocked(repairRichGraph).mockReset();
+  });
+
+  it('asks once for a small follow-up edit and applies it', async () => {
+    vi.mocked(proposeGraphOps)
+      .mockResolvedValueOnce(cutFix)
+      .mockResolvedValueOnce({ ops: [{ kind: 'create-flow', flow: flow('f7', 'gw', 'task_fix', 'Fixable') }] as EditPlanOp[] });
+    expect(flowIds(await edit())).toContain('f7');
+    expect(proposeGraphOps).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(proposeGraphOps).mock.calls[1]![1]).toContain('task_fix has no incoming sequence flow');
+    expect(repairRichGraph).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edit when the follow-up declines, fails, removes a step or mends nothing', async () => {
+    const replies = [
+      async () => ({ talk: true }),
+      async () => Promise.reject(new Error('down')),
+      async () => ({ ops: [{ kind: 'remove-flow', id: 'f5' }, { kind: 'remove-element', id: 'task_fix' }] as EditPlanOp[] }),
+      async () => ({ ops: [{ kind: 'update-element', id: 'task_fix', patch: { name: 'Mend' } }] as EditPlanOp[] }),
+    ];
+    for (const reply of replies) {
+      vi.mocked(proposeGraphOps).mockReset().mockResolvedValueOnce(cutFix).mockImplementationOnce(reply as never);
+      const outcome = await edit();
+      expect(proposeGraphOps).toHaveBeenCalledTimes(2);
+      expect(flowIds(outcome)).toEqual(['f1', 'f2', 'f3', 'f5', 'f6']);
+      expect((outcome as { graph: RichGraph }).graph.elements.find((e) => e.id === 'task_fix')?.name).toBe('Fix');
+    }
+  });
+
+  it('leaves alone what was broken before the edit', async () => {
+    const base = loop();
+    base.flows = base.flows.filter((f) => f.id !== 'f4');
+    vi.mocked(proposeGraphOps).mockResolvedValue({ ops: [{ kind: 'update-element', id: 'task_review', patch: { name: 'Check' } }] as EditPlanOp[] });
+    await edit(base);
+    expect(proposeGraphOps).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies nothing when the user cancels during the follow-up', async () => {
+    const controller = new AbortController();
+    vi.mocked(proposeGraphOps).mockResolvedValueOnce(cutFix).mockImplementationOnce(async () => {
+      controller.abort();
+      return { talk: true };
+    });
+    expect(await runModel(context(controller), { prompt: 'remove the No flow', image: null, baseGraph: loop() })).toEqual({ kind: 'cancelled' });
+  });
+});

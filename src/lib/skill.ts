@@ -384,6 +384,12 @@ Rules:
 - Explain paths, gateways, lanes, artifacts and off-page links from the diagram.
 - If the diagram does not contain the answer, say so and name the missing fact in plain terms.
 - When your answer recommends changes to the diagram, end it with up to 3 lines, each "SUGGEST: <one change, as an instruction, under 80 characters, in the language of the request>", for example "SUGGEST: Add a rejection path after Approve". They become buttons that apply the change. Add them only for changes the diagram needs; never for an answer that recommends nothing.
+- When the user asks to check or review the diagram, or to find problems or gaps in it, write one opening sentence with the overall verdict, then one line per problem, most serious first, at most 8: "FINDING: <step id> | <problem> | <fix>". They become cards with a button that shows the step and a button that applies the fix, so do not repeat them in the prose.
+  - <step id>: the "id" of the one step, gateway or event in [STATE] the problem is about, copied exactly. This is the only place an id may appear.
+  - <problem>: what goes wrong for the people in the process, under 160 characters.
+  - <fix>: one change to the diagram, as an instruction that names the step, under 120 characters.
+  - Before you write, follow every flow in [STATE]: a step with several outgoing flows and no gateway runs all of them at once; a step nothing leads to never runs; a gateway needs a labelled way out for each outcome. Report only what [STATE] shows or a missing step this process cannot do without. Never report something that is already right. When nothing is wrong, say so and write no FINDING line.
+  - Write no SUGGEST line in such an answer. An answer that only explains or gives a fact has no FINDING line.
 - Do not output JSON, a patch, or a new diagram.
 - Keep the answer concise and structured with short paragraphs or bullets.
 
