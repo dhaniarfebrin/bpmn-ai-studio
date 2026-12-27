@@ -122,6 +122,15 @@ All optional, in `.env.local`:
 4. Write commit messages like the existing ones: `feat(chat): ...`, `fix(local): ...`, `docs: ...`.
 5. CI builds and lints every pull request.
 
+## Release (maintainers)
+
+1. Describe the changes under `## [Unreleased]` in `CHANGELOG.md`.
+2. Run `bun run release:patch`, `release:minor` or `release:major`. It writes the new version to both `package.json` files and the changelog, and commits nothing.
+3. Commit as `chore(release): vX.Y.Z` and merge it to `main` through a pull request.
+4. On an up-to-date `main`, run `bun run release:publish`. It builds the app, runs the server tests and publishes the npm package; npm asks you to confirm. Add `--dry-run` to try it without publishing.
+
+## Report a bug
+
 When you report a bug, include the version (`bpmn-ai-studio --version` or the About dialog), your browser, and the prompt or `.bpmn` file that shows it. Remove confidential names first, and never paste an API key or the content of `chatgpt.json`.
 
 Contributions are released under the [MIT license](LICENSE).
